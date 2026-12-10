@@ -117,13 +117,16 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.doesNotMatch(home, /pocket-banner/);
   assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
   const shell = read('site/assets/shell.js');
-  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu, guides\)/, 'the guides sit next to All tools in the top bar');
+  // Carl, 2026-12-09: the guides at the top of Home are enough; the top bar on other pages stays slim.
+  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu\)/, 'only All tools in the top bar');
+  assert.doesNotMatch(shell, /site-guides/);
+  assert.match(shell, /text: 'Start here'/, 'the guides still open the All tools menu');
   assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
 });
 
 test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
   const home = read('site/index.html');
-  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);
   assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
   for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
     assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));

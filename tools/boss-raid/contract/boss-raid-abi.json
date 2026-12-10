@@ -1,0 +1,377 @@
+{
+  "methods": {
+    "get_settings": {
+      "argument": "bossraid.empty_object",
+      "return": "bossraid.settings",
+      "description": "The raid's name, boss health, biggest hit and how many wallets have hit",
+      "entry_point": 4074626303,
+      "read_only": true,
+      "entry-point": "0xf2dddcff",
+      "read-only": true
+    },
+    "get_boss": {
+      "argument": "bossraid.empty_object",
+      "return": "bossraid.boss",
+      "description": "The boss being fought now: round, health left and hits so far",
+      "entry_point": 1882831350,
+      "read_only": true,
+      "entry-point": "0x7039b9f6",
+      "read-only": true
+    },
+    "get_player": {
+      "argument": "bossraid.player_args",
+      "return": "bossraid.player",
+      "description": "One wallet's hits, damage, last hit day and bosses slain",
+      "entry_point": 936259717,
+      "read_only": true,
+      "entry-point": "0x37ce3085",
+      "read-only": true
+    },
+    "get_round": {
+      "argument": "bossraid.round_args",
+      "return": "bossraid.round",
+      "description": "One boss: the top 10 hitters and who gave the last hit",
+      "entry_point": 360283962,
+      "read_only": true,
+      "entry-point": "0x15797f3a",
+      "read-only": true
+    },
+    "get_damage": {
+      "argument": "bossraid.round_player_args",
+      "return": "bossraid.entry",
+      "description": "One wallet's damage to one boss",
+      "entry_point": 276328371,
+      "read_only": true,
+      "entry-point": "0x10786fb3",
+      "read-only": true
+    },
+    "initialize": {
+      "argument": "bossraid.initialize_args",
+      "return": "bossraid.empty_object",
+      "description": "Set the name, boss health, biggest hit and smallest Mana limit for a hit once, in the deploy transaction (signed by the raid address)",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    },
+    "hit": {
+      "argument": "bossraid.player_args",
+      "return": "bossraid.hit_event",
+      "description": "The player hits the boss once per UTC day; the damage comes from the block id; the last hit slays it and the next boss appears",
+      "entry_point": 1674595822,
+      "read_only": false,
+      "entry-point": "0x63d04dee",
+      "read-only": false
+    }
+  },
+  "events": {
+    "bossraid.hit_event": {
+      "type": "bossraid.hit_event",
+      "argument": "bossraid.hit_event"
+    },
+    "bossraid.settings_event": {
+      "type": "bossraid.settings",
+      "argument": "bossraid.settings"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "bossraid": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "initialize_args": {
+            "fields": {
+              "name": {
+                "type": "string",
+                "id": 1
+              },
+              "health": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_hit": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_rc": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "settings": {
+            "fields": {
+              "name": {
+                "type": "string",
+                "id": 1
+              },
+              "template": {
+                "type": "string",
+                "id": 2
+              },
+              "health": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_hit": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "players": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_rc": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "boss": {
+            "fields": {
+              "round": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "health": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "left": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "hits": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "started": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "player_args": {
+            "fields": {
+              "player": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "player": {
+            "fields": {
+              "hits": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "damage": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "last_day": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "slain": {
+                "type": "uint32",
+                "id": 4
+              },
+              "best_hit": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "hit_event": {
+            "fields": {
+              "player": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "round": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "day": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "damage": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "left": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "slain": {
+                "type": "bool",
+                "id": 6
+              },
+              "seed": {
+                "type": "bytes",
+                "id": 7,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              }
+            }
+          },
+          "entry": {
+            "fields": {
+              "player": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "damage": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "round_args": {
+            "fields": {
+              "round": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "round": {
+            "fields": {
+              "round": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "slayer": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "ended": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "hits": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "top": {
+                "type": "entry",
+                "id": 5,
+                "rule": "repeated"
+              }
+            }
+          },
+          "round_player_args": {
+            "fields": {
+              "round": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "player": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

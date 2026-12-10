@@ -1,0 +1,379 @@
+{
+  "format": "koinos-code-cookbook/1",
+  "koilib": "10.0.0",
+  "setup": "// npm install koilib@10.0.0   (in a browser page: load koilib's koinos.min.js; it puts these on window)\nimport { Contract, Provider, Signer, Transaction, utils } from 'koilib';",
+  "groups": [
+    {
+      "id": "read",
+      "label": "Read the chain"
+    },
+    {
+      "id": "tokens",
+      "label": "Tokens and amounts"
+    },
+    {
+      "id": "send",
+      "label": "Send and approve"
+    },
+    {
+      "id": "events",
+      "label": "Events and receipts"
+    },
+    {
+      "id": "wallet",
+      "label": "Wallets and signatures"
+    },
+    {
+      "id": "tools",
+      "label": "Handy helpers"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "connect",
+      "group": "read",
+      "title": "Connect to a node",
+      "about": "One Provider for all reads and sends. When a call fails, koilib throws and the NEXT call uses the next node: wrap reads in \"Retry a read when the node is busy\".",
+      "name": "connectToNode",
+      "code": "function connectToNode(nodes = ['https://api.koinos.io', 'https://api.koinosblocks.com']) {\n  return new Provider(nodes);\n}",
+      "uses": []
+    },
+    {
+      "id": "head",
+      "group": "read",
+      "title": "Latest block and its time",
+      "about": "The newest block's number and time, and the last irreversible block (the one that can never change).",
+      "name": "latestBlock",
+      "code": "async function latestBlock(provider) {\n  const head = await provider.getHeadInfo();\n  return {\n    height: Number(head.head_topology.height),\n    time: new Date(Number(head.head_block_time)),\n    irreversible: Number(head.last_irreversible_block ?? 0), // a field that is 0 is left out of the answer\n  };\n}",
+      "uses": []
+    },
+    {
+      "id": "is-mainnet",
+      "group": "read",
+      "title": "Is this node on mainnet?",
+      "about": "Compare the node's chain id with Koinos mainnet's before showing \"real coins\".",
+      "name": "isMainnet",
+      "code": "async function isMainnet(provider) {\n  const MAINNET = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';\n  return (await provider.getChainId()) === MAINNET;\n}",
+      "uses": []
+    },
+    {
+      "id": "mana",
+      "group": "read",
+      "title": "Mana of an account",
+      "about": "How much Mana an account can spend now, in KOIN (Mana always uses KOIN's 8 decimals).",
+      "name": "manaOf",
+      "code": "async function manaOf(provider, address) {\n  const rc = await provider.getAccountRc(address);\n  return utils.formatUnits(rc, 8);\n}",
+      "uses": []
+    },
+    {
+      "id": "nonce",
+      "group": "read",
+      "title": "Next nonce of an account",
+      "about": "The count of transactions this account has sent. koilib fills it in for you; read it to debug \"nonce\" errors.",
+      "name": "nonceOf",
+      "code": "async function nonceOf(provider, address) {\n  return Number(await provider.getNonce(address));\n}",
+      "uses": []
+    },
+    {
+      "id": "block",
+      "group": "read",
+      "title": "Read one block",
+      "about": "A block by number, with its transactions.",
+      "name": "readBlock",
+      "code": "async function readBlock(provider, height) {\n  const [entry] = await provider.getBlocks(height, 1);\n  const block = entry?.block;\n  return { id: entry?.block_id, height: Number(entry?.block_height ?? height), transactions: block?.transactions?.length ?? 0, producer: block?.header?.signer };\n}",
+      "uses": []
+    },
+    {
+      "id": "tx-by-id",
+      "group": "read",
+      "title": "Find a transaction by id",
+      "about": "Where a transaction landed (its block), or null when the node has not seen it.",
+      "name": "findTransaction",
+      "code": "async function findTransaction(provider, id) {\n  const { transactions } = await provider.getTransactionsById([id]);\n  const found = transactions?.[0];\n  if (!found) return null;\n  return { id: found.transaction.id, blocks: found.containing_blocks ?? [], operations: found.transaction.operations?.length ?? 0 };\n}",
+      "uses": []
+    },
+    {
+      "id": "history",
+      "group": "read",
+      "title": "Latest transactions of an account",
+      "about": "The newest entries of an account's history (needs a node with account history, like api.koinos.io).",
+      "name": "recentHistory",
+      "code": "async function recentHistory(provider, address, limit = 10) {\n  const { values = [] } = await provider.call('account_history.get_account_history', { address, limit, ascending: false, irreversible: false });\n  return values.map((v) => ({ seq: Number(v.seq_num ?? 0), transaction: v.trx?.transaction?.id ?? null, block: v.block?.header?.height ?? null }));\n}",
+      "uses": []
+    },
+    {
+      "id": "token",
+      "group": "tokens",
+      "title": "Open a token contract",
+      "about": "Any Koinos token (KOIN too) with koilib's built-in token ABI. Never use an ABI read from the chain or typed by a person in a browser.",
+      "name": "openToken",
+      "code": "function openToken(provider, address, signer) {\n  return new Contract({ id: address, abi: utils.tokenAbi, provider, signer });\n}",
+      "uses": []
+    },
+    {
+      "id": "token-info",
+      "group": "tokens",
+      "title": "Name, symbol, decimals and supply",
+      "about": "What a token says about itself. Names can be copied: check the address too.",
+      "name": "tokenInfo",
+      "code": "async function tokenInfo(token) {\n  const read = async (name) => (await token.functions[name]()).result?.value;\n  const [name, symbol, decimals, supply] = await Promise.all([read('name'), read('symbol'), read('decimals'), read('totalSupply')]);\n  return { name, symbol, decimals: Number(decimals), supply: utils.formatUnits(supply ?? '0', Number(decimals)) };\n}",
+      "uses": []
+    },
+    {
+      "id": "balance",
+      "group": "tokens",
+      "title": "Balance of an account",
+      "about": "A token balance as text (\"12.5\"). Pass the token's own decimals: KOIN has 8, other tokens differ (see tokenInfo).",
+      "name": "balanceOf",
+      "code": "async function balanceOf(token, owner, decimals) {\n  if (!Number.isInteger(decimals)) throw new Error('Pass the token\\'s decimals (KOIN: 8; others: see tokenInfo)');\n  const { result } = await token.functions.balanceOf({ owner });\n  return utils.formatUnits(result?.value ?? '0', decimals);\n}",
+      "uses": []
+    },
+    {
+      "id": "allowance",
+      "group": "tokens",
+      "title": "How much a spender may take",
+      "about": "What `spender` may move from `owner` with transferFrom (an approval). \"0\" means none.",
+      "name": "allowanceOf",
+      "code": "async function allowanceOf(token, owner, spender, decimals) {\n  if (!Number.isInteger(decimals)) throw new Error('Pass the token\\'s decimals');\n  const { result } = await token.functions.allowance({ owner, spender });\n  return utils.formatUnits(result?.value ?? '0', decimals);\n}",
+      "uses": []
+    },
+    {
+      "id": "parse-amount",
+      "group": "tokens",
+      "title": "Typed amount to whole units",
+      "about": "\"2.5\" KOIN becomes \"250000000\". Exact: never use floating point for coins.",
+      "name": "toUnits",
+      "code": "function toUnits(text, decimals = 8) {\n  const s = String(text).trim();\n  if (!/^\\d+(\\.\\d+)?$/.test(s)) throw new Error('Type a plain number, like 2.5');\n  const units = utils.parseUnits(s, decimals);\n  if (BigInt(units) <= 0n) throw new Error('The amount must be more than 0');\n  return units;\n}",
+      "uses": []
+    },
+    {
+      "id": "format-amount",
+      "group": "tokens",
+      "title": "Whole units to a readable amount",
+      "about": "\"250000000\" with 8 decimals becomes \"2.5\".",
+      "name": "fromUnits",
+      "code": "function fromUnits(units, decimals = 8) {\n  return utils.formatUnits(String(units), decimals);\n}",
+      "uses": []
+    },
+    {
+      "id": "check-address",
+      "group": "tokens",
+      "title": "Check an address for typos",
+      "about": "Koinos addresses carry a checksum: a one-letter typo fails this check.",
+      "name": "isGoodAddress",
+      "code": "function isGoodAddress(text) {\n  const a = String(text).trim();\n  return /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a) && utils.isChecksumAddress(a);\n}",
+      "uses": []
+    },
+    {
+      "id": "reverted",
+      "group": "send",
+      "title": "Check a send really worked",
+      "about": "A transaction can land in a block REVERTED: Mana is spent, nothing moves, and koilib does not throw. Check every receipt.",
+      "name": "checkReceipt",
+      "code": "function checkReceipt(receipt) {\n  if (!receipt) throw new Error('No receipt: the node did not take the transaction');\n  if (receipt.reverted) throw new Error(`The transaction failed: ${(receipt.logs ?? []).join('; ') || 'reverted'}`);\n  return receipt;\n}",
+      "uses": []
+    },
+    {
+      "id": "send",
+      "group": "send",
+      "title": "Send a token (or KOIN)",
+      "about": "Signs and sends a transfer, then waits for its block. token: opened with a signer. value: whole units. Always set rcLimit: koilib's default is ALL your Mana, which makes a second quick send fail.",
+      "name": "sendToken",
+      "code": "async function sendToken(token, to, value) {\n  const from = token.signer.getAddress();\n  const rcLimit = await manaLimit(token.provider, from);\n  const { transaction, receipt } = await token.functions.transfer({ from, to, value }, { rcLimit });\n  checkReceipt(receipt);\n  const { blockNumber } = await transaction.wait('byBlock', 60_000);\n  return { id: transaction.id, block: blockNumber, manaUsed: utils.formatUnits(receipt.rc_used, 8) };\n}",
+      "uses": [
+        "reverted",
+        "mana-limit"
+      ]
+    },
+    {
+      "id": "mana-limit",
+      "group": "send",
+      "title": "Cap the Mana a send may use",
+      "about": "rc_limit is the most Mana a transaction may burn: the account's Mana, never more than your cap. Below the cap it is all the Mana left, so wait for one send's block before the next.",
+      "name": "manaLimit",
+      "code": "async function manaLimit(provider, address, capKoin = '1') {\n  const rc = BigInt(await provider.getAccountRc(address));\n  const cap = BigInt(utils.parseUnits(capKoin, 8));\n  if (rc === 0n) throw new Error('No Mana: this account needs some KOIN');\n  return (rc < cap ? rc : cap).toString();\n}",
+      "uses": []
+    },
+    {
+      "id": "send-capped",
+      "group": "send",
+      "title": "Send with your own Mana limit",
+      "about": "The same transfer with rcLimit set, so one send can never use more Mana than you allow.",
+      "name": "sendWithLimit",
+      "code": "async function sendWithLimit(token, to, value, rcLimit) {\n  const { transaction, receipt } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit });\n  checkReceipt(receipt);\n  await transaction.wait('byBlock', 60_000);\n  return transaction.id;\n}",
+      "uses": [
+        "reverted"
+      ]
+    },
+    {
+      "id": "approve",
+      "group": "send",
+      "title": "Approve a spender",
+      "about": "Lets a contract (an app, like a pool) take up to `value` of your tokens. On Koinos only contracts can spend approvals, not wallets. Approve only what is needed.",
+      "name": "approve",
+      "code": "async function approve(token, spender, value) {\n  const owner = token.signer.getAddress();\n  const rcLimit = await manaLimit(token.provider, owner);\n  const { transaction, receipt } = await token.functions.approve({ owner, spender, value }, { rcLimit });\n  checkReceipt(receipt);\n  await transaction.wait('byBlock', 60_000);\n  return transaction.id;\n}",
+      "uses": [
+        "reverted",
+        "mana-limit"
+      ]
+    },
+    {
+      "id": "revoke",
+      "group": "send",
+      "title": "Cancel an approval",
+      "about": "Sets the allowance back to 0. Removing a site in your wallet does not do this: approvals live on the chain.",
+      "name": "revoke",
+      "code": "async function revoke(token, spender) {\n  return approve(token, spender, '0');\n}",
+      "uses": [
+        "approve"
+      ]
+    },
+    {
+      "id": "batch",
+      "group": "send",
+      "title": "Two sends in one transaction",
+      "about": "Both happen or neither does, and you sign once. Build each operation with onlyOperation, then send them together.",
+      "name": "sendMany",
+      "code": "async function sendMany(provider, token, signer, payments) {\n  const from = signer.getAddress();\n  const tx = new Transaction({ signer, provider, options: { rcLimit: await manaLimit(provider, from) } });\n  for (const { to, value } of payments) {\n    const { operation } = await token.functions.transfer({ from, to, value }, { onlyOperation: true });\n    await tx.pushOperation(operation);\n  }\n  const receipt = checkReceipt(await tx.send());\n  await tx.wait('byBlock', 60_000);\n  return { id: tx.transaction.id, operations: payments.length, manaUsed: utils.formatUnits(receipt.rc_used, 8) };\n}",
+      "uses": [
+        "reverted",
+        "mana-limit"
+      ]
+    },
+    {
+      "id": "sign-then-send",
+      "group": "send",
+      "title": "Sign first, send later",
+      "about": "Prepare and sign without sending (to show it, or hand it to someone), then send exactly that.",
+      "name": "signThenSend",
+      "code": "async function signThenSend(provider, token, signer, to, value) {\n  const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });\n  const header = { rc_limit: await manaLimit(provider, signer.getAddress()) };\n  const tx = await Transaction.prepareTransaction({ header, operations: [operation] }, provider, signer.getAddress());\n  const signed = await signer.signTransaction(tx);\n  const { transaction, receipt } = await provider.sendTransaction(signed);\n  checkReceipt(receipt);\n  await transaction.wait('byBlock', 60_000);\n  return transaction.id;\n}",
+      "uses": [
+        "reverted",
+        "mana-limit"
+      ]
+    },
+    {
+      "id": "another-payer",
+      "group": "send",
+      "title": "Let another account pay the Mana",
+      "about": "A wallet with no KOIN can still send a token: the payer covers the Mana. Both sign. A sponsor must check the operations before it signs.",
+      "name": "sendPaidBy",
+      "code": "async function sendPaidBy(provider, token, signer, payerSigner, to, value) {\n  const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });\n  const payer = payerSigner.getAddress();\n  const tx = await Transaction.prepareTransaction({ header: { payer, rc_limit: await manaLimit(provider, payer) }, operations: [operation] }, provider, payer);\n  await signer.signTransaction(tx);\n  await payerSigner.signTransaction(tx);\n  const { transaction, receipt } = await provider.sendTransaction(tx);\n  checkReceipt(receipt);\n  await transaction.wait('byBlock', 60_000);\n  return transaction.id;\n}",
+      "uses": [
+        "reverted",
+        "mana-limit"
+      ]
+    },
+    {
+      "id": "why-failed",
+      "group": "send",
+      "title": "Explain why a send failed",
+      "about": "Turn a node error into one plain line for people.",
+      "name": "plainError",
+      "code": "function plainError(error) {\n  const m = String(error?.message ?? error);\n  if (/insufficient.*(rc|mana|resources)|rc limit/i.test(m)) return 'Not enough Mana. Wait for it to refill, or hold more KOIN.';\n  if (/insufficient|balance/i.test(m)) return 'Not enough coins for this send.';\n  if (/nonce/i.test(m)) return 'Another send from this account is still pending. Wait a few seconds and try again.';\n  if (/reject|denied|cancel/i.test(m)) return 'The wallet said no. Nothing was sent.';\n  if (/fetch|network|timeout/i.test(m)) return 'Could not reach the node. Try again.';\n  return `It did not go through: ${m.slice(0, 200)}`;\n}",
+      "uses": []
+    },
+    {
+      "id": "receipt-events",
+      "group": "events",
+      "title": "Read what a transaction did",
+      "about": "Decode a token's events in a receipt (transfers with from, to and value).",
+      "name": "eventsOf",
+      "code": "async function eventsOf(token, receipt) {\n  // Token event names (newer tokens, then KOIN's). Only these are decoded: other names are skipped, never looked up.\n  const TOKEN_EVENTS = ['token.transfer_event', 'token.mint_event', 'token.burn_event', 'token.approve_event',\n    'koinos.contracts.token.transfer_event', 'koinos.contracts.token.mint_event', 'koinos.contracts.token.burn_event'];\n  const events = (receipt.events ?? []).filter((e) => e.source === token.getId() && TOKEN_EVENTS.includes(e.name));\n  return Promise.all(events.map(async (e) => {\n    const d = await token.decodeEvent(e);\n    return { name: d.name, ...d.args };\n  }));\n}",
+      "uses": []
+    },
+    {
+      "id": "block-transfers",
+      "group": "events",
+      "title": "Token transfers in a block",
+      "about": "Every transfer event of one token in one block, read from the block's receipts.",
+      "name": "transfersInBlock",
+      "code": "async function transfersInBlock(provider, token, height) {\n  const [entry] = await provider.getBlocks(height, 1, undefined, { returnReceipt: true });\n  const out = [];\n  for (const r of entry?.receipt?.transaction_receipts ?? []) {\n    for (const e of r.events ?? []) {\n      if (e.source !== token.getId() || !['token.transfer_event', 'koinos.contracts.token.transfer_event'].includes(e.name)) continue;\n      const d = await token.decodeEvent(e);\n      out.push({ transaction: r.id, from: d.args.from, to: d.args.to, value: d.args.value });\n    }\n  }\n  return out;\n}",
+      "uses": []
+    },
+    {
+      "id": "decode-operation",
+      "group": "events",
+      "title": "Read the calls inside a transaction",
+      "about": "What a transaction asks a token to do, in words (the method and its arguments).",
+      "name": "callsIn",
+      "code": "async function callsIn(token, transaction) {\n  const calls = (transaction.operations ?? []).filter((op) => op.call_contract?.contract_id === token.getId());\n  return Promise.all(calls.map(async (op) => {\n    const d = await token.decodeOperation(op);\n    return { method: d.name, args: d.args };\n  }));\n}",
+      "uses": []
+    },
+    {
+      "id": "wait-tx",
+      "group": "events",
+      "title": "Wait until a transaction is in a block",
+      "about": "byBlock works on every node; give up after a time limit instead of waiting forever.",
+      "name": "waitFor",
+      "code": "async function waitFor(transaction, ms = 60_000) {\n  const { blockNumber } = await transaction.wait('byBlock', ms);\n  return blockNumber;\n}",
+      "uses": []
+    },
+    {
+      "id": "kondor-signer",
+      "group": "wallet",
+      "title": "Use the person's Kondor wallet",
+      "about": "In a browser with Kondor: ask for the accounts, then get a signer. Kondor asks the person before signing.",
+      "name": "kondorSigner",
+      "code": "async function kondorSigner(kondor = globalThis.kondor) {\n  const [account] = await kondor.getAccounts();\n  if (!account) throw new Error('Kondor shared no account');\n  return kondor.getSigner(account.address);\n}",
+      "uses": []
+    },
+    {
+      "id": "sign-message",
+      "group": "wallet",
+      "title": "Sign a message",
+      "about": "Shows you hold an address, sending nothing. A signature can be reused: put your site's name and a fresh random challenge in the message.",
+      "name": "signMessage",
+      "code": "async function signMessage(signer, message) {\n  const signature = await signer.signMessage(message); // Kondor may answer base64url text, koilib bytes\n  const bytes = typeof signature === 'string' ? utils.decodeBase64url(signature) : signature;\n  if (!(bytes instanceof Uint8Array) || bytes.length !== 65) throw new Error('The wallet did not return a signature');\n  return utils.encodeBase64url(bytes);\n}",
+      "uses": []
+    },
+    {
+      "id": "verify-message",
+      "group": "wallet",
+      "title": "Check a signed message",
+      "about": "Which address signed this message? Compare it with the address the person claims.",
+      "name": "signedBy",
+      "code": "async function signedBy(message, signatureBase64url) {\n  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message)));\n  return Signer.recoverAddress(hash, utils.decodeBase64url(signatureBase64url));\n}",
+      "uses": []
+    },
+    {
+      "id": "who-signed",
+      "group": "wallet",
+      "title": "Who signed a transaction",
+      "about": "The addresses whose signatures are on a transaction.",
+      "name": "signersOf",
+      "code": "async function signersOf(transaction) {\n  return Signer.recoverAddresses(transaction);\n}",
+      "uses": []
+    },
+    {
+      "id": "retry",
+      "group": "tools",
+      "title": "Retry a read when the node is busy",
+      "about": "Public nodes limit bursts. Try again with growing waits before showing an error.",
+      "name": "withRetry",
+      "code": "async function withRetry(read, tries = 4) {\n  for (let i = 1; ; i += 1) {\n    try {\n      return await read();\n    } catch (e) {\n      if (i >= tries) throw e;\n      await new Promise((r) => setTimeout(r, 300 * 2 ** i));\n    }\n  }\n}",
+      "uses": []
+    },
+    {
+      "id": "many-balances",
+      "group": "tools",
+      "title": "Balances of many accounts",
+      "about": "A few at a time, so the node does not refuse a burst.",
+      "name": "balancesOf",
+      "code": "async function balancesOf(token, owners, decimals, atOnce = 4) {\n  const out = {};\n  for (let i = 0; i < owners.length; i += atOnce) {\n    const part = owners.slice(i, i + atOnce);\n    const values = await Promise.all(part.map((o) => withRetry(() => balanceOf(token, o, decimals))));\n    part.forEach((o, j) => { out[o] = values[j]; });\n  }\n  return out;\n}",
+      "uses": [
+        "balance",
+        "retry"
+      ]
+    },
+    {
+      "id": "short-address",
+      "group": "tools",
+      "title": "Show an address short",
+      "about": "\"1AbCd…xYz9\" for buttons and lists. Always show the full address before a send.",
+      "name": "shortAddress",
+      "code": "function shortAddress(address) {\n  const a = String(address);\n  return a.length > 12 ? `${a.slice(0, 5)}…${a.slice(-4)}` : a;\n}",
+      "uses": []
+    }
+  ]
+}

@@ -50,8 +50,13 @@ test('EVM swap contract: random actions keep every rule and every coin', { timeo
   const [deployer, ...people] = evm.accounts;
   const users = people.slice(0, 4).map((a) => a.toLowerCase());
 
-  // the clock: every transaction gets the next exact block time, so "before / at the deadline" is known
-  let now = Number(BigInt((await evm.raw('eth_getBlockByNumber', ['latest', false])).timestamp)) + 10;
+  // the clock: every transaction gets the next exact block time, so "before / at the deadline" is known.
+  // It starts after the deploys below: they get automatic block times, and on a slow runner those can pass
+  // a clock read earlier, so a set time would equal the last block's ("equal to the previous block's timestamp").
+  let now;
+  const startClock = async () => {
+    now = Number(BigInt((await evm.raw('eth_getBlockByNumber', ['latest', false])).timestamp)) + 10;
+  };
   const tx = async (from, call) => {
     now += 1;
     await evm.raw('evm_setNextBlockTimestamp', [now]);
@@ -72,6 +77,7 @@ test('EVM swap contract: random actions keep every rule and every coin', { timeo
   const PLAIN = (await evm.deploy(deployer, `${T.TestToken}${enc('TKN', 18)}`)).toLowerCase();
   const NORET = (await evm.deploy(deployer, T.NoReturnToken)).toLowerCase();
   const FREEZE = (await evm.deploy(deployer, T.FreezableToken)).toLowerCase();
+  await startClock();
   const tokens = [NATIVE, PLAIN, NORET, FREEZE];
   const MINT = 10n ** 30n;
   for (const tok of [PLAIN, NORET, FREEZE]) {

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Easter egg hunt · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Easter egg hunt · Koinos Tools">
+  <meta property="og:description" content="Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.">
+  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/egg-hunt/">
+  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🥚</span><h1>Easter egg hunt</h1></div>
+    <p class="tagline">Find hidden eggs, win real tokens.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free to find, once per wallet</li><li>Signed in your own wallet</li><li>The owner refills any token</li><li>Sealed: nobody can take the eggs' tokens</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Little eggs hide on pages around this site. Each one holds real tokens, like KOIN or UP. Find one, press Find, and the egg sends its reward to your wallet. Each wallet can find each egg once.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It is a fun way to explore the tools and get your first tokens. The eggs live in a sealed contract, so the rules are on the chain for everyone to see, and the owner keeps them full.</p>
+        <p class="example"><strong>Example:</strong> you spot a tiny 🥚 on the Mana calculator, tap it, and 2 UP land in your wallet. The next person to find it gets a little less.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Look for a small 🥚 on the site's pages, or read the clues below.</li>
+      <li>Press <strong>Connect wallet</strong>.</li>
+      <li>Press <strong>Find</strong> on the egg (type its magic word if it has one).</li>
+      <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each find uses a little Mana, paid by the wallet that finds the egg (so one person can't find with a hundred empty wallets). It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 1 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Finding an egg never takes tokens from your wallet: only a little Mana.</p>
+
+    <section class="app-card steps-app" aria-label="The egg hunt">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong> once the site's egg basket is set up (it waits for its contract audits). Want to try it now with test coins? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+      <section class="step-card">
+        <h2>1. Connect your wallet</h2>
+        <p class="actions"><button id="connect" type="button">Connect Kondor</button></p>
+        <label for="wallet">Wallet</label>
+        <select id="wallet"><option value="">Connect Kondor first</option></select>
+        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: network and basket (default: Koinos mainnet, this site's eggs)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+          </select>
+          <label for="basket">Egg basket address</label>
+          <input id="basket" type="text" placeholder="1... (empty: this site's basket)" autocomplete="off" spellcheck="false" maxlength="40">
+        </details>
+      </section>
+      <section class="step-card" data-wizard-param="egg">
+        <h2>2. Find an egg</h2>
+        <p class="actions"><button id="load" type="button" class="secondary">Show the eggs</button></p>
+        <p id="eggs-status" class="result" role="status" aria-live="polite"></p>
+        <div id="eggs"></div>
+      </section>
+      <section class="step-card">
+        <h2>3. Check and sign</h2>
+        <div id="review-box" class="answer" data-wizard-go hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="review-lines"></ul>
+          <button id="sign" type="button" disabled>Sign</button>
+        </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </section>
+      <section class="step-card" data-wizard-param="owner">
+        <h2>4. Run your own egg basket</h2>
+        <p class="hint">For the basket's owner. Your basket holds your eggs; send tokens to it from any wallet, then fill an egg with them. Tokens in an egg can leave only by a find, or back to you.</p>
+        <details>
+          <summary>Make a new basket (once)</summary>
+          <p class="hint">Make a NEW, empty account in Kondor for the basket, give it a little KOIN for the set-up Mana (any KOIN left over stays the basket's free KOIN: you can put it in a KOIN egg or withdraw it), then pick it here. Once made, the basket is sealed for good.</p>
+          <div class="form">
+            <label for="deploy-account">New basket account</label>
+            <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+            <label for="deploy-name">Basket name</label>
+            <input id="deploy-name" type="text" maxlength="40" autocomplete="off" placeholder="My egg hunt">
+            <label for="deploy-owner">Owner (your own wallet)</label>
+            <select id="deploy-owner"><option value="">Connect Kondor first</option></select>
+            <button id="deploy" type="button">Check before you sign</button>
+          </div>
+        </details>
+        <details>
+          <summary>Make or change an egg</summary>
+          <div class="form">
+            <label for="egg-id">Egg number (empty: a new egg)</label>
+            <input id="egg-id" type="text" inputmode="numeric" maxlength="10" autocomplete="off">
+            <label for="egg-token">Token (new eggs only)</label>
+            <input id="egg-token" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="1... the token's address" list="known-tokens">
+            <datalist id="known-tokens"></datalist>
+            <label for="egg-title">Name</label>
+            <input id="egg-title" type="text" maxlength="40" autocomplete="off" placeholder="Golden egg">
+            <label for="egg-clue">Clue (shown to everyone)</label>
+            <input id="egg-clue" type="text" maxlength="120" autocomplete="off" placeholder="Where Mana is counted">
+            <label for="egg-page">Page it hides on (empty: no page)</label>
+            <input id="egg-page" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="/mana-calculator/">
+            <label for="egg-mode">Reward</label>
+            <select id="egg-mode">
+              <option value="fixed">The same every find</option>
+              <option value="shrinking">Shrinking: a bit less each find</option>
+              <option value="share">A share of what the egg holds</option>
+            </select>
+            <label for="egg-amount">Reward per find (or the first find's)</label>
+            <input id="egg-amount" type="text" inputmode="decimal" maxlength="30" autocomplete="off" placeholder="2">
+            <label for="egg-step">Less each find (shrinking)</label>
+            <input id="egg-step" type="text" inputmode="decimal" maxlength="30" autocomplete="off" placeholder="0.1">
+            <label for="egg-share">Share of the egg per find, % (share)</label>
+            <input id="egg-share" type="text" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="5">
+            <label for="egg-floor">Lowest reward (shrinking or share; empty: none)</label>
+            <input id="egg-floor" type="text" inputmode="decimal" maxlength="30" autocomplete="off" placeholder="0.5">
+            <label for="egg-max">Most finds (empty: no limit)</label>
+            <input id="egg-max" type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="100">
+            <label for="egg-ends">Ends (empty: never)</label>
+            <input id="egg-ends" type="datetime-local">
+            <label for="egg-word">Magic word (empty: none; it becomes public once someone uses it)</label>
+            <input id="egg-word" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+            <label><input id="egg-keep-word" type="checkbox"> Keep the egg's old magic word</label>
+            <label><input id="egg-paused" type="checkbox"> Paused</label>
+            <button id="egg-save" type="button">Check before you sign</button>
+          </div>
+        </details>
+        <details>
+          <summary>Refill an egg, or move tokens</summary>
+          <div class="form">
+            <label for="move-kind">What to do</label>
+            <select id="move-kind">
+              <option value="refill">Refill an egg from my wallet (send and fill in one go)</option>
+              <option value="fund">Fill an egg from the basket's free tokens</option>
+              <option value="unfund">Take tokens out of an egg (back to free)</option>
+              <option value="withdraw">Send free tokens back to me</option>
+            </select>
+            <label for="move-id">Egg number</label>
+            <input id="move-id" type="text" inputmode="numeric" maxlength="10" autocomplete="off">
+            <label for="move-token">Token (withdraw only)</label>
+            <input id="move-token" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="1..." list="known-tokens">
+            <label for="move-amount">Amount</label>
+            <input id="move-amount" type="text" inputmode="decimal" maxlength="30" autocomplete="off">
+            <button id="move" type="button">Check before you sign</button>
+          </div>
+        </details>
+        <p id="owner-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Show the eggs of a basket and find one from your own app (Node.js 22 or a browser with koilib). The finder signs in their own wallet.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { readEggs, nextReward } from './tools/egg-hunt/src/egg-hunt.js';
+import { sendEggAction } from './tools/egg-hunt/src/send.js';
+
+const reader = createReader({ network: 'local' });
+const basket = '1...the basket address';
+for (const egg of await readEggs(reader, basket)) console.log(egg.id, egg.title, nextReward(egg, Date.now()));
+// provider: a koilib Provider; signer: the finder's own wallet
+await sendEggAction({ provider, reader, signer, basket, network: 'test', action: 'find', args: { id: 1 } });</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>One contract per owner, the "basket" (template koinos-tools-egg-hunt/1), put on the chain from a new, empty account with every "authorizes" switch on. Its authorize lets only its own code move its tokens, so nobody, the owner included, can take an egg's tokens any other way. A new version is a new basket.</li>
+        <li>Each egg pays one token: the same reward every find, a reward that shrinks by a step each find (never below a floor), or a share of what the egg holds. The owner can change the reward, the most finds, the end, the clue, the page, the magic word and pause it at any time, but never its token.</li>
+        <li>Refills: send tokens to the basket with any wallet; they wait there as free tokens until the owner fills an egg. The page's Refill does the send and the fill in one transaction. Free tokens can go back to the owner; tokens in an egg must be taken out first.</li>
+        <li>A find: once per wallet per egg, signed and paid by that wallet, called directly (no contract can find for a wallet). The finder says the least they accept, so a reward that dropped meanwhile is refused, never paid in part. An egg that holds less than one reward waits for a refill.</li>
+        <li>The page an egg hides on and its magic word are part of the game, not a lock: the egg list is public on the chain, and a magic word is public once the first find uses it. Keep each egg's budget to what you are happy to give away.</li>
+        <li>Nothing on a chain can tell one person from many wallets. Each wallet paying its own Mana, the most finds and the owner's budget only make farming slow and costly: keep each egg to what you are happy to give away.</li>
+        <li>Where eggs hide: every 30 minutes the site reads the basket's eggs and the pages they hide on (read only) into egg-hunt/eggs.json; each page shows its egg from that file, with no node read.</li>
+        <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The picture book's hidden BUN drops are fixed, one-time airdrops; airdrop claims are one-time too. No refillable, owner-run egg or faucet contract for any token was found for Koinos (see docs/research/egg-hunt.md), so this code is our own, built from the airdrop claims and game kit patterns.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/egg-hunt">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

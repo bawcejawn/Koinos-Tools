@@ -46,7 +46,6 @@
     "tax-report",
     "token-profile",
     "mana-sponsor",
-    "easter-eggs",
     "fairer-report-cards",
     "token-logos",
     "shop-checkout",
@@ -1200,9 +1199,9 @@
       "tagline": "A small ready Koinos app to build on",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A small, tested app: connect Kondor, read, send with the sign preview, with a light UP token and A Few Pools example (never pushy). A new builder has a working app in minutes.",
-      "page": null
+      "status": "live",
+      "summary": "A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.",
+      "page": "starter-app"
     },
     {
       "id": "code-cookbook",
@@ -1212,9 +1211,9 @@
       "tagline": "Tiny copy-paste recipes for everyday Koinos code",
       "kind": "guide",
       "category": "developer",
-      "status": "planned",
-      "summary": "About 40 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
-      "page": null
+      "status": "live",
+      "summary": "36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
+      "page": "code-cookbook"
     },
     {
       "id": "event-decoder",
@@ -1465,9 +1464,9 @@
       "tagline": "Everyone hits the giant monster once a day",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.",
-      "page": null
+      "page": "boss-raid"
     },
     {
       "id": "word-of-the-block",
@@ -1477,9 +1476,9 @@
       "tagline": "A daily five-letter word, locked on chain",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "A daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak.",
-      "page": null
+      "page": "word-of-the-block"
     },
     {
       "id": "scavenger-hunt",
@@ -1489,9 +1488,9 @@
       "tagline": "Ten clues to real things on Koinos",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.",
-      "page": null
+      "page": "scavenger-hunt"
     },
     {
       "id": "pocket-signer",
@@ -1518,8 +1517,20 @@
       "page": "site-tour"
     },
     {
-      "id": "installable-app",
+      "id": "egg-hunt",
       "number": 128,
+      "name": "Easter egg hunt",
+      "icon": "🥚",
+      "tagline": "Find hidden eggs, win real tokens",
+      "kind": "tool",
+      "category": "play",
+      "status": "live",
+      "summary": "Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.",
+      "page": "egg-hunt"
+    },
+    {
+      "id": "installable-app",
+      "number": 129,
       "name": "Install the hub as an app",
       "icon": "📱",
       "tagline": "Keep Koinos Tools one tap away on your phone",
@@ -1531,7 +1542,7 @@
     },
     {
       "id": "mana-sponsor",
-      "number": 129,
+      "number": 130,
       "name": "Mana sponsor for any app",
       "icon": "⛽",
       "tagline": "Let your app pay the Mana for its newcomers",
@@ -1539,18 +1550,6 @@
       "category": "developer",
       "status": "planned",
       "summary": "A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)",
-      "page": null
-    },
-    {
-      "id": "easter-eggs",
-      "number": 130,
-      "name": "Easter egg finds",
-      "icon": "🥚",
-      "tagline": "Find hidden token eggs around the site",
-      "kind": "tool",
-      "category": "play",
-      "status": "planned",
-      "summary": "Hidden eggs on pages that give tokens when found. The owner fills each egg with any token (like UP) and refills it later; the reward per find is set, can shrink with each find like the airdrops, and the number of finds can be capped.",
       "page": null
     },
     {
@@ -1831,9 +1830,9 @@
       "tagline": "Every swap button carries our tag, and we count the clicks",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
-      "summary": "Every swap, pool and trade button on the site goes to A Few Pools with the Koinos Tools tag, checked by a test, and a monthly click count shows what it brings.",
-      "page": null,
+      "status": "live",
+      "summary": "Every swap, pool and trade button on the site goes to A Few Pools with the Koinos Tools tag (ref=tools), checked by a test, so A Few Pools can count each month what Koinos Tools brings.",
+      "page": "swap-links",
       "upgrades": "swap-links"
     },
     {
@@ -1869,9 +1868,9 @@
       "tagline": "Search engines find every page; links show a picture",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.",
-      "page": null
+      "page": "search-previews"
     },
     {
       "id": "giveaway-mode",

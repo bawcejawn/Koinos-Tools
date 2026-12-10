@@ -1,0 +1,21 @@
+{
+  "name": "my-koinos-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A small Koinos app: connect Kondor, read balances, send KOIN with a preview before signing.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node serve.js",
+    "build": "node serve.js --build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "koilib": "10.0.0",
+    "kondor-js": "1.3.0",
+    "long": "5.3.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
