@@ -17,7 +17,10 @@
 // Version 2 (audit 2026-12-08): only deal numbers this contract handed out can be used (AB-101); on a take the
 // taker must receive exactly the maker's amount (AB-105); the maker can cancel to another wallet of theirs (AB-106);
 // a named taker is listed under their account only once they take the deal, so nobody can fill a stranger's deal
-// list (AB-111). Version 1 stays live for its existing deals; its source is at Koinos Tools commit 40696fb.
+// list (AB-111). Audit 2026-12-09: the busy lock holds the transaction id, so a failure a calling contract ignores
+// can't leave it on and freeze every deal (AB-113); a take names the tokens and amounts the taker reviewed, and is
+// refused unless they match (AB-114). Version 1 stays live for its existing deals (no new deals: the pages stop
+// them); its source is at Koinos Tools commit 40696fb.
 //
 // Tokens are contracts: a deal's tokens run their own code inside the transaction of whoever takes or cancels it.
 // A token the maker picks could, for example, ask for the taker's other tokens. The page warns and needs a tick for
@@ -47,7 +50,7 @@ const TRANSFER: u32 = 0x27f576ca;
 const DEALS_SPACE_ID = 0;   // id (8 bytes, big endian) -> deal
 const COUNT_SPACE_ID = 1;   // number of deals made
 const ACCOUNT_SPACE_ID = 2; // account (25 bytes) + id -> nothing (an index: deals an account made or took)
-const LOCK_SPACE_ID = 3;    // 1 while a deal is being changed (no reentry)
+const LOCK_SPACE_ID = 3;    // the transaction changing a deal (no reentry; see txId)
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -81,6 +84,20 @@ function validNote(n: string): bool {
   return true;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-113, as AB-014/028/029 for gifts, token lock,
+// multisig and polls). Koinos keeps a called contract's storage writes when it ends in a failure its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag left on by such a failure would freeze every deal.
+// A lock left by an earlier transaction never blocks; only a call back in during the same transaction is refused.
+// Our own exits after the lock is taken are System.revert (System.require is one), never System.fail. A failure
+// can still be caught when it comes from a system call such as System.checkAuthority (a wallet's authorize() ending
+// in System.fail): that is the AB-113 path, and it is safe only because nothing but this lock is written before the
+// authority check. Keep it that way: no state write before _requireAuthority.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class Escrow {
   contractId: Uint8Array = System.getContractId();
 
@@ -93,8 +110,8 @@ export class Escrow {
   accounts: Storage.Map<Uint8Array, escrow.empty_object> = new Storage.Map(
     this.contractId, ACCOUNT_SPACE_ID, escrow.empty_object.decode, escrow.empty_object.encode, () => new escrow.empty_object()
   );
-  lock: Storage.Obj<escrow.uint64> = new Storage.Obj(
-    this.contractId, LOCK_SPACE_ID, escrow.uint64.decode, escrow.uint64.encode, () => new escrow.uint64()
+  lock: Storage.Obj<escrow.busy_lock> = new Storage.Obj(
+    this.contractId, LOCK_SPACE_ID, escrow.busy_lock.decode, escrow.busy_lock.encode, () => new escrow.busy_lock()
   );
 
   // ---------- helpers ----------
@@ -104,14 +121,15 @@ export class Escrow {
   }
 
   _enter(): void {
-    System.require(this.lock.get()!.value == 0, "busy: try again");
-    const one = new escrow.uint64();
-    one.value = 1;
-    this.lock.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
+    const l = new escrow.busy_lock();
+    l.transaction = id;
+    this.lock.put(l);
   }
 
   _exit(): void {
-    this.lock.put(new escrow.uint64());
+    this.lock.remove();
   }
 
   // The chain's authority check passes for ANY contract running inside a transaction the account signed, so a
@@ -294,6 +312,12 @@ export class Escrow {
     System.require(!Arrays.equal(args.taker, d.maker), "the maker can't take their own deal: cancel it instead");
     System.require(!Arrays.equal(args.taker, this.contractId), "the escrow itself can't be a side");
     if (d.taker.length > 0) System.require(Arrays.equal(args.taker, d.taker), "this deal is only for one wallet, and it is not this one");
+    // the terms the taker reviewed must be the deal's terms (AB-114): a lying node can't change what they pay or get
+    System.require(
+      Arrays.equal(args.give_token, d.give_token) && args.give_amount == d.give_amount &&
+      Arrays.equal(args.get_token, d.get_token) && args.get_amount == d.get_amount,
+      "the deal's terms are not the ones you reviewed: nothing was taken"
+    );
     this._requireAuthority(args.taker, "taker");
 
     d.state = DONE;

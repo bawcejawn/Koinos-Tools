@@ -33,7 +33,7 @@ const TRANSFER: u32 = 0x27f576ca;
 
 const LOCKS_SPACE_ID = 0;  // id (8 bytes, big endian) -> lock
 const COUNT_SPACE_ID = 1;  // number of locks made
-const BUSY_SPACE_ID = 2;   // 1 while a lock is being changed (no reentry)
+const BUSY_SPACE_ID = 2;   // the transaction changing a lock (no reentry; see txId)
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -45,6 +45,20 @@ function idKey(id: u64): Uint8Array {
   return k;
 }
 
+// The busy lock holds the id of the transaction that took it (audit AB-113, as AB-014/028/029 for gifts, token lock,
+// multisig and polls). Koinos keeps a called contract's storage writes when it ends in a failure its caller ignores
+// (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag left on by such a failure would freeze every lock.
+// A lock left by an earlier transaction never blocks; only a call back in during the same transaction is refused.
+// Our own exits after the lock is taken are System.revert (System.require is one), never System.fail. A failure
+// can still be caught when it comes from a system call such as System.checkAuthority (a wallet's authorize() ending
+// in System.fail): that is the AB-113 path, and it is safe only because nothing but this lock is written before the
+// authority check. Keep it that way: no state write before _requireAuthority.
+function txId(): Uint8Array {
+  const v = System.getTransactionField("id");
+  System.require(v != null && v!.bytes_value.length > 0, "could not read this transaction's id");
+  return v!.bytes_value;
+}
+
 export class Htlc {
   contractId: Uint8Array = System.getContractId();
 
@@ -54,8 +68,8 @@ export class Htlc {
   count: Storage.Obj<htlc.uint64> = new Storage.Obj(
     this.contractId, COUNT_SPACE_ID, htlc.uint64.decode, htlc.uint64.encode, () => new htlc.uint64()
   );
-  busy: Storage.Obj<htlc.uint64> = new Storage.Obj(
-    this.contractId, BUSY_SPACE_ID, htlc.uint64.decode, htlc.uint64.encode, () => new htlc.uint64()
+  busy: Storage.Obj<htlc.busy_lock> = new Storage.Obj(
+    this.contractId, BUSY_SPACE_ID, htlc.busy_lock.decode, htlc.busy_lock.encode, () => new htlc.busy_lock()
   );
 
   // ---------- helpers ----------
@@ -65,14 +79,15 @@ export class Htlc {
   }
 
   _enter(): void {
-    System.require(this.busy.get()!.value == 0, "busy: try again");
-    const one = new htlc.uint64();
-    one.value = 1;
-    this.busy.put(one);
+    const id = txId();
+    System.require(!Arrays.equal(this.busy.get()!.transaction, id), "busy: try again");
+    const l = new htlc.busy_lock();
+    l.transaction = id;
+    this.busy.put(l);
   }
 
   _exit(): void {
-    this.busy.put(new htlc.uint64());
+    this.busy.remove();
   }
 
   _balance(token: Uint8Array): u64 {
@@ -142,7 +157,7 @@ export class Htlc {
 
   // ---------- actions ----------
 
-  // Every change takes the busy flag FIRST, before any read and before any authority check: checking a smart
+  // Every change takes the busy lock FIRST, before any read and before any authority check: checking a smart
   // wallet's authority runs its authorize(), which could otherwise call back in.
   lock(args: htlc.lock_args): htlc.lock {
     this._enter();

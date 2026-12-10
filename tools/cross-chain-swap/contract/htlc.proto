@@ -9,6 +9,10 @@ import "koinos/options.proto";
 message empty_object {
 }
 
+message busy_lock {
+  bytes transaction = 1;
+}
+
 message uint64 {
   uint64 value = 1 [jstype = JS_STRING];
 }

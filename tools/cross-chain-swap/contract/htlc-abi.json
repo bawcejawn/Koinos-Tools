@@ -67,6 +67,14 @@
           "empty_object": {
             "fields": {}
           },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
+          },
           "uint64": {
             "fields": {
               "value": {

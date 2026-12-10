@@ -13,6 +13,8 @@ export const ABI_EXPORT = 'HTLC_ABI';
 // [field number, name, type]
 export const MESSAGES = {
   empty_object: [],
+  // the busy lock holds the id of the transaction that took it (AB-113)
+  busy_lock: [[1, 'transaction', 'bytes']],
   uint64: [[1, 'value', 'uint64']],
   // the standard token calls the contract makes
   balance_of_args: [[1, 'owner', 'address']],

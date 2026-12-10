@@ -21,6 +21,7 @@ import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 import { HTLC_ABI } from '../src/abi.js';
 import { EVM, KOINOS } from '../src/chains.js';
 import {
@@ -354,6 +355,34 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       assert.match(result, /busy|already closed/);
       assert.equal(await balance(KOIN, H), held);
     }
+  });
+
+  // AB-113 (and AB-112 done right): a REAL caught System.fail. A smart wallet whose authorize() ends in System.fail is
+  // named as the sender; its own contract calls lock and ignores the failure, so Koinos keeps the lock contract's
+  // writes. A plain busy flag would stay on and freeze every lock; the lock keyed by the transaction id never blocks a
+  // later transaction.
+  await t.test('Koinos (AB-113): a failure inside the lock contract that the caller catches and ignores never leaves it busy', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const X = key.getAddress();
+    const up = { upload_contract: { contract_id: X, bytecode: utils.encodeBase64url(buildAttackContract('ignore-fail')), abi: JSON.stringify(IGNORE_FAIL_ABI), authorizes_call_contract: true } };
+    assert.equal(await raw(key, [up]), 'ok');
+    await chain.fund(X, { koin: '10', token: '0' });
+    const x = new Contract({ id: X, abi: IGNORE_FAIL_ABI, provider });
+    assert.equal(await raw(bob, [(await x.functions.set_authorize({ how: 1, target: X, entry: 0, args: '' }, { onlyOperation: true })).operation]), 'ok');
+    const now = await kNow();
+    const count = async () => BigInt((await htlc(H).functions.get_info({})).result?.lock_count ?? 0);
+    const before = await count();
+    const inner = (await op(H, 'lock', { sender: X, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })).call_contract;
+    const ignoring = (await x.functions.call_ignore({ target: H, entry: inner.entry_point, args: inner.args }, { onlyOperation: true })).operation;
+    const result = await raw(bob, [ignoring]);
+    // the attack path must really run: the caller caught the failure and the chain KEPT the transaction
+    assert.equal(result, 'ok', `the caller's transaction must be kept for this test to mean anything: ${result.slice(0, 120)}`);
+    assert.equal(await count(), before, 'the failed lock made no lock');
+    // the next transaction works: the lock contract was not left busy
+    const r = await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: KOIN, amount: String(E8), hashlock: `0x${await hashOf(newSecret())}`, deadline: String(now + 2 * HOUR) })]);
+    assert.equal(r, 'ok');
+    assert.equal(await count(), before + 1n);
   });
 
   await t.test('Koinos: a contract the sender called for something else can\'t lock their coins; set-up accounts with allowances are refused', async () => {

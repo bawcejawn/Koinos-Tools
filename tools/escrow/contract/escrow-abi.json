@@ -94,6 +94,14 @@
           "empty_object": {
             "fields": {}
           },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
+          },
           "uint64": {
             "fields": {
               "value": {
@@ -313,6 +321,34 @@
                 "id": 2,
                 "options": {
                   "(btype)": "ADDRESS"
+                }
+              },
+              "give_token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "give_amount": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "get_token": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "get_amount": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
                 }
               }
             }
