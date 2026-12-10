@@ -152,7 +152,9 @@
     "scam-reports": "node tools/report-scam/src/cli.js",
     "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js",
     "test:starter-app": "node --test tools/starter-app/e2e/starter-app.e2e.js",
-    "test:starter-app-chain": "node --test tools/starter-app/e2e/template-app.e2e.js"
+    "test:starter-app-chain": "node --test tools/starter-app/e2e/template-app.e2e.js",
+    "code-cookbook": "node tools/code-cookbook/scripts/build.js",
+    "test:code-cookbook": "node --test tools/code-cookbook/e2e/code-cookbook.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

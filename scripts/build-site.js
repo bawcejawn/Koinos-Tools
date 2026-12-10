@@ -109,6 +109,7 @@ export const TOOL_SOURCES = [
   'tools/egg-hunt/src',
   'tools/report-scam/src',
   'tools/starter-app/src',
+  'tools/code-cookbook/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
