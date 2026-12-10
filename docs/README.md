@@ -78,6 +78,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
 - [Chain scavenger hunt](research/scavenger-hunt.md): ten weekly clues checked against real blocks and this site's lists (item 125).
 - [Found in search, nice when shared](research/search-previews.md): Open Graph tags, sitemap and RSS feeds, made without a site generator (item 156).
+- [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 128).
 - [Weekly challenge](research/weekly-challenge.md): one shared weekly goal counted from This week on Koinos's data (item 117).
 
 ## Upstream proposals
