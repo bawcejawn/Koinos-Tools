@@ -238,7 +238,8 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
     const end = start < 0 ? -1 : topics.indexOf('\n  ],', start);
     if (start < 0 || end < 0) throw new KitError(`site/assets/topics.js has no sections for the group "${tool.category}"`);
     const block = topics.slice(start, end);
-    const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: '([^']*)', ids: \[[^\]]*\] \}/g)];
+    // A label is in single quotes, or double quotes when it has an apostrophe ("What's happening on Koinos").
+    const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: (?:'[^']*'|"[^"]*"), ids: \[[^\]]*\] \}/g)];
     if (!sections.length) throw new KitError(`site/assets/topics.js: no sections found for "${tool.category}"`);
     topic = args.topic ?? sections[0][1];
     const hit = sections.find((m) => m[1] === topic);

@@ -609,6 +609,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "sponsor-spots",
+  "page": "sponsor-spots",
+  "name": "Sponsor spots",
+  "icon": "📣",
+  "tagline": "Projects book a labelled spot, paid in KOIN",
+  "category": "network"
+ },
+ {
   "id": "partner-links",
   "page": "partner-links",
   "name": "Partner links",

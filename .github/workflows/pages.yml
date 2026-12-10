@@ -180,17 +180,36 @@ jobs:
           --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
       # READ ONLY: the supporters wall on the tip jar page (site/tip-jar/supporters.json): everyone who tipped the donate
       # address 1 KOIN or more in the last 30 days, with their @name, from the public nodes. The published file is put in
-      # place first, so if the update fails the same wall is published again.
+      # place first (else the repo's empty wall), so if the update fails the same wall is published again.
       - name: Supporters wall, the published file (read only)
         continue-on-error: true
         timeout-minutes: 2
         env:
           BASE: ${{ steps.pages.outputs.base_url }}
-        run: curl -fsS --max-time 30 --retry 3 "$BASE/tip-jar/supporters.json" -o site/tip-jar/supporters.json || rm -f site/tip-jar/supporters.json
+        run: curl -fsS --max-time 30 --retry 3 "$BASE/tip-jar/supporters.json" -o "$RUNNER_TEMP/supporters.json" && mv "$RUNNER_TEMP/supporters.json" site/tip-jar/supporters.json
       - name: Supporters wall (read only)
         continue-on-error: true
         timeout-minutes: 4
         run: npm run supporters-wall -- --out site/tip-jar/supporters.json
+      # READ ONLY: the sponsor spots (site/sponsor-spots/spots.json): the booking issues Carl approved (label
+      # sponsor-approved) and, from the public nodes, which of them are paid. The published file is put in place first
+      # (else the repo's empty one), so if the update fails the same spots are published again.
+      - name: Sponsor spots, the published file (read only)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: curl -fsS --max-time 30 --retry 3 "$BASE/sponsor-spots/spots.json" -o "$RUNNER_TEMP/spots.json" && mv "$RUNNER_TEMP/spots.json" site/sponsor-spots/spots.json
+      - name: Sponsor spots (read only)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="${RUNNER_TEMP}/sponsor-spots"
+          mkdir -p "$dir"
+          gh api "repos/${GITHUB_REPOSITORY}/issues?labels=sponsor-approved&state=all&per_page=100" > "$dir/issues.json"
+          npm run sponsor-spots -- --issues "$dir/issues.json" --out site/sponsor-spots/spots.json
       # READ ONLY: the eggs of this site's egg basket that hide on a page (site/egg-hunt/eggs.json), so each page can
       # draw its egg with no node read. With no basket yet it writes an empty list; if it fails, the repo's file is published.
       - name: Egg hunt, where the eggs hide (read only)

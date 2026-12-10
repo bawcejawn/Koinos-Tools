@@ -379,6 +379,8 @@ npm run test:search-previews # Found in search, nice when shared: the page in a 
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
 npm run test:partner-links # Partner links: the page in a browser: every service labelled, links open safely, nothing read from outside (needs Playwright's Chromium)
 npm run test:classroom-pack # Classroom pack in a browser: three lessons, their links, Copy as text, printing one lesson, no node read (needs Playwright's Chromium)
+npm run sponsor-spots -- --issues <file> # the sponsor spots file: approved bookings and which are paid, from the tip address's history (read only; the Pages build runs it)
+npm run test:sponsor-spots # Sponsor spots in a browser: a paid week labelled Sponsored, our own projects in empty weeks, the booking page, no node read (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

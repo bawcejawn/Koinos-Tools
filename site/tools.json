@@ -9,7 +9,6 @@
     "game-night",
     "scam-message-check",
     "got-hacked",
-    "sponsor-spots",
     "auto-posts",
     "proof-of-when",
     "certificates",
@@ -1787,9 +1786,9 @@
       "tagline": "Projects book a labelled spot, paid in KOIN",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
-      "page": null
+      "page": "sponsor-spots"
     },
     {
       "id": "supporters-wall",
