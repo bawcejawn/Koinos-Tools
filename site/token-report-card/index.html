@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -118,6 +119,8 @@
       </section>
     </section>
 
+    <div data-sponsor-spot hidden></div>
+
     <h2>Code example</h2>
     <p>Grade a token from your own app or bot (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { loadSiteFiles, reportCard } from './tools/token-report-card/src/report.js';
@@ -139,6 +142,8 @@ for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
         <li><strong>Taxes</strong>: read from the launch template's settings. Other tokens can't say theirs in a way anyone can check.</li>
         <li><strong>Holders and locks</strong>: from the token's own history, like <a href="../token-holders/">token holders</a>. Pools and
           <a href="../token-lock/">token locks</a> are not counted as people. Very long histories are not graded here.</li>
+        <li><strong>Activity</strong>: when the token was last used and how often in the last 30 days, from its newest history. Over a year
+          with no use: it looks abandoned.</li>
         <li><strong>Pools</strong>: A Few Pools first, then KoinDX, against KOIN and the stablecoins.</li>
       </ul>
       <h3>What already exists</h3>

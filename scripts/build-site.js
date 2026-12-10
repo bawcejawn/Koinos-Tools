@@ -116,6 +116,8 @@ export const TOOL_SOURCES = [
   'tools/search-previews/src',
   'tools/partner-links/src',
   'tools/weekly-challenge/src',
+  'tools/classroom-pack/src',
+  'tools/sponsor-spots/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

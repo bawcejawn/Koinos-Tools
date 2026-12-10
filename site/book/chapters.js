@@ -452,6 +452,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
         tools: ['site-tour'],
       },
+      {
+        id: 'classroom-pack',
+        text: 'Sam\'s teacher reads this book with the whole class, then everyone plays the scam text quiz. Teachers get three free lessons, ready to print.',
+        scene: { bg: 'home', cast: ['sam:point:happy', 'kim:wave'], props: ['book'], say: 'Class game!' },
+        tools: ['classroom-pack'],
+      },
     ],
   },
   {

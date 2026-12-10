@@ -134,4 +134,32 @@ test('tip jar page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await tiny.page.isDisabled('#tip-now'), true);
     await tiny.page.close();
   });
+  await t.test('supporters wall: names from the build\'s file, expired ones left out, a link to tip; a missing file says so', async () => {
+    const now = Date.now();
+    const ANA = addressFrom('wall-ana');
+    const BEN = addressFrom('wall-ben');
+    const OLD = addressFrom('wall-old');
+    const file = { format: 'koinos-tools-supporters/1', jar: '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB', days: 30, updated: now, min: '100000000', complete: true,
+      supporters: [
+        { address: ANA, name: 'ana', last: now - 86_400_000, until: now + 29 * 86_400_000 },
+        { address: BEN, name: null, last: now - 2 * 86_400_000, until: now + 28 * 86_400_000 },
+        { address: OLD, name: 'old', last: now - 31 * 86_400_000, until: now - 86_400_000 },
+      ] };
+    const { page, errors, dialogs } = await open(base, koin(), { goto: false });
+    await page.route('**/tip-jar/supporters.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(file) }));
+    await page.goto(base);
+    await page.waitForFunction(() => /Thank you! 2 supporters/.test(document.querySelector('#wall-status').textContent));
+    const names = await page.$$eval('#wall-list strong', (els) => els.map((e) => e.textContent));
+    assert.deepEqual(names, ['@ana', `${BEN.slice(0, 6)}…${BEN.slice(-4)}`]);
+    assert.equal(await page.getAttribute('#wall-tip', 'href'), '/tip-jar/?to=199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB&title=Support+Koinos+Tools');
+    assert.doesNotMatch(await page.textContent('#wall-list'), /KOIN|\d\.\d/, 'no amounts');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await page.close();
+    const other = await open(base, koin(), { goto: false });
+    await other.page.route('**/tip-jar/supporters.json', (route) => route.fulfill({ status: 404, body: 'none' }));
+    await other.page.goto(base);
+    await other.page.waitForFunction(() => /each site update/.test(document.querySelector('#wall-status').textContent));
+    await other.page.close();
+  });
 });

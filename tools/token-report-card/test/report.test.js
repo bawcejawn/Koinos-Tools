@@ -207,7 +207,9 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(kinds[AFP], 'pool');
   assert.equal(kinds[LOCKER], 'lock');
   assert.ok(card.holders.some((h) => WALLETS.includes(h.address) && h.kind === 'wallet'));
-  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'].includes(c.method)), 'read calls only');
+  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'].includes(c.method)), 'read calls only');
+  assert.equal(byId(card, 'activity').level, 'good', 'used a day ago');
+  assert.match(byId(card, 'activity').title, /^Activity: alive \(last used 1 day ago/);
 });
 
 test('report card: one wallet holding 90%, unknown code and no pools is an F', async () => {

@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="supporters.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -114,6 +115,15 @@
         <p id="tip-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">Pressing Tip opens a preview on the <a href="../pay-links/">Pay me links</a> page; you pay there in Kondor. Want your own? <a href="./">Make a tip button</a>.</p>
       </section>
+    </section>
+
+    <section id="wall" class="supporters-wall" aria-labelledby="wall-title">
+      <h2 id="wall-title">💛 Supporters wall</h2>
+      <p>Koinos Tools is free. Everyone who tips it 1 KOIN or more gets their @name (or address) here for 30 days,
+        read straight from the chain. No sign-up; amounts are never shown.</p>
+      <p id="wall-status" class="result" role="status" aria-live="polite">Loading the wall…</p>
+      <ul id="wall-list" class="wall-list"></ul>
+      <p class="actions"><a id="wall-tip" class="button" href="./">Tip Koinos Tools</a></p>
     </section>
 
     <h2>Code example</h2>

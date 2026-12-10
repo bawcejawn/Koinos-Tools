@@ -49,11 +49,12 @@ node (`--node http://127.0.0.1:8080` where the command takes it), so it doesn't 
 | Names (`names.yml`) | `npm run names:recheck` | Carl's node, weekly |
 | Price feed (`twap-price-mainnet.yml`) | `npm run twap-price:check-mainnet` | Carl's node, weekly |
 | Burn rewards (`burn-rewards-mainnet.yml`) | `npm run burn-rewards -- --check` | Carl's node, weekly |
+| KoinDX pairs list (from PR 262) | `npm run koindx-pairs -- --memory <folder> --out site/known-contracts/koindx-pairs.json` | Carl's node, weekly, by pull request |
 | Contract audit code read (`contract-audit.yml`, monthly) | `npm run contract-audit -- build --code <folder>` | Carl's node, monthly |
 
-Not built on `main` yet, and planned the same way: supporters wall (`npm run supporters-wall`), sponsor spots
-(`npm run sponsor-spots`), weekly challenge target (`npm run weekly-challenge`) and the weekly social posts
-(`npm run auto-post`): none of them gets a GitHub workflow.
+Also run by hand, the same way: supporters wall (`npm run supporters-wall`), sponsor spots
+(`npm run sponsor-spots -- --issues <file>`), the weekly challenge target (`npm run weekly-challenge`, after This week)
+and the weekly social posts (`npm run auto-post`): none of them has a GitHub workflow.
 
 ## Why these two places
 

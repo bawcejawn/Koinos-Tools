@@ -15,7 +15,7 @@ and other pools, and write it down in the shared [swap quote standard](../../sta
 | [`quote.js`](src/quote.js) | `buildQuote` and `validateQuote`: the shared quote format. |
 | [`chain.js`](src/chain.js) | Read-only reads of KoinDX pairs and Trade Koinos books from a node, with time limits and failover. |
 | [`venues.js`](src/venues.js) | Mainnet addresses, `loadVenues`, and the demo market. |
-| [`format.js`](src/format.js) | Amounts to and from text, routes in plain words. |
+| [`format.js`](src/format.js) | Amounts to and from text, routes in plain words, and `priceWarning(quote)`: "this swap moves the price 12%" before signing, with `confirm` at 5% or more (item 94). |
 
 ```js
 import { MAINNET, rpc, loadVenues, bestRoute, buildQuote, validateQuote } from './src/index.js';

@@ -18,3 +18,20 @@ uses real Koinos tokens or addresses. Our token list and chain memory already ho
 - A seeded random source (mulberry32) makes "today's ten" the same for everyone (seed = UTC date). `?seed=` replays a set.
 - The page reads only this site's token list files. There is no node, no wallet and nothing saved. Saving a score on chain
   comes with the game kit (item 112).
+
+## Item 163: Scam text quiz
+
+**Real-world use.** Most scams that reach families are not crypto: a parcel fee text, a fake bank alert, "Hi Mum, new
+number", a prize you never entered. Older relatives are the usual target. A quick quiz played together teaches the
+few signs that stop most of them.
+
+**What exists (checked 2026-12-10).** Banks and consumer groups publish phishing quizzes, mostly for email, and
+Google's phishing quiz covers emails only. None mixes texts, emails and DMs with real messages in between, and none
+leads on to the Koinos version.
+
+**What we built.** An everyday edition on the Spot the fake page (`tools/spot-the-fake/src/everyday.js`; open it with
+`?mode=everyday`). Ten made-up messages, one at a time: scam or real? Every ten has 2 to 4 real messages, so "always
+say scam" never gets 10 of 10. Each answer names the warning sign and what to do instead. The messages are written
+for the game: senders are plain words ("Your bank", "Parcel service"), never a real company (a test checks well-known
+names), phone numbers come from the ranges set aside for fiction (555-01xx, +44 7700 900xxx), and links are shown as
+plain text, never as something to open. Nothing is loaded or saved; the share line has its own name and link.

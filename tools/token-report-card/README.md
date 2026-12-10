@@ -25,6 +25,7 @@ supply in pools is the A Few Pools contract's balance plus every KoinDX reserve;
 and basket contracts are counted apart and are not people. The holders check reads the newest 3,000 history
 entries; **Read every holder** on the page (`readEveryHolder`) reads the rest in the browser and re-grades,
 and mainnet cards link A Few Pools' holders page too.
+| Activity (item 67): alive, quiet (over 90 days), looks abandoned (over a year, amber) | the token's newest 50 history entries and their block times (`src/activity.js`, the [wallet history](../wallet-history/)'s `addTimes`) |
 
 The grade: start at 100; red takes 30, amber 10, a plain note 2, green nothing. A check this site could not
 make (grey, like taxes outside the launch template or a very long history) costs nothing, but with 2 or more

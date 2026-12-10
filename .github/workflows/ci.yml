@@ -445,6 +445,22 @@ jobs:
       - name: "Weekly challenge page"
         timeout-minutes: 15
         run: npm run test:weekly-challenge
+      # The Secret Santa draw on the raffle page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Secret Santa draw page"
+        timeout-minutes: 15
+        run: npm run test:secret-santa
+      # The bracket maker on the raffle page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Bracket maker page"
+        timeout-minutes: 15
+        run: npm run test:bracket-maker
+      # The Classroom pack page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Classroom pack page"
+        timeout-minutes: 15
+        run: npm run test:classroom-pack
+      # The Sponsor spots page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Sponsor spots page"
+        timeout-minutes: 15
+        run: npm run test:sponsor-spots
   chain-1:
     # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
     # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.

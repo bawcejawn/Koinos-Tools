@@ -9,7 +9,7 @@ export const TOPICS = {
     { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send'] },
     { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety', 'report-scam'] },
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names', 'koinos-card'] },
-    { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour', 'installable-app', 'partner-links'] },
+    { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour', 'installable-app', 'partner-links', 'classroom-pack'] },
   ],
   trading: [
     { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
@@ -25,7 +25,7 @@ export const TOPICS = {
   network: [
     { id: 'official', label: 'Find the real sites', ids: ['official-links'] },
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
-    { id: 'health', label: "What's happening on Koinos", ids: ['this-week', 'new-on-koinos', 'health-board', 'upgrade-transparency', 'governance-tracker'] },
+    { id: 'health', label: "What's happening on Koinos", ids: ['this-week', 'new-on-koinos', 'health-board', 'upgrade-transparency', 'governance-tracker', 'sponsor-spots'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [

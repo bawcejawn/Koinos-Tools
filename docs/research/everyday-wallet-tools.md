@@ -108,3 +108,17 @@ wallet's history for it. Built on our own address check (`looksAlike`) and walle
   tie is shown once.
 - A real look-alike can't be made on the local test chain (about 10^12 tries), so the browser test uses a pretend
   node with crafted look-alike addresses in the real account-history layout.
+
+## Item 73: Wallet trust check (part of the address check)
+
+Before a person-to-person deal, the address check now shows a **Before a deal** card: how old the wallet is, when it
+was last active, scam reports (item 71) and its @name.
+
+- **Prior art:** on other chains, explorers and wallets show "first funded" and "last active" dates, and OTC desks ask
+  for a wallet's age before a deal; Koinos explorers show the history but not the age in one line. Nothing to reuse.
+- **How:** two `account_history.get_account_history` reads of one entry each (newest first, then `ascending` from
+  seq 0), and the times of their blocks through `transaction_store` and `block_store` (the wallet history's
+  `addTimes`). No extra reads for an address with no history.
+- **Rules:** a plain wallet first seen less than 7 days ago is amber ("start with a small amount, or use escrow on
+  A Few Pools"); under 30 days is a note. A contract's age is only a note. A failed read says so and is never "fine".
+  Escrow itself stays on A Few Pools (Carl, 2026-12-06).

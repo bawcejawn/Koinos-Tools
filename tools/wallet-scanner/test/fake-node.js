@@ -76,8 +76,10 @@ export function fakeNode(chain) {
     if (method === 'account_history.get_account_history') {
       if (chain.history === null) return nodeError('unknown method account_history');
       const all = chain.history?.[params.address] ?? [];
-      const from = params.seq_num === undefined ? Infinity : Number(params.seq_num);
-      const values = all.filter((e) => Number(e.seq_num) <= from).slice(0, params.limit);
+      // ascending: oldest first from seq_num (default 0); otherwise newest first from seq_num.
+      const values = params.ascending
+        ? all.filter((e) => Number(e.seq_num) >= Number(params.seq_num ?? 0)).sort((x, y) => Number(x.seq_num) - Number(y.seq_num)).slice(0, params.limit)
+        : all.filter((e) => Number(e.seq_num) <= (params.seq_num === undefined ? Infinity : Number(params.seq_num))).slice(0, params.limit);
       return ok(values.length ? { values } : {});
     }
     return nodeError(`unknown method ${method}`);

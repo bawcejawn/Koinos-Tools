@@ -617,6 +617,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "sponsor-spots",
+  "page": "sponsor-spots",
+  "name": "Sponsor spots",
+  "icon": "📣",
+  "tagline": "Projects book a labelled spot, paid in KOIN",
+  "category": "network"
+ },
+ {
   "id": "partner-links",
   "page": "partner-links",
   "name": "Partner links",
@@ -631,5 +639,13 @@ export const TOOLS = [
   "icon": "🔎",
   "tagline": "Search engines find every page; links show a picture",
   "category": "developer"
+ },
+ {
+  "id": "classroom-pack",
+  "page": "classroom-pack",
+  "name": "Classroom pack",
+  "icon": "🍎",
+  "tagline": "Teach online money and scams with the picture book",
+  "category": "wallet"
  }
 ];

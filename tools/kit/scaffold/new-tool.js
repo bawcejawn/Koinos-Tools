@@ -89,6 +89,32 @@ export function readmeRow(tool, order) {
   return `| ${order} | ${tool.number} | ${tool.name}: ${lowerFirst(tool.summary)} | ${group(tool.category)} | ${tool.kind} | ${tool.status} |`;
 }
 
+// The README "### Build order" list, written from buildOrder: "N. <icon> <name> (#<number>)", "(parked)" after a parked one.
+export function writeBuildOrderList(readme, registry) {
+  const lines = readme.split('\n');
+  const heading = lines.indexOf('### Build order');
+  if (heading < 0) return readme; // an older README without the list
+  const start = lines.findIndex((l, i) => i > heading && /^1\. /.test(l));
+  if (start < 0) throw new KitError('README.md: no numbered list under "### Build order"');
+  let end = start;
+  while (end < lines.length && /^\d+\. /.test(lines[end])) end += 1;
+  const byId = new Map(registry.tools.map((t) => [t.id, t]));
+  const list = (registry.buildOrder ?? []).map((id, i) => {
+    const t = byId.get(id);
+    return `${i + 1}. ${t.icon} ${t.name} (#${t.number})${t.parked ? ' (parked)' : ''}`;
+  });
+  lines.splice(start, end - start, ...list);
+  return lines.join('\n');
+}
+
+// A new planned item goes at the end of buildOrder, before any parked ones (they stay last).
+function withPlanned(order, id, tools) {
+  if (!Array.isArray(order)) return order;
+  const parked = new Set(tools.filter((t) => t.parked).map((t) => t.id));
+  const at = order.findIndex((x) => parked.has(x));
+  return at < 0 ? [...order, id] : [...order.slice(0, at), id, ...order.slice(at)];
+}
+
 export function planTool(files, args) {
   const [id] = args._;
   const registry = json(files.read('site/tools.json'));
@@ -112,6 +138,7 @@ export function planTool(files, args) {
   const bad = unsafeFields(tool);
   if (bad.length) throw new KitError(`--${bad.join(', --')}: one plain line, without | \` < > \\ \${ or */`);
   const next = { ...registry, tools: [...registry.tools, tool] };
+  if (registry.buildOrder) next.buildOrder = withPlanned(registry.buildOrder, id, registry.tools);
   const problems = validateRegistry(next);
   if (!KINDS.includes(kind)) problems.push(`--kind must be one of ${KINDS.join(', ')}`);
   if (problems.length) throw new KitError(`The new item is not valid:\n- ${problems.join('\n- ')}`);
@@ -121,7 +148,7 @@ export function planTool(files, args) {
   const last = lines.map((l, i) => (/^\| \d+ \| \d+ \|/.test(l) ? i : -1)).filter((i) => i >= 0).pop();
   if (last === undefined) throw new KitError('README.md: no roadmap table found');
   lines.splice(last + 1, 0, readmeRow(tool, next.tools.length));
-  files.write('README.md', lines.join('\n'));
+  files.write('README.md', writeBuildOrderList(lines.join('\n'), next));
   return tool;
 }
 
@@ -158,7 +185,9 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   // The roadmap: live, with its page (site/tools.json and the README row).
   const live = { ...tool, status: 'live', page: id };
   const tools = registry.tools.map((t, i) => (i === index ? live : t));
-  files.write('site/tools.json', writeJson({ ...registry, tools }));
+  const built = { ...registry, tools };
+  if (Array.isArray(registry.buildOrder)) built.buildOrder = registry.buildOrder.filter((x) => x !== id); // live items leave it
+  files.write('site/tools.json', writeJson(built));
   const readme = files.read('README.md');
   const rowStart = readme.split('\n').findIndex((l) => new RegExp(`^\\| \\d+ \\| ${tool.number} \\|`).test(l));
   if (rowStart < 0) throw new KitError(`README.md: no roadmap row for item ${tool.number}`);
@@ -168,7 +197,7 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   cells[2] = `${cells[2].replace(/\s+$/, '')} [Page](https://koinos-tools.pages.dev/${id}/), [code](tools/${id}/)`;
   cells[cells.length - 1] = 'live |';
   lines[rowStart] = cells.join(' | ');
-  files.write('README.md', lines.join('\n'));
+  files.write('README.md', writeBuildOrderList(lines.join('\n'), built));
 
   // npm script, CLAUDE.md command list, CI job.
   const pkg = json(files.read('package.json'));
@@ -211,7 +240,8 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
     const end = start < 0 ? -1 : topics.indexOf('\n  ],', start);
     if (start < 0 || end < 0) throw new KitError(`site/assets/topics.js has no sections for the group "${tool.category}"`);
     const block = topics.slice(start, end);
-    const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: '([^']*)', ids: \[[^\]]*\] \}/g)];
+    // A label is in single quotes, or double quotes when it has an apostrophe ("What's happening on Koinos").
+    const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: (?:'[^']*'|"[^"]*"), ids: \[[^\]]*\] \}/g)];
     if (!sections.length) throw new KitError(`site/assets/topics.js: no sections found for "${tool.category}"`);
     topic = args.topic ?? sections[0][1];
     const hit = sections.find((m) => m[1] === topic);

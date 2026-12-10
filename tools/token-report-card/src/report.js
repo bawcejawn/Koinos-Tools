@@ -9,6 +9,7 @@
 //  - Holders:   the token's own history and balances (tools/token-holders), with pools and token locks
 //               (tools/liquidity-positions, tools/token-lock) told apart from people;
 //  - Locks:     how much of the supply sits in a Koinos Tools token lock (its code fingerprint);
+//  - Activity:  when it was last used and how busy it is (item 67, src/activity.js);
 //  - Pools:     how deep its pools are, A Few Pools first, then KoinDX (tools/liquidity-positions,
 //               tools/swap-quote).
 // The grade is a sum of the reasons, so anyone can see why a token got it (GRADING below).
@@ -30,6 +31,7 @@ import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.
 import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
 
@@ -136,6 +138,9 @@ export const IMPROVE = Object.freeze({
   }),
   locks: Object.freeze({
     ok: { text: 'Lock the team\'s share or your pool shares in a token lock, so people can see they can\'t be pulled early.', href: `${SITE}token-lock/`, label: 'Token lock' },
+  }),
+  activity: Object.freeze({
+    warn: { text: 'Bring it back to life in the open: a fair airdrop claim anyone can take gives people a reason to use it again.', href: `${SITE}airdrop-claims/`, label: 'Airdrop claims' },
   }),
   pools: Object.freeze({
     bad: { text: 'Add a pool against KOIN: anyone can make a pair on KoinDX, and A Few Pools adds pairs on request.', href: 'https://koindx.com/pools', label: 'KoinDX pools' },
@@ -516,6 +521,10 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   const ratio = await koinPerStable(url, venues, options);
   const held = await readHeld(url, token, pools, { venues, known: network === 'mainnet' ? checked.files.knownContracts : null, options });
 
+  onProgress('Checking when it was last used…');
+  // A system token (KOIN, VHP) is part of Koinos itself: no read needed.
+  const activity = contract.state.system ? null : await readTokenActivity(url, token, options);
+
   onProgress('Reading who holds it…');
   let progress = null;
   try {
@@ -541,7 +550,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   if (contract.state.system) card.reasons.find((r) => r.id === 'taxes').level = 'ok';
   if (network !== 'mainnet') card.notes.push('This is a test chain: the grade only describes this chain.');
   // The holder history read so far: readEveryHolder() goes on from here (not part of the card's data).
-  Object.defineProperty(card, 'history', { value: { progress, url, venues, options }, enumerable: false });
+  Object.defineProperty(card, 'history', { value: { progress, url, venues, options, activity, system: Boolean(contract.state.system) }, enumerable: false });
   await gradeHolders(card, lim);
   return card;
 }
@@ -557,9 +566,13 @@ async function gradeHolders(card, lim = LIMITS) {
   }
   const shared = card.held?.shared ?? [];
   const kinds = summary ? await holderKinds(url, card.token, summary.holders.slice(0, lim.topHolders * 2), { pools: card.pools, venues, shared, options }) : {};
-  const others = card.reasons.filter((r) => r.id !== 'holders' && r.id !== 'locks');
+  const others = card.reasons.filter((r) => r.id !== 'holders' && r.id !== 'locks' && r.id !== 'activity');
   const at = others.findIndex((r) => r.id === 'pools');
-  others.splice(at < 0 ? others.length : at, 0, ...holderReasons(summary, kinds, card.info, card.held));
+  // Dead or alive (item 67): when it was last used, and how many accounts still hold it.
+  const activity = card.history.system
+    ? { id: 'activity', level: 'good', title: 'Activity: part of Koinos itself', detail: 'A system token is used in every block.' }
+    : activityReason(card.history.activity, summary);
+  others.splice(at < 0 ? others.length : at, 0, ...holderReasons(summary, kinds, card.info, card.held), activity);
   card.reasons = others;
   const g = grade(card.reasons);
   card.grade = g;

@@ -4,24 +4,12 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "giveaway-mode",
     "split-bill-calculator",
     "game-night",
     "scam-message-check",
     "got-hacked",
-    "sponsor-spots",
-    "supporters-wall",
-    "auto-posts",
-    "secret-santa",
     "proof-of-when",
-    "scam-text-quiz",
     "certificates",
-    "bracket-maker",
-    "classroom-pack",
-    "known-scam-code",
-    "wallet-trust",
-    "dead-or-alive",
-    "price-impact",
     "price-history",
     "old-koindx-shares",
     "top-tokens",
@@ -760,9 +748,9 @@
       "tagline": "See when a token was last used and if holders are still there",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects.",
-      "page": null,
+      "page": "token-report-card",
       "upgrades": "token-report-card"
     },
     {
@@ -835,9 +823,9 @@
       "tagline": "Check a wallet before you deal with it",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {
@@ -848,9 +836,9 @@
       "tagline": "Warns when a contract copies a reported scam",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first.",
-      "page": null,
+      "page": "wallet-scanner",
       "upgrades": "wallet-scanner"
     },
     {
@@ -1097,9 +1085,9 @@
       "tagline": "Warn before a swap moves the price too much",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The swap quote snippet warns \"this swap moves the price 12%\" before signing, so apps stop painful mistakes on thin pools.",
-      "page": null,
+      "page": "swap-quote",
       "upgrades": "swap-quote"
     },
     {
@@ -1792,9 +1780,9 @@
       "tagline": "Projects book a labelled spot, paid in KOIN",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
-      "page": null
+      "page": "sponsor-spots"
     },
     {
       "id": "supporters-wall",
@@ -1804,9 +1792,9 @@
       "tagline": "Everyone who tips is thanked by name for a month",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up.",
-      "page": null,
+      "page": "tip-jar",
       "upgrades": "tip-jar"
     },
     {
@@ -1842,9 +1830,9 @@
       "tagline": "The weekly Koinos roundup posted to Telegram and Discord",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
-      "summary": "Every week a GitHub Action posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
-      "page": null,
+      "status": "live",
+      "summary": "Every week a run on Carl's computer (never a GitHub Action) posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
+      "page": "this-week",
       "upgrades": "this-week"
     },
     {
@@ -1867,9 +1855,9 @@
       "tagline": "Paste names, pick fair winners anyone can check",
       "kind": "upgrade",
       "category": "create",
-      "status": "building",
+      "status": "live",
       "summary": "The raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1880,9 +1868,9 @@
       "tagline": "A fair gift draw where each person sees only their match",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1944,9 +1932,9 @@
       "tagline": "Spot the fake text, email or DM",
       "kind": "upgrade",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score.",
-      "page": null,
+      "page": "spot-the-fake",
       "upgrades": "spot-the-fake"
     },
     {
@@ -1969,9 +1957,9 @@
       "tagline": "Tournament brackets with fair seeding",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1995,9 +1983,9 @@
       "tagline": "Teach online money and scams with the picture book",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.",
-      "page": null
+      "page": "classroom-pack"
     }
   ]
 }

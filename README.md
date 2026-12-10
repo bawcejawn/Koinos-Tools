@@ -86,14 +86,14 @@ already has, and link to it or build on it rather than copy it.
 | 55 | 64 | Every token, graded: the token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists. (Idea 7.) [Page](https://koinos-tools.pages.dev/token-grades/), [code](tools/token-grades/) | Trading | tool | live |
 | 56 | 65 | New on Koinos: a daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day. (Idea 9.) [Page](https://koinos-tools.pages.dev/new-on-koinos/), [code](tools/new-on-koinos/) | Network | tool | live |
 | 57 | 66 | Koinos facts for AI helpers: a machine-readable pack of Koinos facts (system contracts, gotchas, code families, ABIs) so Claude and other AI helpers answer Koinos questions correctly. Upgrade to Chain memory. (Idea 10.) Download it, or copy one line into your AI helper, on the chain memory page; remade every hour. [Page](https://koinos-tools.pages.dev/chain-memory/#ai-helpers), [code](tools/chain-memory/src/ai-facts.js) | Developer | upgrade | live |
-| 58 | 67 | Dead or alive?: the token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects. Upgrade to Token report card. (Idea 12.) | Trading | upgrade | planned |
+| 58 | 67 | Dead or alive?: the token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects. Upgrade to Token report card. (Idea 12.) [Page](https://koinos-tools.pages.dev/token-report-card/), [code](tools/token-report-card/src/activity.js) | Trading | upgrade | live |
 | 59 | 68 | Contract safety check: for any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only). (Idea 13.) [Page](https://koinos-tools.pages.dev/contract-safety/), [code](tools/contract-safety/) | Wallet | tool | live |
 | 60 | 69 | Address poisoning alarm: the address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets. Upgrade to Address book and address safety check. (Idea 14.) "Scan my history" on the address check page; the fake and real address side by side, the different middle marked. [Page](https://koinos-tools.pages.dev/address-book/#poisoning), [code](tools/address-book/src/poisoning.js) | Wallet | upgrade | live |
 | 61 | 70 | Official links: one checked list of each Koinos project's real websites and contracts, as an open file other tools use, plus paste any link to see if it is real or a look-alike. Fake sites are the top way people lose coins. (Idea 15.) [Page](https://koinos-tools.pages.dev/official-links/), [code](tools/official-links/) | Network | tool | live |
 | 62 | 71 | Report a scam: a simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check. (Idea 16.) [Page](https://koinos-tools.pages.dev/report-scam/), [code](tools/report-scam/) | Wallet | tool | live |
 | 63 | 72 | Revoke many at once: the allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time. Upgrade to Allowance checker and revoke. (Idea 20.) [Page](https://koinos-tools.pages.dev/allowances/), [code](tools/allowances/src/allowances.js) | Wallet | upgrade | live |
-| 64 | 73 | Wallet trust check: before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools. Upgrade to Address book and address safety check. (Idea 21.) | Wallet | upgrade | planned |
-| 65 | 74 | Same code as a known scam: the wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first. Upgrade to Wallet safety scanner. | Wallet | upgrade | planned |
+| 64 | 73 | Wallet trust check: before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools. Upgrade to Address book and address safety check. (Idea 21.) [Page](https://koinos-tools.pages.dev/address-book/), [code](tools/address-book/src/trust.js) | Wallet | upgrade | live |
+| 65 | 74 | Same code as a known scam: the wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first. Upgrade to Wallet safety scanner. [Page](https://koinos-tools.pages.dev/wallet-scanner/), [code](tools/report-scam/src/report-scam.js) | Wallet | upgrade | live |
 | 66 | 75 | Approval alerts: a new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used. Upgrade to Event alert recipes. (Idea 23.) [Page](https://koinos-tools.pages.dev/event-recipes/), [code](tools/event-recipes/src/recipes.js) | Developer | upgrade | live |
 | 67 | 76 | Pre-deploy checklist: checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes. (Idea 27.) [Page](https://koinos-tools.pages.dev/predeploy-check/), [code](tools/predeploy-check/) | Developer | tool | live |
 | 68 | 77 | Shop checkout screen: a tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server. (Idea 28.) | Wallet | tool | planned |
@@ -113,7 +113,7 @@ already has, and link to it or build on it rather than copy it.
 | 82 | 91 | Price history for any token: a price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own. | Trading | tool | planned |
 | 83 | 92 | Every pool, not only KOIN pools: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: The pool depth board covers every A Few Pools pair and all 664 KoinDX pairs, not only KOIN pools. Upgrade to Pool depth board. | Trading | upgrade | removed |
 | 84 | 93 | Top tokens this week: this week's most traded tokens, most new holders and biggest movers, each with its grade, an A Few Pools button and a KoinFlow chart link (no charts of our own). | Trading | tool | planned |
-| 85 | 94 | Price impact warning: the swap quote snippet warns "this swap moves the price 12%" before signing, so apps stop painful mistakes on thin pools. Upgrade to Shared swap and quote standard. (Idea 68.) | Trading | upgrade | planned |
+| 85 | 94 | Price impact warning: the swap quote snippet warns "this swap moves the price 12%" before signing, so apps stop painful mistakes on thin pools. Upgrade to Shared swap and quote standard. (Idea 68.) [Page](https://koinos-tools.pages.dev/swap-quote/), [code](tools/swap-quote/src/format.js) | Trading | upgrade | live |
 | 86 | 95 | Old KoinDX pool shares finder: liquidity positions finds forgotten shares in all 664 KoinDX pairs and shows how to take them out. Upgrade to Liquidity positions. (Idea 71.) | Wallet | upgrade | planned |
 | 87 | 96 | Token price embed: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: One line to paste onto any website shows a token's live price, linking to A Few Pools. | Trading | tool | removed |
 | 88 | 97 | Burn pool comparison: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Compare the public Koinos burn pools: share of rewards, fees, payouts and history, from the chain (read only). | Network | tool | removed |
@@ -170,23 +170,23 @@ already has, and link to it or build on it rather than copy it.
 | 139 | 148 | Contract playground: a simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code. | Developer | tool | planned |
 | 140 | 149 | Invoice tracker: for freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain. | Wallet | tool | planned |
 | 141 | 150 | Our own web address: the site moves to Carl's own domain on Cloudflare Pages (free, business use allowed), with free privacy-friendly visitor counts. GitHub keeps building and testing; the old address forwards, and the sign preview add-on stays where apps load it. | Developer | tool | planned |
-| 142 | 151 | Sponsor spots: a "Featured project" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games. | Network | tool | planned |
-| 143 | 152 | Supporters wall: anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up. Upgrade to Tip jar. | Wallet | upgrade | planned |
+| 142 | 151 | Sponsor spots: a "Featured project" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games. [Page](https://koinos-tools.pages.dev/sponsor-spots/), [code](tools/sponsor-spots/) | Network | tool | live |
+| 143 | 152 | Supporters wall: anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up. Upgrade to Tip jar. [Page](https://koinos-tools.pages.dev/tip-jar/), [code](tools/tip-jar/src/supporters.js) | Wallet | upgrade | live |
 | 144 | 153 | A Few Pools links everywhere, counted: every swap, pool and trade button on the site goes to A Few Pools with the Koinos Tools tag (ref=tools), checked by a test, so A Few Pools can count each month what Koinos Tools brings. Upgrade to Swap links and swap box. [Page](https://koinos-tools.pages.dev/swap-links/), [code](site/assets/ref-links.js) | Trading | upgrade | live |
 | 145 | 154 | Partner links: a short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person. [Page](https://koinos-tools.pages.dev/partner-links/), [code](tools/partner-links/) | Wallet | tool | live |
-| 146 | 155 | This week, posted for you: every week a GitHub Action posts "This week on Koinos" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them. Upgrade to This week on Koinos. | Network | upgrade | planned |
+| 146 | 155 | This week, posted for you: every week a run on Carl's computer (never a GitHub Action) posts "This week on Koinos" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them. Upgrade to This week on Koinos. [Page](https://koinos-tools.pages.dev/this-week/), [code](tools/this-week/src/auto-post.js) | Network | upgrade | live |
 | 147 | 156 | Found in search, nice when shared: a sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build. [Page](https://koinos-tools.pages.dev/search-previews/), [code](tools/search-previews/) | Developer | tool | live |
-| 148 | 157 | Giveaway picker, no wallet needed: the raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | building |
-| 149 | 158 | Secret Santa draw: the raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | planned |
+| 148 | 157 | Giveaway picker, no wallet needed: the raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed. Upgrade to Raffle and giveaway with provably fair winners. [Page](https://koinos-tools.pages.dev/raffle/), [code](tools/raffle/src/share.js) | Make your own | upgrade | live |
+| 149 | 158 | Secret Santa draw: the raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up. Upgrade to Raffle and giveaway with provably fair winners. [Page](https://koinos-tools.pages.dev/raffle/), [code](tools/raffle/src/santa.js) | Make your own | upgrade | live |
 | 150 | 159 | QR codes for anything: pay me links can make a QR code for any link or text too, not only payments, with "get paid in KOIN" one click away. Upgrade to Pay me links. [Page](https://koinos-tools.pages.dev/pay-links/), [code](tools/pay-links/src/qr-text.js) | Wallet | upgrade | live |
 | 151 | 160 | Is this message a scam?: official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto. Upgrade to Official links. | Wallet | upgrade | building |
 | 152 | 161 | Proof of when: drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it on that date. Mana paid by a sponsor, no wallet needed. Reuses the lock-a-fingerprint code from Fair game helpers and sits next to Prove I own this wallet. | Wallet | tool | planned |
 | 153 | 162 | Game night helpers: fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed. Upgrade to Fair game helpers. | Play | upgrade | building |
-| 154 | 163 | Scam text quiz: spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score. Upgrade to Spot the fake. | Play | upgrade | planned |
+| 154 | 163 | Scam text quiz: spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score. Upgrade to Spot the fake. [Page](https://koinos-tools.pages.dev/spot-the-fake/), [code](tools/spot-the-fake/src/everyday.js) | Play | upgrade | live |
 | 155 | 164 | Certificates for classes and events: a teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain. | Make your own | tool | planned |
-| 156 | 165 | Bracket maker: the raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed. Upgrade to Raffle and giveaway with provably fair winners. | Make your own | upgrade | planned |
+| 156 | 165 | Bracket maker: the raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed. Upgrade to Raffle and giveaway with provably fair winners. [Page](https://koinos-tools.pages.dev/raffle/), [code](tools/raffle/src/bracket.js) | Make your own | upgrade | live |
 | 157 | 166 | Split the bill, plain calculator: split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button. Upgrade to Split the bill. | Wallet | upgrade | building |
-| 158 | 167 | Classroom pack: a printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game. | Wallet | guide | planned |
+| 158 | 167 | Classroom pack: a printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game. [Page](https://koinos-tools.pages.dev/classroom-pack/), [code](tools/classroom-pack/) | Wallet | guide | live |
 
 ### Build order
 
@@ -194,7 +194,7 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 (the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it on
 2026-12-09, after the audit, and it was brought up to date on 2026-12-10:
 
-- 1 to 6 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
+- 1 to 4 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
 - Then the rest of money and reach (all approved by Carl on 2026-12-09) and the tools for people outside crypto,
   built as modes of tools we already have wherever one fits (each "upgrade" names its tool), so nothing is built twice.
 - Then his numbered list, his "more ideas", and his brand new ideas, in his order.
@@ -203,62 +203,50 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🎁 Giveaway picker, no wallet needed (#157)
-2. 🧮 Split the bill, plain calculator (#166)
-3. 🎲 Game night helpers (#162)
-4. 🕵️ Is this message a scam? (#160)
-5. 🚨 I think I got hacked (#114)
-6. 📣 Sponsor spots (#151)
-7. 💛 Supporters wall (#152)
-8. 📬 This week, posted for you (#155)
-9. 🎅 Secret Santa draw (#158)
-10. ⏱️ Proof of when (#161)
-11. 📵 Scam text quiz (#163)
-12. 🎓 Certificates for classes and events (#164)
-13. 🏆 Bracket maker (#165)
-14. 🍎 Classroom pack (#167)
-15. 🧬 Same code as a known scam (#74)
-16. 🤝 Wallet trust check (#73)
-17. 💤 Dead or alive? (#67)
-18. ⚠️ Price impact warning (#94)
-19. 💹 Price history for any token (#91)
-20. 🗝️ Old KoinDX pool shares finder (#95)
-21. 🏆 Top tokens this week (#93)
-22. 📈 Price alerts (#83)
-23. 🗓️ Daily wallet summary (#84)
-24. 🖼️ Share cards (#115)
-25. 🏭 Producer report cards (#98)
-26. 📊 Yearly tax report (#79)
-27. 🪧 Token profile page (#86)
-28. ⛽ Mana sponsor for any app (#130)
-29. 🖼️ Token logos (#87)
-30. 🛒 Shop checkout screen (#77)
-31. 🧾 Receipts (#78)
-32. ☀️ Koinos morning page (#116)
-33. 🗳️ Governance alerts (#100)
-34. 🪙 KOIN supply over time (#99)
-35. 🏦 Treasury view (#90)
-36. 📸 Holder snapshot at a block (#88)
-37. 🧩 Event decoder (#103)
-38. ⚖️ Token compare (#132)
-39. 🗓️ Unlock calendar (#133)
-40. 🚦 Network health light (#134)
-41. 🧭 Journeys (#135)
-42. 🗝️ Backup wallet (#136)
-43. 🐋 Big holder moves (#137)
-44. 🔁 Recurring payments (#138)
-45. 🌍 Other languages (#139)
-46. 🛠️ Producer setup checker (#140)
-47. 🧹 Spam token filter (#141)
-48. ⏰ Liquidity lock expiry alerts (#142)
-49. 📢 Project incident banner (#143)
-50. 🐞 Bug bounty board (#144)
-51. 💼 Koinos job board (#145)
-52. 🏪 Merchant directory (#146)
-53. 🚰 Public testnet faucet (#147)
-54. 🧪 Contract playground (#148)
-55. 🧾 Invoice tracker (#149)
-56. 🌐 Our own web address (#150) (parked)
+1. 🧮 Split the bill, plain calculator (#166)
+2. 🎲 Game night helpers (#162)
+3. 🕵️ Is this message a scam? (#160)
+4. 🚨 I think I got hacked (#114)
+5. ⏱️ Proof of when (#161)
+6. 🎓 Certificates for classes and events (#164)
+7. 💹 Price history for any token (#91)
+8. 🗝️ Old KoinDX pool shares finder (#95)
+9. 🏆 Top tokens this week (#93)
+10. 📈 Price alerts (#83)
+11. 🗓️ Daily wallet summary (#84)
+12. 🖼️ Share cards (#115)
+13. 🏭 Producer report cards (#98)
+14. 📊 Yearly tax report (#79)
+15. 🪧 Token profile page (#86)
+16. ⛽ Mana sponsor for any app (#130)
+17. 🖼️ Token logos (#87)
+18. 🛒 Shop checkout screen (#77)
+19. 🧾 Receipts (#78)
+20. ☀️ Koinos morning page (#116)
+21. 🗳️ Governance alerts (#100)
+22. 🪙 KOIN supply over time (#99)
+23. 🏦 Treasury view (#90)
+24. 📸 Holder snapshot at a block (#88)
+25. 🧩 Event decoder (#103)
+26. ⚖️ Token compare (#132)
+27. 🗓️ Unlock calendar (#133)
+28. 🚦 Network health light (#134)
+29. 🧭 Journeys (#135)
+30. 🗝️ Backup wallet (#136)
+31. 🐋 Big holder moves (#137)
+32. 🔁 Recurring payments (#138)
+33. 🌍 Other languages (#139)
+34. 🛠️ Producer setup checker (#140)
+35. 🧹 Spam token filter (#141)
+36. ⏰ Liquidity lock expiry alerts (#142)
+37. 📢 Project incident banner (#143)
+38. 🐞 Bug bounty board (#144)
+39. 💼 Koinos job board (#145)
+40. 🏪 Merchant directory (#146)
+41. 🚰 Public testnet faucet (#147)
+42. 🧪 Contract playground (#148)
+43. 🧾 Invoice tracker (#149)
+44. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

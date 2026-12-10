@@ -35,7 +35,7 @@ test('list and chain data are shown as text only, with no key fields', () => {
 
 test('scripts come only from this site, and the page may only talk to itself and the official node', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/sponsor-spot.js', '../assets/wallet.js']);
   assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);

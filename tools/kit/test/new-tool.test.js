@@ -42,6 +42,25 @@ test('plan adds a planned item at the end, numbered after the last, in tools.jso
   assert.equal(rows.at(-1), `| ${tools.length} | ${item.number} | Kit check: shows a wallet's Mana and the latest block, read only, to prove the starter kit works. | Wallet | tool | planned |`);
 });
 
+test('plan puts the item in the build order before the parked ones; build takes it out again, README list too', (t) => {
+  const r = copy(t);
+  const orderOf = () => JSON.parse(r.read('site/tools.json')).buildOrder;
+  const listed = () => [...(r.read('README.md').split('### Build order')[1].split('\n## ')[0]).matchAll(/^\d+\. .*?#(\d+)\b/gm)].map((m) => Number(m[1]));
+  const numberOf = (id) => JSON.parse(r.read('site/tools.json')).tools.find((x) => x.id === id).number;
+  const before = orderOf();
+  r.run('plan', 'kit-check', ...PLAN);
+  const planned = orderOf();
+  const parked = JSON.parse(r.read('site/tools.json')).tools.filter((x) => x.parked).map((x) => x.id);
+  assert.deepEqual(planned.filter((id) => id !== 'kit-check'), before);
+  assert.equal(planned.indexOf('kit-check'), planned.length - 1 - parked.length, 'last, but before the parked ones');
+  assert.deepEqual(listed(), planned.map(numberOf), 'the README list follows');
+  assert.match(r.read('README.md'), new RegExp(`^${planned.length - parked.length}\\. 🧪 Kit check \\(#${numberOf('kit-check')}\\)$`, 'm'));
+  r.run('kit-check');
+  assert.deepEqual(orderOf(), before, 'a live item leaves the build order');
+  assert.deepEqual(listed(), before.map(numberOf));
+  assert.deepEqual(validateRegistry(JSON.parse(r.read('site/tools.json'))), []);
+});
+
 test('plan refuses a duplicate, a bad id, a missing field and invalid values', (t) => {
   const r = copy(t);
   assert.throws(() => r.run('plan', 'wallet-proof', ...PLAN), /already on the roadmap/);
@@ -109,6 +128,11 @@ test('the new tool goes in a menu section of its group: the first by default, or
   assert.equal(TOPICS.wallet.flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
   r.run('plan', 'kit-three', ...PLAN, '--name', 'Kit three');
   assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, safe, pay/);
+  // A section whose label has an apostrophe (double quotes) can be picked too.
+  r.run('plan', 'kit-four', ...PLAN.slice(0, 6), '--category', 'network', ...PLAN.slice(8), '--name', 'Kit four');
+  r.run('kit-four', '--topic', 'health');
+  const again = await import(`${pathToFileURL(join(r.dir, 'site/assets/topics.js')).href}?v=2`);
+  assert.equal(again.TOPICS.network.find((s) => s.id === 'health').ids.at(-1), 'kit-four');
 });
 
 test('build an app: app card page, on the app-page guard list', (t) => {
