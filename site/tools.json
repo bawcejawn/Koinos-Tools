@@ -11,7 +11,6 @@
     "got-hacked",
     "proof-of-when",
     "certificates",
-    "price-impact",
     "price-history",
     "old-koindx-shares",
     "top-tokens",
@@ -1087,9 +1086,9 @@
       "tagline": "Warn before a swap moves the price too much",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The swap quote snippet warns \"this swap moves the price 12%\" before signing, so apps stop painful mistakes on thin pools.",
-      "page": null,
+      "page": "swap-quote",
       "upgrades": "swap-quote"
     },
     {

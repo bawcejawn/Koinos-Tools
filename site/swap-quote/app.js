@@ -3,7 +3,7 @@
 
 import {
   DEMO_TOKENS, MAINNET, bestRoute, buildQuote, demoVenues, describeRoutes, findPaths, formatAmount, formatBps,
-  headHeight, koindxAmountOut, loadVenues, parseAmount, rpc, sides, validateQuote, venueName,
+  headHeight, koindxAmountOut, loadVenues, parseAmount, priceWarning, rpc, sides, validateQuote, venueName,
 } from '../lib/tools/swap-quote/src/index.js';
 import { afpUrl } from '../assets/viewer.js';
 
@@ -177,11 +177,10 @@ function render(best, q, venues, tokens, includeEstimates) {
   el.answer.hidden = false;
 }
 
-/** Price impact in plain words; 5% or more is shown red, with what to do (UX fix 11). */
-const BIG_IMPACT_BPS = 500;
+/** Price impact in plain words (item 94, priceWarning): 5% or more is shown red, with what to do (UX fix 11). */
 function impactLine(bps) {
-  const big = Number(bps) >= BIG_IMPACT_BPS;
-  return text('li', `Price impact, fees included: ${formatBps(bps)} less than the current price.${big ? ' That is a big loss: try a smaller amount, or split it over time.' : ''}`, big ? 'bad' : undefined);
+  const w = priceWarning(bps);
+  return text('li', w.text, w.level === 'stop' ? 'bad' : w.level === 'ok' ? undefined : 'warn');
 }
 
 // Live mode: ask KoinDX's own contract what the first KoinDX step pays, and say whether it agrees.

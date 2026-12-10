@@ -59,3 +59,29 @@ export function describeRoutes(result, tokens) {
     };
   });
 }
+
+// ---- the price impact warning (item 94) ----
+
+// A swap that moves the price this much (fees included) gets a warning; this much or more asks the person to
+// confirm before signing. In basis points (100 = 1%).
+export const IMPACT = Object.freeze({ warnBps: 100, stopBps: 500 });
+
+const impactPct = (bps) => `${bps >= 1000 ? Math.round(bps / 100) : (bps / 100).toFixed(1).replace(/\.0$/, '')}%`;
+
+/**
+ * What to tell a person about a swap's price impact before they sign: { level, bps, text, confirm }.
+ * level: 'ok' (under 1%), 'warn' (1% to 5%), 'stop' (5% or more: confirm is true, ask before signing), or
+ * 'unknown' (an order book or estimate in the route: the impact can't be worked out). Takes a quote (from
+ * buildQuote), a router result, or the basis points themselves.
+ */
+export function priceWarning(quoteOrBps) {
+  const raw = typeof quoteOrBps === 'object' && quoteOrBps !== null ? quoteOrBps.priceImpactBps : quoteOrBps;
+  const bps = raw === null || raw === undefined || raw === '' ? null : Number(raw);
+  if (bps === null || !Number.isFinite(bps) || bps < 0) {
+    return { level: 'unknown', bps: null, confirm: false, text: 'The price impact could not be worked out for this route. Check the least you get before you sign.' };
+  }
+  const moves = `This swap moves the price ${impactPct(bps)}: you get ${impactPct(bps)} less than the current price, fees included.`;
+  if (bps >= IMPACT.stopBps) return { level: 'stop', bps, confirm: true, text: `${moves} That is a big loss, usually from a thin pool. Try a smaller amount, or split it over time.` };
+  if (bps >= IMPACT.warnBps) return { level: 'warn', bps, confirm: false, text: `${moves} A smaller amount moves it less.` };
+  return { level: 'ok', bps, confirm: false, text: bps === 0 ? 'Price impact: none worth noting.' : `Price impact, fees included: ${impactPct(bps)}.` };
+}

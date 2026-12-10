@@ -83,8 +83,9 @@ test('UX fix 11: live mode names what it leaves out, a big price loss is red, an
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../../../site/swap-quote/app.js', import.meta.url), 'utf8');
   assert.match(app, /Left out: A Few Pools/);
-  assert.match(app, /const BIG_IMPACT_BPS = 500;/);
-  assert.match(app, /big \? 'bad' : undefined/);
+  // Item 94: the line comes from priceWarning (5% or more = 'stop', shown red).
+  assert.match(app, /const w = priceWarning\(bps\);/);
+  assert.match(app, /w\.level === 'stop' \? 'bad'/);
   assert.match(app, /afpUrl\('swap\.html', \{ from: best\.tokenIn, to: best\.tokenOut/);
   assert.doesNotMatch(app, /innerHTML/);
 });
