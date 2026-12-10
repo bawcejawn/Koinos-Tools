@@ -357,6 +357,17 @@ npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, re
 npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: taps, an empty Mana bar, gold taps, today's best, nothing read from a node (needs Playwright's Chromium)
 npm run test:streak-garden # Streak garden in a browser with a fake clock: water day by day, a rain day, a wilt, broken saved data, nothing read from a node (needs Playwright's Chromium)
+npm run build:egg-hunt-contract # build the egg hunt basket contract (used by test:egg-hunt and the Pages build)
+npm run test:egg-hunt # Easter egg hunt end to end: a basket on a local chain (eggs, refills, finds, shrinking rewards, caps, secret words, attacks, stress), its page finding and refilling there, hidden eggs on pages (needs Docker)
+npm run egg-hunt:eggs # where this site's eggs hide, into site/egg-hunt/eggs.json (read only; the Pages build runs it every 30 minutes)
+npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
+npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
+npm run test:starter-app # Starter app: the page in a browser: the copy-paste command, the file list, the demo opens (needs Playwright's Chromium)
+npm run test:starter-app-chain # the starter app itself on a local chain: connect, balances, a send through the preview box, Cancel, refusals (needs Docker)
+npm run code-cookbook # rebuild site/code-cookbook/recipes.json from tools/code-cookbook/recipes/recipes.js (no network; commit the result)
+npm run test:code-cookbook # Code cookbook: every chain recipe on a local chain, then the page in a browser: groups, search, Copy (needs Docker)
+npm run build:boss-raid-contract # build the boss raid contract (used by test:boss-raid)
+npm run test:boss-raid # boss raid end to end: set up, hits checked against their block, slaying and new bosses, the top 10, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
 ```
 

@@ -417,6 +417,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "report-scam",
+  "page": "report-scam",
+  "name": "Report a scam",
+  "icon": "🚨",
+  "tagline": "Warn everyone about a scam, in one trusted place",
+  "category": "wallet"
+ },
+ {
   "id": "predeploy-check",
   "page": "predeploy-check",
   "name": "Pre-deploy checklist",
@@ -439,6 +447,22 @@ export const TOOLS = [
   "icon": "👛",
   "tagline": "Koinos wallets compared in plain words",
   "category": "wallet"
+ },
+ {
+  "id": "starter-app",
+  "page": "starter-app",
+  "name": "Starter app",
+  "icon": "🚀",
+  "tagline": "A small ready Koinos app to build on",
+  "category": "developer"
+ },
+ {
+  "id": "code-cookbook",
+  "page": "code-cookbook",
+  "name": "Code cookbook",
+  "icon": "📖",
+  "tagline": "Tiny copy-paste recipes for everyday Koinos code",
+  "category": "developer"
  },
  {
   "id": "glossary",
@@ -537,12 +561,28 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "boss-raid",
+  "page": "boss-raid",
+  "name": "Boss raid",
+  "icon": "🐉",
+  "tagline": "Everyone hits the giant monster once a day",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
   "category": "wallet"
+ },
+ {
+  "id": "egg-hunt",
+  "page": "egg-hunt",
+  "name": "Easter egg hunt",
+  "icon": "🥚",
+  "tagline": "Find hidden eggs, win real tokens",
+  "category": "play"
  },
  {
   "id": "installable-app",

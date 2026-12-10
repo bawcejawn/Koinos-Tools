@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Code cookbook · Koinos Tools</title>
+  <meta name="description" content="36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📖</span><h1>Code cookbook</h1></div>
+    <p class="tagline">Tiny copy-paste recipes for everyday Koinos code.</p>
+    <ul class="facts" aria-label="At a glance"><li>36 recipes</li><li>koilib 10.0.0</li><li>Each one tested on a local chain</li><li>Free, MIT</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Small, copy-paste functions for the Koinos code people write every day: read a balance, send, approve, read events, sign a message.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Most bugs hide in the small parts: amounts with decimals, Mana limits, approvals, waiting for a block. Every recipe here runs on a real test chain before it is published, so you start from code that works.</p>
+        <p class="example"><strong>Example:</strong> you need to send tokens to three people at once. You search "two sends", copy the recipe, and pass your list.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Copy the setup line once: it loads koilib.</li>
+      <li>Search, or pick a group below.</li>
+      <li>Press <strong>Copy</strong> on a recipe and paste it into your code.</li>
+    </ol>
+    <p class="notice safe">No recipe asks for a private key or seed phrase. Sends take a signer: in a browser, the person's wallet.</p>
+
+    <section class="app-card" aria-label="Recipes">
+      <h3>Setup</h3>
+      <div class="code"><button type="button" class="copy" data-copy="setup">Copy</button><pre id="setup">// npm install koilib@10.0.0
+import { Contract, Provider, Signer, Transaction, utils } from 'koilib';</pre></div>
+      <div class="form">
+        <label for="find">Find a recipe</label>
+        <input id="find" type="search" placeholder="balance, approve, events…" autocomplete="off" spellcheck="false" maxlength="80">
+      </div>
+      <nav id="groups" class="jump" aria-label="Groups"></nav>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <p id="none" class="result" hidden>No recipe matches. Try one word, like "send" or "Mana".</p>
+      <div id="recipes"></div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Two recipes together: open KOIN and read a balance.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const provider = connectToNode();
+const koin = openToken(provider, '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
+console.log(await balanceOf(koin, '1...your address', 8)); // "12.5" (KOIN has 8 decimals)</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Every recipe lives in one file, <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/code-cookbook/recipes/recipes.js">recipes.js</a>. This page shows each function exactly as written there.</li>
+        <li>An end-to-end test runs every recipe that touches the chain on a real local test chain (sends, approvals, another payer, events), and fails if one is skipped.</li>
+        <li>Contracts use koilib's built-in token ABI only, never one read from the chain or typed by a person.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The koilib README and the Koinos docs explain each call one at a time. These recipes put the everyday tasks in one place, each small and tested together.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/code-cookbook">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

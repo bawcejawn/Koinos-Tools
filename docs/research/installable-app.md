@@ -1,6 +1,6 @@
 # Install the hub as an app
 
-## Item 128: Install the hub as an app
+## Item 129: Install the hub as an app
 
 **Real-world use.** People who check the same tools every day (Mana, wallet, prices) want them one tap away on their
 phone, like an app, without an app store.

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Boss raid · Koinos Tools</title>
+  <meta name="description" content="A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🐉</span><h1>Boss raid</h1></div>
+    <p class="tagline">Everyone hits the giant monster once a day.</p>
+    <ul class="facts" aria-label="At a glance"><li>Signed in your own wallet</li><li>1 hit a day</li><li>Damage from the block</li><li>No tokens, Mana only</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One giant monster for the whole community. Every wallet hits it once a day. The damage comes from the block your
+          hit lands in, so nobody can pick it, and whoever gives the last hit is the slayer. Then a new boss appears.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It is a small, safe first transaction to come back to every day: no tokens move, only a little Mana is used, and
+          you can watch your hit change a shared number on chain.</p>
+        <p class="example"><strong>Example:</strong> you hit for 4,210 every morning, climb the top 10, and one day your hit
+          takes the last 900 health: you are the slayer of boss 3.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open a raid link, or paste the raid's address and press <strong>Look</strong>.</li>
+      <li>Press <strong>Connect Kondor</strong> and pick your wallet.</li>
+      <li>Press <strong>Check before you sign</strong>, read the box, then <strong>Sign</strong> and approve in Kondor.</li>
+      <li>Come back tomorrow (days change at midnight UTC) for your next hit.</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each hit uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. A hit needs about 1 KOIN of Mana free (most raids ask for that as a limit; far less is used). <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.
+      A hit moves no tokens and wins nothing of value: it is a game.</p>
+
+    <section class="app-card steps-app" aria-label="The raid">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No raid is on mainnet yet: it waits for its audits. Try it on a local test chain (Advanced).</p>
+      <section class="step-card">
+        <h2>1. Find the boss</h2>
+        <div class="form">
+          <label for="raid">Raid address</label>
+          <input id="raid" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="look" type="button">Look</button>
+        </div>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+          </select>
+        </details>
+        <p id="raid-status" class="result" role="status" aria-live="polite"></p>
+        <div id="boss" class="boss" hidden>
+          <p class="boss-name"><span aria-hidden="true">🐉</span> <span id="boss-title"></span></p>
+          <div class="boss-health" aria-hidden="true"><span id="boss-bar"></span></div>
+          <p id="boss-words" class="boss-words"></p>
+          <ul class="facts" aria-label="This raid"><li id="boss-hits"></li><li id="boss-players"></li><li id="boss-maxhit"></li></ul>
+          <h3>Top hitters on this boss</h3>
+          <ol id="boss-top" class="boss-top"></ol>
+          <p id="boss-last" class="boss-last"></p>
+        </div>
+      </section>
+      <section class="step-card">
+        <h2>2. Connect your wallet</h2>
+        <p class="actions"><button id="connect" type="button">Connect Kondor</button></p>
+        <label for="wallet">Wallet</label>
+        <select id="wallet"><option value="">Connect first</option></select>
+        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+      <section class="step-card">
+        <h2>3. Hit the boss</h2>
+        <p class="actions"><button id="review" type="button">Check before you sign</button></p>
+        <div id="review-box" class="answer" data-wizard-go hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="review-lines"></ul>
+          <button id="sign" type="button" disabled>Sign</button>
+        </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read a raid from your own app (Node.js 22 or a browser), and check a hit's damage yourself.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { readRaid, rollDamage } from './tools/boss-raid/src/boss-raid.js';
+
+const raid = await readRaid(createReader({ network: 'mainnet' }), '1...raid address');
+console.log(raid.boss.left, 'health left');
+// a hit event carries the block id (seed): damage = 1 + sha256(block id, wallet, day) % biggest hit
+console.log(await rollDamage('0x1220...', '1...wallet', 20431, raid.settings.maxHit));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/1</code>): nobody can change its code, and it
+          has no owner. Its name, boss health and biggest hit are set once, when it is put on the chain.</li>
+        <li>A wallet signs its own hit, once per UTC day. Damage = 1 + (first 8 bytes of sha256(block id + wallet + day)) mod the
+          biggest hit, never more than the health left. The hit event keeps the block id, so anyone can check it.</li>
+        <li>The last hit slays the boss: that wallet is the slayer, and a new boss with full health appears. Each boss keeps its
+          top 10 hitters by damage.</li>
+        <li>A hit must come from a plain wallet (not a smart wallet), be the only thing in its transaction, and be paid by
+          that wallet. Otherwise code the player controls could read the same block id, work out the damage and undo a hit
+          it did not like. So a Mana sponsor can't pay for hits. A hit also carries a Mana limit of at least the raid's
+          smallest (set far above what a hit uses), so a tight limit can't undo the costlier outcomes.</li>
+        <li>No tokens move and the contract calls no other contract. Honest limits: one person can use many wallets (each hit
+          still costs Mana); a block producer could pick which block a hit lands in; and a player who sends another
+          transaction just before the hit, in the same block, could see the roll and empty the wallet's Mana so a bad hit
+          fails and is tried again later. Nothing of value is won.</li>
+        <li>This page reads only through the read-only client, decodes with fixed code, and builds the hit with the ABI in
+          this repo. To put a raid on a chain, use <code>deployRaid</code> in <code>tools/boss-raid/src/send.js</code> (local
+          test chains only until the audits are done).</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>No community boss game on Koinos was found. It reuses the game kit's sealed set-up and the escrow's checked sending.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/boss-raid">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

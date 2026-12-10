@@ -70,6 +70,11 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Koinos trivia daily](research/trivia-daily.md): no Koinos quiz existed; five built-in questions a day, each with its source (item 120).
 - [Koin clicker daily](research/koin-clicker.md): a 30-second clicker that teaches Mana; no Koinos game like it existed (item 121).
 - [Streak garden](research/streak-garden.md): no Koinos habit game existed; a forgiving daily streak with the game kit's marks, kept in the browser (item 122).
+- [Easter egg hunt](research/egg-hunt.md): refillable token eggs hidden on the site's pages; what exists (faucets, the book's BUN drops, airdrop claims) and how the basket contract is built (item 128).
+- [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
+- [Starter app](research/starter-app.md): no small copy-and-run Koinos app existed; plain files, pinned libraries, preview before signing (item 101).
+- [Code cookbook](research/code-cookbook.md): koilib docs show single calls; 36 everyday recipes, each run on a local chain (item 102).
+- [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 128).
 
 ## Upstream proposals

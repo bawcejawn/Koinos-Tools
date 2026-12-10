@@ -23,6 +23,13 @@
     "secret-santa",
     "qr-maker",
     "scam-message-check",
+    "proof-of-when",
+    "game-night",
+    "scam-text-quiz",
+    "certificates",
+    "bracket-maker",
+    "split-bill-calculator",
+    "classroom-pack",
     "got-hacked",
     "report-scam",
     "known-scam-code",
@@ -39,7 +46,6 @@
     "tax-report",
     "token-profile",
     "mana-sponsor",
-    "easter-eggs",
     "fairer-report-cards",
     "token-logos",
     "shop-checkout",
@@ -818,9 +824,9 @@
       "tagline": "Warn everyone about a scam, in one trusted place",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "A simple GitHub form to report a scam token, contract or site. Checked reports feed the wallet scanner and the token report card.",
-      "page": null
+      "status": "live",
+      "summary": "A simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.",
+      "page": "report-scam"
     },
     {
       "id": "revoke-many",
@@ -1193,9 +1199,9 @@
       "tagline": "A small ready Koinos app to build on",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A small, tested app: connect Kondor, read, send with the sign preview, with a light UP token and A Few Pools example (never pushy). A new builder has a working app in minutes.",
-      "page": null
+      "status": "live",
+      "summary": "A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.",
+      "page": "starter-app"
     },
     {
       "id": "code-cookbook",
@@ -1205,9 +1211,9 @@
       "tagline": "Tiny copy-paste recipes for everyday Koinos code",
       "kind": "guide",
       "category": "developer",
-      "status": "planned",
-      "summary": "About 40 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
-      "page": null
+      "status": "live",
+      "summary": "36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
+      "page": "code-cookbook"
     },
     {
       "id": "event-decoder",
@@ -1458,9 +1464,9 @@
       "tagline": "Everyone hits the giant monster once a day",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.",
-      "page": null
+      "page": "boss-raid"
     },
     {
       "id": "word-of-the-block",
@@ -1511,8 +1517,20 @@
       "page": "site-tour"
     },
     {
-      "id": "installable-app",
+      "id": "egg-hunt",
       "number": 128,
+      "name": "Easter egg hunt",
+      "icon": "🥚",
+      "tagline": "Find hidden eggs, win real tokens",
+      "kind": "tool",
+      "category": "play",
+      "status": "live",
+      "summary": "Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.",
+      "page": "egg-hunt"
+    },
+    {
+      "id": "installable-app",
+      "number": 129,
       "name": "Install the hub as an app",
       "icon": "📱",
       "tagline": "Keep Koinos Tools one tap away on your phone",
@@ -1524,7 +1542,7 @@
     },
     {
       "id": "mana-sponsor",
-      "number": 129,
+      "number": 130,
       "name": "Mana sponsor for any app",
       "icon": "⛽",
       "tagline": "Let your app pay the Mana for its newcomers",
@@ -1532,18 +1550,6 @@
       "category": "developer",
       "status": "planned",
       "summary": "A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)",
-      "page": null
-    },
-    {
-      "id": "easter-eggs",
-      "number": 130,
-      "name": "Easter egg finds",
-      "icon": "🥚",
-      "tagline": "Find hidden token eggs around the site",
-      "kind": "tool",
-      "category": "play",
-      "status": "planned",
-      "summary": "Hidden eggs on pages that give tokens when found. The owner fills each egg with any token (like UP) and refills it later; the reward per find is set, can shrink with each find like the airdrops, and the number of finds can be capped.",
       "page": null
     },
     {
@@ -1917,6 +1923,94 @@
       "summary": "Official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto.",
       "page": null,
       "upgrades": "official-links"
+    },
+    {
+      "id": "proof-of-when",
+      "number": 161,
+      "name": "Proof of when",
+      "icon": "⏱️",
+      "tagline": "Prove you had a file on a date, without sharing it",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it on that date. Mana paid by a sponsor, no wallet needed. Reuses the lock-a-fingerprint code from Fair game helpers and sits next to Prove I own this wallet.",
+      "page": null
+    },
+    {
+      "id": "game-night",
+      "number": 162,
+      "name": "Game night helpers",
+      "icon": "🎲",
+      "tagline": "Coin flip, dice, teams and turns, fair for everyone",
+      "kind": "upgrade",
+      "category": "play",
+      "status": "planned",
+      "summary": "Fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed.",
+      "page": null,
+      "upgrades": "fair-game-helpers"
+    },
+    {
+      "id": "scam-text-quiz",
+      "number": 163,
+      "name": "Scam text quiz",
+      "icon": "📵",
+      "tagline": "Spot the fake text, email or DM",
+      "kind": "upgrade",
+      "category": "play",
+      "status": "planned",
+      "summary": "Spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score.",
+      "page": null,
+      "upgrades": "spot-the-fake"
+    },
+    {
+      "id": "certificates",
+      "number": 164,
+      "name": "Certificates for classes and events",
+      "icon": "🎓",
+      "tagline": "Give each person a certificate anyone can check",
+      "kind": "tool",
+      "category": "create",
+      "status": "planned",
+      "summary": "A teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain.",
+      "page": null
+    },
+    {
+      "id": "bracket-maker",
+      "number": 165,
+      "name": "Bracket maker",
+      "icon": "🏆",
+      "tagline": "Tournament brackets with fair seeding",
+      "kind": "upgrade",
+      "category": "create",
+      "status": "planned",
+      "summary": "The raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed.",
+      "page": null,
+      "upgrades": "raffle"
+    },
+    {
+      "id": "split-bill-calculator",
+      "number": 166,
+      "name": "Split the bill, plain calculator",
+      "icon": "🧮",
+      "tagline": "Split a bill with friends, no wallet needed",
+      "kind": "upgrade",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "Split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button.",
+      "page": null,
+      "upgrades": "split-bill"
+    },
+    {
+      "id": "classroom-pack",
+      "number": 167,
+      "name": "Classroom pack",
+      "icon": "🍎",
+      "tagline": "Teach online money and scams with the picture book",
+      "kind": "guide",
+      "category": "wallet",
+      "status": "planned",
+      "summary": "A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.",
+      "page": null
     }
   ]
 }

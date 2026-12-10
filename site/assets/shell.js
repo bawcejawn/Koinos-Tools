@@ -138,11 +138,11 @@ export const OWN_SITES = Object.freeze([
   { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
 ]);
 
-// The two guides for newcomers, together and first everywhere (Carl, 2026-12-09: "the book and the 4 minute guide should be
+// The two guides for newcomers, first in the All tools menu and the footer (Carl, 2026-12-09: "the book and the 4 minute guide should be
 // right at the top together and easiest to access"; Pocket Signer is "just like any other wallet", so it comes after them).
 export const GUIDES = Object.freeze([
-  { id: 'book', icon: '📖', name: 'Picture book', short: 'Book', tagline: OWN_SITES.find((x) => x.id === 'book').tagline, href: OWN_SITES.find((x) => x.id === 'book').href, own: true },
-  { id: 'site-tour', icon: '🧭', name: 'Guided tour', short: '4-min tour', tagline: 'A 4-minute tour of what you can do here', page: 'site-tour/' },
+  { id: 'book', icon: '📖', name: 'Picture book', tagline: OWN_SITES.find((x) => x.id === 'book').tagline, href: OWN_SITES.find((x) => x.id === 'book').href, own: true },
+  { id: 'site-tour', icon: '🧭', name: 'Guided tour', tagline: 'A 4-minute tour of what you can do here', page: 'site-tour/' },
 ]);
 const guideHref = (g) => (g.own ? g.href : href(g.page));
 const guideAttrs = (g) => (g.own ? { target: '_blank', rel: 'noopener' } : {});
@@ -195,9 +195,6 @@ function topBar(tool) {
     make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'),
     ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
       make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)));
-  const guides = make('div', { class: 'site-guides', 'aria-label': 'Guides' },
-    ...GUIDES.map((g) => make('a', { class: 'site-guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
-      make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.short)));
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
   const menu = make('details', { class: 'site-menu mega' },
     make('summary', {}, make('span', { 'aria-hidden': 'true', text: '🧭 ' }), 'All tools'),
@@ -207,7 +204,7 @@ function topBar(tool) {
     make('div', { class: 'site-bar-inner' },
       make('a', { class: 'site-brand', href: href('./') }, make('span', { 'aria-hidden': 'true', text: '🧰' }), ' Koinos Tools'),
       toggle,
-      make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu, guides), searchBox()),
+      make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu), searchBox()),
       make('div', { class: 'site-wallet', id: 'site-wallet' })));
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');

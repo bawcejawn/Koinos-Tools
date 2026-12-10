@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Starter app · Koinos Tools</title>
+  <meta name="description" content="A small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🚀</span><h1>Starter app</h1></div>
+    <p class="tagline">A small ready Koinos app to build on.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free, MIT</li><li>One line to start</li><li>Kondor + preview before signing</li><li>Tested</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A small, working Koinos app you copy and make your own. It connects Kondor, shows balances and sends KOIN, with a plain-words preview before the wallet signs.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Starting from a blank page is slow, and the first send is where most new apps break. This one already handles the hard parts: a Connect button that never hangs, exact amounts, Mana, and a preview before signing.</p>
+        <p class="example"><strong>Example:</strong> you want a page where your community can send KOIN to a project. You paste one line, change the name in <code>config.js</code>, and you have a working app on your computer in minutes.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Install <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js</a> 22 or newer, if you do not have it.</li>
+      <li>Copy the line below and paste it in PowerShell (on a Mac, the Terminal line), then press Enter.</li>
+      <li>Open <code>http://127.0.0.1:8080</code> in the browser where Kondor is installed.</li>
+      <li>Change <code>config.js</code> to make it yours, then reload the page.</li>
+    </ol>
+    <p class="notice safe">The app never asks for a private key or seed phrase. Kondor signs, after the preview shows what the send does.</p>
+
+    <section class="app-card" aria-label="Get the starter app">
+      <p class="where">Reads and sends on Koinos mainnet (real coins). Try the demo first: it is the same app, running on this site.</p>
+      <div class="form">
+        <label for="folder">Folder name for your app</label>
+        <input id="folder" type="text" value="my-koinos-app" autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <p>Windows (PowerShell):</p>
+      <div class="code"><button type="button" class="copy" data-copy="command">Copy</button><pre id="command">npx.cmd --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start</pre></div>
+      <p>Mac or Linux (Terminal):</p>
+      <div class="code"><button type="button" class="copy" data-copy="command-unix">Copy</button><pre id="command-unix">npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start</pre></div>
+      <p id="folder-status" class="result" role="status" aria-live="polite"></p>
+      <p><a class="button" id="demo" href="../lib/starter-app/" target="_blank" rel="noopener noreferrer">Open the demo</a></p>
+      <h3>What is inside</h3>
+      <ul id="files" class="file-list"></ul>
+    </section>
+
+    <h2>Code example</h2>
+    <p>The heart of the send, from <code>app.js</code>: build the transfer, let the preview and Kondor check it, then send.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const { operation } = await koin.functions.transfer({ from: me, to, value }, { onlyOperation: true });
+const rcLimit = rcLimitFor(await provider.getAccountRc(me), CONFIG.maxManaKoin);
+const tx = await Transaction.prepareTransaction({ header: { rc_limit: rcLimit }, operations: [operation] }, provider, me);
+const signed = await window.kondor.getSigner(me).signTransaction(tx, { [CONFIG.koin.address]: utils.tokenAbi });
+const { transaction } = await provider.sendTransaction(signed);
+await transaction.wait('byBlock', 60_000);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Plain HTML and JavaScript, no build step. <code>npm install</code> fetches koilib, kondor-js and long at exact versions (install scripts off); <code>serve.js</code> serves only the app's own files, on this computer only.</li>
+        <li>Connect uses the <a href="../connect-button-kit/">Connect button kit</a>. Sends go through the <a href="../sign-preview/">preview before signing</a> add-on, pinned by its integrity hash, then Kondor.</li>
+        <li>Mana: each send uses the account's own Mana, capped at <code>maxManaKoin</code> in <code>config.js</code>.</li>
+        <li><code>npm test</code> checks the helpers and the server; the build script (<code>npm run</code> build) writes <code>dist/</code> for GitHub Pages or any static host. If you change the node, add it to <code>connect-src</code> in <code>index.html</code>.</li>
+        <li>The second balance shows UP as an example of reading any token, and the footer links to A Few Pools for swaps. Change or remove both.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>The Koinos docs show koilib and Kondor calls one at a time, and community dapps are full apps that are hard to start from. This is a small app with tests that runs on the first try.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/starter-app">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Report a scam · Koinos Tools</title>
+  <meta name="description" content="A simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🚨</span><h1>Report a scam</h1></div>
+    <p class="tagline">Warn everyone about a scam, in one trusted place.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Checked by hand</li><li>Warns in the wallet scanner</li><li>Open file for apps</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A short form to report a scam token, contract, wallet or website, and a list of the reports we checked. Every checked report shows up as a red warning in the wallet scanner and the address check.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Scams spread in chats faster than anyone can warn. One checked list means the next person gets a warning before they lose coins.</p>
+        <p class="example"><strong>Example:</strong> a "free airdrop" token asked you to approve it, and your KOIN was gone. You report it here. Once checked, everyone who scans a wallet holding it sees a red warning.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste the address or site into <strong>Is it reported?</strong> to see if it is on the list.</li>
+      <li>Not there? Pick what it is and the kind of scam, then press <strong>Open the report form</strong>.</li>
+      <li>GitHub opens with the form filled in. Add what happened and press <strong>Create</strong> (a free GitHub account is needed).</li>
+      <li>We check it by hand. Once confirmed, it appears below and in the wallet scanner.</li>
+    </ol>
+    <p class="notice safe">Never write a private key or seed phrase in a report: reports are public. Only the address or site, what it is and the kind of scam are ever copied to this list.</p>
+
+    <section aria-label="Is it reported?">
+      <h2>Is it reported?</h2>
+      <div class="form">
+        <label for="q">Address or website</label>
+        <div class="row">
+          <input id="q" type="search" placeholder="1... or a website" autocomplete="off" spellcheck="false" maxlength="300">
+        </div>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <ul id="reports" class="scam-list"></ul>
+      <p id="updated" class="hint"></p>
+    </section>
+
+    <section class="app-card" aria-label="Report it">
+      <h2>Report it</h2>
+      <p class="where">Reports go to this project's public GitHub page. Opening the form sends nothing by itself.</p>
+      <div class="form">
+        <label for="kind">What is it?</label>
+        <select id="kind">
+          <option value="token">A token</option>
+          <option value="contract">A contract</option>
+          <option value="wallet">A wallet address</option>
+          <option value="site">A website</option>
+        </select>
+        <label for="target">Address or link</label>
+        <input id="target" type="text" placeholder="1... or https://..." autocomplete="off" spellcheck="false" maxlength="300">
+        <label for="reason">What kind of scam?</label>
+        <select id="reason">
+          <option value="fake-copy">Fake copy of a real token or app</option>
+          <option value="drainer">Takes coins (drainer, fake approval)</option>
+          <option value="fake-site">Fake website</option>
+          <option value="fake-airdrop">Fake airdrop or giveaway</option>
+          <option value="impersonation">Pretends to be a person or team</option>
+          <option value="rug-pull">Rug pull (makers took the money)</option>
+          <option value="other">Something else</option>
+        </select>
+        <button id="open" type="button">Open the report form</button>
+      </div>
+      <p id="report-status" class="result" role="status" aria-live="polite"></p>
+      <p class="hint">Before you report, you can check it: <a href="../contract-safety/">Is this contract safe?</a> · <a href="../official-links/">Official links</a> · <a href="../wallet-scanner/">Wallet safety scanner</a></p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Warn the people using your app or bot with the same list (Node.js 22 or a browser, no dependencies).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { indexReports, reportLine } from './tools/report-scam/src/report-scam.js';
+
+const file = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/report-scam/reports.json')).json();
+const report = indexReports(file).get('1...address or site');
+if (report) console.log(reportLine(report));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>A report is a GitHub issue made with this project's "Report a scam" form. A maintainer checks it and adds the
+          label <code>scam-confirmed</code> (or <code>scam-rejected</code>).</li>
+        <li>Every 30 minutes the site build reads the confirmed issues and writes <a href="reports.json">reports.json</a>
+          (standard <code>koinos-scam-reports/1</code>): only the kind, the address or site, the reason from the form's fixed
+          list and the issue number. The reporter's own words are never copied.</li>
+        <li>The <a href="../wallet-scanner/">wallet safety scanner</a> and the <a href="../address-book/">address check</a>
+          read the same file: a reported spender, token or address is shown in red.</li>
+        <li>This page reads only this site's own file. It never reads the chain and never sends anything.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Warnings about Koinos scams are posted in Telegram and Discord chats, where they scroll away. Nothing kept them in one
+        checked, open list that tools can read. Code and tests:
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/report-scam">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

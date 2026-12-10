@@ -238,6 +238,12 @@ export const CHAPTERS = [
         tools: ['contract-finder'],
       },
       {
+        id: 'report-scam',
+        text: 'The Copycat sends Kim a fake free gift. Kim reports it. Once checked, everyone who scans their wallet sees a red warning.',
+        scene: { bg: 'town', cast: ['kim:point', 'sam:think:wow'], props: ['shield'], say: 'Watch out!' },
+        tools: ['report-scam'],
+      },
+      {
         id: 'explain',
         text: 'Every time you act in this book, you first see what will happen, in plain words. Then you choose: Continue or Cancel.',
         scene: { bg: 'home', cast: ['sam:phone:happy'], props: ['shield'], say: 'Continue?' },
@@ -735,6 +741,18 @@ export const CHAPTERS = [
         text: 'Sam waters a little plant every day. Miss one day and the rain helps. Seven days in a row, and it has leaves!',
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
         tools: ['streak-garden'],
+      },
+      {
+        id: 'egg-hunt',
+        text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['egg-hunt'],
+      },
+      {
+        id: 'boss-raid',
+        text: 'Everyone in town hits the big dragon once a day. The block picks how hard Sam hits. Kim gives the last hit and wins the day!',
+        scene: { bg: 'home', cast: ['sam:point', 'kim:cheer:wow'], props: ['shield'], say: 'Hit!' },
+        tools: ['boss-raid'],
       },
     ],
   },
