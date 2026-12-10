@@ -14,7 +14,6 @@
     "auto-posts",
     "proof-of-when",
     "certificates",
-    "classroom-pack",
     "known-scam-code",
     "wallet-trust",
     "dead-or-alive",
@@ -1992,9 +1991,9 @@
       "tagline": "Teach online money and scams with the picture book",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.",
-      "page": null
+      "page": "classroom-pack"
     }
   ]
 }

@@ -623,5 +623,13 @@ export const TOOLS = [
   "icon": "🔎",
   "tagline": "Search engines find every page; links show a picture",
   "category": "developer"
+ },
+ {
+  "id": "classroom-pack",
+  "page": "classroom-pack",
+  "name": "Classroom pack",
+  "icon": "🍎",
+  "tagline": "Teach online money and scams with the picture book",
+  "category": "wallet"
  }
 ];

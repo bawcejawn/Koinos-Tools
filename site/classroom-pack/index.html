@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Classroom pack · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Classroom pack · Koinos Tools">
+  <meta property="og:description" content="A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.">
+  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/classroom-pack/">
+  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🍎</span><h1>Classroom pack</h1></div>
+    <p class="tagline">Teach online money and scams with the picture book.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>3 lessons, 40 minutes each</li><li>Ready to print</li><li>No wallet or crypto needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Three ready-made lessons for a class: money on the internet, spotting scams, and fair draws anyone can check.
+          Each has a plan by the minute, questions to talk about and a worksheet with answers. They use the free picture
+          book and a few tools from this site on the projector.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Children and grandparents meet scam texts and online money long before anyone teaches them. These lessons
+          teach the habits that protect them, with nothing to buy and nothing real to send.</p>
+        <p class="example"><strong>Example:</strong> you teach a class of 11 year olds. You print lesson 2, put the
+          scam text quiz on the board, and the teams shout "scam!" at the parcel-fee text.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Pick a lesson below and press <strong>Print</strong> (or copy it into your own planner).</li>
+      <li>Open the picture book and the tools it names on the classroom screen. Try them once before class.</li>
+      <li>Teach it: the plan has the minutes, the questions and the worksheet answers.</li>
+    </ol>
+    <p class="notice safe no-print">This page never asks for a private key or seed phrase. It reads nothing from the
+      chain and keeps nothing. The book's practice wallet is enough for class: leave its real airdrop claims out.</p>
+
+    <section class="lesson-plan" aria-label="Lessons">
+      <p class="actions no-print"><button type="button" id="print-all">Print all three lessons</button></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="lessons"></div>
+    </section>
+
+    <h2 class="no-print">Code example</h2>
+    <div class="no-print">
+    <p>Print a lesson as plain text, for a school's own planner (Node.js 22, in the Koinos Tools folder).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { LESSONS, lessonText } from './tools/classroom-pack/src/classroom-pack.js';
+
+for (const lesson of LESSONS) console.log(lessonText(lesson), '\n');</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The lessons are fixed text in <code>tools/classroom-pack/src/classroom-pack.js</code>. Tests check that every
+          tool they open is live, every word is in the glossary and every chapter is in the picture book.</li>
+        <li>Nothing is read from a node, saved, or sent. Printing hides the website around the lessons.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Banks and consumer groups publish money and scam lessons, but none lets pupils try a wallet safely or check a
+        fair draw themselves. Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/classroom-pack">the tool's README</a>.</p>
+    </details>
+    </div>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

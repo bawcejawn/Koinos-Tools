@@ -165,7 +165,8 @@
     "search-previews": "node tools/search-previews/scripts/build.js",
     "search-previews:image": "node tools/search-previews/scripts/image.js",
     "test:installable-app": "node --test tools/installable-app/e2e/installable-app.e2e.js",
-    "test:partner-links": "node --test tools/partner-links/e2e/partner-links.e2e.js"
+    "test:partner-links": "node --test tools/partner-links/e2e/partner-links.e2e.js",
+    "test:classroom-pack": "node --test tools/classroom-pack/e2e/classroom-pack.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
