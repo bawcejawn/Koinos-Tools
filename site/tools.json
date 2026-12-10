@@ -1476,9 +1476,9 @@
       "tagline": "A daily five-letter word, locked on chain",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "A daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak.",
-      "page": null
+      "page": "word-of-the-block"
     },
     {
       "id": "scavenger-hunt",

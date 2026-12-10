@@ -156,7 +156,8 @@
     "code-cookbook": "node tools/code-cookbook/scripts/build.js",
     "test:code-cookbook": "node --test tools/code-cookbook/e2e/code-cookbook.e2e.js",
     "build:boss-raid-contract": "npm ci --prefix tools/boss-raid/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/boss-raid/contract",
-    "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js"
+    "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js",
+    "test:word-of-the-block": "node --test tools/word-of-the-block/e2e/word-of-the-block.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

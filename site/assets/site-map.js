@@ -569,6 +569,14 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "word-of-the-block",
+  "page": "word-of-the-block",
+  "name": "Word of the block",
+  "icon": "🔤",
+  "tagline": "A daily five-letter word, locked on chain",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

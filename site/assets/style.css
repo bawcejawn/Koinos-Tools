@@ -883,6 +883,21 @@ body.shell > footer { max-width: 1200px; }
 .boss-top { padding-left: 1.4rem; }
 .boss-top li { margin: .15rem 0; }
 .boss-last { color: var(--muted); }
+
+/* Word of the block (item 124) */
+.word-game { text-align: center; }
+.word-day { font-weight: 600; margin: 0; }
+.word-board { list-style: none; padding: 0; margin: 1rem auto; display: grid; gap: .35rem; justify-content: center; }
+.word-row { display: flex; gap: .35rem; }
+.word-cell { width: 2.8rem; height: 2.8rem; display: grid; place-items: center; border: 2px solid var(--border, #ccc);
+  border-radius: .4rem; font-size: 1.4rem; font-weight: 800; }
+.word-cell.is-right { background: #2e9b4f; border-color: #2e9b4f; color: #fff; }
+.word-cell.is-near { background: #d9a400; border-color: #d9a400; color: #fff; }
+.word-cell.is-no { background: #8a8f98; border-color: #8a8f98; color: #fff; }
+.word-form { justify-content: center; }
+.word-form input { text-transform: uppercase; max-width: 9rem; letter-spacing: .2em; }
+.word-streak { font-weight: 600; }
+.word-proof { font-size: .8rem; color: var(--muted); word-break: break-all; }
 /* Get KOIN safely (item 107) */
 .koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;
