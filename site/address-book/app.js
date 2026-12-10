@@ -8,6 +8,7 @@ import {
 } from '../lib/tools/address-book/src/address-book.js';
 import { describe, makeContext as historyContext, readHistoryPage, addTimes, tokenOf, amountWords } from '../lib/tools/wallet-history/src/history.js';
 import { scanForPoisoning, splitForShow } from '../lib/tools/address-book/src/poisoning.js';
+import { dealCard } from '../lib/tools/address-book/src/trust.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
@@ -23,7 +24,7 @@ const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', ok: 'good' };
 const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), target: $('target'), check: $('check'),
-  status: $('status'), result: $('result'), verdict: $('verdict'), findings: $('findings'), resultLinks: $('result-links'),
+  status: $('status'), result: $('result'), verdict: $('verdict'), findings: $('findings'), resultLinks: $('result-links'), dealList: $('deal-list'),
   entryAddress: $('entry-address'), entryLabel: $('entry-label'), entryNote: $('entry-note'), entryWatch: $('entry-watch'), save: $('save'),
   bookStatus: $('book-status'), refresh: $('refresh'), exportBook: $('export'), importButton: $('import-button'), importFile: $('import'),
   entries: $('entries'), bookHint: $('book-hint'),
@@ -266,6 +267,8 @@ function render(r, choice) {
     el('p', {}, el('strong', { text: r.verdict.text })),
     el('p', {}, el('span', { class: 'addr', text: r.address }), ' ', copyButton(r.address)),
   );
+  // Before a deal (item 73): wallet age, last active, scam reports, @name.
+  ui.dealList.replaceChildren(...dealCard(r.facts).flatMap((row) => [el('dt', { text: row.label }), el('dd', { text: row.value })]));
   ui.findings.replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level}` },
     el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ', el('span', { text: f.text }))));
   ui.resultLinks.replaceChildren(

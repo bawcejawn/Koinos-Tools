@@ -11,7 +11,6 @@
     "got-hacked",
     "proof-of-when",
     "certificates",
-    "wallet-trust",
     "dead-or-alive",
     "price-impact",
     "price-history",
@@ -827,9 +826,9 @@
       "tagline": "Check a wallet before you deal with it",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {

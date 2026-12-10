@@ -1118,3 +1118,10 @@ article.recipe p { margin: 0 0 .4rem; }
 .sponsor-line { color: var(--muted); }
 .sponsor-book { margin-left: auto; font-size: .8rem; color: var(--muted); }
 .sponsor-queue { padding-left: 1.2rem; } .sponsor-queue li { margin: .3rem 0; overflow-wrap: anywhere; }
+
+/* Address check: Before a deal (item 73) */
+.deal-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem .75rem; margin: .75rem 0; }
+.deal-card h3 { margin: .25rem 0 .5rem; font-size: 1rem; }
+.deal-card dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
+.deal-card dt { font-weight: 600; }
+.deal-card dd { margin: 0; overflow-wrap: anywhere; }
