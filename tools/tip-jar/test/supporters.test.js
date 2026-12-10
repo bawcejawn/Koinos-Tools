@@ -93,3 +93,10 @@ test('the wall is made by hand and comes in by pull request: no GitHub workflow 
   const empty = JSON.parse(readFileSync(new URL('../../../site/tip-jar/supporters.json', import.meta.url), 'utf8'));
   assert.deepEqual(checkWall(empty, { jar: JAR }).supporters, []);
 });
+
+test('review fix: a tip listed twice (two nodes, overlapping pages) counts once', () => {
+  const t = tx(1, NOW - DAY, [transfer(ANA, JAR, 2n * KOIN1)]);
+  assert.equal(tipsIn([t, { ...t }], JAR).length, 1);
+  const two = tx(2, NOW - DAY, [transfer(ANA, JAR, KOIN1), transfer(BEN, JAR, KOIN1)]);
+  assert.equal(tipsIn([two], JAR).length, 2, 'two transfers in one transaction both count');
+});

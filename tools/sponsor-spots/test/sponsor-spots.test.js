@@ -6,7 +6,7 @@ import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
 import { KOIN, TRANSFER_ENTRY, memoFor } from '../../pay-links/src/request.js';
 import {
-  APPROVED_LABEL, FORMAT, HOUSE, PRICE_PER_WEEK_KOIN, WEEK, bookingId, bookingPayments, buildSpots, checkLink, checkSpots,
+  APPROVED_LABEL, FORMAT, HOUSE, PRICE_PER_WEEK_KOIN, WEEK, bookingId, bookingPayments, buildSpots, checkLink, checkSpots, plainLine, soundsOfficial,
   checkWaiting, nextMonday, readBooking, schedule, spotAt,
 } from '../src/sponsor-spots.js';
 
@@ -121,4 +121,19 @@ test('the page checks refuse a damaged file', () => {
   assert.throws(() => checkSpots({ ...ok, spots: [{ ...ok.spots[0], end: 0 }] }), /damaged/);
   assert.throws(() => checkWaiting({ waiting: [{ issue: 7, id: 'SponsorXXXXX', project: 'A', weeks: 1 }] }), /damaged/);
   assert.equal(checkWaiting({ waiting: [{ issue: 7, id: bookingId(7), project: 'A', weeks: 1, paid: '5', needed: null }] })[0].paid, 5n);
+});
+
+test('review fix: a payment listed twice (two nodes, overlapping pages) counts once', () => {
+  const b = readBooking(issue(7));
+  const p = pay(1, MON, 5n * K, memoFor(b.id));
+  const got = bookingPayments([p, { ...p }], [b], JAR);
+  assert.equal(got[b.id].length, 1);
+});
+
+test('review fix: hidden format characters are removed and sponsors cannot sound like us', () => {
+  assert.equal(plainLine('Koin​Kart⁦ ­game x', 40), 'Koin Kart game x');
+  for (const t of ['Koinos Tools pick', 'KOINOS-TOOLS', 'Official wallet', 'verified token', 'Ｏｆｆｉｃｉａｌ']) assert.equal(soundsOfficial(t), true, t);
+  for (const t of ['Koin Kart', 'A racing game on Koinos.', 'Officially fun? no']) assert.equal(soundsOfficial(t), false, t);
+  assert.match(readBooking(issue(8, { project: 'Official Koin Kart' })).problem, /cannot sound like Koinos Tools/);
+  assert.match(readBooking(issue(9, { line: 'Verified by Koinos Tools.' })).problem, /cannot sound like Koinos Tools/);
 });

@@ -22,8 +22,13 @@ const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 /** KOIN tips into the jar from history items (readEntry results): [{ from, value, time, id }]. */
 export function tipsIn(items, jar) {
   const out = [];
+  const seen = new Set(); // a transaction listed twice (two nodes, overlapping pages) counts once
   for (const item of items) {
     if (item?.kind !== 'tx' || item.reverted) continue;
+    if (item.id) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+    }
     for (const e of item.events ?? []) {
       if (e.source !== KOIN) continue;
       const t = decodeTokenEvent(e.name, e.data);

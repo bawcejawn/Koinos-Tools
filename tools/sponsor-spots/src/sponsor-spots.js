@@ -45,9 +45,14 @@ export function bookingId(issue) {
 
 /** One plain line: no control or hidden characters, spaces squeezed, at most `max` characters. */
 export function plainLine(text, max) {
-  // eslint-disable-next-line no-control-regex
-  const s = String(text ?? '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = String(text ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
   return s.length > max ? null : s;
+}
+
+/** True when a sponsor's text could read as Koinos Tools speaking (paid spots must never look like our own advice). */
+export function soundsOfficial(text) {
+  const t = String(text ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  return /\bkoinos ?tools\b|\bofficial\b|\bverified\b/.test(t);
 }
 
 /** A sponsor's link: https only, a real host name (no IP, no port, no user name), at most 200 characters. */
@@ -85,6 +90,7 @@ export function readBooking(issue) {
   const weeks = Number(a['how many weeks?']);
   let problem = null;
   if (!project) problem = `The project name must be 1 to ${LIMITS.project} characters.`;
+  else if (soundsOfficial(project) || soundsOfficial(line)) problem = 'A sponsor spot cannot sound like Koinos Tools itself (no "Koinos Tools", "official" or "verified").';
   else if (!line) problem = `The line must be 1 to ${LIMITS.line} characters.`;
   else if (!link) problem = 'The link must be a plain https:// address.';
   else if (!Number.isInteger(weeks) || weeks < 1 || weeks > LIMITS.weeks) problem = `Weeks must be 1 to ${LIMITS.weeks}.`;
@@ -107,7 +113,12 @@ export function nextMonday(ms) {
 export function bookingPayments(items, bookings, payee) {
   const ids = bookings.map((b) => b.id);
   const out = Object.fromEntries(ids.map((id) => [id, []]));
+  const seen = new Set(); // a transaction listed twice (two nodes, overlapping pages) counts once
   for (const item of items) {
+    if (item?.id) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+    }
     const found = paymentsInMany(item, { token: KOIN, payee, memos: ids.map(memoFor) });
     found.forEach((list, i) => {
       for (const p of list) out[ids[i]].push({ arrived: p.arrived, time: item.time ?? null, txId: p.txId });

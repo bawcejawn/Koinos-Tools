@@ -15,6 +15,21 @@ Page: https://koinos-tools.pages.dev/sponsor-spots/
 - Setting up (Carl): create the labels `sponsor-request` and `sponsor-approved`, then set the price in
   `src/sponsor-spots.js`.
 
+## Before a price is set (must fix first)
+
+Bookings are closed while `PRICE_PER_WEEK_KOIN` is `null`. An independent review (2026-12-10) found three things that
+must be fixed, with tests, before Carl sets a price:
+
+1. A booking paid before it was approved, or approved late, can be scheduled in the past and push others back. Start
+   each spot at the later of "paid in full" and "approved", and carry the published spots forward unchanged.
+2. Payments older than the history window drop out, so an old booking can show as "waiting" again with a Pay link.
+   Read only open booking issues and close each one once it is scheduled, or carry scheduled spots forward.
+3. A booking's issue text can be edited after approval. Keep a fingerprint of the approved text (or its `updated_at`)
+   and refuse a booking whose text changed.
+
+Fixed already: a payment listed twice counts once, hidden format characters are removed, and a sponsor's name or line
+cannot say "Koinos Tools", "official" or "verified".
+
 ## Tests
 
 - `npm test`: the rules (`test/sponsor-spots.test.js`) and the page's safety checks (`test/site.test.js`).
