@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "game-night",
     "scam-message-check",
     "got-hacked",
     "proof-of-when",
@@ -1918,9 +1917,9 @@
       "tagline": "Coin flip, dice, teams and turns, fair for everyone",
       "kind": "upgrade",
       "category": "play",
-      "status": "building",
+      "status": "live",
       "summary": "Fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed.",
-      "page": null,
+      "page": "fair-game-helpers",
       "upgrades": "fair-game-helpers"
     },
     {

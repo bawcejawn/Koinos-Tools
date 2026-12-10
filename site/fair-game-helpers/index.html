@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="game-night.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -50,12 +51,53 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
+      <li><strong>Game night</strong>: pick a coin, dice, teams or whose turn, press <strong>Start</strong> and send the link. The answer shows in about 3 minutes, the same for everyone.</li>
       <li><strong>Secret move</strong>: type your move, press <strong>Lock my move</strong>, post the fingerprint, and keep the reveal text.</li>
       <li>When everyone has posted, share your reveal text. Paste anyone's reveal and press <strong>Check a move</strong>.</li>
       <li><strong>Fair dice</strong>: press <strong>Pick a future block</strong> and agree on it, then come back when it is done
         and press <strong>Roll</strong>.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads one public block from the chain.</p>
+
+    <section id="game-night" class="fair-box" aria-label="Game night">
+      <h3>Game night: coin, dice, teams, whose turn</h3>
+      <p class="hint">No wallet, no crypto needed. The answer comes from a Koinos block about a minute ahead, so nobody at the table can cheat.</p>
+      <div class="form">
+        <label for="night-kind">What to do</label>
+        <select id="night-kind">
+          <option value="coin">Flip a coin</option>
+          <option value="dice">Roll dice</option>
+          <option value="teams">Pick teams</option>
+          <option value="turns">Whose turn (play order)</option>
+        </select>
+        <label for="night-game">Game name</label>
+        <input id="night-game" type="text" value="game night" autocomplete="off" spellcheck="false" maxlength="60">
+        <div id="night-names-row" hidden>
+          <label for="night-names">Players, one per line</label>
+          <textarea id="night-names" rows="4" spellcheck="false" placeholder="Sam&#10;Lee&#10;Ana&#10;Jo"></textarea>
+        </div>
+        <div id="night-teams-row" hidden>
+          <label for="night-teams">How many teams</label>
+          <input id="night-teams" type="number" min="2" max="100" value="2">
+        </div>
+        <div id="night-dice-row" hidden>
+          <label for="night-sides">Sides</label>
+          <input id="night-sides" type="number" min="2" max="1000000" value="6">
+          <label for="night-count">Dice</label>
+          <input id="night-count" type="number" min="1" max="100" value="2">
+        </div>
+        <button id="night-start" type="button">Start</button>
+      </div>
+      <p id="night-status" class="result" role="status" aria-live="polite"></p>
+      <div id="night-share" hidden>
+        <p class="hint">Send this link to everyone at the table now: they see the same answer when the block is done.</p>
+        <div class="code"><button type="button" class="copy" data-copy="night-link">Copy</button><pre id="night-link"></pre></div>
+      </div>
+      <div id="night-result" class="answer good" hidden>
+        <div id="night-answer"></div>
+        <p id="night-proof" class="hint"></p>
+      </div>
+    </section>
 
     <section class="fair-box" aria-label="Secret moves">
       <h3>Secret moves</h3>
