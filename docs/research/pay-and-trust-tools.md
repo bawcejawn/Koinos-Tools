@@ -236,3 +236,14 @@ does not rank them. A wallet's main @name is shown only when it is clean and has
 `tools.json`, checks the file, drops lines past their 30 days, and shows text only. If an update fails, the
 published file is put back, so the wall never empties by accident. Honest limits: a tip counts only once a node
 has its time; at most 100 supporters and 40 history pages per run.
+
+## Item 67: Dead or alive (part of the token report card)
+
+The report card now says when a token was last used, how often in the last 30 days, and how many accounts still hold it.
+
+- **Prior art:** on other chains, token pages show "last transfer" and holder counts (explorers, DEXTools); Koinos explorers
+  list transfers but don't date the last one in plain words. Nothing to reuse.
+- **How:** one `account_history.get_account_history` read of the token's newest 50 entries, dated through the transaction and
+  block stores (the wallet history's `addTimes`). System tokens (KOIN, VHP) need no read.
+- **Grading (fair):** used in the last 90 days: green; 90 days to a year: quiet, no points; over a year: "looks abandoned",
+  amber (10 points), with a fair way back (an airdrop claim anyone can take). A read that fails costs nothing and says so.

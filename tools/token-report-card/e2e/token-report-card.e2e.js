@@ -13,7 +13,7 @@ import { knownLabels } from '../../chain-memory/src/summary.js';
 import { AFP, KOIN, LOCKER, NEW_TOKEN, UP, mainnetState } from '../test/fixtures.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'];
+const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'];
 
 test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');

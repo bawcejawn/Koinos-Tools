@@ -16,6 +16,7 @@ Every reason comes from a tool this repo already has, so there is no second copy
 | Changes: who may replace the code; changed with no notice | [upgrade transparency](../upgrade-transparency/) |
 | Taxes and owner powers | [launch a token](../token-launch/) (`describeLaunchToken`) |
 | Holders (pools and locks are not people) and locks | [token holders](../token-holders/), [token lock](../token-lock/) build fingerprints |
+| Activity (item 67): alive, quiet (over 90 days), looks abandoned (over a year, amber) | the token's newest 50 history entries and their block times (`src/activity.js`, the [wallet history](../wallet-history/)'s `addTimes`) |
 | Pools: A Few Pools first, then KoinDX | [liquidity positions](../liquidity-positions/) (`readAfpPool`), [swap quote](../swap-quote/) (`readKoindxPair`) |
 
 The grade: start at 100; red takes 30, amber 10, a plain note 2, green nothing. A check this site could not

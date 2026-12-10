@@ -11,7 +11,6 @@
     "got-hacked",
     "proof-of-when",
     "certificates",
-    "dead-or-alive",
     "price-impact",
     "price-history",
     "old-koindx-shares",
@@ -751,9 +750,9 @@
       "tagline": "See when a token was last used and if holders are still there",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects.",
-      "page": null,
+      "page": "token-report-card",
       "upgrades": "token-report-card"
     },
     {

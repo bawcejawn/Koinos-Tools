@@ -9,6 +9,7 @@
 //  - Holders:   the token's own history and balances (tools/token-holders), with pools and token locks
 //               (tools/liquidity-positions, tools/token-lock) told apart from people;
 //  - Locks:     how much of the supply sits in a Koinos Tools token lock (its code fingerprint);
+//  - Activity:  when it was last used and how busy it is (item 67, src/activity.js);
 //  - Pools:     how deep its pools are, A Few Pools first, then KoinDX (tools/liquidity-positions,
 //               tools/swap-quote).
 // The grade is a sum of the reasons, so anyone can see why a token got it (GRADING below).
@@ -29,6 +30,7 @@ import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
 import { describeFamily } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { loadSiteFiles, MAINNET_CHAIN_ID, readChainId };
 
@@ -107,6 +109,9 @@ export const IMPROVE = Object.freeze({
   }),
   locks: Object.freeze({
     ok: { text: 'Lock the team\'s share or your pool shares in a token lock, so people can see they can\'t be pulled early.', href: `${SITE}token-lock/`, label: 'Token lock' },
+  }),
+  activity: Object.freeze({
+    warn: { text: 'Bring it back to life in the open: a fair airdrop claim anyone can take gives people a reason to use it again.', href: `${SITE}airdrop-claims/`, label: 'Airdrop claims' },
   }),
   pools: Object.freeze({
     bad: { text: 'Add a pool against KOIN: anyone can make a pair on KoinDX, and A Few Pools adds pairs on request.', href: 'https://koindx.com/pools', label: 'KoinDX pools' },
@@ -413,6 +418,9 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   } catch {
     summary = null;
   }
+  onProgress('Checking when it was last used…');
+  // A system token (KOIN, VHP) is part of Koinos itself: no read needed.
+  const activity = contract.state.system ? null : await readTokenActivity(url, token, options);
   const kinds = summary ? await holderKinds(url, token, summary.holders.slice(0, lim.topHolders * 2), { pools, venues, options }) : {};
 
   const reasons = [
@@ -422,6 +430,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
     powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit) }),
     taxReason(contract.state.system ? { isLaunchToken: false } : launch),
     ...holderReasons(summary, kinds, info),
+    contract.state.system ? { id: 'activity', level: 'good', title: 'Activity: part of Koinos itself', detail: 'A system token is used in every block.' } : activityReason(activity, summary),
     poolReason(token, pools, { koinPerStable: ratio }),
   ].filter(Boolean);
   // A system token has no taxes by design: don't take points for not reading them.
