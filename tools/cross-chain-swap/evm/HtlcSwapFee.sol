@@ -276,6 +276,8 @@ contract HtlcSwapFee {
     // short (a token that taxes transfers) is recorded with PaidShort, like in a claim (AB-115).
     function _pay(uint256 id, address token, address to, uint256 amount) private {
         if (token == address(0)) {
+            // `to` is the lock's sender, its receiver, or a wallet the sender named in refundTo (AB-115): never anyone else
+            // slither-disable-next-line arbitrary-send-eth
             (bool ok, ) = to.call{value: amount}("");
             require(ok, "sending the coins failed");
         } else {
