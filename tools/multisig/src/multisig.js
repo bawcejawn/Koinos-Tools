@@ -15,7 +15,7 @@
 
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { checkAccountAllowances } from '../../allowances/src/sealed.js';
+import { checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
@@ -25,7 +25,7 @@ import { ENTRY, MULTISIG_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '6ef3e83d3b75062ce496ba73a5417c6a3a47594d942075c2c73a496ee9bdd2c7': TEMPLATE, // never on mainnet before this build: older test builds dropped
+  '8696d393086ec9675400a89c002b25dbd4aba0ac0b2423839c519062cf1d260e': TEMPLATE, // never on mainnet before this build: older test builds dropped
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -228,6 +228,16 @@ function tokenAmount(value, token, tokens) {
   return { text: `${formatAmount(value, meta.decimals)} ${meta.symbol} (${flag}${token})`, warn: meta.verified === false };
 }
 
+// A call whose contract can't move the approver's coins on its own: the wallet itself, or a token call (send,
+// allowance) to a token we know and that is not flagged unverified (on mainnet: on the verified token list).
+// Anything else gets the DANGER line, a fake token's "transfer" included (independent review, AB-032).
+function trustedTarget(call, described, wallet, tokens) {
+  if (call.contract_id === wallet) return true;
+  if (!['transfer', 'allowance', 'revoke'].includes(described.kind)) return false;
+  const meta = tokens[call.contract_id];
+  return Boolean(meta) && meta.verified !== false;
+}
+
 // ---------- building actions ----------
 
 /** A typed hex entry point ("0x27f576ca" or "27f576ca") -> number. */
@@ -325,6 +335,13 @@ export async function buildAction(kind, params, ctx) {
         throw new Error('Arguments: base64 bytes (from the app or developer that gave you this call).');
       }
       if (bytes.length > LIMITS.maxArgsBytes) throw new Error('Arguments: too long (at most 4096 bytes).');
+      // The wallet refuses a call naming an owner (AB-032): say so before the wallet opens.
+      for (const o of info.owners ?? []) {
+        const ob = utils.decodeBase58(o);
+        for (let at = 0; at + ob.length <= bytes.length; at += 1) {
+          if (ob.every((b, k) => bytes[at + k] === b)) throw new Error(`Arguments: they name owner ${o}. The multisig refuses that, because the call would run in an owner's own signed transaction and could move that owner's own coins.`);
+        }
+      }
       const call = { contract_id: contract, entry_point: entry, args: utils.encodeBase64url(bytes) };
       return {
         ...(await propose([call], title(params.title, 'Custom call'), [`Propose a call to contract ${contract} (entry point 0x${entry.toString(16).padStart(8, '0')}, ${bytes.length} bytes).`, 'The other owners will see it as an unknown call. Only use this when you know exactly what it does.'])),
@@ -346,6 +363,11 @@ export async function buildAction(kind, params, ctx) {
             ? `Approve proposal ${p.id}. This is the second approval: what it does runs NOW, in this transaction, and can not be undone.`
             : `Approve proposal ${p.id}. It runs when one more owner approves.`,
           ...calls.map((d, i) => `What it does${p.calls.length > 1 ? ` (${i + 1} of ${p.calls.length})` : ''}: ${d.warn ? 'WARNING: ' : ''}${d.text}`),
+          // AB-032: the calls run inside the approver's own signed transaction, so an unknown contract could move
+          // the approver's OWN coins (a signature counts for every contract in the transaction).
+          ...(runs && p.calls.some((c, i) => !trustedTarget(c, calls[i], wallet, ctx.tokens ?? {}))
+            ? ['DANGER: these calls run in a transaction YOU sign, so the contract they call can also move YOUR OWN coins and tokens, not only the multisig\'s. Approve only if you fully trust that contract.']
+            : []),
           `The proposer's own words (not checked): "${p.title}"`,
         ],
         oneWay: runs,
@@ -456,6 +478,9 @@ export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name,
   if (!TEMPLATE_CODE[sha]) throw new Error(`The multisig code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, wallet);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the multisig, and pick it. Nothing was sent.');
+  // A used account may have given allowances that survive the set-up (audit AB-036): only a NEW account that has
+  // never sent a transaction, like every other sealed template.
+  await checkSetupAccount(provider, wallet, { network, tokens: extraTokens });
   // An allowance this account gave before would let its spender take the multisig's tokens with no approval.
   const allowances = await checkAccountAllowances(provider, wallet, { network, extraTokens });
   if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the multisig's tokens without any owner. Create a NEW account in Kondor for the multisig. Nothing was sent.`);

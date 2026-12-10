@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Which wallet should I use? · Koinos Tools</title>
+  <meta name="description" content="Kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">👛</span><h1>Which wallet should I use?</h1></div>
+    <p class="tagline">Koinos wallets compared in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>3 quick questions</li><li>Not paid by any wallet</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>The Koinos wallets side by side: what each one is, phone or computer, how you get back in if you lose your
+          device, and the catch. Answer three questions and it picks one for you.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Your wallet holds the key to your coins. The right one fits how you use Koinos; the wrong backup choice is
+          how most people lose coins for good.</p>
+        <p class="example"><strong>Example:</strong> you only have a phone and hate writing things down. You answer
+          "phone" and "fingerprint", and it suggests a passkey wallet, with a reminder to turn on your phone's passkey backup.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Answer the three questions.</li>
+      <li>Read the pick and the second wallet worth having.</li>
+      <li>Install it from its real page, then follow the safety rules at the bottom.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. No wallet ever needs you to type
+      your seed phrase into a website.</p>
+
+    <section class="which-wallet" aria-label="Which wallet should I use?">
+      <h2>Three quick questions</h2>
+      <div id="questions" class="ww-questions"></div>
+      <div id="pick" class="ww-pick" hidden>
+        <p class="ww-pick-label">Our pick for you</p>
+        <div id="pick-card"></div>
+        <p id="pick-why" class="ww-why"></p>
+        <p class="ww-also-label">Also worth having</p>
+        <div id="also-card"></div>
+      </div>
+
+      <h2>All the wallets</h2>
+      <div id="wallets" class="ww-grid"></div>
+
+      <h2>Safety rules for every wallet</h2>
+      <ol id="rules" class="ww-rules"></ol>
+      <p class="ww-checked">Checked <span id="checked"></span>. Wallets change: check on their own pages.</p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Use the same picker in your own app (Node.js 22 or a browser). No network needed.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { recommend } from './tools/which-wallet/src/which-wallet.js';
+
+const r = recommend({ device: 'phone', backup: 'passkey', use: 'send' });
+console.log(r.pick.name, '-', r.why);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Fixed facts in <code>tools/which-wallet/src/which-wallet.js</code>, checked on the date shown, with
+          sources in the research note. Nothing is read from the chain, saved or sent.</li>
+        <li>The pick: build or test leads to the command line; a passkey leads to KOIN Vault; a phone with a seed
+          phrase leads to Pocket Signer; a computer leads to Kondor. Each pick names a second wallet worth having.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>We found no side-by-side comparison of Koinos wallets. Each wallet's own page is linked; this page copies
+        nothing from them.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/which-wallet">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

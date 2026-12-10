@@ -35,9 +35,14 @@ test('text only, public addresses only, and no key handling', () => {
   assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|sessionStorage/);
   // localStorage holds only the three wallet keys (public addresses and a public @name), never anything else
   const keys = [...code.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1].trim());
-  assert.ok(keys.length >= 2 && keys.every((k) => /^STORE_KEY(\[chain\]|\.name)$/.test(k)), keys.join(', '));
-  assert.deepEqual(Object.values(STORE_KEY), ['koinos-tools.wallet.koinos', 'koinos-tools.wallet.evm', 'koinos-tools.wallet.name']);
-  assert.doesNotMatch(code, /signTransaction|sendTransaction|privateKey|eth_sign|personal_sign|getSigner/);
+  assert.ok(keys.length >= 2 && keys.every((k) => /^STORE_KEY(\[chain\]|\.name|\.via)$/.test(k)), keys.join(', '));
+  assert.deepEqual(Object.values(STORE_KEY), ['koinos-tools.wallet.koinos', 'koinos-tools.wallet.evm', 'koinos-tools.wallet.name', 'koinos-tools.wallet.koinos-via']);
+  // "via" holds only the word "pocket" (which wallet), never anything else
+  assert.deepEqual([...code.matchAll(/setItem\(STORE_KEY\.via, ([^)]+)\)/g)].map((m) => m[1]), ["'pocket'"]);
+  // wallet.js signs nothing itself: it only hands pages the wallet's own signer (Kondor's, or Pocket Signer's link)
+  assert.doesNotMatch(code, /signTransaction|sendTransaction|privateKey|eth_sign|personal_sign/);
+  assert.deepEqual(code.match(/getSigner\([^)]*\)/g), ['getSigner(address)']);
+  assert.match(code, /return window\.kondor\.getSigner\(address\);/);
   assert.match(code, /never sees your key or seed phrase/);
   // kondor is loaded from this site only
   assert.match(code, /new URL\('\.\.\/lib\/kondor-js\/kondor\.min\.js', import\.meta\.url\)/);
@@ -174,13 +179,32 @@ test('Connect gives up after 10 seconds and offers Cancel and Install Kondor, wi
   assert.match(code, /'Install Kondor'/);
   assert.match(code, /href: KONDOR_URL/);
   assert.doesNotMatch(code, /el\.disabled = false/, 'never re-enable what a busy page greyed');
-  assert.match(code, /if \(event\.walletRestore\) return/);
+  assert.match(code, /if \(event\.walletRestore \|\| usingPocket\(\)\) return/);
   assert.match(code, /Cancelled\. Nothing was signed\./);
 });
 
 test('the website shell stays: wallet.js loads it and mounts the bar in its top bar', () => {
   assert.match(code, /^import '\.\/shell\.js';/m);
   assert.match(code, /\(document\.getElementById\('site-wallet'\) \?\? header\)\.append\(bar\);/);
+});
+
+test('every page that signs asks the wallet the person chose (Kondor or Pocket Signer), never Kondor directly', () => {
+  const pages = readdirSync(new URL('../site/', import.meta.url), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !['lib', 'assets', 'sign-preview', 'book'].includes(d.name))
+    .map((d) => d.name)
+    .filter((id) => existsSync(new URL(`../site/${id}/app.js`, import.meta.url)));
+  let signing = 0;
+  for (const id of pages) {
+    // Code only: a comment may name walletSigner (the starter kit's app template tells the builder to use it).
+    const app = readFileSync(new URL(`../site/${id}/app.js`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    if (id === 'wallet-proof') continue; // signs a message, not a transaction; Pocket Signer has its own proof card
+    assert.doesNotMatch(app, /kondor\.getSigner/, `${id} must use walletSigner() from wallet.js`);
+    if (/walletSigner\(/.test(app)) {
+      signing += 1;
+      assert.match(app, /import \{[^}]*\bwalletSigner\b[^}]*\} from '\.\.\/assets\/wallet\.js';/, id);
+    }
+  }
+  assert.ok(signing >= 15, `pages that sign: ${signing}`);
 });
 
 // Audit AB-039: a box that says where coins go is never filled from a remembered (possibly planted) address.
@@ -219,5 +243,23 @@ test('money-receiving boxes are filled only by a fresh connect, never from memor
     assert.equal(receiver.value, planted, 'a fresh connect fills it');
   } finally {
     globalThis.document = saved;
+  }
+});
+
+test('Carl 2026-12-09: a page that reads a wallet shows it as soon as a wallet is connected (no extra press)', () => {
+  for (const [id, box] of Object.entries({ allowances: 'owner', 'mana-calculator': 'who', 'wallet-scanner': 'owner', 'wallet-history': 'owner', portfolio: 'owners', 'why-wont-it-send': 'address', 'mana-budget': 'address' })) {
+    const html = read(`site/${id}/index.html`);
+    const run = html.match(new RegExp(`id="${box}"[^>]*data-wallet-run="([^"]+)"`))?.[1];
+    assert.ok(run, `${id}: #${box} has data-wallet-run`);
+    assert.match(html, new RegExp(`id="${run}"`), `${id}: the run button #${run} exists`);
+  }
+  // every run button, and every box a run needs, exists on its page
+  for (const dir of readdirSync(join(root, 'site'))) {
+    const file = join(root, 'site', dir, 'index.html');
+    if (!existsSync(file)) continue;
+    const html = readFileSync(file, 'utf8');
+    for (const [, ids] of html.matchAll(/data-wallet-run(?:-needs)?="([^"]+)"/g)) {
+      for (const id of ids.split(/\s+/)) assert.match(html, new RegExp(`id="${id}"`), `${dir}: #${id}`);
+    }
   }
 });

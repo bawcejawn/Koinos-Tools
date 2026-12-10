@@ -14,6 +14,20 @@ pool contract is marked at set-up). All of the tax goes into the FLOUR/BUN pool:
 - The owner (one wallet) can only lower the taxes, mark or unmark pool contracts (at most 10), and hand over or give up
   the role. Nobody can mint, raise the taxes, change the pool or BUN, or move anyone's coins.
 
+Reading FLOUR (`readFlour`) calls it proven only when its set-up proof checks out and the FLOUR address has given no
+BUN allowance to anyone but its own pool (audit AB-026): an allowance given by the key before sealing would let that
+spender take the BUN waiting for runs. The pool's allowance is set during a run and back to 0 at its end. Pool shares
+have no allowances (A Few Pools moves shares only when `from` signs, and sealed FLOUR signs only its own calls).
+
+Good to know (audit 2026-12-09):
+
+- **The lock is only as strong as A Few Pools.** The pool shares sit in FLOUR for good, but the shares are held by A
+  Few Pools' pool contract, and whoever can upgrade that contract controls what they are worth. Unmarking the pool
+  stops new tax; it does not stop `run` adding tax that is already waiting.
+- **Signing for an app can move FLOUR,** as with KOIN and every KCS-4 token (see `tools/book-rewards`).
+- **Fresh wallets can farm the airdrops.** Each new wallet can claim each airdrop once, paid by the book's sponsor.
+  The sponsor's KOIN caps how fast. Never pair FLOUR or BUN with KOIN in a pool.
+
 Set-up is one transaction from a new Kondor account on the book set-up page (`site/book-setup/`): the upload with all
 three "authorizes" switches on, then `initialize`. After that the account's key can do nothing.
 

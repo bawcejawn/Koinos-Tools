@@ -165,3 +165,14 @@ test('a sponsored claim is checked before and after signing', async () => {
   await assert.rejects(verifySponsoredClaim(tx, { ...want, account: C }), /another wallet/);
   await assert.rejects(verifySponsoredClaim({ ...tx, signatures: ['a', 'b'] }, { ...want, signed: true }), /exactly one signature/);
 });
+
+test('AB-027: withdraw moves only the set-up KOIN, and the docs and set-up page say other tokens sent there are stuck', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const code = read('../contract/assembly/BookSponsor.ts');
+  const w = code.slice(code.indexOf('  withdraw(args'), code.indexOf('\n  }\n', code.indexOf('  withdraw(args')));
+  assert.match(w, /System\.call\(i\.koin, TRANSFER,/, 'withdraw calls only the set-up KOIN');
+  assert.equal([...code.matchAll(/, TRANSFER,/g)].length, 1, 'no other token move anywhere');
+  assert.match(read('../README.md'), /any other token sent to the\s+sponsor \(BUN, FLOUR, anything\) is stuck there forever/);
+  assert.match(read('../../../site/book-setup/index.html'), /Send it only KOIN: any other token sent to the sponsor is stuck there forever\./);
+});

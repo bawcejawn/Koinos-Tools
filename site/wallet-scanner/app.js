@@ -14,7 +14,7 @@ const NODES = {
 };
 const LEVEL_WORDS = { danger: 'Fix now', warning: 'Look at this', info: 'For your information', ok: 'Fine' };
 const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', incomplete: 'unsure', ok: 'good' };
-const TOOL_PAGES = new Set(['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch']);
+const TOOL_PAGES = new Set(['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch', 'report-scam']);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +56,9 @@ function toolLink(action, choice) {
   if (action.tool === 'token-launch' && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(action.params?.token ?? ''))) {
     href.searchParams.set('token', action.params.token);
     if (choice === 'local') href.searchParams.set('network', 'local');
+  }
+  if (action.tool === 'report-scam' && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(action.params?.q ?? ''))) {
+    href.searchParams.set('q', action.params.q);
   }
   return el('a', { href: href.href, text: action.text });
 }

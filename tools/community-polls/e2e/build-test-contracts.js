@@ -1,6 +1,7 @@
 // Builds the community polls end-to-end test's TEST ONLY contract with the poll's own pinned compiler, under
 // contract/build/test-contracts (git-ignored). Never deployed anywhere but a local test chain.
-//  - short-window: the real poll source with one change, an upgrade window of 4 seconds instead of 24 hours, so
+//  - short-window: the real poll source with two changes, a notice of 2 seconds and an upgrade window of 4 seconds
+//    instead of 24 hours each, so
 //    the test can see an upload refused after the window closes. Its fingerprint differs, so the page code never
 //    accepts it.
 import { execFileSync } from 'node:child_process';
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const CONTRACT = fileURLToPath(new URL('../contract/', import.meta.url));
 export const SHORT_WINDOW = 'const UPGRADE_WINDOW_MS: u64 = 4000; // TEST ONLY short window';
+export const SHORT_NOTICE = 'const UPGRADE_NOTICE_MS: u64 = 2000; // TEST ONLY short notice';
 
 export function buildShortWindowPoll() {
   const dir = join(CONTRACT, 'build', 'test-contracts', 'short-window');
@@ -19,7 +21,9 @@ export function buildShortWindowPoll() {
   const src = readFileSync(file, 'utf8');
   const line = 'const UPGRADE_WINDOW_MS: u64 = 24 * 3600 * 1000;';
   if (!src.includes(line)) throw new Error('Polls.ts no longer has the UPGRADE_WINDOW_MS line the test build changes');
-  writeFileSync(file, src.replace(line, SHORT_WINDOW));
+  const notice = 'const UPGRADE_NOTICE_MS: u64 = 24 * 3600 * 1000;';
+  if (!src.includes(notice)) throw new Error('Polls.ts no longer has the UPGRADE_NOTICE_MS line the test build changes');
+  writeFileSync(file, src.replace(line, SHORT_WINDOW).replace(new RegExp(`${notice.replace(/[*()]/g, '\\$&')}.*`), SHORT_NOTICE));
   const out = join(dir, 'short-window.wasm');
   const asc = join(CONTRACT, 'node_modules', 'assemblyscript', 'bin', 'asc.js');
   execFileSync(process.execPath, [asc, join(dir, 'assembly', 'index.ts'), '--config', join(CONTRACT, 'asconfig.json'), '--target', 'release', '--outFile', out], { cwd: CONTRACT, stdio: 'pipe' });

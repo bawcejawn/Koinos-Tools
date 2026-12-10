@@ -417,11 +417,51 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "report-scam",
+  "page": "report-scam",
+  "name": "Report a scam",
+  "icon": "🚨",
+  "tagline": "Warn everyone about a scam, in one trusted place",
+  "category": "wallet"
+ },
+ {
   "id": "predeploy-check",
   "page": "predeploy-check",
   "name": "Pre-deploy checklist",
   "icon": "✅",
   "tagline": "Check a contract for known Koinos traps before uploading",
+  "category": "developer"
+ },
+ {
+  "id": "koinos-card",
+  "page": "koinos-card",
+  "name": "My Koinos card",
+  "icon": "🪪",
+  "tagline": "One page with your @name, address, QR code and links",
+  "category": "wallet"
+ },
+ {
+  "id": "which-wallet",
+  "page": "which-wallet",
+  "name": "Which wallet should I use?",
+  "icon": "👛",
+  "tagline": "Koinos wallets compared in plain words",
+  "category": "wallet"
+ },
+ {
+  "id": "starter-app",
+  "page": "starter-app",
+  "name": "Starter app",
+  "icon": "🚀",
+  "tagline": "A small ready Koinos app to build on",
+  "category": "developer"
+ },
+ {
+  "id": "code-cookbook",
+  "page": "code-cookbook",
+  "name": "Code cookbook",
+  "icon": "📖",
+  "tagline": "Tiny copy-paste recipes for everyday Koinos code",
   "category": "developer"
  },
  {
@@ -433,6 +473,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "get-koin",
+  "page": "get-koin",
+  "name": "Get KOIN safely",
+  "icon": "🧭",
+  "tagline": "Where to buy KOIN, how to move it in, traps to avoid",
+  "category": "wallet"
+ },
+ {
   "id": "this-week",
   "page": "this-week",
   "name": "This week on Koinos",
@@ -441,12 +489,44 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "connect-button-kit",
+  "page": "connect-button-kit",
+  "name": "Connect button kit",
+  "icon": "🔌",
+  "tagline": "One connect button that never hangs",
+  "category": "developer"
+ },
+ {
+  "id": "mana-budget",
+  "page": "mana-budget",
+  "name": "Mana budget helper",
+  "icon": "⏳",
+  "tagline": "How many plays are left, and when more come",
+  "category": "developer"
+ },
+ {
+  "id": "fair-game-helpers",
+  "page": "fair-game-helpers",
+  "name": "Fair game helpers",
+  "icon": "🎲",
+  "tagline": "Fair picks and secret moves for games",
+  "category": "developer"
+ },
+ {
   "id": "game-kit",
   "page": "game-kit",
   "name": "Game kit",
   "icon": "🧩",
   "tagline": "Ready contracts for daily check-ins and boards",
   "category": "developer"
+ },
+ {
+  "id": "why-wont-it-send",
+  "page": "why-wont-it-send",
+  "name": "Why won't it send?",
+  "icon": "🧯",
+  "tagline": "Find out why a send fails, in plain words",
+  "category": "wallet"
  },
  {
   "id": "spot-the-fake",
@@ -502,6 +582,22 @@ export const TOOLS = [
   "name": "Chain scavenger hunt",
   "icon": "🗺️",
   "tagline": "Ten clues to real things on Koinos",
+  "category": "play"
+ },
+ {
+  "id": "site-tour",
+  "page": "site-tour",
+  "name": "Guided tour",
+  "icon": "🧭",
+  "tagline": "A 4-minute tour of what you can do here",
+  "category": "wallet"
+ },
+ {
+  "id": "egg-hunt",
+  "page": "egg-hunt",
+  "name": "Easter egg hunt",
+  "icon": "🥚",
+  "tagline": "Find hidden eggs, win real tokens",
   "category": "play"
  }
 ];

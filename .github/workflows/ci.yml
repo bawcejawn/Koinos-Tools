@@ -64,7 +64,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:wallet-connect
 
   layout:
@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:layout
 
   installer-windows:
@@ -196,7 +196,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       # Downloads the Chromium build that matches the pinned playwright version.
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:allowances
 
   token-list:
@@ -213,7 +213,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-list
 
   source-verification:
@@ -230,7 +230,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:source-verification
 
   source-rebuild:
@@ -268,7 +268,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       # Downloads the Chromium build that matches the pinned playwright version (for the page test).
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:swap-quote
 
   twap-price:
@@ -286,7 +286,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:twap-price
 
   escrow:
@@ -305,7 +305,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:escrow
 
   token-launch:
@@ -324,7 +324,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-launch
 
   dao-voting:
@@ -343,7 +343,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:dao-voting
 
   raffle:
@@ -360,7 +360,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:raffle
 
   token-lock:
@@ -379,7 +379,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-lock
 
   cross-chain-swap:
@@ -398,7 +398,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:cross-chain-swap
 
   evm-fuzz:
@@ -442,7 +442,8 @@ jobs:
   book-rewards:
     # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
     # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
-    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key.
+    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key,
+    # and a BUN DAO made with our DAO voting template (votes lock, count and return BUN).
     # Linux only.
     name: Book reward token end-to-end (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -492,7 +493,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:book-sponsor
 
   multisig:
@@ -511,7 +512,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:multisig
 
   community-polls:
@@ -530,7 +531,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:community-polls
 
   upgrades:
@@ -548,7 +549,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:upgrades
 
   tx-explainer:
@@ -565,7 +566,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:tx-explainer
 
   sign-preview:
@@ -583,7 +584,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:sign-preview
 
   wallet-scanner:
@@ -601,7 +602,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:wallet-scanner
 
   airdrop:
@@ -619,7 +620,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:airdrop
 
   airdrop-claims:
@@ -637,7 +638,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:airdrop-claims
 
   wallet-history:
@@ -655,7 +656,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:wallet-history
 
   portfolio:
@@ -673,7 +674,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:portfolio
 
 
@@ -692,7 +693,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:address-book
 
 
@@ -711,7 +712,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:mana-calculator
 
   burn-rewards:
@@ -727,7 +728,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:burn-rewards
 
   koincity-stakes:
@@ -744,7 +745,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:koincity-stakes
 
   liquidity-positions:
@@ -760,7 +761,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:liquidity-positions
 
   token-report-card:
@@ -776,7 +777,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-report-card
 
   known-contracts:
@@ -792,7 +793,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:known-contracts
 
   chain-memory:
@@ -808,7 +809,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:chain-memory
 
   contract-finder:
@@ -824,7 +825,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:contract-finder
 
   book-app:
@@ -840,7 +841,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:book-app
 
   koin-usd-price:
@@ -856,7 +857,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:koin-usd-price
 
   swap-links:
@@ -872,7 +873,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:swap-links
 
   pool-depth:
@@ -888,7 +889,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:pool-depth
 
   contract-diff:
@@ -905,7 +906,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:contract-diff
 
   chain-memory-refresh:
@@ -939,7 +940,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:names
 
   pay-links:
@@ -957,7 +958,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:pay-links
 
   pocket-signer:
@@ -974,7 +975,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:pocket-signer
 
   pocket-signer-chain:
@@ -991,7 +992,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:pocket-signer-chain
 
   split-bill:
@@ -1008,7 +1009,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:split-bill
 
   tip-jar:
@@ -1025,7 +1026,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:tip-jar
 
   wallet-proof:
@@ -1042,7 +1043,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:wallet-proof
 
   gift-links:
@@ -1061,7 +1062,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:gift-links
 
   health-board:
@@ -1079,7 +1080,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:health-board
 
   token-holders:
@@ -1097,7 +1098,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-holders
 
   fast-tx:
@@ -1132,7 +1133,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:abi-registry
 
   governance:
@@ -1151,7 +1152,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:governance
 
   rpc-nodes:
@@ -1169,7 +1170,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:rpc-nodes
 
   event-recipes:
@@ -1186,7 +1187,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:event-recipes
 
   event-action:
@@ -1230,7 +1231,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:kit
 
   token-grades:
@@ -1246,7 +1247,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:token-grades
 
   new-on-koinos:
@@ -1262,7 +1263,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:new-on-koinos
 
   this-week:
@@ -1278,7 +1279,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:this-week
 
   contract-safety:
@@ -1294,7 +1295,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:contract-safety
   official-links:
     # The Official links page in a real browser, with a pretend node. Read only, never mainnet.
@@ -1309,7 +1310,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:official-links
   predeploy-check:
     # The Pre-deploy checklist page in a real browser, with a pretend node. Read only, never mainnet.
@@ -1324,7 +1325,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:predeploy-check
   glossary:
     # The Plain-word glossary page in a real browser, with a pretend node. Read only, never mainnet.
@@ -1339,7 +1340,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:glossary
   game-kit:
     # Game kit: the contract built with the pinned compiler (the build must match tools/game-kit/contract/wasm.sha256),
@@ -1357,8 +1358,128 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:game-kit
+  why-wont-it-send:
+    # The Why won't it send? page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Why won't it send? page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:why-wont-it-send
+  mana-budget:
+    # The Mana budget helper page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Mana budget helper page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:mana-budget
+  fair-game-helpers:
+    # The Fair game helpers page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Fair game helpers page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:fair-game-helpers
+  koinos-card:
+    # The My Koinos card page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "My Koinos card page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:koinos-card
+  which-wallet:
+    # The Which wallet should I use? page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Which wallet should I use? page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:which-wallet
+  get-koin:
+    # The Get KOIN safely page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Get KOIN safely page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:get-koin
+  connect-button-kit:
+    # The Connect button kit page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Connect button kit page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:connect-button-kit
+  site-tour:
+    # The Guided tour page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Guided tour page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:site-tour
   spot-the-fake:
     # The Spot the fake page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Spot the fake page (ubuntu-latest)"
@@ -1372,9 +1493,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:spot-the-fake
-
   trivia-daily:
     # The Koinos trivia daily page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Koinos trivia daily page (ubuntu-latest)"
@@ -1388,9 +1508,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:trivia-daily
-
   koin-clicker:
     # The Koin clicker daily page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Koin clicker daily page (ubuntu-latest)"
@@ -1404,9 +1523,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:koin-clicker
-
   streak-garden:
     # The Streak garden page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Streak garden page (ubuntu-latest)"
@@ -1420,9 +1538,77 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:streak-garden
 
+  egg-hunt:
+    # Easter egg hunt: the basket contract built with the pinned compiler (the build must match
+    # tools/egg-hunt/contract/wasm.sha256), used on a real local chain in Docker (set up, eggs, refills, send-ins,
+    # finds, shrinking and share rewards, caps, pause, end times, secret words, withdraws, owner hand-over, the seal,
+    # relay and token attacks, a random stress run checking the books every step), then its page in a real browser:
+    # finds and owner actions on that chain, hidden eggs on pages. Linux only. Never mainnet.
+    name: "Easter egg hunt end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:egg-hunt
+
+  report-scam:
+    # The Report a scam page in a real browser, with a pretend node. Read only, never mainnet.
+    name: "Report a scam page (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:report-scam
+  starter-app:
+    # The Starter app page in a real browser (no node), then the template app itself on a real local chain in
+    # Docker: connect, balances, a send through the preview box and a stand-in Kondor, Cancel, refusals. Linux only.
+    name: "Starter app end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:starter-app
+      - run: npm run test:starter-app-chain
+  code-cookbook:
+    # Code cookbook: every chain recipe on a real local chain in Docker (sends, Mana caps, approvals, another payer,
+    # events), a check that none was skipped, then the page in a real browser. Linux only.
+    name: "Code cookbook end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:code-cookbook
   boss-raid:
     # Boss raid: the contract built with the pinned compiler (the build must match tools/boss-raid/contract/wasm.sha256),
     # used on a real local chain in Docker (set up, hits with the damage checked against the block, slaying and new
@@ -1439,9 +1625,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:boss-raid
-
   word-of-the-block:
     # The Word of the block page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Word of the block page (ubuntu-latest)"
@@ -1455,9 +1640,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:word-of-the-block
-
   scavenger-hunt:
     # The Chain scavenger hunt page in a real browser, with a pretend node. Read only, never mainnet.
     name: "Chain scavenger hunt page (ubuntu-latest)"
@@ -1471,5 +1655,5 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:scavenger-hunt

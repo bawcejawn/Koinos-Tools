@@ -80,13 +80,19 @@ Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The h
 rate-limit bursts with no CORS header, so a browser read sees only "Failed to fetch": retry those with
 growing waits, and show a failed read as "did not load, scan again", never as a finding.
 `tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
-website with the tool"): a top bar with a menu per group, a search box and the wallet button; "Home › Group ›
-Tool" crumbs; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+website with the tool"): a slim top bar with ONE "All tools" menu (every group in columns, its sections, every page or family of tabs,
+plus Table of contents, Pocket Signer, Picture book and Roadmap: every page two clicks from anywhere, Carl 2026-12-09),
+a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
+(`contents/?group=<id>`: that group's sections as cards); Home shows "What do you want to do?" tiles, Picture book and
+Pocket Signer banners and one card per group, with every tool's card folded under the search; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
 better"): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"). The
-sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). The hub's
+sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). Tools that do one job together are one page with
+tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; every tab keeps its own page and address
+(old links still work), the shell draws the tab strip on each of them, and the menus, the hub, the footer and "More like
+this" show one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
@@ -122,11 +128,34 @@ from Koin Vault, not its code, design or name). A person opens THEIR OWN key on 
 disconnects. Carl never runs or holds anyone's keys: there is no server, and Claude never sees a key (tests make
 keys at run time). It is the only place with a key box, and it lives alone on its own site (like the book), never
 on bawcejawn.github.io: its source is in `tools/pocket-signer/app/`, `npm run pocket-signer:export` writes the site.
-Its rules, checked by its tests: the key stays in a KeySession's private field, never stored, logged or sent;
+Its rules, checked by its tests: the key stays in a KeySession's private field, never stored in the clear, logged or sent;
+the only copies that leave it are locked ones (`src/lock.js`, Carl 2026-12-09: "the finger print just make easy connect"):
+one copy saved on the person's own phone, encrypted with a secret only their passkey gives back (WebAuthn `prf`,
+fingerprint, face or phone PIN), and the backup file, locked with a password by default (PBKDF2 600,000 rounds +
+AES-GCM; the plain file only under Advanced). Both are bound to the address and checked before anything is replaced;
 Disconnect, leaving the page or 5 quiet minutes zero it; nothing is signed before Sign in its own "Check before you
-sign" box, not even a Mana dry run; a session signs only sends it built and checked, and wallet proofs, never a raw
-hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
+sign" box, not even a Mana dry run; a session signs only sends it built and checked, transactions a linked page asked
+for (below), and wallet proofs, never a raw hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
 the independent review.
+
+Pocket Signer is also in every page's Connect wallet menu ("Use Pocket Signer", Carl 2026-12-08: "use it with every
+tool"). `site/assets/pocket-link.js` opens it in its own tab from a click and talks to it only with postMessage
+(protocol in `tools/pocket-signer/src/link.js`): the page gets the address the person shares, and transactions the
+person checked in Pocket Signer's own box and signed there; the key never comes to this site. Pocket Signer answers
+only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), refuses any other opener, and signs a
+page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
+Same-origin rules (A Few Pools review, 2026-12-09): every Pages site of one GitHub account or organization shares one
+origin, and a page on the same origin can script the key tab. So the `Pocket-Signer` organization has exactly one repo
+with Pages on (`pocket-signer.github.io`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
+`https://bawcejawn.github.io` is allowed only for Koinos Tools: no other `bawcejawn` repo may have Pages turned on (or
+Koinos Tools moves to its own domain, and only that is allowed). A linked page may ask only for contract calls, never
+a contract upload. The key page is published from a pinned Koinos-Tools commit (`publish.yml` in the Pocket Signer
+repo), never from `main` on a timer, so a merge here changes nothing live until that pin moves; its export checks the
+koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
+
+Pages that sign never call `window.kondor.getSigner` themselves: they use `walletSigner(address)` and
+`walletReady()` from `site/assets/wallet.js` (Kondor or Pocket Signer, whichever the person connected;
+`tests/wallet-bar.test.js` checks every page).
 
 ## Starting a new tool: the starter kit (`tools/kit/`)
 
@@ -198,7 +227,7 @@ npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain
 npm run chain:stop    # stop the local test chain
-npm run test:chain    # end-to-end test on a real local chain (needs Docker)
+npm run test:chain    # end-to-end test on a real local chain, plus the ignored-failure check every busy lock relies on (needs Docker)
 npm run test:koilib-fixes # koilib fixes end to end on a real local chain (needs Docker)
 npm run test:allowances # allowance checker end to end, plus its page in a browser (needs Docker)
 npm run test:tx-explainer # transaction explainer end to end on a real sent transaction, plus its page (needs Docker)
@@ -251,7 +280,7 @@ npm run test:kit      # starter kit end to end: two new tools on a copy of the r
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
-npm run test:address-book # address book and address check end to end, plus its page in a browser (needs Docker)
+npm run test:address-book # address book and address check end to end, plus its page in a browser, plus the poisoning alarm with a pretend node (needs Docker)
 npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
@@ -304,8 +333,8 @@ npm run token-grades  # grade the next tokens for the Every token, graded list (
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
 npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every 30 minutes)
 npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer/out/
-npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames (needs Playwright's Chromium)
-npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, then its page sending there (needs Docker)
+npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect; the fingerprint lock with a virtual fingerprint reader and the password-locked backup (needs Playwright's Chromium)
+npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
 npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every 30 minutes)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
@@ -316,10 +345,27 @@ npm run test:predeploy-check # Pre-deploy checklist in a browser: code findings,
 npm run test:glossary # Plain-word glossary: the page in a browser: search, topics, See it links, a link to one word, nothing read from a node (needs Playwright's Chromium)
 npm run build:game-kit-contract # build the game kit contract (used by test:game-kit)
 npm run test:game-kit # game kit end to end: set up, check-ins and streaks, scores and the top 10, badges, the seal, attacks on a local chain, plus its page (needs Docker)
+npm run test:why-wont-it-send # Why won't it send? in a browser: a waiting send that clears while watching, low Mana, no node, with a pretend node (needs Playwright's Chromium)
+npm run test:mana-budget # Mana budget helper in a browser with a pretend node: moves left now and a day, out of Mana and the wait, bad costs (needs Playwright's Chromium)
+npm run test:fair-game-helpers # Fair game helpers in a browser with a pretend node: lock and check a move, a future block, dice that match the library (needs Playwright's Chromium)
+npm run test:koinos-card # My Koinos card in a browser: make a card, open it, faked @names never shown, Pay me link, with a pretend node (needs Playwright's Chromium)
+npm run test:which-wallet # Which wallet should I use? in a browser: wallet cards, the three-question picker, a shared pick link, no node read (needs Playwright's Chromium)
+npm run test:get-koin # Get KOIN safely in a browser: pick a way in, its links, the traps, the address check (real, old and look-alike KOIN, typos, Ethereum), no node read (needs Playwright's Chromium)
+npm run test:connect-button-kit # Connect button kit in a browser with a stand-in Kondor: connected, never answers, Cancel, refused (needs Playwright's Chromium)
+npm run test:site-tour # Guided tour in a browser: every stop, Back / Next, links to live tools only, the Connect stop opens the wallet menu, nothing read or saved (needs Playwright's Chromium)
 npm run test:spot-the-fake # Spot the fake in a browser: play all ten rounds, replay a seed, a missing token list, nothing read from a node (needs Playwright's Chromium)
 npm run test:trivia-daily # Koinos trivia daily in a browser: a perfect five, a wrong pick, today's five and a random five, nothing read from a node (needs Playwright's Chromium)
 npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: taps, an empty Mana bar, gold taps, today's best, nothing read from a node (needs Playwright's Chromium)
 npm run test:streak-garden # Streak garden in a browser with a fake clock: water day by day, a rain day, a wilt, broken saved data, nothing read from a node (needs Playwright's Chromium)
+npm run build:egg-hunt-contract # build the egg hunt basket contract (used by test:egg-hunt and the Pages build)
+npm run test:egg-hunt # Easter egg hunt end to end: a basket on a local chain (eggs, refills, finds, shrinking rewards, caps, secret words, attacks, stress), its page finding and refilling there, hidden eggs on pages (needs Docker)
+npm run egg-hunt:eggs # where this site's eggs hide, into site/egg-hunt/eggs.json (read only; the Pages build runs it every 30 minutes)
+npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
+npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
+npm run test:starter-app # Starter app: the page in a browser: the copy-paste command, the file list, the demo opens (needs Playwright's Chromium)
+npm run test:starter-app-chain # the starter app itself on a local chain: connect, balances, a send through the preview box, Cancel, refusals (needs Docker)
+npm run code-cookbook # rebuild site/code-cookbook/recipes.json from tools/code-cookbook/recipes/recipes.js (no network; commit the result)
+npm run test:code-cookbook # Code cookbook: every chain recipe on a local chain, then the page in a browser: groups, search, Copy (needs Docker)
 npm run build:boss-raid-contract # build the boss raid contract (used by test:boss-raid)
 npm run test:boss-raid # boss raid end to end: set up, hits checked against their block, slaying and new bosses, the top 10, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:word-of-the-block # Word of the block in a browser with a fake clock and a pretend node: a miss, a win, the squares, the streak, the word still being locked (needs Playwright's Chromium)

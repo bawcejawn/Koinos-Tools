@@ -67,7 +67,7 @@ test('the live mainnet escrow is pinned (uploaded by Carl 2026-12-06, code 00792
 
 test('the TEST-ONLY attack contracts are generated from their messages.js and never shipped', async () => {
   const { BUILT_CODE, TOOL_SOURCES } = await import('../../../scripts/build-site.js');
-  for (const name of ['reenter-wallet', 'fee-token', 'relay', 'freeze-token']) {
+  for (const name of ['reenter-wallet', 'fee-token', 'relay', 'freeze-token', 'sender-tax-token', 'ignore-fail']) {
     const m = await import(`../e2e/contracts/${name}/messages.js`);
     const dir = new URL(`../e2e/contracts/${name}/`, import.meta.url);
     for (const [file, text] of Object.entries(filesFor(m))) assert.equal(readFileSync(new URL(file, dir), 'utf8'), text, `${name}/${file}`);

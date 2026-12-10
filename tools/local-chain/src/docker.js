@@ -92,10 +92,27 @@ async function compose(options, args, runImpl, timeout) {
   return result;
 }
 
+// A download from Docker Hub that broke off half way (seen on CI runners 2026-12-09: "failed to copy:
+// httpReadSeeker ... connection reset by peer"). Worth trying again; any other failure is not.
+export const PULL_HICCUP = /connection reset by peer|failed to copy|TLS handshake timeout|i\/o timeout|unexpected EOF|toomanyrequests|net\/http: request canceled/i;
+export const UP_TRIES = 3;
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
 // Starts the containers from a clean state. The first run downloads about 300 MB of images.
-export async function composeUp(options, runImpl = run) {
+// A broken-off download is tried again (up to UP_TRIES times, waiting longer each time); images
+// already downloaded are kept, so a retry only fetches what is missing.
+export async function composeUp(options, runImpl = run, wait = pause) {
   await composeDown(options, runImpl);
-  return compose(options, ['up', '-d', '--quiet-pull'], runImpl, 15 * 60_000);
+  for (let n = 1; ; n += 1) {
+    try {
+      return await compose(options, ['up', '-d', '--quiet-pull'], runImpl, 15 * 60_000);
+    } catch (e) {
+      if (n >= UP_TRIES || !PULL_HICCUP.test(e.message)) throw e;
+      await wait(10_000 * n);
+      await composeDown(options, runImpl);
+    }
+  }
 }
 
 // Stops the containers and deletes the chain's data (every start is a fresh chain).

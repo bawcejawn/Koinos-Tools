@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Set up the book's coins · Koinos Tools</title>
   <meta name="description" content="For the picture book's owner: set up BUN, FLOUR and the Mana sponsor with Kondor, then check them.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -44,7 +44,7 @@
       <li>Send each one a little KOIN for the set-up's Mana. Kondor's free test run shows the amount.</li>
       <li>Press <strong>Connect Kondor</strong> and share all of them, plus your main wallet.</li>
       <li>Set up BUN, then FLOUR, then the sponsor. Check each one in Kondor before you accept.</li>
-      <li>Send the sponsor KOIN from your main wallet, and paste the three addresses in the thread.</li>
+      <li>Send the sponsor KOIN from your main wallet, and paste the three addresses in the thread. Send it only KOIN: any other token sent to the sponsor is stuck there forever.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. KOIN left in a token's account stays there forever: send it only what the set-up needs.</p>
 
@@ -88,6 +88,13 @@
     <p class="hint">Airdrops, fixed forever: <span id="flour-drops"></span></p>
     <p class="hint">Tax: 2% on every buy and 2% on every sell with A Few Pools. All of it goes into the FLOUR/BUN pool, and those pool
       shares stay in the token for good. Your main wallet is the owner: it trades tax-free and can only lower the taxes.</p>
+    <ul class="findings" id="flour-good-to-know">
+      <li class="finding">⚠️ The locked pool shares are only as safe as the A Few Pools pool contract: whoever can upgrade that contract
+        controls the pool. Unmarking the pool stops the tax, but not runs that add waiting tax to the pool.</li>
+      <li class="finding">⚠️ Like KOIN, BUN and FLOUR move when a reader signs for an app. Tell readers to sign only for apps they trust.</li>
+      <li class="finding">⚠️ Anyone can make many new wallets and claim each airdrop once per wallet, paid by the sponsor. The sponsor's
+        KOIN is the limit, so never pair BUN or FLOUR with KOIN in a pool.</li>
+    </ul>
     <div class="form">
       <label for="flour-pool">A Few Pools pool contract</label>
       <input id="flour-pool" type="text" autocomplete="off" spellcheck="false" maxlength="40">

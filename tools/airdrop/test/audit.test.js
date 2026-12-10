@@ -46,6 +46,19 @@ test('a token running a checked code template passes, with a warning about its o
   assert.equal(r.codeSha256, TEMPLATE_SHA);
 });
 
+test("the picture book's own tokens (BUN, FLOUR) pass: their published builds are checked templates", async () => {
+  // Carl, 2026-12-09: the airdrop page refused BUN as "nobody has checked this token's code".
+  const shaOf = (p) => readFileSync(new URL(p, root), 'utf8').trim();
+  for (const [token, symbol, sha] of [
+    ['1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc', 'BUN', shaOf('tools/book-rewards/contract/wasm.sha256')],
+    ['13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb', 'FLOUR', shaOf('tools/book-flour/contract/wasm.sha256')],
+  ]) {
+    const r = await audit({ contracts: { [token]: oneKey(sha) }, tokens: { [token]: { symbol, name: symbol, decimals: 8 } } }, token);
+    assert.equal(r.pass, true, `${symbol}: ${JSON.stringify(r.checks)}`);
+    assert.equal(r.checkedBy, 'template');
+  }
+});
+
 test('a brand new token with source-verified code passes, on mainnet and on a test chain', async () => {
   const t = addr('new-token');
   const chain = { contracts: { [t]: oneKey(RECORD_SHA) }, tokens: { [t]: { symbol: 'NEWT', name: 'New Token', decimals: 8 } } };

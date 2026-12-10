@@ -21,7 +21,7 @@ const camel = (id) => id.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 function head(tool, type) {
   const app = type === 'app';
   const csp = app
-    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'`
+    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'`
     : "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'";
   const scripts = app
     ? [
@@ -255,12 +255,13 @@ if (params.get('address')) check();
 }
 
 function appAppJs(tool) {
-  return `// ${tool.name}: the page. Transactions are signed only in the person's own wallet (Kondor), after a
+  return `// ${tool.name}: the page. Transactions are signed only in the person's own wallet (Kondor or Pocket Signer), after a
 // "Check before you sign" box says in plain words what will happen. Text only: everything from the
 // chain or the person is shown with textContent.
 //
 // ${T}: build the transaction. The repo's pattern (see site/allowances/app.js):
-//   - signer = window.kondor.getSigner(address); provider = new TimeoutProvider(nodes) from koilib-fixes;
+//   - signer = walletSigner(address) from ../assets/wallet.js (Kondor or Pocket Signer, whichever the person
+//     connected; never window.kondor directly); provider = new TimeoutProvider(nodes) from koilib-fixes;
 //   - a koilib Contract with an ABI BUILT INTO THIS REPO (never one read from the chain or typed in:
 //     CVE-2026-41242); add this file to tests/browser-abi-safety.test.js if it decodes;
 //   - estimateMana / sendWithManaEstimate from koilib-fixes, and explainError for plain-words errors;
@@ -675,7 +676,7 @@ export function ciJob(tool) {
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/install-browser.js
       - run: npm run test:${tool.id}
 `;
 }

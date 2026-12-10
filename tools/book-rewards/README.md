@@ -35,6 +35,12 @@ the click-by-click steps.
   checked (the book shows "Check before you sign"). Claims are stricter: only the wallet's own transaction (or
   the contract at that address itself) can claim. A Few Pools pulls coins with an allowance given in the same
   transaction, which works.
+  This also means any contract that runs inside a transaction the reader signed can send or approve away their
+  BUN (audit AB-025): the book's Kondor step says "sign only for apps you trust". A future token should add the
+  caller check `claim` uses to sends, approvals and burns too.
+- **Fresh wallets can farm the airdrops** (by design, audit AB-047): each new wallet claims each airdrop once, and
+  the book's sponsor pays the Mana. The sponsor's KOIN caps the rate. So BUN and FLOUR have no fixed supply and
+  must never be paired with KOIN in a pool.
 - **Refused:** sends and burns of 0, sending to yourself, and sending to the token's own address (those coins
   could never move again).
 - **The `holders` airdrop** needs 1 BUN, so every reader who claimed `welcome` (100 BUN) and still holds 1 BUN can

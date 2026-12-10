@@ -9,12 +9,20 @@ const call = System.getArguments();
 let out = new Uint8Array(0);
 
 switch (call.entry_point) {
-  case 0xf2dddcff: { // get_settings
-    out = Protobuf.encode(contract.get_settings(), dao.settings.encode);
+  case 0xbd7f6850: { // get_info
+    out = Protobuf.encode(contract.get_info(), dao.info.encode);
+    break;
+  }
+  case 0x455c1a60: { // get_dao
+    out = Protobuf.encode(contract.get_dao(Protobuf.decode<dao.dao_args>(call.args, dao.dao_args.decode)), dao.dao_record.encode);
+    break;
+  }
+  case 0x1d792349: { // get_daos
+    out = Protobuf.encode(contract.get_daos(Protobuf.decode<dao.dao_list_args>(call.args, dao.dao_list_args.decode)), dao.daos.encode);
     break;
   }
   case 0xab0c868c: { // get_proposal
-    out = Protobuf.encode(contract.get_proposal(Protobuf.decode<dao.id_args>(call.args, dao.id_args.decode)), dao.proposal.encode);
+    out = Protobuf.encode(contract.get_proposal(Protobuf.decode<dao.proposal_args>(call.args, dao.proposal_args.decode)), dao.proposal.encode);
     break;
   }
   case 0xd44caa11: { // get_proposals
@@ -25,8 +33,8 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_ballot(Protobuf.decode<dao.voter_args>(call.args, dao.voter_args.decode)), dao.ballot.encode);
     break;
   }
-  case 0x470ebe82: { // initialize
-    out = Protobuf.encode(contract.initialize(Protobuf.decode<dao.initialize_args>(call.args, dao.initialize_args.decode)), dao.empty_object.encode);
+  case 0xe4bd5d73: { // create_dao
+    out = Protobuf.encode(contract.create_dao(Protobuf.decode<dao.create_args>(call.args, dao.create_args.decode)), dao.dao_record.encode);
     break;
   }
   case 0x12df7f0e: { // propose

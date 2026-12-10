@@ -23,7 +23,7 @@ test('no key or seed fields; the payment is signed only in the wallet', () => {
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   for (const m of page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)) assert.doesNotMatch(m[0], /seed|phrase|password|mnemonic|secret|wif|private/i, m[0]);
   for (const c of [app, request, pay]) assert.doesNotMatch(code(c), /privateKey|fromWif|fromSeed|Signer\.from/);
-  assert.match(app, /window\.kondor\.getSigner\(address\)/);
+  assert.match(app, /walletSigner\(address\)/);
   assert.doesNotMatch(code(request), /koilib/, 'request.js has no dependencies');
   assert.match(pay, /new Serializer\(utils\.tokenAbi\.koilib_types \?\? utils\.tokenAbi\.types\)/, 'built-in token ABI only');
   assert.match(pay, /new Contract\(\{ id: token, abi: utils\.tokenAbi \}\)/);

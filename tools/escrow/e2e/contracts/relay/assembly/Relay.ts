@@ -10,6 +10,12 @@ export class Relay {
     return new relay.empty_object();
   }
 
+  // the call's failure is caught and ignored: the transaction goes on (and is kept) as if nothing happened
+  try_relay(args: relay.relay_args): relay.empty_object {
+    System.call(args.target, args.entry, args.args);
+    return new relay.empty_object();
+  }
+
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     return new authority.authorize_result(false);
   }
