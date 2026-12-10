@@ -11,12 +11,12 @@ import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
 export const RUNTIME_CODE = Object.freeze({
   // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
   // Audit 2026-12-09 (AB-115; version 3 keeps its name and its old build 627e951e… is dropped, as was never deployed either): refundTo, and a short payment is recorded (PaidShort).
-  '3f4a126f472eca444e9c1302bee77b43b4f8cfaca05c4801a92a466360f2bcb9': 'koinos-tools-htlc/3',
+  '826b3c6051225694046f770e33fae6fd4b03d5d0fc1ab5ca7a9114d2171fad7d': 'koinos-tools-htlc/3',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
   // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
   // Audit 2026-12-09 (AB-115; never deployed, so the name stays and the old build c3388ebc… is dropped): refundTo, and a short payment is recorded (PaidShort).
-  '667311ecbf62f9cb747f0939aa932ff2f6938665efa9a73e109a45a2fe022597': 'afp-htlc-fee/2',
+  'c8bfa90574b673ffd1414f61e46f321aa29f24b38c0a3b59763f376a7a1eab54': 'afp-htlc-fee/2',
 });
 export const FEE_TEMPLATE = 'afp-htlc-fee/2';
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount

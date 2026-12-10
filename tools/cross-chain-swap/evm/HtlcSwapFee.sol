@@ -283,6 +283,8 @@ contract HtlcSwapFee {
             (bool okTo, uint256 toBefore) = _balanceAt(token, to);
             _call(token, abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
             require(before - IERC20(token).balanceOf(address(this)) == amount, "the token moved a different amount");
+            // enough gas left for the record, so a tight gas limit can't skip it (nothing secret here: retry with more)
+            require(gasleft() > (BALANCE_GAS * 64) / 63 + 10000, "not enough gas: send it again with more gas");
             (bool okToAfter, uint256 toAfter) = _balanceAt(token, to);
             if (okTo && okToAfter) {
                 uint256 received = toAfter > toBefore ? toAfter - toBefore : 0;

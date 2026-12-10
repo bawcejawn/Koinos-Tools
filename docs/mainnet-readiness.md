@@ -233,14 +233,16 @@ Audit 2026-12-08 (AB-101): every lock contract now only uses lock numbers it han
 yet: Koinos `koinos-tools-htlc/2`, EVM `koinos-tools-htlc/3` and `afp-htlc-fee/2` (fingerprints in
 `tools/cross-chain-swap/contract/wasm.sha256` and `evm/runtime*.sha256`).
 
-Audit 2026-12-09 (still none deployed, same version names): AB-113, every busy lock keyed by the transaction id, so
+Audit 2026-12-09, fixed 2026-12-10 (still none deployed, so the version names stay and the old builds are dropped): AB-113, every busy lock keyed by the transaction id, so
 a failure a caller catches and ignores can't leave a lock contract busy. AB-115, (1) a sender whose own address
 can't receive the coins any more (a USDC freeze) can send the refund to another wallet of theirs (`refund_to` /
 `refundTo`: the sender only, from the deadline on, never to the contract; Koinos records where it went); (2) a
 payment that arrives short (a token that taxes transfers) is recorded (Koinos `received`, EVM `PaidShort`), never
 refused, because a refused claim still shows the secret and the receiver would lose everything. Each EVM payment
 now reads the payee's balance too, so the page's claim gas went up (fee version 1,300,000; tests keep 15% above
-the lowest passing claim).
+the lowest passing claim). Before any deploy, A Few Pools' copy (`kt/`) must be synced from this repo: its pins
+and its claim gas (`CLAIM_GAS`, `CLAIM_GAS_FEE`) still match the old builds of the same names, and it refuses the new
+ones until then.
 
 ### Book reward tokens BUN and FLOUR (changed: `3083ff7b…`)
 
