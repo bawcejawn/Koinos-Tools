@@ -11,6 +11,7 @@
 //    the deal's maker (anyone can list any deal number).
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum } from '../../cross-chain-swap/src/evm.js';
 import { checkEvmEscrow, readEvmDeal } from './evm-escrow.js';
+import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-board.sha256 (a test checks it).
 export const BOARD_RUNTIME = Object.freeze({
@@ -67,6 +68,11 @@ async function latestBlock(url, opts) {
 }
 const clean = (data) => String(data ?? '').replace(/^0x/, '').toLowerCase();
 
+// AB-119: the offer board on each mainnet, once deployed: chain id -> address (a reviewed PR adds it, like
+// ESCROW_DEPLOYMENTS). On every chain that is not a known test network only this address is used: a copy made by
+// other creation code could hold planted listings. Empty: no board is deployed yet.
+export const BOARD_DEPLOYMENTS = Object.freeze({});
+
 /** Checks the address runs exactly the published board with this site's fee settings. All three settings are
  *  required: a board that pays someone else is refused. { ok, reason?, ... } */
 export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = {}, opts) {
@@ -76,6 +82,18 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
     a = checkEvmAddress(address, 'offer board address');
   } catch (e) {
     return { ok: false, reason: e.message };
+  }
+  // AB-119: on a mainnet (any chain not known as a test network) only the pinned board is used
+  let chainId = null;
+  try {
+    const id = await rpc(url, 'eth_chainId', [], opts);
+    if (typeof id === 'string' && /^0x[0-9a-f]{1,16}$/i.test(id)) chainId = Number(BigInt(id));
+  } catch { /* stays null: refused below */ }
+  if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
+  if (!isEvmTestChainId(chainId)) {
+    const pinned = BOARD_DEPLOYMENTS[chainId];
+    if (!pinned) return { ok: false, reason: 'The offer board is not on this chain yet.' };
+    if (!sameAddress(a, pinned)) return { ok: false, reason: `On this chain only the offer board ${pinned} is used, never another address.` };
   }
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
@@ -92,7 +110,7 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
   if (!sameAddress(settings.feeTo, feeTo)) return { ok: false, reason: 'This offer board pays its fees to a different wallet than this site\'s.' };
   if (!sameAddress(settings.feeToken, feeToken)) return { ok: false, reason: 'This offer board takes its fee in a different token than this site expects.' };
   if (settings.minFee !== BigInt(minFee)) return { ok: false, reason: 'This offer board has a different listing fee than this site expects.' };
-  return { ok: true, address: a, template, ...settings };
+  return { ok: true, address: a, template, chainId, ...settings };
 }
 
 /** What a post makes the lister pay, as the board works it out: 0 for a message (which must send 0); otherwise

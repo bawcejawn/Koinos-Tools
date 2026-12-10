@@ -9,7 +9,8 @@ import {
 } from '../../escrow/src/escrow.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
-import { assertCanLock } from './chains.js';
+import { CHAINS, assertCanLock, assertListedContract } from './chains.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
 
 // The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
@@ -35,6 +36,12 @@ const hex = (v) => String(v ?? '').toLowerCase().replace(/^0x/, '');
 /** Checks the address is a Koinos lock contract this repo published, deployed so nobody can change it. */
 export async function readKoinosHtlc({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
+  // AB-120: on Koinos mainnet only the listed lock contract is used, never a copy (it could hold planted locks)
+  let chainId;
+  try { chainId = await provider.getChainId(); } catch { return { ok: false, reason: 'The node did not say which chain it is. Try again.' }; }
+  if (isMainnetChainId(chainId)) {
+    try { assertListedContract(CHAINS['koinos-mainnet'], address); } catch (e) { return { ok: false, reason: e.message }; }
+  }
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];

@@ -347,3 +347,7 @@ test('AB-110: token reads refuse odd decimals, strip markup from symbols; approv
   assert.equal(buildEvmApprove(TOKEN, TOKEN, MAX_APPROVE).data.slice(-64), MAX_APPROVE.toString(16).padStart(64, '0'));
   assert.equal(buildEvmApprove(TOKEN, TOKEN, 0n).data.slice(-64), '0'.repeat(64), 'clearing an old allowance (USDT) is allowed');
 });
+
+test('AB-116: with a test network picked, a chain this page does not know as a test network is treated as a mainnet', async () => {
+  for (const id of ['0x13e31', '0xa4ec', '0x1388']) await assert.rejects(checkEvmChain('http://x', SEPOLIA, fakeNode({ eth_chainId: id })), /MAINNET/, id);
+});

@@ -4,10 +4,11 @@
 //     path for every open lock once its deadline passed (also for a maker who lost the backup);
 //  3. a frozen or paused token (USDC) can't trap the other side (the page's part; the contract's is in the e2e test);
 //  and mainnet stays off unless switched on in a reviewed pull request.
+import { TEST_ONLY } from '../src/test-overrides.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor } from '../src/chains.js';
+import { CHAINS, DEPLOYMENTS, EVM_TEST_IDS, MAINNET, assertCanLock, assertListedContract, chainsFor, isEvmTestChainId } from '../src/chains.js';
 import {
   BACKUP_PREFIX, CLAIM_SAFETY_HOURS, MARGIN_HOURS, MIN_TAKER_HOURS, TAKER_HOURS, backupFileName, checkOffer, decodeBackup, encodeBackup,
   planActions, sameTerms,
@@ -144,9 +145,9 @@ test('mainnet switch: OFF by default, and no mainnet contract listed yet', () =>
 
 test('mainnet switch: on, a mainnet still needs its listed contract; turning it on needs every mainnet listed', () => {
   const eth = CHAINS['evm-1'];
-  assert.throws(() => assertCanLock(eth, { swaps: true }), /No swap contract is listed/);
-  assert.doesNotThrow(() => assertCanLock(eth, { swaps: true, deployments: { 'evm-1': EVM_HTLC } }));
-  assert.deepEqual(chainsFor('mainnet', { swaps: true, deployments: { 'evm-1': EVM_HTLC } }).map((c) => c.key), ['evm-1']);
+  assert.throws(() => assertCanLock(eth, { testOnly: TEST_ONLY, swaps: true }), /No swap contract is listed/);
+  assert.doesNotThrow(() => assertCanLock(eth, { testOnly: TEST_ONLY, swaps: true, deployments: { 'evm-1': EVM_HTLC } }));
+  assert.deepEqual(chainsFor('mainnet', { testOnly: TEST_ONLY, swaps: true, deployments: { 'evm-1': EVM_HTLC } }).map((c) => c.key), ['evm-1']);
   if (MAINNET.swaps) {
     assert.ok(Object.keys(DEPLOYMENTS).some((k) => CHAINS[k]?.network === 'mainnet'), 'turn mainnet on only with Carl\'s contracts listed');
   }
@@ -156,19 +157,19 @@ test('AFP-O01: on a mainnet only the listed swap contract, never another address
   const deployments = { 'koinos-mainnet': KOIN_HTLC, 'evm-1': EVM_HTLC };
   const eth = CHAINS['evm-1'];
   const koinos = CHAINS['koinos-mainnet'];
-  assert.doesNotThrow(() => assertListedContract(eth, EVM_HTLC.toLowerCase(), { deployments }), 'EVM addresses in any letter case');
-  assert.doesNotThrow(() => assertListedContract(koinos, KOIN_HTLC, { deployments }));
-  assert.throws(() => assertListedContract(eth, MAKER_EVM, { deployments }), /only the swap contract 0xdbF0/);
-  assert.throws(() => assertListedContract(koinos, TAKER_KOINOS, { deployments }), /only the swap contract 1NsQ/);
-  assert.throws(() => assertListedContract(koinos, KOIN_HTLC.toLowerCase(), { deployments }), /only the swap contract/, 'Koinos addresses are exact');
-  assert.throws(() => assertListedContract(eth, undefined, { deployments }), /only the swap contract/);
+  assert.doesNotThrow(() => assertListedContract(eth, EVM_HTLC.toLowerCase(), { testOnly: TEST_ONLY, deployments }), 'EVM addresses in any letter case');
+  assert.doesNotThrow(() => assertListedContract(koinos, KOIN_HTLC, { testOnly: TEST_ONLY, deployments }));
+  assert.throws(() => assertListedContract(eth, MAKER_EVM, { testOnly: TEST_ONLY, deployments }), /only the swap contract 0xdbF0/);
+  assert.throws(() => assertListedContract(koinos, TAKER_KOINOS, { testOnly: TEST_ONLY, deployments }), /only the swap contract 1NsQ/);
+  assert.throws(() => assertListedContract(koinos, KOIN_HTLC.toLowerCase(), { testOnly: TEST_ONLY, deployments }), /only the swap contract/, 'Koinos addresses are exact');
+  assert.throws(() => assertListedContract(eth, undefined, { testOnly: TEST_ONLY, deployments }), /only the swap contract/);
   // nothing is listed yet: this line changes in the reviewed PR that lists Carl's contracts
   assert.throws(() => assertListedContract(eth, EVM_HTLC), /No swap contract is listed/, 'nothing listed yet');
   for (const c of Object.values(CHAINS).filter((x) => x.network === 'test')) assert.doesNotThrow(() => assertListedContract(c, MAKER_EVM), 'test networks: the code check decides');
   // a new lock: switch on, the listed contract only
-  assert.doesNotThrow(() => assertCanLock(eth, { swaps: true, deployments, contract: EVM_HTLC }));
-  assert.throws(() => assertCanLock(eth, { swaps: true, deployments, contract: MAKER_EVM }), /only the swap contract/);
-  assert.throws(() => assertCanLock(koinos, { swaps: true, deployments, contract: TAKER_KOINOS }), /only the swap contract/);
+  assert.doesNotThrow(() => assertCanLock(eth, { testOnly: TEST_ONLY, swaps: true, deployments, contract: EVM_HTLC }));
+  assert.throws(() => assertCanLock(eth, { testOnly: TEST_ONLY, swaps: true, deployments, contract: MAKER_EVM }), /only the swap contract/);
+  assert.throws(() => assertCanLock(koinos, { testOnly: TEST_ONLY, swaps: true, deployments, contract: TAKER_KOINOS }), /only the swap contract/);
   const EVM_LIB = await import('../src/evm.js');
   const KOINOS_LIB = await import('../src/koinos.js');
   const [PIN_DEPLOYMENTS, PIN_EVM_CHAIN, PIN_KOINOS_CHAIN] = [deployments, eth, koinos];
@@ -176,7 +177,7 @@ test('AFP-O01: on a mainnet only the listed swap contract, never another address
   // behaviour: the gates in the send functions (test-only lockRules turn the switch on with listed contracts)
   const { buildEvmApprove: approveTx, buildEvmLock, sendEvmTx, sendWalletTx } = EVM_LIB;
   const { sendKoinosAction } = KOINOS_LIB;
-  const rules = { swaps: true, deployments: PIN_DEPLOYMENTS };
+  const rules = { testOnly: TEST_ONLY, swaps: true, deployments: PIN_DEPLOYMENTS };
   const touched = [];
   const wallet = { request: async ({ method }) => { touched.push(method); throw new Error('reached the wallet'); } };
   const fetchStub = globalThis.fetch;
@@ -213,12 +214,12 @@ test('mainnet offers: same network on both sides, the listed contracts only, and
     ...offer, give: { chain: 'koinos-mainnet', contract: KOIN_HTLC, token: KOIN, amount: '500000000' },
     want: { chain: 'evm-1', contract: EVM_HTLC, token: USDC_ETH, amount: '1000000' },
   };
-  assert.equal(checkOffer(main, { deployments }).want.token, USDC_ETH);
+  assert.equal(checkOffer(main, { testOnly: TEST_ONLY, deployments }).want.token, USDC_ETH);
   assert.throws(() => checkOffer(main), /not the one listed/, 'nothing is listed yet');
-  assert.throws(() => checkOffer({ ...main, want: { ...main.want, contract: MAKER_EVM } }, { deployments }), /not the one listed/);
-  assert.throws(() => checkOffer({ ...main, give: { ...main.give, token: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' } }, { deployments }), /not one this page allows on mainnet/); // the old system KOIN is not allowed
-  assert.throws(() => checkOffer({ ...main, want: { ...main.want, token: MAKER_EVM } }, { deployments }), /not one this page allows on mainnet/);
-  assert.throws(() => checkOffer({ ...main, want: offer.want }, { deployments }), /test network and the other on a mainnet/);
+  assert.throws(() => checkOffer({ ...main, want: { ...main.want, contract: MAKER_EVM } }, { testOnly: TEST_ONLY, deployments }), /not the one listed/);
+  assert.throws(() => checkOffer({ ...main, give: { ...main.give, token: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' } }, { testOnly: TEST_ONLY, deployments }), /not one this page allows on mainnet/); // the old system KOIN is not allowed
+  assert.throws(() => checkOffer({ ...main, want: { ...main.want, token: MAKER_EVM } }, { testOnly: TEST_ONLY, deployments }), /not one this page allows on mainnet/);
+  assert.throws(() => checkOffer({ ...main, want: offer.want }, { testOnly: TEST_ONLY, deployments }), /test network and the other on a mainnet/);
 });
 
 test('mainnet switch, Koinos: a new lock is refused before the node or the wallet is touched; claim and refund go on', async () => {
@@ -429,4 +430,32 @@ test('stress F2/F3: the contract pays with fixed gas, copying at most 32 bytes o
   assert.doesNotMatch(sol.slice(sol.indexOf('function _tryPay'), sol.indexOf('function _pay(')), /\.call\{|\.staticcall\(/, 'no call that copies a whole answer');
   assert.match(sol, /require\(gasleft\(\) > /, 'a claim sent with too little gas reverts instead of leaving the payment waiting');
   assert.ok(BigInt(CLAIM_GAS) >= PAY_GAS * 2n, 'a claim carries enough gas for the payment');
+});
+
+test('AB-120: a page passing swaps or deployments WITHOUT the test-only key changes nothing', () => {
+  const eth = CHAINS['evm-1'], koinos = CHAINS['koinos-mainnet'];
+  const fake = { 'evm-1': '0x1111111111111111111111111111111111111111', 'koinos-mainnet': '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS' };
+  assert.equal(MAINNET.swaps, false);
+  assert.throws(() => assertCanLock(eth, { swaps: true, deployments: fake, contract: fake['evm-1'] }), /switched off/);
+  assert.throws(() => assertCanLock(eth, { testOnly: { testOnly: 'tests only, never a page' }, swaps: true, deployments: fake }), /switched off/, 'a look-alike key is not the key');
+  assert.throws(() => assertListedContract(eth, fake['evm-1'], { deployments: fake }), /No swap contract is listed/);
+  assert.deepEqual(chainsFor('mainnet', { swaps: true, deployments: fake }), []);
+  assert.throws(() => assertListedContract(koinos, fake['koinos-mainnet'], { deployments: fake }), /No swap contract is listed/);
+});
+
+test('AB-116: EVM test networks are an allow-list built from the test chains', () => {
+  assert.deepEqual([...EVM_TEST_IDS].sort((a, b) => a - b), Object.values(CHAINS).filter((c) => c.kind === 'evm' && c.network === 'test').map((c) => c.chainId).sort((a, b) => a - b));
+  for (const id of [1, 8453, 81457, 42220, 5000, 130]) assert.equal(isEvmTestChainId(id), false, String(id));
+  for (const id of [31337, 11155111, 84532]) assert.equal(isEvmTestChainId(id), true, String(id));
+});
+
+test('AB-120: readKoinosHtlc on Koinos mainnet refuses any lock contract but the listed one (none listed yet), before reading it', async () => {
+  const { readKoinosHtlc } = await import('../src/koinos.js');
+  const { MAINNET_CHAIN_ID_B64URL } = await import('../../kit/src/chain-id.js');
+  const provider = { getChainId: async () => MAINNET_CHAIN_ID_B64URL };
+  const r = await readKoinosHtlc({ nodeUrl: 'http://127.0.0.1:1', provider, address: '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS' });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /No swap contract is listed for Koinos/);
+  const silent = await readKoinosHtlc({ nodeUrl: 'http://127.0.0.1:1', provider: { getChainId: async () => { throw new Error('down'); } }, address: '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS' });
+  assert.match(silent.reason, /did not say which chain/);
 });
