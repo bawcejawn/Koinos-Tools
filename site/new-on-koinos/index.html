@@ -75,38 +75,10 @@
       <div id="feed" class="new-feed"></div>
     </section>
 
-    <h2>Get an email when something new appears</h2>
-    <p>GitHub can check this list for you once a day and email you. It is free, and it runs in your own GitHub account:</p>
-    <ol class="clicks">
-      <li>On GitHub, make a new repository (it can be private), for example <code>koinos-alerts</code>.</li>
-      <li>Add a file named <code>.github/workflows/new-on-koinos.yml</code>, paste the alert below, and commit it.</li>
-      <li>Each day with something new, GitHub opens an issue in that repository and emails you about it. Set <code>ONLY_WARNINGS</code> to <code>'yes'</code> to hear only about risky ones.</li>
-    </ol>
-    <div class="code"><button type="button" class="copy" data-copy="alert-recipe">Copy</button><pre id="alert-recipe">name: New on Koinos
-on:
-  schedule:
-    - cron: '0 13 * * *'   # once a day (13:00 UTC); change it if you like
-  workflow_dispatch:
-permissions:
-  issues: write
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Anything new on Koinos in the last day?
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ONLY_WARNINGS: 'no'   # 'yes' = only new things with a warning sign
-        run: |
-          curl -fsS https://koinos-tools.pages.dev/new-on-koinos/new.json -o new.json
-          since=$(( $(date +%s) * 1000 - 86400000 ))
-          pick='.items[] | select(.time &gt;= $s) | select($w != "yes" or (.flags | length) &gt; 0 or .grade == "D" or .grade == "F")'
-          n=$(jq --argjson s "$since" --arg w "$ONLY_WARNINGS" "[$pick] | length" new.json)
-          if [ "$n" -gt 0 ]; then
-            jq -r --argjson s "$since" --arg w "$ONLY_WARNINGS" "$pick | \"- \\(.kind): \\(.title) (\\(.address))\"" new.json &gt; body.md
-            echo "Details: https://koinos-tools.pages.dev/new-on-koinos/" &gt;&gt; body.md
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "New on Koinos: $n in the last day" --body-file body.md
-          fi</pre></div>
+    <h2>Get told when something new appears</h2>
+    <p class="notice">Email alerts are not available right now. The old way ran a timer in your own GitHub account,
+      and GitHub doesn't allow that kind of job, so we took it down to keep your account safe.</p>
+    <p>For now, come back to this page, or add <a href="feed.xml">the RSS feed</a> to a feed reader: it updates by itself.</p>
 
     <h2>Code example</h2>
     <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>

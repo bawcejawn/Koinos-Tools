@@ -29,13 +29,13 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📬</span><h1>Event alerts</h1></div>
     <p class="tagline">Get an email when something happens on chain.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Runs in your own GitHub</li><li>Read only</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Not available right now</li><li>Read only</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Ready-made alerts you set up once in your own free GitHub account. Every hour GitHub reads the chain for you and emails you when something happens.</p>
+        <p>Ready-made alerts that emailed you when something happened on chain. They ran in your own GitHub account, so they are paused for now (see below).</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -44,6 +44,12 @@
       </section>
     </div>
 
+    <p class="notice"><strong>Not available right now.</strong> These alerts ran on a timer in your own GitHub account,
+      and GitHub doesn't allow that kind of job: it can close the account. We took them down to keep your account safe.
+      If you already set one up, delete its file in your repository (<code>.github/workflows/koinos-alert.yml</code>).
+      A new way to get alerts is coming.</p>
+
+    <div id="paused-recipes" hidden>
     <p class="notice safe">Read only. The alert never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
 
     <h2>How to use it</h2>
@@ -127,6 +133,7 @@
         first; click <strong>Enable workflow</strong> in the Actions tab to carry on.</p>
       <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/event-recipes">Code and tests</a></p>
     </details>
+    </div>
   </main>
   <footer>
     <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>

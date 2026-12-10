@@ -1,8 +1,7 @@
 // New on Koinos: the list builder, its check, what the page does with it, the command line, and the email alert.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,38 +166,11 @@ test('command line: options, site files read from disk, the repo copy is up to d
   assert.deepEqual(validateNewList(repo), []);
 });
 
-// The email alert on the page, run for real where bash and jq exist (Linux CI): it must pick the right items and
-// write a plain issue body.
-const tools = ['bash', 'jq'].every((t) => spawnSync(t, ['--version']).status === 0);
-test('the email alert on the page picks the last day and writes a plain issue', { skip: !tools && 'needs bash and jq' }, () => {
+// The old email alert ran on a timer in the person's own GitHub account. GitHub does not allow that kind of job
+// (Carl's account was closed for it, 2026-12-10), so the page offers no such recipe, only the RSS feed.
+test('the page offers no GitHub timer recipe, only the RSS feed (2026-12-10)', () => {
   const html = readFileSync(join(ROOT, 'site/new-on-koinos/index.html'), 'utf8');
-  const unescape = (s) => s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
-  const yaml = unescape(html.match(/<pre id="alert-recipe">([\s\S]*?)<\/pre>/)[1]);
-  assert.match(yaml, /permissions:\n {2}issues: write/);
-  assert.doesNotMatch(yaml, /uses:/, 'no third-party action');
-  const lines = yaml.split('run: |\n')[1].split('\n');
-  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
-  const run = lines.map((l) => l.slice(indent)).join('\n');
-  const { index, uploads } = memory();
-  const list = buildNewList({ index, uploads, audit, sameNames, grades });
-  const dir = mkdtempSync(join(tmpdir(), 'new-alert-'));
-  try {
-    writeFileSync(join(dir, 'list.json'), JSON.stringify(list));
-    const script = run
-      .replace(/curl -fsS \S+ -o new\.json/, 'cp list.json new.json')
-      .replace('$(date +%s) * 1000', `${Math.floor(list.asOf / 1000)} * 1000`)
-      .replace('gh issue create', 'echo gh issue create');
-    assert.notEqual(script, run);
-    const go = (warnings) => spawnSync('bash', ['-e', '-c', script], { cwd: dir, encoding: 'utf8', env: { ...process.env, ONLY_WARNINGS: warnings, GITHUB_REPOSITORY: 'me/alerts' } });
-    const all = go('no');
-    assert.equal(all.status, 0, all.stderr);
-    assert.match(all.stdout, /gh issue create --repo me\/alerts --title New on Koinos: 2 in the last day --body-file body.md/);
-    const body = readFileSync(join(dir, 'body.md'), 'utf8').replace(/\r\n/g, '\n'); // jq on Windows writes CRLF; the alert runs on Linux
-    assert.match(body, new RegExp(`^- upgrade: A contract with code nobody else runs \\(${A.plain}\\)\n- contract: A Few Pools pool \\(${A.named}\\)\n`));
-    assert.match(body, /Details: https:\/\/koinos-tools\.pages\.dev\/new-on-koinos\//);
-    const risky = go('yes');
-    assert.match(risky.stdout, /New on Koinos: 1 in the last day/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  assert.doesNotMatch(html, /alert-recipe|\.github\/workflows|cron:|schedule:/);
+  assert.match(html, /Email alerts are not available right now/);
+  assert.match(html, /<a href="feed\.xml">the RSS feed<\/a>/);
 });

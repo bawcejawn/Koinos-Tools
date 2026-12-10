@@ -702,7 +702,7 @@ export const CHAPTERS = [
       },
       {
         id: 'alerts',
-        text: 'Sam wants a ding when coins arrive. An alert recipe sends Sam an email. Set it up once, free.',
+        text: 'Sam wants a ding when coins arrive. Email alerts are resting for now, so Sam peeks at the wallet page instead.',
         scene: { bg: 'night', cast: ['sam:phone:happy'], props: ['mail'], say: 'Ding!' },
         tools: ['event-recipes'],
       },

@@ -247,7 +247,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "Get an email when something happens on Koinos: tokens arrive, a contract's code changes, a producer stops, a balance or Mana gets low. Free, set up once in your own GitHub.",
+      "summary": "Paused for now: these email alerts ran on a timer in your own GitHub account, which GitHub doesn't allow. A new way to get alerts is coming.",
       "page": "event-recipes"
     },
     {
@@ -720,7 +720,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day.",
+      "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an RSS feed, so people see new projects (and new scams) the same day.",
       "page": "new-on-koinos"
     },
     {
@@ -846,7 +846,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "live",
-      "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
+      "summary": "An alert recipe for new approvals. Paused for now with the other email alerts (they ran on a GitHub timer).",
       "page": "event-recipes",
       "upgrades": "event-recipes"
     },
@@ -945,7 +945,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "planned",
-      "summary": "A new alert recipe: an email when KOIN or a token crosses a price you pick. Only built with an honest price nobody has to run a server for: the price read straight from the pool on chain, by the person's own free GitHub Action (no price API of ours).",
+      "summary": "A new alert: an email when KOIN or a token crosses a price you pick, with the price read straight from the pool on chain. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
       "upgrades": "event-recipes"
     },
@@ -958,7 +958,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "planned",
-      "summary": "A new alert recipe: a daily email of what came in, what went out and any new approvals.",
+      "summary": "A new alert: a daily email of what came in, what went out and any new approvals. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
       "upgrades": "event-recipes"
     },
