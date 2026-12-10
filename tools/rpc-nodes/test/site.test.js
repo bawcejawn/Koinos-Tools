@@ -37,10 +37,10 @@ test('no overlap: one network health page; the old public list address only poin
   assert.match(tools.find((t) => t.id === 'health-board').name, /public node list/);
 });
 
-test('the scheduled check publishes the ranked file; the generated folder is git-ignored', () => {
-  assert.match(read('.github/workflows/pages.yml'), /--rpc-out site\/rpc-nodes\/data\/rpc-nodes\.json/);
-  assert.match(read('.gitignore'), /^site\/rpc-nodes\/data\/$/m);
-  assert.match(read('tools/health-board/src/cli.js'), /buildRpcNodes/);
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /\-\-rpc\-out\ site\/rpc\-nodes\/data\/rpc\-nodes\.json/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /\-\-rpc\-out\ site\/rpc\-nodes\/data\/rpc\-nodes\.json/);
 });
 
 test('the e2e test has an npm script and a CI job', () => {

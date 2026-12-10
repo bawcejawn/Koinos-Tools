@@ -194,7 +194,7 @@ await sendEggAction({ provider, reader, signer, basket, network: 'test', action:
         <li>A find: once per wallet per egg, signed and paid by that wallet, called directly (no contract can find for a wallet). The finder says the least they accept, so a reward that dropped meanwhile is refused, never paid in part. An egg that holds less than one reward waits for a refill.</li>
         <li>The page an egg hides on and its magic word are part of the game, not a lock: the egg list is public on the chain, and a magic word is public once the first find uses it. Keep each egg's budget to what you are happy to give away.</li>
         <li>Nothing on a chain can tell one person from many wallets. Each wallet paying its own Mana, the most finds and the owner's budget only make farming slow and costly: keep each egg to what you are happy to give away.</li>
-        <li>Where eggs hide: every hour the site reads the basket's eggs and the pages they hide on (read only) into egg-hunt/eggs.json; each page shows its egg from that file, with no node read.</li>
+        <li>Where eggs hide: the basket's eggs and the pages they hide on are read (read only) into egg-hunt/eggs.json when the site's data is refreshed; each page shows its egg from that file, with no node read.</li>
         <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
       </ul>
       <h3>What already exists</h3>

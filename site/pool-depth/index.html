@@ -29,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🌊</span><h1>Pool depth board</h1></div>
     <p class="tagline">How much is in every KOIN pool, with drain warnings.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked every hour</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Check now, any time</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -112,8 +112,8 @@ for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN
       <ul>
         <li><strong>Which pools:</strong> on A Few Pools, KOIN with every token on our <a href="../token-list/">verified token list</a>.
           On KoinDX, its main KOIN pairs plus every KoinDX pool token on that list.</li>
-        <li><strong>History:</strong> a free scheduled job reads every pool every hour and publishes the numbers with this
-          site, keeping two weeks. No server, no database.</li>
+        <li><strong>History:</strong> when the site's data is refreshed, every pool is read and the numbers are published with
+          this site, keeping two weeks. No server, no database.</li>
         <li><strong>Warning:</strong> a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last
           24 hours. Smaller pools move a lot on one trade, so they get no warning.</li>
         <li>Pools of tokens that are not on the verified list are not read: they may be fakes.</li>
@@ -124,7 +124,7 @@ for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN
           pool is drained.</li>
       </ul>
       <h3>For developers</h3>
-      <p>Data files: <a href="data/latest.json">latest.json</a> and <a href="data/history.json">history.json</a> (refreshed every hour).
+      <p>Data files: <a href="data/latest.json">latest.json</a> and <a href="data/history.json">history.json</a> (refreshed when the site's data is).
         Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/pool-depth">the tool's README</a>.</p>
     </details>
   </main>

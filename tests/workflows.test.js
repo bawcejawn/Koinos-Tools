@@ -15,8 +15,21 @@ const actions = readdirSync(new URL('tools/', root))
   .map((p) => [p, readFileSync(new URL(p, root), 'utf8')]);
 
 test('there are workflows to check', () => {
-  assert.ok(workflows.length >= 5);
+  assert.deepEqual(workflows.map(([f]) => f).sort(), ['.github/workflows/ci.yml', '.github/workflows/pages.yml']);
 });
+
+// GitHub's terms (2026-12-10, after the account was restricted): Actions here only TEST and PUBLISH this repo's own
+// code. No timers, no reading Koinos nodes or other websites, no alert issues. Chain data comes in by pull request;
+// where each old scheduled check went is in docs/ops/data-refresh.md.
+const NODE_COMMANDS = /npm run (health-board|mana-costs|pool-depth|chain-memory:refresh|token-grades|egg-hunt:eggs|this-week|supporters-wall|sponsor-spots|auto-post|weekly-challenge|[a-z-]+:recheck|[a-z-]+:check-mainnet|token-list:discover|burn-rewards -- --check|governance|rpc-nodes|contract-audit)\b/;
+for (const [file, yml] of workflows) {
+  test(`${file}: only tests and publishes this repo's own code (no timer, no node reads, no alert issues)`, () => {
+    assert.doesNotMatch(yml, /^\s*schedule:/m, 'no scheduled runs');
+    assert.doesNotMatch(yml, NODE_COMMANDS, 'no command that reads Koinos nodes');
+    assert.doesNotMatch(yml, /api\.koinos\.io|koinosblocks|https?:\/\/(?!github\.com)[a-z0-9.-]+\.[a-z]{2,}\//i, 'no other website');
+    assert.doesNotMatch(yml, /issues: write|gh api [^\n]*-X (POST|PATCH)|gh api "repos\/[^"]*\/issues" -f/, 'opens or changes no issues');
+  });
+}
 
 for (const [file, yml] of [...workflows, ...actions]) {
   test(`${file}: every action is pinned to a full commit id`, () => {

@@ -64,12 +64,11 @@ test('the site build copies the library and everything it imports', () => {
   }
 });
 
-test('the scheduled job: read only, publishes with the site, and the data folder is never in git', () => {
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ pool\-depth/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ pool\-depth/);
   assert.doesNotMatch(cli, /submit_transaction|privateKey|signTransaction|kondor/i);
-  const pages = read('.github/workflows/pages.yml');
-  assert.match(pages, /name: Pool depth from mainnet \(read only\)\s+continue-on-error: true[\s\S]*npm run pool-depth -- --out site\/pool-depth\/data\s+--previous "\$BASE\/pool-depth\/data\/history\.json"/);
-  assert.ok(pages.indexOf('npm run pool-depth') < pages.indexOf('upload-pages-artifact'), 'written before the site is uploaded');
   assert.match(read('.gitignore'), /^site\/pool-depth\/data\/$/m);
   assert.match(app, /getJson\('data\/latest\.json'\)\.then\(parseLatest\)/, 'published files are checked before use');
-  assert.match(app, /getJson\('data\/history\.json'\)\.then\(parseHistory\)/);
 });

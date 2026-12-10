@@ -37,13 +37,10 @@ test('the generated data folder is git-ignored', () => {
   assert.match(read('.gitignore'), /^site\/mana-calculator\/data\/$/m);
 });
 
-test('the scheduled measuring is read only, cannot block publishing, and builds on the last file', () => {
-  const yml = read('.github/workflows/pages.yml');
-  const build = yml.slice(yml.indexOf('\n  build:'), yml.indexOf('\n  deploy:'));
-  assert.match(build, /- name: Mana costs from mainnet blocks \(read only\)\n\s+continue-on-error: true/);
-  assert.match(build, /npm run mana-costs -- --out site\/mana-calculator\/data\s+--previous "\$BASE\/mana-calculator\/data\/costs\.json"/);
-  // It runs before the site is packed up.
-  assert.ok(build.indexOf('npm run mana-costs') < build.indexOf('upload-pages-artifact'));
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ mana\-costs/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ mana\-costs/);
 });
 
 test('CI runs the end-to-end test', () => {

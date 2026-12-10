@@ -177,9 +177,8 @@ commit history of its contract folder). A watcher then shows new code as news, w
 upload, rather than as an alarm, but still treats any change of the permission flags as a problem:
 the rule for who may change a contract matters more than any one version of it.
 
-This repository runs the check every day, read only, from a GitHub Action
-([`upgrades.yml`](../../.github/workflows/upgrades.yml), `npm run upgrades:recheck`). It fails, and
-GitHub emails the repository owner, when a watched contract's code, flags or system name changed,
+The check is run by hand, read only (`npm run upgrades:recheck`; where and how often:
+[docs/ops/data-refresh.md](../../docs/ops/data-refresh.md)). It fails when a watched contract's code, flags or system name changed,
 when an announced upgrade landed different code, or when a system contract name appears that is not
 watched. A person then checks why and records the new state by pull request.
 

@@ -35,11 +35,10 @@ test('mainnet uses only the Koinos Nicknames contract', () => {
   assert.match(create, /network === 'mainnet' && contract !== NICKNAMES_MAINNET/);
 });
 
-test('the mainnet check workflow is read only', () => {
-  const yml = read('.github/workflows/names.yml');
-  assert.match(yml, /^permissions:\n {2}contents: read\n/m);
-  assert.doesNotMatch(yml, /secrets\.|write/);
-  assert.match(yml, /run: npm run names:recheck/);
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ names:recheck/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ names:recheck/);
 });
 
 test('CI runs the end-to-end test', () => {

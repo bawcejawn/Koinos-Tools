@@ -23,6 +23,11 @@ Windows.
    public mainnet data is fine. Anything that writes goes to a local test chain only. Carl does
    anything on mainnet himself.
 5. **Every change has tests.** No pull request without tests for what it changes. CI must run them.
+6. **GitHub Actions only test and publish this repo's own code** (GitHub restricted Carl's account on 2026-12-10 for
+   Actions that "interact with 3rd party websites" or do "general computing"). No `schedule:`, no reading Koinos
+   nodes or other websites, no posting anywhere, no alert issues, in any workflow here or in the book's and Pocket
+   Signer's repos. Chain data is refreshed by hand and comes in by pull request: `docs/ops/data-refresh.md`.
+   `tests/workflows.test.js` checks it.
 
 ## How work is done
 
@@ -113,7 +118,7 @@ address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io
 mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.github.io/ (Carl, 2026-12-06; no passcode):
 `tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
-every 30 minutes, so a merge here is all it takes to publish. The Koinos Tools Pages build turns the old `book/`
+when Carl runs it (Actions tab, Run workflow) or on a push there: no timer (2026-12-10). The Koinos Tools Pages build turns the old `book/`
 address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
 it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
 on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
@@ -271,7 +276,7 @@ npm run test:known-contracts # known contracts page in a browser, with a pretend
 npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code a GitHub Action read (see tools/contract-audit; `check` validates)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
 npm run test:contract-finder # contract finder page in a browser: search as you type, look-alikes flagged, filters (needs Playwright's Chromium)
-npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; the Pages build runs it every hour)
+npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; run by hand: docs/ops/data-refresh.md)
 npm run ai-facts      # Koinos facts for AI helpers (koinos-facts.json and .md) from the chain memory and our lists (no network; the Pages build runs it)
 npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
@@ -329,14 +334,14 @@ npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test
 npm run build:polls-contract # build the community polls contract (used by test:community-polls and the Pages build)
 npm run test:community-polls # community polls end to end: set up, questions, votes, recounts, owner hand-over, two-key upgrade, its page (needs Docker)
 npm run test:multisig # multisig end to end: set up, propose, approve and send, swap an owner, every rule and attack, its page (needs Docker)
-npm run token-grades  # grade the next tokens for the Every token, graded list (--grade N; read only; the Pages build grades 20 every hour)
+npm run token-grades  # grade the next tokens for the Every token, graded list (--grade N; read only; run by hand: docs/ops/data-refresh.md)
 npm run test:token-grades # Every token, graded: the grade wall page in a browser with a known list: filters, search, links, nothing read from a node (needs Playwright's Chromium)
-npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it every hour)
+npm run new-on-koinos # the last 30 days of new contracts and tokens from chain memory into site/new-on-koinos/new.json (no network; the Pages build runs it)
 npm run pocket-signer:export # Pocket Signer's own site into tools/pocket-signer/out/
 npm run test:pocket-signer # Pocket Signer's page on a phone-sized browser with a pretend node: open, check box, Cancel, Sign, Disconnect, no storage, no frames; "Use Pocket Signer" from a Koinos Tools page: share, sign, Cancel, next page, Disconnect; the fingerprint lock with a virtual fingerprint reader and the password-locked backup (needs Playwright's Chromium)
 npm run test:pocket-signer-chain # Pocket Signer's sends on a local chain, its page sending there, and a Koinos Tools page's transfer signed through the link (needs Docker)
 npm run test:new-on-koinos # New on Koinos: the page in a browser with a known list: days, picks, warning signs, links, nothing read from a node (needs Playwright's Chromium)
-npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; the Pages build runs it every hour)
+npm run this-week     # the last 7 days of the whole chain and the Koinos Fund into site/this-week/data/week.json (read only; run by hand: docs/ops/data-refresh.md)
 npm run test:this-week # This week on Koinos: the page in a browser with a known week file: fund, busiest contracts, KoinDX, nothing read from a node (needs Playwright's Chromium)
 npm run test:contract-safety # Contract safety check: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run official-links # rebuild site/official-links/links.json from the checked lists (no network; commit the result)
@@ -359,7 +364,7 @@ npm run test:koin-clicker # Koin clicker daily in a browser with a fake clock: t
 npm run test:streak-garden # Streak garden in a browser with a fake clock: water day by day, a rain day, a wilt, broken saved data, nothing read from a node (needs Playwright's Chromium)
 npm run build:egg-hunt-contract # build the egg hunt basket contract (used by test:egg-hunt and the Pages build)
 npm run test:egg-hunt # Easter egg hunt end to end: a basket on a local chain (eggs, refills, finds, shrinking rewards, caps, secret words, attacks, stress), its page finding and refilling there, hidden eggs on pages (needs Docker)
-npm run egg-hunt:eggs # where this site's eggs hide, into site/egg-hunt/eggs.json (read only; the Pages build runs it every hour)
+npm run egg-hunt:eggs # where this site's eggs hide, into site/egg-hunt/eggs.json (read only; run by hand: docs/ops/data-refresh.md)
 npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issues labelled scam-confirmed) into site/report-scam/reports.json (no network; the Pages build runs it)
 npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
 npm run test:starter-app # Starter app: the page in a browser: the copy-paste command, the file list, the demo opens (needs Playwright's Chromium)

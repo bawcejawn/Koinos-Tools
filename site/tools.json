@@ -674,7 +674,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "live",
-      "summary": "Every hour the free Pages build reads the newest irreversible blocks from a public node (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
+      "summary": "A refresh reads the newest irreversible blocks (read only, run by hand on a node, never on a GitHub timer) and adds new uploads and upgrades to Chain memory, so it doesn't go stale. Part of Chain memory.",
       "page": "chain-memory",
       "upgrades": "chain-memory"
     },
@@ -1025,7 +1025,7 @@
       "kind": "upgrade",
       "category": "network",
       "status": "planned",
-      "summary": "Token holders shows who held a token at any past block (read only, by a GitHub Action for big tokens), for fair airdrops and votes.",
+      "summary": "Token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes.",
       "page": null,
       "upgrades": "token-holders"
     },
@@ -1272,7 +1272,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every hour, read only.",
+      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed by hand from a node, read only.",
       "page": "this-week"
     },
     {
@@ -1794,7 +1794,7 @@
       "kind": "tool",
       "category": "network",
       "status": "planned",
-      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
+      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
       "page": null
     },
     {

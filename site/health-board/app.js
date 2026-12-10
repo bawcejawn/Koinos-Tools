@@ -1,5 +1,5 @@
 // Node and block producer health board. Your browser asks each node for its newest block (read
-// only), and the page also shows what the scheduled GitHub check found (data/latest.json and
+// only), and the page also shows what the last published check found (data/latest.json and
 // data/history.json, published with the site). Everything from a node or a file is shown as text
 // (textContent), never as HTML. Nothing is signed or sent; no wallet is used.
 
@@ -100,7 +100,7 @@ async function loadGithub() {
   box.append(el('p', {}, 'GitHub last checked ', el('strong', { text: ago(age) }), ` (${new Date(latest.checkedAt).toLocaleString()}).`,
     history ? ` ${history.entries.length} checks kept, back to ${history.entries.length ? new Date(history.entries[0].t).toLocaleDateString() : '–'}.` : ''));
   if (age > OLD_GITHUB_MS) {
-    box.append(el('p', { class: 'notice', text: 'This check is old: GitHub sometimes runs scheduled checks late or skips them. Press "Check now" for a fresh answer.' }));
+    box.append(el('p', { class: 'notice', text: 'This check is old: It was made a while ago. Press "Check now" for a fresh answer.' }));
   }
   const alerts = Array.isArray(latest.alerts) ? latest.alerts.filter((a) => a && typeof a.text === 'string').slice(0, 20) : [];
   if (alerts.length) {

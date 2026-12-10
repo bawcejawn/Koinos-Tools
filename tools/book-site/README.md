@@ -9,7 +9,7 @@ the book keeps in the browser. Every page on one site shares that storage.
   the wallet bar, the styles, `tools.json` and the pinned koilib/kondor-js/long bundles. Links to tools
   go to https://bawcejawn.github.io/Koinos-Tools/ (`site/book/where.js`).
 - Publishing is automatic: the book repo's workflow (`.github/workflows/publish.yml`) checks out this repo's
-  `main`, runs `npm run book:export` and publishes `out/`, every 30 minutes and on every push there.
+  `main`, runs `npm run book:export` and publishes `out/`, when Carl runs it by hand (Actions tab, Run workflow) and on every push there. No timer (2026-12-10: GitHub Actions only test and publish our own code).
 - The book is an app: `site/book/app.webmanifest` and its icons (`npm run book:icons` redraws the PNGs from
   `icon.svg`), "Get the app" and "Share" (`site/book/app.js`). The export adds `sw.js`, which keeps a copy of
   every file so the book opens without internet; its cache name is a fingerprint of the files, so each new
