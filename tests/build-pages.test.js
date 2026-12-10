@@ -1,0 +1,16 @@
+// npm run build:pages runs the same build steps as the Pages workflow, so a site built by hand matches.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { STEPS } from '../scripts/build-pages.js';
+
+test('build:pages runs every npm step of the Pages build, in the same order, and nothing that reads a node', () => {
+  const yml = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  const build = yml.slice(yml.indexOf('\n  build:'));
+  const inYml = [...build.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]).filter((n) => n !== 'scam-reports');
+  const names = STEPS.map((s) => (Array.isArray(s) ? s[0] : s));
+  assert.deepEqual(names, inYml);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.scripts['build:pages'], 'node scripts/build-pages.js');
+  for (const n of names) assert.ok(pkg.scripts[n], n);
+});
