@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIBS as STARTER_LIBS } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -64,6 +65,9 @@ test('every relative link points to something that exists', () => {
       // Pocket Signer's page is published at the root of its own site (tools/pocket-signer/src/export.js):
       // its assets/ and lib/ come from site/assets/ and site/lib/ there.
       if (file.startsWith('tools/pocket-signer/app/')) target = target.replace(/^tools\/pocket-signer\/app\/(assets|lib)\//, 'site/$1/');
+      // The starter app's lib/ files are served from its node_modules (tools/starter-app/template/serve.js LIBS).
+      const starterLib = target.replace(/^tools\/starter-app\/template\//, '');
+      if (file.startsWith('tools/starter-app/template/') && Object.hasOwn(STARTER_LIBS, starterLib)) target = STARTER_LIBS[starterLib];
       if (target.startsWith('site/lib/') || GENERATED.has(target)) continue; // built by npm run build:site / pages.yml
       if (!existsSync(join(ROOT, target))) dead.push(`${file}: ${link}`);
     }

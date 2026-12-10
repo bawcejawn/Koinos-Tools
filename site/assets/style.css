@@ -873,6 +873,48 @@ body.shell > footer { max-width: 1200px; }
 .garden-week li.is-water { background: #e6f2ff; }
 .garden-week li.is-rain { background: #eef0f6; }
 .garden-week li.is-missed { background: #fdecec; }
+
+/* Boss raid (item 123) */
+.boss { margin-top: 1rem; }
+.boss-name { font-size: 1.25rem; font-weight: 700; margin: 0 0 .4rem; }
+.boss-health { height: 1.1rem; border-radius: 999px; background: var(--soft, #eee); overflow: hidden; border: 1px solid var(--border, #ddd); }
+.boss-health span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c0392b, #e67e22); transition: width .4s; }
+.boss-words { margin: .35rem 0 .6rem; font-weight: 600; }
+.boss-top { padding-left: 1.4rem; }
+.boss-top li { margin: .15rem 0; }
+.boss-last { color: var(--muted); }
+
+/* Word of the block (item 124) */
+.word-game { text-align: center; }
+.word-day { font-weight: 600; margin: 0; }
+.word-board { list-style: none; padding: 0; margin: 1rem auto; display: grid; gap: .35rem; justify-content: center; }
+.word-row { display: flex; gap: .35rem; }
+.word-cell { width: 2.8rem; height: 2.8rem; display: grid; place-items: center; border: 2px solid var(--border, #ccc);
+  border-radius: .4rem; font-size: 1.4rem; font-weight: 800; }
+.word-cell.is-right { background: #2e9b4f; border-color: #2e9b4f; color: #fff; }
+.word-cell.is-near { background: #d9a400; border-color: #d9a400; color: #fff; }
+.word-cell.is-no { background: #8a8f98; border-color: #8a8f98; color: #fff; }
+.word-form { justify-content: center; }
+.word-form input { text-transform: uppercase; max-width: 9rem; letter-spacing: .2em; }
+.word-streak { font-weight: 600; }
+.word-proof { font-size: .8rem; color: var(--muted); word-break: break-all; }
+
+/* Chain scavenger hunt (item 125) */
+.hunt-week { font-weight: 600; margin: 0; }
+.hunt-bar { height: .8rem; border-radius: 999px; background: var(--soft, #eee); overflow: hidden; border: 1px solid var(--border, #ddd); margin: .5rem 0 1rem; }
+.hunt-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e9b4f, #7cc576); transition: width .4s; }
+.hunt-clues { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.hunt-clue { border: 1px solid var(--border, #ddd); border-left: .35rem solid var(--border, #ccc); border-radius: .6rem; padding: .7rem .9rem; }
+.hunt-clue.is-found { border-left-color: #2e9b4f; background: #f0f9f2; }
+.hunt-clue h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.hunt-text { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.hunt-where { font-size: .85rem; color: var(--muted); margin: 0 0 .4rem; }
+.hunt-clue .form { margin: 0; }
+.hunt-say { margin: .3rem 0 0; font-weight: 600; }
+.hunt-say.bad { color: #b3261e; }
+.hunt-say.good { color: #1e7a3a; }
+.hunt-final { font-size: 1.3rem; font-weight: 800; text-align: center; margin: .8rem 0 .4rem; }
+.hunt-badges { font-weight: 600; }
 /* Get KOIN safely (item 107) */
 .koin-routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .koin-way { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .6rem; text-align: center;
@@ -1001,10 +1043,6 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
   .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
   .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
 }
-/* Top bar: the guides, one click from every page */
-.site-guides { display: flex; gap: .3rem; }
-.site-guide { padding: .35rem .7rem; border-radius: 10px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
-.site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 
@@ -1018,3 +1056,7 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .share-preview .share-description { color: var(--muted); font-size: .95rem; }
 ul.feeds { padding-left: 1.2rem; }
 ul.feeds li { margin-bottom: .8rem; }
+/* Code cookbook (item 102): one card per recipe. */
+article.recipe { border-top: 1px solid var(--border); padding: .75rem 0; }
+article.recipe h3 { margin: 0 0 .25rem; font-size: 1rem; }
+article.recipe p { margin: 0 0 .4rem; }
