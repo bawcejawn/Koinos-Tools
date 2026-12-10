@@ -64,7 +64,7 @@
     <section id="results">
       <h3>Your link</h3>
       <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
-      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
+      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
 
       <h3>Swap box for your website</h3>
       <p class="hint">Paste this where your site allows HTML. The box shows a live quote and opens A Few Pools to swap; nothing is signed inside it.</p>
@@ -90,6 +90,7 @@ console.log(embedSnippet({ from: 'KOIN', to: 'vUSDT', theme: 'light' }));</pre><
         <li>The link is A Few Pools' own swap page with the tokens and amount filled in. Tokens are written as their addresses, so a look-alike symbol can never sneak in.</li>
         <li>The swap box is A Few Pools' own box in a frame. It only runs its own page and opens afewpools.com in a new tab to swap.</li>
         <li>Only A Few Pools' official tokens are offered; each one is on this site's <a href="../token-list/">verified token list</a>.</li>
+        <li>Every A Few Pools button on Koinos Tools carries <code>ref=tools</code>, so A Few Pools can count the visits it gets from here. A link you make here keeps the <code>ref</code> you type, or none.</li>
       </ul>
       <h3>What we found already exists</h3>
       <ul>
