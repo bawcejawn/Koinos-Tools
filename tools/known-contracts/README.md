@@ -20,5 +20,11 @@ console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name);
 - Tests: `npm test` (list valid, names agree with the watch list and ABI registry, recheck with a pretend node),
   `npm run test:known-contracts` (the page in a real browser).
 
+**KoinDX pairs:** [`site/known-contracts/koindx-pairs.json`](../../site/known-contracts/koindx-pairs.json)
+(`koinos-koindx-pairs/1`) lists every KoinDX pair and its two tokens, so the token report card finds every pool
+of a token in one file. `npm run koindx-pairs -- --memory <chain memory folder> --out <file> --previous <url>`
+keeps the list and reads `get_tokens` (read only) only for new KoinDX pairs in chain memory; the Pages build
+runs it every 30 minutes. Code: `src/koindx-pairs.js`.
+
 To add a contract: add an entry (A Few Pools entries stay first), read its fingerprint with
 `npm run upgrades:recheck` or the page's "Check against the chain", and run `npm test`.

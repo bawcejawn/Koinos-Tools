@@ -724,9 +724,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -1318,8 +1318,8 @@
    "powers": [
     {
      "id": "mint",
-     "level": "watch",
-     "words": "Can create new coins (more supply).",
+     "level": "note",
+     "words": "Made its coins once, at launch: its code refuses to mint again once any coins exist.",
      "functions": [
       "mint"
      ]
@@ -1327,15 +1327,15 @@
     {
      "id": "metadata",
      "level": "note",
-     "words": "Its name, picture or details can be changed after launch.",
+     "words": "Its name and details can be set only once, and then never changed.",
      "functions": [
       "set_info"
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -1346,8 +1346,14 @@
     }
    ],
    "guards": [],
-   "level": "watch",
-   "summary": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Its owner can still make more tokens or upload new code."
+   "level": "note",
+   "summary": "The token code UP and 200+ KoinCity-made tokens run. Read by hand: it made its coins once at launch, its name is set once, transfer takes no tax, and it has no authorize function, so nobody can replace its code.",
+   "facts": {
+    "mint": "once",
+    "info": "once",
+    "taxes": "none",
+    "upgrade": "never"
+   }
   },
   {
    "codeSha256": "d972e7924808c5478decfdb825eb94fcc21f1b7515347eefd85ee98aadac8a89",
@@ -1739,9 +1745,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -2281,9 +2287,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -3335,9 +3341,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     }
    ],
@@ -4203,9 +4209,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -5039,9 +5045,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -6876,9 +6882,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -8682,9 +8688,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -8951,9 +8957,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -10687,9 +10693,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -11298,9 +11304,9 @@
      ]
     },
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -11656,9 +11662,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -11709,9 +11715,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -12054,9 +12060,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -14801,9 +14807,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -15394,9 +15400,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -15611,9 +15617,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -16707,9 +16713,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -21318,9 +21324,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {
@@ -25792,9 +25798,9 @@
    },
    "powers": [
     {
-     "id": "self-upgrade",
+     "id": "no-upgrade",
      "level": "note",
-     "words": "The contract itself decides who may replace its code.",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.",
      "functions": []
     },
     {

@@ -167,6 +167,17 @@ jobs:
       - name: Same-name tokens from the refreshed chain memory (no network)
         continue-on-error: true
         run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
+      # READ ONLY: every KoinDX pair and its two tokens (site/known-contracts/koindx-pairs.json), so the token report card
+      # finds every pool a token is in. Only pairs new in the refreshed chain memory are read (a pair's tokens never
+      # change). If it fails, the repo's list is published and the next run carries on.
+      - name: KoinDX pairs, new ones from mainnet (read only)
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: >-
+          npm run koindx-pairs -- --memory site/lib/chain-memory/mainnet --out site/known-contracts/koindx-pairs.json
+          --previous "$BASE/known-contracts/koindx-pairs.json"
       # READ ONLY: grades the next 20 tokens (oldest grade first) with the token report card, starting from the
       # list the site published last time (site/token-grades/). Stops after 5 minutes. If it fails, the site is
       # still published with the repo's list (every token, no grades yet) and the next run carries on.

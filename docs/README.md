@@ -33,6 +33,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
   elsewhere, why the list is kept on chain, the end date and burn rules, and what we measured (item 37).
 - [Everyday wallet tools](research/everyday-wallet-tools.md): what exists for wallet history, a
   portfolio and an address book on Koinos, and what we learned from real mainnet history (items 28 to 30).
+- [The KoinCity token template, read by hand](research/koincity-token-template.md): why the 204 tokens
+  on KoinCity's shared code made their coins once, take no tax and can never get new code.
 - [Token launch templates](research/token-launch.md): what exists for launching a Koinos token, how
   the launch template's taxes stay safe with pools, and more starter templates to build (item 32).
 - [Token lock](research/token-lock.md): what exists for locks, vesting and staking rewards, and how

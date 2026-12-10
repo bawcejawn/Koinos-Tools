@@ -16,7 +16,15 @@ Every reason comes from a tool this repo already has, so there is no second copy
 | Changes: who may replace the code; changed with no notice | [upgrade transparency](../upgrade-transparency/) |
 | Taxes and owner powers | [launch a token](../token-launch/) (`describeLaunchToken`) |
 | Holders (pools and locks are not people) and locks | [token holders](../token-holders/), [token lock](../token-lock/) build fingerprints |
-| Pools: A Few Pools first, then KoinDX | [liquidity positions](../liquidity-positions/) (`readAfpPool`), [swap quote](../swap-quote/) (`readKoindxPair`) |
+| Pools: A Few Pools first, then KoinDX | [liquidity positions](../liquidity-positions/) (`readAfpPool`), [swap quote](../swap-quote/) (`readKoindxReserves`), every KoinDX pair from [`koindx-pairs.json`](../known-contracts/) |
+| Code facts read by hand (minted once, no taxes, sealed) | [contract audit](../contract-audit/) notes (`facts`), e.g. the [KoinCity template](../../docs/research/koincity-token-template.md) |
+
+**Every pool, not just KOIN pairs** (Carl, 2026-12-10): the card reads A Few Pools against KOIN, vUSDT, vUSDC
+and its basket tokens, and every KoinDX pair that holds the token (up to 80, KOIN pairs first). The share of
+supply in pools is the A Few Pools contract's balance plus every KoinDX reserve; coins in known staking, lock
+and basket contracts are counted apart and are not people. The holders check reads the newest 3,000 history
+entries; **Read every holder** on the page (`readEveryHolder`) reads the rest in the browser and re-grades,
+and mainnet cards link A Few Pools' holders page too.
 
 The grade: start at 100; red takes 30, amber 10, a plain note 2, green nothing. A check this site could not
 make (grey, like taxes outside the launch template or a very long history) costs nothing, but with 2 or more

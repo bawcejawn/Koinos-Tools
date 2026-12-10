@@ -267,6 +267,7 @@ npm run test:swap-links # swap links page in a browser: links, the swap box snip
 npm run pool-depth    # how much KOIN is in every KOIN pool on A Few Pools and KoinDX now, with drain warnings (read only)
 npm run test:pool-depth # pool depth page in a browser, with a pretend node giving real mainnet pool answers (needs Playwright's Chromium)
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
+npm run koindx-pairs -- --memory <folder> --out <file> # every KoinDX pair and its two tokens, new ones read from mainnet (read only; the Pages build runs it)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code a GitHub Action read (see tools/contract-audit; `check` validates)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)

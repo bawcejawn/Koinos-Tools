@@ -13,7 +13,7 @@ const ui = {
   verdict: $('verdict'), what: $('what'), answers: $('answers'), notes: $('notes'), next: $('next'),
 };
 const PILL = {
-  yes: ['Yes', 'pill-danger'], normal: ['Yes, normal', 'pill-ok'], no: ['Not found', 'pill-ok'], unknown: ['Unknown', ''],
+  yes: ['Yes', 'pill-danger'], normal: ['Yes, normal', 'pill-ok'], once: ['No, made once', 'pill-ok'], never: ['No, sealed', 'pill-ok'], no: ['Not found', 'pill-ok'], unknown: ['Unknown', ''],
   key: ['Yes, by its key', 'pill-warning'], contract: ['Its own rules', 'pill-warning'], governance: ['Only by vote', 'pill-ok'],
 };
 const MOOD = { watch: 'bad', ok: 'good', unknown: 'warn', wallet: 'info' };
