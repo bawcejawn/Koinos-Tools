@@ -153,6 +153,8 @@
     "test:report-scam": "node --test tools/report-scam/e2e/report-scam.e2e.js",
     "test:starter-app": "node --test tools/starter-app/e2e/starter-app.e2e.js",
     "test:starter-app-chain": "node --test tools/starter-app/e2e/template-app.e2e.js",
+    "code-cookbook": "node tools/code-cookbook/scripts/build.js",
+    "test:code-cookbook": "node --test tools/code-cookbook/e2e/code-cookbook.e2e.js",
     "build:boss-raid-contract": "npm ci --prefix tools/boss-raid/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/boss-raid/contract",
     "test:boss-raid": "npm run build:boss-raid-contract && node --test tools/boss-raid/e2e/boss-raid-chain.e2e.js"
   },

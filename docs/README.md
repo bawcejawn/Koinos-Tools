@@ -73,6 +73,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Easter egg hunt](research/egg-hunt.md): refillable token eggs hidden on the site's pages; what exists (faucets, the book's BUN drops, airdrop claims) and how the basket contract is built (item 128).
 - [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
 - [Starter app](research/starter-app.md): no small copy-and-run Koinos app existed; plain files, pinned libraries, preview before signing (item 101).
+- [Code cookbook](research/code-cookbook.md): koilib docs show single calls; 36 everyday recipes, each run on a local chain (item 102).
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 
 ## Upstream proposals

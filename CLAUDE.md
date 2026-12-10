@@ -364,6 +364,8 @@ npm run scam-reports -- --issues <file.json> # checked scam reports (GitHub issu
 npm run test:report-scam # Report a scam: the page in a browser with a known list: search, the filled-in GitHub form link, a tampered list refused (needs Playwright's Chromium)
 npm run test:starter-app # Starter app: the page in a browser: the copy-paste command, the file list, the demo opens (needs Playwright's Chromium)
 npm run test:starter-app-chain # the starter app itself on a local chain: connect, balances, a send through the preview box, Cancel, refusals (needs Docker)
+npm run code-cookbook # rebuild site/code-cookbook/recipes.json from tools/code-cookbook/recipes/recipes.js (no network; commit the result)
+npm run test:code-cookbook # Code cookbook: every chain recipe on a local chain, then the page in a browser: groups, search, Copy (needs Docker)
 npm run build:boss-raid-contract # build the boss raid contract (used by test:boss-raid)
 npm run test:boss-raid # boss raid end to end: set up, hits checked against their block, slaying and new bosses, the top 10, the seal, attacks on a local chain, plus its page (needs Docker)
 ```
