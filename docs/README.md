@@ -76,6 +76,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Code cookbook](research/code-cookbook.md): koilib docs show single calls; 36 everyday recipes, each run on a local chain (item 102).
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
+- [Chain scavenger hunt](research/scavenger-hunt.md): ten weekly clues checked against real blocks and this site's lists (item 125).
 - [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 128).
 
 ## Upstream proposals

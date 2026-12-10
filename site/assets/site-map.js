@@ -577,6 +577,14 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "scavenger-hunt",
+  "page": "scavenger-hunt",
+  "name": "Chain scavenger hunt",
+  "icon": "🗺️",
+  "tagline": "Ten clues to real things on Koinos",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",
