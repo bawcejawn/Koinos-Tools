@@ -2,10 +2,11 @@
 // and shows everything as text (textContent), never as HTML.
 
 import { makeRounds, daySeed, result } from '../lib/tools/spot-the-fake/src/spot-the-fake.js';
+import { everydayResult, makeEverydayRounds } from '../lib/tools/spot-the-fake/src/everyday.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const game = { rounds: [], at: 0, answers: [], seed: 0, lists: null };
+const game = { rounds: [], at: 0, answers: [], seed: 0, lists: null, mode: 'koinos' };
 
 function say(text, kind = '') {
   $('status').textContent = text;
@@ -24,15 +25,23 @@ async function lists() {
   return game.lists;
 }
 
-async function start(seed) {
-  say('Loading the real tokens…');
-  try {
-    const { tokenList, sameNames } = await lists();
-    game.rounds = makeRounds({ tokenList, sameNames, seed });
-  } catch {
-    return say('The token list did not load, so the game cannot start. Try again in a minute.', 'bad');
+// mode 'koinos': tokens, addresses, @names and sites. mode 'everyday': the scam text quiz (texts, emails, DMs),
+// built into the page, nothing loaded.
+async function start(seed, mode = game.mode) {
+  if (mode === 'everyday') {
+    game.rounds = makeEverydayRounds({ seed });
+  } else {
+    say('Loading the real tokens…');
+    try {
+      const { tokenList, sameNames } = await lists();
+      game.rounds = makeRounds({ tokenList, sameNames, seed });
+    } catch {
+      return say('The token list did not load, so the game cannot start. Try again in a minute.', 'bad');
+    }
   }
   say('');
+  game.mode = mode;
+  $('game').dataset.mode = mode;
   game.seed = seed;
   game.at = 0;
   game.answers = [];
@@ -48,6 +57,13 @@ function show() {
   $('score').textContent = `${game.answers.filter(Boolean).length} right`;
   $('bar').style.width = `${(game.at / game.rounds.length) * 100}%`;
   $('clue').textContent = r.clue;
+  const msg = $('message');
+  msg.hidden = !r.message;
+  if (r.message) {
+    msg.dataset.channel = r.message.channel;
+    $('message-from').textContent = `${r.message.label} · ${r.message.from}`;
+    $('message-body').textContent = r.message.body;
+  }
   $('answer').hidden = true;
   const box = $('options');
   box.replaceChildren();
@@ -81,12 +97,14 @@ function answer(i) {
     b.disabled = true;
     const o = r.options[Number(b.dataset.index)];
     b.classList.add(o.real ? 'is-real' : 'is-fake');
-    const tag = document.createElement('span');
-    tag.className = 'fake-tag';
-    tag.textContent = o.real ? 'Real' : 'Fake';
-    b.append(tag);
+    if (!r.message) {
+      const tag = document.createElement('span');
+      tag.className = 'fake-tag';
+      tag.textContent = o.real ? 'Real' : 'Fake';
+      b.append(tag);
+    }
   }
-  $('verdict').textContent = right ? '✓ Right! That is the real one.' : '✗ That was the fake.';
+  $('verdict').textContent = right ? (r.right ?? '✓ Right! That is the real one.') : (r.wrong ?? '✗ That was the fake.');
   $('verdict').className = `fake-verdict ${right ? 'good' : 'bad'}`;
   $('why').textContent = r.why;
   $('score').textContent = `${game.answers.filter(Boolean).length} right`;
@@ -98,7 +116,7 @@ function answer(i) {
 function next() {
   game.at += 1;
   if (game.at < game.rounds.length) return show();
-  const r = result(game.answers, { seed: game.seed });
+  const r = (game.mode === 'everyday' ? everydayResult : result)(game.answers, { seed: game.seed });
   $('play').hidden = true;
   $('final').textContent = `${r.right} of ${r.total}`;
   $('final-words').textContent = r.words;
@@ -108,9 +126,15 @@ function next() {
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] % 10_000_000; // below 20,000,000: never looks like a date
 
-$('start').addEventListener('click', () => start(daySeed()));
-$('random').addEventListener('click', () => start(randomSeed()));
+$('start').addEventListener('click', () => start(daySeed(), 'koinos'));
+$('random').addEventListener('click', () => start(randomSeed(), 'koinos'));
+$('everyday').addEventListener('click', () => start(daySeed(), 'everyday'));
 $('again').addEventListener('click', () => start(randomSeed()));
 $('next').addEventListener('click', next);
-// ?seed=N replays a set (tests, or sharing a random ten).
+// ?mode=everyday opens the scam text quiz; ?seed=N replays a set (tests, or sharing a random ten).
+if (params.get('mode') === 'everyday') game.mode = 'everyday';
 if (/^\d{1,9}$/.test(params.get('seed') ?? '')) start(Number(params.get('seed')));
+else if (game.mode === 'everyday') {
+  $('everyday-box').classList.add('picked');
+  $('everyday').focus();
+}

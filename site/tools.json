@@ -13,7 +13,6 @@
     "supporters-wall",
     "auto-posts",
     "proof-of-when",
-    "scam-text-quiz",
     "certificates",
     "classroom-pack",
     "known-scam-code",
@@ -1942,9 +1941,9 @@
       "tagline": "Spot the fake text, email or DM",
       "kind": "upgrade",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score.",
-      "page": null,
+      "page": "spot-the-fake",
       "upgrades": "spot-the-fake"
     },
     {

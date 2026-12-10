@@ -59,12 +59,21 @@
       <div id="start-box" class="fake-start">
         <button id="start" type="button">Start today's ten</button>
         <button id="random" type="button" class="secondary">Play a random ten</button>
+        <div id="everyday-box" class="fake-everyday">
+          <p><strong>📵 Scam text quiz</strong>: the everyday edition, no crypto needed. Ten made-up texts, emails and
+            DMs (a parcel fee, a bank alert, "Hi Mum, new number"): scam or real? Good to play with parents and grandparents.</p>
+          <button id="everyday" type="button" class="secondary">Play the scam text quiz</button>
+        </div>
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="play" class="fake-play" hidden>
         <div class="fake-top"><span id="round-no"></span><span id="score"></span></div>
         <div class="fake-progress" aria-hidden="true"><span id="bar"></span></div>
         <p id="clue" class="fake-clue"></p>
+        <div id="message" class="fake-message" hidden>
+          <p id="message-from" class="fake-message-from"></p>
+          <p id="message-body" class="fake-message-body"></p>
+        </div>
         <div id="options" class="fake-options"></div>
         <div id="answer" class="fake-answer" hidden>
           <p id="verdict" class="fake-verdict"></p>

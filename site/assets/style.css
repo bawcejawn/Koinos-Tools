@@ -1088,3 +1088,10 @@ article.recipe p { margin: 0 0 .4rem; }
 .bracket-champion { font-size: 1.6rem; font-weight: 800; }
 #bracket-link { white-space: pre-wrap; word-break: break-all; }
 .bracket-match span.player { font-style: normal; color: inherit; }
+.fake-everyday { flex-basis: 100%; margin-top: .8rem; padding: .8rem 1rem; border: 1px dashed var(--border); border-radius: .6rem; }
+.fake-everyday.picked { border: 2px solid var(--accent); }
+.fake-everyday p { margin: 0 0 .5rem; }
+.fake-message { margin: .5rem 0 1rem; padding: .8rem 1rem; border-radius: 1rem 1rem 1rem .2rem; background: var(--soft); max-width: 34rem; }
+.fake-message[data-channel="email"] { border-radius: .4rem; border: 1px solid var(--border); background: var(--card); }
+.fake-message-from { margin: 0 0 .3rem; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.fake-message-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

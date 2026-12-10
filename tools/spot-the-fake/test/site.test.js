@@ -9,10 +9,11 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const page = read('site/spot-the-fake/index.html');
 const app = read('site/spot-the-fake/app.js');
 const lib = read('tools/spot-the-fake/src/spot-the-fake.js');
+const everyday = read('tools/spot-the-fake/src/everyday.js');
 const code = (text) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('everything from the chain or a person is shown as text', () => {
-  for (const c of [app, lib]) assert.doesNotMatch(code(c), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+  for (const c of [app, lib, everyday]) assert.doesNotMatch(code(c), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
 });
 
 test('no key or seed fields, no forms or frames', () => {
@@ -22,8 +23,8 @@ test('no key or seed fields, no forms or frames', () => {
 });
 
 test('nothing is signed or sent, no node is read: only this site\'s token list files', () => {
-  for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|window\.kondor|localStorage|sessionStorage|createReader|XMLHttpRequest|WebSocket/i);
-  assert.doesNotMatch(code(lib), /fetch\(/);
+  for (const c of [app, lib, everyday]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|window\.kondor|localStorage|sessionStorage|createReader|XMLHttpRequest|WebSocket/i);
+  for (const c of [lib, everyday]) assert.doesNotMatch(code(c), /fetch\(/);
   assert.deepEqual([...code(app).matchAll(/get\('(\.\.\/[^']+)'\)/g)].map((m) => m[1]), ['../token-list/mainnet.json', '../token-list/same-names.json']);
   assert.match(page, /connect-src 'self';/);
   assert.doesNotMatch(code(app), /fetch\('(?!\.\.\/token-list\/)|fetch\((?!path)/);

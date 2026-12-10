@@ -77,6 +77,42 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('scam text quiz: ?mode=everyday, a message each round, scam or real, its own share line; no list read', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers: {} });
+    const fetched = [];
+    page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+    await page.goto(`${base}?mode=everyday`);
+    assert.ok(await page.locator('#everyday-box.picked').isVisible());
+    await page.click('#everyday');
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForSelector('#options button:not([disabled])');
+      assert.ok(await page.locator('#message').isVisible());
+      assert.ok((await page.textContent('#message-body')).length > 20);
+      assert.match(await page.textContent('#clue'), /Scam or real\?$/);
+      assert.deepEqual(await page.$$eval('#options button', (bs) => bs.map((b) => b.textContent)), ['🚩 Scam', '✅ Real']);
+      await page.click('#options button[data-index="0"]');
+      await page.waitForSelector('#answer:not([hidden])');
+      assert.match(await page.textContent('#verdict'), /^(✓ Right! That was a scam\.|✗ That one was real\.)$/);
+      assert.equal(await page.locator('#options .fake-tag').count(), 0);
+      await page.click('#next');
+    }
+    await page.waitForSelector('#end:not([hidden])');
+    const share = await page.textContent('#share');
+    assert.match(share, /^Scam text quiz \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}\nhttps:\/\/bawcejawn\.github\.io\/Koinos-Tools\/spot-the-fake\/\?mode=everyday$/u);
+    // "Always say scam" can never get all ten: every ten has real messages in it.
+    assert.doesNotMatch(share, /: 10\/10/);
+    // Play again stays in the everyday edition.
+    await page.click('#again');
+    await page.waitForSelector('#message:not([hidden])');
+    assert.ok(!fetched.some((p) => p.includes('/token-list/')), 'the quiz reads no token list');
+    assert.equal(node.calls.length, 0);
+    assert.deepEqual(seen.errors, []);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+  });
+
   await t.test('the token list does not load: one plain line, no game', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site, answers: {} });
