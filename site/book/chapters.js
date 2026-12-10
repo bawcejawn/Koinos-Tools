@@ -742,6 +742,30 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:cheer'], props: ['clock'], say: 'Grow!' },
         tools: ['streak-garden'],
       },
+      {
+        id: 'egg-hunt',
+        text: 'Sam spots a tiny egg on a page and taps it. Real coins pop out! Each wallet finds each egg once.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['egg-hunt'],
+      },
+      {
+        id: 'boss-raid',
+        text: 'Everyone in town hits the big dragon once a day. The block picks how hard Sam hits. Kim gives the last hit and wins the day!',
+        scene: { bg: 'home', cast: ['sam:point', 'kim:cheer:wow'], props: ['shield'], say: 'Hit!' },
+        tools: ['boss-raid'],
+      },
+      {
+        id: 'word-of-the-block',
+        text: 'A new word every day, and a block picks it, so nobody can cheat. Sam guesses BREAD. Five green boxes!',
+        scene: { bg: 'home', cast: ['sam:cheer:happy'], props: ['book'], say: 'Got it!' },
+        tools: ['word-of-the-block'],
+      },
+      {
+        id: 'scavenger-hunt',
+        text: 'Ten clues a week send Sam and Jo to real blocks and tokens on the chain. They find all ten and get a shiny badge.',
+        scene: { bg: 'home', cast: ['sam:think', 'jo:happy:smile'], props: ['magnifier'], say: 'Found it!' },
+        tools: ['scavenger-hunt'],
+      },
     ],
   },
   {

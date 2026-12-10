@@ -1,0 +1,126 @@
+// The Easter egg hunt page and the hidden egg spots in a real browser (Chromium), against a pretend node: never
+// mainnet. (Finding and refilling on a real local chain is in egg-hunt-chain.e2e.js.) Not part of "npm test".
+// Run it with:  npm run test:egg-hunt
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const ME = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'; // a real address shape, only as text
+
+test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const base = `${site}/egg-hunt/`;
+
+  await t.test('no mainnet basket yet: the page says so in plain words and reads no node', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = { getAccounts: async () => [{ address: ${JSON.stringify(ME)} }] };`,
+    }));
+    await page.goto(`${base}?steps=all`);
+    assert.match(await page.textContent('#where'), /No eggs on mainnet yet/);
+    await page.click('#connect');
+    await page.waitForSelector('#wallet-status.good');
+    await page.click('#load');
+    await page.waitForSelector('#eggs-status.bad');
+    assert.match(await page.textContent('#eggs-status'), /No egg basket on mainnet yet/);
+    // the owner tools refuse a mainnet basket while the audits are open
+    await page.click('summary:text("Make a new basket (once)")');
+    await page.selectOption('#deploy-account', ME);
+    await page.selectOption('#deploy-owner', ME);
+    await page.fill('#deploy-name', 'Mine');
+    await page.click('#deploy');
+    assert.match(await page.textContent('#owner-status'), /not cleared for mainnet/);
+    assert.ok(await page.locator('#review-box').isHidden());
+    assert.equal(node.calls?.length ?? 0, 0);
+    assert.deepEqual(seen.errors, []);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+  });
+
+  await t.test('a wallet that says no: a plain message, nothing breaks', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site });
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.kondor = { getAccounts: async () => { throw new Error("Request rejected by the user"); } };',
+    }));
+    await page.goto(`${base}?steps=all`);
+    await page.click('#connect');
+    await page.waitForSelector('#wallet-status.bad');
+    assert.ok((await page.textContent('#wallet-status')).length > 10);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('hidden eggs: drawn only on their own page, from the site file, as text, linking to the egg', async () => {
+    const file = {
+      basket: ME, network: 'mainnet', updated: '2026-12-09T00:00:00.000Z',
+      eggs: [
+        { id: '3', page: '/mana-calculator/', title: '<img src=x onerror=alert(1)>' },
+        { id: '4', page: '/health-board/', title: 'Elsewhere' },
+        { id: 'x', page: '/mana-calculator/', title: 'bad id' },
+        { id: '5', page: 'https://evil.example/', title: 'bad page' },
+      ],
+    };
+    const open = async (path) => {
+      const page = await browser.newPage();
+      const seen = watchPage(page);
+      await pretendNode(page, { site });
+      await page.route('**/egg-hunt/eggs.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(file) }));
+      await page.goto(`${site}${path}`);
+      await page.waitForLoadState('networkidle');
+      return { page, seen };
+    };
+    let { page, seen } = await open('/mana-calculator/');
+    await page.waitForSelector('p.hunt-egg a');
+    const eggs = await page.locator('p.hunt-egg').evaluateAll((ps) => ps.map((p) => ({ id: p.dataset.egg, href: p.querySelector('a').getAttribute('href'), label: p.querySelector('a').getAttribute('aria-label'), imgs: p.querySelectorAll('img').length })));
+    assert.equal(eggs.length, 1);
+    assert.equal(eggs[0].id, '3');
+    assert.match(eggs[0].href, /\/egg-hunt\/\?egg=3$/);
+    assert.match(eggs[0].label, /<img src=x/);
+    assert.equal(eggs[0].imgs, 0);
+    // (the Mana calculator's own data file is made by the Pages build, so it is missing here: not this test's error)
+    assert.deepEqual(seen.errors.filter((e) => !/status of 404/.test(e)), []);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+    ({ page, seen } = await open('/portfolio/'));
+    assert.equal(await page.locator('p.hunt-egg').count(), 0);
+    await page.close();
+    // the committed file (no basket yet) draws nothing, anywhere
+    const plain = await browser.newPage();
+    await pretendNode(plain, { site });
+    await plain.goto(`${site}/mana-calculator/`);
+    await plain.waitForLoadState('networkidle');
+    assert.equal(await plain.locator('p.hunt-egg').count(), 0);
+    await plain.close();
+  });
+
+  await t.test('an egg link opens the hunt on that egg', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site });
+    await page.goto(`${base}?egg=3`);
+    await page.waitForSelector('#eggs-status.bad');
+    assert.match(await page.textContent('#eggs-status'), /No egg basket on mainnet yet/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+});

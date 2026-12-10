@@ -26,10 +26,15 @@ export const SHARED = [
   // wallet.js imports the site shell; it skips the book's page, but the import must resolve
   ['assets/shell.js', 'assets/shell.js'],
   ['assets/why-off.js', 'assets/why-off.js'],
+  // wallet.js also imports the hidden-egg spots; they skip the book's page too
+  ['assets/egg-spots.js', 'assets/egg-spots.js'],
   ['assets/pocket-link.js', 'assets/pocket-link.js'],
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
   ['assets/families.js', 'assets/families.js'],
+  ['assets/ref-links.js', 'assets/ref-links.js'],
+  // shell.js imports the hub's app set-up (manifest, offline copy); it never runs on the book's pages
+  ['assets/install.js', 'assets/install.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

@@ -35,7 +35,7 @@ test('links: A Few Pools first and the big button, KoinDX second, never KoinCity
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
   for (const m of links) assert.ok(['github.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
   for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
-  assert.match(page, /<a id="swap" class="button" href="https:\/\/afewpools\.com\/"[^>]*>Swap on A Few Pools</);
+  assert.match(page, /<a id="swap" class="button" href="https:\/\/afewpools\.com\/\?ref=tools"[^>]*>Swap on A Few Pools</);
   assert.ok(page.indexOf('afewpools.com') < page.indexOf('koindx.com'), 'A Few Pools before KoinDX');
   for (const code of [page, app, lib]) assert.doesNotMatch(code, /koincity/i);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);

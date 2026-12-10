@@ -231,6 +231,9 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
 function refreshSiteMap(root) {
   const script = join(root, 'scripts/site-map.js');
   if (existsSync(script)) execFileSync(process.execPath, [script], { cwd: root, stdio: 'inherit' });
+  // Link previews and the sitemap list every live page (search-previews, item 156).
+  const previews = join(root, 'tools/search-previews/scripts/build.js');
+  if (existsSync(previews)) execFileSync(process.execPath, [previews], { cwd: root, stdio: 'inherit' });
 }
 
 export function main(argv, { log = console.log } = {}) {
