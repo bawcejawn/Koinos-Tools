@@ -997,9 +997,5 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
   .friend-card.afp { background: linear-gradient(135deg, #10283a, #1f1a3a); }
   .friend-card.kg { background: linear-gradient(135deg, #33240f, #1f1a3a); }
 }
-/* Top bar: the guides, one click from every page */
-.site-guides { display: flex; gap: .3rem; }
-.site-guide { padding: .35rem .7rem; border-radius: 10px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
-.site-guide:hover, .site-guide:focus-visible { border-color: var(--accent); color: var(--accent); }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

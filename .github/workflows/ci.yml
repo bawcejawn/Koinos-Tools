@@ -1555,3 +1555,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
       - run: npm run test:report-scam
+  starter-app:
+    # The Starter app page in a real browser (no node), then the template app itself on a real local chain in
+    # Docker: connect, balances, a send through the preview box and a stand-in Kondor, Cancel, refusals. Linux only.
+    name: "Starter app end-to-end (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      - run: npm run test:starter-app
+      - run: npm run test:starter-app-chain

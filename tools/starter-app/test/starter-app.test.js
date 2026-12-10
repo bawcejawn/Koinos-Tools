@@ -1,0 +1,87 @@
+// Starter app: the page's command and file list, and that the template is what the page says.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_FOLDER, FILES, TEMPLATE, cleanFolder, getCommand } from '../src/starter-app.js';
+import { APP_FILES, LIBS, build } from '../template/serve.js';
+import { BUNDLES } from '../../../scripts/build-site.js';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const TEMPLATE_DIR = fileURLToPath(new URL('../template/', import.meta.url));
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+
+test('the command copies the template, installs and starts, with a checked folder name', () => {
+  assert.equal(getCommand(), `npx.cmd --yes degit@2.8.4 ${TEMPLATE} ${DEFAULT_FOLDER}; cd ${DEFAULT_FOLDER}; npm.cmd install; npm.cmd start`);
+  assert.equal(getCommand('x', { windows: false }), `npx --yes degit@2.8.4 ${TEMPLATE} x; cd x; npm install; npm start`);
+  assert.match(getCommand('shop_2'), / shop_2; cd shop_2;/);
+  assert.equal(cleanFolder('  '), DEFAULT_FOLDER);
+  for (const bad of ['my app', '../x', 'a;rm -rf', '-x', 'x'.repeat(41), 'é']) assert.throws(() => getCommand(bad), /folder name/, bad);
+  assert.ok(existsSync(join(ROOT, TEMPLATE.replace('bawcejawn/Koinos-Tools/', ''))), 'the template folder is where the command points');
+});
+
+test('every file the page lists is in the template', () => {
+  for (const f of FILES) assert.ok(existsSync(join(TEMPLATE_DIR, f.name)), f.name);
+  for (const f of APP_FILES) assert.ok(existsSync(join(TEMPLATE_DIR, f)), f);
+});
+
+test('the template uses the same library versions as this site, pinned exactly, with install scripts off', () => {
+  const pkg = JSON.parse(readFileSync(join(TEMPLATE_DIR, 'package.json'), 'utf8'));
+  const lock = JSON.parse(readFileSync(join(TEMPLATE_DIR, 'package-lock.json'), 'utf8'));
+  const site = Object.fromEntries(BUNDLES.map(([name, version]) => [name, version]));
+  for (const [name, version] of Object.entries(pkg.dependencies)) {
+    assert.equal(version, site[name], `${name} matches scripts/build-site.js`);
+    assert.equal(lock.packages[`node_modules/${name}`].version, version, `${name} in the lock file`);
+  }
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['koilib', 'kondor-js', 'long']);
+  assert.match(readFileSync(join(TEMPLATE_DIR, '.npmrc'), 'utf8'), /^ignore-scripts=true$/m);
+});
+
+test('the template\'s Connect button is the kit\'s, unchanged', () => {
+  assert.equal(readFileSync(join(TEMPLATE_DIR, 'connect-button-kit.js'), 'utf8'), read('tools/connect-button-kit/src/connect-button-kit.js'));
+});
+
+test('the template pins the frozen preview add-on with the same hash as the sign preview page', () => {
+  const html = readFileSync(join(TEMPLATE_DIR, 'index.html'), 'utf8');
+  const tag = (s) => s.match(/https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/preview\.js" integrity="(sha384-[^"]+)"/)?.[1];
+  assert.ok(tag(html));
+  assert.equal(tag(html), tag(read('site/sign-preview/index.html').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')));
+  assert.match(html, /data-wrap="kondor"/);
+  // Scripts: its own files, then the preview, then the app. Nothing else from other sites.
+  const srcs = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(srcs, ['lib/long.js', 'lib/koinos.min.js', 'lib/kondor.min.js', 'https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js', 'app.js']);
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /connect-src https:\/\/api\.koinos\.io;/);
+  // Only the preview's own folder on that site, not every repo on bawcejawn.github.io.
+  assert.match(csp, /script-src 'self' 'unsafe-eval' https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
+  assert.match(csp, /frame-src https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/;/);
+});
+
+test('the template shows chain and typed text as text, never asks for a key, and signs only in the wallet', () => {
+  const code = (p) => readFileSync(join(TEMPLATE_DIR, p), 'utf8').replace(/\/\/.*$/gm, '');
+  for (const f of ['app.js', 'koinos.js', 'config.js', 'serve.js']) {
+    assert.doesNotMatch(code(f), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|privateKey|fromWif|fromSeed/, f);
+  }
+  const html = readFileSync(join(TEMPLATE_DIR, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /type="password"|seed|private key|<iframe|<form/i);
+  assert.match(code('app.js'), /window\.kondor\.getSigner\(from\)/);
+  assert.match(code('app.js'), /if \(!previewReady\(\)\) throw/, 'no send without the preview box');
+  assert.match(code('app.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
+  assert.match(code('app.js'), /if \(receipt\?\.reverted\) throw/, 'a reverted send is never shown as sent');
+  for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/);
+});
+
+test('build makes a folder with the app and its libraries', (t) => {
+  if (!Object.values(LIBS).every((p) => existsSync(join(ROOT, p)))) return t.skip('run npm ci first');
+  const out = mkdtempSync(join(tmpdir(), 'starter-site-'));
+  try {
+    build(out, TEMPLATE_DIR, ROOT);
+    assert.deepEqual(readdirSync(out).sort(), [...APP_FILES, 'lib'].sort());
+    assert.equal(readFileSync(join(out, 'lib', 'koinos.min.js')).length, readFileSync(join(ROOT, LIBS['lib/koinos.min.js'])).length);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
