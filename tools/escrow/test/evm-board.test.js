@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmOpenListings, readEvmReplies,
+  BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies,
 } from '../src/evm-board.js';
 import { selector } from '../../cross-chain-swap/src/evm.js';
 
@@ -213,4 +213,30 @@ test('settings are read strictly: an odd answer is refused cleanly', async () =>
   // code that is not ours never gets as far as the settings; the strict reader itself:
   const odd = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x01') });
   assert.equal(odd.ok, false);
+});
+
+test('AB-104: the plain lists still say when they were not read to the end (free messages can flood past 4 pages)', async () => {
+  const msg = (id) => tuple({ id: BigInt(id), kind: 3n, refId: 7n, note: 'm', expires: 10_000n });
+  const many = Array.from({ length: 50 }, (_, i) => msg(i + 1));
+  let at = 32 * 50;
+  const heads = many.map((m) => { const h = W(at); at += m.length / 2; return h; }).join('');
+  const page = `0x${W(32)}${W(50)}${heads}${many.join('')}`;
+  const node = (count) => fakeRpc((data) => (data.startsWith(BOARD_SEL.openReplyCount) ? `0x${W(count)}` : page));
+  const flooded = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: node(250) });
+  assert.ok(Array.isArray(flooded));
+  assert.equal(flooded.complete, false, '250 messages, 4 pages of 50: the page must say there are more');
+  const all = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: node(50) });
+  assert.equal(all.complete, true);
+});
+
+test('AB-110: my listings show each listing once and only my own, even when a node repeats one', async () => {
+  const t = tuple({ id: 1n, expires: 10_000n });
+  const repeated = `0x${W(32)}${W(2)}${W(64)}${W(64)}${t}`;
+  await assert.rejects(readEvmMyListings('http://x', BOARD, LISTER, { fetchFn: fakeRpc(() => repeated) }), /can't read/);
+  const t2 = tuple({ id: 1n, expires: 10_000n });
+  const twice = `0x${W(32)}${W(2)}${W(64)}${W(64 + t.length / 2)}${t}${t2}`;
+  const mine = await readEvmMyListings('http://x', BOARD, LISTER, { fetchFn: fakeRpc(() => twice) });
+  assert.deepEqual(mine.map((l) => l.id), [1n]);
+  const other = await readEvmMyListings('http://x', BOARD, '0x4444444444444444444444444444444444444444', { fetchFn: fakeRpc(() => twice) });
+  assert.deepEqual(other, [], 'entries by another wallet are not shown as mine');
 });
