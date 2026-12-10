@@ -42,11 +42,10 @@ MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache lice
 
 ## Rules for this site
 
-- This organization has exactly ONE repo with GitHub Pages turned on: this one. Every Pages site of an organization
-  shares one web origin, and a page on the same origin could reach into an open key tab.
-- One owner, 2FA required, no other members or outside collaborators, and no GitHub App that can write here.
-- The site is built from a pinned Koinos-Tools commit (\`.github/workflows/publish.yml\`); moving the pin is a pull
-  request here, merged by the owner.
+- Served by Cloudflare Pages (since 2026-12-10) at exactly https://pocket-signer.pages.dev, its own web origin.
+  The page refuses to run anywhere else, including Cloudflare's per-upload <hash>.pocket-signer.pages.dev copies.
+- Uploaded by the owner only (Cloudflare account with 2FA), from \`npm run pocket-signer:export\` of a reviewed
+  Koinos-Tools commit. \`_headers\` keeps it out of other sites' frames.
 `;
 
 /** Every file of this repo that `entry` imports, following relative imports (bare names like 'koilib' are left). */
@@ -131,14 +130,14 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   for (const a of registry.abis) put(`data/abi-registry/${a.file}`, readFileSync(join(root, 'site', 'abi-registry', a.file)));
   put('README.md', README);
   put('LICENSE', readFileSync(join(root, 'LICENSE')));
-  put('.nojekyll', '');
   // Cloudflare Pages (the site's home since 2026-12-10) reads _headers: real HTTP headers, which a <meta> tag cannot
   // give. No page may show the key page in a frame (clickjacking), even before app.js runs. No
   // Cross-Origin-Opener-Policy: the Connect wallet link needs window.opener between the two tabs.
-  put('_headers', HEADERS);
-  // What is live, so anyone can check it: the source commit and every file's sha256.
+  // What is live, so anyone can check it: the source commit and every file's sha256 (not _headers: Cloudflare reads
+  // it and never serves it as a file).
   const hashes = Object.fromEntries(written.slice().sort().map((f) => [f, sha256(readFileSync(join(out, f)))]));
   put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://github.com/bawcejawn/Koinos-Tools', commit, files: hashes }, null, 2)}\n`);
+  put('_headers', HEADERS);
   return written.sort();
 }
 

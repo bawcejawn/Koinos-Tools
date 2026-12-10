@@ -38,7 +38,7 @@ test('fakes: other domain, swapped letters, one letter off, other alphabets, a r
   for (const u of ['koindx.net', 'https://k0indx.com', 'https://afewpool.com', 'https://afevvpools.com', 'https://kolnos.io', 'https://kоindx.com',
     'https://koinos.io.claim-now.xyz', 'https://afewpools.com@evil.com', 'https://user@afewpools.com@evil.com', 'javascript:alert(1)', 'data:text/html,hi',
     'https://github.com/k0inos', 'https://chromewebstore.google.com/detail/kondor/abcdef', 'https://chromewebstore.google.com/detail/kondor-wallet/abc',
-    'https://koinos-tooIs.pages.dev', 'https://koinos-tools1.pages.dev', 'https://twitter.com/K0inOgas']) {
+    'https://koinos-tooIs.pages.dev', 'https://koinos-tools1.pages.dev', 'https://pocket-signer.github.io', 'https://bawcejawn.github.io/Koinos-Tools/', 'https://sams-koinos-book.github.io/', 'https://p0cket-signer.github.io', 'https://twitter.com/K0inOgas']) {
     assert.equal(level(u), 'danger', u);
   }
   assert.match(checkLink('https://k0indx.com', dir).text, /NOT KoinDX/);
@@ -86,4 +86,14 @@ test('the build refuses bad input', () => {
   assert.equal(built.projects[1].name, 'Ex (Xb)');
   assert.deepEqual(validateDirectory({ standard: 'nope' }), ['wrong standard', 'no projects']);
   assert.ok(validateDirectory({ standard: built.standard, projects: [{ id: 'aa', kind: 'tools', sites: ['javascript:x'], contracts: [] }] }).some((p) => /bad site/.test(p)));
+});
+
+test('the old github.io addresses are retired: danger, with the new address', () => {
+  const r = checkLink('https://pocket-signer.github.io/', dir);
+  assert.equal(r.level, 'danger');
+  assert.match(r.text, /moved to https:\/\/pocket-signer\.pages\.dev/);
+  assert.equal(level('https://pocket-signer.pages.dev/'), 'official');
+  assert.equal(level('https://koinos-tools.pages.dev/escrow/'), 'official');
+  assert.equal(level('https://sams-koinos-book.pages.dev/'), 'official');
+  for (const u of ['https://www.pocket-signer.pages.dev', 'https://abc123.pocket-signer.pages.dev']) assert.equal(level(u), 'warning', u + ': a Cloudflare preview copy, not the site');
 });

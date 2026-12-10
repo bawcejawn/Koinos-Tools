@@ -28,9 +28,10 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
   try {
     const files = exportSite({ out, lib: libDir() });
     for (const f of ['index.html', 'app.js', 'pocket.css', 'lib/koilib/koinos.min.js', 'lib/long/index.js', 'lib/tools/pocket-signer/src/pocket.js',
-      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '.nojekyll']) {
+      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '_headers', 'version.json']) {
       assert.ok(files.includes(f), `${f} is exported`);
     }
+    assert.ok(!JSON.parse(readFileSync(join(out, 'version.json'), 'utf8')).files._headers, '_headers is read by Cloudflare, never served');
     assert.ok(!files.some((f) => f.includes('kondor')), 'no Kondor bundle: this page never talks to a wallet extension');
     assert.ok(!files.some((f) => /(^|\/)(test|e2e)\//.test(f)), 'no tests on the site');
     const html = readFileSync(join(out, 'index.html'), 'utf8');
@@ -45,7 +46,7 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
     // version.json: the source commit and the sha256 of every other file, so anyone can check what is live.
     const version = JSON.parse(readFileSync(join(out, 'version.json'), 'utf8'));
     assert.match(version.commit, /^([0-9a-f]{40}(-dirty)?|unknown)$/);
-    assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json').sort());
+    assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json' && f !== '_headers').sort());
     for (const [f, hash] of Object.entries(version.files)) assert.equal(hash, sha256(readFileSync(join(out, f))), f);
     assert.equal(version.files['lib/koilib/koinos.min.js'], LIB_SHA256['koilib/koinos.min.js']);
   } finally {
@@ -131,4 +132,12 @@ test('Cloudflare headers: never in a frame, no opener cut (the Connect wallet li
   assert.match(HEADERS, /X-Content-Type-Options: nosniff/);
   assert.match(HEADERS, /Referrer-Policy: no-referrer/);
   assert.doesNotMatch(HEADERS, /Cross-Origin-Opener-Policy/);
+});
+
+test('the page runs only at its own address (not a Cloudflare <hash>. copy), before anything shows', () => {
+  const app = readFileSync(join(ROOT, 'tools/pocket-signer/app/app.js'), 'utf8');
+  const at = app.indexOf("if (location.origin !== POCKET_ORIGIN && !['127.0.0.1', 'localhost'].includes(location.hostname)) {");
+  assert.ok(at > 0, 'origin check present');
+  assert.ok(at < app.indexOf("if (!LINKED) $('page').hidden = false;"), 'before the page is shown');
+  assert.match(app.slice(at, at + 400), /throw new Error/);
 });

@@ -122,6 +122,14 @@ export const OWNER_SUFFIXES = Object.freeze(['.github.io', '.pages.dev']);
 const ownerSuffix = (host) => OWNER_SUFFIXES.find((x) => String(host).endsWith(x)) ?? null;
 export const isOwnerHost = (host) => ownerSuffix(host) !== null;
 
+// Addresses Koinos Tools used before 2026-12-10 (GitHub suspended the account; the sites moved to Cloudflare Pages).
+// They are gone, and the names could one day belong to someone else: never "official" again.
+export const RETIRED = Object.freeze([
+  { host: 'bawcejawn.github.io', now: 'https://koinos-tools.pages.dev' },
+  { host: 'sams-koinos-book.github.io', now: 'https://sams-koinos-book.pages.dev' },
+  { host: 'pocket-signer.github.io', now: 'https://pocket-signer.pages.dev' },
+]);
+
 // The account or listing name on a shared host: github.com/<owner>, x.com/<handle>, a Chrome Web Store
 // listing's name (/detail/<name>/<id>), <owner>.github.io, <project>.pages.dev.
 export function sharedName(host, path) {
@@ -139,7 +147,7 @@ function siteMatches(site, host, path) {
   const s = parseSite(site);
   host = sameSharedHost(host);
   const shared = SHARED_HOSTS.includes(s.host) || isOwnerHost(s.host);
-  const hostOk = host === s.host || host === `www.${s.host}` || (!shared && host.endsWith(`.${s.host}`));
+  const hostOk = host === s.host || (!isOwnerHost(s.host) && host === `www.${s.host}`) || (!shared && host.endsWith(`.${s.host}`));
   if (!hostOk) return false;
   if (!s.path) return true;
   const p = path.replace(/\/$/, '');
@@ -165,6 +173,10 @@ export function checkLink(input, directory) {
   if (u.username || u.password) {
     return { level: 'danger', text: `This link hides its real address: it goes to ${host}, not to what is written before the @.`, host };
   }
+  const retired = RETIRED.find((r) => r.host === host);
+  if (retired) {
+    return { level: 'danger', text: `This is an old address that is no longer ours. It moved to ${retired.now}. Do not type a key or connect a wallet there.`, host, real: retired.now };
+  }
   for (const p of projects) {
     if (p.sites.some((s) => siteMatches(s, host, u.pathname))) {
       if (u.protocol !== 'https:') return { level: 'warning', text: `This is ${owns(p.name)} site, but the link is not secure (http). Use https://${host} instead.`, project: p, host };
@@ -183,7 +195,7 @@ export function checkLink(input, directory) {
   // A shared host (GitHub, the Chrome Web Store, X...): a look-alike account or listing name.
   if (SHARED_HOSTS.includes(host) || isOwnerHost(host)) {
     const name = sharedName(host, u.pathname);
-    const sameHost = (a, b) => sameSharedHost(a) === sameSharedHost(b) || (isOwnerHost(a) && ownerSuffix(a) === ownerSuffix(b));
+    const sameHost = (a, b) => sameSharedHost(a) === sameSharedHost(b) || (isOwnerHost(a) && isOwnerHost(b));
     for (const p of projects) {
       for (const site of p.sites) {
         const s = parseSite(site);

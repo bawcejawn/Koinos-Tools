@@ -149,9 +149,9 @@ tool"). `site/assets/pocket-link.js` opens it in its own tab from a click and ta
 person checked in Pocket Signer's own box and signed there; the key never comes to this site. Pocket Signer answers
 only the exact sites in `APP_ORIGINS` (Koinos Tools, A Few Pools, Knode Games), refuses any other opener, and signs a
 page's transaction only when it is for the open key, on mainnet, with an id and action fingerprint that match.
-Same-origin rules (A Few Pools review, 2026-12-09): every Pages site of one GitHub account or organization shares one
-origin, and a page on the same origin can script the key tab. So the `Pocket-Signer` organization has exactly one repo
-with Pages on (`pocket-signer.pages.dev`), Carl is its only owner, 2FA is required, and no GitHub App may write to it.
+Same-origin rules (A Few Pools review, 2026-12-09): a page on the same origin can script the key tab, so Pocket Signer
+has an origin of its own (`https://pocket-signer.pages.dev`, one Cloudflare Pages project, Carl the only uploader, 2FA
+on) and its page refuses to run at any other address, including Cloudflare's `<hash>.` copies of each upload.
 Since 2026-12-10 (GitHub suspended Carl's account) all three sites are Cloudflare Pages direct uploads, each its own
 origin: Koinos Tools `https://koinos-tools.pages.dev`, the book `https://sams-koinos-book.pages.dev`, Pocket Signer
 `https://pocket-signer.pages.dev`. Only `https://koinos-tools.pages.dev` is allowed for Koinos Tools (never the old
