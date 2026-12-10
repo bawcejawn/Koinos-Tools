@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const AFP_LINKS = { escrow: 'https://afewpools.com/escrow.html', 'cross-chain-swap': 'https://afewpools.com/cross-chain.html' };
+const AFP_LINKS = { escrow: 'https://afewpools.com/escrow.html?ref=tools', 'cross-chain-swap': 'https://afewpools.com/cross-chain.html?ref=tools' };
 
 for (const [page, href] of Object.entries(AFP_LINKS)) {
   test(`${page}: the main action is "Use it on A Few Pools", before the steps and the tool`, () => {

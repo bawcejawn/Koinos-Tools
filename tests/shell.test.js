@@ -126,7 +126,7 @@ test('the guides come first: the book and the tour together at the top of Home, 
 
 test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
   const home = read('site/index.html');
-  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);
   assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
   for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
     assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));

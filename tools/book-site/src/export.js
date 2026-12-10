@@ -32,6 +32,7 @@ export const SHARED = [
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
   ['assets/families.js', 'assets/families.js'],
+  ['assets/ref-links.js', 'assets/ref-links.js'],
   // shell.js imports the hub's app set-up (manifest, offline copy); it never runs on the book's pages
   ['assets/install.js', 'assets/install.js'],
   ['tools.json', 'tools.json'],
