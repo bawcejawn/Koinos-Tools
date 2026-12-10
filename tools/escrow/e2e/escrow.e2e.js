@@ -585,6 +585,9 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
   // AB-114: the take names the terms the taker reviewed; the escrow refuses it unless they are the deal's terms.
   await t.test('AB-114: a take whose tokens or amounts differ from the deal on chain is refused, and nothing moves', async () => {
+    // the seeded random run above can leave Alice or Bob with little KOIN or test token: top both up first
+    await chain.fund(A, { koin: '10', token: '100' });
+    await chain.fund(B, { koin: '10', token: '100' });
     assert.equal(await raw(alice, [await op('create', await t0args({ get_amount: '7' }))]), 'ok');
     const id = await lastId();
     const right = { id: String(id), taker: B, give_token: KOIN, give_amount: String(E8), get_token: TKN, get_amount: '7' };
