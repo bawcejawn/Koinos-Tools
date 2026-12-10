@@ -374,6 +374,7 @@ npm run search-previews # put link-preview tags in every page and write site/sit
 npm run search-previews:image # redraw site/assets/share-card.png, the picture a shared link shows (needs Playwright's Chromium)
 npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
+npm run test:partner-links # Partner links: the page in a browser: every service labelled, links open safely, nothing read from outside (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

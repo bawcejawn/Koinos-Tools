@@ -5,7 +5,6 @@
   },
   "buildOrder": [
     "weekly-challenge",
-    "partner-links",
     "qr-maker",
     "giveaway-mode",
     "split-bill-calculator",
@@ -1833,9 +1832,9 @@
       "tagline": "Trusted services we recommend, clearly marked",
       "kind": "tool",
       "category": "wallet",
-      "status": "building",
+      "status": "live",
       "summary": "A short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person.",
-      "page": null
+      "page": "partner-links"
     },
     {
       "id": "auto-posts",
