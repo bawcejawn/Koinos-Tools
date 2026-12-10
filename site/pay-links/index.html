@@ -27,6 +27,7 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="qr-any.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -123,6 +124,23 @@
         <p id="pay-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>. Want to ask for a payment yourself? <a href="./">Make your own link</a>. Want to give someone tokens instead? <a href="../gift-links/">Send a gift link</a>.</p>
       </section>
+    </section>
+
+    <section id="qr-any-card" class="app-card">
+      <h2>A QR code for any link or text</h2>
+      <p class="hint">A menu, your website, a Wi-Fi note: anything people should open with their phone camera. No wallet needed.</p>
+      <div class="form">
+        <label for="qr-any-text">Link or text</label>
+        <textarea id="qr-any-text" rows="3" maxlength="1000" placeholder="https://..." spellcheck="false"></textarea>
+        <button id="qr-any-make" type="button">Make QR code</button>
+      </div>
+      <p id="qr-any-status" class="result" role="status" aria-live="polite"></p>
+      <div id="qr-any-made" class="answer good" hidden>
+        <canvas id="qr-any" width="264" height="264" aria-label="QR code of your link or text"></canvas>
+        <p id="qr-any-what"></p>
+        <p class="actions"><a id="qr-any-download" href="#" download="qr-code.png">Save the QR code</a></p>
+      </div>
+      <p class="hint">Want to get paid in KOIN? <a href="#make">Make a Pay me link</a> above: its QR code asks for an exact amount.</p>
     </section>
 
     <h2>Code example</h2>

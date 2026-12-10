@@ -11,13 +11,13 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { compile } from '../evm/build.js';
-import { NATIVE, readEvmBalance, selector } from '../src/evm.js';
+import { NATIVE, readEvmBalance, selector, topic } from '../src/evm.js';
 import { buildEvmTestContracts } from './build-test-contracts.js';
 import { reverted, startEvmChain } from './evm-chain.js';
 
 const word = (v) => BigInt(v).toString(16).padStart(64, '0');
 const addrWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
-export const CLAIM_GAS_FEE = 1_100_000n; // what a page should send with a claim on this contract
+export const CLAIM_GAS_FEE = 1_300_000n; // what a page should send with a claim on this contract
 
 test('EVM swap contract with fee: gas boundary and griefing', { timeout: 5 * 60_000 }, async (t) => {
   const evm = await startEvmChain({ port: 18645 });
@@ -74,6 +74,7 @@ test('EVM swap contract with fee: gas boundary and griefing', { timeout: 5 * 60_
       const data = claimData(l.id, l.secret);
       const hi = await lowest(E, data);
       t.diagnostic(`${token === NATIVE ? 'coin' : token === USDC ? 'USDC-like' : 'slow balance'}: lowest gas ${hi}`);
+      assert.ok((hi * 115n) / 100n <= CLAIM_GAS_FEE, 'the page gas limit is at least 15% above the lowest');
       assert.match(await passes(E, data, hi - 1n), /not enough gas/, 'one below: the contract\'s own check, never out of gas after it');
       const feeBefore = await readEvmBalance(evm.url, token, FEE);
       assert.equal(await reverted(evm.send(C, { to: E, data, gas: `0x${hi.toString(16)}` })), 'ok');
@@ -133,5 +134,30 @@ test('EVM swap contract with fee: gas boundary and griefing', { timeout: 5 * 60_
     assert.match(await reverted(evm.send(B, { ...call(A), data: `${call(A).data}${await at()}${word((amount * 15n) / 10000n + 1n)}` })), /at most 0\.15%/);
     assert.match(await reverted(evm.send(B, { ...call(FEE), data: `${call(FEE).data}${await at()}${word(0)}` })), /bad receiver/);
     assert.notEqual(await reverted(evm.send(D, { data: `${built.bytecode}${'0'.repeat(64)}`, gas: '0x1c9c380' })), 'ok');
+  });
+
+  // AB-115: the sender alone, from the deadline on, can send the refund to another wallet: the whole amount, no fee
+  await t.test('refundTo: the sender only, after the deadline, the whole amount and no fee, never to the contract', async () => {
+    const RT = selector('refundTo(uint256,address)');
+    for (const token of [NATIVE, USDC]) {
+      const eBefore = await readEvmBalance(evm.url, token, E);
+      const l = await lock(E, { token, amount: token === USDC ? 5n * 10n ** 6n : 10n ** 18n });
+      const to = (who) => ({ to: E, data: `${RT}${word(l.id)}${addrWord(who)}`, value: '0x0' });
+      assert.match(await reverted(evm.send(B, to(C))), /not yet/);
+      await evm.raw('evm_increaseTime', [86400 + 5]);
+      await evm.raw('evm_mine');
+      assert.match(await reverted(evm.send(C, to(C))), /only the sender/);
+      assert.match(await reverted(evm.send(B, to(E))), /bad wallet/);
+      assert.match(await reverted(evm.send(B, to(NATIVE))), /bad wallet/);
+      const cBefore = await readEvmBalance(evm.url, token, C);
+      const feeBefore = await readEvmBalance(evm.url, token, FEE);
+      const r = await evm.send(B, to(C));
+      assert.ok(r.logs.some((g) => g.topics[0] === topic('RefundedTo(uint256,address)') && BigInt(g.topics[1]) === l.id), 'RefundedTo names the lock');
+      assert.equal(await readEvmBalance(evm.url, token, C), cBefore + l.amount, 'the whole amount, to the wallet the sender named');
+      assert.equal(await readEvmBalance(evm.url, token, FEE), feeBefore, 'no fee on a refund');
+      assert.equal(await readEvmBalance(evm.url, token, E), eBefore);
+      assert.equal((await readLock(E, l.id)).state, 3);
+      assert.match(await reverted(evm.send(B, to(C))), /no open lock/);
+    }
   });
 });

@@ -44,6 +44,15 @@
       "read_only": false,
       "entry-point": "0x1d630127",
       "read-only": false
+    },
+    "refund_to": {
+      "argument": "htlc.refund_to_args",
+      "return": "htlc.lock",
+      "description": "The sender only, from the deadline on: the tokens go back to another wallet of theirs (AB-115)",
+      "entry_point": 2455822632,
+      "read_only": false,
+      "entry-point": "0x9260e128",
+      "read-only": false
     }
   },
   "events": {
@@ -66,6 +75,14 @@
         "nested": {
           "empty_object": {
             "fields": {}
+          },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
           },
           "uint64": {
             "fields": {
@@ -239,6 +256,20 @@
                 "options": {
                   "(btype)": "HEX"
                 }
+              },
+              "received": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "refunded_to": {
+                "type": "bytes",
+                "id": 13,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
               }
             }
           },
@@ -267,6 +298,24 @@
                 "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "refund_to_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }

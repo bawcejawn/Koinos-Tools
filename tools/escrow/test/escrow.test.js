@@ -7,7 +7,8 @@ import {
   checkedSigner, signedAsBuilt, checkWalletRc, b64,
   DEPLOYMENTS, deployEscrow, escrowNotAllowed, readEscrow, sendEscrowAction,
 } from '../src/escrow.js';
-import { Transaction } from 'koilib';
+import { Serializer, Transaction } from 'koilib';
+import { ESCROW_ABI } from '../src/abi.js';
 
 const A = '1K7BPMXh4syFdHfD7MFfTx2iFKjT7r7Tht';
 const B = '18dpnf6eA7JvDH27is3UXC4vgwakjCbbAE';
@@ -101,6 +102,17 @@ test('building: approve is added only for tokens that have it, for the exact amo
   assert.equal(take.length, 2);
   assert.equal(take[0].call_contract.contract_id, TKN);
   assert.equal((await buildCancelOperations(ESC, deal)).length, 1);
+});
+
+test('AB-114: the take names the deal\'s tokens and amounts, so escrow v2 can refuse different terms', async () => {
+  const deal = normalizeDeal({ id: '7', maker: A, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456', deadline: String(NOW + 1000), state: 1 });
+  const [take] = (await buildTakeOperations(ESC, deal, B, metas[KOIN])).slice(-1);
+  assert.equal(take.call_contract.entry_point, ESCROW_ABI.methods.take.entry_point);
+  const decoded = await new Serializer(ESCROW_ABI.koilib_types, { bytesConversion: true }).deserialize(take.call_contract.args, 'escrow.take_args');
+  assert.deepEqual(
+    { id: decoded.id, taker: decoded.taker, give_token: decoded.give_token, give_amount: decoded.give_amount, get_token: decoded.get_token, get_amount: decoded.get_amount },
+    { id: '7', taker: B, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456' },
+  );
 });
 
 test('deploy: one upload with every "authorizes" switch on', () => {
