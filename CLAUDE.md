@@ -370,6 +370,9 @@ npm run build:boss-raid-contract # build the boss raid contract (used by test:bo
 npm run test:boss-raid # boss raid end to end: set up, hits checked against their block, slaying and new bosses, the top 10, the seal, attacks on a local chain, plus its page (needs Docker)
 npm run test:word-of-the-block # Word of the block in a browser with a fake clock and a pretend node: a miss, a win, the squares, the streak, the word still being locked (needs Playwright's Chromium)
 npm run test:scavenger-hunt # Chain scavenger hunt: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run search-previews # put link-preview tags in every page and write site/sitemap.xml (--check checks; `feeds` writes the RSS feeds in the Pages build)
+npm run search-previews:image # redraw site/assets/share-card.png, the picture a shared link shows (needs Playwright's Chromium)
+npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
 ```
 

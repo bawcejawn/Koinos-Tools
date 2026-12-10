@@ -1046,6 +1046,16 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 .mega-start .site-menu-head { margin: 0 .3rem 0 0; }
 .friend-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 
+/* Found in search, nice when shared: a link preview the way chat apps draw one. */
+.share-preview { max-width: 520px; margin: 1rem 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
+.share-preview img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; }
+.share-preview .share-text { padding: .7rem 1rem .9rem; }
+.share-preview p { margin: .15rem 0; }
+.share-preview .share-site { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.share-preview .share-title { font-weight: 700; }
+.share-preview .share-description { color: var(--muted); font-size: .95rem; }
+ul.feeds { padding-left: 1.2rem; }
+ul.feeds li { margin-bottom: .8rem; }
 /* Code cookbook (item 102): one card per recipe. */
 article.recipe { border-top: 1px solid var(--border); padding: .75rem 0; }
 article.recipe h3 { margin: 0 0 .25rem; font-size: 1rem; }
