@@ -338,7 +338,7 @@ export async function readTokenMeta(nodeUrl, provider, token) {
   const decimals = Number(info.decimals ?? 0);
   // A token can say anything: a huge number of decimals would freeze the page in 10n ** decimals.
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error(`This token says it has ${String(info.decimals).slice(0, 12)} decimals, which no real token has.`);
-  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals, approve };
+  return { address: token, symbol: safeSymbol(info.symbol), name: plain(info.name).slice(0, 40), decimals, approve };
 }
 
 // The price of 1 "give" token in "get" tokens, for showing a deal like an order. BigInt math, cut (not
@@ -359,7 +359,15 @@ export function unitPrice(giveAmount, giveDecimals, getAmount, getDecimals) {
 // ---------- plain words ----------
 
 const plain = (s) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?');
-const tokenLabel = (meta, address) => (meta ? `${plain(meta.symbol) || '?'}` : address);
+/** A token's own symbol, made safe to put in a sentence (AB-117): at most 12 characters, only A-Z a-z 0-9 . _ -
+ *  (a token can name itself anything, even a whole "this token is verified" sentence). */
+export const safeSymbol = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12) || '?';
+const tokenLabel = (meta, address) => (meta ? safeSymbol(meta.symbol) : address);
+// the symbol is only what a token calls itself: this line says which token each one really is (AB-117)
+const tokensLine = (pairs) => {
+  const named = pairs.filter(([meta]) => meta).map(([meta, address]) => `${safeSymbol(meta.symbol)} is the token at ${address}`);
+  return named.length ? `Tokens: ${named.join('; ')}. Check these addresses, not the names: anyone can make a token with any name.` : '';
+};
 const amountText = (value, meta, address) => (meta ? `${formatAmount(value, meta.decimals)} ${tokenLabel(meta, address)}` : `${value} base units of ${address}`);
 
 export function timeLeft(ms) {
@@ -381,6 +389,8 @@ export function describeDeal(deal, metas = {}, now = Date.now(), viewer = '') {
   const get = amountText(deal.getAmount, metas[deal.getToken], deal.getToken);
   const lines = [`Deal ${deal.id}: ${deal.maker} gives ${give} and wants ${get} for it.`];
   lines.push(deal.taker ? `Only ${deal.taker} can take it.` : 'Anyone can take it.');
+  const tokens = tokensLine([[metas[deal.giveToken], deal.giveToken], [metas[deal.getToken], deal.getToken]]);
+  if (tokens) lines.push(tokens);
   if (deal.note) lines.push(`Note from the maker: "${plain(deal.note)}"`);
   const expired = now >= deal.deadline;
   let status;
@@ -453,7 +463,8 @@ export function createSummary(args, metas = {}) {
     `You put ${give} into the escrow now.`,
     `${args.taker ? `Only ${args.taker}` : 'Anyone'} can take the deal by paying ${get}. You get that at the same moment they get your tokens.`,
     `Open until ${new Date(Number(args.deadline)).toISOString().replace('T', ' ').slice(0, 16)} UTC. Until it is taken you can cancel and get your tokens back at any time; after that time anyone can send them back to you.`,
-  ];
+    tokensLine([[metas[args.give_token], args.give_token], [metas[args.get_token], args.get_token]]),
+  ].filter(Boolean);
 }
 
 // ---------- building ----------

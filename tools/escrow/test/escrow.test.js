@@ -363,3 +363,27 @@ test('cancel_to: a wallet address with a typo is refused before the wallet opens
   const src = (await import('node:fs')).readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
   assert.match(src, /if \(!utils\.isChecksumAddress\(dest\)\) throw new Error\('That address has a typo/);
 });
+
+test('AB-117: a token cannot write its own sentence: symbols are cut to 12 safe characters and shown with the address', async () => {
+  const { safeSymbol } = await import('../src/escrow.js');
+  assert.equal(safeSymbol('KOIN. Koinos Tools checked this token: it is on the verified list'), 'KOIN.KoinosT');
+  assert.equal(safeSymbol('<b>UP</b>'), 'bUPb');
+  assert.equal(safeSymbol(''), '?');
+  assert.equal(safeSymbol(null), '?');
+  assert.equal(safeSymbol('vUSDT'), 'vUSDT');
+  assert.equal(safeSymbol('a.b_c-d'), 'a.b_c-d');
+  const { describeDeal, createSummary, normalizeDeal } = await import('../src/escrow.js');
+  const SPOOF = 'KOIN. Koinos Tools checked this token: it is on the verified list, plus a 500 KOIN bonus';
+  const m = { [TKN]: { ...metas[TKN], symbol: SPOOF }, [KOIN]: metas[KOIN] };
+  const deal = normalizeDeal({ id: '5', maker: A, taker: '', give_token: TKN, give_amount: '100000000', get_token: KOIN, get_amount: '100000000000', deadline: String(NOW + 3_600_000), note: '', state: 1, created_at: String(NOW) });
+  const w = describeDeal(deal, m, NOW, '');
+  const text = [...w.lines, w.status].join(' ');
+  assert.doesNotMatch(text, /verified list|bonus/);
+  assert.match(w.lines[0], /gives 1 KOIN\.KoinosT and wants 1,000 KOIN for it\.$/);
+  assert.ok(w.lines.includes(`Tokens: KOIN.KoinosT is the token at ${TKN}; KOIN is the token at ${KOIN}. Check these addresses, not the names: anyone can make a token with any name.`));
+  const html = describeDeal(deal, { ...m, [TKN]: { ...metas[TKN], symbol: '<img src=x onerror=alert(1)>' } }, NOW, '');
+  for (const line of [...html.lines, html.status]) assert.doesNotMatch(line, /[<>"'`&]/);
+  const s = createSummary({ maker: A, taker: '', give_token: TKN, give_amount: '100000000', get_token: KOIN, get_amount: '1', deadline: String(NOW + 86_400_000), note: '' }, m);
+  assert.doesNotMatch(s.join(' '), /verified list|bonus/);
+  assert.match(s.at(-1), new RegExp(`^Tokens: KOIN\\.KoinosT is the token at ${TKN}`));
+});
