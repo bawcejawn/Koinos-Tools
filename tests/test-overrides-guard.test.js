@@ -20,7 +20,7 @@ function* files(dir) {
 
 test('no page and no tool src file imports the test-only override key', () => {
   const bad = [];
-  const roots = ['site', ...readdirSync(join(ROOT, 'tools')).map((t) => `tools/${t}/src`).filter((d) => { try { return statSync(join(ROOT, d)).isDirectory(); } catch { return false; } })];
+  const roots = ['site', ...readdirSync(join(ROOT, 'tools')).flatMap((t) => [`tools/${t}/src`, `tools/${t}/app`]).filter((d) => { try { return statSync(join(ROOT, d)).isDirectory(); } catch { return false; } })];
   for (const r of roots) for (const f of files(r)) {
     if (ALLOWED.has(f)) continue;
     if (/test-overrides/.test(readFileSync(join(ROOT, f), 'utf8'))) bad.push(f);

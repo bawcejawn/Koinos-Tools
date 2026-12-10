@@ -459,3 +459,15 @@ test('AB-120: readKoinosHtlc on Koinos mainnet refuses any lock contract but the
   const silent = await readKoinosHtlc({ nodeUrl: 'http://127.0.0.1:1', provider: { getChainId: async () => { throw new Error('down'); } }, address: '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS' });
   assert.match(silent.reason, /did not say which chain/);
 });
+
+test('AB-120 review: coins already locked can always be finished: a claim or refund reads an unlisted mainnet lock contract', async () => {
+  const { readKoinosHtlc } = await import('../src/koinos.js');
+  const { MAINNET_CHAIN_ID_B64URL } = await import('../../kit/src/chain-id.js');
+  const provider = { getChainId: async () => MAINNET_CHAIN_ID_B64URL };
+  // requireListed: false goes past the listing rule to the contract read (which fails here only because no node runs)
+  const r = await readKoinosHtlc({ nodeUrl: 'http://127.0.0.1:1', provider, address: '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS', requireListed: false }).catch((e) => ({ ok: false, reason: String(e.message) }));
+  assert.doesNotMatch(String(r.reason), /No swap contract is listed/);
+  const src = (await import('node:fs')).readFileSync(new URL('../src/koinos.js', import.meta.url), 'utf8');
+  assert.match(src, /requireListed: action === 'lock'/, 'only a new lock needs the listed contract');
+  assert.match(src, /address: htlc, requireListed: false \}\);\n  if \(!h\.ok\) throw new Error\(`Sent, but/, 'the deploy read-back does not');
+});
