@@ -1,0 +1,138 @@
+// Report a scam: turning GitHub issues into the open reports file, and the checks on it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  CONFIRMED, REJECTED, STANDARD, buildReports, cleanTarget, formFields, indexReports, reportLine, reportOf, reportUrl, validateReports,
+} from '../src/report-scam.js';
+import { main } from '../src/cli.js';
+
+const SCAM = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC'; // a real address shape, only as text
+const body = ({ kind = 'A token', target = SCAM, reason = 'Fake airdrop or giveaway', details = 'my key is 5Kxxx, it took my KOIN' } = {}) =>
+  `### What is it?\n\n${kind}\n\n### Address or link\n\n${target}\n\n### What kind of scam?\n\n${reason}\n\n### What happened?\n\n${details}`;
+const issue = (number, labels, b = body(), extra = {}) => ({ number, labels: labels.map((name) => ({ name })), body: b, created_at: '2026-12-08T10:00:00Z', ...extra });
+
+test('formFields reads the sections of a GitHub issue form', () => {
+  assert.deepEqual(formFields(body()), {
+    'What is it?': 'A token', 'Address or link': SCAM, 'What kind of scam?': 'Fake airdrop or giveaway', 'What happened?': 'my key is 5Kxxx, it took my KOIN',
+  });
+  assert.deepEqual(formFields(''), {});
+  assert.deepEqual(formFields(null), {});
+});
+
+test('cleanTarget: addresses as they are, sites as a bare host name, anything else refused', () => {
+  assert.equal(cleanTarget('token', ` ${SCAM} `), SCAM);
+  assert.equal(cleanTarget('wallet', `${SCAM} is the one`), SCAM);
+  assert.equal(cleanTarget('token', '0x1234'), null);
+  assert.equal(cleanTarget('token', '1I0lO'), null);
+  assert.equal(cleanTarget('site', 'https://www.K0inDX.com/airdrop?x=1'), 'k0indx.com');
+  assert.equal(cleanTarget('site', 'claim-koin.xyz'), 'claim-koin.xyz');
+  assert.equal(cleanTarget('site', 'javascript:alert(1)'), null);
+  assert.equal(cleanTarget('site', 'ftp://scam.com'), null);
+  assert.equal(cleanTarget('site', 'localhost'), null);
+  assert.equal(cleanTarget('site', '_No response_'), null);
+  assert.equal(cleanTarget('site', '<img src=x>.com'), null);
+});
+
+test('only issues labelled scam-confirmed become reports, and never the reporter\'s own words', () => {
+  const r = reportOf(issue(7, ['scam-report', CONFIRMED]));
+  assert.deepEqual(r, { kind: 'token', target: SCAM, reason: 'fake-airdrop', issue: 7, reported: '2026-12-08' });
+  assert.doesNotMatch(JSON.stringify(r), /5Kxxx|took my/);
+  assert.equal(reportOf(issue(8, ['scam-report'])), null, 'not checked yet');
+  assert.equal(reportOf(issue(9, [CONFIRMED, REJECTED])), null, 'rejected wins');
+  assert.equal(reportOf(issue(10, [CONFIRMED], body(), { pull_request: {} })), null, 'pull requests are not reports');
+  assert.equal(reportOf({ ...issue(11, []), labels: [CONFIRMED] })?.issue, 11, 'labels as plain strings work too');
+  assert.equal(reportOf(issue(12, [CONFIRMED], body({ kind: 'A cat' }))), null, 'unknown kind');
+  assert.equal(reportOf(issue(13, [CONFIRMED], body({ reason: 'I do not like it' }))), null, 'unknown reason');
+  assert.equal(reportOf(issue(14, [CONFIRMED], body({ target: 'not an address' }))), null, 'bad target');
+  assert.equal(reportOf(issue(15, [CONFIRMED], body({ kind: 'A website', target: 'https://k0indx.com' }))).target, 'k0indx.com');
+  assert.equal(reportOf(null), null);
+});
+
+test('buildReports: the oldest report of each target wins, sorted, and the file passes its own check', () => {
+  const file = buildReports([
+    issue(20, [CONFIRMED], body({ reason: 'Rug pull (makers took the money)' })),
+    issue(5, [CONFIRMED]),
+    issue(6, [CONFIRMED], body({ kind: 'A website', target: 'www.k0indx.com', reason: 'Fake website' })),
+    issue(30, ['scam-report']),
+  ], { updated: '2026-12-08' });
+  assert.equal(file.standard, STANDARD);
+  assert.equal(file.updated, '2026-12-08');
+  assert.deepEqual(file.reports.map((r) => [r.target, r.issue, r.reason]), [[SCAM, 5, 'fake-airdrop'], ['k0indx.com', 6, 'fake-site']]);
+  assert.deepEqual(validateReports(file), []);
+  assert.deepEqual(buildReports([]).reports, []);
+});
+
+test('validateReports refuses a damaged or tampered file', () => {
+  const good = buildReports([issue(5, [CONFIRMED])]);
+  assert.deepEqual(validateReports({ ...good, standard: 'x' }), ['wrong standard']);
+  assert.deepEqual(validateReports({ standard: STANDARD }), ['no reports']);
+  const bad = (r) => validateReports({ ...good, reports: [{ ...good.reports[0], ...r }] });
+  assert.deepEqual(bad({ kind: 'cat' }), ['bad kind']);
+  assert.match(bad({ target: '<b>x</b>' })[0], /bad target/);
+  assert.deepEqual(bad({ reason: 'mean' }), ['bad reason']);
+  assert.deepEqual(bad({ issue: 0 }), ['bad issue number']);
+  assert.deepEqual(validateReports(null), ['wrong standard', 'no reports']);
+});
+
+test('indexReports and reportLine', () => {
+  const file = buildReports([issue(5, [CONFIRMED], body({ reason: 'Takes coins (drainer, fake approval)' }))]);
+  const r = indexReports(file).get(SCAM);
+  assert.equal(r.issue, 5);
+  assert.equal(reportLine(r), 'Reported as a scam: it takes coins (a drainer or fake approval) (checked report #5).');
+  assert.equal(indexReports(null).size, 0);
+});
+
+test('reportUrl opens the GitHub form with the fields filled in', () => {
+  const u = new URL(reportUrl({ kind: 'site', target: 'k0indx.com', reason: 'fake-site' }));
+  assert.equal(u.origin + u.pathname, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
+  assert.equal(u.searchParams.get('template'), 'scam-report.yml');
+  assert.equal(u.searchParams.get('kind'), 'A website');
+  assert.equal(u.searchParams.get('target'), 'k0indx.com');
+  assert.equal(u.searchParams.get('reason'), 'Fake website');
+  assert.equal(u.searchParams.get('title'), 'Scam report: k0indx.com');
+  const blank = new URL(reportUrl({}));
+  assert.equal(blank.searchParams.get('kind'), null);
+});
+
+test('issue form: its kinds and reasons are the ones the code reads', () => {
+  const form = readFileSync(new URL('../../../.github/ISSUE_TEMPLATE/scam-report.yml', import.meta.url), 'utf8');
+  for (const label of ['What is it?', 'Address or link', 'What kind of scam?']) assert.ok(form.includes(`label: ${label}`), label);
+  const options = [...form.matchAll(/^\s+- (A .+|Fake .+|Takes .+|Pretends .+|Rug .+|Something else)$/gm)].map((m) => m[1]);
+  assert.deepEqual(options.sort(), [
+    'A contract', 'A token', 'A wallet address', 'A website', 'Fake airdrop or giveaway', 'Fake copy of a real token or app', 'Fake website',
+    'Pretends to be a person or team', 'Rug pull (makers took the money)', 'Something else', 'Takes coins (drainer, fake approval)',
+  ]);
+  for (const id of ['id: kind', 'id: target', 'id: reason']) assert.ok(form.includes(id), id);
+});
+
+test('the committed reports file is valid', () => {
+  const file = JSON.parse(readFileSync(new URL('../../../site/report-scam/reports.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validateReports(file), []);
+});
+
+test('npm run scam-reports: builds the file from saved issues', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'scam-'));
+  writeFileSync(join(dir, 'issues.json'), JSON.stringify([[issue(5, [CONFIRMED])], [issue(6, ['scam-report'])]]));
+  const lines = [];
+  const file = main(['--issues', join(dir, 'issues.json'), '--out', join(dir, 'out.json')], { log: (l) => lines.push(l), now: new Date('2026-12-08T12:00:00Z') });
+  assert.equal(file.reports.length, 1);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'out.json'), 'utf8')).updated, '2026-12-08');
+  assert.match(lines[0], /1 confirmed scam report/);
+  assert.throws(() => main([]), /--issues/);
+  assert.throws(() => main(['--what']), /Unknown option/);
+  writeFileSync(join(dir, 'bad.json'), '{}');
+  assert.throws(() => main(['--issues', join(dir, 'bad.json'), '--out', join(dir, 'x.json')]), /not a list/);
+});
+
+test('the Pages build reads only confirmed reports, read only, and builds the list with the CLI', () => {
+  const yml = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  const step = yml.slice(yml.indexOf('name: Checked scam reports'), yml.indexOf('npm run scam-reports') + 60);
+  assert.match(step, /continue-on-error: true/);
+  assert.match(step, /issues\?labels=scam-confirmed&state=all&per_page=100&page=/);
+  assert.doesNotMatch(step, /-X|--method|-f |POST|PATCH/);
+  assert.match(step, /npm run scam-reports -- --issues/);
+  assert.match(yml, /issues: read/);
+});

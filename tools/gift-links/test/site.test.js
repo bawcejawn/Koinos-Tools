@@ -23,7 +23,7 @@ test('no key or seed fields; the wallet\'s key is never asked for; transactions 
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   for (const m of page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)) assert.doesNotMatch(m[0], /seed|phrase|password|mnemonic|secret|wif|private/i, m[0]);
   assert.match(page, /never asks for your wallet's key or seed phrase/);
-  assert.match(app, /window\.kondor\.getSigner\(/);
+  assert.match(app, /walletSigner\(/);
   assert.match(app, /sendTransaction\(\) \{\s*throw new Error/);
   assert.doesNotMatch(code(app), /\.send\(|submit_transaction|privateKey|fromWif|fromSeed/);
   assert.doesNotMatch(code(lib), /fromWif|fromSeed|signTransaction\(/);
@@ -91,6 +91,14 @@ test('claiming and making: exactly the gift shown, and on mainnet unverified tok
   assert.ok(create.indexOf('unverifiedTokens([args.token], network, verified)') < create.indexOf('signAndSend('));
   assert.match(lib, /me !== gift\.giver && unverifiedTokens\(\[gift\.token\], network, verified\)\.length/);
   assert.match(app, /expect: state\.gift, verified: await verifiedList\(\), allowUnverified: \$\('risk-ok'\)\.checked/);
+  // contract audit 2026-12-08: a fake token runs inside the claimer's own signed transaction and could take the
+  // wallet's KOIN, so on mainnet an unverified token is never claimed with the wallet, risk box or not
+  const walletClaim = lib.slice(lib.indexOf('export async function claimGift('), lib.indexOf('export async function claimGiftFree'));
+  assert.doesNotMatch(walletClaim, /allowUnverified/, 'the wallet-signed claim has no way to accept an unverified token');
+  assert.match(walletClaim, /if \(risky\.length\) throw new Error/);
+  assert.match(create, /if \(risky\.length && BigInt\(args\.mana_koin\) <= 0n\) throw new Error/, 'an unverified gift must be free to claim');
+  assert.match(app, /\$\('use-kondor'\)\.hidden = !\(words\?\.free && state\.free\.ok && !state\.useKondor && !state\.risky\)/);
+  assert.match(app, /\(free \|\| \(state\.connected && !state\.risky\)\)/, 'no Kondor claim button for an unverified token');
   assert.match(app, /free \? await claimGiftFree\(common\) : await claimGift\(\{ \.\.\.common, signer: kondorSigner\(state\.connected\) \}\)/);
   assert.match(page, /id="pay-mana" type="checkbox" checked/, 'free to claim is on by default (Carl: the sender pays)');
   assert.match(app, /fetch\('\.\.\/token-list\/mainnet\.json'\)/);

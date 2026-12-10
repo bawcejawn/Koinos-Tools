@@ -245,12 +245,9 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     const entry = Buffer.alloc(4);
     entry.writeUInt32BE(ENTRY.approve);
     const reArgs = utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(MS)), entry, Buffer.from(approveArgs)]));
-    await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Call back', calls: [{ contract_id: RE, entry_point: 1, args: reArgs }], life_ms: '600000' })]);
-    const attack = await newest();
-    const said = await describeCall(attack.calls[0], { wallet: MS });
-    assert.equal(said.kind, 'unknown');
-    assert.equal(said.warn, true);
-    await assert.rejects(raw(carol, [await op(carol, 'approve', { id: String(attack.id), owner: CAROL })]), /busy/);
+    // Every call back in names an owner, which a proposal may not (AB-032), so it can't even be proposed; the busy
+    // lock (one transaction) stays as a second wall.
+    await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Call back', calls: [{ contract_id: RE, entry_point: 1, args: reArgs }], life_ms: '600000' })]), /can't name an owner/);
     // And replace_owner, called by a contract other than the wallet, is refused.
     const swapArgs = utils.decodeBase64url((await op(alice, 'replace_owner', { old_owner: CAROL, new_owner: EVE })).call_contract.args);
     entry.writeUInt32BE(ENTRY.replace_owner);
@@ -263,7 +260,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   await t.test('stress: argument limits, a page of the biggest proposals, a token that answers "false", and a seeded random run against a model', async (tt) => {
     const owners = (await current()).owners;
     assert.deepEqual([...owners].sort(), [ALICE, BOB, CAROL].sort());
-    const big = (n) => ({ contract_id: TKN, entry_point: 0x27f576ca, args: utils.encodeBase64url(Buffer.alloc(n, 7)) });
+    // Not a token entry point (a token call must name the wallet as from: AB-032), and no owner's bytes in the filler.
+    const big = (n) => ({ contract_id: TKN, entry_point: 0x12345678, args: utils.encodeBase64url(Buffer.alloc(n, 7)) });
     const life = String(3_600_000);
     // 4096 bytes in all is fine; one byte more across two calls is refused, and so is one call past the cap.
     await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'too big', calls: [big(2048), big(2049)], life_ms: life })]), /too long together/);
@@ -437,6 +435,46 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await balance(EVE), before);
   });
 
+  await t.test('attack (AB-032): a proposal can not move an owner\'s own coins when that owner approves', async () => {
+    const life = '600000';
+    const koinFns = new Contract({ id: KOIN, abi: utils.tokenAbi, provider }).functions;
+    const koinCall = async (name, args) => (await koinFns[name](args, { onlyOperation: true })).operation.call_contract;
+    // Alice proposes moving Bob's own KOIN (or TKN, or an allowance, or a burn) and waits for Bob to approve.
+    for (const call of [
+      await koinCall('transfer', { from: BOB, to: ALICE, value: String(E8) }),
+      await transferCall(TKN, BOB, ALICE, 1n),
+      (await tokenFns(TKN).approve({ owner: BOB, spender: ALICE, value: '1' }, { onlyOperation: true })).operation.call_contract,
+      { contract_id: KOIN, entry_point: 0x859facc5, args: utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(BOB), 0x10, 1])) }, // burn
+    ]) {
+      await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Pay me', calls: [call], life_ms: life })]), /only move the wallet's own coins/);
+    }
+    // A second, hidden "from" (a decoder keeps the LAST copy of a field) or a padded tag is refused too.
+    const ms = utils.decodeBase58(MS);
+    const bob25 = utils.decodeBase58(BOB);
+    const alice25 = utils.decodeBase58(ALICE);
+    for (const args of [
+      [0x0a, 25, ...ms, 0x0a, 25, ...bob25, 0x12, 25, ...alice25, 0x18, 1],
+      [0x0a, 25, ...ms, 0x12, 25, ...alice25, 0x18, 1, 0x0a, 25, ...bob25],
+      [0x8a, 0x00, 25, ...bob25, 0x0a, 25, ...ms, 0x12, 25, ...alice25, 0x18, 1],
+    ]) {
+      const call = { contract_id: KOIN, entry_point: 0x27f576ca, args: utils.encodeBase64url(new Uint8Array(args)) };
+      await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Hidden from', calls: [call], life_ms: life })]), /only move the wallet's own coins/);
+    }
+    // Any other call that names an owner (a contract that would move their coins on its own) is refused too.
+    const RE = await reenterAddress();
+    const inner = utils.decodeBase64url((await koinCall('transfer', { from: BOB, to: ALICE, value: String(E8) })).args);
+    const entry = Buffer.alloc(4);
+    entry.writeUInt32BE(0x27f576ca);
+    const hidden = utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(KOIN)), entry, Buffer.from(inner)]));
+    await assert.rejects(raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Innocent', calls: [{ contract_id: RE, entry_point: 1, args: hidden }], life_ms: life })]), /can't name an owner/);
+    // Control: paying an owner FROM the wallet is fine.
+    await raw(alice, [await op(alice, 'propose', { proposer: ALICE, title: 'Pay Bob', calls: [await transferCall(TKN, MS, BOB, 1n)], life_ms: life })]);
+    const p = await newest();
+    const before = await balance(BOB);
+    await raw(bob, [await op(bob, 'approve', { id: String(p.id), owner: BOB })]);
+    assert.equal(await balance(BOB), before + 1n);
+  });
+
   await t.test('a contract in a transaction an owner signs can not approve or propose in their name', async () => {
     const RE = await reenterAddress();
     await act(bob, 'propose_send', { token: TKN, to: EVE, amount: '1', title: 'Phish', days: '1' }, { token: tknInfo });
@@ -471,7 +509,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     // account_history indexes a block a moment after the chain accepts it: wait until the approve shows there
     // (set-up finds the token from the history), or the check below races the indexer.
     for (let i = 0; i < 30 && !(await checkAllowances(provider, W, { network: 'test' })).rows.length; i += 1) await new Promise((r) => setTimeout(r, 1000));
-    await assert.rejects(setupMultisig({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', owners: [ALICE, BOB, CAROL], network: 'test' }), /given 1 token allowance/);
+    // A used account is refused first (AB-036), and the allowance would be found too.
+    await assert.rejects(setupMultisig({ provider, nodeUrl, signer: key, bytecode, name: 'Trap', owners: [ALICE, BOB, CAROL], network: 'test' }), /already sent transactions/);
     // Set up anyway, bypassing the page code: the allowance survives, and the page code finds it.
     await raw(key, [
       { upload_contract: { contract_id: W, bytecode: utils.encodeBase64url(bytecode), abi: '', authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
@@ -536,8 +575,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('ms-status', /Team/, 30_000);
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));
-    await page.waitForSelector('#proposals-list li', { timeout: 30_000 });
-    assert.match(await page.textContent('#proposals-list'), /Pay Dave/);
+    // The list fills one proposal at a time, newest first: wait for the oldest (#1) to be shown.
+    await statusIs('proposals-list', /Pay Dave/, 60_000);
     assert.match(await page.textContent('#proposals-list'), new RegExp(`Send 100 TKN \\(token ${TKN}\\) to ${DAVE}`));
     assert.match(await page.textContent('#proposals-list'), /unknown call/i);
 

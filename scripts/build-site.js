@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factsFromRepo, writeFacts } from '../tools/chain-memory/src/ai-facts.js';
+import { build as buildStarterApp } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -93,10 +94,22 @@ export const TOOL_SOURCES = [
   'tools/predeploy-check/src',
   'tools/glossary/src',
   'tools/game-kit/src',
+  'tools/why-wont-it-send/src',
+  'tools/mana-budget/src',
+  'tools/fair-game-helpers/src',
+  'tools/koinos-card/src',
+  'tools/which-wallet/src',
+  'tools/get-koin/src',
+  'tools/connect-button-kit/src',
+  'tools/site-tour/src',
   'tools/spot-the-fake/src',
   'tools/trivia-daily/src',
   'tools/koin-clicker/src',
   'tools/streak-garden/src',
+  'tools/egg-hunt/src',
+  'tools/report-scam/src',
+  'tools/starter-app/src',
+  'tools/code-cookbook/src',
   'tools/boss-raid/src',
   'tools/word-of-the-block/src',
   'tools/scavenger-hunt/src',
@@ -126,6 +139,7 @@ export const BUILT_CODE = [
   ['tools/book-rewards/contract/build/reward-token.wasm', 'book-rewards/reward-token.wasm'],
   ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
   ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
+  ['tools/egg-hunt/contract/build/egg-hunt.wasm', 'egg-hunt/egg-hunt.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
@@ -177,6 +191,9 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       copied.push(`${to}/${file}`);
     }
   }
+  // The starter app (item 101), runnable as a demo at lib/starter-app/: the template's files plus the
+  // same pinned bundles, exactly as `npm run build` in a builder's copy makes them.
+  for (const name of buildStarterApp(join(out, 'starter-app'), join(root, 'tools', 'starter-app', 'template'), root)) copied.push(`starter-app/${name}`);
   // Koinos facts for AI helpers (item 66), made from the chain memory just copied and this site's lists.
   writeFacts(join(out, 'chain-memory/mainnet'), factsFromRepo({ root, memoryDir: join(out, 'chain-memory/mainnet') }));
   copied.push('chain-memory/mainnet/koinos-facts.json', 'chain-memory/mainnet/koinos-facts.md');

@@ -70,6 +70,42 @@
         }
       ],
       "checked": "2026-12-06"
+    },
+    {
+      "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
+      "name": "Koinos Tools reward token (BUN)",
+      "note": "The picture book's reward token. New coins are made only by its own airdrop claims, once per wallet per airdrop; no owner minting, no tax, no freeze. Its code is sealed: nobody can upload new code. BUN runs it (1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc).",
+      "sources": [
+        {
+          "name": "Koinos Tools reward token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-rewards"
+        }
+      ],
+      "checked": "2026-12-09"
+    },
+    {
+      "codeSha256": "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e",
+      "name": "Koinos Tools taxed reward token (FLOUR)",
+      "note": "The picture book's taxed reward token. New coins are made only by its own airdrop claims; a 2% tax on buys and sells in marked pools goes to FLOUR/BUN liquidity. Its code is sealed. FLOUR runs it (13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb).",
+      "sources": [
+        {
+          "name": "Koinos Tools FLOUR code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-flour"
+        }
+      ],
+      "checked": "2026-12-09"
+    },
+    {
+      "codeSha256": "7d6b3210a8b7e9866781dd1c4e6b560cc95389937e86746757f6526ec5b6edea",
+      "name": "Koinos Tools launch token template /2 (build 5)",
+      "note": "Tax at most 10%, only goes down. Same options as build 4. On mainnet only the A Few Pools pool or a KoinDX pair can be marked as a pool; a short balance never spends an allowance. No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-09"
     }
   ],
   "tokens": [

@@ -111,7 +111,7 @@
     "announce_upgrade": {
       "argument": "polls.empty_object",
       "return": "polls.upgrade_info",
-      "description": "Owner: allow ONE upload of new code in the next 24 hours, which also needs the poll address's signature",
+      "description": "Owner: allow ONE upload of new code from 24 hours from now, for 24 hours, which also needs the poll address's signature",
       "entry_point": 2070732242,
       "read_only": false,
       "entry-point": "0x7b6cddd2",
@@ -480,6 +480,13 @@
               "allowed_until": {
                 "type": "uint64",
                 "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "allowed_from": {
+                "type": "uint64",
+                "id": 3,
                 "options": {
                   "jstype": "JS_STRING"
                 }

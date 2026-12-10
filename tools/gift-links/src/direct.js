@@ -19,6 +19,7 @@ import { arrivedInReceipt, blockReceipt, buildPayOperation, verifyPayTransaction
 import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, cleanNote, paymentsInMany, readTransferArgs } from '../../pay-links/src/request.js';
 import { readHistoryPage } from '../../wallet-history/src/history.js';
 import { validAddress } from './gifts.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const GIFT_MEMO = 'gift:';
 export const NOTE_MAX = 100; // characters of the note (public on the chain)
@@ -50,8 +51,8 @@ export function checkGift({ token, from, to, raw, note = '' }) {
 async function checkNetwork(provider, network) {
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   return chainId;
 }

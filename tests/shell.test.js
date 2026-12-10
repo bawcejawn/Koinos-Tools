@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, NEXT_STEPS, currentTool, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const registry = JSON.parse(read('site/tools.json'));
@@ -71,10 +72,13 @@ test('UX fix 19: More like this starts with the logical next step, and every nex
     assert.ok(ids.has(from), from);
     for (const id of list) assert.ok(ids.has(id), `${from} -> ${id}`);
   }
-  const tokenList = registry.tools.find((t) => t.id === 'token-list');
+  const scanner = registry.tools.find((t) => t.id === 'wallet-scanner');
   const live = registry.tools.filter((t) => t.status === 'live');
-  assert.equal(moreLikeThis(tokenList, 6, live)[0].id, 'token-report-card');
-  assert.ok(!moreLikeThis(tokenList, 6, live).some((t) => t.id === 'token-list'));
+  assert.equal(moreLikeThis(scanner, 6, live)[0].id, 'allowances');
+  assert.ok(!moreLikeThis(scanner, 6, live).some((t) => t.id === 'wallet-scanner'));
+  // a tab never suggests its own family (fix 20): token list -> not the report card it sits next to
+  const tokenList = registry.tools.find((t) => t.id === 'token-list');
+  assert.ok(!moreLikeThis(tokenList, 6, live).some((t) => ['token-list', 'token-report-card', 'token-grades'].includes(t.id)));
 });
 
 test('UX fix 18: the home page has paths for checking a token, prices, the network and community', () => {
@@ -89,4 +93,50 @@ test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons
   const shell = read('site/assets/shell.js');
   assert.match(shell, /SWIPE_HINT/);
   assert.match(shell, /for \(const d of bar\.querySelectorAll\('details\.site-menu'\)\) d\.open = open;/);
+});
+
+test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks (a family lists its other tabs)', () => {
+  const menu = menuOf();
+  const reached = new Set(menu.flatMap((g) => g.sections.flatMap((s) => s.tools.flatMap((t) => [t.page, ...t.tabs.map((x) => x.page)]))));
+  for (const t of TOOLS) assert.ok(reached.has(t.page), `${t.id} is in the All tools menu`);
+  for (const g of menu) assert.equal(g.count, TOOLS.filter((t) => t.category === g.id).length, g.id);
+  const shell = read('site/assets/shell.js');
+  assert.doesNotMatch(shell, /for \(const g of GROUPS\) \{\s*const tools = .*\s*.*make\('details'/, 'no menu per group in the top bar');
+});
+
+test('the guides come first: the book and the tour together at the top of Home, the menu and the footer', () => {
+  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']);
+  assert.deepEqual(GUIDES.map((g) => g.id), ['book', 'site-tour']);
+  assert.ok(TOOLS.some((t) => t.id === 'site-tour'), 'the tour is live');
+  const home = read('site/index.html');
+  const banners = home.slice(home.indexOf('class="hero-banners guides"'), home.indexOf('</header>'));
+  assert.match(banners, /class="book-banner" href="\.\/book\/"/);
+  assert.match(banners, /class="book-banner tour-banner" href="\.\/site-tour\/"/);
+  assert.ok(home.indexOf('tour-banner') < home.indexOf('What do you want to do?'), 'the guides sit above the task tiles');
+  // Pocket Signer is still one click away from Home, but as a plain line, like any other wallet (Carl, 2026-12-09).
+  assert.doesNotMatch(home, /pocket-banner/);
+  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+  const shell = read('site/assets/shell.js');
+  // Carl, 2026-12-09: the guides at the top of Home are enough; the top bar on other pages stays slim.
+  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu\)/, 'only All tools in the top bar');
+  assert.doesNotMatch(shell, /site-guides/);
+  assert.match(shell, /text: 'Start here'/, 'the guides still open the All tools menu');
+  assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
+});
+
+test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
+  const home = read('site/index.html');
+  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
+  for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
+    assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));
+    assert.ok(TOOLS.some((t) => t.id === id), `${id} is live`);
+  }
+});
+
+test('a group page is the contents with ?group=<id>; anything else shows the whole table', () => {
+  assert.equal(pickedGroup('?group=wallet')?.id, 'wallet');
+  assert.equal(pickedGroup('?group=nope'), null);
+  assert.equal(pickedGroup(''), null);
+  for (const g of GROUPS) assert.ok(g.blurb, `${g.id} has a one-line blurb for its page`);
 });

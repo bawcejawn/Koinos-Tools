@@ -37,10 +37,12 @@ export function makeRng(seed) {
     return lo + (r % span);
   };
   // An amount that often lands on an edge: 0, 1, the exact balance, one more, the u64 maximum, ...
+  // Never above the u64 maximum: a uint64 field can't hold it (2^64 would be sent as 0 and fail as "send more
+  // than 0" while the model expects "insufficient balance": seed 1610430741, 2026-12-09).
   const edgeAmount = (balance) => {
     const b = BigInt(balance);
     return pick([
-      0n, 1n, 2n, 9999n, 10000n, 10001n, b, b + 1n, b > 0n ? b - 1n : 0n, b / 2n, U64_MAX, U64_MAX - 1n,
+      0n, 1n, 2n, 9999n, 10000n, 10001n, b, b < U64_MAX ? b + 1n : U64_MAX, b > 0n ? b - 1n : 0n, b / 2n, U64_MAX, U64_MAX - 1n,
       b > 0n ? big(1n, b) : 1n, b > 0n ? big(1n, b) : 1n, b > 0n ? big(1n, b) : 1n,
     ]);
   };

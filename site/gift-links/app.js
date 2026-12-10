@@ -12,7 +12,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
-  findGiftByKey, freeClaimReady, giftLink, listAccountGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
+  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET, LIMITS as PAY_LIMITS, cleanNote, formatAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
@@ -22,12 +22,13 @@ import { loadSiteFiles, readTokenInfo } from '../lib/tools/wallet-scanner/src/sc
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts, lastAnswerFromMemory } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null, free: { ok: false, reason: '' }, useKondor: false };
+const state = { connected: null, accounts: [], busy: false, link: null, gift: null, meta: null, bytecode: null, verified: null, free: { ok: false, reason: '' }, useKondor: false, risky: false };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -72,7 +73,7 @@ $('token-pick').addEventListener('change', () => {
 // KOIN on the chain picked: the real KOIN on mainnet; a test chain must say where its KOIN is.
 async function tokenPicked(url, chainId, prefix = '') {
   if ($(`${prefix}token-pick`).value !== 'KOIN') return $(`${prefix}token`).value.trim();
-  if (chainId === MAINNET_CHAIN_ID) return KOIN_MAINNET;
+  if (isMainnetChainId(chainId)) return KOIN_MAINNET;
   const local = await readSystemAddress(url, 'koin').catch(() => null);
   if (!local) throw new Error('This test chain cannot say where its KOIN is. Pick "Another token" and paste the test KOIN address (npm run chain prints it).');
   return local;
@@ -87,7 +88,7 @@ function fromWallet(error) {
 // Kondor's signer, handed plain data and the ABIs built into this site (the gift contract's and the token's),
 // so Kondor shows the calls in words.
 function kondorSigner(address, token) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = {};
   if (ADDRESS.test(contract())) abis[contract()] = JSON.parse(JSON.stringify(GIFTS_ABI));
   if (token) abis[token] = JSON.parse(JSON.stringify({ ...utils.tokenAbi, methods: { ...utils.tokenAbi.methods, ...TOKEN_APPROVE_ABI.methods } }));
@@ -126,7 +127,7 @@ const networkName = () => ($('network').value === 'mainnet' ? 'mainnet' : 'test'
 
 $('connect').addEventListener('click', async () => {
   const status = $('open').hidden ? 'send-status' : 'open-status';
-  if (!window.kondor) {
+  if (!walletReady()) {
     say(status, 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
   }
@@ -204,7 +205,7 @@ $('make-gift').addEventListener('click', async () => {
     const p = provider();
     say('make-status', 'Checking…');
     const chainId = await p.getChainId();
-    if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
+    if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) throw new Error(c.reason);
     const token = await tokenPicked(url, chainId);
@@ -224,7 +225,7 @@ $('make-gift').addEventListener('click', async () => {
     $('made').hidden = false;
     const steps = {
       check: 'Checking the gift contract and the token…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: `Kondor opens again: this is the real one. It puts ${formatAmount(args.amount, meta?.decimals ?? 8)} ${meta?.symbol ?? ''} into the gift${form.payMana ? ', plus 0.2 KOIN that pays your friend\'s claim' : ''}. Copy the link above first, then accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -262,7 +263,7 @@ async function showMine() {
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) return;
     const now = await chainNow(p);
-    const mine = (await listAccountGifts({ provider: p, contract: contract(), account: state.connected, limit: 20 })).filter((g) => g.giver === state.connected);
+    const { gifts: mine, more } = await listGiverGifts({ provider: p, contract: contract(), giver: state.connected });
     const metas = {};
     for (const g of mine) if (!metas[g.token]) metas[g.token] = await readTokenMeta(url, p, g.token).catch(() => null);
     for (const g of mine) {
@@ -275,7 +276,7 @@ async function showMine() {
       }
       list.append(item);
     }
-    say('mine-status', mine.length ? '' : 'No gifts made from this wallet yet.');
+    say('mine-status', mine.length ? (more ? 'Showing your 20 newest gifts.' : '') : 'No gifts made from this wallet yet.');
   } catch (e) {
     say('mine-status', plainError(e), 'bad');
   }
@@ -307,19 +308,21 @@ function updateClaimButton() {
   const words = state.gift ? describeGift(state.gift, state.meta, Date.now()) : null;
   const riskOk = $('risk-row').hidden || $('risk-ok').checked;
   // a free gift needs only an address; otherwise (or if the person picks it) Kondor signs and pays
-  const free = Boolean(words?.free && state.free.ok && !state.useKondor);
+  // a gift in an unverified token is only ever claimed the free way: the wallet must not sign the token's code
+  const free = Boolean(words?.free && state.free.ok && (!state.useKondor || state.risky));
   $('claim').textContent = free ? 'Claim for free' : 'Claim to my wallet';
-  $('use-kondor').hidden = !(words?.free && state.free.ok && !state.useKondor);
+  $('use-kondor').hidden = !(words?.free && state.free.ok && !state.useKondor && !state.risky);
   const to = $('claim-to').value.trim();
   const typo = ADDRESS.test(to) && !validAddress(to);
   let how = '';
   if (words?.canClaim) {
     if (free) how = 'Free: the giver paid the Mana. Paste any Koinos address you own (or connect Kondor). You sign nothing.';
     else how = `${words.free && !state.free.ok ? `${state.free.reason} ` : ''}Claiming uses a little Mana, which comes from KOIN: connect Kondor with a wallet that holds some KOIN.`;
+    if (!free && state.risky) how = 'This token is not on the verified token list, so it can only be claimed the free way, where your wallet signs nothing. That is not possible for this gift: ask the giver to take it back.';
     if (typo) how = 'That address has a typo (its checksum does not match). Copy it again.';
   }
   $('claim-how').textContent = how;
-  $('claim').disabled = !((free || state.connected) && words?.canClaim && riskOk && validAddress(to) && !state.busy);
+  $('claim').disabled = !((free || (state.connected && !state.risky)) && words?.canClaim && riskOk && validAddress(to) && !state.busy);
 }
 $('claim-to').addEventListener('input', updateClaimButton);
 $('use-kondor').addEventListener('click', () => {
@@ -351,6 +354,7 @@ async function openLink(link) {
     const words = describeGift(gift, state.meta, await chainNow(p));
     state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
+    state.risky = risky;
     box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
     box.replaceChildren(
       el('p', { class: 'big' }, el('strong', { text: words.canClaim ? `🎁 ${words.what}` : words.what })),
@@ -376,10 +380,10 @@ $('claim').addEventListener('click', async () => {
   const to = $('claim-to').value.trim();
   try {
     const { rpc: url, network } = net();
-    const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && !state.useKondor;
+    const free = describeGift(state.gift, state.meta, Date.now()).free && state.free.ok && (!state.useKondor || state.risky);
     const steps = {
       check: 'Checking the gift…',
-      estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
       sign: free ? `Signing the claim to ${to} with the gift link (free: the gift pays the Mana)…` : `Kondor opens again: this is the real one. It claims the gift to ${to}. Accept…`,
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
@@ -449,7 +453,7 @@ $('deploy').addEventListener('click', async () => {
       onStep: (s) => {
         step = s;
         say('deploy-status', {
-          estimate: 'Kondor opens for a free test run: nothing is sent. Accept it to measure the Mana…',
+          estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
           sign: 'Kondor opens again: approve the upload from the NEW account…',
           wait: 'Sent. Waiting for a block…',
         }[s] ?? 'Working…');
@@ -524,8 +528,8 @@ $('send-check').addEventListener('click', async () => {
     const { rpc: url } = net();
     say('send-status', 'Checking…');
     const chainId = await readChainId(url);
-    if ($('network').value === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('That node is not on Koinos mainnet.');
-    if ($('network').value !== 'mainnet' && chainId === MAINNET_CHAIN_ID) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
+    if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
+    if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos MAINNET, but the local test chain was picked.');
     const who = await resolveInput($('send-to').value, { url, chainId });
     const token = await tokenPicked(url, chainId, 'send-');
     if (!ADDRESS.test(token)) throw new Error('Paste the token\'s address (it starts with 1).');
@@ -546,7 +550,7 @@ $('send-check').addEventListener('click', async () => {
     findings.replaceChildren();
     const add = (level, text) => findings.append(el('li', { class: `finding level-${level}`, text }));
     for (const w of who.nameWarnings ?? []) add('warning', w.text);
-    if (token !== KOIN_MAINNET && chainId === MAINNET_CHAIN_ID) {
+    if (token !== KOIN_MAINNET && isMainnetChainId(chainId)) {
       if (info.fakeKoin) add('danger', `This token calls itself ${info.symbol}, but it is NOT the real KOIN.`);
       else add('warning', 'This is a token other than KOIN. Check it on the token report card first.');
     }
@@ -586,7 +590,7 @@ $('send-now').addEventListener('click', async () => {
   let sentId = null;
   const steps = {
     check: 'Checking the network…',
-    estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+    estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
     sign: `Kondor opens again: this is the real one. Check it says transfer ${g.amount}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',

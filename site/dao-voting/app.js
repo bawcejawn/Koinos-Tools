@@ -4,15 +4,16 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  ADDRESS, DAO_VOTING_ABI, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, deployDao, describeError, describeProposal, describeSettings,
-  formatAmount, listProposals, parseAmount, readBallot, readDao, readProposal, readProposeForm, readSetupForm, readTokenMeta, sendDaoAction,
+  ADDRESS, DAO_VOTING_ABI, DEPLOYMENTS, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, createDao, deployDaoContract, describeError, describeProposal,
+  describeSettings, formatAmount, listDaos, listProposals, parseAmount, readBallot, readDao, readDaoContract, readProposal, readProposeForm, readSetupForm, readTokenMeta, sendDaoAction,
   sha256Hex, unverifiedTokens,
 } from '../lib/tools/dao-voting/src/dao.js';
-import { kondorAccounts } from '../assets/wallet.js';
+import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, deployReviewed: null };
-const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
+const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, createReviewed: null };
+// a " in a name or title could close the quotes around it and pose as other text (audit AB-005)
+const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -42,11 +43,11 @@ function fromWallet(error) {
   return e;
 }
 
-const LOCKED_WHILE_BUSY = ['connect', 'open-dao', 'recent', 'older', 'read-proposal', 'propose', 'deploy', 'network', 'dao', 'custom-url', 'wallet', 'deploy-account'];
+const LOCKED_WHILE_BUSY = ['connect', 'open-dao', 'list-daos', 'recent', 'older', 'read-proposal', 'propose', 'create', 'deploy', 'network', 'dao-contract', 'dao', 'custom-url', 'wallet', 'deploy-account'];
 function setBusy(busy) {
   state.busy = busy;
   for (const id of LOCKED_WHILE_BUSY) $(id).disabled = busy;
-  for (const b of document.querySelectorAll('#proposals button')) b.disabled = busy;
+  for (const b of document.querySelectorAll('#proposals button, #dao-list button')) b.disabled = busy;
 }
 
 // ---------- network and DAO ----------
@@ -66,6 +67,23 @@ function pickNetwork() {
 }
 
 const provider = (net) => new TimeoutProvider([net.rpc]);
+
+// The shared DAO contract: on mainnet the one Koinos Tools lists (once it is uploaded); on a test chain, pasted.
+function fillContract() {
+  const mainnet = $('network').value === 'mainnet';
+  if (mainnet && DEPLOYMENTS.mainnet) $('dao-contract').value = DEPLOYMENTS.mainnet;
+  else if (mainnet) $('dao-contract').value = '';
+  $('dao-contract').readOnly = mainnet && !!DEPLOYMENTS.mainnet;
+  $('contract-note').textContent = mainnet
+    ? DEPLOYMENTS.mainnet ? 'The shared DAO contract on Koinos mainnet, filled in for you.' : 'The shared DAO contract is not on Koinos mainnet yet. Try the local test chain meanwhile.'
+    : 'Paste the shared DAO contract of this test chain (or upload one at the bottom of the page).';
+}
+
+function contractAddress() {
+  const address = $('dao-contract').value.trim();
+  if (!ADDRESS.test(address)) throw new Error($('network').value === 'mainnet' && !DEPLOYMENTS.mainnet ? 'The shared DAO contract is not on Koinos mainnet yet.' : 'Paste the shared DAO contract address first (section 1).');
+  return address;
+}
 const verifiedList = () => Object.keys(state.verified);
 
 async function tokenMeta(address, net) {
@@ -83,6 +101,7 @@ function forgetDao() {
   state.armed = null;
   $('rules').replaceChildren();
   $('proposals').replaceChildren();
+  $('dao-list').replaceChildren();
   $('risk-row').hidden = true;
   $('share-box').hidden = true;
   $('older').hidden = true;
@@ -91,18 +110,24 @@ function forgetDao() {
   unreviewPropose();
 }
 
-// Opens the DAO at the address: checks it is a Koinos Tools DAO nobody can change, and shows its rules.
+function daoNumber() {
+  const text = $('dao').value.trim();
+  if (!/^\d{1,19}$/.test(text) || BigInt(text) === 0n) throw new Error('Type a DAO number, like 1 (or press All DAOs).');
+  return BigInt(text);
+}
+
+// Opens DAO number N in the shared contract: checks the contract is the Koinos Tools build nobody can change, and shows the rules.
 async function openDao() {
   const net = pickNetwork();
-  const address = $('dao').value.trim();
-  if (!ADDRESS.test(address)) throw new Error('Paste the DAO address first (section 1).');
-  const d = await readDao({ nodeUrl: net.rpc, provider: provider(net), address });
+  const address = contractAddress();
+  const id = daoNumber();
+  const d = await readDao({ nodeUrl: net.rpc, provider: provider(net), address, dao: id });
   if (!d.ok) throw new Error(`${d.reason} Its votes are not shown.`);
   const meta = await tokenMeta(d.settings.token, net).catch(() => undefined);
   const risky = unverifiedTokens([d.settings.token], net.network, verifiedList()).length > 0;
-  state.dao = { net, address, settings: d.settings, meta, risky };
-  const box = el('div', { class: 'answer good' }, el('p', {}, el('strong', { text: `${plain(d.settings.name)}: a Koinos Tools DAO nobody can change.` })),
-    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }),
+  state.dao = { net, address, id, settings: d.settings, meta, risky };
+  const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `DAO ${id}, ${plain(d.settings.name)}: rules nobody can change.` })),
+    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` }),
       el('li', { text: `Votes so far: ${d.settings.proposalCount}.` })));
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the DAO's token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
@@ -112,8 +137,9 @@ async function openDao() {
 
 async function currentDao() {
   const net = pickNetwork();
-  const address = $('dao').value.trim();
-  if (state.dao && state.dao.net.rpc === net.rpc && state.dao.address === address) return state.dao;
+  const address = $('dao-contract').value.trim();
+  const id = $('dao').value.trim();
+  if (state.dao && state.dao.net.rpc === net.rpc && state.dao.address === address && String(state.dao.id) === id) return state.dao;
   return openDao();
 }
 
@@ -137,7 +163,7 @@ async function loadTokenList() {
 // ---------- Kondor ----------
 
 function kondorSigner(address, dao) {
-  const inner = window.kondor.getSigner(address);
+  const inner = walletSigner(address);
   const abis = dao ? { [dao]: JSON.parse(JSON.stringify(DAO_VOTING_ABI)) } : {};
   return {
     getAddress: () => address,
@@ -167,7 +193,7 @@ function fillAccounts() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (!window.kondor) {
+  if (!walletReady()) {
     say('setup-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
@@ -191,26 +217,27 @@ $('connect').addEventListener('click', async () => {
 
 function wallet() {
   const w = $('wallet').value;
-  if (!w || !window.kondor || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (section 1).');
+  if (!w || !walletReady() || !state.accounts.some((a) => a.address === w)) throw new Error('Press Connect Kondor and pick your wallet first (section 1).');
   return w;
 }
 
 const STEPS = {
   check: 'Checking the network, the DAO and its token…',
-  estimate: 'Kondor opens for a free test run: the node only tries it, nothing is sent. Accept it to measure the Mana…',
+  estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
   sign: 'Kondor opens again: this is the real one. Accept it…',
   send: 'Sending…',
   wait: 'Sent. Waiting for the next block…',
   confirm: 'Reading the vote back from the chain…',
 };
 
-function shareLink(net, dao, id) {
+function shareLink(net, contract, dao, id) {
   const u = new URL(location.href);
   u.search = '';
   u.hash = '';
   if (net.key === 'local') u.searchParams.set('network', 'local');
   if (net.key === 'custom') u.searchParams.set('rpc', net.rpc);
-  u.searchParams.set('dao', dao);
+  if (!(net.key === 'mainnet' && contract === DEPLOYMENTS.mainnet)) u.searchParams.set('contract', contract);
+  u.searchParams.set('dao', String(dao));
   if (id) u.searchParams.set('proposal', String(id));
   return u.toString();
 }
@@ -226,7 +253,7 @@ async function proposalCard(p, now, ctx) {
     el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
   let ballot = { choice: 'none', locked: 0n };
   if (ctx.viewer) {
-    ballot = await readBallot({ provider: provider(ctx.dao.net), address: ctx.dao.address, id: p.id, voter: ctx.viewer }).catch(() => ballot);
+    ballot = await readBallot({ provider: provider(ctx.dao.net), address: ctx.dao.address, dao: ctx.dao.id, id: p.id, voter: ctx.viewer }).catch(() => ballot);
     const amount = meta ? `${formatAmount(ballot.locked, meta.decimals)} ${meta.symbol}` : `${ballot.locked} base units`;
     card.append(el('p', { class: 'hint', text: ballot.locked > 0n ? `You locked ${amount} and vote ${ballot.choice}.` : ballot.choice !== 'none' ? `You voted ${ballot.choice} and took your tokens back.` : 'You have not voted on this one.' }));
   }
@@ -264,7 +291,7 @@ function actionButton(label, action, p, ctx, read) {
       say('vote-status', `Tick "I understand the risk" under the DAO's rules first. ${UNVERIFIED_RISK}`, 'bad');
       return;
     }
-    const key = JSON.stringify([ctx.dao.net.rpc, ctx.dao.address, ctx.viewer, action, String(p.id), input.choice ?? '', String(input.add ?? '')]);
+    const key = JSON.stringify([ctx.dao.net.rpc, ctx.dao.address, String(ctx.dao.id), ctx.viewer, action, String(p.id), input.choice ?? '', String(input.add ?? '')]);
     if (state.armed !== key) {
       state.armed = key;
       b.textContent = `${label}: press again to send`;
@@ -280,11 +307,11 @@ function actionButton(label, action, p, ctx, read) {
     try {
       const me = wallet();
       if (me !== ctx.viewer) throw new Error('The wallet changed since this vote was shown. Read it again.');
-      const { net, address, settings } = ctx.dao;
+      const { net, address, id: daoId, settings } = ctx.dao;
       const r = await sendDaoAction({
-        provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, address), dao: address, network: net.network,
+        provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, address), contract: address, dao: daoId, network: net.network,
         action, id: p.id, choice: input.choice, amount: input.amount,
-        expect: { dao: address, token: settings.token, title: p.title, ...(action === 'vote' ? { add: input.add } : {}) },
+        expect: { dao: daoId, token: settings.token, title: p.title, ...(action === 'vote' ? { add: input.add } : {}) },
         verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
         onStep: (s) => { step = s; say('vote-status', STEPS[s] ?? s); },
       });
@@ -313,7 +340,7 @@ async function showProposals(list, dao) {
   $('older').hidden = !state.older;
   $('share-box').hidden = list.length !== 1;
   if (list.length === 1) {
-    $('share-link').textContent = shareLink(dao.net, dao.address, list[0].id);
+    $('share-link').textContent = shareLink(dao.net, dao.address, dao.id, list[0].id);
     $('share-box').hidden = false;
   }
 }
@@ -335,25 +362,52 @@ async function run(id, fn) {
 $('open-dao').addEventListener('click', () => run('setup-status', async () => {
   forgetDao();
   const dao = await openDao();
-  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, limit: 10 }), dao);
+  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, dao: dao.id, limit: 10 }), dao);
+}));
+
+// All DAOs in the shared contract, newest first: one button each opens it.
+$('list-daos').addEventListener('click', () => run('setup-status', async () => {
+  forgetDao();
+  const net = pickNetwork();
+  const address = contractAddress();
+  const c = await readDaoContract({ nodeUrl: net.rpc, provider: provider(net), address });
+  if (!c.ok) throw new Error(c.reason);
+  const list = await listDaos({ provider: provider(net), address, limit: 50 });
+  // Anyone can make a DAO with any name, so each one shows its token address, whether that token is on the
+  // verified list, and who made it: a look-alike DAO's token would run its own code in a voter's transaction.
+  const rows = list.map((d) => {
+    const b = el('button', { type: 'button', class: 'secondary', text: `Open ${d.id}` });
+    b.addEventListener('click', () => {
+      $('dao').value = String(d.id);
+      $('open-dao').click();
+    });
+    const risky = unverifiedTokens([d.token], net.network, verifiedList()).length > 0;
+    const known = state.verified[d.token];
+    return el('li', { class: risky ? 'dao-row risky' : 'dao-row' },
+      el('strong', { text: `${d.id}. ${plain(d.name)} ` }), b,
+      el('br'), el('span', { class: 'hint', text: `Token: ${d.token}${known ? ` (${known}, verified)` : ''}` }),
+      risky ? el('span', { class: 'bad', text: ' ⚠️ Not on the verified token list.' }) : null,
+      el('br'), el('span', { class: 'hint', text: `Made by: ${d.creator}` }));
+  });
+  $('dao-list').replaceChildren(rows.length ? el('ul', { class: 'dao-list' }, ...rows) : el('p', { class: 'hint', text: 'No DAOs yet. Make the first one at the bottom of the page.' }));
 }));
 
 $('recent').addEventListener('click', () => run('vote-status', async () => {
   const dao = await currentDao();
-  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, limit: 20 }), dao);
+  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, dao: dao.id, limit: 20 }), dao);
 }));
 
 $('older').addEventListener('click', () => run('vote-status', async () => {
   const dao = await currentDao();
   if (!state.older || state.older.dao !== dao) throw new Error('Press Newest votes first.');
-  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, start: state.older.from, limit: 20 }), dao);
+  await showProposals(await listProposals({ provider: provider(dao.net), address: dao.address, dao: dao.id, start: state.older.from, limit: 20 }), dao);
 }));
 
 $('read-proposal').addEventListener('click', () => run('vote-status', async () => {
   const text = $('proposal-id').value.trim();
   if (!/^\d{1,19}$/.test(text) || text === '0') throw new Error('Type a vote number, like 3.');
   const dao = await currentDao();
-  await showProposals([await readProposal({ provider: provider(dao.net), address: dao.address, id: BigInt(text) })], dao);
+  await showProposals([await readProposal({ provider: provider(dao.net), address: dao.address, dao: dao.id, id: BigInt(text) })], dao);
 }));
 
 // ---------- start a vote ----------
@@ -380,12 +434,12 @@ $('propose').addEventListener('click', async () => {
     const { args, problems } = readProposeForm({ ...form, proposer: me }, dao.settings);
     if (dao.risky && !$('unverified-ok').checked) problems.push(`${UNVERIFIED_RISK} Tick the box under the DAO's rules if you are sure.`);
     if (problems.length) throw new Error(problems.join(' '));
-    const key = JSON.stringify({ net: dao.net.rpc, dao: dao.address, me, form });
+    const key = JSON.stringify({ net: dao.net.rpc, contract: dao.address, dao: String(dao.id), me, form });
     if (state.proposeReviewed !== key) {
       state.proposeReviewed = key;
       const box = $('propose-review');
       box.className = 'answer good';
-      box.replaceChildren(el('p', {}, el('strong', { text: `You are about to start this vote in ${plain(dao.settings.name)} (${dao.address}):` })), el('ul', {},
+      box.replaceChildren(el('p', {}, el('strong', { text: `You are about to start this vote in DAO ${dao.id}, ${plain(dao.settings.name)}:` })), el('ul', {},
         el('li', { text: `"${args.title}"` }),
         args.link ? el('li', { text: `Details: ${args.link}` }) : null,
         el('li', { text: `Voting starts ${args.start_delay_hours ? `in ${args.start_delay_hours} hour${args.start_delay_hours === 1 ? '' : 's'}` : 'now'} and lasts ${args.days} day${args.days === 1 ? '' : 's'}.` }),
@@ -395,8 +449,8 @@ $('propose').addEventListener('click', async () => {
       return;
     }
     const r = await sendDaoAction({
-      provider: provider(dao.net), nodeUrl: dao.net.rpc, signer: kondorSigner(me, dao.address), dao: dao.address, network: dao.net.network,
-      action: 'propose', form, expect: { dao: dao.address, token: dao.settings.token }, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+      provider: provider(dao.net), nodeUrl: dao.net.rpc, signer: kondorSigner(me, dao.address), contract: dao.address, dao: dao.id, network: dao.net.network,
+      action: 'propose', form, expect: { dao: dao.id, token: dao.settings.token }, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
       onStep: (s) => { step = s; say('propose-status', STEPS[s] ?? s); },
     });
     unreviewPropose();
@@ -424,11 +478,11 @@ function setupForm() {
   };
 }
 
-function unreviewDeploy() {
-  state.deployReviewed = null;
-  $('deploy-review').replaceChildren();
-  $('deploy-review').className = '';
-  $('deploy').textContent = 'Review';
+function unreviewCreate() {
+  state.createReviewed = null;
+  $('create-review').replaceChildren();
+  $('create-review').className = '';
+  $('create').textContent = 'Review';
 }
 
 async function loadCode() {
@@ -458,6 +512,55 @@ $('new-token').addEventListener('change', async () => {
   }
 });
 
+$('create').addEventListener('click', async () => {
+  if (state.busy) return;
+  let step = 'start';
+  setBusy(true);
+  try {
+    const net = pickNetwork();
+    const contract = contractAddress();
+    const me = wallet();
+    const form = setupForm();
+    const meta = ADDRESS.test(form.token) ? await tokenMeta(form.token, net).catch(() => undefined) : undefined;
+    const { args, problems } = readSetupForm(form, meta);
+    const risky = unverifiedTokens([form.token], net.network, verifiedList()).length > 0;
+    if (risky && !$('create-unverified-ok').checked) problems.push(`The token is not on the verified list. ${UNVERIFIED_RISK} Tick the box above the button if you are sure.`);
+    if (problems.length) throw new Error(problems.join(' '));
+    const key = JSON.stringify({ net: net.rpc, contract, me, form });
+    if (state.createReviewed !== key) {
+      state.createReviewed = key;
+      state.createReviewedArgs = args;
+      const settings = { id: 0n, name: args.name, token: args.token, proposalThreshold: BigInt(args.proposal_threshold), quorum: BigInt(args.quorum), minDays: args.min_days, maxDays: args.max_days, passBps: args.pass_bps };
+      const box = $('create-review');
+      box.className = 'answer good';
+      box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to make this DAO. Its rules can never change, not even by you:' })),
+        el('ul', {}, ...describeSettings(settings, meta).slice(0, -1).map((l) => el('li', { text: l.replace(/^DAO 0 /, '') })),
+          el('li', { text: `Token: ${args.token}` })));
+      $('create').textContent = 'Make the DAO';
+      say('create-status', 'Read the rules, then press Make the DAO. Kondor opens twice.', 'ok');
+      return;
+    }
+    const r = await createDao({
+      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, contract), contract, network: net.network, form,
+      verified: verifiedList(), allowUnverified: $('create-unverified-ok').checked, expect: state.createReviewedArgs,
+      onStep: (s) => { step = s; say('create-status', { ...STEPS, check: 'Checking the network, the DAO contract and the token…', confirm: 'Finding your new DAO on the chain…' }[s] ?? s); },
+    });
+    unreviewCreate();
+    $('dao').value = String(r.dao);
+    forgetDao();
+    await openDao();
+    await showProposals([], state.dao);
+    $('share-link').textContent = shareLink(net, contract, r.dao);
+    $('share-box').hidden = false;
+    say('create-status', `Done: your DAO is number ${r.dao} (block ${r.blockNumber}). It is open above. Share the link under section 2 with your holders.`, 'ok');
+  } catch (e) {
+    say('create-status', describeError(e, step), 'bad');
+    unreviewCreate();
+  } finally {
+    setBusy(false);
+  }
+});
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   let step = 'start';
@@ -468,41 +571,17 @@ $('deploy').addEventListener('click', async () => {
     if (!account || !state.accounts.some((a) => a.address === account)) throw new Error('Press Connect Kondor, share the NEW account, and pick it.');
     if (!$('deploy-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
     if (account === $('wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
-    const form = setupForm();
-    const meta = ADDRESS.test(form.token) ? await tokenMeta(form.token, net).catch(() => undefined) : undefined;
-    const { args, problems } = readSetupForm(form, meta);
-    const risky = unverifiedTokens([form.token], net.network, verifiedList()).length > 0;
-    if (risky && !$('deploy-unverified-ok').checked) problems.push(`The token is not on the verified list. ${UNVERIFIED_RISK} Tick the box above the button if you are sure.`);
-    if (problems.length) throw new Error(problems.join(' '));
-    const key = JSON.stringify({ net: net.rpc, account, form });
-    if (state.deployReviewed !== key) {
-      state.deployReviewed = key;
-      const settings = { name: args.name, token: args.token, proposalThreshold: BigInt(args.proposal_threshold), quorum: BigInt(args.quorum), minDays: args.min_days, maxDays: args.max_days, passBps: args.pass_bps };
-      const box = $('deploy-review');
-      box.className = 'answer good';
-      box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make this DAO at ${account}. These rules can never change:` })),
-        el('ul', {}, ...describeSettings(settings, meta).map((l) => el('li', { text: l }))));
-      $('deploy').textContent = 'Make the DAO';
-      say('deploy-status', 'Read the rules, then press Make the DAO. Kondor opens twice.', 'ok');
-      return;
-    }
+    if (net.key === 'mainnet' && DEPLOYMENTS.mainnet) throw new Error('The shared DAO contract is already on Koinos mainnet. Make a DAO in it instead.');
     if (!state.bytecode) state.bytecode = await loadCode();
-    const r = await deployDao({
-      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), bytecode: state.bytecode, network: net.network, form,
-      verified: verifiedList(), allowUnverified: $('deploy-unverified-ok').checked,
-      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, check: 'Checking the network, the new account and the token…', confirm: 'Checking the DAO on the chain…' }[s] ?? s); },
+    const r = await deployDaoContract({
+      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), bytecode: state.bytecode, network: net.network,
+      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, check: 'Checking the network and the new account…', confirm: 'Checking the contract on the chain…' }[s] ?? s); },
     });
-    unreviewDeploy();
-    $('dao').value = r.dao;
+    $('dao-contract').value = r.contract;
     forgetDao();
-    await openDao();
-    await showProposals([], state.dao);
-    $('share-link').textContent = shareLink(net, r.dao);
-    $('share-box').hidden = false;
-    say('deploy-status', `Done: the DAO is at ${r.dao} (block ${r.blockNumber}). Its address is filled in above. Share the link under section 2 with your holders.`, 'ok');
+    say('deploy-status', `Done: the shared DAO contract is at ${r.contract} (block ${r.blockNumber}). It is filled in above. Now make a DAO in it.`, 'ok');
   } catch (e) {
     say('deploy-status', describeError(e, step), 'bad');
-    unreviewDeploy();
   } finally {
     setBusy(false);
   }
@@ -512,15 +591,17 @@ $('deploy').addEventListener('click', async () => {
 
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
+  fillContract();
   forgetDao();
-  unreviewDeploy();
+  unreviewCreate();
 });
-for (const id of ['dao', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetDao);
+for (const id of ['dao-contract', 'dao', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetDao);
+for (const id of ['dao-contract', 'custom-url', 'wallet']) $(id).addEventListener('input', unreviewCreate);
 for (const id of ['title', 'link', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
-for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'deploy-account', 'deploy-confirm', 'deploy-unverified-ok']) $(id).addEventListener('input', unreviewDeploy);
+for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'create-unverified-ok']) $(id).addEventListener('input', unreviewCreate);
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
-// ?network=local or ?rpc=http://127.0.0.1:port; ?dao=1...; ?proposal=3 opens a vote.
+// ?network=local or ?rpc=http://127.0.0.1:port; ?contract=1... (test chains); ?dao=3; ?proposal=3 opens a vote.
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
 if (params.get('rpc')) {
@@ -528,7 +609,10 @@ if (params.get('rpc')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
-if (ADDRESS.test(params.get('dao') ?? '')) $('dao').value = params.get('dao');
+fillContract();
+// on mainnet only the contract Koinos Tools lists is used: a link can't swap in a look-alike copy
+if (ADDRESS.test(params.get('contract') ?? '') && $('network').value !== 'mainnet') $('dao-contract').value = params.get('contract');
+if (/^\d{1,19}$/.test(params.get('dao') ?? '')) $('dao').value = params.get('dao');
 if (/^\d{1,19}$/.test(params.get('proposal') ?? '')) $('proposal-id').value = params.get('proposal');
 loadTokenList();
 if ($('dao').value) {
@@ -543,7 +627,7 @@ if ($('dao').value) {
   else if ($('proposal-id').value) {
     run('vote-status', async () => {
       const dao = await currentDao();
-      await showProposals([await readProposal({ provider: provider(dao.net), address: dao.address, id: BigInt($('proposal-id').value) })], dao);
+      await showProposals([await readProposal({ provider: provider(dao.net), address: dao.address, dao: dao.id, id: BigInt($('proposal-id').value) })], dao);
     });
   }
   else $('open-dao').click();

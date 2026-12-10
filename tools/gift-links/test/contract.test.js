@@ -34,7 +34,7 @@ test('the page offers exactly the build CI makes', () => {
 });
 
 test('read-only methods are marked so wallets and explorers treat them as reads', () => {
-  for (const m of ['get_info', 'get_gift', 'get_gifts', 'get_account_gifts']) assert.equal(GIFTS_ABI.methods[m].read_only, true, m);
+  for (const m of ['get_info', 'get_gift', 'get_gift_by_key', 'get_gifts', 'get_account_gifts']) assert.equal(GIFTS_ABI.methods[m].read_only, true, m);
   for (const m of ['create', 'claim', 'take_back', 'initialize']) assert.equal(GIFTS_ABI.methods[m].read_only, false, m);
 });
 
@@ -96,6 +96,24 @@ test('authorize: before set up only the contract\'s own key; after, only its own
   assert.match(init, /"this gift contract is already set up"/);
   assert.match(init, /System\.requireAuthority\(authority\.authorization_type\.contract_call, this\.contractId\)/);
   assert.match(init, /authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
+  // On mainnet only the real KOIN (AB-017).
+  assert.match(init, /if \(Arrays\.equal\(System\.getChainId\(\), bytesOf\(MAINNET_CHAIN_ID\)\)\) \{\n\s+System\.require\(Arrays\.equal\(args\.koin, bytesOf\(MAINNET_KOIN\)\)/);
+});
+
+test('AB-017: the mainnet constants in the contract are mainnet\'s chain id and the real KOIN', async () => {
+  const { utils } = await import('koilib');
+  const bytes = (name) => src.match(new RegExp(`const ${name}: u8\\[\\] = \\[([0-9, ]+)\\];`))[1].split(',').map((x) => Number(x.trim()));
+  assert.deepEqual(bytes('MAINNET_KOIN'), [...utils.decodeBase58('19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK')]);
+  assert.deepEqual(bytes('MAINNET_CHAIN_ID'), [...Buffer.from('EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', 'base64url')]);
+});
+
+test('AB-015: the page finds a link\'s gift with one get_gift_by_key read of the key\'s own record', async () => {
+  const getter = body('get_gift_by_key');
+  assert.match(getter, /const id = this\.keys\.get\(args\.key\)!\.value;/);
+  const js = readFileSync(new URL('../src/gifts.js', import.meta.url), 'utf8');
+  const find = js.slice(js.indexOf('export async function findGiftByKey'), js.indexOf('\n}\n', js.indexOf('export async function findGiftByKey')));
+  assert.match(find, /get_gift_by_key\(\{ key: address \}\)/);
+  assert.doesNotMatch(find, /listAccountGifts|get_account_gifts/);
 });
 
 test('the gift pays only for one good claim of itself, signed by its own key alone, with a Mana limit it can cover', () => {

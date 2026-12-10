@@ -13,10 +13,13 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+
+export { TEST_COPY_NOTE };
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/2';
 export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
@@ -42,6 +45,49 @@ export const NETWORKS = Object.freeze({
 // of the same code at another address could hold deals planted in its storage before it was sealed, so passing
 // the code check is not enough. A new escrow version goes live only by changing this line in a reviewed PR.
 export const DEPLOYMENTS = Object.freeze({ mainnet: '1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ' });
+
+// Audit AB-113 (2026-12-09): version 1 keeps its "busy" flag when a call into it fails and the caller ignores the
+// failure, so one cheap transaction can freeze every deposit in it for good. Its code is sealed and can't be fixed,
+// so nothing here ever makes a NEW deal on a version 1 escrow, on any network. Its open deals can still be taken
+// and cancelled, and makers are asked to cancel theirs back while it still works.
+export const NO_NEW_DEALS = 'This escrow (version 1) takes no new deals: a flaw found on 9 Dec 2026 could let anyone freeze every deposit in it. If you made a deal there, cancel it now to get your tokens back.';
+export const takesNewDeals = (template) => template !== TEMPLATE_V1;
+// Escrows the pages offer for taking and cancelling only (never for a new deal): the live version 1 on mainnet.
+export const RETIRED_ESCROWS = Object.freeze(['1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ']);
+export const isRetiredEscrow = (address) => RETIRED_ESCROWS.includes(String(address));
+
+// Audit AB-114: a take signs only {id, taker}; the escrow then charges what is stored for that deal. A node that
+// lies about the deal could show smaller terms than the taker really pays. So on mainnet every take reads the deal
+// again from a second, independent node right before the wallet opens, and is refused on any difference.
+export const SECOND_NODES = Object.freeze({ mainnet: Object.freeze(['https://api.koinosblocks.com', 'https://api.koinos.io']) });
+
+/** The first listed node for this network run by someone else than `nodeUrl` (another origin), or null. */
+export function secondNodeFor(nodeUrl, network) {
+  let origin = '';
+  try { origin = new URL(String(nodeUrl)).origin; } catch { /* not a URL: every listed node is "another" */ }
+  return (SECOND_NODES[network] ?? []).find((u) => new URL(u).origin !== origin) ?? null;
+}
+
+const DEAL_FIELDS = ['id', 'maker', 'taker', 'giveToken', 'giveAmount', 'getToken', 'getAmount', 'deadline', 'note', 'state'];
+
+/**
+ * Reads the deal again from a second node (`provider`) and throws a plain sentence ending "Nothing was sent." if it
+ * is not on the same network or any field differs from `deal`. `read` and `check` stand in for readDeal and
+ * checkNetwork in tests.
+ */
+export async function confirmOnSecondNode({ provider, network, escrow, deal, read = readDeal, check = checkNetwork }) {
+  if (!provider) throw new Error('No second node to check this deal with. Nothing was sent.');
+  let again;
+  try {
+    await check(provider, network);
+    again = await read({ provider, address: escrow, id: deal.id });
+  } catch (e) {
+    const why = String(e?.message ?? e);
+    throw new Error(`The second node could not confirm this deal (${why.replace(/ Nothing was sent\.$/, '')}). Try again in a minute. Nothing was sent.`);
+  }
+  const differs = DEAL_FIELDS.filter((k) => String(again?.[k]) !== String(deal[k]));
+  if (differs.length) throw new Error(`Two nodes disagree about this deal (${differs.join(', ')}). Don't take it. Nothing was sent.`);
+}
 
 /** On mainnet only the pinned escrow is allowed; test networks take any address. Returns a reason, or '' when allowed. */
 export function escrowNotAllowed(network, address) {
@@ -128,7 +174,7 @@ export async function readEscrow({ nodeUrl, provider, address, network }) {
     let chainId = null;
     try { chainId = await provider.getChainId(); } catch { /* refused below */ }
     if (typeof chainId !== 'string' || !chainId) return { ok: false, reason: 'The node did not give its chain id.' };
-    const onMainnet = chainId === MAINNET_CHAIN_ID ? escrowNotAllowed('mainnet', address) : '';
+    const onMainnet = isMainnetChainId(chainId) ? escrowNotAllowed('mainnet', address) : '';
     if (onMainnet) return { ok: false, reason: `This node is Koinos mainnet. ${onMainnet}` };
   }
   const state = await readContractState(nodeUrl, address);
@@ -227,6 +273,26 @@ export async function listDeals({ provider, address, start = 0n, limit = 50, des
 export async function listAccountDeals({ provider, address, account, start = 0n, limit = 50, descending = true }) {
   const { result } = await escrowContract(address, provider).functions.get_account_deals({ account, start: String(start), limit, descending });
   return (result?.deals ?? []).map(normalizeDeal);
+}
+
+/**
+ * Every open deal in an escrow, newest first, read page by page (read only): who still has tokens in it. Returns
+ * { deals, complete }; complete is false when it stopped after `maxPages` pages of 50 or the node went in circles.
+ * `list` stands in for listDeals in tests.
+ */
+export async function listOpenDeals({ provider, address, maxPages = 40, list = listDeals }) {
+  const deals = [];
+  let start = 0n;
+  for (let page = 0; page < maxPages; page++) {
+    const got = await list({ provider, address, start, limit: 50, descending: true });
+    for (const d of got) if (d.state === 'open') deals.push(d);
+    if (got.length < 50) return { deals, complete: true };
+    const last = got.at(-1).id;
+    if (typeof last !== 'bigint' || (start !== 0n && last >= start)) return { deals, complete: false };
+    if (last <= 1n) return { deals, complete: true };
+    start = last - 1n;
+  }
+  return { deals, complete: false };
 }
 
 /**
@@ -447,8 +513,8 @@ function checkHeader(h, payer, expect, refuse) {
   if (h.payer !== payer) refuse('another account pays for it');
   if (h.payee && h.payee !== payer) refuse('another account is its payee');
   if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
-  if (expect.network === 'test' && b64(h.chain_id) === b64(MAINNET_CHAIN_ID)) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && b64(h.chain_id) !== b64(MAINNET_CHAIN_ID)) refuse('it is not for mainnet');
+  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
+  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
   if (expect.header) {
     for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
       const norm = ['chain_id', 'nonce', 'operation_merkle_root'].includes(field) ? b64 : String;
@@ -472,8 +538,9 @@ export async function checkNetwork(provider, network) {
   if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
   const chainId = await provider.getChainId();
   if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && chainId !== MAINNET_CHAIN_ID) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && chainId === MAINNET_CHAIN_ID) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
+  // compared as bytes: another base64 spelling of the mainnet id is still mainnet (audit AB-009)
+  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
+  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
   return chainId;
 }
 
@@ -557,7 +624,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   onStep('sign');
   const signed = await transaction.sign();
   if (signed && signed !== transaction.transaction) transaction.transaction = signed;
-  if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
+  if (!transaction.transaction.signatures?.length) throw new Error(rcLimit === undefined ? `The wallet did not sign. ${TEST_COPY_NOTE}` : 'The wallet did not sign. Nothing was sent.');
   // Kondor may put its own Mana limit in the header (so a new id). Allowed only up to the Mana the payer has; every
   // other header field must stay, and signedAsBuilt checks the signed id against our own operations.
   const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
@@ -633,14 +700,18 @@ export function checkBeforeSigning({ action, me, network, verified = [], allowUn
  *   The action is refused if what would be sent differs (tokens, amounts, sides).
  * verified: verified token addresses (required on mainnet). allowUnverified: the person confirmed the risk
  *   of an unverified token (UNVERIFIED_RISK); a third party can never cancel a deal with one.
+ * secondProvider: a provider for a second, independent node (secondNodeFor). Required for a take on mainnet: the deal
+ *   is read there too and the take is refused on any difference (AB-114).
  * Returns { transactionId, blockNumber, rcUsed, deal }.
  */
-export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, to = '', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, to = '', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {}, secondProvider = null }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   onStep('check');
   const pin = escrowNotAllowed(network, escrow);
   if (pin) throw new Error(`${pin} Nothing was sent.`);
+  // a take on mainnet needs the second node (AB-114): refused before any node is asked anything
+  if (action === 'take' && network === 'mainnet' && !secondProvider) throw new Error('No second node to check this deal with. Nothing was sent.');
   const chainId = await checkNetwork(provider, network);
   const e = await readEscrow({ nodeUrl, provider, address: escrow, network });
   if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
@@ -650,6 +721,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   let created = null;
   let deposits = [];
   if (action === 'create') {
+    if (!takesNewDeals(e.template)) throw new Error(`${NO_NEW_DEALS} Nothing was sent.`);
     const tokens = [String(form.giveToken ?? '').trim(), String(form.getToken ?? '').trim()];
     const metas = {};
     for (const t of tokens) {
@@ -670,6 +742,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       if (!words.canTake) throw new Error(`${words.why || 'This deal can\'t be taken now.'} ${words.status} Nothing was sent.`);
       const meta = await readTokenMeta(nodeUrl, provider, deal.getToken);
       operations = await buildTakeOperations(escrow, deal, me, meta);
+      // mainnet: the same deal on a second, independent node (AB-114); test networks only when one is given
+      if (network === 'mainnet' || secondProvider) await confirmOnSecondNode({ provider: secondProvider, network, escrow, deal });
     } else if (action === 'cancel_to') {
       if (e.template === TEMPLATE_V1) throw new Error('This escrow is version 1: it can only cancel back to the maker. Nothing was sent.');
       if (deal.maker !== me || deal.state !== 'open') throw new Error(`Only the maker can do this, while the deal is open. ${words.status} Nothing was sent.`);
@@ -739,7 +813,7 @@ export function describeError(error, step) {
     return 'It was sent, but the node did not confirm it in time. Look the deal up in a minute before trying again.';
   }
   if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return 'You said no in Kondor. Nothing was sent.';
+    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
   }
   return explainError(error)?.message ?? message;
 }

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>My Koinos card · Koinos Tools</title>
+  <meta name="description" content="A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🪪</span><h1>My Koinos card</h1></div>
+    <p class="tagline">One page with your @name, address, QR code and links.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>No sign-up, nothing saved</li><li>@names checked on chain</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A small page about you to share: your name, your @names, your address with a QR code, a few links and a
+          Pay me button. The whole card lives in its link, so there is no account and nothing to keep up.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>A Koinos address is long and easy to get wrong. One short card link is easier to share in a bio, a chat or
+          on a sign, and every @name on it is checked on the chain, so nobody can fake one.</p>
+        <p class="example"><strong>Example:</strong> you sell cakes at a market. You print your card's QR code. A
+          customer scans it, sees @yourname, taps Pay me, types 5 KOIN and pays.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect wallet</strong>, or paste your Koinos address.</li>
+      <li>Add a name, a line about you and up to 4 links (all optional), and pick a colour.</li>
+      <li>Press <strong>Make my card</strong>, then copy the link or save the QR code and share it.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. A card only shows public things: never put anything private on it.</p>
+
+    <section id="view" class="koinos-card-view" aria-label="Koinos card" hidden>
+      <article id="card" class="kcard">
+        <h2 id="card-name" class="kcard-name"></h2>
+        <p id="card-nick" class="kcard-nick"></p>
+        <p id="card-bio" class="kcard-bio"></p>
+        <canvas id="card-qr" class="kcard-qr" width="220" height="220" aria-label="QR code of the address"></canvas>
+        <p class="kcard-address"><code id="card-address"></code></p>
+        <p class="actions"><button id="copy-address" type="button" class="secondary">Copy address</button></p>
+        <ul id="card-links" class="kcard-links"></ul>
+        <div class="kcard-pay">
+          <label for="pay-amount">Pay with KOIN</label>
+          <div class="form">
+            <input id="pay-amount" type="text" inputmode="decimal" placeholder="5" autocomplete="off" maxlength="24">
+            <button id="pay" type="button">Pay me</button>
+          </div>
+          <p id="pay-status" class="result" role="status" aria-live="polite"></p>
+        </div>
+      </article>
+      <p id="card-check" class="result" role="status" aria-live="polite"></p>
+      <p class="actions"><a class="button secondary" href="./">Make your own card</a></p>
+    </section>
+
+    <section id="make" aria-label="Make a card">
+      <div class="form">
+        <label for="address">Your Koinos address</label>
+        <input id="address" data-wallet-cta data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </div>
+      <div class="form">
+        <label for="name">Your name (optional)</label>
+        <input id="name" type="text" maxlength="32" autocomplete="off" placeholder="Sam's Bakery">
+      </div>
+      <div class="form">
+        <label for="bio">About you (optional)</label>
+        <input id="bio" type="text" maxlength="140" autocomplete="off" placeholder="Fresh bread every Saturday. KOIN welcome!">
+      </div>
+      <fieldset class="kcard-link-inputs">
+        <legend>Links (optional, https only)</legend>
+        <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 1">
+        <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 2">
+        <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 3">
+        <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 4">
+      </fieldset>
+      <div class="form">
+        <label for="color">Colour</label>
+        <select id="color">
+          <option value="purple">Purple</option>
+          <option value="blue">Blue</option>
+          <option value="green">Green</option>
+          <option value="orange">Orange</option>
+          <option value="pink">Pink</option>
+          <option value="gray">Gray</option>
+        </select>
+        <button id="make-card" type="button">Make my card</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="make-status" class="result" role="status" aria-live="polite"></p>
+      <div id="made" class="kcard-made" hidden>
+        <p><strong>Your card is ready.</strong> Anyone with this link sees it:</p>
+        <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>
+        <canvas id="made-qr" width="220" height="220" aria-label="QR code of your card link"></canvas>
+        <p class="actions"><a id="made-qr-download" href="#" download="my-koinos-card-qr.png">Save the QR code</a> · <a id="made-open" href="#">Open my card</a></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make a card link, and read which @names really belong to an address (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { checkCard, cardLink, namesOnChain } from './tools/koinos-card/src/koinos-card.js';
+
+const card = await checkCard({ address: '1...your address', name: 'Sam', links: ['https://example.com'] });
+console.log(cardLink(card));
+console.log(await namesOnChain(createReader({ network: 'mainnet' }), card.address));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The card is only its link: address, name, a line about you, up to 4 https links and a colour. Nothing is saved anywhere.</li>
+        <li>Because anyone can write any link, a card never shows an @name from the link. It asks the Nicknames contract
+          (read only) which @names belong to the address, and shows only those.</li>
+        <li>Pay me opens a <a href="../pay-links/">Pay me link</a> to the card's address for the amount the visitor types. The visitor's own wallet signs; this page signs nothing.</li>
+        <li>Everything from the link is shown as plain text, and links open in a new tab with no referrer.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos Nicknames (@names) and KAP .koin names point a name at an address, and Kondor shows a QR code of your address.
+        Nothing put a name, a QR code, links and a pay button on one shareable page, so this card builds on the
+        Nicknames contract and our Pay me links.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koinos-card">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

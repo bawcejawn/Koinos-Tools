@@ -18,6 +18,7 @@ import {
 } from '../../token-lock/src/lock.js';
 import { ENTRY, REWARD_TOKEN_ABI } from './abi.js';
 import { FLOUR_CODE } from '../../book-flour/src/code.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-reward-token/1';
 // SHA-256 of every reward token build this repo published -> template. Keep old ones once used on mainnet.
@@ -263,7 +264,7 @@ export async function claimWithWallet({ provider, nodeUrl, signer, token, drop, 
   const account = signer.getAddress();
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  if (chainId === MAINNET_CHAIN_ID && !Object.values(MAINNET_BOOK_TOKENS).includes(token)) throw new Error('On mainnet only the book\'s real BUN and FLOUR can be claimed here. Nothing was sent.');
+  if (isMainnetChainId(chainId) && !Object.values(MAINNET_BOOK_TOKENS).includes(token)) throw new Error('On mainnet only the book\'s real BUN and FLOUR can be claimed here. Nothing was sent.');
   if (!DROP_ID.test(String(drop))) throw new Error('Airdrop: unknown id. Nothing was sent.');
   const status = await claimStatus({ provider, nodeUrl }, token, account);
   const d = status.drops.find((x) => x.id === drop);

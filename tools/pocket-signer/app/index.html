@@ -27,9 +27,35 @@
   <main class="guide">
     <p class="where" id="where">Only type your key at <strong id="origin-name">this exact address</strong>. Bookmark it, or add it to your home screen. Pocket Signer never asks for your key anywhere else, and no one from it will ever message you for it.</p>
 
+    <section class="app-card link-card" id="link-card" aria-labelledby="link-title" hidden>
+      <h2 id="link-title">Connected to <span id="link-name"></span></h2>
+      <p>This tab is linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. Your key stays here: you check every request below and press Sign yourself.</p>
+      <p class="status" id="link-status" role="status"></p>
+    </section>
+
+    <section class="app-card" id="share-card" aria-labelledby="share-title" hidden>
+      <h2 id="share-title">Share your address?</h2>
+      <p>The site that opened this tab asks for your wallet address (public, safe to share). It never gets your key.</p>
+      <p class="hint" id="share-needs-key">Open your key below first.</p>
+      <div class="row">
+        <button id="share-yes" type="button" disabled>Share my address</button>
+        <button id="share-no" type="button" class="secondary">Don't share</button>
+      </div>
+    </section>
+
     <section class="app-card" id="open-card" aria-labelledby="open-title">
       <h2 id="open-title">Open your key</h2>
+      <div id="saved-box" class="saved-box" hidden>
+        <p>Saved on this phone: <strong class="addr" id="saved-address"></strong></p>
+        <button id="open-fingerprint" type="button">Open with fingerprint</button>
+        <details class="advanced">
+          <summary>Forget the saved key</summary>
+          <p>Removes the locked copy from this phone. Your coins stay in your wallet; you need your backup to open it again. You can also delete the "Pocket Signer" passkey in your phone's password settings.</p>
+          <button id="forget-saved" type="button" class="danger-button">Forget the saved key</button>
+        </details>
+      </div>
       <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
+      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.github.io</strong>. If it says anything else, close the tab.</p>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>
@@ -37,6 +63,15 @@
         <button id="open-key" type="button">Open</button>
         <label class="file-button secondary" for="key-file">Open a backup file</label>
         <input id="key-file" type="file" accept=".txt,text/plain" hidden>
+      </div>
+      <div id="unlock-box" hidden>
+        <p>This backup is locked with a password.</p>
+        <label for="unlock-password">Backup password</label>
+        <input id="unlock-password" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+        <div class="row">
+          <button id="unlock-open" type="button">Open backup</button>
+          <button id="unlock-cancel" type="button" class="secondary">Cancel</button>
+        </div>
       </div>
       <details class="advanced">
         <summary>No key yet?</summary>
@@ -55,11 +90,27 @@
       </div>
       <p id="balance">Reading your balance…</p>
       <p class="hint" id="idle-note">Disconnects by itself after 5 minutes with no taps.</p>
+      <details class="advanced" id="fingerprint-box">
+        <summary>Open with your fingerprint next time</summary>
+        <p>Saves this key on this phone, locked by your fingerprint (or face or phone PIN). Next time, one touch opens it. The locked copy never leaves this phone and is useless without your fingerprint. Keep your backup too: a lost phone takes the saved copy with it. (If your passkeys sync with Google or iCloud, the locked copy still stays only on this phone.)</p>
+        <button id="save-fingerprint" type="button" class="secondary">Save with fingerprint</button>
+        <p class="status" id="fingerprint-status" role="status"></p>
+      </details>
       <details class="advanced" id="backup-box">
         <summary>Save a backup of this key</summary>
-        <p>The backup file holds your private key. Anyone who gets it can take your coins. Keep it off cloud folders, chats and email.</p>
-        <label class="check"><input id="backup-ok" type="checkbox"> I understand this file is private</label>
-        <button id="save-backup" type="button" class="secondary" disabled>Save backup file</button>
+        <p>The backup file is locked with a password you choose. Without the password, the file is useless, and nobody can get the password back for you: write it down somewhere safe.</p>
+        <label for="backup-password">Password (at least 10 letters)</label>
+        <input id="backup-password" type="password" autocomplete="new-password" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+        <label for="backup-password2">Type it again</label>
+        <input id="backup-password2" type="password" autocomplete="new-password" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+        <button id="save-locked-backup" type="button" class="secondary">Save locked backup file</button>
+        <p class="status" id="backup-status" role="status"></p>
+        <details class="advanced">
+          <summary>Advanced: a backup with no password</summary>
+          <p>This file holds your private key as plain text. Anyone who gets it can take your coins. Keep it off cloud folders, chats and email.</p>
+          <label class="check"><input id="backup-ok" type="checkbox"> I understand this file is private</label>
+          <button id="save-backup" type="button" class="secondary" disabled>Save backup file (no password)</button>
+        </details>
       </details>
     </section>
 

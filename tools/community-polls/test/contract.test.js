@@ -89,7 +89,8 @@ test('a question\'s rule locks at its first vote and only changes before it', ()
 test('authorize: no calls or transactions as the poll; an upload only in the window, paid by the owner, signed by the poll key, once', () => {
   const auth = src.slice(src.indexOf('authorize(args: authority.authorize_arguments)'), src.indexOf('_signedByContractKey(): bool'));
   assert.match(auth, /\{\s*\/\/[^\n]*\n\s*if \(System\.getCaller\(\)\.caller_privilege != chain\.privilege\.kernel_mode\) return new authority\.authorize_result\(false\);\s*if \(args\.type == authority\.authorization_type\.contract_upload\) \{/, 'only the chain may ask');
-  assert.match(auth, /if \(a == 0 \|\| now < a \|\| now > a \+ UPGRADE_WINDOW_MS\) return new authority\.authorize_result\(false\);/);
+  assert.match(auth, /if \(a == 0 \|\| now < a \+ UPGRADE_NOTICE_MS \|\| now > a \+ UPGRADE_NOTICE_MS \+ UPGRADE_WINDOW_MS\) return new authority\.authorize_result\(false\);/);
+  assert.match(src, /const UPGRADE_NOTICE_MS: u64 = 24 \* 3600 \* 1000;/, 'AB-034: 24 hours of notice before any upload');
   assert.match(auth, /getTransactionField\("header\.payer"\)/);
   assert.match(auth, /!Arrays\.equal\(payer\.bytes_value, s\.owner\)/);
   assert.match(auth, /if \(!this\._signedByContractKey\(\)\) return new authority\.authorize_result\(false\);\s*this\._setUpgrade\(0,/);

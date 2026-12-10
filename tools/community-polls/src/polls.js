@@ -20,7 +20,7 @@ import { ENTRY, POLLS_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-polls/1';
 // SHA-256 of every community polls build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  'cf8c6fbac4081b224deb9336d2a92bcc3b2ad264ed4eeb95c1735eb412464648': TEMPLATE,
+  'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -59,7 +59,7 @@ export function normalizeItem(i = {}) {
 }
 
 export function normalizeUpgrade(u = {}) {
-  return { announcedAt: Number(u.announced_at ?? 0), allowedUntil: Number(u.allowed_until ?? 0) };
+  return { announcedAt: Number(u.announced_at ?? 0), allowedFrom: Number(u.allowed_from ?? 0), allowedUntil: Number(u.allowed_until ?? 0) };
 }
 
 /** Checks the address is a Koinos Tools poll put on the chain the safe way and set up, and reads it. */
@@ -109,8 +109,12 @@ export function describePoll(settings, upgrade, now = Date.now()) {
   ];
   if (settings.pendingOwner) lines.push(`The owner offered the owner role to ${settings.pendingOwner}; it changes only when that wallet accepts.`);
   const open = upgrade && upgrade.announcedAt > 0 && now <= upgrade.allowedUntil;
-  if (open) lines.push(`WARNING: the owner announced new code. It can be uploaded until ${utc(upgrade.allowedUntil)} (in ${timeLeft(upgrade.allowedUntil - now)}), with the poll address's key too.`);
-  else lines.push('New code needs two keys: the owner announces it, then the poll address\'s own key signs the upload within 24 hours. None is announced now.');
+  if (open) {
+    lines.push(upgrade.allowedFrom > now
+      ? `WARNING: the owner announced new code. It can be uploaded from ${utc(upgrade.allowedFrom)} (in ${timeLeft(upgrade.allowedFrom - now)}) until ${utc(upgrade.allowedUntil)}, with the poll address's key too.`
+      : `WARNING: the owner announced new code. It can be uploaded until ${utc(upgrade.allowedUntil)} (in ${timeLeft(upgrade.allowedUntil - now)}), with the poll address's key too.`);
+  }
+  else lines.push('New code needs two keys: the owner announces it, then, 24 to 48 hours later, the poll address\'s own key signs the upload. None is announced now.');
   return { upgradeOpen: Boolean(open), lines };
 }
 

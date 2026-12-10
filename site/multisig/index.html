@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>2-of-3 multisig wallet · Koinos Tools</title>
   <meta name="description" content="A shared Koinos wallet with 3 owners: any 2 must agree before it sends tokens, so one lost or stolen key can not empty it. Open, checked code.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -136,7 +136,8 @@
       <summary>Advanced: propose any contract call</summary>
       <div class="form">
         <p class="hint">For a call an app or developer gave you (for example a swap or a vote). The other owners will see
-          it as an unknown call. Only use this when you know exactly what it does.</p>
+          it as an unknown call. Only use this when you know exactly what it does. A call may not name an owner: it runs in
+          the approving owner's own signed transaction, so it could move that owner's own coins.</p>
         <label for="cu-contract">Contract</label>
         <input id="cu-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="cu-entry">Entry point</label>
@@ -204,7 +205,8 @@
         fingerprint on every change.</p>
       <p>Owners act with normal one-signature transactions (<code>propose</code>, <code>approve</code>,
         <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. The approval that reaches 2 runs the
-        proposal's calls (up to 5 <code>call_contract</code>s) in the same transaction, paid with that owner's Mana. If a
+        proposal's calls (up to 5 <code>call_contract</code>s) in the same transaction, paid with that owner's Mana. Because that owner signs it, a call may
+        never name an owner (token calls must move the multisig's own coins). If a
         call fails the whole transaction reverts and the proposal keeps waiting. Proposals can be approved for 1 minute
         to 30 days, and only while the owners are the same as when they were proposed.</p>
       <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and

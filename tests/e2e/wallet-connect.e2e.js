@@ -124,6 +124,26 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     assert.deepEqual(errors, []);
   });
 
+  await t.test('allowances: a remembered wallet is checked at once, no Check press needed (Carl, 2026-12-09)', async () => {
+    const { page, errors } = await open('allowances/');
+    await page.waitForFunction((a) => document.getElementById('owner').value === a, a1);
+    // the check ran by itself: the status moves on from "Connected" to the check's own answer
+    await page.waitForFunction(() => !/^Connected: |^$/.test(document.getElementById('status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#status'), /allowance|node|check/i);
+    assert.equal(asked, 1, 'no pop-up on page load');
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test('game kit: a remembered wallet fills the player but does not press Show before a game is given', async () => {
+    const { page, errors } = await open('game-kit/');
+    await page.waitForFunction((a) => document.getElementById('address').value === a, a1);
+    await page.waitForTimeout(500);
+    assert.doesNotMatch(await page.textContent('#status'), /game's address first/);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('switch accounts in the header: no pop-up, and the page follows', async () => {
     const { page, errors } = await open('escrow/?steps=all');
     await page.waitForFunction((a) => document.getElementById('wallet').value === a, a1);
@@ -176,6 +196,27 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     });
   }
 
+  // Carl, 2026-12-09: Kondor answers "Share other accounts" from its memory of the site, so the menu shows how to
+  // remove the site in Kondor's connected sites, right where the person changes accounts.
+  await t.test('Kondor sharing the same accounts again opens the "connected sites" steps in the wallet menu', async () => {
+    const { page, errors } = await open('mana-calculator/');
+    await page.waitForSelector('details.wallet-bar.connected');
+    await openBar(page);
+    const sites = page.locator('.wallet-row[data-chain="koinos"] details.kondor-sites');
+    assert.equal(await sites.isVisible(), true);
+    assert.equal(await sites.evaluate((d) => d.open), false);
+    await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+    await page.waitForFunction(() => document.querySelector('.wallet-row[data-chain="koinos"] details.kondor-sites').open);
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .wallet-address'), /Kondor shared the same accounts/);
+    const steps = await sites.innerText();
+    assert.match(steps, /connected sites/);
+    assert.match(steps, new RegExp(`remove ${await page.evaluate(() => location.host)}`.replace(/\./g, '\\.')));
+    assert.match(steps, /Nothing is sent and no coins move/);
+    assert.equal(await page.locator('.wallet-row[data-chain="evm"] details.kondor-sites').count(), 0);
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test('switching back to the second account for the next tests', async () => {
     const { page, errors } = await open('mana-calculator/');
     await openBar(page);
@@ -191,6 +232,8 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await openBar(page);
     await page.click('.wallet-row[data-chain="koinos"] button.disconnect');
     await page.waitForFunction(() => !document.querySelector('details.wallet-bar').classList.contains('connected'));
+    assert.match(await page.innerText('.wallet-row[data-chain="koinos"] .wallet-address'), /remove it under Kondor's connected sites/);
+    assert.equal(await page.locator('.wallet-row[data-chain="koinos"] details.kondor-sites').isVisible(), false);
     assert.match(await summary(page).innerText(), /Connect wallet/);
     assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos')), null);
     await page.close();

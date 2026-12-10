@@ -14,6 +14,7 @@
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances } from '../../allowances/src/sealed.js';
+import { listAllowances } from '../../allowances/src/allowances.js';
 import { TEMPLATE as REWARD_TEMPLATE, checkSettings, matchesSettings, normalizeInfo, readRewardToken } from '../../book-rewards/src/rewards.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, refuser, sha256Hex, signAndSend,
@@ -119,10 +120,25 @@ export function normalizeTax(r = {}) {
 }
 
 /**
- * Reads FLOUR: { exists, isFlour, knownTemplate, codeSha256, sealed, proven, info, tax, reason }.
- * Use it only when knownTemplate, sealed and proven are all true.
+ * BUN allowances the FLOUR address has given (audit AB-026). Its key could have approved a spender before the
+ * token was sealed, and that spender could later pull the BUN waiting for runs. The one allowance FLOUR gives
+ * itself is to its own pool, during a run (set back to 0 at the end), so only other spenders count. Pool shares
+ * have no allowances: A Few Pools moves shares only when `from` signs, and sealed FLOUR signs only its own calls.
+ * Returns { rows: [{ token, spender, value }], complete }.
  */
-export async function readFlour({ provider, nodeUrl }, address) {
+export async function flourAllowances(provider, address, tax, { list = listAllowances } = {}) {
+  if (!ADDRESS.test(String(tax?.pair ?? ''))) return { rows: [], complete: false };
+  const a = await list(provider, tax.pair, address);
+  const rows = a.allowances.filter((r) => r.spender !== tax.pool).map((r) => ({ token: tax.pair, spender: r.spender, value: r.value }));
+  return { rows, complete: Boolean(a.supported && a.complete) };
+}
+
+/**
+ * Reads FLOUR: { exists, isFlour, knownTemplate, codeSha256, sealed, proven, info, tax, allowances, reason }.
+ * Use it only when knownTemplate, sealed and proven are all true. proven also needs no BUN allowance given by
+ * the FLOUR address to anyone but its pool (AB-026).
+ */
+export async function readFlour({ provider, nodeUrl }, address, deps = {}) {
   if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
@@ -142,7 +158,20 @@ export async function readFlour({ provider, nodeUrl }, address) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }
   if (!proof.ok) return { ...base, info, tax, reason: `${proof.reason} Do not use it: it may hold fake balances.` };
-  return { ...base, proven: true, info, tax };
+  let allowances;
+  try {
+    allowances = await flourAllowances(provider, address, tax, deps);
+  } catch (e) {
+    allowances = { rows: [], complete: false, error: e.message };
+  }
+  if (allowances.rows.length) {
+    const r = allowances.rows[0];
+    return { ...base, info, tax, allowances, allowanceProblem: true, reason: `The FLOUR address gave ${r.spender} permission to move its BUN (${r.value} base units): that spender could take the BUN waiting for runs. Do not trust it.` };
+  }
+  if (!allowances.complete) {
+    return { ...base, info, tax, allowances, allowanceProblem: true, reason: 'Could not check which BUN allowances the FLOUR address has given (the node did not list them all). Try another node.' };
+  }
+  return { ...base, proven: true, info, tax, allowances };
 }
 
 /** True when FLOUR read from the chain has exactly these (checked) settings. */
