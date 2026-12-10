@@ -1392,9 +1392,9 @@
       "tagline": "Everyone hits the giant monster once a day",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.",
-      "page": null
+      "page": "boss-raid"
     },
     {
       "id": "word-of-the-block",

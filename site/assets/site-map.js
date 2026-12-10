@@ -561,6 +561,14 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "boss-raid",
+  "page": "boss-raid",
+  "name": "Boss raid",
+  "icon": "🐉",
+  "tagline": "Everyone hits the giant monster once a day",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",

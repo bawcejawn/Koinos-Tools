@@ -110,6 +110,7 @@ export const TOOL_SOURCES = [
   'tools/report-scam/src',
   'tools/starter-app/src',
   'tools/code-cookbook/src',
+  'tools/boss-raid/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
