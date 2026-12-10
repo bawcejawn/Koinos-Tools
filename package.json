@@ -161,7 +161,8 @@
     "test:scavenger-hunt": "node --test tools/scavenger-hunt/e2e/scavenger-hunt.e2e.js",
     "test:search-previews": "node --test tools/search-previews/e2e/search-previews.e2e.js",
     "search-previews": "node tools/search-previews/scripts/build.js",
-    "search-previews:image": "node tools/search-previews/scripts/image.js"
+    "search-previews:image": "node tools/search-previews/scripts/image.js",
+    "test:installable-app": "node --test tools/installable-app/e2e/installable-app.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
