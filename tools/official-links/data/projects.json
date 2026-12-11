@@ -103,7 +103,7 @@
       "name": "Koinos Tools",
       "kind": "tools",
       "about": "This site: free tools for the whole Koinos community, and the picture book on its own site.",
-      "sites": ["https://koinos-tools.pages.dev", "https://sams-koinos-book.pages.dev", "https://pocket-signer.pages.dev", "https://github.com/bawcejawn/Koinos-Tools"],
+      "sites": ["https://koinos-tools.pages.dev", "https://sams-koinos-book.pages.dev", "https://pocket-signer.pages.dev", "https://gitlab.com/bawcejawn-group/koinos-tools"],
       "source": "this repo"
     }
   ]
