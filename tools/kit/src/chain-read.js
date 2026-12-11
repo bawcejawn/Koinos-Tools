@@ -263,7 +263,10 @@ export function parseUnits(text, decimals = 8) {
   if (!m) throw new Error('Type an amount like 12 or 0.5 (digits and one dot, no commas).');
   const frac = m[2] ?? '';
   if (frac.length > decimals) throw new Error(`At most ${decimals} digits after the dot.`);
-  return BigInt(m[1] + frac.padEnd(decimals, '0'));
+  const value = BigInt(m[1] + frac.padEnd(decimals, '0'));
+  // Audit AB-146: no token can hold more than u64; a bigger number would wrap when written.
+  if (value > 2n ** 64n - 1n) throw new Error('That is more than a Koinos token can hold.');
+  return value;
 }
 
 // ---- the client ----

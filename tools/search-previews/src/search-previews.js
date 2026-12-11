@@ -17,8 +17,12 @@ export const EXTRA_PAGES = Object.freeze({
   roadmap: { title: `Roadmap · ${SITE_NAME}`, description: 'Everything built and planned for Koinos Tools, in order, with what comes next.' },
 });
 
+// Characters XML 1.0 forbids (most controls, U+FFFE/U+FFFF) and lone surrogate halves: one of them makes the whole
+// feed.xml unreadable (audit AB-146), so they are dropped before escaping.
+const NOT_XML = /[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
 export function escapeAttr(text) {
-  return String(text ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(text ?? '').replace(NOT_XML, '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 const escapeXml = escapeAttr;
 const unescapeAttr = (text) => String(text).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

@@ -172,10 +172,13 @@ const hasPart = (e) => e.staked > 0n || e.rewards > 0n || e.claimed > 0n;
 export async function readStakes(url, owner, { staking = MAINNET.staking, pageSize = LIMITS.stakePage, onProgress = () => {}, ...options } = {}) {
   const user = await addressBytes(owner);
   const total = Number(num(decodeFields(await read(url, staking, ENTRY.getTotalStakes, new Uint8Array(0), options)), 1));
+  // Audit AB-146: a huge count loses precision as a JS number, so "start -= pageSize" stops moving and the loop
+  // never ends. Refuse a count no real pool list has, and never read more than maxPools.
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('The node gave a strange number of pools. Try another node.');
   const stakes = [];
   let blockTime = 0;
   const last = Math.max(0, total - LIMITS.maxPools);
-  for (let start = total; start > last; start -= pageSize) {
+  for (let start = total, pages = 0; start > last && pages * pageSize < LIMITS.maxPools; start -= pageSize, pages += 1) {
     const limit = Math.min(pageSize, start - last);
     onProgress({ step: 'stakes', done: total - start, total });
     const page = decodeStakeList(await read(url, staking, ENTRY.getStakes, encodeMessage([[1, start], [2, limit], [3, user]]), options));
