@@ -14,8 +14,11 @@ but every tool and standard here is meant for any wallet, dapp or node operator.
 
 ## Safety promises
 
-- No page or script here ever asks for a private key or seed phrase.
-- Anything that sends a transaction is signed in your own wallet, never by this code.
+- No Koinos Tools page asks for the private key or seed phrase of your own wallet. Three places hold a key on
+  purpose, only in your browser, and say so on the page: the phone key wallet at pocket-signer.pages.dev (you make or open a key there,
+  kept locked on your device), the picture book's practice guest wallet (a new key made for you: back it up, or move
+  its coins to your own wallet) and gift links (a one-time key travels inside the link and can only claim that gift).
+- Everything else that sends a transaction is signed in your own wallet (Kondor, or the phone key wallet), never by this code.
 - All development and testing happens on a local test chain, never on mainnet.
 - Every change has tests, and anything that builds transactions gets an independent review.
 
@@ -294,7 +297,8 @@ On Windows, step by step:
 
 1. Install Node.js: go to https://nodejs.org, click the **LTS** download button, open the
    downloaded file and click **Next** until it finishes.
-2. On this repo's GitHub page, click the green **Code** button, then **Download ZIP**.
+2. On this repo's GitLab page (https://gitlab.com/bawcejawn-group/koinos-tools), click **Code**, then **zip**
+   under "Download source code".
    Right-click the ZIP in your Downloads folder and choose **Extract All…**, then **Extract**.
 3. Open the extracted folder, click the address bar at the top of the window, type `cmd`
    and press **Enter**. A black command window opens in that folder.
@@ -303,8 +307,9 @@ On Windows, step by step:
 6. Type `npm run serve` and press **Enter**, then open http://localhost:8080 in your browser
    to see the website. Press **Ctrl+C** in the command window to stop it.
 
-Every pull request runs the same tests on Windows and Linux with GitHub Actions (free for
-public repos). Each merge to `main` republishes the website.
+There is no CI server (the code moved to GitLab on 2026-12-10 and CI is off). Every test still runs before anything
+is published: a jobs runner on the owner's PC takes only GitLab `main`, in a fresh copy, runs `npm test`, and
+publishes only when every test passes. `npm run build:pages` does the same by hand (see [SECURITY.md](SECURITY.md)).
 
 ## Contributing
 

@@ -117,8 +117,8 @@ address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io
 (`site/book/real.js`, Carl 2026-12-07): after a practice claim the reader can claim the same airdrop of real BUN or FLOUR on
 mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.pages.dev/ (Carl, 2026-12-06; no passcode):
-`tools/book-site` exports it (`npm run book:export`); that site's own workflow rebuilds it from this repo's `main`
-when Carl runs it (Actions tab, Run workflow) or on a push there: no timer (2026-12-10). The Koinos Tools Pages build turns the old `book/`
+`tools/book-site` exports it (`npm run book:export`, part of `npm run build:pages`) and the export is uploaded to
+Cloudflare Pages from GitLab `main` (Carl's PC jobs runner, or by hand): no timer, no GitHub workflow (2026-12-10). The Koinos Tools Pages build turns the old `book/`
 address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
 it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
 on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
@@ -157,8 +157,9 @@ origin: Koinos Tools `https://koinos-tools.pages.dev`, the book `https://sams-ko
 `https://pocket-signer.pages.dev`. Only `https://koinos-tools.pages.dev` is allowed for Koinos Tools (never the old
 `https://bawcejawn.github.io`, never a `<hash>.` preview copy). Keys saved on phones at the old address stay there:
 the new site says "Moved here. Open your key again with your backup." A linked page may ask only for contract calls, never
-a contract upload. The key page is published from a pinned Koinos-Tools commit (`publish.yml` in the Pocket Signer
-repo), never from `main` on a timer, so a merge here changes nothing live until that pin moves; its export checks the
+a contract upload. The key page is exported from GitLab `main` (`npm run pocket-signer:export`, part of
+`npm run build:pages`) but never published automatically: Carl's PC runner holds each new copy until he approves its
+fingerprint (`approve-pocket-signer.bat`), so a merge here changes nothing live until he does; its export checks the
 koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
 
 Pages that sign never call `window.kondor.getSigner` themselves: they use `walletSigner(address)` and
@@ -433,7 +434,8 @@ chain), never a job of their own; the starter kit adds a new tool's test as a st
 `tests/ci-size.test.js` keeps the job count small. Pull requests test Node 22 on Linux and Windows; main tests every
 Node version. Nothing is skipped: `tests/ci-runs-every-e2e.test.js` still checks every e2e file runs and no failure
 can pass. Push to a pull request only when it is ready for CI (every push restarts the whole run), and refresh a
-stack of pull requests once, not after every merge. The Pages build runs once an hour.
+stack of pull requests once, not after every merge. Nothing builds on a timer: the site is published from GitLab
+`main` by Carl's PC jobs runner after every test passes (see SECURITY.md).
 
 ## Layout
 
@@ -449,6 +451,6 @@ dotfiles). Everything else goes in a folder:
 - `scripts/` repo helper scripts. `tests/` repo-level tests.
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
-- `.github/workflows/ci.yml` tests on every pull request; `pages.yml` publishes `site/` from `main`.
+- `.github/workflows/ci.yml` and `pages.yml` are kept as the list of test and build steps (GitHub is suspended and nothing runs them; `tests/build-pages.test.js` keeps `npm run build:pages` in step with `pages.yml`). Publishing is Carl's PC runner or `npm run build:pages` from GitLab `main`.
 - Apps load `site/sign-preview/v1/` from `koinos-tools.pages.dev` with an integrity hash: never
   rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).
