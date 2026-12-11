@@ -130,6 +130,7 @@ export const TOOL_SOURCES = [
   'tools/contract-playground/src',
   'tools/invoice-tracker/src',
   'tools/mana-sponsor/src',
+  'tools/wallet-profile/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

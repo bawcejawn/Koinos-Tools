@@ -6,7 +6,7 @@
 
 export const TOPICS = {
   wallet: [
-    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send', 'proof-of-when', 'tax-report'] },
+    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send', 'proof-of-when', 'tax-report', 'wallet-profile'] },
     { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety', 'report-scam', 'got-hacked'] },
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names', 'koinos-card', 'invoice-tracker'] },
     { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour', 'installable-app', 'partner-links', 'classroom-pack'] },

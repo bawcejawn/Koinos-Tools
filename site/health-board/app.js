@@ -166,7 +166,7 @@ function renderProducers(stats, watch, vhp = {}) {
     const up = c.uptime && c.uptime.checks
       ? el('p', { class: 'hint', text: `Making blocks in ${c.uptime.active} of ${c.uptime.checks} checks over two weeks (${percent(c.uptime.share)}).` })
       : null;
-    return el('div', { class: `card producer-card${c.verdict === 'silent' ? ' bad' : ''}` },
+    return el('div', { class: `card producer-card${c.verdict === 'silent' ? ' bad' : ''}${c.address === ASKED_PRODUCER ? ' asked' : ''}`, id: `producer-${c.address}` },
       el('h3', {}, title, ' ', el('span', { class: 'pill', text: c.kind === 'pool' ? 'Burn pool' : 'Producer' })),
       c.project ? el('p', { class: 'hint', text: c.project }) : null,
       el('p', {}, el('strong', { text: `${c.blocks.toLocaleString('en-US')} blocks` }), ` · ${percent(c.share)} of these blocks · last ${c.lastTime ? ago(Date.now() - c.lastTime) : '–'}`),
@@ -212,6 +212,11 @@ function notifyNew(alerts) {
   }
 }
 
+const ASKED_PRODUCER = (() => {
+  const v = new URLSearchParams(location.search).get('producer') ?? '';
+  return /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(v) ? v : null;
+})();
+let shownAsked = false;
 let checkAgain = false; // something changed during a check: run one more when it ends
 
 export async function checkNow() {
@@ -227,7 +232,8 @@ export async function checkNow() {
     const results = await Promise.all(nodes.map((n) => checkNode(n.url)));
     const rated = rateNodes(results, { chainId: list.chainId }).map((r, i) => ({ ...nodes[i], ...r }));
     renderNodes(rated);
-    const watch = myProducers();
+    // ?producer=<address> (from a wallet profile): always show that producer's card, even if not on the watch list.
+    const watch = [...new Set([...myProducers(), ...(ASKED_PRODUCER ? [ASKED_PRODUCER] : [])])];
     let stats = null;
     const reader = pickReadNode(rated);
     if (reader) {
@@ -247,6 +253,10 @@ export async function checkNow() {
     } else {
       $('producers').replaceChildren();
       $('producers-note').textContent = 'No working node to read blocks from.';
+    }
+    if (ASKED_PRODUCER && !shownAsked) {
+      const card = document.getElementById(`producer-${ASKED_PRODUCER}`);
+      if (card) { shownAsked = true; card.scrollIntoView({ block: 'center' }); }
     }
     const alerts = assess({ nodes: rated, producers: stats, watch });
     renderSummary(alerts);

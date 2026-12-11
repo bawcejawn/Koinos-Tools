@@ -102,6 +102,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Contract playground](research/contract-playground.md): a form for any checked contract's read functions, checked ABIs only (item 148).
 - [Invoice tracker](research/invoice-tracker.md): invoices to print or send, optional KOIN Pay me links, paid or not read from the chain (item 149).
 - [Mana sponsor for any app](research/mana-sponsor.md): Carl's Mana Station made into a station anyone can run: daily Mana per wallet, plans paid in a token, gifts, tickets (item 130).
+- [Wallet profile](research/wallet-profile.md): what exists and how it is built (item 169).
 
 ## Upstream proposals
 

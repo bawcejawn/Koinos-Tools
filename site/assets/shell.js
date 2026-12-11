@@ -111,11 +111,27 @@ export function searchKind(query) {
   return { kind: 'words', value: q };
 }
 
+/** "My profile" for the connected wallet (its public address, remembered by wallet.js), or null. */
+export function myProfileShortcut(address) {
+  if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(address ?? ''))) return null;
+  return { icon: '🪪', name: 'My profile', tagline: 'Your balance, pools, @names and contracts, with buttons to act', href: href(`wallet-profile/?address=${encodeURIComponent(address)}`) };
+}
+
+function rememberedKoinos() {
+  try {
+    const raw = globalThis.localStorage?.getItem('koinos-tools.wallet.koinos') ?? '';
+    let list;
+    try { list = JSON.parse(raw); } catch { list = raw; }
+    return (Array.isArray(list) ? list : [list]).find((a) => typeof a === 'string' && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)) ?? '';
+  } catch { return ''; }
+}
+
 /** The first search result for an address, transaction or @name, or null for plain words. */
 export function searchShortcut(query) {
   const s = searchKind(query);
   const short = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
-  if (s.kind === 'address') return { icon: '🔎', name: `Look up ${short(s.value)}`, tagline: 'Wallet or contract? What it is, warnings, and every tool for it', href: href(`address-book/?address=${encodeURIComponent(s.value)}&check=1#target`) };
+  // Carl, 2026-12-11: an address opens its profile card (balance, pools, @names, contracts, producer, safety check).
+  if (s.kind === 'address') return { icon: '🪪', name: `Profile of ${short(s.value)}`, tagline: 'Balance, pools, @names, contracts it runs, and a safety check', href: href(`wallet-profile/?address=${encodeURIComponent(s.value)}`) };
   if (s.kind === 'tx') return { icon: '🧾', name: `Explain transaction ${short(s.value)}`, tagline: 'What it did, in plain words', href: href(`tx-explainer/?id=${encodeURIComponent(s.value)}`) };
   if (s.kind === 'name') return { icon: '🏷️', name: `Look up @${s.value}`, tagline: 'Who owns this @name', href: href(`names/?q=${encodeURIComponent(s.value)}`) };
   return null;
@@ -145,9 +161,17 @@ function searchBox() {
         make('span', { class: 'site-link-text' }, make('strong', { text: shortcut.name }), make('span', { text: shortcut.tagline }))));
     }
     if (input.value.trim() && !found.length && !shortcut) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
-    list.hidden = !input.value.trim();
+    // An empty box with a wallet connected offers "My profile".
+    const mine = input.value.trim() ? null : myProfileShortcut(rememberedKoinos());
+    if (mine) {
+      list.append(make('a', { href: mine.href, class: 'site-menu-item site-search-shortcut' },
+        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: mine.icon }),
+        make('span', { class: 'site-link-text' }, make('strong', { text: mine.name }), make('span', { text: mine.tagline }))));
+    }
+    list.hidden = !input.value.trim() && !mine;
   };
   input.addEventListener('input', draw);
+  input.addEventListener('focus', draw);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { input.value = ''; draw(); }
     if (e.key === 'Enter') {

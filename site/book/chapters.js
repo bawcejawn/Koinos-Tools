@@ -488,6 +488,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['invoice-tracker'],
       },
+      {
+        id: 'wallet-profile',
+        text: 'Sam taps his address. One card shows his coins, his pool share, his @name and his game. Only he gets the buttons.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['wallet-profile'],
+      },
     ],
   },
   {

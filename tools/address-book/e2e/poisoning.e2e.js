@@ -89,9 +89,10 @@ test('address poisoning alarm on the address book page', { timeout: 3 * 60_000 }
     await page.goto(`${site}/`);
     await page.fill('.site-search input', ME);
     const first = page.locator('.site-search-results a').first();
-    assert.match(await first.textContent(), /Look up 1AFMFj…5FeC/);
-    await first.click();
-    await page.waitForURL(/\/address-book\/\?address=/);
+    // The search box opens the address's profile; its safety check is this page.
+    assert.match(await first.textContent(), /Profile of 1AFMFj…5FeC/);
+    assert.match(await first.getAttribute('href'), /wallet-profile\/\?address=/);
+    await page.goto(`${site}/address-book/?address=${ME}&check=1#target`);
     await page.waitForFunction(() => /Checked:|Could not/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
     assert.match(await page.textContent('#status'), /Checked:/);
     const links = await page.$$eval('#result-links a', (as) => as.map((a) => [a.textContent, new URL(a.href).pathname.split('/').at(-2), new URL(a.href).searchParams.get('address')]));

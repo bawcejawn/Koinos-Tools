@@ -2001,6 +2001,18 @@
       "status": "live",
       "summary": "Replays the December 10, 2026 Vortex bridge exploit on the Koinos side: when it happened, the path the KOIN took in and out, a short animated replay, and automatic safeguards that would have stopped or limited it.",
       "page": "vortex-exploit"
+    },
+    {
+      "id": "wallet-profile",
+      "number": 169,
+      "name": "Wallet profile",
+      "icon": "🪪",
+      "tagline": "One wallet at a glance: balance, pools, @names, contracts it runs",
+      "kind": "tool",
+      "category": "wallet",
+      "status": "live",
+      "summary": "Type or search any address to see its profile: KOIN, VHP, Mana and tokens, liquidity in A Few Pools and KoinDX pools, its @names, the Koinos Tools contracts it runs (with a link to manage each) and whether it makes blocks. Your own wallet gets buttons to act; everyone else's is read only.",
+      "page": "wallet-profile"
     }
   ]
 }

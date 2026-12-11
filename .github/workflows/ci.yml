@@ -971,3 +971,7 @@ jobs:
       - name: "Invoice tracker page"
         timeout-minutes: 15
         run: npm run test:invoice-tracker
+      # The Wallet profile page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Wallet profile page"
+        timeout-minutes: 15
+        run: npm run test:wallet-profile

@@ -743,5 +743,13 @@ export const TOOLS = [
   "icon": "🌀",
   "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
   "category": "network"
+ },
+ {
+  "id": "wallet-profile",
+  "page": "wallet-profile",
+  "name": "Wallet profile",
+  "icon": "🪪",
+  "tagline": "One wallet at a glance: balance, pools, @names, contracts it runs",
+  "category": "wallet"
  }
 ];
