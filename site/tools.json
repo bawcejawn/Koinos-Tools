@@ -779,7 +779,7 @@
       "kind": "tool",
       "category": "wallet",
       "status": "live",
-      "summary": "A simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.",
+      "summary": "A simple GitLab form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check.",
       "page": "report-scam"
     },
     {

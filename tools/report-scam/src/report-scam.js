@@ -53,16 +53,42 @@ export function cleanTarget(kind, text) {
   return ADDRESS.test(raw) ? raw : null;
 }
 
-/** One issue (GitHub REST shape) -> a report, or null when it is not a confirmed, readable report. */
+/**
+ * One issue -> a report, or null when it is not a confirmed, readable report. Reads both shapes: GitLab's issues API
+ * ({ iid, description, labels: ['name'] }: where the page's "Report" link files them since the move, audit AB-143)
+ * and the old GitHub one ({ number, body, labels: [{ name }] }).
+ */
 export function reportOf(issue) {
   const labels = (issue?.labels ?? []).map((l) => (typeof l === 'string' ? l : l?.name));
   if (!labels.includes(CONFIRMED) || labels.includes(REJECTED) || issue?.pull_request) return null;
-  const f = formFields(issue.body);
+  const number = issue.iid ?? issue.number;
+  const f = formFields(issue.description ?? issue.body);
   const kind = KINDS[f['What is it?']];
   const reason = REASONS[f['What kind of scam?']];
   const target = kind ? cleanTarget(kind, f['Address or link']) : null;
-  if (!kind || !reason || !target || !Number.isInteger(issue.number)) return null;
-  return { kind, target, reason, issue: issue.number, reported: String(issue.created_at ?? '').slice(0, 10) || null };
+  if (!kind || !reason || !target || !Number.isInteger(number) || number < 1) return null;
+  return { kind, target, reason, issue: number, reported: String(issue.created_at ?? '').slice(0, 10) || null };
+}
+
+/** GitLab project id of the repo (public; its issues API needs no sign-in). */
+export const GITLAB_PROJECT = 90164035;
+
+/**
+ * Every issue labelled scam-confirmed, read from GitLab's public issues API (read only, no token). At most `pages`
+ * pages of 100. Only this repo's own issues: no node, no other site.
+ */
+export async function fetchGitlabIssues({ fetchFn = globalThis.fetch, pages = 10, timeoutMs = 20_000 } = {}) {
+  const all = [];
+  for (let page = 1; page <= pages; page += 1) {
+    const url = `https://gitlab.com/api/v4/projects/${GITLAB_PROJECT}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=${page}`;
+    const r = await fetchFn(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) throw new Error(`GitLab answered ${r.status} for the scam reports`);
+    const list = await r.json();
+    if (!Array.isArray(list)) throw new Error('GitLab did not send a list of issues');
+    all.push(...list);
+    if (list.length < 100) break;
+  }
+  return all;
 }
 
 /** All issues -> the open file. The oldest report of a target wins; sorted by target. */

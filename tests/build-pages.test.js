@@ -7,7 +7,7 @@ import { STEPS } from '../scripts/build-pages.js';
 test('build:pages runs every npm step of the Pages build, in the same order, and nothing that reads a node', () => {
   const yml = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
   const build = yml.slice(yml.indexOf('\n  build:'));
-  const inYml = [...build.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]).filter((n) => n !== 'scam-reports');
+  const inYml = [...build.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]);
   const names = STEPS.map((s) => (Array.isArray(s) ? s[0] : s));
   assert.equal(names[0], 'test', 'the publish gate: every test runs before anything is built (AB-046)');
   names.shift();
