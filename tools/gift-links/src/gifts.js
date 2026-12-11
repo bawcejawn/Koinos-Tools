@@ -240,22 +240,29 @@ export async function listAccountGifts({ provider, contract, account, limit = 50
 /**
  * Gifts a wallet gave, newest first: pages through its whole list (gifts others claimed TO this wallet sit in the
  * same list, so junk can't push the wallet's own gifts out of view: AB-015's sibling). Stops at `want` gifts or
- * after `maxReads` reads; `more` says older entries were not read.
+ * after `maxReads` reads; `more` says older entries were not read, and then `next` is where to go on from (pass it
+ * back as `start`): however many junk entries sit on top, the page can always read on to the wallet's own gifts
+ * (audit AB-139).
  */
-export async function listGiverGifts({ provider, contract, giver, want = 20, maxReads = 20 }) {
+export async function listGiverGifts({ provider, contract, giver, want = 20, maxReads = 20, start = '0' }) {
   const fns = giftsContract(contract, provider).functions;
   const out = [];
-  let start = '0';
+  let from = /^\d{1,20}$/.test(String(start)) ? String(start) : '0';
   for (let read = 0; read < maxReads; read += 1) {
-    const { result } = await fns.get_account_gifts({ account: giver, start, limit: 50, descending: true });
+    const { result } = await fns.get_account_gifts({ account: giver, start: from, limit: 50, descending: true });
     const page = (result?.gifts ?? []).map(normalizeGift);
-    for (const g of page) if (g.giver === giver && out.length < want) out.push(g);
-    if (out.length >= want || page.length < 50) return { gifts: out, more: out.length >= want && page.length === 50 };
+    for (const g of page) {
+      if (g.giver !== giver) continue;
+      out.push(g);
+      // full: go on later from just below the last gift shown (start itself is included)
+      if (out.length >= want) return BigInt(g.id) > 1n ? { gifts: out, more: true, next: String(BigInt(g.id) - 1n) } : { gifts: out, more: false, next: null };
+    }
+    if (page.length < 50) return { gifts: out, more: false, next: null };
     const last = BigInt(page[page.length - 1].id);
-    if (last <= 1n) return { gifts: out, more: false };
-    start = String(last - 1n); // start itself is included
+    if (last <= 1n) return { gifts: out, more: false, next: null };
+    from = String(last - 1n);
   }
-  return { gifts: out, more: true };
+  return { gifts: out, more: true, next: from };
 }
 
 /**
