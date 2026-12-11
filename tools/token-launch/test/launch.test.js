@@ -155,7 +155,7 @@ const NOW = Date.UTC(2027, 0, 1);
 const DAY = 24 * 3600 * 1000;
 const HOUR = 3600 * 1000;
 const ALL = {
-  ...GOOD, taxBurnPercent: '25', mintable: true, mintCap: '2,000,000', mintDays: '365', team: true, teamAmount: '100,000', teamWallet: OTHER,
+  ...GOOD, taxBurnPercent: '25', mintable: true, mintCap: '2,000,000', mintDays: '365', team: true, teamAmount: '100000', teamWallet: OTHER,
   teamDays: '90', teamCliffDays: '30', limits: true, maxWalletPercent: '1', maxTxPercent: '0.5', limitsDays: '7', tradingDelay: true, tradingHours: '24',
   logoUrl: 'https://example.com/logo.png', website: 'https://example.com', description: 'A test token.',
 };
