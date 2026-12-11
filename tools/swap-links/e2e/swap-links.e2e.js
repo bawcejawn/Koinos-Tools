@@ -52,6 +52,10 @@ test('swap links page', { timeout: 5 * 60_000 }, async (t) => {
     const link = `https://afewpools.com/swap.html?from=${KOIN}&to=${UP}&amount=10`;
     assert.equal(await page.textContent('#link'), link);
     assert.equal(await page.getAttribute('#open', 'href'), link);
+    // The same link as a QR code to save (drawn here, nothing loaded).
+    assert.match(await page.getAttribute('#swap-qr-download', 'href'), /^data:image\/png;base64,/);
+    const dark = await page.$eval('#swap-qr', (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 50) n += 1; return n; });
+    assert.ok(dark > 1000, 'the QR code is drawn');
     assert.match(await page.textContent('#embed'), /^<iframe src="https:\/\/afewpools\.com\/embed\.html\?from=19GY.*&amp;amount=10" title="Swap on A Few Pools"/);
     assert.match(await page.textContent('#link-html'), />Swap KOIN for UP on A Few Pools<\/a>$/);
     await page.click('details.advanced summary');
@@ -78,6 +82,7 @@ test('swap links page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#link'), '');
     assert.equal(await page.textContent('#embed'), '');
     assert.ok(await page.isDisabled('#preview'));
+    assert.ok(await page.locator('#swap-qr').isHidden(), 'no QR code for a bad link');
     await page.fill('#amount', '');
     await page.selectOption('#to', { label: 'UP' });
     assert.match(await page.textContent('#status'), /two different tokens/);

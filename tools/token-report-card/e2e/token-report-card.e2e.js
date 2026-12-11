@@ -61,7 +61,10 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     const state = await mainnetState({ evil: true });
     const { page, errors, dialogs } = await open(`?token=${UP}`, state);
     await page.waitForSelector('#results:not([hidden])');
-    assert.equal(await page.textContent('.grade-letter'), 'B'); // fair grading: taxes we can't read cost nothing
+    assert.equal(await page.textContent('.grade-letter'), 'B');
+    // Pick as you type: the verified token list fills the box's suggestions (symbol and name; the value is the address).
+    await page.waitForFunction(() => document.querySelectorAll('#known-tokens option').length > 10);
+    assert.match(await page.getAttribute(`#known-tokens option[value="${UP}"]`, 'label'), /^UP · /); // fair grading: taxes we can't read cost nothing
     // Fair ways up, with links that stay on this site
     assert.equal(await page.isVisible('#improve'), true);
     assert.match(await page.textContent('#improve-promise'), /No one can pay for a better grade/);

@@ -283,7 +283,20 @@ if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+// Pick from the verified token list as you type (name or symbol); the box keeps the address.
+async function fillKnownTokens() {
+  try {
+    lists ??= await loadSiteFiles(new URL('../', location.href).href);
+    const tokens = Array.isArray(lists?.files?.tokenList?.tokens) ? lists.files.tokenList.tokens : [];
+    const box = document.getElementById('known-tokens');
+    box.replaceChildren(...tokens
+      .filter((t) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(t?.address ?? '')))
+      .slice(0, 200)
+      .map((t) => Object.assign(document.createElement('option'), { value: t.address, label: `${String(t.symbol ?? '').slice(0, 16)} · ${String(t.name ?? '').slice(0, 40)}` })));
+  } catch { /* the box still takes an address */ }
+}
 showRows();
+fillKnownTokens();
 const fromLink = params.get('token') ?? '';
 if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) {
   ui.token.value = fromLink;
