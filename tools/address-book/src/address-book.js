@@ -295,6 +295,7 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   // The token list: a real token, or a known copy.
   const listed = k.tokenList?.tokens.find((t) => t.address === address) ?? null;
   const copy = k.tokenList?.lookalikes?.find((t) => t.address === address) ?? null;
+  facts.token = listed ? { symbol: listed.symbol, tier: tierOf(listed) } : null;
   if (copy) add('danger', `This is a known copy of a real token (${copy.symbol}): ${copy.reason ?? 'not the real one'}.`);
   else if (listed) add(tierOf(listed) === 'verified' ? 'ok' : 'info', `This is the ${listed.symbol} token contract (${tierOf(listed) === 'verified' ? 'verified' : `on the token list, ${tierOf(listed)}`}). Tokens are not wallets: sending tokens to a token's own address usually loses them.`);
 

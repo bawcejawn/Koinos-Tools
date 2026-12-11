@@ -44,9 +44,11 @@ test('links go only to this project and to its own tool pages', () => {
   }
 });
 
-test('a link only fills the check box; nothing is read until Check is clicked', () => {
+test('a link only fills the check box; the check (reads only) runs by itself only from the site search (&check=1)', () => {
   assert.match(app, /if \(fromLink && \/\^1\[1-9A-HJ-NP-Za-km-z\]\{25,34\}\$\/\.test\(fromLink\)\) ui\.target\.value = fromLink;/);
-  assert.doesNotMatch(app.slice(app.indexOf('// ---- start ----')), /check\(\)/);
+  const start = app.slice(app.indexOf('// ---- start ----'));
+  assert.deepEqual([...start.matchAll(/check\(\)/g)].length, 1);
+  assert.match(start, /if \(ui\.target\.value && params\.get\('check'\) === '1'\) check\(\);/);
 });
 
 test('nodes: mainnet is the official node, local is the kit on this computer', () => {

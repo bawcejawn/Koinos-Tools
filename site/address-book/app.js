@@ -9,6 +9,7 @@ import {
 import { describe, makeContext as historyContext, readHistoryPage, addTimes, tokenOf, amountWords } from '../lib/tools/wallet-history/src/history.js';
 import { scanForPoisoning, splitForShow } from '../lib/tools/address-book/src/poisoning.js';
 import { dealCard } from '../lib/tools/address-book/src/trust.js';
+import { relatedTools } from '../lib/tools/address-book/src/related.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
@@ -77,9 +78,9 @@ function keep(next) {
   renderBook();
 }
 
-const pageLink = (folder, address, choice) => {
+const pageLink = (folder, address, choice, param = 'address') => {
   const u = new URL(`../${folder}/`, location.href);
-  u.searchParams.set('address', address);
+  u.searchParams.set(param, address);
   if (choice === 'local') u.searchParams.set('network', 'local');
   return u.href;
 };
@@ -271,11 +272,9 @@ function render(r, choice) {
   ui.dealList.replaceChildren(...dealCard(r.facts).flatMap((row) => [el('dt', { text: row.label }), el('dd', { text: row.value })]));
   ui.findings.replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level}` },
     el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ', el('span', { text: f.text }))));
-  ui.resultLinks.replaceChildren(
-    el('a', { href: pageLink('wallet-history', r.address, choice), text: 'Its history' }),
-    el('a', { href: pageLink('portfolio', r.address, choice), text: 'What it holds' }),
-    el('a', { href: pageLink('wallet-scanner', r.address, choice), text: 'Full safety scan' }),
-  );
+  // More about this address: the tools that fit what it is (a wallet, a contract, a token).
+  ui.resultLinks.replaceChildren(el('strong', { text: 'More about this address: ' }),
+    ...relatedTools(r.facts).map((t) => el('a', { href: pageLink(t.page, r.address, choice, t.param), text: t.text })));
   if (!r.label) {
     ui.entryAddress.value = r.address;
     ui.entryLabel.value = '';
@@ -347,4 +346,6 @@ poison.scan.addEventListener('click', async () => {
     ui.network.value = 'local';
     ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
   }
+  // From the site search box (&check=1): the check is only reads, so it runs at once.
+  if (ui.target.value && params.get('check') === '1') check();
 })();

@@ -99,6 +99,28 @@ export function searchTools(query, tools = TOOLS) {
   return tools.filter((t) => words.every((w) => `${t.name} ${t.tagline}`.toLowerCase().includes(w)));
 }
 
+/**
+ * What the search box does with a query (Carl, 2026-12-11: "type a wallet or contract address into the search bar"):
+ * an address opens its check with every tool that fits; a transaction id opens the explainer; @name opens names.
+ */
+export function searchKind(query) {
+  const q = String(query ?? '').trim();
+  if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(q)) return { kind: 'address', value: q };
+  if (/^0x1220[0-9a-fA-F]{64}$/.test(q)) return { kind: 'tx', value: q.toLowerCase() };
+  if (/^@[a-z0-9][a-z0-9.-]{1,31}$/i.test(q)) return { kind: 'name', value: q.slice(1).toLowerCase() };
+  return { kind: 'words', value: q };
+}
+
+/** The first search result for an address, transaction or @name, or null for plain words. */
+export function searchShortcut(query) {
+  const s = searchKind(query);
+  const short = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
+  if (s.kind === 'address') return { icon: '🔎', name: `Look up ${short(s.value)}`, tagline: 'Wallet or contract? What it is, warnings, and every tool for it', href: href(`address-book/?address=${encodeURIComponent(s.value)}&check=1#target`) };
+  if (s.kind === 'tx') return { icon: '🧾', name: `Explain transaction ${short(s.value)}`, tagline: 'What it did, in plain words', href: href(`tx-explainer/?id=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'name') return { icon: '🏷️', name: `Look up @${s.value}`, tagline: 'Who owns this @name', href: href(`names/?q=${encodeURIComponent(s.value)}`) };
+  return null;
+}
+
 function toolLink(t, cls) {
   return make('a', { href: pageHref(t), class: cls },
     make('span', { class: 'site-icon', 'aria-hidden': 'true', text: t.icon }),
@@ -111,12 +133,18 @@ function closeMenus(except) {
 
 function searchBox() {
   const box = make('div', { class: 'site-search', role: 'search' });
-  const input = make('input', { type: 'search', placeholder: 'Find a tool…', 'aria-label': 'Find a tool', autocomplete: 'off', spellcheck: 'false' });
+  const input = make('input', { type: 'search', placeholder: 'Find a tool, or paste an address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
   const list = make('div', { class: 'site-search-results', hidden: true });
   const draw = () => {
-    const found = searchTools(input.value).slice(0, 8);
+    const shortcut = searchShortcut(input.value);
+    const found = shortcut ? [] : searchTools(input.value).slice(0, 8);
     list.replaceChildren(...found.map((t) => toolLink(t, 'site-menu-item')));
-    if (input.value.trim() && !found.length) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
+    if (shortcut) {
+      list.append(make('a', { href: shortcut.href, class: 'site-menu-item site-search-shortcut' },
+        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: shortcut.icon }),
+        make('span', { class: 'site-link-text' }, make('strong', { text: shortcut.name }), make('span', { text: shortcut.tagline }))));
+    }
+    if (input.value.trim() && !found.length && !shortcut) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
     list.hidden = !input.value.trim();
   };
   input.addEventListener('input', draw);

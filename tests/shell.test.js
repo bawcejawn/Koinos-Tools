@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
 import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -139,4 +139,16 @@ test('a group page is the contents with ?group=<id>; anything else shows the who
   assert.equal(pickedGroup('?group=nope'), null);
   assert.equal(pickedGroup(''), null);
   for (const g of GROUPS) assert.ok(g.blurb, `${g.id} has a one-line blurb for its page`);
+});
+
+test('search box: an address opens its check with related tools; a transaction id and an @name open their pages', () => {
+  const a = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+  assert.deepEqual(searchKind(` ${a} `), { kind: 'address', value: a });
+  const s = searchShortcut(a);
+  assert.match(s.href, /\/address-book\/\?address=199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB&check=1#target$/);
+  assert.equal(s.name, 'Look up 199cBB…D8bB');
+  const tx = `0x1220${'AB'.repeat(32)}`;
+  assert.match(searchShortcut(tx).href, new RegExp(`/tx-explainer/\\?id=0x1220${'ab'.repeat(32)}$`));
+  assert.match(searchShortcut('@Carl').href, /\/names\/\?q=carl$/);
+  for (const q of ['swap', 'mana calculator', '1short', '0x1234', '@', 'I0lO1abcdefghijklmnopqrstuvwxyz']) assert.equal(searchShortcut(q), null, q);
 });
