@@ -129,7 +129,9 @@ cross-chain pages, the twin of A Few Pools' Koinos offer board:
   listings, and every message also checks 3 earlier messages on the same listing, so expired messages can't pile up.
   The library reads every page of a list at one block, so nothing moves between pages.
 - Messages are free, so many throwaway wallets can still flood one listing with OPEN messages (3 each). Pages read up to 200
-  messages and must say when there are more (`readEvmReplies(..., { details: true })` gives `complete`). Paid
+  messages and must say when there are more (`readEvmReplies(..., { details: true })` gives `complete`). A flood can't
+  bury a reply for good (AB-104): `nextPage` goes back in as `startPage` to read on, and `from: [maker, taker]` keeps only
+  the replies of the wallets in the deal. Paid
   listings cost at least $1 each, and pages read up to 2000 of them.
 - Several wallets can list the same escrow deal, so pages show a kind 1 listing only after `checkEvmListing`: the
   escrow passes `checkEvmEscrow`, the lister is the deal's maker and the deal is open and before its deadline at chain

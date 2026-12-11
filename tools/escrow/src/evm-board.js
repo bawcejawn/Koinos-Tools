@@ -243,15 +243,15 @@ export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled
 // block, once more at 'latest'); entries are de-duplicated either way.
 // `complete` says whether every page was read. Returns { list, complete, stale } (stale: ids seen there that are
 // closed now, for prune).
-async function readOpenList(url, board, countData, pageData, { nowMs, pages }, opts) {
+async function readOpenList(url, board, countData, pageData, { nowMs, pages, startPage = 0 }, opts) {
   if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
   const block = await latestBlock(url, opts);
   try {
-    return await readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block);
+    return await readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage }, opts, block);
   } catch {
     // a public node spread over several machines may send the read to one a block behind ("header not found"):
     // read once more at 'latest' (entries are still de-duplicated; a bad answer is refused again)
-    return readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, 'latest');
+    return readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage }, opts, 'latest');
   }
 }
 
@@ -259,15 +259,17 @@ async function readOpenList(url, board, countData, pageData, { nowMs, pages }, o
 // reads, so a page must say "there are more than shown" whenever list.complete is false.
 const withComplete = (r) => Object.assign(r.list, { complete: r.complete });
 
-async function readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block) {
+async function readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage = 0 }, opts, block) {
   const h = hexAnswer(await call(url, board, countData, opts, block));
   if (h.length !== 64) bad();
   const count = wordAt(h, 0);
   const out = [];
   const stale = [];
   const seen = new Set();
-  let read = 0n;
-  for (let p = 0; p < pages && read < count; p++) {
+  const first = Number.isSafeInteger(startPage) && startPage > 0 ? startPage : 0;
+  let read = BigInt(first * BOARD_MAX_READ);
+  let p = first;
+  for (; p < first + pages && read < count; p++) {
     const list = readListingArray(await call(url, board, pageData(BigInt(p * BOARD_MAX_READ)), opts, block));
     for (const l of list) {
       if (seen.has(l.id)) continue;
@@ -276,9 +278,10 @@ async function readOpenListAt(url, board, countData, pageData, { nowMs, pages },
       else stale.push(l.id);
     }
     read += BigInt(list.length);
-    if (list.length < BOARD_MAX_READ) break;
+    if (list.length < BOARD_MAX_READ) { p += 1; break; }
   }
-  return { list: out, complete: read >= count, stale };
+  // nextPage: where to read on (pass it back as startPage) when this read stopped before the end (AB-104)
+  return { list: out, complete: read >= count, stale, nextPage: read >= count ? null : p };
 }
 
 /** Open paid listings (kinds 1 and 2; `kind` 0 = both), up to `pages` pages of 50. Messages are not here
@@ -291,11 +294,15 @@ export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages =
 }
 
 /** The open messages that answer listing (or message) `id` (up to `pages` pages of 50). Newest first. Messages are
- *  free, so many wallets can flood one listing: with { details: true } it returns { list, complete, stale }, and a
- *  page must say "more messages than shown" when complete is false. */
-export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false } = {}, opts) {
-  const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
-  r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id)).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+ *  free, so many wallets can flood one listing: with { details: true } it returns { list, complete, stale, nextPage },
+ *  and a page must say "more messages than shown" when complete is false. AB-104: flooding can't bury a reply for
+ *  good: `startPage: nextPage` reads on from where the last read stopped, and `from` keeps only the replies of the
+ *  wallets you are talking to (e.g. the deal's maker and taker). */
+export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false, startPage = 0, from = [] } = {}, opts) {
+  const only = (Array.isArray(from) ? from : [from]).filter(Boolean).map((w) => checkEvmAddress(w, 'wallet'));
+  const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages, startPage }, opts);
+  r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id) && (!only.length || only.some((w) => sameAddress(w, l.lister))))
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   return details ? r : withComplete(r);
 }
 

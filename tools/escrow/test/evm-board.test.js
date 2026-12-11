@@ -255,3 +255,39 @@ test('AB-110: my listings show each listing once and only my own, even when a no
   const other = await readEvmMyListings('http://x', BOARD, '0x4444444444444444444444444444444444444444', { fetchFn: fakeRpc(() => twice) });
   assert.deepEqual(other, [], 'entries by another wallet are not shown as mine');
 });
+
+test('AB-104: a flood of free messages can\'t bury a reply for good: read on from nextPage, or keep only chosen wallets', async () => {
+  // 130 open messages on listing 7: read 50 per page; page k holds ids k*50+1 ..
+  const pageAt = (skip) => {
+    const n = Math.max(0, Math.min(50, 130 - skip));
+    const items = Array.from({ length: n }, (_, i) => tuple({ id: BigInt(skip + i + 1), kind: 3n, refId: 7n, note: 'm', expires: 10_000n }));
+    let at = 32 * n;
+    const heads = items.map((m) => { const h = W(at); at += m.length / 2; return h; }).join('');
+    return `0x${W(32)}${W(n)}${heads}${items.join('')}`;
+  };
+  const skips = [];
+  const fetchFn = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    const data = body.params?.[0]?.data ?? '';
+    let result;
+    if (body.method === 'eth_getBlockByNumber') result = { number: '0x99' };
+    else if (data.startsWith(BOARD_SEL.openReplyCount)) result = `0x${W(130)}`;
+    else {
+      const skip = Number(BigInt(`0x${data.slice(74, 138)}`));
+      skips.push(skip);
+      result = pageAt(skip);
+    }
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
+  };
+  const first = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 1, details: true }, { fetchFn });
+  assert.equal(first.complete, false);
+  assert.equal(first.nextPage, 1);
+  const rest = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 4, startPage: first.nextPage, details: true }, { fetchFn });
+  assert.deepEqual(skips, [0, 50, 100]);
+  assert.equal(rest.list.length, 80);
+  assert.equal(rest.complete, true);
+  assert.equal(rest.nextPage, null);
+  // only the wallets you are talking to: LISTER wrote these; another wallet's filter shows none
+  assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: [LISTER] }, { fetchFn })).length, 130);
+  assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: ESC }, { fetchFn })).length, 0);
+});
