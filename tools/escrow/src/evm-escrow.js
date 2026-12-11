@@ -10,7 +10,7 @@
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
 import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
-import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic, strictUint } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
@@ -49,12 +49,8 @@ export const MADE_TOPIC = topic('Made(uint256,address,address,address,uint256,ad
 // estimate; unused gas is not paid. e2e/evm-escrow.e2e.js sends every action with these limits.
 export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0', cancelTo: '0x493e0' }); // 400k, 600k, 300k, 300k, 300k
 
-const U256 = 2n ** 256n - 1n;
-const word = (n) => {
-  const v = BigInt(n);
-  if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+// strict: a BigInt, safe whole Number or decimal digits only (AB-110)
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => {
   const h = String(a).toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
@@ -178,8 +174,8 @@ export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToke
   checkEvmAddress(contract, 'escrow address');
   const sellToken = side(sellIn, 'token you put in');
   const wantToken = side(wantIn, 'token you want');
-  const sa = BigInt(sellAmount);
-  const wa = BigInt(wantAmount);
+  const sa = strictUint(sellAmount);
+  const wa = strictUint(wantAmount);
   if (sa <= 0n || wa <= 0n) throw new Error('Both amounts must be more than 0. Nothing was sent.');
   if (sameAddress(sellToken, wantToken)) throw new Error('Pick two different tokens. Nothing was sent.');
   const t = taker ? checkEvmAddress(taker, 'taker address') : NATIVE;
@@ -203,8 +199,9 @@ export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs =
   if (deal.state !== 'open') throw new Error('This deal is not open any more. Nothing was sent.');
   if (!(nowMs < deal.deadlineMs)) throw new Error('This deal has passed its end date. Nothing was sent.');
   bigints(deal);
-  const pf = BigInt(payFee);
-  const gf = BigInt(getFee);
+  // a negative BigInt reaches the 0.15% check below; anything that is not a whole number is refused (AB-110)
+  const pf = typeof payFee === 'bigint' ? payFee : strictUint(payFee);
+  const gf = typeof getFee === 'bigint' ? getFee : strictUint(getFee);
   if (pf < 0n || gf < 0n || pf > maxEscrowFee(deal.wantAmount) || gf > maxEscrowFee(deal.sellAmount)) throw new Error('The fee can be at most 0.15% of each side. Nothing was sent.');
   return {
     to: contract,
@@ -228,7 +225,9 @@ export const buildEvmReturn = (contract, id) => ({ to: contract, data: `${ESCROW
 /** What a take pays and gets, for the "Check before you sign" box. */
 export function takeSummary(deal, { payFee, getFee }) {
   bigints(deal);
-  return { pay: deal.wantAmount + BigInt(payFee), get: deal.sellAmount - BigInt(getFee), makerGets: deal.wantAmount, fees: { want: BigInt(payFee), sell: BigInt(getFee) } };
+  const pf = strictUint(payFee);
+  const gf = strictUint(getFee);
+  return { pay: deal.wantAmount + pf, get: deal.sellAmount - gf, makerGets: deal.wantAmount, fees: { want: pf, sell: gf } };
 }
 
 // a deal's amounts must be BigInts read from the chain (readEvmDeal), never text from a link: '100' + 0n is '1000'

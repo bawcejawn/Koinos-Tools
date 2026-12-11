@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ESCROW_RUNTIME, ESCROW_SEL, buildEvmTake, checkEvmEscrow, readEvmDeal, readEvmDealCount, takeSummary } from '../src/evm-escrow.js';
-import { NATIVE } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, strictUint } from '../../cross-chain-swap/src/evm.js';
+import { buildEvmCancel, buildEvmMake, buildEvmReturn } from '../src/evm-escrow.js';
+import { buildEvmBoardCancel } from '../src/evm-board.js';
 
 const C = '0x1111111111111111111111111111111111111111';
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
@@ -105,4 +107,19 @@ test('AB-116: a real chain missing from every list (Blast, Celo, Mantle, Unichai
     assert.equal(fee.ok, false, chainId);
     assert.match(fee.reason, /not on this chain yet/, chainId);
   }
+});
+
+test('AB-110: call numbers must be whole numbers of the expected kind, never turned into one', () => {
+  const C = '0x00000000000000000000000000000000000000c1';
+  for (const ok of [0n, 5n, 7, '12', 2n ** 256n - 1n]) assert.equal(typeof strictUint(ok), 'bigint');
+  for (const bad of [true, false, null, undefined, '0x10', ' 12', '1e3', '-1', '', 1.5, NaN, -1, {}, [], [5], 2n ** 256n, -1n]) {
+    assert.throws(() => strictUint(bad), /did not expect|out of range/, String(bad));
+    assert.throws(() => buildEvmCancel(C, bad), /did not expect|out of range/);
+    assert.throws(() => buildEvmReturn(C, bad), /did not expect|out of range/);
+    assert.throws(() => buildEvmBoardCancel(C, bad), /did not expect|out of range/);
+  }
+  // [5] and true used to become deal 5 and deal 1
+  assert.equal(buildEvmCancel(C, 5n).data.slice(-2), '05');
+  const dl = Date.now() + 86_400_000;
+  assert.throws(() => buildEvmMake(C, { sellToken: NATIVE, sellAmount: true, wantToken: C, wantAmount: 1n, deadlineMs: dl }), /did not expect|amount/i);
 });

@@ -9,7 +9,7 @@
 //  - show the board with rankBoard (highest paid first, equal ones oldest first) and treat every note as text.
 //  - show an escrow-deal listing (kind 1) only after checkEvmListing: the escrow is the checked one and the lister is
 //    the deal's maker (anyone can list any deal number).
-import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, strictUint } from '../../cross-chain-swap/src/evm.js';
 import { checkEvmEscrow, readEvmDeal } from './evm-escrow.js';
 import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
 
@@ -48,12 +48,8 @@ export const BOARD_SEL = Object.freeze({
 // ~32 storage slots.
 export const BOARD_GAS = Object.freeze({ post: '0x2625a0', cancel: '0xc3500', prune: '0x2625a0' }); // 2.5M, 800k, 2.5M
 
-const U256 = 2n ** 256n - 1n;
-const word = (n) => {
-  const v = BigInt(n);
-  if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+// strict: a BigInt, safe whole Number or decimal digits only (AB-110)
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => {
   const h = String(a).toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
@@ -117,7 +113,7 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
  *  the fee (0 = the minimum), from the minimum to 1000 times it. Throws plain words. */
 export function boardFeeToPay(kind, fee, minFee) {
   let f;
-  try { f = BigInt(fee ?? 0); } catch { throw new Error('The listing fee is not a number. Nothing was sent.'); }
+  try { f = strictUint(fee ?? 0n); } catch { throw new Error('The listing fee is not a number. Nothing was sent.'); }
   if (Number(kind) === BOARD_KIND.message) {
     if (f !== 0n) throw new Error('A message is free. Nothing was sent.');
     return 0n;
@@ -145,7 +141,7 @@ export function buildEvmPost(board, { kind, refContract = NATIVE, refId = 0n, no
   const text = String(note ?? '');
   const noteBytes = new TextEncoder().encode(text).length;
   if (noteBytes > BOARD_MAX_NOTE_BYTES) throw new Error('The note is too long (at most 1000 bytes). Nothing was sent.');
-  const id = BigInt(refId);
+  const id = strictUint(refId);
   let ref = NATIVE;
   if (k === BOARD_KIND.escrow) {
     ref = checkEvmAddress(refContract, 'escrow address');
@@ -167,7 +163,7 @@ export const buildEvmBoardCancel = (board, id) => ({ to: checkEvmAddress(board, 
 
 /** Anyone: take closed (cancelled or expired) entries out of the open lists (up to 50 ids). */
 export function buildEvmBoardPrune(board, ids) {
-  const list = [...ids].map((x) => BigInt(x));
+  const list = [...ids].map((x) => strictUint(x));
   if (!list.length || list.length > BOARD_MAX_READ) throw new Error('Give 1 to 50 listing numbers. Nothing was sent.');
   return { to: checkEvmAddress(board, 'offer board address'), data: `${BOARD_SEL.prune}${word(32)}${word(list.length)}${list.map(word).join('')}`, value: '0x0', gas: BOARD_GAS.prune };
 }
