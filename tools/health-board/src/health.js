@@ -17,6 +17,8 @@ export const LIMITS = Object.freeze({
   slowMs: 3_000, // answers, but slowly
   staleMs: 90_000, // its newest block is older than this (Koinos makes a block every few seconds)
   behindBlocks: 20, // this many blocks behind the best node
+  aheadBlocks: 100, // more than this many blocks above the middle node (median) can't be true: one node lying (AB-132)
+  futureMs: 60_000, // a head block time further in the future than this can't be true either
   dominantShare: 0.5, // one producer made more than this share of recent blocks
   minBlocksForShare: 100, // too few blocks to judge shares
   blocksPerCall: 200, // block_store answers at most 1000 blocks per call; keep answers small
@@ -24,7 +26,7 @@ export const LIMITS = Object.freeze({
 });
 
 // Status of one node, worst first. "up" means it can be used: ok or slow.
-export const STATUSES = ['down', 'wrong-chain', 'stale', 'behind', 'slow', 'ok'];
+export const STATUSES = ['down', 'wrong-chain', 'untrusted', 'stale', 'behind', 'slow', 'ok'];
 export const isUp = (status) => status === 'ok' || status === 'slow';
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{25,40}$/;
@@ -136,17 +138,25 @@ export async function checkNode(url, { now = Date.now, ...opts } = {}) {
 }
 
 // Gives each node a status (see STATUSES) and how far behind the best node it is.
+// One lying node can't win (audit AB-132): a head time in the future, or a height far above the middle node's (the
+// median: the lower of the two middle ones), is 'untrusted', and the best height is taken from the others only.
 export function rateNodes(results, { now = Date.now(), chainId = MAINNET_CHAIN_ID, limits = LIMITS } = {}) {
   const onChain = results.filter((r) => r.ok && sameChainId(r.chainId, chainId));
-  const best = onChain.length ? Math.max(...onChain.map((r) => r.height)) : null;
+  const timely = onChain.filter((r) => r.headTime <= now + (limits.futureMs ?? LIMITS.futureMs));
+  const heights = timely.map((r) => r.height).sort((a, b) => a - b);
+  const median = heights.length ? heights[Math.floor((heights.length - 1) / 2)] : null;
+  const believable = (r) => median !== null && r.headTime <= now + (limits.futureMs ?? LIMITS.futureMs) && r.height <= median + (limits.aheadBlocks ?? LIMITS.aheadBlocks);
+  const trusted = onChain.filter(believable);
+  const best = trusted.length ? Math.max(...trusted.map((r) => r.height)) : null;
   return results.map((r) => {
     let status = 'ok';
     if (!r.ok) status = 'down';
     else if (!sameChainId(r.chainId, chainId)) status = 'wrong-chain';
+    else if (!believable(r)) status = 'untrusted';
     else if (now - r.headTime > limits.staleMs) status = 'stale';
     else if (best - r.height > limits.behindBlocks) status = 'behind';
     else if (r.latencyMs > limits.slowMs) status = 'slow';
-    return { ...r, status, behind: r.ok && sameChainId(r.chainId, chainId) ? best - r.height : null, ageMs: r.ok ? Math.max(0, now - r.headTime) : null };
+    return { ...r, status, behind: status !== 'untrusted' && r.ok && sameChainId(r.chainId, chainId) ? best - r.height : null, ageMs: r.ok ? Math.max(0, now - r.headTime) : null };
   });
 }
 
@@ -221,6 +231,7 @@ export const STATUS_TEXT = {
   behind: 'Behind the others',
   stale: 'Stuck: no new blocks',
   'wrong-chain': 'Wrong chain',
+  untrusted: 'Not believable: its newest block is far ahead of the others or in the future',
   down: 'Not answering',
 };
 
@@ -228,7 +239,7 @@ export const STATUS_TEXT = {
 // seen twice is recognised. level: critical (the whole chain or every node) or warning.
 export function assess({ nodes, producers = null, watch = [], limits = LIMITS }) {
   const alerts = [];
-  const onChain = nodes.filter((n) => n.status !== 'down' && n.status !== 'wrong-chain');
+  const onChain = nodes.filter((n) => n.status !== 'down' && n.status !== 'wrong-chain' && n.status !== 'untrusted');
   if (!onChain.length) {
     alerts.push({ level: 'critical', code: 'all-down', subject: 'network', text: 'No node on the list answers for Koinos mainnet.' });
   } else if (onChain.every((n) => n.status === 'stale')) {
