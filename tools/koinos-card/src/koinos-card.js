@@ -9,6 +9,7 @@
 import { addressBytes, readFields } from '../../kit/src/chain-read.js';
 import { NICKNAMES_MAINNET, ENTRY, cleanName, nameProblem } from '../../names/src/names.js';
 import { requestLink, newRequestId, parseAmount, formatAmount, KOIN } from '../../pay-links/src/request.js';
+import { looksLikeAtName, plainText } from '../../kit/src/text.js';
 
 export const SITE_URL = 'https://koinos-tools.pages.dev/koinos-card/';
 export const PAY_URL = 'https://koinos-tools.pages.dev/pay-links/';
@@ -18,10 +19,7 @@ const KEYS = ['address', 'name', 'bio', 'link', 'color'];
 
 // One line of plain text: no control or invisible characters (they can hide or reorder letters).
 export function cleanText(text, max) {
-  const t = String(text ?? '')
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿؜᠎]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const t = plainText(text); // AB-145: every control, bidi and invisible character
   if ([...t].length > max) throw new Error(`Keep it to ${max} characters or fewer.`);
   return t;
 }
@@ -60,6 +58,7 @@ export async function checkCard({ address, name = '', bio = '', links = [], colo
   let n;
   let b;
   try { n = cleanText(name, LIMITS.name); } catch (e) { throw new Error(`Name: ${e.message}`); }
+  if (looksLikeAtName(n)) throw new Error('Name: leave out the "@". Your real @names are read from the chain and shown under it.');
   try { b = cleanText(bio, LIMITS.bio); } catch (e) { throw new Error(`About you: ${e.message}`); }
   const list = [];
   for (const l of links) {

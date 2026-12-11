@@ -120,3 +120,13 @@ test('other contract addresses (a test chain copy) are used when given', async (
   assert.ok(state.calls.every((c) => [contracts.staking, contracts.locks].includes(c.params.contract_id)));
   assert.notEqual(MAINNET.staking, contracts.staking);
 });
+
+test('AB-145: pool titles and lock descriptions read from chain lose bidi and invisible characters', async () => {
+  const { decodeStakeEntry, decodeLock } = await import('../src/stakes.js');
+  const { encodeMessage } = await import('../../wallet-scanner/src/scanner.js');
+  const enc = (t) => new TextEncoder().encode(t);
+  const evil = 'Claim‮NIOK 0001‬ ⁧x⁩​';
+  const s = decodeStakeEntry(encodeMessage([[1, encodeMessage([[1, encodeMessage([[2, enc(evil)], [3, enc(evil)]])]])], [6, 1]]));
+  const l = decodeLock(encodeMessage([[1, 1], [2, encodeMessage([[1, encodeMessage([[7, enc(evil)]])]])]]));
+  for (const t of [s.title, s.description, l.description]) assert.equal(t, 'Claim NIOK 0001 x');
+});
