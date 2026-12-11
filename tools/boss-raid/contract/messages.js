@@ -3,7 +3,7 @@
 // and tools/boss-raid/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/boss-raid/contract';
-export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/1)';
+export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/2)';
 export const PACKAGE = 'bossraid';
 export const CLASS = 'BossRaid';
 export const NAME = 'boss-raid';
@@ -19,21 +19,26 @@ export const MESSAGES = {
   initialize_args: [[1, 'name', 'string'], [2, 'health', 'uint64'], [3, 'max_hit', 'uint64'], [4, 'min_rc', 'uint64']],
   settings: [
     [1, 'name', 'string'], [2, 'template', 'string'], [3, 'health', 'uint64'], [4, 'max_hit', 'uint64'],
-    [5, 'players', 'uint64'], [6, 'min_rc', 'uint64'],
+    [5, 'players', 'uint64'], [6, 'min_rc', 'uint64'], [7, 'strike_blocks', 'uint64'],
   ],
 
   // the boss being fought now. round counts from 1; left = health left.
   boss: [[1, 'round', 'uint64'], [2, 'health', 'uint64'], [3, 'left', 'uint64'], [4, 'hits', 'uint64'], [5, 'started', 'uint64']],
 
   player_args: [[1, 'player', 'address']],
-  // day = UTC day number of the last hit; slain = bosses this wallet gave the last hit to
+  // last_day = UTC day number of the last aim (an aim uses up that day's turn); slain = bosses this wallet gave the last
+  // hit to. aim_height / aim_day / aim_seed: the open aim (block height, day and block id it landed in), 0 / empty when
+  // none; aims = aims made in all (struck or not).
   player: [
     [1, 'hits', 'uint64'], [2, 'damage', 'uint64'], [3, 'last_day', 'uint64'], [4, 'slain', 'uint32'], [5, 'best_hit', 'uint64'],
+    [6, 'aim_height', 'uint64'], [7, 'aim_day', 'uint64'], [8, 'aim_seed', 'hex'], [9, 'aims', 'uint64'],
   ],
-  // seed = the block id the hit's damage came from
+  // height = the block the aim landed in; the hit must land in one of the next strike_blocks blocks
+  aim_event: [[1, 'player', 'address'], [2, 'day', 'uint64'], [3, 'height', 'uint64'], [4, 'seed', 'hex']],
+  // the damage came from aim_seed ++ seed: the ids of the block the aim landed in and the block the hit landed in
   hit_event: [
     [1, 'player', 'address'], [2, 'round', 'uint64'], [3, 'day', 'uint64'], [4, 'damage', 'uint64'], [5, 'left', 'uint64'],
-    [6, 'slain', 'bool'], [7, 'seed', 'hex'],
+    [6, 'slain', 'bool'], [7, 'seed', 'hex'], [8, 'aim_seed', 'hex'],
   ],
 
   entry: [[1, 'player', 'address'], [2, 'damage', 'uint64']],
@@ -53,10 +58,12 @@ export const METHODS = [
   ['get_round', 'round_args', 'round', true, 'One boss: the top 10 hitters and who gave the last hit'],
   ['get_damage', 'round_player_args', 'entry', true, 'One wallet\'s damage to one boss'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, boss health, biggest hit and smallest Mana limit for a hit once, in the deploy transaction (signed by the raid address)'],
-  ['hit', 'player_args', 'hit_event', false, 'The player hits the boss once per UTC day; the damage comes from the block id; the last hit slays it and the next boss appears'],
+  ['aim', 'player_args', 'aim_event', false, 'Step 1 of the day\'s hit: uses up the day\'s turn and records the block it lands in; no damage is rolled yet'],
+  ['hit', 'player_args', 'hit_event', false, 'Step 2: within strike_blocks blocks after the aim, the hit lands; the damage comes from the aim\'s and the hit\'s block ids; the last hit slays the boss and the next one appears'],
 ];
 
 export const EVENTS = {
+  'bossraid.aim_event': 'aim_event',
   'bossraid.hit_event': 'hit_event',
   'bossraid.settings_event': 'settings',
 };

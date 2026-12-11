@@ -54,10 +54,19 @@
       "entry-point": "0x470ebe82",
       "read-only": false
     },
+    "aim": {
+      "argument": "bossraid.player_args",
+      "return": "bossraid.aim_event",
+      "description": "Step 1 of the day's hit: uses up the day's turn and records the block it lands in; no damage is rolled yet",
+      "entry_point": 2726271011,
+      "read_only": false,
+      "entry-point": "0xa27f9823",
+      "read-only": false
+    },
     "hit": {
       "argument": "bossraid.player_args",
       "return": "bossraid.hit_event",
-      "description": "The player hits the boss once per UTC day; the damage comes from the block id; the last hit slays it and the next boss appears",
+      "description": "Step 2: within strike_blocks blocks after the aim, the hit lands; the damage comes from the aim's and the hit's block ids; the last hit slays the boss and the next one appears",
       "entry_point": 1674595822,
       "read_only": false,
       "entry-point": "0x63d04dee",
@@ -65,6 +74,10 @@
     }
   },
   "events": {
+    "bossraid.aim_event": {
+      "type": "bossraid.aim_event",
+      "argument": "bossraid.aim_event"
+    },
     "bossraid.hit_event": {
       "type": "bossraid.hit_event",
       "argument": "bossraid.hit_event"
@@ -144,6 +157,13 @@
               "min_rc": {
                 "type": "uint64",
                 "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "strike_blocks": {
+                "type": "uint64",
+                "id": 7,
                 "options": {
                   "jstype": "JS_STRING"
                 }
@@ -233,6 +253,66 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "aim_height": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "aim_day": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "aim_seed": {
+                "type": "bytes",
+                "id": 8,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "aims": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "aim_event": {
+            "fields": {
+              "player": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "day": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "height": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "seed": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "HEX"
+                }
               }
             }
           },
@@ -280,6 +360,13 @@
               "seed": {
                 "type": "bytes",
                 "id": 7,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "aim_seed": {
+                "type": "bytes",
+                "id": 8,
                 "options": {
                   "(btype)": "HEX"
                 }

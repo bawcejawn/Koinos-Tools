@@ -1,9 +1,10 @@
-// Boss raid: read one raid contract (koinos-tools-boss-raid/1) and put it in plain words. Runs in Node.js 22+ and in
+// Boss raid: read one raid contract (koinos-tools-boss-raid/2) and put it in plain words. Runs in Node.js 22+ and in
 // the browser. READ ONLY: every read goes through the starter kit's client (tools/kit/src/chain-read.js), which
 // refuses anything that writes, and every answer is decoded with fixed code here (no ABI from the chain).
 //
-// One raid contract keeps one giant community boss: every wallet hits it once per UTC day, the damage comes from the
-// block id, and the last hit slays it (then a new boss appears). Sending a hit (signed in the person's own wallet)
+// One raid contract keeps one giant community boss: every wallet hits it once per UTC day in two steps (aim, then hit
+// within STRIKE_BLOCKS blocks; audit AB-137), the damage comes from the two block ids, and the last hit slays it (then
+// a new boss appears). Sending a hit (signed in the person's own wallet)
 // and putting a raid on a chain are in ./send.js.
 
 import { addressBytes, base58Encode, bytesField, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
@@ -15,10 +16,11 @@ const base64ToBytes = (s) => {
 };
 import { ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-boss-raid/1';
+export const TEMPLATE = 'koinos-tools-boss-raid/2';
 // SHA-256 of every boss raid build this repo published -> template name (the newest = contract/wasm.sha256).
+// Build /1 (9c9f7d27…, one-step hit) was never cleared for mainnet and is no longer accepted (AB-137).
 export const TEMPLATE_CODE = Object.freeze({
-  '9c9f7d271bb5510d0d1634d2299fe167a3cd647c4c0908ebdcf28e5d28801752': TEMPLATE,
+  '459b218f34921d207f236714e1503964ebbc9906bc77443cf7919a0687d6e0b1': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -27,6 +29,7 @@ export const TOP_SIZE = 10;
 export const MAX_HEALTH = 1_000_000_000_000n;
 export const MIN_RC_FLOOR = 1_000_000n; // 0.01 KOIN of Mana
 export const DEFAULT_MIN_RC = '1'; // KOIN of Mana: far above what a hit uses on mainnet
+export const STRIKE_BLOCKS = 40; // the hit must land within this many blocks after the aim
 
 /** The UTC day number the contract uses for a time (ms). */
 export const dayOf = (ms) => Math.floor(Number(ms) / DAY_MS);
@@ -48,7 +51,10 @@ export const plain = (s, max = 60) => String(s ?? '').replace(/[^\x20-\x7e]/g, '
 
 export function decodeSettings(b) {
   const f = readFields(b);
-  return { name: text(f, 1), template: text(f, 2), health: big(f, 3), maxHit: big(f, 4), players: big(f, 5), minRc: big(f, 6) };
+  return {
+    name: text(f, 1), template: text(f, 2), health: big(f, 3), maxHit: big(f, 4), players: big(f, 5), minRc: big(f, 6),
+    strikeBlocks: Number(big(f, 7)),
+  };
 }
 
 export function decodeBoss(b) {
@@ -58,7 +64,10 @@ export function decodeBoss(b) {
 
 export function decodePlayer(b) {
   const f = readFields(b);
-  return { hits: big(f, 1), damage: big(f, 2), lastDay: Number(big(f, 3)), slain: Number(big(f, 4)), bestHit: big(f, 5) };
+  return {
+    hits: big(f, 1), damage: big(f, 2), lastDay: Number(big(f, 3)), slain: Number(big(f, 4)), bestHit: big(f, 5),
+    aimHeight: big(f, 6), aimDay: Number(big(f, 7)), aimSeed: hex(bytes(f, 8)), aims: big(f, 9),
+  };
 }
 
 export function decodeEntry(b) {
@@ -75,8 +84,13 @@ export function decodeHitEvent(b) {
   const f = readFields(b);
   return {
     player: addr(f, 1), round: big(f, 2), day: Number(big(f, 3)), damage: big(f, 4), left: big(f, 5),
-    slain: big(f, 6) !== 0n, seed: hex(bytes(f, 7)),
+    slain: big(f, 6) !== 0n, seed: hex(bytes(f, 7)), aimSeed: hex(bytes(f, 8)),
   };
+}
+
+export function decodeAimEvent(b) {
+  const f = readFields(b);
+  return { player: addr(f, 1), day: Number(big(f, 2)), height: big(f, 3), seed: hex(bytes(f, 4)) };
 }
 
 // ---------- the damage rule, to check a hit afterwards ----------
@@ -93,9 +107,9 @@ const fromHex = (h) => {
 };
 
 /**
- * The damage the contract gives: 1 + (first 8 bytes of sha256(block id ++ wallet ++ day), big endian) % maxHit.
- * seed: the block id (hex, as in the hit event, with or without 0x); player: address; day: UTC day number.
- * Before the boss's health left caps it.
+ * The damage the contract gives: 1 + (first 8 bytes of sha256(seed ++ wallet ++ day), big endian) % maxHit.
+ * seed: the aim's block id then the hit's block id (hex, aimSeed + seed from the hit event, with or without 0x);
+ * player: address; day: the aim's UTC day number. Before the boss's health left caps it.
  */
 export async function rollDamage(seed, player, day, maxHit) {
   if (BigInt(maxHit) < 1n) throw new RangeError('the biggest hit must be at least 1');
@@ -167,15 +181,30 @@ export function healthShare(boss) {
   return Number((boss.left * 1000n) / boss.health) / 10;
 }
 
+/** The open aim's strike window: { open, blocksLeft } at block height `height` (the chain's head now). */
+export function strikeWindow(p, height, strikeBlocks = STRIKE_BLOCKS) {
+  if (!p.aimHeight || !p.aimSeed) return { open: false, blocksLeft: 0 };
+  const last = p.aimHeight + BigInt(strikeBlocks);
+  const h = BigInt(height);
+  // the hit lands in the NEXT block (h + 1) at the earliest
+  return h + 1n <= last ? { open: true, blocksLeft: Number(last - h) } : { open: false, blocksLeft: 0 };
+}
+
 /**
- * A wallet's day in plain words. today: the chain's UTC day number now.
- * Returns { canHit, says }.
+ * A wallet's day in plain words. today: the chain's UTC day number now; height: the chain's head block height now.
+ * Returns { canAim, canHit, says }: canAim = today's turn is free (step 1); canHit = an aim is waiting for its hit (step 2).
  */
-export function describePlayer(p, today) {
+export function describePlayer(p, today, height = 0, strikeBlocks = STRIKE_BLOCKS) {
   const slain = p.slain > 0 ? ` You gave the last hit to ${p.slain} boss${p.slain === 1 ? '' : 'es'}.` : '';
-  if (p.hits === 0n) return { canHit: true, says: 'You have not hit this boss yet. Your first hit is waiting.' };
-  if (today <= p.lastDay) return { canHit: false, says: `You hit today. Come back tomorrow (days change at midnight UTC).${slain}` };
-  return { canHit: true, says: `Your hit for today is ready. ${p.hits} hit${p.hits === 1n ? '' : 's'} so far, ${p.damage} damage in all.${slain}` };
+  const used = (p.aims ?? 0n) > 0n || p.hits > 0n;
+  const w = strikeWindow(p, height, strikeBlocks);
+  if (w.open) return { canAim: false, canHit: true, says: `You aimed. Hit now: about ${w.blocksLeft} block${w.blocksLeft === 1 ? '' : 's'} left before today's turn is lost.` };
+  if (!used) return { canAim: true, canHit: false, says: 'You have not hit this boss yet. Your first hit is waiting.' };
+  if (today <= p.lastDay) {
+    const lost = p.aimHeight ? ' Your aim was not followed by a hit in time, so today\'s turn was lost.' : '';
+    return { canAim: false, canHit: false, says: `You used today's turn.${lost} Come back tomorrow (days change at midnight UTC).${slain}` };
+  }
+  return { canAim: true, canHit: false, says: `Your hit for today is ready. ${p.hits} hit${p.hits === 1n ? '' : 's'} so far, ${p.damage} damage in all.${slain}` };
 }
 
 /** What one hit did, in plain words. */
