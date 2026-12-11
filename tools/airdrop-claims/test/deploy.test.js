@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { Signer } from 'koilib';
 import { UPLOAD_SPARE_PERCENT, deployClaims, uploadCost } from '../src/deploy.js';
+import { ENTRY } from '../src/abi.js';
 
 // Mainnet prices on 2026-12-07 (BUN's set-up day) and 2026-12-08.
 const DEC7 = { disk_storage_cost: '61328', network_bandwidth_cost: '9287', compute_bandwidth_cost: '48' };
@@ -49,7 +50,8 @@ test('set-up refusals: wrong network, wrong code, an address that has a contract
   const r = await deployClaims({ ...base, provider: provider(MAIN), deps: { ...base.deps, signAndSend: async (a) => { sent = a; return { transactionId: '0x1', blockNumber: 5, rcUsed: 1n }; }, checkClaimsContract: async () => ({}) } });
   assert.equal(r.contract, signer.getAddress());
   assert.equal(sent.payer, signer.getAddress());
-  assert.equal(sent.operations.length, 1);
+  assert.equal(sent.operations.length, 2, 'the upload, then initialize in the same transaction (AB-125)');
+  assert.deepEqual(sent.operations[1], { call_contract: { contract_id: sent.operations[0].upload_contract.contract_id, entry_point: ENTRY.initialize, args: '' } });
   const up = sent.operations[0].upload_contract;
   assert.equal(up.contract_id, signer.getAddress());
   assert.deepEqual([up.authorizes_call_contract, up.authorizes_transaction_application, up.authorizes_upload_contract], [true, true, true]);

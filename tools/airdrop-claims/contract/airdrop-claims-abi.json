@@ -45,6 +45,15 @@
       "entry-point": "0x3d9c6a51",
       "read-only": true
     },
+    "initialize": {
+      "argument": "claims.empty_object",
+      "return": "claims.empty_object",
+      "description": "Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    },
     "create": {
       "argument": "claims.create_args",
       "return": "claims.uint64",
@@ -194,6 +203,32 @@
               "max_rate_ppm": {
                 "type": "uint32",
                 "id": 8
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 9
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 10,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "setup_info": {
+            "fields": {
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 1
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
