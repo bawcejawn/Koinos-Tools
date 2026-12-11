@@ -144,6 +144,9 @@ test('contract diff on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const base = `http://127.0.0.1:${server.address().port}/contract-diff/`;
 
     await page.goto(base);
+    // Both boxes suggest the known contracts by name (from this site's own list).
+    await page.waitForFunction(() => document.querySelectorAll('#first-contracts option').length > 3);
+    assert.equal(await page.getAttribute('#second', 'list'), 'first-contracts');
     await page.fill('#first', address);
     await page.click('#lookup button[type=submit]');
     await page.waitForSelector('#result-box:not([hidden])');

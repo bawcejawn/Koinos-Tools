@@ -75,3 +75,12 @@ test('the README documents every export', async () => {
     }
   }
 });
+
+test('the VERIFIED stamp shows only for a known address, never for a possible copy', () => {
+  const app = read('site/source-verification/app.js');
+  const known = app.indexOf('if (result.knownDeployment) {');
+  const stamp = app.indexOf("'verified-stamp'");
+  const copy = app.indexOf('Verified code: the same code as');
+  assert.ok(known > 0 && stamp > known && stamp < copy, 'the stamp sits inside the known-address branch');
+  assert.match(read('site/assets/style.css'), /\.verified-stamp \{/);
+});

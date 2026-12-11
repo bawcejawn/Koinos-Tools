@@ -6,6 +6,7 @@ import {
   KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
 import { plainError } from '../assets/errors.js';
+import { addContractPicker } from '../assets/token-picker.js';
 import { describeFamily, indexAudit, loadAudit } from '../lib/tools/contract-audit/src/lookup.js';
 
 const NODE = 'https://api.koinos.io';
@@ -191,6 +192,8 @@ $('pick').addEventListener('submit', (e) => {
   $('status').textContent = '';
   showResult(a, b, `${a.label} → ${b.label}`);
 });
+
+addContractPicker([$('first'), $('second')]);
 
 // ?a=1...&b=1... opens straight to a comparison (shareable links).
 const params = new URL(location.href).searchParams;

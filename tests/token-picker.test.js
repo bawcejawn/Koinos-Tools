@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tokenSuggestions } from '../site/assets/token-picker.js';
+import { contractSuggestions, tokenSuggestions } from '../site/assets/token-picker.js';
 
 test('token suggestions: verified tokens as address + "SYMBOL · Name"; bad entries left out', () => {
   const list = { tokens: [
@@ -28,4 +28,19 @@ test('token picker: text only, and only this site\'s own token list is read', ()
   for (const page of ['token-holders', 'big-holder-moves']) {
     assert.match(readFileSync(new URL(`../site/${page}/app.js`, import.meta.url), 'utf8'), /addTokenPicker\(document\.getElementById\('(token|address)'\)\)/, page);
   }
+});
+
+test('contract picker: known contracts by name and project; bad entries dropped', () => {
+  const list = { contracts: [
+    { address: '17JXKTCKbhAemkUnU7414frEXBj2X6DebR', name: 'A Few Pools pool contract', project: 'A Few Pools' },
+    { address: 'not an address', name: '<img src=x>', project: 'x' },
+  ] };
+  assert.deepEqual(contractSuggestions(list), [{ value: '17JXKTCKbhAemkUnU7414frEXBj2X6DebR', label: 'A Few Pools pool contract · A Few Pools' }]);
+  assert.deepEqual(contractSuggestions({}), []);
+  const real = JSON.parse(readFileSync(new URL('../site/known-contracts/mainnet.json', import.meta.url), 'utf8'));
+  assert.ok(contractSuggestions(real).length > 3);
+  const src = readFileSync(new URL('../site/assets/token-picker.js', import.meta.url), 'utf8');
+  assert.match(src, /new URL\('\.\.\/known-contracts\/mainnet\.json', location\.href\)/);
+  assert.match(readFileSync(new URL('../site/upgrade-transparency/app.js', import.meta.url), 'utf8'), /addContractPicker\(\$\('address'\)\)/);
+  assert.match(readFileSync(new URL('../site/contract-diff/app.js', import.meta.url), 'utf8'), /addContractPicker\(\[\$\('first'\), \$\('second'\)\]\)/);
 });

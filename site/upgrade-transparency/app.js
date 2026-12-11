@@ -8,6 +8,7 @@ import {
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
+import { addContractPicker } from '../assets/token-picker.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -303,6 +304,7 @@ async function check(address) {
 }
 
 $('check').addEventListener('click', () => check($('address').value));
+addContractPicker($('address'));
 $('address').addEventListener('keydown', (e) => { if (e.key === 'Enter') check($('address').value); });
 document.addEventListener('click', (event) => {
   const demo = event.target.closest('[data-demo], [data-check]');
