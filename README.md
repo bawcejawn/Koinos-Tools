@@ -97,7 +97,7 @@ already has, and link to it or build on it rather than copy it.
 | 66 | 75 | Approval alerts: a new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used. Upgrade to Event alert recipes. (Idea 23.) [Page](https://koinos-tools.pages.dev/event-recipes/), [code](tools/event-recipes/src/recipes.js) | Developer | upgrade | live |
 | 67 | 76 | Pre-deploy checklist: checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes. (Idea 27.) [Page](https://koinos-tools.pages.dev/predeploy-check/), [code](tools/predeploy-check/) | Developer | tool | live |
 | 68 | 77 | Shop checkout screen: a tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server. (Idea 28.) | Wallet | tool | planned |
-| 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) | Wallet | upgrade | planned |
+| 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) [Page](https://koinos-tools.pages.dev/pay-links/), [code](tools/pay-links) | Wallet | upgrade | live |
 | 70 | 79 | Yearly tax report: every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them. [Page](https://koinos-tools.pages.dev/tax-report/), [code](tools/tax-report/) | Wallet | tool | live |
 | 71 | 80 | My Koinos card: a one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address. (Idea 33.) [Page](https://koinos-tools.pages.dev/koinos-card/), [code](tools/koinos-card/) | Wallet | tool | live |
 | 72 | 81 | Clean up tiny balances: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Shows the small leftover tokens in a wallet and opens A Few Pools swaps to turn them into KOIN (links to A Few Pools, no swap code of our own). | Wallet | tool | removed |
@@ -202,32 +202,31 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🧾 Receipts (#78)
-2. ⛽ Mana sponsor for any app (#130)
-3. 🎓 Certificates for classes and events (#164) (parked)
-4. 💹 Price history for any token (#91) (parked)
-5. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-6. 📈 Price alerts (#83) (parked)
-7. 🗓️ Daily wallet summary (#84) (parked)
-8. 🖼️ Share cards (#115) (parked)
-9. 🛒 Shop checkout screen (#77) (parked)
-10. ☀️ Koinos morning page (#116) (parked)
-11. 🗳️ Governance alerts (#100) (parked)
-12. 🪙 KOIN supply over time (#99) (parked)
-13. 🏦 Treasury view (#90) (parked)
-14. ⚖️ Token compare (#132) (parked)
-15. 🗓️ Unlock calendar (#133) (parked)
-16. 🚦 Network health light (#134) (parked)
-17. 🗝️ Backup wallet (#136) (parked)
-18. 🔁 Recurring payments (#138) (parked)
-19. 🌍 Other languages (#139) (parked)
-20. 🛠️ Producer setup checker (#140) (parked)
-21. ⏰ Liquidity lock expiry alerts (#142) (parked)
-22. 📢 Project incident banner (#143) (parked)
-23. 💼 Koinos job board (#145) (parked)
-24. 🏪 Merchant directory (#146) (parked)
-25. 🚰 Public testnet faucet (#147) (parked)
-26. 🌐 Our own web address (#150) (parked)
+1. ⛽ Mana sponsor for any app (#130)
+2. 🎓 Certificates for classes and events (#164) (parked)
+3. 💹 Price history for any token (#91) (parked)
+4. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+5. 📈 Price alerts (#83) (parked)
+6. 🗓️ Daily wallet summary (#84) (parked)
+7. 🖼️ Share cards (#115) (parked)
+8. 🛒 Shop checkout screen (#77) (parked)
+9. ☀️ Koinos morning page (#116) (parked)
+10. 🗳️ Governance alerts (#100) (parked)
+11. 🪙 KOIN supply over time (#99) (parked)
+12. 🏦 Treasury view (#90) (parked)
+13. ⚖️ Token compare (#132) (parked)
+14. 🗓️ Unlock calendar (#133) (parked)
+15. 🚦 Network health light (#134) (parked)
+16. 🗝️ Backup wallet (#136) (parked)
+17. 🔁 Recurring payments (#138) (parked)
+18. 🌍 Other languages (#139) (parked)
+19. 🛠️ Producer setup checker (#140) (parked)
+20. ⏰ Liquidity lock expiry alerts (#142) (parked)
+21. 📢 Project incident banner (#143) (parked)
+22. 💼 Koinos job board (#145) (parked)
+23. 🏪 Merchant directory (#146) (parked)
+24. 🚰 Public testnet faucet (#147) (parked)
+25. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

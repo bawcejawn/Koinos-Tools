@@ -260,3 +260,17 @@ any money, and turns into a KOIN bill with one optional button.
 more). Sums are whole cents, the same rule as the KOIN bill: leftover cents go to the first people, so shares always
 add up to the total exactly. It reads nothing from a node. "Get paid back in KOIN" only copies the shares into the
 bill form below; the person still adds their address and presses Split it.
+
+## Item 78: Receipts (part of Pay me links)
+
+**Real-world use.** A seller or a payer needs proof a payment happened: for a shop's books, a refund question or a
+tax helper. A screenshot of a wallet proves little; a receipt that anyone can check again is better.
+
+**What exists (checked 2026-12-11).** Kondor and KoinosScan show a transaction, but not as a receipt tied to what
+was bought. Nothing in the Koinos community makes receipts from payment requests.
+
+**How it is built.** `tools/pay-links/src/receipt.js` arranges what `findPayment` already found (no new chain
+reads, no new signing code): who was paid, the note, every payer with the amount that arrived and its transaction
+(linked to the transaction explainer), the date it was checked, and the request's own link, which shows Paid from
+the chain to anyone who opens it. The page shows it once a request is paid, with Print (the shared `.paper` sheet,
+also used by the invoice tracker) and Copy receipt.

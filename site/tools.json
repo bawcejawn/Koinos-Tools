@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "receipts",
     "mana-sponsor",
     "certificates",
     "price-history",
@@ -869,9 +868,9 @@
       "tagline": "A printable receipt for any payment",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain.",
-      "page": null,
+      "page": "pay-links",
       "upgrades": "pay-links"
     },
     {

@@ -109,6 +109,20 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     assert.equal(signed.length, 2, 'the free test run, then the real one');
     assert.ok(signed[1][KOIN]?.methods?.transfer, 'Kondor was given the built-in token ABI');
     assert.equal(await page.isDisabled('#pay-now'), true, 'a paid link cannot be paid again');
+    // The receipt (item 78): who paid, how much, the transaction, and the link to check it again.
+    await page.waitForSelector('#receipt-box:not([hidden])');
+    const receipt = await page.textContent('#receipt');
+    assert.match(receipt, /Receipt[\s\S]*Paid/);
+    assert.match(receipt, new RegExp(`Paid to: ${sam.getAddress()}`));
+    assert.match(receipt, new RegExp(`${jo.getAddress()}2\\.5 \\S+`));
+    assert.match(receipt, /Total paid 2\.5 /);
+    assert.match(await page.getAttribute('#receipt a[href^="../tx-explainer/"]', 'href'), /^\.\.\/tx-explainer\/\?id=0x1220/);
+    const check = await page.getAttribute('#receipt .paper-check a', 'href');
+    assert.equal((await readRequestLink(new URL(check).searchParams)).id, (await readRequestLink(new URL(link).searchParams)).id);
+    assert.match(await page.getAttribute('#copy-receipt', 'data-copy-text'), /^Receipt [1-9A-HJ-NP-Za-km-z]{12}\nPaid: 2\.5 /);
+    await page.evaluate(() => { window.print = () => { window.printedReceipt = document.getElementById('receipt').classList.contains('printing'); }; });
+    await page.click('#print-receipt');
+    assert.equal(await page.evaluate(() => window.printedReceipt), true);
     const req = await readRequestLink(new URL(link).searchParams);
     assert.equal((await findPayment(url, req, 250_000_000n)).status, 'paid');
     // Save the payee: the address book of this browser.

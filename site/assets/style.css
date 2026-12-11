@@ -1215,7 +1215,8 @@ tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }
 @media print {
   body:has(.paper.printing) :is(.site-bar, .crumbs, .family-tabs, .tool-side, .more-tools, .site-foot, footer, .swipe-hint, .no-print, body > header, .result, .intro, .steps, .notice, main > h2, .sponsor-spot) { display: none !important; }
   body:has(.paper.printing) .tool-main, body:has(.paper.printing) main { margin: 0; padding: 0; max-width: none; }
-  body:has(.paper.printing) section:not(:has(.paper.printing)) { display: none !important; }
-  .paper.printing { border: 0; padding: 0; }
+  body:has(.paper.printing) * { visibility: hidden; }
+  body:has(.paper.printing) .paper.printing, body:has(.paper.printing) .paper.printing * { visibility: visible; }
+  .paper.printing { position: absolute; left: 0; top: 0; width: 100%; border: 0; padding: 0; margin: 0; }
   .paper.printing a { color: inherit; }
 }
