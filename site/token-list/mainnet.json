@@ -106,6 +106,18 @@
         }
       ],
       "checked": "2026-12-09"
+    },
+    {
+      "codeSha256": "fbf0c6a1d2fdcf6cb25b0458713af7e1e2a8a142c1014d58b415a82020a68218",
+      "name": "Koinos Tools launch token template /2 (build 6)",
+      "note": "Tax at most 10%, only goes down. Same options as build 5. The wallet limit counts plain wallets only, so shared contracts (escrow, lock, gift, airdrop) can always take deposits. On mainnet only the A Few Pools pool or a KoinDX pair can be marked as a pool. No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-11"
     }
   ],
   "tokens": [
