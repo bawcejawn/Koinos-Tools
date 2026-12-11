@@ -37,6 +37,9 @@ export const RESULTS = Object.freeze({ 0: 'not started', 1: 'voting', 2: 'passed
 const HOUR_MS = 3600 * 1000;
 // a " in a name or title could close the quotes around it and pose as another proposer or tally (audit AB-005)
 const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
+// Free text (a DAO name or a vote title) never shows a whole wallet address: a title like 'Fund", by 1Trusted...'
+// could otherwise pose as another proposer (audit AB-005). An address in it is shortened to 1abc…wxyz.
+const freeText = (s, max) => plain(s, max).replace(/\b1[1-9A-HJ-NP-Za-km-z]{25,34}\b/g, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`);
 
 const daoContract = (address, provider) => new Contract({ id: address, abi: DAO_VOTING_ABI, provider });
 
@@ -134,7 +137,7 @@ const utc = (ms) => `${new Date(ms).toISOString().replace('T', ' ').slice(0, 16)
 export function describeSettings(s, meta) {
   const amount = (v) => (meta ? `${formatAmount(v, meta.decimals)} ${plain(meta.symbol, 12)}` : `${v} base units`);
   return [
-    `DAO ${s.id} "${plain(s.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
+    `DAO ${s.id} "${freeText(s.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
@@ -149,7 +152,7 @@ export function describeProposal(p, settings, meta, now = Date.now()) {
   const total = p.yes + p.no + p.abstain;
   const decided = p.yes + p.no;
   const lines = [
-    `Proposal ${p.id}: "${plain(p.title, 100)}", by ${p.proposer}.`,
+    `Proposal ${p.id}: "${freeText(p.title, 100)}", by ${p.proposer}.`,
     `Yes ${amount(p.yes)} (${pct(p.yes, decided)} of yes + no), no ${amount(p.no)}, abstain ${amount(p.abstain)}; ${p.voters} voter${p.voters === 1 ? '' : 's'}.`,
     `Turnout ${amount(total)} of the ${amount(settings.quorum)} needed.`,
   ];

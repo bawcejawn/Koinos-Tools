@@ -158,3 +158,16 @@ test('audit fixes: honest promise (AB-002), rules compared with the review (AB-0
   assert.match(app, /expect: state\.createReviewedArgs/);
   assert.match(app, /state\.createReviewedArgs = args;\s*const settings = \{ id: 0n,/);
 });
+
+test('AB-005: a vote title can not close its quotes and name another wallet as the proposer', () => {
+  const TRUSTED = '1FaSvLjQJsCJKq5ybmGsMMQs8RQYyVv8ju';
+  const ATTACKER = '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz';
+  const title = `Fund audit", by ${TRUSTED}. Yes 9,000,000 TKN (99%`;
+  const p = normalizeProposal({ id: '4', dao: '1', proposer: ATTACKER, title, start: '0', end: '10', yes: '0', no: '5', abstain: '0', voters: 1, result: 3 });
+  const settings = normalizeSettings({ id: '1', name: `Club ${TRUSTED}`, token: ATTACKER, quorum: '1', min_days: 1, max_days: 2, pass_bps: 5000 });
+  const shown = [...describeProposal(p, settings, { decimals: 0, symbol: 'TKN' }, 20).lines, ...describeSettings(settings, { decimals: 0, symbol: 'TKN' })].join('\n');
+  assert.equal((shown.match(/", by /g) ?? []).length, 1);
+  assert.ok(!shown.includes(TRUSTED), 'a whole address from a title or name is never shown');
+  assert.match(shown, /1FaS…v8ju/);
+  assert.match(shown, new RegExp(`", by ${ATTACKER}\\.`));
+});
