@@ -9,7 +9,7 @@
 //  - only offer tokens from a known list (no rebasing tokens such as stETH or AMPL: the contract can't see a balance
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
-import { EVM_MAINNET_IDS } from '../../cross-chain-swap/src/chains.js';
+import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
@@ -79,7 +79,8 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId,
   if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
   if (expectChainId !== undefined && chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
   const pinned = ESCROW_DEPLOYMENTS[chainId];
-  const mainnet = EVM_MAINNET_IDS.includes(chainId) || !!pinned;
+  // AB-116: only known TEST chains are test networks; every other chain (even one no list names) is a mainnet
+  const mainnet = !isEvmTestChainId(chainId) || !!pinned;
   if (mainnet) {
     if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
     if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };

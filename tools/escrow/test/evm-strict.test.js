@@ -95,3 +95,14 @@ test('AB-110: take and its summary refuse amounts that were not read from the ch
   assert.equal(BigInt(buildEvmTake(C, good, { payFee: 0n, getFee: 0n }).value), 100n);
   assert.equal(takeSummary(good, { payFee: 0n, getFee: 0n }).pay, 100n);
 });
+
+test('AB-116: a real chain missing from every list (Blast, Celo, Mantle, Unichain) is a mainnet: no pin = refused, no "any fee wallet"', async (t) => {
+  t.after(pretendPublished());
+  for (const chainId of ['0x13e31', '0xa4ec', '0x1388', '0x82']) {
+    const any = await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ chainId }));
+    assert.equal(any.ok, false, chainId);
+    const fee = await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE }, opts({ chainId }));
+    assert.equal(fee.ok, false, chainId);
+    assert.match(fee.reason, /not on this chain yet/, chainId);
+  }
+});

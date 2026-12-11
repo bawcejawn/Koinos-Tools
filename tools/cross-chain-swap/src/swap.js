@@ -16,7 +16,7 @@
 // locking, and loads it again to claim. A claim reveals the secret even when it fails, so the maker claims only
 // with CLAIM_SAFETY_HOURS left, and anyone can refund any lock once its deadline passes.
 
-import { CHAINS, DEPLOYMENTS } from './chains.js';
+import { CHAINS, lockRulesOf } from './chains.js';
 import { NATIVE, checkEvmAddress, sameAddress } from './evm.js';
 
 export const MAKER_HOURS = 48;
@@ -92,7 +92,8 @@ function side(x, what) {
 }
 
 /** Checks and normalizes an offer (from a link: untrusted). Throws in plain words. deployments: for tests only. */
-export function checkOffer(o, { deployments = DEPLOYMENTS } = {}) {
+export function checkOffer(o, opts = {}) {
+  const { deployments } = lockRulesOf(opts);
   if (!o || typeof o !== 'object' || o.v !== 1) throw new Error('This is not a swap offer this page understands.');
   const give = side(o.give, 'give');
   const want = side(o.want, 'want');

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies,
+  BOARD_DEPLOYMENTS, BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies,
 } from '../src/evm-board.js';
 import { selector } from '../../cross-chain-swap/src/evm.js';
 
@@ -56,7 +56,7 @@ function tuple({ id, kind = 2, ref = '0x0000000000000000000000000000000000000000
 }
 const fakeRpc = (answer) => async (url, opts) => {
   const body = JSON.parse(opts.body);
-  const result = body.method === 'eth_getBlockByNumber' ? { number: '0x1234' } : answer(body.params?.[0]?.data ?? body.method);
+  const result = body.method === 'eth_getBlockByNumber' ? { number: '0x1234' } : body.method === 'eth_chainId' && !answer.chainId ? '0x7a69' : answer(body.params?.[0]?.data ?? body.method);
   return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
 };
 
@@ -115,6 +115,21 @@ test('deploy data and the settings check', async () => {
     assert.match((await checkEvmBoard('http://x', BOARD, missing, { fetchFn: fakeRpc(() => '0x6000') })).reason, /fee settings/);
   }
   assert.throws(() => buildEvmPost(BOARD, { kind: 2, note: null, days: 1, minFee: USD }), /needs its offer/, 'a null note is empty, not the word null');
+});
+
+test('AB-119: on a mainnet, or any chain not known as a test network, only a pinned board is used (none is pinned yet)', async () => {
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const onChain = (id) => { const f = (m) => (m === 'eth_chainId' ? id : '0x6000'); f.chainId = true; return fakeRpc(f); };
+  for (const id of ['0x2105', '0x1', '0x13e31' /* Blast: in no list */, '0xa4ec' /* Celo */]) {
+    const r = await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain(id) });
+    assert.equal(r.ok, false, id);
+    assert.match(r.reason, /not on this chain yet/, id);
+  }
+  const silent = await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain(null) });
+  assert.match(silent.reason, /did not say which chain/);
+  // a known test chain goes on to the code check
+  assert.match((await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain('0x7a69') })).reason, /not the A Few Pools offer board/);
+  assert.deepEqual(Object.keys(BOARD_DEPLOYMENTS), [], 'no board is deployed yet: pin it in a reviewed PR first');
 });
 
 test('reading the open list (AB-103): every page up to the count, closed ones left out and reported for prune, never twice', async () => {

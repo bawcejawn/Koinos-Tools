@@ -3,7 +3,7 @@
 // No dependencies: Node 22+ and the browser.
 
 import { keccak256 } from './keccak.js';
-import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
+import { EVM_MAINNET_IDS, assertCanLock, isEvmTestChainId } from './chains.js';
 
 // SHA-256 of the deployed (runtime) code of every HtlcSwap build the pages accept -> template. The newest equals
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
@@ -147,7 +147,7 @@ export async function readChainId(url, opts) {
 export async function checkEvmChain(url, chain, opts) {
   if (chain?.network !== 'test' && chain?.network !== 'mainnet') throw new Error('Unknown network. Nothing was sent.');
   const id = await readChainId(url, opts);
-  if (chain.network === 'test' && EVM_MAINNET_IDS.includes(id)) throw new Error('This node is an EVM MAINNET, but a test network was picked. Nothing was sent.');
+  if (chain.network === 'test' && (EVM_MAINNET_IDS.includes(id) || !isEvmTestChainId(id))) throw new Error('This node is an EVM MAINNET (or a chain this page does not know as a test network), but a test network was picked. Nothing was sent.');
   if (id !== chain.chainId) throw new Error(`This node is chain ${id}, not ${chain.label} (${chain.chainId}). Nothing was sent.`);
   return id;
 }
