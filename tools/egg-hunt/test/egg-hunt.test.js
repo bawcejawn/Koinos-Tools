@@ -160,3 +160,26 @@ test('egg spots on pages: the file is checked, paths match with or without index
   assert.equal(samePage('/mana-calculator/', '/health-board/'), false);
   assert.equal(sitePath('/Koinos-Tools/mana-calculator/', '/Koinos-Tools/'), '/mana-calculator/');
 });
+
+test('AB-134: token decimals are read strictly: 0 is 0, a failed or out-of-range read stops, never a guessed 8', async () => {
+  const { readTokenMeta, TOKEN_ENTRY } = await import('../src/egg-hunt.js');
+  const { encodeMessage } = await import('../../wallet-scanner/src/scanner.js');
+  const TOKEN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  const symbol = encodeMessage([[1, new TextEncoder().encode('EGG')]]);
+  const reader = (decimals) => ({
+    async readContract(_, ep) {
+      if (ep === TOKEN_ENTRY.symbol) return symbol;
+      if (decimals instanceof Error) throw decimals;
+      return decimals;
+    },
+  });
+  for (const d of [6, 8, 18]) assert.equal((await readTokenMeta(reader(encodeMessage([[1, d]])), TOKEN)).decimals, d);
+  // KCS-4 decimals { uint32 value = 1 }: a 0 is left out, so the answer is empty.
+  assert.deepEqual(await readTokenMeta(reader(new Uint8Array(0)), TOKEN), { symbol: 'EGG', decimals: 0 });
+  await assert.rejects(readTokenMeta(reader(new Error('node down')), TOKEN), /Could not read how many decimals/);
+  await assert.rejects(readTokenMeta(reader(encodeMessage([[1, 19]])), TOKEN), /at most 18/);
+  await assert.rejects(readTokenMeta(reader(encodeMessage([[1, 2n ** 64n - 1n]])), TOKEN), /at most 18/);
+  // The egg card never guesses 8 either.
+  const app = readFileSync(new URL('../../../site/egg-hunt/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /decimals: 8 \}/);
+});

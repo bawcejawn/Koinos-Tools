@@ -216,7 +216,8 @@ $('sign').addEventListener('click', async () => {
 // ---------- finding ----------
 
 async function eggCard(egg, ctx) {
-  const meta = await tokenMeta(ctx.reader, egg.token).catch(() => ({ symbol: '?', decimals: 8 }));
+  // AB-134: if the token can't be read, show the exact smallest units, never a guessed 8 decimals.
+  const meta = await tokenMeta(ctx.reader, egg.token).catch(() => ({ symbol: 'smallest units (token could not be read)', decimals: 0 }));
   const reward = nextReward(egg, ctx.now);
   const why = whyNot(egg, ctx.now);
   const find = ctx.viewer ? await readFind(ctx.reader, ctx.basket, egg.id, ctx.viewer).catch(() => null) : null;
