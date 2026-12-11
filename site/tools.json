@@ -5,44 +5,44 @@
   },
   "buildOrder": [
     "proof-of-when",
+    "top-tokens",
+    "producer-cards",
+    "token-profile",
+    "tax-report",
+    "token-logos",
+    "holder-snapshot",
+    "event-decoder",
+    "journeys",
+    "big-holder-moves",
+    "spam-filter",
+    "bug-bounty",
+    "contract-playground",
+    "invoice-tracker",
+    "receipts",
+    "mana-sponsor",
     "certificates",
     "price-history",
     "old-koindx-shares",
-    "top-tokens",
     "price-alerts",
     "daily-summary",
     "share-cards",
-    "producer-cards",
-    "tax-report",
-    "token-profile",
-    "mana-sponsor",
-    "token-logos",
     "shop-checkout",
-    "receipts",
     "morning-page",
     "governance-alerts",
     "koin-supply",
     "treasury-view",
-    "holder-snapshot",
-    "event-decoder",
     "token-compare",
     "unlock-calendar",
     "health-light",
-    "journeys",
     "backup-wallet",
-    "big-holder-moves",
     "recurring-payments",
     "other-languages",
     "producer-setup-check",
-    "spam-filter",
     "lock-expiry-alerts",
     "incident-banner",
-    "bug-bounty",
     "job-board",
     "merchant-directory",
     "testnet-faucet",
-    "contract-playground",
-    "invoice-tracker",
     "own-domain"
   ],
   "tools": [
@@ -872,7 +872,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "A tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "receipts",
@@ -947,7 +948,8 @@
       "status": "planned",
       "summary": "A new alert: an email when KOIN or a token crosses a price you pick, with the price read straight from the pool on chain. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "daily-summary",
@@ -960,7 +962,8 @@
       "status": "planned",
       "summary": "A new alert: a daily email of what came in, what went out and any new approvals. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "which-wallet",
@@ -1034,7 +1037,8 @@
       "category": "network",
       "status": "planned",
       "summary": "A project's wallets, token locks and multisig in one plain page, so holders can see the project's money is safe (read only).",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "price-history",
@@ -1046,7 +1050,8 @@
       "category": "trading",
       "status": "planned",
       "summary": "A price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "every-pool",
@@ -1097,7 +1102,8 @@
       "status": "planned",
       "summary": "Liquidity positions finds forgotten shares in all 664 KoinDX pairs and shows how to take them out.",
       "page": null,
-      "upgrades": "liquidity-positions"
+      "upgrades": "liquidity-positions",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "price-embed",
@@ -1146,7 +1152,8 @@
       "category": "network",
       "status": "planned",
       "summary": "KOIN, VHP, the burned share and new KOIN each month, from the chain, with proof.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "governance-alerts",
@@ -1159,7 +1166,8 @@
       "status": "planned",
       "summary": "A new alert recipe: an email when a governance proposal appears or a vote ends.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "starter-app",
@@ -1340,7 +1348,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "Any result on the site (a grade, a score, a streak) becomes a shareable picture and link.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "morning-page",
@@ -1352,7 +1361,8 @@
       "category": "network",
       "status": "planned",
       "summary": "One page each morning: yesterday on the chain, new contracts, today's game and one safety tip.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "weekly-challenge",
@@ -1545,7 +1555,8 @@
       "category": "trading",
       "status": "planned",
       "summary": "Two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "unlock-calendar",
@@ -1557,7 +1568,8 @@
       "category": "network",
       "status": "planned",
       "summary": "A calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "health-light",
@@ -1570,7 +1582,8 @@
       "status": "planned",
       "summary": "A small green, yellow or red light in every page's footer shows if the network is healthy now, linking to the health board.",
       "page": null,
-      "upgrades": "health-board"
+      "upgrades": "health-board",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "journeys",
@@ -1595,7 +1608,8 @@
       "category": "create",
       "status": "planned",
       "summary": "A contract template: if the owner does nothing for a time they choose, a backup wallet they named can take over, for inheritance and lost keys. (Next-100 idea 18.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "big-holder-moves",
@@ -1619,7 +1633,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "Set up a payment that repeats, like a subscription or allowance, that the payer can stop at any time. (Next-100 idea 31.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "other-languages",
@@ -1631,7 +1646,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "The site in other languages, starting with the most used tools and the safety words. (Next-100 idea 95.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "producer-setup-check",
@@ -1643,7 +1659,8 @@
       "category": "network",
       "status": "planned",
       "summary": "Paste a producer address: is the producer key registered with the block production contract, is there enough VHP, and when was the last block made (read only).",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "spam-filter",
@@ -1669,7 +1686,8 @@
       "status": "planned",
       "summary": "A new alert recipe that warns holders before a pool's locked shares unlock, the usual moment a project pulls its liquidity.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "incident-banner",
@@ -1681,7 +1699,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "When a project is hacked or paused, a warning shows on every tool that touches its contracts, from one checked list.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "bug-bounty",
@@ -1705,7 +1724,8 @@
       "category": "network",
       "status": "planned",
       "summary": "People post tasks and gigs paid in KOIN, with escrow for the payment.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "merchant-directory",
@@ -1717,7 +1737,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "A list of shops and sites that take KOIN, each with a checked pay link or tip jar. Shops add themselves with a signed message.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "testnet-faucet",
@@ -1729,7 +1750,8 @@
       "category": "developer",
       "status": "planned",
       "summary": "Gives test KOIN on the public testnet, so builders can test there, not only on their own computer. Check first whether the community already runs one.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "contract-playground",
@@ -1943,7 +1965,8 @@
       "category": "create",
       "status": "planned",
       "summary": "A teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "bracket-maker",

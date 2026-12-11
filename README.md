@@ -191,57 +191,55 @@ already has, and link to it or build on it rather than copy it.
 ### Build order
 
 Numbers never move, so what gets built next is its own list: `buildOrder` in [`site/tools.json`](site/tools.json)
-(the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it on
-2026-12-09, after the audit, and it was brought up to date on 2026-12-10:
+(the roadmap page shows it, and a test keeps this list the same). It lists only what is not live yet. Carl set it
+again on 2026-12-11:
 
-- 1 to 0 are built, each with its pull request open (status "building"), merging one at a time before Carl's Dec 10 audit.
-- Then the rest of money and reach (all approved by Carl on 2026-12-09) and the tools for people outside crypto,
-  built as modes of tools we already have wherever one fits (each "upgrade" names its tool), so nothing is built twice.
-- Then his numbered list, his "more ideas", and his brand new ideas, in his order.
+- First, his 16 picks, in his order (1 to 16).
+- Then everything else that was planned, saved for later (parked), in the order it had before.
 - Our own web address (#150) is parked at the end: Carl set the name aside on 2026-12-09.
 - Ideas that had not been started were dropped (shown as removed above; their numbers stay).
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
 1. ⏱️ Proof of when (#161)
-2. 🎓 Certificates for classes and events (#164)
-3. 💹 Price history for any token (#91)
-4. 🗝️ Old KoinDX pool shares finder (#95)
-5. 🏆 Top tokens this week (#93)
-6. 📈 Price alerts (#83)
-7. 🗓️ Daily wallet summary (#84)
-8. 🖼️ Share cards (#115)
-9. 🏭 Producer report cards (#98)
-10. 📊 Yearly tax report (#79)
-11. 🪧 Token profile page (#86)
-12. ⛽ Mana sponsor for any app (#130)
-13. 🖼️ Token logos (#87)
-14. 🛒 Shop checkout screen (#77)
+2. 🏆 Top tokens this week (#93)
+3. 🏭 Producer report cards (#98)
+4. 🪧 Token profile page (#86)
+5. 📊 Yearly tax report (#79)
+6. 🖼️ Token logos (#87)
+7. 📸 Holder snapshot at a block (#88)
+8. 🧩 Event decoder (#103)
+9. 🧭 Journeys (#135)
+10. 🐋 Big holder moves (#137)
+11. 🧹 Spam token filter (#141)
+12. 🐞 Bug bounty board (#144)
+13. 🧪 Contract playground (#148)
+14. 🧾 Invoice tracker (#149)
 15. 🧾 Receipts (#78)
-16. ☀️ Koinos morning page (#116)
-17. 🗳️ Governance alerts (#100)
-18. 🪙 KOIN supply over time (#99)
-19. 🏦 Treasury view (#90)
-20. 📸 Holder snapshot at a block (#88)
-21. 🧩 Event decoder (#103)
-22. ⚖️ Token compare (#132)
-23. 🗓️ Unlock calendar (#133)
-24. 🚦 Network health light (#134)
-25. 🧭 Journeys (#135)
-26. 🗝️ Backup wallet (#136)
-27. 🐋 Big holder moves (#137)
-28. 🔁 Recurring payments (#138)
-29. 🌍 Other languages (#139)
-30. 🛠️ Producer setup checker (#140)
-31. 🧹 Spam token filter (#141)
-32. ⏰ Liquidity lock expiry alerts (#142)
-33. 📢 Project incident banner (#143)
-34. 🐞 Bug bounty board (#144)
-35. 💼 Koinos job board (#145)
-36. 🏪 Merchant directory (#146)
-37. 🚰 Public testnet faucet (#147)
-38. 🧪 Contract playground (#148)
-39. 🧾 Invoice tracker (#149)
+16. ⛽ Mana sponsor for any app (#130)
+17. 🎓 Certificates for classes and events (#164) (parked)
+18. 💹 Price history for any token (#91) (parked)
+19. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+20. 📈 Price alerts (#83) (parked)
+21. 🗓️ Daily wallet summary (#84) (parked)
+22. 🖼️ Share cards (#115) (parked)
+23. 🛒 Shop checkout screen (#77) (parked)
+24. ☀️ Koinos morning page (#116) (parked)
+25. 🗳️ Governance alerts (#100) (parked)
+26. 🪙 KOIN supply over time (#99) (parked)
+27. 🏦 Treasury view (#90) (parked)
+28. ⚖️ Token compare (#132) (parked)
+29. 🗓️ Unlock calendar (#133) (parked)
+30. 🚦 Network health light (#134) (parked)
+31. 🗝️ Backup wallet (#136) (parked)
+32. 🔁 Recurring payments (#138) (parked)
+33. 🌍 Other languages (#139) (parked)
+34. 🛠️ Producer setup checker (#140) (parked)
+35. ⏰ Liquidity lock expiry alerts (#142) (parked)
+36. 📢 Project incident banner (#143) (parked)
+37. 💼 Koinos job board (#145) (parked)
+38. 🏪 Merchant directory (#146) (parked)
+39. 🚰 Public testnet faucet (#147) (parked)
 40. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test

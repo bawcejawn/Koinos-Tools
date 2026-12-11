@@ -219,15 +219,18 @@ test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code w
   }
 });
 
-test('2026-12-10 build order: only what is not live, the open pull requests first, the parked web address last', () => {
+test('2026-12-11 build order: Carl\'s 16 picks first, in his order; the rest saved for later; the web address last', () => {
   const order = registry.buildOrder;
   const of = (id) => registry.tools.find((t) => t.id === id);
   for (const id of order) assert.notEqual(of(id).status, 'live', `${id} is live, so it leaves the build order`);
-  const building = order.filter((id) => of(id).status === 'building');
-  assert.deepEqual(order.slice(0, building.length), building, 'items being built come first');
+  const picks = ['proof-of-when', 'top-tokens', 'producer-cards', 'token-profile', 'tax-report', 'token-logos', 'holder-snapshot',
+    'event-decoder', 'journeys', 'big-holder-moves', 'spam-filter', 'bug-bounty', 'contract-playground', 'invoice-tracker', 'receipts',
+    'mana-sponsor'];
+  const notLive = picks.filter((id) => of(id).status !== 'live');
+  assert.deepEqual(order.slice(0, notLive.length), notLive, 'Carl\'s picks that are not live yet come first, in his order');
+  for (const id of notLive) assert.equal(of(id).parked, undefined, `${id} is one of Carl's picks, never parked`);
+  for (const id of order.slice(notLive.length)) assert.ok(of(id).parked, `${id} is saved for later (parked)`);
   assert.equal(order.at(-1), 'own-domain');
-  assert.ok(of('own-domain').parked);
-  assert.ok(order.every((id) => !of(id).parked || id === 'own-domain'), 'only the web address is parked');
 });
 
 test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
