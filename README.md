@@ -107,7 +107,7 @@ already has, and link to it or build on it rather than copy it.
 | 76 | 85 | Which wallet should I use?: kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe. (Idea 45.) [Page](https://koinos-tools.pages.dev/which-wallet/), [code](tools/which-wallet/) | Wallet | guide | live |
 | 77 | 86 | Token profile page: a project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet). [Page](https://koinos-tools.pages.dev/token-profile/), [code](tools/token-profile/) | Network | tool | live |
 | 78 | 87 | Token logos: the token list gets logos, added by each token's owner with a signed message, so wallets and apps show logos instead of blank circles. Upgrade to Verified token list and look-alikes. (Idea 47.) [Page](https://koinos-tools.pages.dev/token-list/), [code](tools/token-list/src/logos.js) | Wallet | upgrade | live |
-| 79 | 88 | Holder snapshot at a block: token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes. Upgrade to Token holders and supply. (Idea 48.) | Network | upgrade | planned |
+| 79 | 88 | Holder snapshot at a block: token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes. Upgrade to Token holders and supply. (Idea 48.) [Page](https://koinos-tools.pages.dev/token-holders/), [code](tools/token-holders/src/snapshot.js) | Network | upgrade | live |
 | 80 | 89 | NFT viewer: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: See the NFTs any wallet holds, with pictures and collection names, read from the chain. | Wallet | tool | removed |
 | 81 | 90 | Treasury view: a project's wallets, token locks and multisig in one plain page, so holders can see the project's money is safe (read only). (Idea 63.) | Network | tool | planned |
 | 82 | 91 | Price history for any token: a price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own. | Trading | tool | planned |
@@ -202,40 +202,39 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 📸 Holder snapshot at a block (#88)
-2. 🧩 Event decoder (#103)
-3. 🧭 Journeys (#135)
-4. 🐋 Big holder moves (#137)
-5. 🧹 Spam token filter (#141)
-6. 🐞 Bug bounty board (#144)
-7. 🧪 Contract playground (#148)
-8. 🧾 Invoice tracker (#149)
-9. 🧾 Receipts (#78)
-10. ⛽ Mana sponsor for any app (#130)
-11. 🎓 Certificates for classes and events (#164) (parked)
-12. 💹 Price history for any token (#91) (parked)
-13. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-14. 📈 Price alerts (#83) (parked)
-15. 🗓️ Daily wallet summary (#84) (parked)
-16. 🖼️ Share cards (#115) (parked)
-17. 🛒 Shop checkout screen (#77) (parked)
-18. ☀️ Koinos morning page (#116) (parked)
-19. 🗳️ Governance alerts (#100) (parked)
-20. 🪙 KOIN supply over time (#99) (parked)
-21. 🏦 Treasury view (#90) (parked)
-22. ⚖️ Token compare (#132) (parked)
-23. 🗓️ Unlock calendar (#133) (parked)
-24. 🚦 Network health light (#134) (parked)
-25. 🗝️ Backup wallet (#136) (parked)
-26. 🔁 Recurring payments (#138) (parked)
-27. 🌍 Other languages (#139) (parked)
-28. 🛠️ Producer setup checker (#140) (parked)
-29. ⏰ Liquidity lock expiry alerts (#142) (parked)
-30. 📢 Project incident banner (#143) (parked)
-31. 💼 Koinos job board (#145) (parked)
-32. 🏪 Merchant directory (#146) (parked)
-33. 🚰 Public testnet faucet (#147) (parked)
-34. 🌐 Our own web address (#150) (parked)
+1. 🧩 Event decoder (#103)
+2. 🧭 Journeys (#135)
+3. 🐋 Big holder moves (#137)
+4. 🧹 Spam token filter (#141)
+5. 🐞 Bug bounty board (#144)
+6. 🧪 Contract playground (#148)
+7. 🧾 Invoice tracker (#149)
+8. 🧾 Receipts (#78)
+9. ⛽ Mana sponsor for any app (#130)
+10. 🎓 Certificates for classes and events (#164) (parked)
+11. 💹 Price history for any token (#91) (parked)
+12. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+13. 📈 Price alerts (#83) (parked)
+14. 🗓️ Daily wallet summary (#84) (parked)
+15. 🖼️ Share cards (#115) (parked)
+16. 🛒 Shop checkout screen (#77) (parked)
+17. ☀️ Koinos morning page (#116) (parked)
+18. 🗳️ Governance alerts (#100) (parked)
+19. 🪙 KOIN supply over time (#99) (parked)
+20. 🏦 Treasury view (#90) (parked)
+21. ⚖️ Token compare (#132) (parked)
+22. 🗓️ Unlock calendar (#133) (parked)
+23. 🚦 Network health light (#134) (parked)
+24. 🗝️ Backup wallet (#136) (parked)
+25. 🔁 Recurring payments (#138) (parked)
+26. 🌍 Other languages (#139) (parked)
+27. 🛠️ Producer setup checker (#140) (parked)
+28. ⏰ Liquidity lock expiry alerts (#142) (parked)
+29. 📢 Project incident banner (#143) (parked)
+30. 💼 Koinos job board (#145) (parked)
+31. 🏪 Merchant directory (#146) (parked)
+32. 🚰 Public testnet faucet (#147) (parked)
+33. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

@@ -50,6 +50,7 @@
       <li>Press <strong>Read holders</strong>. A small token takes a few seconds.</li>
       <li>Read the summary, then the table of largest holders.</li>
       <li>Big token like KOIN? Press <strong>Read further back</strong> to read more history. <strong>Save as file</strong> keeps the list.</li>
+      <li>Need holders at a past block, for a fair airdrop? Type the block number under <strong>Who held it at a past block?</strong></li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
@@ -91,6 +92,30 @@
       <p><button type="button" id="save" class="secondary">Save as file</button></p>
     </div>
 
+    <h3>Who held it at a past block?</h3>
+    <p>For a fair airdrop or vote: everyone who held the token at the end of one block, so buying after the
+      announcement doesn't count. Find the block number on KoinosScan (the block when you announced it).</p>
+    <form id="snap-form" class="form">
+      <label for="snap-block">Block number</label>
+      <input id="snap-block" type="text" inputmode="numeric" placeholder="e.g. 41649700" autocomplete="off" maxlength="12">
+      <div class="actions">
+        <button type="submit" id="snap">Make snapshot</button>
+        <button type="button" id="snap-stop" class="secondary" hidden>Stop</button>
+      </div>
+    </form>
+    <p id="snap-status" class="result" role="status" aria-live="polite"></p>
+    <div id="snap-result" hidden>
+      <table class="table">
+        <thead><tr><th>#</th><th>Account</th><th>Held at that block</th></tr></thead>
+        <tbody id="snap-rows"></tbody>
+      </table>
+      <p><button type="button" id="snap-json" class="secondary">Save as file</button>
+        <button type="button" id="snap-csv" class="secondary">Save as spreadsheet</button></p>
+    </div>
+    <p class="hint">Tokens with more than 20,000 history entries (like KOIN) are too big for a browser. Run this on
+      your computer instead, best with your own node; it carries on where it stopped:</p>
+    <div class="code"><button type="button" class="copy" data-copy="snap-run">Copy</button><pre id="snap-run">npm run token-holders -- 1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg --at-block 41649700</pre></div>
+
     <details>
       <summary>For developers</summary>
       <p>How it works: Koinos has no “list every holder” call, so the page reads the token's own history
@@ -111,6 +136,10 @@ const progress = newProgress(token);
 await readMore(url, progress, { maxEntries: 20000 });
 const summary = summarize(progress, await readToken(url, token));
 console.log(summary.holderCount, summary.concentration);</pre></div>
+      <p>A snapshot at a past block replays the token's own transfer, mint and burn events from its first history entry
+        up to that block (a node can only give balances for now). When the block is after the token's last entry, the
+        largest balances are checked against <code>balance_of</code>; a token that moves coins without events is flagged.
+        Code: <code>tools/token-holders/src/snapshot.js</code>.</p>
       <p>Saved files use the open format <code>koinos-token-holders/1</code>: the token, its supply, whether the
         whole history was read, and the holders, largest first, with exact whole-number balances.</p>
       <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-holders">Code and tests</a></p>

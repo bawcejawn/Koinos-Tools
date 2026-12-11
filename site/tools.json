@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "holder-snapshot",
     "event-decoder",
     "journeys",
     "big-holder-moves",
@@ -1004,9 +1003,9 @@
       "tagline": "Who held a token at any past block, as a file",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes.",
-      "page": null,
+      "page": "token-holders",
       "upgrades": "token-holders"
     },
     {

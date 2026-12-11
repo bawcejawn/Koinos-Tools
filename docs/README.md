@@ -92,6 +92,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Top tokens this week](research/top-tokens.md): the ticker board of every KOIN pool, and how this week's change is kept without GitHub Actions (item 93).
 - [Token profile page](research/token-profile.md): profiles signed by the token's own address, logos kept inside them (item 86).
 - [Token logos](research/token-logos.md): the open logo list wallets can read, filled only from signed token profiles (item 87).
+- [Holder snapshot at a block](research/holder-snapshot.md): who held a token at a past block, by replaying its own events (item 88).
 - [Yearly tax report](research/tax-report.md): Koinos wallets are not read by tax apps; a Koinly-format file from account history (item 79).
 
 ## Upstream proposals

@@ -935,3 +935,7 @@ jobs:
       - name: "Token logos on the token list"
         timeout-minutes: 15
         run: npm run test:token-logos
+      # Holder snapshot at a past block on the token holders page, with a pretend mainnet node. Read only.
+      - name: "Holder snapshot at a block"
+        timeout-minutes: 15
+        run: npm run test:holder-snapshot
