@@ -151,6 +151,7 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#producers .card').count(), 1);
     assert.match(await page.textContent('#producers'), /100%/);
     assert.match(await page.getAttribute('#summary', 'class'), /unsure/);
+    assert.equal(await page.getAttribute('#summary .status-light', 'aria-label'), 'Something to watch');
     assert.match(await page.textContent('#summary'), /One producer made 100% of the last \d+ blocks/);
     assert.match(await page.textContent('#github'), /The scheduled check last ran/);
     assert.ok(nodeCalls.includes('block_store.get_blocks_by_height'));

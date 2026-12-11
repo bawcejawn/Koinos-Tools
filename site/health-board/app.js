@@ -187,16 +187,22 @@ async function loadNames() {
   }
 }
 
+// One big light on top: green all good, amber something to watch, red a serious problem.
+function statusLight(level, label) {
+  return el('span', { class: `status-light status-light-${level}`, role: 'img', 'aria-label': label });
+}
+
 function renderSummary(alerts) {
   const box = $('summary');
   box.replaceChildren();
   if (!alerts.length) {
     box.className = 'answer good';
-    box.append(el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
+    box.append(statusLight('good', 'All good'), el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
     return;
   }
-  box.className = `answer ${alerts.some((a) => a.level === 'critical') ? 'danger' : 'unsure'}`;
-  box.append(el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+  const critical = alerts.some((a) => a.level === 'critical');
+  box.className = `answer ${critical ? 'danger' : 'unsure'}`;
+  box.append(statusLight(critical ? 'bad' : 'warn', critical ? 'Serious problem' : 'Something to watch'), el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
 }
 
 function notifyNew(alerts) {

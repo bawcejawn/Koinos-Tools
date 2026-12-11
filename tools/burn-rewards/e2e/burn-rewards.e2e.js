@@ -84,6 +84,11 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#calc button[type=submit]');
     assert.match(await page.textContent('#status'), /at most 100%/);
     assert.deepEqual(errors, []);
+    // A quick amount fills the box and works it out at once.
+    await page.fill('#fee', '0');
+    await page.click('[data-burn="100000"]');
+    assert.equal(await page.inputValue('#burn'), '100000');
+    await page.waitForFunction(() => /100,000 Mana/.test(document.querySelector('#mine').textContent));
     await page.close();
   });
 
