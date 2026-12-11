@@ -136,6 +136,16 @@
 const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const { status, real } = checkToken(list, { address, symbol });
 // status: 'verified' | 'listed' (known-code or unreviewed) | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
+    <h3>Token logos</h3>
+    <p>Logos are in a second file. Each one was added by the token's own address with a signed
+      <a href="../token-profile/">token profile</a>, so nobody can put up a fake logo for someone else's token.
+      Show a logo only for the token address it is listed under, and check its SHA-256 if you copy it. <span id="count-logos" class="hint"></span></p>
+    <div class="code"><button type="button" class="copy" data-copy="logos-url">Copy</button><pre id="logos-url">https://koinos-tools.pages.dev/token-list/logos.json</pre></div>
+    <div class="code"><button type="button" class="copy" data-copy="logos-usage">Copy</button><pre id="logos-usage">import { logoMap } from './logo-list.js'; // tools/token-list/src/logo-list.js
+const base = 'https://koinos-tools.pages.dev/token-list/';
+const logos = logoMap(await (await fetch(base + 'logos.json')).json());
+const logo = logos.get(tokenAddress); // undefined: no logo, show your blank circle
+if (logo) img.src = base + logo.file;  // logo.sha256 is the fingerprint of its bytes</pre></div>
     <p>The format is written up as an open standard: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/token-list">standards/token-list</a>.
       It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
     </details>
@@ -144,6 +154,8 @@ const { status, real } = checkToken(list, { address, symbol });
     <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues">GitLab</a>
       with its address and a public page from its own project that shows that address. Each change is checked against
       the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
+    <p><strong>Add your token's logo:</strong> make a <a href="../token-profile/">token profile</a> with a logo, signed by
+      the token's own address, and send us its link. The logo then shows here and in the logo list for every wallet.</p>
     <p class="hint" id="updated"></p>
     <div data-sponsor-spot hidden></div>
 

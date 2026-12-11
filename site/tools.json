@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "token-logos",
     "holder-snapshot",
     "event-decoder",
     "journeys",
@@ -992,9 +991,9 @@
       "tagline": "An open logo list for every token",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The token list gets logos, added by each token's owner with a signed message, so wallets and apps show logos instead of blank circles.",
-      "page": null,
+      "page": "token-list",
       "upgrades": "token-list"
     },
     {

@@ -75,6 +75,17 @@ share, and every token named after a famous coin from another chain, built from
 look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
 rebuilds it every hour from the refreshed chain memory.
 
+## Token logos (item 87)
+
+- [`site/token-list/logos.json`](../../site/token-list/logos.json), served at
+  https://koinos-tools.pages.dev/token-list/logos.json, lists every token with a logo: its address, file
+  (`logos/<address>.png|jpg|webp`), type, size and SHA-256. Read it with [`src/logo-list.js`](src/logo-list.js)
+  (`logoMap(list).get(address)`), no dependencies.
+- A logo gets in only from a [token profile](../token-profile/) signed by the token's own address.
+  `npm run token-profile -- add "<link>"` adds the profile and rewrites the logo list; `npm run token-logos` rewrites
+  it by hand, and `npm run token-logos -- --check` (run by `npm test`) fails when the files don't match the profiles.
+- `npm run test:token-logos`: the token list page in a browser shows a logo only on its own token.
+
 ## Keeping the list right
 
 - `npm run token-list:recheck` reads every listed token's symbol, decimals and code fingerprint

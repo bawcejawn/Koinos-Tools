@@ -309,6 +309,8 @@ npm run build:claims-contract # build the shared airdrop claims contract (used b
 npm run test:airdrop-claims # airdrop claims end to end: contract, claims, end dates, plus its pages (needs Docker)
 npm run token-list:discover # find token contracts on mainnet for the token list (read only)
 npm run token-list:same-names # every token on chain that shares a name or borrows a famous coin's name, from chain memory, into site/token-list/same-names.json
+npm run token-logos   # the open token logo list (site/token-list/logos.json + logos/) from signed token profiles (no network; --check in npm test)
+npm run test:token-logos # token logos on the token list page in a browser: a signed logo on its own token only, damaged lists ignored (needs Playwright's Chromium)
 npm run build:twap-contract # build the price feed test contract (used by test:twap-price)
 npm run build:governance-contract # build the governance test contract (used by test:governance)
 npm run build:escrow-contract # build the escrow contract (used by test:escrow and the escrow page)
@@ -401,7 +403,7 @@ npm run test:proof-of-when # Proof of when: real stamps on a local chain, then t
 npm run test:vortex-exploit # Vortex bridge exploit replay: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run top-tokens    # add one snapshot of every token's KOIN price to site/top-tokens/snapshots.json (read only; run by hand or a job on your own computer, never GitHub Actions)
 npm run test:top-tokens # Top tokens this week: the page in a browser, with a pretend node (needs Playwright's Chromium)
-npm run token-profile -- add "<link>" # list a signed token profile on the site after checking it (check: check every listed one; no network)
+npm run token-profile -- add "<link>" # list a signed token profile on the site after checking it, and rewrite the logo list (check: check every listed one; no network)
 npm run test:token-profile # Token profile page: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:tax-report # Yearly tax report: the page in a browser, with a pretend node (needs Playwright's Chromium)
 ```

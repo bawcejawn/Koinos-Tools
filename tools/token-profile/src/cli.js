@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FORMAT, addListed, readListed, readProfileLink } from './token-profile.js';
+import { writeLogos } from '../../token-list/src/logos-cli.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const FILE = join(ROOT, 'site', 'token-profile', 'profiles.json');
@@ -26,6 +27,7 @@ export async function run(args, { file = FILE, log = console.log } = {}) {
     const out = await addListed(data, entry);
     writeFileSync(file, `${JSON.stringify(out, null, 1)}\n`);
     log(`Added. ${out.profiles.length} profiles listed.`);
+    if (file === FILE) await writeLogos({ log });
     return out.profiles.length;
   }
   throw new Error('Use: add "<profile link>", or check');

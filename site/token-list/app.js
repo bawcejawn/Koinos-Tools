@@ -3,6 +3,7 @@
 
 import { KOINOS_ADDRESS, checkToken, look, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
+import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { copyButton } from '../assets/copy.js';
 
@@ -14,6 +15,14 @@ const OTHER_EXPLORER = {
   solana: (a) => `https://solscan.io/token/${encodeURIComponent(a)}`,
 };
 const CHAIN_NAME = { koinos: 'Koinos', ethereum: 'Ethereum', solana: 'Solana' };
+// Logos come only from logos.json (own site, made from profiles the token's own address signed).
+let LOGOS = new Map();
+function logoCell(t) {
+  const logo = LOGOS.get(t.address);
+  const img = logo ? el('img', { class: 'token-logo', src: logo.file, width: '28', height: '28', alt: '', loading: 'lazy' }) : el('span', { class: 'token-logo is-blank', 'aria-hidden': 'true', text: String(t.symbol ?? '?').slice(0, 1) });
+  return el('span', { class: 'token-name' }, img, el('span', {}, el('strong', { text: t.symbol }), el('br'), t.name));
+}
+
 const TIER_TEXT = {
   'known-code': 'Known code, not reviewed: found on chain, and it runs exactly a token code that was checked before. Who made it was not checked.',
   unreviewed: 'Found on chain, not reviewed: only its symbol, name and decimals were read. Its code and its maker were not checked.',
@@ -51,7 +60,7 @@ function tokenRow(t) {
     notes.append(el('br'), `On ${CHAIN_NAME[o.chain] ?? o.chain}: ${o.symbol} `, el('span', { class: 'addr', text: o.address }));
   }
   return el('tr', {},
-    el('td', {}, el('strong', { text: t.symbol }), el('br'), t.name),
+    el('td', {}, logoCell(t)),
     el('td', {}, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
     el('td', {}, links, t.note || t.otherChains ? notes : null));
 }
@@ -62,7 +71,7 @@ function foundRow(t, list) {
   where.append(link(EXPLORER(t.address), 'KoinosScan'));
   const template = (list.codeTemplates ?? []).find((c) => c.codeSha256 === t.codeSha256);
   return el('tr', {},
-    el('td', {}, el('strong', { text: t.symbol }), el('br'), t.name),
+    el('td', {}, logoCell(t)),
     el('td', {}, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
     el('td', {}, where, template ? el('div', { class: 'hint', text: `Code: ${template.name}` }) : null, t.note ? el('div', { class: 'hint', text: t.note }) : null));
 }
@@ -204,6 +213,14 @@ async function main() {
       list.sameNames = file;
       showSameNames(list);
     }
+  } catch {
+    // the page works without it
+  }
+  // Optional: the open logo list. A missing or damaged list just means no logos.
+  try {
+    const res = await fetch('logos.json', { cache: 'no-cache' });
+    LOGOS = logoMap(res.ok ? await res.json() : null);
+    $('count-logos').textContent = `${LOGOS.size} ${LOGOS.size === 1 ? 'token has' : 'tokens have'} a signed logo so far.`;
   } catch {
     // the page works without it
   }

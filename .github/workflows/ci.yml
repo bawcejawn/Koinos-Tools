@@ -924,10 +924,14 @@ jobs:
         timeout-minutes: 15
         run: npm run test:producer-cards
       # The Token profile page page in a real browser, with a pretend node. Read only, never mainnet.
-      - name: "Token profile page page"
+      - name: "Token profile page"
         timeout-minutes: 15
         run: npm run test:token-profile
       # The Yearly tax report page in a real browser, with a pretend node. Read only, never mainnet.
       - name: "Yearly tax report page"
         timeout-minutes: 15
         run: npm run test:tax-report
+      # Token logos on the token list page in a real browser; the logo list is served by the test. No node read.
+      - name: "Token logos on the token list"
+        timeout-minutes: 15
+        run: npm run test:token-logos
