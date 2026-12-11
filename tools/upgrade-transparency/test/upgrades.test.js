@@ -191,7 +191,9 @@ test('noticeStatus follows a notice from announced to done, and catches a differ
   const state = (codeSha256) => ({ exists: true, codeSha256, system: false, flags: ALL_ON });
   assert.equal(noticeStatus(notice(), state(SHA_A), NOW).key, 'waiting');
   assert.equal(noticeStatus(notice(), state(SHA_A), Date.parse('2026-12-08T00:00:00Z')).key, 'due');
-  assert.equal(noticeStatus(notice(), state(SHA_B), NOW).key, 'done');
+  // AB-131: the announced code live BEFORE the promised date is a warning, not "done"
+  assert.equal(noticeStatus(notice(), state(SHA_B), NOW).key, 'early');
+  assert.equal(noticeStatus(notice(), state(SHA_B), Date.parse('2026-12-08T00:00:00Z')).key, 'done');
   assert.equal(noticeStatus(notice(), state('c'.repeat(64)), NOW).key, 'unexpected');
   assert.equal(noticeStatus(notice({ status: 'cancelled' }), state(SHA_B), NOW).key, 'cancelled');
   assert.equal(noticeStatus(notice({ status: 'planned', notBefore: undefined }), null, NOW).key, 'planned');

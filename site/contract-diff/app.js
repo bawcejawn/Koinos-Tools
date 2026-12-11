@@ -46,9 +46,9 @@ function showResult(a, b, title) {
   $('result-box').hidden = false;
   $('result-title').textContent = title;
   const box = $('summary');
-  box.className = `answer ${r.level === 'warning' ? 'danger' : r.level === 'changed' ? 'unsure' : 'good'}`;
+  box.className = `answer ${r.level === 'warning' ? 'danger' : r.level === 'changed' || r.level === 'unknown' ? 'unsure' : 'good'}`;
   const head = r.level === 'warning' ? 'Look closely: this change gives the contract more power.'
-    : r.level === 'changed' ? 'These are different.' : 'No difference found.';
+    : r.level === 'changed' ? 'These are different.' : r.level === 'unknown' ? 'Could not compare: the code of one side could not be read.' : 'No difference found.';
   box.replaceChildren(el('p', {}, el('strong', { text: head })), ...r.notes.map((n) => el('p', { text: n })));
   const details = $('details');
   details.replaceChildren();
