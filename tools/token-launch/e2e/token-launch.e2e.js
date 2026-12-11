@@ -448,6 +448,11 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // Zero-amount fake records: a contract can't send or burn 0 "from" someone else.
     await assert.rejects(sendOps(relayKey, [await viaRelay('transfer', { from: W2, to: RP, value: '0' })]), /not authorized|authoriz/i);
     await assert.rejects(sendOps(relayKey, [await viaRelay('burn', { from: W2, value: '0' })]), /not authorized|authoriz/i);
+    // AB-025: W2's OWN signature does not let a contract move W2's tokens (no allowance: refused, nothing moves).
+    await assert.rejects(sendOps(w2, [await viaRelay('transfer', { from: W2, to: RP, value: '5' })]), /not authorized/);
+    await assert.rejects(sendOps(w2, [await viaRelay('burn', { from: W2, value: '5' })]), /not authorized/);
+    await assert.rejects(sendOps(w2, [await viaRelay('approve', { owner: W2, spender: RP, value: '5' })]), /not authorized/);
+    await checkChain('after the signed-through-a-contract attempts');
     // The wallet itself may still send 0 (KCS-4 behaviour).
     await sendOps(w2, [(await t3(w2).transfer({ from: W2, to: W3, value: '0' }, { onlyOperation: true })).operation]);
     // Tiny sells pay the tax (rounded up): 1 unit to the pool costs 2.

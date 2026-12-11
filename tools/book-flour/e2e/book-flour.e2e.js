@@ -422,6 +422,15 @@ test('FLOUR taxed reward token on a local chain', { timeout: 40 * 60_000 }, asyn
     const body = Buffer.from(await ser.serialize({ owner: ATTACKER }, 'token.owner_args'));
     const viaProxy = { call_contract: { contract_id: PROXY_ID, entry_point: 1, args: utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(FLOUR)), head, body])) } };
     await assert.rejects(raw(owner, [viaProxy]), /owner's own wallet/);
+    // AB-025: the owner's own signature does not let another contract move the owner's FLOUR either.
+    const tHead = Buffer.alloc(4);
+    tHead.writeUInt32BE(FLOUR_TOKEN_ABI.methods.transfer.entry_point);
+    const tBody = Buffer.from(await ser.serialize({ from: owner.getAddress(), to: ATTACKER, value: '1' }, 'token.transfer_args'));
+    const stealViaProxy = { call_contract: { contract_id: PROXY_ID, entry_point: 1, args: utils.encodeBase64url(Buffer.concat([Buffer.from(utils.decodeBase58(FLOUR)), tHead, tBody])) } };
+    const ownerFlour = await bal(FLOUR, owner.getAddress());
+    assert.ok(ownerFlour > 0n, 'the owner holds FLOUR for this check');
+    await assert.rejects(raw(owner, [stealViaProxy]), /not authorized/);
+    assert.equal(await bal(FLOUR, owner.getAddress()), ownerFlour);
     // Lowering works and taxes follow it.
     await send(owner, 'set_taxes', { buyTaxBps: 100, sellTaxBps: 150 });
     let tx = await tax();
