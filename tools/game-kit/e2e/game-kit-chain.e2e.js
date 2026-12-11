@@ -208,13 +208,21 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const r = await act(owner, 'clear_score', { board, player: P11 });
     t.diagnostic(`clear a score used ${r.rcUsed} rc`);
     assert.ok(!r.result.entries.some((e) => e.player === P11));
-    assert.equal(r.result.entries.length, 9);
+    // AB-138: the top 10 is refilled from the remaining best scores, in order: P2's 20 came before P1's 20
+    assert.deepEqual(r.result.entries.map((e) => e.score), [110n, 100n, 90n, 80n, 70n, 60n, 55n, 50n, 40n, 20n]);
+    assert.equal(r.result.entries[9].player, players[2].getAddress());
+    assert.deepEqual(await readBoard(reader, G, board), r.result);
     assert.equal((await readScore(reader, G, board, P11)).score, 0n);
     await assert.rejects(act(owner, 'clear_score', { board, player: P11 }), /no score on board 7/);
     assert.match(await raw(owner, await buildClearScoreOperations(G, { board, player: P11 })), /no score on this board/);
     await act(players[11], 'post_score', { board, score: 5 });
     assert.equal((await readScore(reader, G, board, P11)).score, 5n);
-    assert.equal((await readBoard(reader, G, board)).entries.at(-1).player, P11);
+    assert.ok(!(await readBoard(reader, G, board)).entries.some((e) => e.player === P11), '5 is below the top 10');
+    // a later, higher score still goes in its place, and a second clear refills from the right one again
+    await act(players[11], 'post_score', { board, score: 45 });
+    assert.deepEqual((await readBoard(reader, G, board)).entries.map((e) => e.score), [110n, 100n, 90n, 80n, 70n, 60n, 55n, 50n, 45n, 40n]);
+    const r2 = await act(owner, 'clear_score', { board, player: players[10].getAddress() });
+    assert.deepEqual(r2.result.entries.map((e) => [e.player, e.score]).slice(-2), [[players[4].getAddress(), 40n], [players[2].getAddress(), 20n]]);
   });
 
   await t.test('badges: the owner names 5 to 63 and gives or takes them; streak badges are never given by hand', async () => {
