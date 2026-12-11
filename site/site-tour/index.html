@@ -52,6 +52,7 @@
       <li>Read the stop, then press <strong>Next</strong> (or the arrow keys).</li>
       <li>Press any <strong>Try it</strong> button to open that tool in a new tab, then come back.</li>
       <li>At <strong>Connect it here</strong>, press <strong>Open the wallet menu</strong> and connect your wallet.</li>
+      <li>Have a goal? Pick a <strong>journey</strong> below: stay safe, check a token, get paid, run a community or build an app.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It reads nothing from the chain and saves nothing.</p>
 
@@ -74,6 +75,13 @@
       </details>
     </section>
 
+    <section aria-labelledby="journeys-title">
+      <h2 id="journeys-title">Journeys: one goal, a few tools in a row</h2>
+      <p>Pick a goal. Each step opens a tool with a small bar on top: what to do there, then <strong>Next</strong>.</p>
+      <p id="journey-done" class="result good" role="status" hidden></p>
+      <div id="journeys" class="journeys"></div>
+    </section>
+
     <details>
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
@@ -81,6 +89,9 @@
         <li>The stops are fixed text in <code>tools/site-tour/src/site-tour.js</code>. A test checks that every link goes to a live tool or an https site.</li>
         <li>No network, no storage, no signing. The Connect stop opens the site's own wallet menu (<code>site/assets/wallet.js</code>), which only ever sees public addresses.</li>
         <li><code>?stop=3</code> or <code>?stop=connect</code> opens a stop directly, so you can share one.</li>
+        <li>Journeys are fixed lists in <code>tools/site-tour/src/journeys.js</code>. A step opens the tool with
+          <code>?journey=safe.2</code>; the site shell then shows the journey bar (<code>site/assets/journey-bar.js</code>).
+          Leave journey just drops that part of the address.</li>
       </ul>
       <h3>What already exists</h3>
       <p>The picture book (<a href="https://sams-koinos-book.pages.dev/" target="_blank" rel="noopener noreferrer">Sam's Big Koinos Day</a>) teaches the same things as a story on a practice chain; this tour is the quick version for the real site.

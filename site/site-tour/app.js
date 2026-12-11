@@ -3,6 +3,7 @@
 // The Connect stop uses the site's own wallet spot (site/assets/wallet.js): the page never asks a wallet itself.
 
 import { STOPS, linkOf, readingTime, stopFromLink } from '../lib/tools/site-tour/src/site-tour.js';
+import { JOURNEYS, journeyFromLink, stepHref, stepName } from '../lib/tools/site-tour/src/journeys.js';
 import { TOOLS } from '../assets/site-map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,5 +111,29 @@ ui.all.addEventListener('toggle', () => {
     ui.list.append(li);
   }
 });
+
+// Journeys (item 135): one card per goal; Start opens step 1 in this tab, with the journey bar on top.
+const picked = journeyFromLink(params.get('journey'))?.journey ?? null;
+for (const j of JOURNEYS) {
+  const card = el('article', `journey-card${picked === j ? ' is-picked' : ''}`);
+  card.dataset.journey = j.id;
+  card.append(el('h3', null, `${j.icon} ${j.title}`), el('p', 'hint', j.for));
+  const ol = el('ol');
+  for (const [i, step] of j.steps.entries()) {
+    const a = el('a', null, stepName(j, i, TOOLS));
+    a.href = stepHref(j, i, TOOLS);
+    const li = el('li');
+    li.append(a);
+    ol.append(li);
+  }
+  const start = el('a', 'button', `Start (${j.steps.length} steps) →`);
+  start.href = stepHref(j, 0, TOOLS);
+  card.append(ol, start);
+  $('journeys').append(card);
+}
+if (picked && params.get('done') === '1') {
+  $('journey-done').textContent = `🎉 You finished "${picked.title}". Pick another journey, or take the tour above.`;
+  $('journey-done').hidden = false;
+}
 
 show(at);

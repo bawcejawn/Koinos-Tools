@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "journeys",
     "big-holder-moves",
     "spam-filter",
     "bug-bounty",
@@ -1585,9 +1584,9 @@
       "tagline": "Step 2 of 5: guided paths through several tools",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Short guided paths across tools with \"Step 2 of 5\": stay safe, check a token, get paid, run a community, build an app.",
-      "page": null,
+      "page": "site-tour",
       "upgrades": "site-tour"
     },
     {

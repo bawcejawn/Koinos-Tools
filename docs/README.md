@@ -95,6 +95,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Holder snapshot at a block](research/holder-snapshot.md): who held a token at a past block, by replaying its own events (item 88).
 - [Yearly tax report](research/tax-report.md): Koinos wallets are not read by tax apps; a Koinly-format file from account history (item 79).
 - [Event decoder](research/event-decoder.md): any contract's, transaction's or block's events in plain words, decoded only with checked ABIs (item 103).
+- [Journeys](research/journeys.md): five guided paths across tools with "Step 2 of 5" (item 135).
 
 ## Upstream proposals
 
