@@ -149,7 +149,8 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     // Show only: allowances.
     await browserPage.selectOption('#filter', 'approval');
-    assert.equal(await browserPage.locator('#items > li').count(), 1);
+    assert.equal(await browserPage.locator('#items > li.finding').count(), 1);
+    assert.ok(await browserPage.locator('#items > li.day-head').count() >= 1, 'a day heading above the entries');
     await browserPage.selectOption('#filter', 'all');
 
     // Save as spreadsheet.

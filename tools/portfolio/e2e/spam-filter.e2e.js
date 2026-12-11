@@ -91,12 +91,12 @@ test('spam token filter in the portfolio and the wallet history', { timeout: 5 *
     await page.fill('#owner', ME);
     await page.click('#show');
     await page.waitForSelector('#results:not([hidden])');
-    await page.waitForSelector('#items li');
-    assert.equal(await page.locator('#items li').count(), 1);
+    await page.waitForSelector('#items li.finding');
+    assert.equal(await page.locator('#items li.finding').count(), 1);
     assert.match(await page.textContent('#items'), /GOOD/);
     assert.match(await page.textContent('#spam-line'), /1 entry with only junk tokens sent to this wallet hidden/);
     await page.check('#show-spam');
-    assert.equal(await page.locator('#items li').count(), 2);
+    assert.equal(await page.locator('#items li.finding').count(), 2);
     assert.match(await page.textContent('#items'), /CLAIM/);
     assert.deepEqual(seen.errors, []);
     await page.close();

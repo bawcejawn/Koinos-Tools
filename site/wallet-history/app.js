@@ -2,6 +2,7 @@
 // the chain (symbols, names) is shown with textContent, never as HTML, and only fixed https:// links
 // (an explorer, this site's own pages) become clickable.
 
+import { dayLabel } from '../lib/tools/wallet-history/src/days.js';
 import { EXPLORERS, LIMITS, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
@@ -177,6 +178,7 @@ function render() {
   // Spam token filter (item 141): junk airdrops are hidden unless the box is ticked.
   const spamOpts = { reports: state.ctx.knowledge.reports };
   let junk = 0;
+  let lastDay = '';
   for (const item of state.items) {
     const w = item.words;
     if (!w || !keep(w)) continue;
@@ -185,6 +187,12 @@ function render() {
       if (!ui.showSpam.checked) continue;
     }
     shown += 1;
+    // Upgrade pass: a heading for each day (Today, Yesterday, or the date).
+    const day = dayLabel(item.time);
+    if (day && day !== lastDay) {
+      ui.items.append(el('li', { class: 'day-head', text: day }));
+      lastDay = day;
+    }
     const li = el('li', { class: `finding level-${w.level}` });
     const head = el('p', {}, el('span', { class: 'hint', text: when(item.time) }));
     if (w.level !== 'ok') head.append(' ', el('span', { class: `pill pill-${w.level}`, text: LEVEL_WORDS[w.level] }));
