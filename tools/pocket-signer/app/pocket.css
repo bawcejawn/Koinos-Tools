@@ -20,5 +20,3 @@
 #check-ops li, #check-warnings li { margin: .35rem 0; word-break: break-word; }
 .framed { padding: 2rem; font-weight: 700; }
 
-/* The 2026-12-10 move from pocket-signer.github.io: saved keys stay at the old address. */
-.moved { border: 1px solid #b26a00; border-radius: 8px; padding: 0.6rem 0.8rem; background: #fff8ec; color: #5a3a00; }
