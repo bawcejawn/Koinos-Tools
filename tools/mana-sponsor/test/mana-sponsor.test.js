@@ -1,7 +1,7 @@
 // Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTING_RULES, bigReview, giftDays, ownerReview, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
+import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
 import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
 
 const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -65,12 +65,13 @@ test('check before you sign: buying says the price, the owner gets it, no refund
   assert.match(lines, /You pay: 0.002 vUSDT, straight to the station's owner. No refunds./);
   assert.match(lines, /exactly 0.002 vUSDT/);
   assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /5000 Mana.*own contract/);
+  assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /exactly 0.25 vUSDT, then buy/);
 });
 
 test('check before you sign: every owner action in words', () => {
   const s = { station: B };
   assert.match(ownerReview('set_sender', { sender: A, manaPerDay: 5n * MANA, until: 0, contracts: [], allowTransfers: false }, s).join('\n'), /5 Mana a day, free, no end.*\n.*any contract.*\n.*not paid for/);
-  assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 14 }, s).join('\n'), /1 Mana more a day for 14 day\(s\), free/);
+  assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 14, nowMs: NOW }, s).join('\n'), /1 Mana more a day, free, until /);
   assert.match(ownerReview('gift_mana', { sender: A, days: 0 }, s).join('\n'), /End the gift/);
   assert.match(ownerReview('remove_sender', { sender: A }, s).join('\n'), /no refund/);
   assert.match(ownerReview('withdraw', { to: A, value: 150_000_000n }, s).join('\n'), /Send 1.5 KOIN/);
@@ -79,4 +80,31 @@ test('check before you sign: every owner action in words', () => {
   assert.match(ownerReview('set_rules', { rules: checkRules(STARTING_RULES) }, s).join('\n'), /Most per transaction 2 Mana/);
   assert.match(ownerReview('set_price', { token: B, ...DEFAULT_PRICES, max_per_purchase: 0n }, { ...s, token: usd }).join('\n'), /30 days 0.75 vUSDT[\s\S]*no limit/);
   assert.throws(() => ownerReview('nope', {}, s), /Unknown/);
+});
+
+test('gift review: end date, extend or replace, the station cap', () => {
+  const DAYMS = 86400000;
+  const now = 1_800_000_000_000;
+  const running = { sender: A, paid: false, manaPerDay: 0n, giftPerDay: 5n * MANA, giftUntil: now + 3 * DAYMS };
+  // Same amount: days go after the current end.
+  const same = giftEffect(running, 5n * MANA, 7, now);
+  assert.equal(same.until, now + 10 * DAYMS);
+  assert.equal(same.extends, true);
+  assert.equal(same.replaces, null);
+  // Another amount: starts now, the old gift is dropped.
+  const other = giftEffect(running, 2n * MANA, 7, now);
+  assert.equal(other.until, now + 7 * DAYMS);
+  assert.deepEqual(other.replaces, { perDay: 5n * MANA, until: now + 3 * DAYMS });
+  // An ended gift or no record: from now.
+  assert.equal(giftEffect({ ...running, giftUntil: now - 1 }, 5n * MANA, 1, now).until, now + DAYMS);
+  assert.equal(giftEffect(null, 5n * MANA, 1, now).until, now + DAYMS);
+  const s = { station: B };
+  const text = (a) => ownerReview('gift_mana', { sender: A, nowMs: now, ...a }, s).join('\n');
+  assert.match(text({ manaPerDay: 2n * MANA, days: 7, current: running, giftDayCap: 100n * MANA }), /Replaces its current gift of 5 Mana a day/);
+  assert.match(text({ manaPerDay: 5n * MANA, days: 7, current: running, giftDayCap: 100n * MANA }), /Adds 7 day\(s\) after its current gift ends/);
+  assert.match(text({ manaPerDay: 5n * MANA, days: 7, current: null, giftDayCap: 0n }), /Warning: the station's gift Mana a day is 0/);
+  assert.match(text({ manaPerDay: 500n * MANA, days: 7, current: null, giftDayCap: 100n * MANA }), /Warning: more than the station's gift Mana/);
+  assert.doesNotMatch(text({ manaPerDay: 5n * MANA, days: 7, current: null, giftDayCap: 100n * MANA }), /Warning/);
+  assert.match(text({ days: 0, current: running }), /leaves the station's list/);
+  assert.doesNotMatch(text({ days: 0, current: { ...running, manaPerDay: MANA } }), /leaves/);
 });

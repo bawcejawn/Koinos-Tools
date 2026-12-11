@@ -207,7 +207,7 @@ export class ManaSponsor {
   get_sender(args: sponsor.address_arg): sponsor.plan {
     const p = this.senders.get(args.address);
     if (p == null) return new sponsor.plan();
-    if (p.day != this.now() / DAY) p.used_today = 0;
+    if (p.day != this.now() / DAY) { p.used_today = 0; p.gift_used_today = 0; }
     return p;
   }
 
@@ -223,7 +223,7 @@ export class ManaSponsor {
     const room = i32(limit) - out.plans.length;
     const more = room > 0 ? this.senders.getManyValues(start, room) : new Array<sponsor.plan>();
     for (let k = 0; k < more.length; k++) out.plans.push(more[k]);
-    for (let k = 0; k < out.plans.length; k++) if (out.plans[k].day != day) out.plans[k].used_today = 0;
+    for (let k = 0; k < out.plans.length; k++) if (out.plans[k].day != day) { out.plans[k].used_today = 0; out.plans[k].gift_used_today = 0; }
     return out;
   }
 
@@ -272,61 +272,88 @@ export class ManaSponsor {
       if (!Arrays.equal(target, payee)) allOwn = false;
     }
     const noPlan = p == null || this.limitOf(p, now) == 0;
-    if (t != null && t.until > now && (rc > r.max_rc || hasUpload || (allOwn && noPlan))) {
-      for (let k = 0; k < ops.length; k++) {
-        const o = ops[k];
-        if (o.set_system_call != null || o.set_system_contract != null) { this.why = "a ticket pays only for the payee's own contract"; return false; }
-        const target = o.upload_contract != null ? o.upload_contract!.contract_id : (o.call_contract != null ? o.call_contract!.contract_id : new Uint8Array(0));
-        if (!Arrays.equal(target, payee)) { this.why = "a ticket pays only for the payee's own contract"; return false; }
-      }
-      if (rc > t.remaining) { this.why = "over what is left on the ticket"; return false; }
-      const others = c.big_open > t.remaining ? c.big_open - t.remaining : 0;
-      if (mana < rc + r.keep_mana + others) { this.why = "the station is low on Mana"; return false; }
-      this.left = t.remaining - rc;
-      if (record) {
-        t.remaining -= rc;
-        c.big_open = c.big_open > rc ? c.big_open - rc : 0;
-        if (t.remaining == 0) this.tickets.remove(payee); else this.tickets.put(payee, t);
-        this.counters.put(c);
-      }
-      return true;
+    const ticketRuns = t != null && t.until > now;
+    if (ticketRuns && (rc > r.max_rc || hasUpload || (allOwn && noPlan))) return this.ticketPays(t!, payee, rc, ops, mana, r, c, record);
+    if (this.senderPays(p, payee, rc, ops, now, mana, r, c, record)) return true;
+    // A sender with a plan and a ticket: calls to its own contract the plan won't pay for go on the ticket.
+    if (ticketRuns && allOwn) {
+      const why = this.why;
+      if (this.ticketPays(t!, payee, rc, ops, mana, r, c, record)) return true;
+      this.why = why;
     }
+    return false;
+  }
 
+  ticketPays(t: sponsor.ticket, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
+    for (let k = 0; k < ops.length; k++) {
+      const o = ops[k];
+      if (o.set_system_call != null || o.set_system_contract != null) { this.why = "a ticket pays only for the payee's own contract"; return false; }
+      const target = o.upload_contract != null ? o.upload_contract!.contract_id : (o.call_contract != null ? o.call_contract!.contract_id : new Uint8Array(0));
+      if (!Arrays.equal(target, payee)) { this.why = "a ticket pays only for the payee's own contract"; return false; }
+    }
+    if (rc > t.remaining) { this.why = "over what is left on the ticket"; return false; }
+    const others = c.big_open > t.remaining ? c.big_open - t.remaining : 0;
+    if (mana < rc + r.keep_mana + others) { this.why = "the station is low on Mana"; return false; }
+    this.left = t.remaining - rc;
+    if (record) {
+      t.remaining -= rc;
+      c.big_open = c.big_open > rc ? c.big_open - rc : 0;
+      if (t.remaining == 0) this.tickets.remove(payee); else this.tickets.put(payee, t);
+      this.counters.put(c);
+    }
+    return true;
+  }
+
+  senderPays(p: sponsor.plan | null, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, now: u64, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
     if (p == null) { this.why = "this wallet is not a sender of this station"; return false; }
-    const limit = this.limitOf(p, now);
+    const s = p!;
+    const limit = this.limitOf(s, now);
     if (limit == 0) { this.why = "this sender's plan has ended"; return false; }
     if (rc > r.max_rc) { this.why = "the Mana limit is over the station's per-transaction limit"; return false; }
     for (let k = 0; k < ops.length; k++) {
       const call = ops[k].call_contract;
       if (call == null) { this.why = "only contract calls are paid for"; return false; }
       if (Arrays.equal(call.contract_id, this.contractId)) { this.why = "calls to the station itself are not paid for"; return false; }
-      if (p.contracts.length > 0 && !hasAddress(p.contracts, call.contract_id)) { this.why = "this sender is paid for only on its listed contracts"; return false; }
-      if (!p.allow_transfers && (call.entry_point == TRANSFER || call.entry_point == APPROVE || call.entry_point == BURN)) {
+      if (s.contracts.length > 0 && !hasAddress(s.contracts, call.contract_id)) { this.why = "this sender is paid for only on its listed contracts"; return false; }
+      if (!s.allow_transfers && (call.entry_point == TRANSFER || call.entry_point == APPROVE || call.entry_point == BURN)) {
         this.why = "token transfers, approvals and burns are not paid for"; return false;
       }
     }
     const day = now / DAY;
-    if (p.day != day) { p.day = day; p.used_today = 0; }
-    if (p.used_today + rc > limit) { this.why = "this sender's Mana for today is used up"; return false; }
-    // The part of this transaction past the sender's own Mana a day comes from its gift.
-    const base = p.until == 0 || now < p.until ? p.mana_per_day : 0;
-    const overBefore = p.used_today > base ? p.used_today - base : 0;
-    const overAfter = p.used_today + rc > base ? p.used_today + rc - base : 0;
-    const giftPart = overAfter - overBefore;
-    const basePart = rc - giftPart;
+    if (s.day != day) { s.day = day; s.used_today = 0; s.gift_used_today = 0; }
     if (c.free_day != day) { c.free_day = day; c.free_used = 0; c.gift_used = 0; }
-    if (!p.paid && basePart > 0 && c.free_used + basePart > r.free_day_cap) { this.why = "the station's free Mana for today is used up"; return false; }
+    // Own Mana (the plan's, or free Mana for a free sender) is used first, then the gift. Each is counted apart, so a
+    // plan that ends mid-day does not eat into the gift, and a free sender still gets its gift when the station's
+    // free Mana for the day has run out.
+    const base = s.until == 0 || now < s.until ? s.mana_per_day : 0;
+    const gift = s.gift_until > now ? s.gift_per_day : 0;
+    const giftUsed = s.gift_used_today < s.used_today ? s.gift_used_today : s.used_today;
+    const baseUsed = s.used_today - giftUsed;
+    let baseLeft = base > baseUsed ? base - baseUsed : 0;
+    let freeShort = false;
+    if (!s.paid) {
+      const freeLeft = r.free_day_cap > c.free_used ? r.free_day_cap - c.free_used : 0;
+      if (freeLeft < baseLeft) { baseLeft = freeLeft; freeShort = true; }
+    }
+    const giftLeft = gift > giftUsed ? gift - giftUsed : 0;
+    const basePart = rc < baseLeft ? rc : baseLeft;
+    const giftPart = rc - basePart;
+    if (giftPart > giftLeft) {
+      this.why = freeShort ? "the station's free Mana for today is used up" : "this sender's Mana for today is used up";
+      return false;
+    }
     if (giftPart > 0 && c.gift_used + giftPart > r.gift_day_cap) { this.why = "the station's gift Mana for today is used up"; return false; }
     if (mana < rc + r.keep_mana + c.big_open) { this.why = "the station is low on Mana"; return false; }
-    this.left = limit - p.used_today - rc;
+    this.left = baseLeft + giftLeft - rc;
     if (record) {
-      p.used_today += rc;
-      p.used_total += rc;
-      p.tx_count += 1;
-      this.senders.put(payee, p);
-      if (!p.paid) c.free_used += basePart;
+      s.used_today += rc;
+      s.gift_used_today = giftUsed + giftPart;
+      s.used_total += rc;
+      s.tx_count += 1;
+      this.senders.put(payee, s);
+      if (!s.paid) c.free_used += basePart;
       c.gift_used += giftPart;
-      if (!p.paid || giftPart > 0) this.counters.put(c);
+      if (!s.paid || giftPart > 0) this.counters.put(c);
     }
     return true;
   }
@@ -369,7 +396,7 @@ export class ManaSponsor {
     this.sweep(c, now);
     let plan = this.senders.get(sender);
     let start = now;
-    if (plan != null && !plan.paid && plan.mana_per_day > 0) { r.reason = "the owner manages this sender for free"; return null; }
+    if (plan != null && !plan.paid && plan.mana_per_day > 0 && (plan.until == 0 || plan.until > now)) { r.reason = "the owner manages this sender for free"; return null; }
     if (plan != null && plan.paid && plan.until > now) {
       if (plan.mana_per_day != manaPerDay) { r.reason = "to change the Mana a day, wait until the plan ends"; return null; }
       start = plan.until;
@@ -392,7 +419,7 @@ export class ManaSponsor {
       plan.added_at = now;
       if (old != null) {
         plan.gift_per_day = old.gift_per_day; plan.gift_until = old.gift_until; plan.used_total = old.used_total; plan.tx_count = old.tx_count;
-        plan.day = old.day; plan.used_today = old.used_today;
+        plan.day = old.day; plan.used_today = old.used_today; plan.gift_used_today = old.gift_used_today;
       }
     }
     plan.until = until;
@@ -413,6 +440,7 @@ export class ManaSponsor {
   pay(i: sponsor.station_info, token: Uint8Array, from: Uint8Array, amount: u64): void {
     if (amount == 0) return;
     const to = this.treasury(i);
+    System.require(!Arrays.equal(to, from), "the station's treasury can't buy from itself: the owner adds wallets for free");
     const before = this.balanceOf(token, to);
     const t = new sponsor.transfer_args();
     t.from = from;
@@ -585,7 +613,7 @@ export class ManaSponsor {
       p.added_at = this.now();
       if (old != null) {
         p.gift_per_day = old.gift_per_day; p.gift_until = old.gift_until; p.used_total = old.used_total; p.tx_count = old.tx_count;
-        p.day = old.day; p.used_today = old.used_today;
+        p.day = old.day; p.used_today = old.used_today; p.gift_used_today = old.gift_used_today;
       }
     }
     p.buyer = i.owner;
@@ -607,7 +635,7 @@ export class ManaSponsor {
 
   // Owner only: extra Mana a day for a wallet, free, for `days` days. The same amount again adds days to a running
   // gift; another amount starts a new gift from now; 0 days ends the gift. A wallet with no plan gets a record of its own
-  // (it then shares the station's free Mana a day, like any free sender).
+  // (gift only: it does not use the station's free Mana a day). Ending the gift of a gift-only record removes it.
   gift_mana(args: sponsor.gift_args): sponsor.plan {
     const i = this.ready();
     this.requireOwner(i);
@@ -626,6 +654,14 @@ export class ManaSponsor {
     if (args.days == 0) {
       p.gift_per_day = 0;
       p.gift_until = 0;
+      if (!p.paid && p.mana_per_day == 0) {
+        this.senders.remove(args.sender);
+        const e = new sponsor.sender_event();
+        e.sender = args.sender;
+        e.by = i.owner;
+        System.event("mana_sponsor.mana_gifted", Protobuf.encode(e, sponsor.sender_event.encode), [args.sender]);
+        return p;
+      }
     } else {
       const start = p.gift_until > now && p.gift_per_day == args.mana_per_day ? p.gift_until : now;
       const until = start + u64(args.days) * DAY;
@@ -721,6 +757,9 @@ export class ManaSponsor {
     this.requireOwner(i);
     System.require(isAddress(args.to) && !Arrays.equal(args.to, this.contractId), "to must be another address");
     System.require(args.value > 0, "withdraw more than 0");
+    // Keep the Mana that open big-upload tickets were paid for (no refunds, so a paid ticket must still work).
+    const c = this.counters.get()!;
+    System.require(this.mana() >= args.value + c.big_open, "keep the Mana held for open big-upload tickets: withdraw less, or wait until they end");
     const t = new sponsor.transfer_args();
     t.from = this.contractId;
     t.to = args.to;

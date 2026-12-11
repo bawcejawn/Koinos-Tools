@@ -621,6 +621,13 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "gift_used_today": {
+                "type": "uint64",
+                "id": 18,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },

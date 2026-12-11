@@ -23,7 +23,7 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-mana-sponsor/1';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '64a079f0098b5ebb7f2c46210adb0571f5f347fbee6869f428adbc10182d4080': TEMPLATE,
+  '2edd5a0eeae1b3c9dc96c30a92664fda00dcd9f76834918f6bb5f8f0d2c74065': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -176,7 +176,7 @@ export function normalizePlan(p = {}) {
     sender: p.sender ?? '', buyer: p.buyer ?? '', label: p.label ?? '', manaPerDay: big(p.mana_per_day), until: Number(p.until ?? 0),
     allowTransfers: Boolean(p.allow_transfers), contracts: [...(p.contracts ?? [])], paid: Boolean(p.paid), token: p.token ?? '',
     paidTotal: big(p.paid_total), usedToday: big(p.used_today), usedTotal: big(p.used_total), txCount: big(p.tx_count),
-    addedAt: Number(p.added_at ?? 0), giftPerDay: big(p.gift_per_day), giftUntil: Number(p.gift_until ?? 0),
+    addedAt: Number(p.added_at ?? 0), giftPerDay: big(p.gift_per_day), giftUntil: Number(p.gift_until ?? 0), giftUsedToday: big(p.gift_used_today),
   };
 }
 

@@ -59,10 +59,10 @@ test('the rules the contract promises are in its code', () => {
   assert.match(authorize, /template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\)/);
   assert.match(authorize, /args\.call!\.caller, this\.contractId/);
   assert.match(authorize, /return new authority\.authorize_result\(false\);/); // never an upload
-  const decide = body('decide');
+  const decide = body('decide') + body('senderPays') + body('ticketPays');
   assert.match(body('paysFor'), /getCaller\(\)\.caller\.length != 0\) return false/);
   assert.match(body('pay'), /after - before == amount/);
-  for (const rule of ['gift_day_cap', 'giftPart', 'i.paused', 'MAX_OPS', 'r.max_rc', 'p.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
+  for (const rule of ['gift_day_cap', 'giftPart', 'i.paused', 'MAX_OPS', 'r.max_rc', 's.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
     assert.ok(decide.includes(rule), rule);
   }
   assert.match(body('paysFor'), /header\.payer/);
@@ -70,8 +70,11 @@ test('the rules the contract promises are in its code', () => {
   assert.match(body('buy_plan'), /requireSigner\(args\.sender\)/);
   assert.match(body('buy_big_upload'), /requireSigner\(args\.payee\)/);
   assert.match(body('planCheck'), /days != 1 && days != 7 && days != 30/);
+  assert.match(body('planCheck'), /plan.until == 0 || plan.until > now/); // an ended free wallet may buy
   assert.match(body('checkRules'), /Arrays\.equal\(r\.treasury, this\.contractId\)/);
   assert.match(body('pay'), /this\.treasury\(i\)/);
+  assert.match(body('withdraw'), /args\.value \+ c\.big_open/); // Mana paid for by open tickets stays
+  assert.match(body('senderPays'), /gift_used_today/); // own Mana and gift counted apart
 });
 
 test('prices: Carl\'s Mana Station prices, the same rounding as the contract', () => {

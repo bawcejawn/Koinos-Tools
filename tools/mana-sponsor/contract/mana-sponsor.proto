@@ -84,6 +84,7 @@ message plan {
   uint64 added_at = 15 [jstype = JS_STRING];
   uint64 gift_per_day = 16 [jstype = JS_STRING];
   uint64 gift_until = 17 [jstype = JS_STRING];
+  uint64 gift_used_today = 18 [jstype = JS_STRING];
 }
 
 message plan_list {

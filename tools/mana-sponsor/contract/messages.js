@@ -56,12 +56,13 @@ export const MESSAGES = {
   //  contracts: if not empty, only calls to these contracts are paid for. allow_transfers: token transfers,
   //  approvals and burns are paid for too (off by default: a stolen key can't sweep a wallet on the station's Mana).
   //  gift_per_day / gift_until: extra Mana a day the owner gave for free, until then (on top of the plan, or alone).
+  //  gift_used_today: the part of used_today that came from the gift (the rest came from the plan or free Mana).
   plan: [
     [1, 'sender', 'address'], [2, 'buyer', 'address'], [3, 'label', 'string'], [4, 'mana_per_day', 'uint64'],
     [5, 'until', 'uint64'], [6, 'allow_transfers', 'bool'], [7, 'contracts', 'list:address'], [8, 'paid', 'bool'],
     [9, 'token', 'address'], [10, 'paid_total', 'uint64'], [11, 'day', 'uint64'], [12, 'used_today', 'uint64'],
     [13, 'used_total', 'uint64'], [14, 'tx_count', 'uint64'], [15, 'added_at', 'uint64'],
-    [16, 'gift_per_day', 'uint64'], [17, 'gift_until', 'uint64'],
+    [16, 'gift_per_day', 'uint64'], [17, 'gift_until', 'uint64'], [18, 'gift_used_today', 'uint64'],
   ],
   plan_list: [[1, 'plans', 'list:plan']],
   set_sender_args: [

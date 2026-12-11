@@ -264,6 +264,7 @@ export namespace sponsor {
       if (message.added_at != 0) { writer.uint32(120); writer.uint64(message.added_at); }
       if (message.gift_per_day != 0) { writer.uint32(128); writer.uint64(message.gift_per_day); }
       if (message.gift_until != 0) { writer.uint32(136); writer.uint64(message.gift_until); }
+      if (message.gift_used_today != 0) { writer.uint32(144); writer.uint64(message.gift_used_today); }
     }
 
     static decode(reader: Reader, length: i32): plan {
@@ -289,6 +290,7 @@ export namespace sponsor {
           case 15: message.added_at = reader.uint64(); break;
           case 16: message.gift_per_day = reader.uint64(); break;
           case 17: message.gift_until = reader.uint64(); break;
+          case 18: message.gift_used_today = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -312,6 +314,7 @@ export namespace sponsor {
     added_at: u64 = 0;
     gift_per_day: u64 = 0;
     gift_until: u64 = 0;
+    gift_used_today: u64 = 0;
   }
 
   export class plan_list {

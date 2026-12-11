@@ -23,7 +23,7 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
   the Mana held for tickets), anything while paused. Each transaction counts its full Mana limit. A refused transaction
   costs the station nothing (the node turns it away).
 - Locked forever: all three "authorizes" switches on; after set up the station's own key can do nothing. The owner can
-  hand the station over (`set_owner`) and take KOIN out (`withdraw`).
+  hand the station over (`set_owner`) and take KOIN out (`withdraw`, which always leaves the Mana that open big-upload tickets were paid for).
 
 | File | What |
 | --- | --- |

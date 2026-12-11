@@ -18,6 +18,9 @@ import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { TOKEN_WASM } from '../../local-chain/src/assets.js';
+import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
+import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { buildTestContract } from './build-test-contracts.js';
 import {
   DEFAULT_PRICES, MANA, MANA_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readSender, readStation, readTicket, sendStationOperations, setupStation, sponsoredOptions,
@@ -282,8 +285,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(!all.some((p) => p.sender === P.getAddress()));
   });
 
+  let U; // holds a big-upload ticket (used again below)
   await t.test('big-upload ticket: pays only for the payee\'s own contract, up to what was bought', async () => {
-    const U = await funded('0'); // an account with no KOIN that will hold its own contract
+    U = await funded('0'); // an account with no KOIN that will hold its own contract
     const q = await quoteBigUpload(provider, STATION, { payee: U.getAddress(), mana: 100n * MANA, token: TKN });
     assert.match(q.reason, /smallest|too big/);
     await ownerDoes('set_price', { token: TKN, ...DEFAULT_PRICES, big_min_mana: 50n * MANA, max_per_purchase: 50n * E8 });
@@ -348,6 +352,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await ownerDoes('gift_mana', { sender: G.getAddress(), days: 0 });
     g = await readSender(provider, STATION, G.getAddress());
     assert.equal(g.giftUntil, 0);
+    assert.ok(!g.sender, 'a gift-only wallet leaves the list when its gift ends');
     // A gift on top of S1's free 1 Mana a day (used up earlier): 1 more today.
     await ownerDoes('gift_mana', { sender: S1.getAddress(), manaPerDay: MANA, days: 1 });
     await sponsored(S1);
@@ -366,6 +371,95 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await ownerDoes('gift_mana', { sender: G.getAddress(), manaPerDay: 2n * MANA, days: 3 });
     const q = await quotePlan(provider, STATION, { sender: G.getAddress(), manaPerDay: MANA, days: 1, token: TKN });
     assert.ok(q.ok, q.reason);
+  });
+
+  await t.test('a free wallet\'s gift still works when the station\'s free Mana for the day has run out', async () => {
+    const F = fresh();
+    await ownerDoes('set_sender', { sender: F.getAddress(), manaPerDay: MANA });
+    await ownerDoes('gift_mana', { sender: F.getAddress(), manaPerDay: MANA, days: 1 });
+    await ownerDoes('set_rules', { rules: { ...rules, free_day_cap: 0n } }); // the free Mana is all used
+    await sponsored(F); // paid from the gift
+    const f = await readSender(provider, STATION, F.getAddress());
+    assert.equal(f.usedToday, RC);
+    assert.equal(f.giftUsedToday, RC);
+    await sponsored(F);
+    // The gift (1 Mana) is used up now, and no free Mana is left: refused, and the reason says which.
+    const no = await wouldPay(provider, STATION, { sender: F.getAddress(), rc: RC, contract: TKN, entryPoint: 0x5c721497 });
+    assert.equal(no.ok, false);
+    assert.match(no.reason, /free Mana for today is used up/);
+    await refused(sponsored(F));
+    await ownerDoes('set_rules', { rules });
+    await sponsored(F); // free Mana again: its own 1 Mana a day
+    assert.equal((await readSender(provider, STATION, F.getAddress())).giftUsedToday, 2n * RC);
+  });
+
+  await t.test('a wallet with a plan and a ticket: calls to its own contract the plan won\'t pay for go on the ticket', async () => {
+    await ownerDoes('set_sender', { sender: U.getAddress(), manaPerDay: MANA, contracts: [TKN] });
+    const before = (await readTicket(provider, STATION, U.getAddress())).remaining;
+    const own = new Transaction({ signer: U, provider, options: sponsoredOptions({ station: STATION, sender: U.getAddress(), rcLimit: RC }) });
+    await own.pushOperation(await balanceCall(U.getAddress()));
+    assert.ok(!(await own.send()).reverted);
+    await own.wait('byBlock', 60_000);
+    assert.equal((await readTicket(provider, STATION, U.getAddress())).remaining, before - RC);
+    assert.equal((await readSender(provider, STATION, U.getAddress())).usedToday, 0n, 'the plan paid nothing');
+    await sponsored(U); // a call on its list: the plan pays
+    assert.equal((await readSender(provider, STATION, U.getAddress())).usedToday, RC);
+    assert.equal((await readTicket(provider, STATION, U.getAddress())).remaining, before - RC);
+  });
+
+  await t.test('the owner can\'t withdraw the Mana open tickets were paid for', async () => {
+    const bigOpen = (await readStation({ provider, nodeUrl }, STATION)).info.bigOpen;
+    assert.ok(bigOpen > 0n);
+    const mana = await rcOf(STATION);
+    await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: mana - bigOpen / 2n }), /open big-upload tickets|reverted/i);
+  });
+
+  await t.test('attack: a token that arrives short (1% fee) can\'t buy a plan', async () => {
+    const key = await funded('100');
+    const FEE = key.getAddress();
+    const up = new Transaction({ signer: key, provider, options: { rcLimit: String(50n * MANA) } });
+    await up.pushOperation({ upload_contract: { contract_id: FEE, bytecode: utils.encodeBase64url(buildTestContract('fee-token')), abi: JSON.stringify(FEE_TOKEN_ABI) } });
+    assert.ok(!(await up.send()).reverted);
+    await up.wait('byBlock', 60_000);
+    const fee = new Contract({ id: FEE, abi: FEE_TOKEN_ABI, provider, signer: owner });
+    const mint = await fee.functions.mint({ to: B, value: String(100n * E8) }, { rcLimit: String(5n * MANA) });
+    await mint.transaction.wait('byBlock', 60_000);
+    await ownerDoes('set_price', { token: FEE, ...DEFAULT_PRICES, max_per_purchase: 50n * E8 });
+    const q = await quotePlan(provider, STATION, { sender: B, manaPerDay: MANA, days: 1, token: FEE });
+    assert.ok(q.ok, q.reason);
+    const [, buy] = await buildBuyPlan({ station: STATION, buyer: B, sender: B, manaPerDay: MANA, days: 1, token: FEE, price: q.price });
+    const ownerBefore = BigInt((await fee.functions.balance_of({ owner: OWNER })).result?.value ?? '0');
+    const tx = new Transaction({ signer: buyer, provider, options: { payer: B, rcLimit: String(10n * MANA) } });
+    await tx.pushOperation(buy);
+    await assert.rejects(tx.send().then((r) => { if (r?.reverted) throw new Error(`reverted: ${(r.logs || []).join('; ')}`); }), /did not arrive in full/);
+    assert.equal(BigInt((await fee.functions.balance_of({ owner: OWNER })).result?.value ?? '0'), ownerBefore);
+    assert.ok(!(await readSender(provider, STATION, B)).sender, 'no plan');
+  });
+
+  await t.test('attack: a contract calling the station\'s authorize inside a sponsored transaction counts nothing twice', async () => {
+    const key = await funded('100');
+    const RL = key.getAddress();
+    const up = new Transaction({ signer: key, provider, options: { rcLimit: String(50n * MANA) } });
+    await up.pushOperation({ upload_contract: { contract_id: RL, bytecode: utils.encodeBase64url(buildTestContract('relay')), abi: JSON.stringify(RELAY_ABI) } });
+    assert.ok(!(await up.send()).reverted);
+    await up.wait('byBlock', 60_000);
+    const R = fresh();
+    await ownerDoes('set_sender', { sender: R.getAddress(), manaPerDay: 5n * MANA });
+    // authorize_arguments { type: transaction_application (1) }
+    const args = utils.encodeBase64url(new Uint8Array([0x08, 0x01]));
+    const call = (await new Contract({ id: RL, abi: RELAY_ABI }).functions.relay({ target: STATION, entry: 0x4a2dbd90, args }, { onlyOperation: true })).operation;
+    // The chain itself refuses a contract calling authorize ("privileged"); if it ever allows it, the station still
+    // says no (it answers only the chain's own ask). Either way the Mana is counted once, by the chain's ask.
+    let outcome = 'went on';
+    try { await sponsored(R, { ops: [call] }); } catch (e) { assert.match(e.message, /privileged|reverted/); outcome = e.message.slice(0, 120); }
+    t.diagnostic(`contract calling authorize: ${outcome}`);
+    await new Promise((ok) => setTimeout(ok, 3000));
+    const r = await readSender(provider, STATION, R.getAddress());
+    // Refused before a block (nothing counted, the station paid nothing) or counted once: never twice.
+    if (outcome === 'went on') assert.equal(r.usedToday, RC, 'counted once, by the chain\'s own ask');
+    else assert.equal(r.usedToday, 0n, 'refused before a block: nothing counted');
+    await sponsored(R); // the sender still works after
+    assert.equal((await readSender(provider, STATION, R.getAddress())).usedToday, r.usedToday + RC);
   });
 
   await t.test('the owner takes KOIN back out; nobody else can', async () => {
@@ -434,7 +528,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.selectOption('#g-unit', '7');
     await page.click('#g-save');
     await page.waitForFunction(() => !document.getElementById('review-box').hidden);
-    assert.match(await page.textContent('#review-lines'), /2 Mana more a day for 7 day\(s\), free/);
+    assert.match(await page.textContent('#review-lines'), /2 Mana more a day, free, until \d{4}-\d\d-\d\d/);
     await page.click('#sign');
     await statusIs('status', /Done/);
     const gift = await readSender(provider, STATION, lucky);

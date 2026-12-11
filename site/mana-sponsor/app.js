@@ -65,7 +65,7 @@ if (params.get('network') === 'local' || params.get('rpc')) {
 }
 $('custom-row').hidden = $('network').value !== 'custom';
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showWhere(); clearReview(); });
-$('custom-url').addEventListener('change', showWhere);
+$('custom-url').addEventListener('change', () => { showWhere(); clearReview(); });
 showWhere();
 
 async function tokenInfo(address) {
@@ -167,10 +167,11 @@ async function showOwnerTools() {
   $('owner-only').hidden = isOwner;
   if (!isOwner) return;
   const r = state.read.info.rules;
-  const fill = (id, v) => { if (!$(id).value) $(id).value = manaText(v); };
+  // Always this station's values (never the last station's): Save sends every field, payments address included.
+  const fill = (id, v) => { $(id).value = manaText(v); };
   fill('l-maxrc', r.maxRc); fill('l-free', r.freeDayCap); fill('l-gift', r.giftDayCap); fill('l-sell', r.sellCap);
   fill('l-minplan', r.minPlanMana); fill('l-big', r.bigCap); fill('l-keep', r.keepMana);
-  if (!$('l-treasury').value) $('l-treasury').value = r.treasury;
+  $('l-treasury').value = r.treasury || '';
   const list = await listSenders(conn().provider, state.station);
   $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}${p.label ? ` (${p.label})` : ''}: ${walletLines(p, null)[0]}`)) : [li('No wallets yet.')]));
 }
@@ -225,10 +226,16 @@ $('s-save').addEventListener('click', () => {
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 
-$('g-save').addEventListener('click', () => {
+$('g-save').addEventListener('click', async () => {
+  clearReview();
   try {
+    needStation();
     const days = giftDays($('g-count').value, $('g-unit').value);
-    ownerAction('gift_mana', { sender: $('g-address').value.trim(), manaPerDay: days ? manaUnits($('g-mana').value, 'Extra Mana a day') : 0n, days });
+    const sender = $('g-address').value.trim();
+    const manaPerDay = days ? manaUnits($('g-mana').value, 'Extra Mana a day') : 0n;
+    // Read the wallet first, so the box says when the gift ends and whether it replaces one.
+    const current = await readSender(conn().provider, state.station, sender).catch(() => null);
+    ownerAction('gift_mana', { sender, manaPerDay, days, current, giftDayCap: state.read.info.rules.giftDayCap, nowMs: Date.now() });
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 

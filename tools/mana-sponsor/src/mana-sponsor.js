@@ -76,7 +76,24 @@ export function bigReview({ station, wallet, manaAmount, price, until, token }) 
     `Ticket for your wallet: ${wallet}`,
     `Mana: ${mana(manaAmount)}, for uploading or calling your wallet's own contract, until ${when(until)}`,
     `You pay: ${money(price, token)}, straight to the station's owner. No refunds; unused Mana ends with the ticket.`,
+    `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
   ];
+}
+
+/**
+ * What a gift does, worked out the way the station does it: the same Mana a day adds days after a running gift ends;
+ * another amount starts a new gift from now (the days left on the old one are dropped). `plan` = readSender's answer.
+ * Returns { until, extends, replaces: { perDay, until } | null }.
+ */
+export function giftEffect(plan, manaPerDay, days, nowMs = Date.now()) {
+  const running = Boolean(plan?.sender) && plan.giftUntil > nowMs && plan.giftPerDay > 0n;
+  const extendsOld = running && plan.giftPerDay === BigInt(manaPerDay);
+  const start = extendsOld ? plan.giftUntil : nowMs;
+  return {
+    until: start + Number(days) * 86400000,
+    extends: extendsOld,
+    replaces: running && !extendsOld ? { perDay: plan.giftPerDay, until: plan.giftUntil } : null,
+  };
 }
 
 /** "Check before you sign" lines for an owner action. */
@@ -88,9 +105,23 @@ export function ownerReview(kind, a, { station, token } = {}) {
       lines.push(a.contracts?.length ? `Only calls to: ${a.contracts.join(', ')}.` : 'Calls to any contract (except the station).');
       lines.push(a.allowTransfers ? 'Token transfers, approvals and burns: paid for too.' : 'Token transfers, approvals and burns: not paid for.');
       break;
-    case 'gift_mana':
-      lines.push(Number(a.days) === 0 ? `End the gift for ${a.sender}.` : `Give ${a.sender} ${mana(a.manaPerDay)} more a day for ${a.days} day(s), free.`);
+    case 'gift_mana': {
+      const current = a.current;
+      if (Number(a.days) === 0) {
+        lines.push(`End the gift for ${a.sender}.`);
+        if (current?.sender && !current.paid && current.manaPerDay === 0n) lines.push('It has no plan of its own, so it leaves the station\'s list.');
+        break;
+      }
+      const g = giftEffect(current, a.manaPerDay, a.days, a.nowMs ?? Date.now());
+      lines.push(`Give ${a.sender} ${mana(a.manaPerDay)} more a day, free, until ${when(g.until)}.`);
+      if (g.extends) lines.push(`Adds ${a.days} day(s) after its current gift ends.`);
+      if (g.replaces) lines.push(`Replaces its current gift of ${mana(g.replaces.perDay)} a day until ${when(g.replaces.until)}: the days left on it are dropped.`);
+      if (a.giftDayCap !== undefined) {
+        if (a.giftDayCap === 0n) lines.push('Warning: the station\'s gift Mana a day is 0, so no gift is paid. Raise it under Limits.');
+        else if (BigInt(a.manaPerDay) > a.giftDayCap) lines.push(`Warning: more than the station's gift Mana for all wallets a day (${mana(a.giftDayCap)}). Raise it under Limits.`);
+      }
       break;
+    }
     case 'remove_sender':
       lines.push(`Stop paying for ${a.sender}. A paid plan ends now, with no refund.`);
       break;
