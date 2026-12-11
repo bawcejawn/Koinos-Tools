@@ -119,7 +119,9 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     const c = await readDaoContract({ nodeUrl, provider, address: S });
     assert.equal(c.ok, true, c.reason);
     assert.equal(c.daoCount, 0n);
-    assert.deepEqual((await dao(S).functions.get_info({})).result, { template: 'koinos-tools-dao-voting/2', dao_count: '0' });
+    const info = (await dao(S).functions.get_info({})).result;
+    assert.deepEqual([info.template, info.dao_count ?? '0'], ['koinos-tools-dao-voting/2', '0']);
+    assert.ok(info.setup_transaction && Number(info.setup_height) > 0, 'the set-up proof is recorded (AB-125)');
     await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'test' }), /already has a contract/);
   });
 
@@ -159,11 +161,39 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     assert.equal((await readDaoContract({ nodeUrl, provider, address: S })).daoCount, 1n, 'refused DAOs take no number');
   });
 
+  await t.test('AB-125: an address that held planted records is refused at set-up, and a copy without the set-up proof is not trusted', async () => {
+    const planterAbi = (await import('../../escrow/e2e/contracts/raw-planter/abi.js')).RAW_PLANTER_ABI;
+    const plantAt = async (key, space) => {
+      const P = key.getAddress();
+      assert.equal(await raw(key, [{ upload_contract: { contract_id: P, bytecode: utils.encodeBase64url(buildAttackContract('raw-planter')), abi: '', authorizes_upload_contract: true } }]), 'ok');
+      const { operation } = await new Contract({ id: P, abi: planterAbi }).functions.plant({ space, key: utils.encodeBase64url(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1])), value: utils.encodeBase64url(new Uint8Array([8, 1])) }, { onlyOperation: true });
+      assert.equal(await raw(key, [operation]), 'ok');
+      return P;
+    };
+    // a fake DAO (space 1), a fake proposal (space 2) or a fake ballot (space 3) planted first: initialize refuses
+    for (const space of [1, 2, 3]) {
+      const key = await fresh();
+      const P = await plantAt(key, space);
+      assert.match(await raw(key, buildDeployOperations(P, bytecode)), /already holds data from other code/, `space ${space}`);
+    }
+    // the code uploaded over planted records WITHOUT initialize: nothing runs, and the page code refuses it
+    const key = await fresh();
+    const P = await plantAt(key, 1);
+    assert.equal(await raw(key, [buildDeployOperations(P, bytecode)[0]]), 'ok');
+    assert.match(await raw(alice, await buildCreateOperations(P, createArgs(A))), /never set up/);
+    const r = await readDaoContract({ nodeUrl, provider, address: P });
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /can't prove it started empty/);
+    // anyone calling initialize in a later transaction (not the upload's) is still refused (it would not be the set-up proof either)
+    assert.match(await raw(alice, [buildDeployOperations(P, bytecode)[1]]), /already holds data from other code/);
+  });
+
   await t.test('a contract uploaded the unsafe way (key keeps its powers) is refused by the page code', async () => {
     const other = await fresh();
     const ops = buildDeployOperations(other.getAddress(), bytecode);
     ops[0].upload_contract.authorizes_upload_contract = false;
-    assert.equal(await raw(other, ops), 'ok');
+    assert.match(await raw(other, ops), /all three 'authorizes' options/, 'initialize refuses it');
+    assert.equal(await raw(other, [ops[0]]), 'ok');
     const r = await readDaoContract({ nodeUrl, provider, address: other.getAddress() });
     assert.equal(r.ok, false);
     assert.match(r.reason, /safe way/);

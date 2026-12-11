@@ -33,6 +33,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_ballot(Protobuf.decode<dao.voter_args>(call.args, dao.voter_args.decode)), dao.ballot.encode);
     break;
   }
+  case 0x470ebe82: { // initialize
+    out = Protobuf.encode(contract.initialize(), dao.empty_object.encode);
+    break;
+  }
   case 0xe4bd5d73: { // create_dao
     out = Protobuf.encode(contract.create_dao(Protobuf.decode<dao.create_args>(call.args, dao.create_args.decode)), dao.dao_record.encode);
     break;

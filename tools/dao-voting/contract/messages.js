@@ -19,7 +19,9 @@ export const MESSAGES = {
   balance_of_args: [[1, 'owner', 'address']],
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64'], [4, 'memo', 'string']],
 
-  info: [[1, 'template', 'string'], [2, 'dao_count', 'uint64']],
+  info: [[1, 'template', 'string'], [2, 'dao_count', 'uint64'], [3, 'setup_transaction', 'bytes'], [4, 'setup_height', 'uint64']],
+  // the set-up proof (AB-125): the transaction that uploaded the code and called initialize, and its block height
+  setup_info: [[1, 'setup_transaction', 'bytes'], [2, 'setup_height', 'uint64']],
   // a DAO's rules, fixed when it is made; nobody can change them afterwards
   create_args: [
     [1, 'creator', 'address'], [2, 'name', 'string'], [3, 'token', 'address'], [4, 'proposal_threshold', 'uint64'],
@@ -62,6 +64,7 @@ export const METHODS = [
   ['get_proposal', 'proposal_args', 'proposal', true, 'One proposal, its votes and its result now'],
   ['get_proposals', 'list_args', 'proposals', true, 'A DAO\'s proposals by number (up to 50); start 0 = from the first or the newest'],
   ['get_ballot', 'voter_args', 'ballot', true, 'One wallet\'s vote on a proposal and the tokens it locked'],
+  ['initialize', 'empty_object', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)'],
   ['create_dao', 'create_args', 'dao_record', false, 'Make a new DAO with fixed rules (signed by its creator, who gets no special powers)'],
   ['propose', 'propose_args', 'proposal', false, 'Holders of at least the threshold: start a yes/no vote'],
   ['vote', 'vote_args', 'ballot', false, 'Lock tokens on a proposal and vote yes, no or abstain (change it any time while voting is open)'],
