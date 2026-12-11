@@ -253,3 +253,13 @@ test('AB-031: on mainnet only the A Few Pools pool contract can be marked as a p
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'mainnet', enabled: false }, null)).words, /Unmark/, 'unmarking is always allowed');
   assert.match((await buildOwnerAction(TOKEN, 'set_pool', { address: OTHER, network: 'test' }, null)).words, /Mark/);
 });
+
+test('AB-133: tax wallet, team wallet, new owner and mint receiver with a one-letter typo are refused by their checksum', async () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  assert.ok(readLaunchForm({ ...GOOD, taxTo: typo(OTHER) }).problems.some((p) => /^Tax wallet: .*checksum/.test(p)));
+  assert.ok(readLaunchForm({ ...ALL, teamWallet: typo(OTHER) }, NOW).problems.some((p) => /^Team wallet: .*checksum/.test(p)));
+  const settings = { buy_tax_bps: 300, sell_tax_bps: 500, code_locked: true, mint_cap: 10n, minted: 0n, mint_end_ms: Date.now() + 86_400_000, decimals: 8 };
+  await assert.rejects(buildOwnerAction(TOKEN, 'transfer_ownership', { address: typo(OTHER) }, settings), /typo|checksum/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'set_tax_to', { address: typo(OTHER) }, settings), /typo|checksum/);
+  await assert.rejects(buildOwnerAction(TOKEN, 'mint', { address: typo(OTHER), amount: '1' }, settings), /typo|checksum/);
+});

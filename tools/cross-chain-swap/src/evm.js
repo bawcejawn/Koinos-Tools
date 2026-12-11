@@ -333,6 +333,7 @@ export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.re
 /** The lock's sender only, from the deadline on (AB-115): the refund goes to `to`, another wallet of theirs. */
 export function buildEvmRefundTo(contract, id, to) {
   if (!HEX_ADDRESS.test(String(to)) || /^0x0{40}$/.test(to) || String(to).toLowerCase() === String(contract).toLowerCase()) throw new Error('Enter the wallet the refund should go to (not the swap contract). Nothing was sent.');
+  to = checkEvmAddress(to, 'refund wallet'); // AB-133: a mixed-case address with a wrong checksum is a typo
   return { to: contract, data: `${SEL.refundTo}${word(id)}${addrWord(to)}`, value: '0x0' };
 }
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });

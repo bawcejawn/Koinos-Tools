@@ -351,3 +351,12 @@ test('AB-110: token reads refuse odd decimals, strip markup from symbols; approv
 test('AB-116: with a test network picked, a chain this page does not know as a test network is treated as a mainnet', async () => {
   for (const id of ['0x13e31', '0xa4ec', '0x1388']) await assert.rejects(checkEvmChain('http://x', SEPOLIA, fakeNode({ eth_chainId: id })), /MAINNET/, id);
 });
+
+test('AB-133: a refund wallet in mixed case whose capitals do not match its checksum is refused', async () => {
+  const { toChecksum } = await import('../src/evm.js');
+  const good = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'; // the EIP-55 example
+  assert.equal(toChecksum(good), good);
+  const bad = '0x5AAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'; // one capital wrong
+  assert.ok(buildEvmRefundTo(HTLC, 3, good));
+  assert.throws(() => buildEvmRefundTo(HTLC, 3, bad), /typo|checksum/);
+});

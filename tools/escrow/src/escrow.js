@@ -20,6 +20,7 @@ import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scann
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/2';
 export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
@@ -422,7 +423,8 @@ export function readCreateForm(form, metas = {}, now = Date.now()) {
   const getToken = String(form.getToken ?? '').trim();
   const note = String(form.note ?? '').trim();
   if (!ADDRESS.test(maker)) problems.push('Your wallet: connect Kondor and pick the wallet that gives the tokens.');
-  if (taker && !ADDRESS.test(taker)) problems.push('Who can take it: paste one wallet address, or leave it empty for anyone.');
+  if (taker && isAddressTypo(taker)) problems.push('Who can take it: that address has a typo (its checksum does not match). Copy it again.');
+  else if (taker && !isKoinosAddress(taker)) problems.push('Who can take it: paste one wallet address, or leave it empty for anyone.');
   if (taker && taker === maker) problems.push('Who can take it: that is your own wallet. Paste the other person\'s wallet.');
   if (!ADDRESS.test(giveToken)) problems.push('You give: pick a token.');
   if (!ADDRESS.test(getToken)) problems.push('You get: pick a token.');

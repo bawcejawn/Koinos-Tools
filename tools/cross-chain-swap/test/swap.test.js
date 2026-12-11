@@ -200,3 +200,8 @@ test('two EVM chains: an offer whose two receiving addresses are the same is ref
   assert.equal(check(evmOffer).want.chain, 'evm-31338', 'two EVM chains are fine');
   assert.throws(() => check({ ...evmOffer, takerReceive: evmOffer.makerReceive.toLowerCase() }), /receiving addresses are the same/);
 });
+
+test('AB-133: a Koinos address with a one-letter typo is refused by its checksum', () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  assert.throws(() => checkAddressFor('koinos-local', typo(TAKER_KOINOS)), /typo|checksum/);
+});
