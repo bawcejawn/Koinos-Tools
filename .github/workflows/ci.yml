@@ -633,7 +633,7 @@ jobs:
       # tools/mana-sponsor/contract/wasm.sha256), set up on a real local chain in Docker. Free senders with no KOIN send
       # with the station paying up to their daily Mana; plans bought with a token (paid straight to the owner), gifts,
       # a big-upload ticket that pays for uploading the payee's own contract; every refusal leaves the station's Mana
-      # untouched. Linux only.
+      # untouched. Then its page in a real browser with a pretend node. Linux only.
       - name: "Mana sponsor end-to-end"
         timeout-minutes: 30
         run: npm run test:mana-sponsor

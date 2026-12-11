@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "mana-sponsor",
     "certificates",
     "price-history",
     "old-koindx-shares",
@@ -1510,12 +1509,12 @@
       "number": 130,
       "name": "Mana sponsor for any app",
       "icon": "⛽",
-      "tagline": "Let your app pay the Mana for its newcomers",
+      "tagline": "A Mana Station: pay the Mana for your users, up to a daily limit",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
-      "summary": "A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)",
-      "page": null
+      "status": "live",
+      "summary": "A Mana Station: a contract that pays the Mana for the wallets on its list, up to a daily amount each, so people and apps with no KOIN can still send. Free senders and gifts from the owner, plans of 1, 7 or 30 days paid in vUSDT or vUSDC (straight to the owner), and big-upload tickets. (Next-100 idea 32.)",
+      "page": "mana-sponsor"
     },
     {
       "id": "fairer-report-cards",

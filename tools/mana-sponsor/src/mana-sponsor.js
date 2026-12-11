@@ -1,0 +1,142 @@
+// Mana sponsor (Mana Station) page helpers: plain-words lines for the station card and for the "Check before you
+// sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
+
+import { formatAmount } from '../../token-launch/src/settings.js';
+import { DAY_MS, limitToday, manaText, planPrice, priceFor, senderStatus } from './sponsor.js';
+
+const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+const mana = (v) => `${manaText(v)} Mana`;
+const money = (v, t) => `${formatAmount(v, t?.decimals ?? 8)} ${t?.symbol ?? ''}`.trim();
+
+/** The station in a few lines. info: normalizeInfo(); rc: its Mana now (base units). */
+export function stationLines(info, rc, nowMs = Date.now()) {
+  const r = info.rules;
+  const today = BigInt(Math.floor(nowMs / DAY_MS));
+  const freeUsed = info.freeDay === today ? info.freeUsed : 0n;
+  const giftUsed = info.freeDay === today ? info.giftUsed : 0n;
+  return [
+    info.paused ? '⏸ Paused: it pays for nothing and sells nothing right now.' : '✅ Open.',
+    `Owner: ${info.owner}`,
+    `Mana now: ${mana(rc)} (it always keeps ${mana(r.keepMana)}).`,
+    `Free wallets today: ${mana(freeUsed)} of ${mana(r.freeDayCap)}. Gifts today: ${mana(giftUsed)} of ${mana(r.giftDayCap)}.`,
+    `Plans sold: ${mana(info.sold)} a day of ${mana(r.sellCap)}${r.minPlanMana > 0n ? ` (smallest plan ${mana(r.minPlanMana)} a day)` : ''}.`,
+    `Big-upload tickets open: ${mana(info.bigOpen)} of ${mana(r.bigCap)}.`,
+    `Most per transaction: ${mana(r.maxRc)}.`,
+    `Payments go to: ${r.treasury || `the owner (${info.owner})`}.`,
+  ];
+}
+
+/** One price row in words. token: { symbol, decimals } or null. */
+export function priceLine(p, token) {
+  const parts = [];
+  for (const [days, label] of [[1, '1 day'], [7, '7 days'], [30, '30 days']]) {
+    const v = planPrice(p, 1_000n * 100_000_000n, days);
+    if (v !== null) parts.push(`${label} ${money(v, token)}`);
+  }
+  const plans = parts.length ? `1,000 Mana a day: ${parts.join(', ')}` : 'no plans';
+  const big = p.bigPer1000 > 0n ? `; big upload ${money(p.bigPer1000, token)} per 1,000 Mana (at least ${mana(p.bigMinMana)})` : '';
+  const max = p.maxPerPurchase > 0n ? `; at most ${money(p.maxPerPurchase, token)} a purchase` : '';
+  return `${p.active ? '' : '(not on sale) '}${token?.symbol || p.token}: ${plans}${big}${max}.`;
+}
+
+/** What the station gives one wallet, in lines. plan: normalizePlan(); ticket: normalizeTicket(). */
+export function walletLines(plan, ticket, nowMs = Date.now()) {
+  const lines = [];
+  const status = senderStatus(plan, nowMs);
+  if (status === 'none') lines.push('This wallet is not on the station.');
+  else {
+    const limit = limitToday(plan, nowMs);
+    const used = plan.usedToday;
+    lines.push(`Today: ${mana(used > limit ? limit : used)} used of ${mana(limit)}${plan.label ? ` (${plan.label})` : ''}.`);
+    if (plan.paid) lines.push(plan.until > nowMs ? `Plan: ${mana(plan.manaPerDay)} a day until ${when(plan.until)}.` : `Plan: ended ${when(plan.until)}.`);
+    else if (plan.manaPerDay > 0n) lines.push(`Free: ${mana(plan.manaPerDay)} a day${plan.until ? ` until ${when(plan.until)}` : ''}, from the owner.`);
+    if (plan.giftUntil > nowMs) lines.push(`Gift: ${mana(plan.giftPerDay)} more a day until ${when(plan.giftUntil)}.`);
+    if (plan.contracts.length) lines.push(`Only for: ${plan.contracts.join(', ')}.`);
+    if (!plan.allowTransfers) lines.push('Token transfers, approvals and burns are not paid for.');
+    lines.push(`All time: ${mana(plan.usedTotal)} in ${plan.txCount} transaction(s).`);
+  }
+  if (ticket?.payee && ticket.until > nowMs) lines.push(`Big-upload ticket: ${mana(ticket.remaining)} left until ${when(ticket.until)}.`);
+  return lines;
+}
+
+/** "Check before you sign" lines for buying a plan. */
+export function planReview({ station, wallet, manaPerDay, days, price, until, token }) {
+  return [
+    `Station: ${station}`,
+    `For your wallet: ${wallet} (you pay and agree with one signature)`,
+    `Mana a day: ${mana(manaPerDay)}, for ${days} day(s), until ${when(until)}`,
+    `You pay: ${money(price, token)}, straight to the station's owner. No refunds.`,
+    `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
+  ];
+}
+
+export function bigReview({ station, wallet, manaAmount, price, until, token }) {
+  return [
+    `Station: ${station}`,
+    `Ticket for your wallet: ${wallet}`,
+    `Mana: ${mana(manaAmount)}, for uploading or calling your wallet's own contract, until ${when(until)}`,
+    `You pay: ${money(price, token)}, straight to the station's owner. No refunds; unused Mana ends with the ticket.`,
+  ];
+}
+
+/** "Check before you sign" lines for an owner action. */
+export function ownerReview(kind, a, { station, token } = {}) {
+  const lines = [`Station: ${station}`];
+  switch (kind) {
+    case 'set_sender':
+      lines.push(`Pay for ${a.sender}: ${mana(a.manaPerDay)} a day, free${a.until ? `, until ${when(a.until)}` : ', no end'}.`);
+      lines.push(a.contracts?.length ? `Only calls to: ${a.contracts.join(', ')}.` : 'Calls to any contract (except the station).');
+      lines.push(a.allowTransfers ? 'Token transfers, approvals and burns: paid for too.' : 'Token transfers, approvals and burns: not paid for.');
+      break;
+    case 'gift_mana':
+      lines.push(Number(a.days) === 0 ? `End the gift for ${a.sender}.` : `Give ${a.sender} ${mana(a.manaPerDay)} more a day for ${a.days} day(s), free.`);
+      break;
+    case 'remove_sender':
+      lines.push(`Stop paying for ${a.sender}. A paid plan ends now, with no refund.`);
+      break;
+    case 'set_price':
+      lines.push(`Prices in ${token?.symbol || a.token}, per 1,000 Mana a day: 1 day ${money(a.price_1d, token)}, 7 days ${money(a.price_7d, token)}, 30 days ${money(a.price_30d, token)}.`);
+      lines.push(`Big upload: ${money(a.big_per_1000, token)} per 1,000 Mana, at least ${mana(a.big_min_mana)}. Most per purchase: ${a.max_per_purchase > 0n ? money(a.max_per_purchase, token) : 'no limit'}.`);
+      lines.push(a.active === false ? 'Not on sale.' : 'On sale. Counts only for new purchases.');
+      break;
+    case 'set_rules': {
+      const r = a.rules;
+      lines.push(`Most per transaction ${mana(r.max_rc)}; free wallets ${mana(r.free_day_cap)} a day; gifts ${mana(r.gift_day_cap)} a day.`);
+      lines.push(`Plans for sale ${mana(r.sell_cap)} a day (smallest ${mana(r.min_plan_mana)}); tickets ${mana(r.big_cap)}; always keep ${mana(r.keep_mana)}.`);
+      lines.push(`Payments go to: ${r.treasury || 'the owner'}.`);
+      break;
+    }
+    case 'set_paused':
+      lines.push(a.paused ? 'Pause: pay for nothing and sell nothing until you restart it.' : 'Restart: pay and sell again.');
+      break;
+    case 'withdraw':
+      lines.push(`Send ${formatAmount(a.value, 8)} KOIN from the station to ${a.to}. Its Mana goes down with it.`);
+      break;
+    case 'set_owner':
+      lines.push(`Hand the station to ${a.owner}. You can do nothing with it after this.`);
+      break;
+    default:
+      throw new Error(`Unknown action: ${kind}`);
+  }
+  return lines;
+}
+
+/** Gift length in days from a number and a unit (1 = days, 7 = weeks). */
+export function giftDays(count, unit) {
+  const text = String(count ?? '').trim();
+  const n = Number(text);
+  const u = Number(unit);
+  if (!/^\d+$/.test(text) || ![1, 7].includes(u)) throw new Error('For how long: a whole number of days or weeks.');
+  const days = n * u;
+  if (days > 365) throw new Error('For how long: at most 365 days (52 weeks).');
+  return days;
+}
+
+/** The price the page shows before asking the station (same rounding as the contract). */
+export const estimateBigPrice = (row, manaAmount) => (row.bigPer1000 > 0n ? priceFor(manaAmount, row.bigPer1000) : null);
+
+/** Starting limits for a new station (Mana base units). The owner changes them any time. */
+export const STARTING_RULES = Object.freeze({
+  max_rc: 2n * 100_000_000n, free_day_cap: 100n * 100_000_000n, gift_day_cap: 100n * 100_000_000n, sell_cap: 500n * 100_000_000n,
+  min_plan_mana: 10n * 100_000_000n, big_cap: 10_000n * 100_000_000n, keep_mana: 100n * 100_000_000n,
+});

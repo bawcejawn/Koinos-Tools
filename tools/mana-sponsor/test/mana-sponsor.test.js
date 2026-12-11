@@ -1,0 +1,82 @@
+// Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STARTING_RULES, bigReview, giftDays, ownerReview, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
+import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
+
+const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
+const B = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+const NOW = Date.UTC(2026, 11, 11, 12);
+const usd = { symbol: 'vUSDT', decimals: 8 };
+
+test('gift length: days or weeks, at most 365 days', () => {
+  assert.equal(giftDays('3', 1), 3);
+  assert.equal(giftDays('2', 7), 14);
+  assert.equal(giftDays('0', 7), 0);
+  assert.throws(() => giftDays('53', 7), /365/);
+  assert.throws(() => giftDays('1.5', 1), /whole number/);
+  assert.throws(() => giftDays('-1', 1), /whole number/);
+  assert.throws(() => giftDays('2', 3), /days or weeks/);
+});
+
+test('starting limits pass the same checks as the contract', () => {
+  assert.deepEqual(checkRules(STARTING_RULES), { ...STARTING_RULES, treasury: '' });
+});
+
+test('the station card: paused, Mana, caps, where payments go', () => {
+  const info = normalizeInfo({
+    owner: A, paused: true, sold: String(20n * MANA), free_day: String(Math.floor(NOW / 86_400_000)), free_used: String(3n * MANA),
+    rules: { max_rc: String(2n * MANA), free_day_cap: String(10n * MANA), keep_mana: String(MANA), sell_cap: String(100n * MANA) },
+  });
+  const lines = stationLines(info, 500n * MANA, NOW).join('\n');
+  assert.match(lines, /Paused/);
+  assert.match(lines, /Mana now: 500 Mana/);
+  assert.match(lines, /Free wallets today: 3 Mana of 10 Mana/);
+  assert.match(lines, /Plans sold: 20 Mana a day of 100 Mana/);
+  assert.match(lines, new RegExp(`the owner \\(${A}\\)`));
+  // Another day: today's use starts at 0.
+  assert.match(stationLines(info, 0n, NOW + 86_400_000).join('\n'), /Free wallets today: 0 Mana/);
+});
+
+test('prices in words: Carl\'s starting prices', () => {
+  const row = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
+  assert.equal(priceLine(row, usd), 'vUSDT: 1,000 Mana a day: 1 day 0.03 vUSDT, 7 days 0.2 vUSDT, 30 days 0.75 vUSDT; big upload 0.05 vUSDT per 1,000 Mana (at least 5000 Mana).');
+  assert.match(priceLine({ ...row, active: false, price7d: 0n }, usd), /^\(not on sale\) .*1 day 0.03 vUSDT, 30 days/);
+});
+
+test('a wallet on the station: today, plan, gift, ticket', () => {
+  const plan = normalizePlan({
+    sender: A, label: 'bot', mana_per_day: String(5n * MANA), until: String(NOW + 86_400_000), paid: true, used_today: String(2n * MANA),
+    gift_per_day: String(MANA), gift_until: String(NOW + 3600_000), used_total: String(9n * MANA), tx_count: '4',
+  });
+  const ticket = normalizeTicket({ payee: A, remaining: String(40n * MANA), until: String(NOW + 1000) });
+  const lines = walletLines(plan, ticket, NOW).join('\n');
+  assert.match(lines, /Today: 2 Mana used of 6 Mana \(bot\)/);
+  assert.match(lines, /Plan: 5 Mana a day until 2026-12-12 12:00 UTC/);
+  assert.match(lines, /Gift: 1 Mana more a day/);
+  assert.match(lines, /not paid for/);
+  assert.match(lines, /Big-upload ticket: 40 Mana left/);
+  assert.deepEqual(walletLines(normalizePlan({}), null, NOW), ['This wallet is not on the station.']);
+});
+
+test('check before you sign: buying says the price, the owner gets it, no refunds', () => {
+  const lines = planReview({ station: B, wallet: A, manaPerDay: 10n * MANA, days: 7, price: 200_000n, until: NOW, token: usd }).join('\n');
+  assert.match(lines, /10 Mana, for 7 day\(s\)/);
+  assert.match(lines, /You pay: 0.002 vUSDT, straight to the station's owner. No refunds./);
+  assert.match(lines, /exactly 0.002 vUSDT/);
+  assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /5000 Mana.*own contract/);
+});
+
+test('check before you sign: every owner action in words', () => {
+  const s = { station: B };
+  assert.match(ownerReview('set_sender', { sender: A, manaPerDay: 5n * MANA, until: 0, contracts: [], allowTransfers: false }, s).join('\n'), /5 Mana a day, free, no end.*\n.*any contract.*\n.*not paid for/);
+  assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 14 }, s).join('\n'), /1 Mana more a day for 14 day\(s\), free/);
+  assert.match(ownerReview('gift_mana', { sender: A, days: 0 }, s).join('\n'), /End the gift/);
+  assert.match(ownerReview('remove_sender', { sender: A }, s).join('\n'), /no refund/);
+  assert.match(ownerReview('withdraw', { to: A, value: 150_000_000n }, s).join('\n'), /Send 1.5 KOIN/);
+  assert.match(ownerReview('set_owner', { owner: A }, s).join('\n'), /can do nothing/);
+  assert.match(ownerReview('set_paused', { paused: true }, s).join('\n'), /Pause/);
+  assert.match(ownerReview('set_rules', { rules: checkRules(STARTING_RULES) }, s).join('\n'), /Most per transaction 2 Mana/);
+  assert.match(ownerReview('set_price', { token: B, ...DEFAULT_PRICES, max_per_purchase: 0n }, { ...s, token: usd }).join('\n'), /30 days 0.75 vUSDT[\s\S]*no limit/);
+  assert.throws(() => ownerReview('nope', {}, s), /Unknown/);
+});

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mana sponsor for any app · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Mana sponsor for any app · Koinos Tools">
+  <meta property="og:description" content="A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/mana-sponsor/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.)">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">⛽</span><h1>Mana sponsor for any app</h1></div>
+    <p class="tagline">A Mana Station: pay the Mana for your users, up to a daily limit.</p>
+    <ul class="facts" aria-label="At a glance"><li>Users need no KOIN</li><li>A daily Mana limit per wallet</li><li>Plans of 1, 7 or 30 days</li><li>Signed in your own wallet</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A Mana Station is a contract account that holds KOIN. Its Mana pays for the transactions of the wallets on its list, up to a daily amount for each wallet. The owner adds wallets for free or gives Mana as a gift, and anyone can buy a plan for their own wallet.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Every action on Koinos uses Mana, and Mana comes from KOIN. A new player, or an app's own bot wallet, often has none. With a station, they can still send, and the daily limit stops anyone from using it all up.</p>
+        <p class="example"><strong>Example:</strong> you run a game. You put your game's helper wallet on your station with 50 Mana a day, so it can send every player's rewards without holding any KOIN.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect Kondor</strong> and type the station's address.</li>
+      <li>See what the station gives your wallet today, and its prices.</li>
+      <li>Buy a plan for your wallet, or (owner) add wallets, give Mana and set prices.</li>
+      <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
+      <li>Apps then send with the station as payer (code example below).</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> buying a plan or running a station uses a little of your own Mana (under 1 KOIN's worth). Sending with a station uses the station's Mana. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
+
+    <section class="app-card steps-app" aria-label="The tool">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No public station is on mainnet yet: an owner sets one up in step 6.</p>
+      <section class="step-card">
+        <h2>1. Connect and pick a station</h2>
+        <p class="actions"><button id="connect" type="button">Connect Kondor</button></p>
+        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+        <div class="form">
+          <label for="wallet">Your wallet</label>
+          <select id="wallet"><option value="">Connect first</option></select>
+          <label for="station">Station address</label>
+          <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="look" type="button">Open the station</button>
+        </div>
+        <p id="look-status" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+            <option value="custom">Another node</option>
+          </select>
+          <p id="custom-row" hidden><label for="custom-url">Node address</label>
+            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200"></p>
+        </details>
+      </section>
+      <section class="step-card">
+        <h2>2. The station and your wallet</h2>
+        <div id="station-card" class="answer" hidden>
+          <ul id="station-facts" class="findings"></ul>
+          <h3>Prices</h3>
+          <ul id="prices" class="findings"></ul>
+          <h3>Your wallet here</h3>
+          <ul id="me" class="findings"></ul>
+        </div>
+        <p id="station-empty" class="result">Open a station in step 1.</p>
+      </section>
+      <section class="step-card">
+        <h2>3. Buy a plan for your wallet</h2>
+        <p>The plan is for the wallet you connected: it buys and agrees in one signature. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
+        <div class="form">
+          <label for="plan-mana">Mana a day</label>
+          <input id="plan-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
+          <label for="plan-days">How long</label>
+          <select id="plan-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+          <label for="plan-token">Pay with</label>
+          <select id="plan-token"></select>
+          <label for="plan-label">Name (optional, shown to the owner)</label>
+          <input id="plan-label" type="text" placeholder="My game bot" autocomplete="off" maxlength="40">
+          <button id="plan-quote" type="button">Check before you sign</button>
+        </div>
+        <details>
+          <summary>A big upload instead (a ticket for one large job)</summary>
+          <p>A ticket pays for uploading or calling your wallet's own contract, up to the Mana you buy, for 24 hours.</p>
+          <div class="form">
+            <label for="big-mana">Mana</label>
+            <input id="big-mana" type="text" inputmode="decimal" placeholder="5000" autocomplete="off" maxlength="12">
+            <label for="big-token">Pay with</label>
+            <select id="big-token"></select>
+            <button id="big-quote" type="button">Check before you sign</button>
+          </div>
+        </details>
+        <p id="buy-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+      <section class="step-card">
+        <h2>4. Run your station (owner)</h2>
+        <p id="owner-only" class="result">Only the station's owner can do this. Connect the owner's wallet.</p>
+        <div id="owner-tools" hidden>
+          <h3>Wallets on the station</h3>
+          <ul id="senders" class="findings"></ul>
+          <details open>
+            <summary>Add or change a free wallet</summary>
+            <div class="form">
+              <label for="s-address">Wallet</label>
+              <input id="s-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <label for="s-mana">Mana a day</label>
+              <input id="s-mana" type="text" inputmode="decimal" placeholder="5" autocomplete="off" maxlength="12">
+              <label for="s-until">Ends (optional)</label>
+              <input id="s-until" type="datetime-local">
+              <label for="s-contracts">Only these contracts (optional, up to 5, one per line)</label>
+              <textarea id="s-contracts" rows="2" spellcheck="false"></textarea>
+              <label><input id="s-transfers" type="checkbox"> Also pay for token transfers, approvals and burns</label>
+              <label for="s-label">Name (optional)</label>
+              <input id="s-label" type="text" autocomplete="off" maxlength="40">
+              <button id="s-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details>
+            <summary>Give Mana as a gift</summary>
+            <p>Extra Mana a day for a wallet, free, for as long as you pick: on top of its plan, or on its own. The same amount again adds the time; 0 ends the gift.</p>
+            <div class="form">
+              <label for="g-address">Wallet</label>
+              <input id="g-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <label for="g-mana">Extra Mana a day</label>
+              <input id="g-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
+              <label for="g-count">For how long</label>
+              <input id="g-count" type="number" min="0" max="365" step="1" value="7">
+              <select id="g-unit" aria-label="Days or weeks"><option value="1">days</option><option value="7">weeks</option></select>
+              <button id="g-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details>
+            <summary>Remove a wallet</summary>
+            <div class="form">
+              <label for="r-address">Wallet</label>
+              <input id="r-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <button id="r-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details>
+            <summary>Prices</summary>
+            <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold.</p>
+            <div class="form">
+              <label for="p-token">Payment token</label>
+              <input id="p-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <label for="p-1d">1 day</label><input id="p-1d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label for="p-7d">7 days</label><input id="p-7d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label for="p-30d">30 days</label><input id="p-30d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label for="p-big">Big upload, per 1,000 Mana</label><input id="p-big" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label for="p-bigmin">Smallest ticket (Mana)</label><input id="p-bigmin" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="p-max">Most one purchase may cost (0 = no limit)</label><input id="p-max" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label><input id="p-active" type="checkbox" checked> On sale</label>
+              <button id="p-fill" type="button">Fill in the starting prices</button>
+              <button id="p-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details>
+            <summary>Limits</summary>
+            <div class="form">
+              <label for="l-maxrc">Most Mana per transaction</label><input id="l-maxrc" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-free">Free wallets together, Mana a day</label><input id="l-free" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-gift">Gifts together, Mana a day</label><input id="l-gift" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-sell">Plans for sale, Mana a day in all</label><input id="l-sell" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-minplan">Smallest plan, Mana a day</label><input id="l-minplan" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-big">Big-upload tickets, Mana in all</label><input id="l-big" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+              <label for="l-keep">Mana the station always keeps</label><input id="l-keep" type="text" inputmode="decimal" autocomplete="off" maxlength="14">
+              <label for="l-treasury">Payments go to (empty = the owner)</label><input id="l-treasury" type="text" autocomplete="off" spellcheck="false" maxlength="40">
+              <button id="l-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details>
+            <summary>Pause, take KOIN out, hand over</summary>
+            <div class="form">
+              <button id="pause" type="button">Pause or restart the station</button>
+              <label for="w-amount">Take out KOIN</label><input id="w-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+              <label for="w-to">To</label><input id="w-to" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <button id="w-save" type="button">Check before you sign</button>
+              <label for="o-new">New owner</label><input id="o-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <button id="o-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="step-card">
+        <h2>5. Check and sign</h2>
+        <div id="review-box" class="answer" data-wizard-go hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="review-lines"></ul>
+          <p id="terms" class="notice" hidden></p>
+          <button id="sign" type="button" disabled>Sign</button>
+        </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </section>
+      <section class="step-card">
+        <h2>6. Set up a new station</h2>
+        <p>One transaction from a <strong>new, empty</strong> Kondor account: it becomes the station, locked forever (its own key can do nothing after this). Then send it KOIN: 1 KOIN gives up to 1 Mana, refilled in about 5 days.</p>
+        <div class="form">
+          <label for="setup-account">The new account</label>
+          <select id="setup-account"></select>
+          <label for="setup-owner">Owner (your main wallet)</label>
+          <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="setup" type="button" disabled>Set up the station</button>
+        </div>
+        <p>Starting limits: 2 Mana per transaction, 100 free and 100 gift Mana a day, 500 Mana a day of plans, smallest plan 10 Mana a day, 10,000 Mana of tickets, 100 Mana kept. Change them any time in step 4.</p>
+        <p>Code fingerprint (SHA-256): <code id="fingerprint"></code></p>
+        <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <h2>Code example</h2>
+    <p>An app sends a transaction that the station pays for: the station is the payer, the user's wallet is the payee and signs. Each transaction counts its full Mana limit against the wallet's day, so set it close to what the call needs.</p>
+    <div class="code"><button type="button" class="copy" data-copy="snippet">Copy</button><pre id="snippet">import { Transaction } from 'koilib';
+import { sponsoredOptions } from './mana-sponsor/src/sponsor.js'; // from Koinos Tools (MIT)
+
+// The user's wallet (Kondor signer) is the payee and signs; the station pays the Mana.
+const tx = new Transaction({
+  signer, provider,
+  options: sponsoredOptions({ station: STATION, sender: signer.getAddress(), rcLimit: 50_000_000n }), // 0.5 Mana
+});
+await tx.pushOperation(operation); // your app's call
+const receipt = await tx.send();
+if (receipt.reverted) throw new Error('The call failed (the station still paid its Mana).');</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Before the chain lets a station pay, it asks the station's contract. It says yes only for a wallet on its list, with contract calls only (no token transfers unless allowed, never the station itself), within the wallet's Mana for today (UTC days), the station's daily caps and the Mana it keeps.</li>
+        <li>A refused transaction costs the station nothing: the node turns it away.</li>
+        <li>Plans are paid with an approve and the purchase in one transaction; the contract checks the full price arrived at the owner's wallet. The station never holds money.</li>
+        <li>This page reads the station with built-in code and signs only in your wallet.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos lets any contract pay for others (the "payer" field). Knode Games and the picture book use sponsors for their own actions; this is Carl's Mana Station design made into a station anyone can run.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/mana-sponsor">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

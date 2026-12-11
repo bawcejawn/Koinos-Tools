@@ -657,6 +657,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "mana-sponsor",
+  "page": "mana-sponsor",
+  "name": "Mana sponsor for any app",
+  "icon": "⛽",
+  "tagline": "A Mana Station: pay the Mana for your users, up to a daily limit",
+  "category": "developer"
+ },
+ {
   "id": "big-holder-moves",
   "page": "big-holder-moves",
   "name": "Big holder moves",

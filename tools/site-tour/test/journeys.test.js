@@ -29,7 +29,7 @@ test('links: ?journey=<id>.<n>, or just <id> for step 1; anything else is ignore
 });
 
 test('a step that is not live is refused', () => {
-  const j = { id: 'x', steps: [{ tool: 'mana-sponsor', do: 'x' }] };
+  const j = { id: 'x', steps: [{ tool: 'certificates', do: 'x' }] };
   assert.throws(() => stepHref(j, 0, tools), /not live/);
   assert.throws(() => stepHref(j, 3, tools), /no step 4/);
 });

@@ -944,6 +944,12 @@ export const CHAPTERS = [
         scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
         tools: ['contract-playground'],
       },
+      {
+        id: 'mana-sponsor',
+        text: 'Jo\'s game helper has no KOIN. A Mana Station pays its Mana, up to a daily limit, so it can still send rewards.',
+        scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
+        tools: ['mana-sponsor'],
+      },
     ],
   },
 ];

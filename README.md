@@ -149,7 +149,7 @@ already has, and link to it or build on it rather than copy it.
 | 118 | 127 | Guided tour: an optional step-by-step tour for newcomers: what Koinos Tools can do, how to pick and make a wallet, connect it, stay safe, pay, trade, play and learn. Nothing forced: skip any step, try each thing in a new tab. [Page](https://koinos-tools.pages.dev/site-tour/), [code](tools/site-tour/) | Wallet | guide | live |
 | 119 | 128 | Easter egg hunt: eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find. [Page](https://koinos-tools.pages.dev/egg-hunt/), [code](tools/egg-hunt/) | Play | tool | live |
 | 120 | 129 | Install the hub as an app: koinos Tools can be added to a phone's home screen and opens like an app, so daily pages are one tap away. (Next-100 idea 94.) [Page](https://koinos-tools.pages.dev/installable-app/), [code](tools/installable-app/) | Wallet | tool | live |
-| 121 | 130 | Mana sponsor for any app: a contract template and snippet so any app can pay the Mana for its users' first actions, with limits it sets, so newcomers with no KOIN can still use it. (Next-100 idea 32.) | Developer | tool | planned |
+| 121 | 130 | Mana sponsor for any app: a Mana Station: a contract that pays the Mana for the wallets on its list, up to a daily amount each, so people and apps with no KOIN can still send. Free senders and gifts from the owner, plans of 1, 7 or 30 days paid in vUSDT or vUSDC (straight to the owner), and big-upload tickets. (Next-100 idea 32.) [Page](https://koinos-tools.pages.dev/mana-sponsor/), [code](tools/mana-sponsor/) | Developer | tool | live |
 | 122 | 131 | Fairer report cards: report card grades got a second look so they feel fair (a check this site cannot make no longer costs points), and every card lists the fair steps a project can take to raise its grade, like verifying its source, locking liquidity or using a multisig. No one can pay for a better grade. Upgrade to Token report card. [Page](https://koinos-tools.pages.dev/token-report-card/), [code](tools/token-report-card/) | Trading | upgrade | live |
 | 123 | 132 | Token compare: two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each. | Trading | tool | planned |
 | 124 | 133 | Unlock calendar: a calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts. | Network | tool | planned |
@@ -202,31 +202,30 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. ⛽ Mana sponsor for any app (#130)
-2. 🎓 Certificates for classes and events (#164) (parked)
-3. 💹 Price history for any token (#91) (parked)
-4. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-5. 📈 Price alerts (#83) (parked)
-6. 🗓️ Daily wallet summary (#84) (parked)
-7. 🖼️ Share cards (#115) (parked)
-8. 🛒 Shop checkout screen (#77) (parked)
-9. ☀️ Koinos morning page (#116) (parked)
-10. 🗳️ Governance alerts (#100) (parked)
-11. 🪙 KOIN supply over time (#99) (parked)
-12. 🏦 Treasury view (#90) (parked)
-13. ⚖️ Token compare (#132) (parked)
-14. 🗓️ Unlock calendar (#133) (parked)
-15. 🚦 Network health light (#134) (parked)
-16. 🗝️ Backup wallet (#136) (parked)
-17. 🔁 Recurring payments (#138) (parked)
-18. 🌍 Other languages (#139) (parked)
-19. 🛠️ Producer setup checker (#140) (parked)
-20. ⏰ Liquidity lock expiry alerts (#142) (parked)
-21. 📢 Project incident banner (#143) (parked)
-22. 💼 Koinos job board (#145) (parked)
-23. 🏪 Merchant directory (#146) (parked)
-24. 🚰 Public testnet faucet (#147) (parked)
-25. 🌐 Our own web address (#150) (parked)
+1. 🎓 Certificates for classes and events (#164) (parked)
+2. 💹 Price history for any token (#91) (parked)
+3. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+4. 📈 Price alerts (#83) (parked)
+5. 🗓️ Daily wallet summary (#84) (parked)
+6. 🖼️ Share cards (#115) (parked)
+7. 🛒 Shop checkout screen (#77) (parked)
+8. ☀️ Koinos morning page (#116) (parked)
+9. 🗳️ Governance alerts (#100) (parked)
+10. 🪙 KOIN supply over time (#99) (parked)
+11. 🏦 Treasury view (#90) (parked)
+12. ⚖️ Token compare (#132) (parked)
+13. 🗓️ Unlock calendar (#133) (parked)
+14. 🚦 Network health light (#134) (parked)
+15. 🗝️ Backup wallet (#136) (parked)
+16. 🔁 Recurring payments (#138) (parked)
+17. 🌍 Other languages (#139) (parked)
+18. 🛠️ Producer setup checker (#140) (parked)
+19. ⏰ Liquidity lock expiry alerts (#142) (parked)
+20. 📢 Project incident banner (#143) (parked)
+21. 💼 Koinos job board (#145) (parked)
+22. 🏪 Merchant directory (#146) (parked)
+23. 🚰 Public testnet faucet (#147) (parked)
+24. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

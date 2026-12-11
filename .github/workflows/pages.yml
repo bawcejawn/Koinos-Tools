@@ -94,6 +94,8 @@ jobs:
       - run: npm run build:book-flour-contract
       # The egg hunt page uploads this build (its SHA-256 is pinned in the tool's code).
       - run: npm run build:egg-hunt-contract
+      # The Mana sponsor page uploads this build (its SHA-256 is pinned in the tool's code).
+      - run: npm run build:mana-sponsor-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
       # The picture book lives on its own site (sams-koinos-book.pages.dev, so no other page can read its guest

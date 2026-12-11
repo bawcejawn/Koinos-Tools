@@ -13,7 +13,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Contract, Signer, Transaction, utils } from 'koilib';
+import { fileURLToPath } from 'node:url';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
 import { TOKEN_WASM } from '../../local-chain/src/assets.js';
 import {
   DEFAULT_PRICES, MANA, MANA_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
@@ -25,7 +28,8 @@ const PROJECT = 'koinos-tools-mana-sponsor-test';
 const RPC_PORT = 8720;
 const WASM = new URL('../contract/build/mana-sponsor.wasm', import.meta.url);
 const E8 = 10n ** 8n;
-const RC = 50_000_000n; // 0.5 Mana: plenty for one small call on a local chain (checked below)
+const RC = 50_000_000n;
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url)); // 0.5 Mana: plenty for one small call on a local chain (checked below)
 
 test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   assert.ok(existsSync(WASM), 'build first: npm run build:mana-sponsor-contract');
@@ -370,6 +374,102 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const after = BigInt((await chain.koin.functions.balanceOf({ owner: OWNER })).result?.value ?? '0');
     assert.ok(after > before + 9n * E8);
     await assert.rejects(ownerDoes('withdraw', { to: B, value: E8 }, buyer), /authority|reverted/i);
+  });
+
+  await t.test('the page in a real browser: owner gives a gift, a buyer buys a plan, a new station is set up (stand-in Kondor)', async () => {
+    buildSite();
+    const server = createSiteServer(SITE);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const shopper = await funded('20', '10');
+    const newStation = await funded('300');
+    const keys = Object.fromEntries([owner, shopper, newStation].map((k) => [k.getAddress(), k]));
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.exposeFunction('__testSign', async (address, txJson) => {
+      const signer = keys[address];
+      if (!signer) throw new Error(`no test key for ${address}`);
+      return JSON.parse(JSON.stringify(await signer.signTransaction(JSON.parse(txJson))));
+    });
+    const accounts = JSON.stringify([['<b>Owner</b>', owner], ['Shopper', shopper], ['New station', newStation]].map(([name, k]) => ({ name, address: k.getAddress() })));
+    await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.kondor = {
+        getAccounts: async () => ${accounts},
+        getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }),
+      };`,
+    }));
+    const statusIs = async (id, re, timeout = 120_000) => {
+      try {
+        await page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
+      } catch (e) {
+        throw new Error(`#${id} never matched ${re}: it says "${await page.textContent(`#${id}`).catch(() => '?')}" (${e.message})`);
+      }
+    };
+
+    await page.goto(`${base}mana-sponsor/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${STATION}`);
+    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    await statusIs('look-status', /Station read/);
+    assert.match(await page.textContent('#station-facts'), /Owner: /);
+    assert.match(await page.textContent('#prices'), /1 day/);
+    await page.click('#connect');
+    await statusIs('wallet-status', /Connected: 3/);
+    // Account names are text, never HTML.
+    assert.equal(await page.locator('#wallet b').count(), 0);
+    await page.selectOption('#wallet', OWNER);
+    await page.waitForFunction(() => !document.getElementById('owner-tools').hidden);
+    await statusIs('senders', new RegExp(S1.getAddress()));
+
+    // The owner gives 2 Mana a day for 1 week.
+    const lucky = fresh().getAddress();
+    await page.click('summary:has-text("Give Mana as a gift")');
+    await page.fill('#g-address', lucky);
+    await page.fill('#g-mana', '2');
+    await page.fill('#g-count', '1');
+    await page.selectOption('#g-unit', '7');
+    await page.click('#g-save');
+    await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+    assert.match(await page.textContent('#review-lines'), /2 Mana more a day for 7 day\(s\), free/);
+    await page.click('#sign');
+    await statusIs('status', /Done/);
+    const gift = await readSender(provider, STATION, lucky);
+    assert.equal(gift.giftPerDay, 2n * MANA);
+
+    // A shopper sees no owner tools, and buys 5 Mana a day for 1 day for their own wallet.
+    await page.selectOption('#wallet', shopper.getAddress());
+    await page.waitForFunction(() => document.getElementById('owner-tools').hidden);
+    await statusIs('me', /not on the station/);
+    await page.fill('#plan-mana', '5');
+    await page.selectOption('#plan-days', '1');
+    await page.click('#plan-quote');
+    await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+    assert.match(await page.textContent('#review-lines'), /No refunds/);
+    assert.match(await page.textContent('#terms'), /No refunds and no auto-renew/);
+    const ownerBefore = await tokenOf(OWNER);
+    await page.click('#sign');
+    await statusIs('status', /Done/);
+    const plan = await readSender(provider, STATION, shopper.getAddress());
+    assert.ok(plan.paid);
+    assert.equal(plan.manaPerDay, 5n * MANA);
+    assert.ok(await tokenOf(OWNER) > ownerBefore);
+    await statusIs('me', /Plan: 5 Mana a day/);
+
+    // A new station, set up from the page with the new account.
+    await page.selectOption('#wallet', OWNER);
+    await page.waitForFunction(() => !document.getElementById('setup').disabled);
+    await page.selectOption('#setup-account', newStation.getAddress());
+    await page.fill('#setup-owner', OWNER);
+    await page.click('#setup');
+    await statusIs('setup-status', /Done: your station is at/);
+    const made = await readStation({ provider, nodeUrl }, newStation.getAddress());
+    assert.ok(made.proven && made.sealed);
+    assert.equal(made.info.owner, OWNER);
+    assert.deepEqual(errors, []);
   });
 
   await t.test('the owner hands the station over; the old owner can do nothing', async () => {

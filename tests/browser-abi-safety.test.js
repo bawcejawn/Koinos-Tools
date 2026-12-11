@@ -39,6 +39,7 @@ const REVIEWED = {
   'tools/book-rewards/src/rewards.js': 'REWARD_TOKEN_ABI only, generated in this repo (tools/book-rewards/src/abi.js, checked by its tests)',
   'tools/book-flour/src/flour.js': 'FLOUR_TOKEN_ABI only, generated in this repo (tools/book-flour/src/abi.js, checked by its tests)',
   'tools/book-sponsor/src/sponsor.js': 'BOOK_SPONSOR_ABI and REWARD_TOKEN_ABI only, both generated in this repo and checked by their tests',
+  'tools/mana-sponsor/src/sponsor.js': 'MANA_SPONSOR_ABI (generated in this repo, checked by its tests) and the built-in TOKEN_APPROVE_ABI only',
   'tools/gift-links/src/gifts.js': 'GIFTS_ABI (generated from tools/gift-links/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
   'tools/pay-links/src/pay.js': "koilib's built-in utils.tokenAbi only (payments in history are decoded by hand in request.js)",
   'tools/contract-playground/src/contract-playground.js': 'registry ABIs only (checked files on this site, picked by address with the registry and token list); never reads an ABI from the chain, and refuses contracts with no checked ABI (tested in tools/contract-playground/test)',

@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 export const STEPS = [
   'build:escrow-contract', 'build:gift-contract', 'build:claims-contract', 'build:token-contract', 'build:dao-contract',
   'build:token-lock-contract', 'build:htlc-contract', 'build:htlc-evm', 'build:multisig-contract', 'build:polls-contract',
-  'build:book-sponsor-contract', 'build:book-flour-contract', 'build:egg-hunt-contract',
+  'build:book-sponsor-contract', 'build:book-flour-contract', 'build:egg-hunt-contract', 'build:mana-sponsor-contract',
   'build:site',
   // The book's and Pocket Signer's own sites, made BEFORE book:forward turns site/book into a forwarding page.
   'book:export', 'pocket-signer:export',
