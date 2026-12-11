@@ -86,3 +86,29 @@ export function fakeNode({ token, chainId = 'test-chain', symbol = 'TST', name =
   const move = (from, to) => state.entries.push({ seq_num: String(state.entries.length), trx: { transaction: { id: '0xnew' }, receipt: { events: [{ source: token, impacted: [to, from].filter(Boolean) }] } } });
   return { fetchFn, state, move, calls };
 }
+
+// For snapshots (item 88): a token whose history entries happen at the given block heights. moves: [height, events, reverted?]
+export function chain(token, moves, balancesNow, { chainId = 'test-chain', symbol = 'TST', decimals = 8 } = {}) {
+  const node = fakeNode({ token, supply: 0n, balances: balancesNow, chainId, symbol, decimals });
+  const heightOf = new Map();
+  node.state.entries = moves.map(([height, events, reverted = false], i) => {
+    const id = `0x${(i + 1).toString(16).padStart(8, '0')}`;
+    heightOf.set(id, height);
+    return { seq_num: i === 0 ? undefined : String(i), trx: { transaction: { id }, receipt: { reverted, events } } };
+  });
+  const inner = node.fetchFn;
+  const reads = { blocks: 0 };
+  node.fetchFn = async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const reply = (result) => ({ ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) });
+    if (method === 'transaction_store.get_transactions_by_id') return reply({ transactions: params.transaction_ids.map((id) => ({ containing_blocks: [`0xb${id}`] })) });
+    if (method === 'block_store.get_blocks_by_id') {
+      reads.blocks += 1;
+      return reply({ block_items: params.block_ids.map((b) => ({ block_id: b, block_height: String(heightOf.get(b.slice(3))) })) });
+    }
+    return inner(url, init);
+  };
+  node.reads = reads;
+  return node;
+}
+

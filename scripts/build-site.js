@@ -122,6 +122,13 @@ export const TOOL_SOURCES = [
   'tools/proof-of-when/src',
   'tools/vortex-exploit/src',
   'tools/top-tokens/src',
+  'tools/token-profile/src',
+  'tools/tax-report/src',
+  'tools/event-decoder/src',
+  'tools/big-holder-moves/src',
+  'tools/bug-bounty/src',
+  'tools/contract-playground/src',
+  'tools/invoice-tracker/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

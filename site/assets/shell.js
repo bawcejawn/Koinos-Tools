@@ -362,6 +362,8 @@ export function startShell() {
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());
   if (main) watchWideTables(main);
+  // Journeys (item 135): only pages opened as a journey step load the bar (never the book's own site).
+  if (tool && new URLSearchParams(location.search).has('journey')) import('./journey-bar.js').then((m) => m.startJourneyBar(tool)).catch(() => {});
   startRefLinks();
   document.body.classList.add('shell-ready');
 }

@@ -250,19 +250,20 @@ export function renderToolbar(registry) {
   ].join('');
 }
 
-// The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
-// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". An upgrade is a change to a tool we
-// already have, not a new tool, so it is never counted as a tool: coming counts new tools only, and upgrades
-// still to come are counted on their own.
+// The hub's headline count (UX fix 29): tools you can use now, what is being built next, and what is saved for later.
+// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". Carl, 2026-12-11: he picked 16 items to
+// build next and saved the rest for later, so "coming next" counts only items that are not parked, and parked items
+// are counted on their own. Live upgrades are changes to a tool we have, never counted as a tool.
 export function toolTotals(registry) {
   const tools = onSite(registry);
   const live = tools.filter((t) => t.status === 'live').length;
-  const coming = tools.filter((t) => t.status !== 'live' && t.kind !== 'upgrade').length;
-  const upgrades = tools.filter((t) => t.status !== 'live' && t.kind === 'upgrade').length;
-  return { live, coming, upgrades };
+  const notLive = tools.filter((t) => t.status !== 'live');
+  const coming = notLive.filter((t) => !t.parked).length;
+  const later = notLive.filter((t) => t.parked).length;
+  return { live, coming, later };
 }
-export function totalsText({ live, coming, upgrades = 0 }) {
-  const parts = [coming > 0 ? `${coming} new coming` : '', upgrades > 0 ? `${upgrades} upgrades coming` : ''].filter(Boolean);
+export function totalsText({ live, coming, later = 0 }) {
+  const parts = [coming > 0 ? `${coming} coming next` : '', later > 0 ? `${later} saved for later` : ''].filter(Boolean);
   return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
 }
 

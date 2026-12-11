@@ -433,6 +433,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "tax-report",
+  "page": "tax-report",
+  "name": "Yearly tax report",
+  "icon": "📊",
+  "tagline": "A year of buys, sells, swaps and payments as a spreadsheet",
+  "category": "wallet"
+ },
+ {
   "id": "koinos-card",
   "page": "koinos-card",
   "name": "My Koinos card",
@@ -447,6 +455,14 @@ export const TOOLS = [
   "icon": "👛",
   "tagline": "Koinos wallets compared in plain words",
   "category": "wallet"
+ },
+ {
+  "id": "token-profile",
+  "page": "token-profile",
+  "name": "Token profile page",
+  "icon": "🪧",
+  "tagline": "One trusted page per token, proven by its owner",
+  "category": "network"
  },
  {
   "id": "top-tokens",
@@ -470,6 +486,14 @@ export const TOOLS = [
   "name": "Code cookbook",
   "icon": "📖",
   "tagline": "Tiny copy-paste recipes for everyday Koinos code",
+  "category": "developer"
+ },
+ {
+  "id": "event-decoder",
+  "page": "event-decoder",
+  "name": "Event decoder",
+  "icon": "🧩",
+  "tagline": "Read any contract's events in plain words",
   "category": "developer"
  },
  {
@@ -630,6 +654,38 @@ export const TOOLS = [
   "name": "Install the hub as an app",
   "icon": "📱",
   "tagline": "Keep Koinos Tools one tap away on your phone",
+  "category": "wallet"
+ },
+ {
+  "id": "big-holder-moves",
+  "page": "big-holder-moves",
+  "name": "Big holder moves",
+  "icon": "🐋",
+  "tagline": "See when big holders of a token move",
+  "category": "network"
+ },
+ {
+  "id": "bug-bounty",
+  "page": "bug-bounty",
+  "name": "Bug bounty board",
+  "icon": "🐞",
+  "tagline": "Rewards for people who find and fix bugs",
+  "category": "network"
+ },
+ {
+  "id": "contract-playground",
+  "page": "contract-playground",
+  "name": "Contract playground",
+  "icon": "🧪",
+  "tagline": "Call any contract's read functions, no code",
+  "category": "developer"
+ },
+ {
+  "id": "invoice-tracker",
+  "page": "invoice-tracker",
+  "name": "Invoice tracker",
+  "icon": "🧾",
+  "tagline": "Track the Pay me links you sent: paid or not",
   "category": "wallet"
  },
  {

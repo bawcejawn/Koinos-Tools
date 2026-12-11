@@ -1,6 +1,8 @@
 // Tests for install.ps1, the one-paste Windows setup.
-// The static checks always run. The real runs need PowerShell: Windows PowerShell 5.1 on Windows
-// (what a fresh Windows PC has), or pwsh elsewhere; they are skipped where neither exists.
+// The static checks always run. The real runs are opt-in (KT_INSTALLER_TESTS=1, on a fresh test PC): they run the
+// installer through PowerShell (Windows PowerShell 5.1 on Windows, pwsh elsewhere), copy the repo, run npm install and
+// can call `docker version`, each a blocking call of up to 10 minutes. Left on by default they stalled `npm test` on
+// a busy PC (the auto-update check), and they test the installer, not the site.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +17,9 @@ const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const text = readFileSync(SCRIPT, 'utf8');
 
 const SHELL = process.platform === 'win32' ? 'powershell.exe' : 'pwsh';
-const hasShell = spawnSync(SHELL, ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore' }).status === 0;
-const skip = hasShell ? false : `${SHELL} is not installed`;
+const optedIn = process.env.KT_INSTALLER_TESTS === '1';
+const hasShell = optedIn && spawnSync(SHELL, ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore' }).status === 0;
+const skip = !optedIn ? 'installer runs are opt-in: set KT_INSTALLER_TESTS=1 (fresh test PC)' : hasShell ? false : `${SHELL} is not installed`;
 
 function ps(...args) {
   const r = spawnSync(SHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, ...args], {

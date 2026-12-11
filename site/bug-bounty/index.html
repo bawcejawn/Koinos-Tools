@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Bug bounty board · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Bug bounty board · Koinos Tools">
+  <meta property="og:description" content="Projects post rewards for finding bugs in their contracts. The board checks live that the reward money is really there, and lists every payout with its transaction.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/bug-bounty/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Projects post rewards for finding bugs in their contracts. The board checks live that the reward money is really there, and lists every payout with its transaction.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🐞</span><h1>Bug bounty board</h1></div>
+    <p class="tagline">Rewards for people who find and fix bugs.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Rewards checked live</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A list of rewards that Koinos projects pay to anyone who finds a bug in their contracts and reports it to
+          them privately. Next to each reward, the board checks the chain live: is the money really there?</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Bugs found by friendly people and fixed early don't turn into stolen coins. A reward that is really funded,
+          with past payouts anyone can check, tells finders the project will pay.</p>
+        <p class="example"><strong>Example:</strong> you spot that a pool contract lets anyone take its fees. You report it
+          privately to the project, they fix it and pay the posted 1,000 KOIN, and the payout shows here.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Look through the open bounties: what is in scope, the rewards, and whether they are funded now.</li>
+      <li>Found a bug? Press <strong>Report privately</strong> and tell the project, never in public.</li>
+      <li>Running a project? Press <strong>Post a bounty</strong>, put the reward money at one address, and we list it after a check.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Bug bounty board">
+      <div class="form">
+        <label for="show">Show</label>
+        <select id="show">
+          <option value="open">Open bounties</option>
+          <option value="all">All, with closed ones</option>
+        </select>
+        <a class="button" id="post" href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new">Post a bounty</a>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="bounties" class="bounties"></div>
+      <p class="notice warn"><strong>Never post a bug in public</strong>, not on GitLab, Telegram or Discord: someone could
+        use it before it is fixed. Use the project's private contact.</p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Show the bounties and whether each is funded, in your own app (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { fundingStatus, listBounties, readFunding } from './tools/bug-bounty/src/bug-bounty.js';
+
+const reader = createReader({ network: 'mainnet' });
+const file = await (await fetch('https://koinos-tools.pages.dev/bug-bounty/bounties.json')).json();
+for (const b of listBounties(file)) console.log(b.project, fundingStatus(b, await readFunding(reader, b)).text);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Bounties are in <code>site/bug-bounty/bounties.json</code> (<code>koinos-bug-bounties/1</code>), added by hand
+          from GitLab issues after a format check. A damaged list shows nothing.</li>
+        <li>The page reads the balance of each bounty's reward address (<code>balance_of</code>, read only) and compares it with
+          the top reward. We hold no money and run no escrow: best practice is a 2-of-3
+          <a href="../multisig/">multisig</a> with someone outside the project.</li>
+        <li>Payouts are listed with their transaction; open one in the <a href="../tx-explainer/">transaction explainer</a>.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Immunefi and HackerOne run bounty programs for big chains, with paid triage. Koinos has none: projects post
+        rewards in their own chats, with no way to check the money is there.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/bug-bounty">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

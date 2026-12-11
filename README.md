@@ -97,17 +97,17 @@ already has, and link to it or build on it rather than copy it.
 | 66 | 75 | Approval alerts: a new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used. Upgrade to Event alert recipes. (Idea 23.) [Page](https://koinos-tools.pages.dev/event-recipes/), [code](tools/event-recipes/src/recipes.js) | Developer | upgrade | live |
 | 67 | 76 | Pre-deploy checklist: checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes. (Idea 27.) [Page](https://koinos-tools.pages.dev/predeploy-check/), [code](tools/predeploy-check/) | Developer | tool | live |
 | 68 | 77 | Shop checkout screen: a tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server. (Idea 28.) | Wallet | tool | planned |
-| 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) | Wallet | upgrade | planned |
-| 70 | 79 | Yearly tax report: every buy, sell, swap and payment of a Koinos wallet for one year, with the price at the time, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them. | Wallet | tool | planned |
+| 69 | 78 | Receipts: pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain. Upgrade to Pay me links. (Idea 29.) [Page](https://koinos-tools.pages.dev/pay-links/), [code](tools/pay-links) | Wallet | upgrade | live |
+| 70 | 79 | Yearly tax report: every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them. [Page](https://koinos-tools.pages.dev/tax-report/), [code](tools/tax-report/) | Wallet | tool | live |
 | 71 | 80 | My Koinos card: a one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address. (Idea 33.) [Page](https://koinos-tools.pages.dev/koinos-card/), [code](tools/koinos-card/) | Wallet | tool | live |
 | 72 | 81 | Clean up tiny balances: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Shows the small leftover tokens in a wallet and opens A Few Pools swaps to turn them into KOIN (links to A Few Pools, no swap code of our own). | Wallet | tool | removed |
 | 73 | 82 | Scan a QR with the camera: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Pay me links open from the phone camera, so paying in person takes seconds. Upgrade to Pay me links. | Wallet | upgrade | removed |
 | 74 | 83 | Price alerts: a new alert recipe: an email when KOIN or a token crosses a price you pick. Only built with an honest price nobody has to run a server for: the price read straight from the pool on chain, by the person's own free GitHub Action (no price API of ours). Upgrade to Event alert recipes. | Developer | upgrade | planned |
 | 75 | 84 | Daily wallet summary: a new alert recipe: a daily email of what came in, what went out and any new approvals. Upgrade to Event alert recipes. (Idea 41.) | Developer | upgrade | planned |
 | 76 | 85 | Which wallet should I use?: kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe. (Idea 45.) [Page](https://koinos-tools.pages.dev/which-wallet/), [code](tools/which-wallet/) | Wallet | guide | live |
-| 77 | 86 | Token profile page: a project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet). | Network | tool | planned |
-| 78 | 87 | Token logos: the token list gets logos, added by each token's owner with a signed message, so wallets and apps show logos instead of blank circles. Upgrade to Verified token list and look-alikes. (Idea 47.) | Wallet | upgrade | planned |
-| 79 | 88 | Holder snapshot at a block: token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes. Upgrade to Token holders and supply. (Idea 48.) | Network | upgrade | planned |
+| 77 | 86 | Token profile page: a project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet). [Page](https://koinos-tools.pages.dev/token-profile/), [code](tools/token-profile/) | Network | tool | live |
+| 78 | 87 | Token logos: the token list gets logos, added by each token's owner with a signed message, so wallets and apps show logos instead of blank circles. Upgrade to Verified token list and look-alikes. (Idea 47.) [Page](https://koinos-tools.pages.dev/token-list/), [code](tools/token-list/src/logos.js) | Wallet | upgrade | live |
+| 79 | 88 | Holder snapshot at a block: token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes. Upgrade to Token holders and supply. (Idea 48.) [Page](https://koinos-tools.pages.dev/token-holders/), [code](tools/token-holders/src/snapshot.js) | Network | upgrade | live |
 | 80 | 89 | NFT viewer: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: See the NFTs any wallet holds, with pictures and collection names, read from the chain. | Wallet | tool | removed |
 | 81 | 90 | Treasury view: a project's wallets, token locks and multisig in one plain page, so holders can see the project's money is safe (read only). (Idea 63.) | Network | tool | planned |
 | 82 | 91 | Price history for any token: a price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own. | Trading | tool | planned |
@@ -122,7 +122,7 @@ already has, and link to it or build on it rather than copy it.
 | 91 | 100 | Governance alerts: a new alert recipe: an email when a governance proposal appears or a vote ends. Upgrade to Event alert recipes. (Idea 77.) | Developer | upgrade | planned |
 | 92 | 101 | Starter app: a small, tested app: connect Kondor, read, send with the sign preview. A new builder has a working app in minutes. (Idea 81.) [Page](https://koinos-tools.pages.dev/starter-app/), [code](tools/starter-app/) | Developer | tool | live |
 | 93 | 102 | Code cookbook: about 40 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain. (Idea 82.) [Page](https://koinos-tools.pages.dev/code-cookbook/), [code](tools/code-cookbook/) | Developer | guide | live |
-| 94 | 103 | Event decoder: decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts. (Idea 84.) | Developer | tool | planned |
+| 94 | 103 | Event decoder: decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts. (Idea 84.) [Page](https://koinos-tools.pages.dev/event-decoder/), [code](tools/event-decoder/) | Developer | tool | live |
 | 95 | 104 | Mana cost report for a contract: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: Runs each function of a contract on the local test chain and lists its Mana cost, so builders know what their app costs to use. | Developer | tool | removed |
 | 96 | 105 | Batch reads for apps: dropped on 2026-12-09 at Carl's request before it was started (the number stays so later items keep theirs). It was: The koilib fixes get one helper that reads many balances and contracts in few calls: faster pages, less load on public nodes. Upgrade to koilib fixes. | Developer | upgrade | removed |
 | 97 | 106 | Plain-word glossary: every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture. (Idea 93.) [Page](https://koinos-tools.pages.dev/glossary/), [code](tools/glossary/) | Wallet | guide | live |
@@ -154,21 +154,21 @@ already has, and link to it or build on it rather than copy it.
 | 123 | 132 | Token compare: two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each. | Trading | tool | planned |
 | 124 | 133 | Unlock calendar: a calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts. | Network | tool | planned |
 | 125 | 134 | Network health light: a small green, yellow or red light in every page's footer shows if the network is healthy now, linking to the health board. Upgrade to Network health: nodes, block producers and the public node list. | Network | upgrade | planned |
-| 126 | 135 | Journeys: short guided paths across tools with "Step 2 of 5": stay safe, check a token, get paid, run a community, build an app. Upgrade to Guided tour. | Wallet | upgrade | planned |
+| 126 | 135 | Journeys: short guided paths across tools with "Step 2 of 5": stay safe, check a token, get paid, run a community, build an app. Upgrade to Guided tour. [Page](https://koinos-tools.pages.dev/site-tour/), [code](tools/site-tour/src/journeys.js) | Wallet | upgrade | live |
 | 127 | 136 | Backup wallet: a contract template: if the owner does nothing for a time they choose, a backup wallet they named can take over, for inheritance and lost keys. (Next-100 idea 18.) | Make your own | tool | planned |
-| 128 | 137 | Big holder moves: shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.) | Network | tool | planned |
+| 128 | 137 | Big holder moves: shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.) [Page](https://koinos-tools.pages.dev/big-holder-moves/), [code](tools/big-holder-moves/) | Network | tool | live |
 | 129 | 138 | Recurring payments: set up a payment that repeats, like a subscription or allowance, that the payer can stop at any time. (Next-100 idea 31.) | Wallet | tool | planned |
 | 130 | 139 | Other languages: the site in other languages, starting with the most used tools and the safety words. (Next-100 idea 95.) | Wallet | tool | planned |
 | 131 | 140 | Producer setup checker: paste a producer address: is the producer key registered with the block production contract, is there enough VHP, and when was the last block made (read only). | Network | tool | planned |
-| 132 | 141 | Spam token filter: hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a "show hidden" switch. Upgrade to Portfolio. | Wallet | upgrade | planned |
+| 132 | 141 | Spam token filter: hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a "show hidden" switch. Upgrade to Portfolio. [Page](https://koinos-tools.pages.dev/portfolio/), [code](tools/portfolio/src/spam.js) | Wallet | upgrade | live |
 | 133 | 142 | Liquidity lock expiry alerts: a new alert recipe that warns holders before a pool's locked shares unlock, the usual moment a project pulls its liquidity. Upgrade to Event alert recipes. | Developer | upgrade | planned |
 | 134 | 143 | Project incident banner: when a project is hacked or paused, a warning shows on every tool that touches its contracts, from one checked list. | Wallet | tool | planned |
-| 135 | 144 | Bug bounty board: projects post rewards held in escrow; security researchers claim them for checked fixes. | Network | tool | planned |
+| 135 | 144 | Bug bounty board: projects post rewards for finding bugs in their contracts. The board checks live that the reward money is really there, and lists every payout with its transaction. [Page](https://koinos-tools.pages.dev/bug-bounty/), [code](tools/bug-bounty/) | Network | tool | live |
 | 136 | 145 | Koinos job board: people post tasks and gigs paid in KOIN, with escrow for the payment. | Network | tool | planned |
 | 137 | 146 | Merchant directory: a list of shops and sites that take KOIN, each with a checked pay link or tip jar. Shops add themselves with a signed message. | Wallet | tool | planned |
 | 138 | 147 | Public testnet faucet: gives test KOIN on the public testnet, so builders can test there, not only on their own computer. Check first whether the community already runs one. | Developer | tool | planned |
-| 139 | 148 | Contract playground: a simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code. | Developer | tool | planned |
-| 140 | 149 | Invoice tracker: for freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain. | Wallet | tool | planned |
+| 139 | 148 | Contract playground: a simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code. [Page](https://koinos-tools.pages.dev/contract-playground/), [code](tools/contract-playground/) | Developer | tool | live |
+| 140 | 149 | Invoice tracker: for freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain. [Page](https://koinos-tools.pages.dev/invoice-tracker/), [code](tools/invoice-tracker/) | Wallet | tool | live |
 | 141 | 150 | Our own web address: the site moves to Carl's own domain on Cloudflare Pages (free, business use allowed), with free privacy-friendly visitor counts. GitHub keeps building and testing; the old address forwards, and the sign preview add-on stays where apps load it. | Developer | tool | planned |
 | 142 | 151 | Sponsor spots: a "Featured project" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games. [Page](https://koinos-tools.pages.dev/sponsor-spots/), [code](tools/sponsor-spots/) | Network | tool | live |
 | 143 | 152 | Supporters wall: anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up. Upgrade to Tip jar. [Page](https://koinos-tools.pages.dev/tip-jar/), [code](tools/tip-jar/src/supporters.js) | Wallet | upgrade | live |
@@ -202,43 +202,31 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🪧 Token profile page (#86)
-2. 📊 Yearly tax report (#79)
-3. 🖼️ Token logos (#87)
-4. 📸 Holder snapshot at a block (#88)
-5. 🧩 Event decoder (#103)
-6. 🧭 Journeys (#135)
-7. 🐋 Big holder moves (#137)
-8. 🧹 Spam token filter (#141)
-9. 🐞 Bug bounty board (#144)
-10. 🧪 Contract playground (#148)
-11. 🧾 Invoice tracker (#149)
-12. 🧾 Receipts (#78)
-13. ⛽ Mana sponsor for any app (#130)
-14. 🎓 Certificates for classes and events (#164) (parked)
-15. 💹 Price history for any token (#91) (parked)
-16. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-17. 📈 Price alerts (#83) (parked)
-18. 🗓️ Daily wallet summary (#84) (parked)
-19. 🖼️ Share cards (#115) (parked)
-20. 🛒 Shop checkout screen (#77) (parked)
-21. ☀️ Koinos morning page (#116) (parked)
-22. 🗳️ Governance alerts (#100) (parked)
-23. 🪙 KOIN supply over time (#99) (parked)
-24. 🏦 Treasury view (#90) (parked)
-25. ⚖️ Token compare (#132) (parked)
-26. 🗓️ Unlock calendar (#133) (parked)
-27. 🚦 Network health light (#134) (parked)
-28. 🗝️ Backup wallet (#136) (parked)
-29. 🔁 Recurring payments (#138) (parked)
-30. 🌍 Other languages (#139) (parked)
-31. 🛠️ Producer setup checker (#140) (parked)
-32. ⏰ Liquidity lock expiry alerts (#142) (parked)
-33. 📢 Project incident banner (#143) (parked)
-34. 💼 Koinos job board (#145) (parked)
-35. 🏪 Merchant directory (#146) (parked)
-36. 🚰 Public testnet faucet (#147) (parked)
-37. 🌐 Our own web address (#150) (parked)
+1. ⛽ Mana sponsor for any app (#130)
+2. 🎓 Certificates for classes and events (#164) (parked)
+3. 💹 Price history for any token (#91) (parked)
+4. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+5. 📈 Price alerts (#83) (parked)
+6. 🗓️ Daily wallet summary (#84) (parked)
+7. 🖼️ Share cards (#115) (parked)
+8. 🛒 Shop checkout screen (#77) (parked)
+9. ☀️ Koinos morning page (#116) (parked)
+10. 🗳️ Governance alerts (#100) (parked)
+11. 🪙 KOIN supply over time (#99) (parked)
+12. 🏦 Treasury view (#90) (parked)
+13. ⚖️ Token compare (#132) (parked)
+14. 🗓️ Unlock calendar (#133) (parked)
+15. 🚦 Network health light (#134) (parked)
+16. 🗝️ Backup wallet (#136) (parked)
+17. 🔁 Recurring payments (#138) (parked)
+18. 🌍 Other languages (#139) (parked)
+19. 🛠️ Producer setup checker (#140) (parked)
+20. ⏰ Liquidity lock expiry alerts (#142) (parked)
+21. 📢 Project incident banner (#143) (parked)
+22. 💼 Koinos job board (#145) (parked)
+23. 🏪 Merchant directory (#146) (parked)
+24. 🚰 Public testnet faucet (#147) (parked)
+25. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

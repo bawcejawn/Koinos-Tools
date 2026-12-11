@@ -4,18 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "token-profile",
-    "tax-report",
-    "token-logos",
-    "holder-snapshot",
-    "event-decoder",
-    "journeys",
-    "big-holder-moves",
-    "spam-filter",
-    "bug-bounty",
-    "contract-playground",
-    "invoice-tracker",
-    "receipts",
     "mana-sponsor",
     "certificates",
     "price-history",
@@ -880,9 +868,9 @@
       "tagline": "A printable receipt for any payment",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Pay me links make a printable receipt for any payment, with the note and a link anyone can use to check it on chain.",
-      "page": null,
+      "page": "pay-links",
       "upgrades": "pay-links"
     },
     {
@@ -893,9 +881,9 @@
       "tagline": "A year of buys, sells, swaps and payments as a spreadsheet",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Every buy, sell, swap and payment of a Koinos wallet for one year, with the price at the time, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.",
-      "page": null
+      "status": "live",
+      "summary": "Every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.",
+      "page": "tax-report"
     },
     {
       "id": "koinos-card",
@@ -982,9 +970,9 @@
       "tagline": "One trusted page per token, proven by its owner",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "A project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet).",
-      "page": null
+      "page": "token-profile"
     },
     {
       "id": "token-logos",
@@ -994,9 +982,9 @@
       "tagline": "An open logo list for every token",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The token list gets logos, added by each token's owner with a signed message, so wallets and apps show logos instead of blank circles.",
-      "page": null,
+      "page": "token-list",
       "upgrades": "token-list"
     },
     {
@@ -1007,9 +995,9 @@
       "tagline": "Who held a token at any past block, as a file",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes.",
-      "page": null,
+      "page": "token-holders",
       "upgrades": "token-holders"
     },
     {
@@ -1198,9 +1186,9 @@
       "tagline": "Read any contract's events in plain words",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.",
-      "page": null
+      "page": "event-decoder"
     },
     {
       "id": "mana-cost-report",
@@ -1590,9 +1578,9 @@
       "tagline": "Step 2 of 5: guided paths through several tools",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Short guided paths across tools with \"Step 2 of 5\": stay safe, check a token, get paid, run a community, build an app.",
-      "page": null,
+      "page": "site-tour",
       "upgrades": "site-tour"
     },
     {
@@ -1616,9 +1604,9 @@
       "tagline": "See when big holders of a token move",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)",
-      "page": null
+      "page": "big-holder-moves"
     },
     {
       "id": "recurring-payments",
@@ -1667,9 +1655,9 @@
       "tagline": "Hide junk tokens airdropped to you",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a \"show hidden\" switch.",
-      "page": null,
+      "page": "portfolio",
       "upgrades": "portfolio"
     },
     {
@@ -1707,9 +1695,9 @@
       "tagline": "Rewards for people who find and fix bugs",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "Projects post rewards held in escrow; security researchers claim them for checked fixes.",
-      "page": null
+      "status": "live",
+      "summary": "Projects post rewards for finding bugs in their contracts. The board checks live that the reward money is really there, and lists every payout with its transaction.",
+      "page": "bug-bounty"
     },
     {
       "id": "job-board",
@@ -1758,9 +1746,9 @@
       "tagline": "Call any contract's read functions, no code",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.",
-      "page": null
+      "page": "contract-playground"
     },
     {
       "id": "invoice-tracker",
@@ -1770,9 +1758,9 @@
       "tagline": "Track the Pay me links you sent: paid or not",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.",
-      "page": null
+      "page": "invoice-tracker"
     },
     {
       "id": "own-domain",

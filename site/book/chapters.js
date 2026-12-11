@@ -476,6 +476,18 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['top-tokens'],
       },
+      {
+        id: 'tax-report',
+        text: 'Tax time! Sam picks a year. The book makes one neat list of every swap, reward and send, ready for his helper.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['tax-report'],
+      },
+      {
+        id: 'invoice-tracker',
+        text: 'Sam bakes cakes for a party. He makes a neat bill with a pay link. When they pay, his list says Paid by itself.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['invoice-tracker'],
+      },
     ],
   },
   {
@@ -802,6 +814,24 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier'], say: 'Locks matter!' },
         tools: ['vortex-exploit'],
       },
+      {
+        id: 'token-profile',
+        text: 'Sam sees a token link in a chat. He opens its profile. The token itself signed its real links, so he knows which one is true.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['token-profile'],
+      },
+      {
+        id: 'big-holder-moves',
+        text: 'A whale is a wallet with lots of coins. Sam sees one move a big pile into a pool. That is a sell, so he waits.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['big-holder-moves'],
+      },
+      {
+        id: 'bug-bounty',
+        text: 'Sam finds a bug in a game. He tells the makers in secret, not in the chat. They fix it and pay his reward.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['bug-bounty'],
+      },
     ],
   },
   {
@@ -901,6 +931,18 @@ export const CHAPTERS = [
         text: 'Before Jo uploads a contract, a checklist looks for old traps: the wrong KOIN, a missing owner check. Jo fixes them first.',
         scene: { bg: 'lab', cast: ['jo:think'], props: ['laptop', 'check'], say: 'All clear?' },
         tools: ['predeploy-check'],
+      },
+      {
+        id: 'event-decoder',
+        text: 'Jo wants to see what the app did. Every contract leaves notes called events. The decoder reads them in plain words.',
+        scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
+        tools: ['event-decoder'],
+      },
+      {
+        id: 'contract-playground',
+        text: 'Jo wants to ask a contract a question, like how many coins a wallet holds. The playground asks it, no code needed.',
+        scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
+        tools: ['contract-playground'],
       },
     ],
   },

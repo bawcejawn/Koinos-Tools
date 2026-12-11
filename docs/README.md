@@ -90,6 +90,17 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Vortex bridge exploit replay](research/vortex-exploit.md): how the December 10, 2026 exploit was traced on both chains, and what the case file holds (item 168).
 - [Producer report cards](research/producer-cards.md): a card per producer and burn pool, blocks against VHP without calling luck "missed" (item 98).
 - [Top tokens this week](research/top-tokens.md): the ticker board of every KOIN pool, and how this week's change is kept without GitHub Actions (item 93).
+- [Token profile page](research/token-profile.md): profiles signed by the token's own address, logos kept inside them (item 86).
+- [Token logos](research/token-logos.md): the open logo list wallets can read, filled only from signed token profiles (item 87).
+- [Holder snapshot at a block](research/holder-snapshot.md): who held a token at a past block, by replaying its own events (item 88).
+- [Yearly tax report](research/tax-report.md): Koinos wallets are not read by tax apps; a Koinly-format file from account history (item 79).
+- [Event decoder](research/event-decoder.md): any contract's, transaction's or block's events in plain words, decoded only with checked ABIs (item 103).
+- [Journeys](research/journeys.md): five guided paths across tools with "Step 2 of 5" (item 135).
+- [Spam token filter](research/spam-filter.md): junk airdrops hidden in the portfolio and wallet history (item 141).
+- [Big holder moves](research/big-holder-moves.md): a token's biggest recent moves, sells into pools flagged (item 137).
+- [Bug bounty board](research/bug-bounty.md): rewards for bugs, with the reward money checked live and every payout listed (item 144).
+- [Contract playground](research/contract-playground.md): a form for any checked contract's read functions, checked ABIs only (item 148).
+- [Invoice tracker](research/invoice-tracker.md): invoices to print or send, optional KOIN Pay me links, paid or not read from the chain (item 149).
 
 ## Upstream proposals
 

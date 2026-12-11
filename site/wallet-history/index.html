@@ -92,7 +92,9 @@
           <option value="failed">Failed transactions</option>
           <option value="block">Blocks made (block producers)</option>
         </select>
+        <label class="inline"><input id="show-spam" type="checkbox"> Show junk tokens sent to this wallet</label>
       </div>
+      <p id="spam-line" class="hint" hidden></p>
       <ul id="items" class="findings"></ul>
       <p class="row">
         <button id="older" type="button" class="secondary">Show older</button>

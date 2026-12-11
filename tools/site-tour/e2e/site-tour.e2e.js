@@ -8,6 +8,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
 import { STOPS } from '../src/site-tour.js';
+import { JOURNEYS } from '../src/journeys.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const ME = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK'; // a real address shape, only as text
@@ -98,6 +99,45 @@ test('site-tour page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('.wallet-row[data-chain="koinos"] button.connect');
     await page.waitForFunction((a) => document.querySelector('#tour-connected').textContent.includes(a), ME);
     assert.match(await page.getAttribute('#tour-connected', 'class'), /good/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('journeys: Start opens step 1 with the bar; Next, Back, Leave; Done comes back; wrong pages get no bar', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site });
+    await page.goto(base);
+    assert.equal(await page.locator('.journey-card').count(), JOURNEYS.length);
+    await page.click('.journey-card[data-journey="safe"] a.button');
+    await page.waitForSelector('.journey-bar');
+    assert.match(page.url(), /\/wallet-scanner\/\?journey=safe\.1$/);
+    assert.match(await page.textContent('.journey-head'), /Stay safe · Step 1 of 5/);
+    assert.equal(await page.locator('.journey-bar a', { hasText: 'Back' }).count(), 0);
+    await page.click('.journey-bar a.button:not(.secondary)');
+    await page.waitForSelector('.journey-bar');
+    assert.match(page.url(), /\/allowances\/\?journey=safe\.2$/);
+    assert.match(await page.textContent('.journey-do'), /Take back any you don't use/);
+    await page.click('.journey-bar a.button.secondary');
+    await page.waitForURL(/wallet-scanner\/\?journey=safe\.1$/);
+    await page.click('.journey-leave');
+    await page.waitForURL(/wallet-scanner\/$/);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('.journey-bar').count(), 0);
+    // The last step's button comes back to the tour page with a well done.
+    await page.goto(`${site}/got-hacked/?journey=safe.5`);
+    await page.waitForSelector('.journey-bar');
+    await page.click('.journey-bar a.button:not(.secondary)');
+    await page.waitForSelector('#journey-done:not([hidden])');
+    assert.match(await page.textContent('#journey-done'), /You finished "Stay safe"/);
+    assert.match(await page.getAttribute('.journey-card[data-journey="safe"]', 'class'), /is-picked/);
+    // A step link on the wrong page, or a made-up one, shows nothing.
+    for (const url of ['/wallet-scanner/?journey=safe.2', '/wallet-scanner/?journey=nope.1', '/wallet-scanner/?journey=%3Cb%3E']) {
+      await page.goto(site + url);
+      await page.waitForSelector('body.shell-ready');
+      await page.waitForTimeout(150);
+      assert.equal(await page.locator('.journey-bar').count(), 0, url);
+    }
     assert.deepEqual(seen.errors, []);
     await page.close();
   });

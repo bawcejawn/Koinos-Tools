@@ -923,3 +923,43 @@ jobs:
       - name: "Producer report cards page"
         timeout-minutes: 15
         run: npm run test:producer-cards
+      # The Token profile page page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Token profile page"
+        timeout-minutes: 15
+        run: npm run test:token-profile
+      # The Yearly tax report page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Yearly tax report page"
+        timeout-minutes: 15
+        run: npm run test:tax-report
+      # Token logos on the token list page in a real browser; the logo list is served by the test. No node read.
+      - name: "Token logos on the token list"
+        timeout-minutes: 15
+        run: npm run test:token-logos
+      # Holder snapshot at a past block on the token holders page, with a pretend mainnet node. Read only.
+      - name: "Holder snapshot at a block"
+        timeout-minutes: 15
+        run: npm run test:holder-snapshot
+      # Spam token filter in the portfolio and wallet history pages, with a pretend local chain. Read only.
+      - name: "Spam token filter"
+        timeout-minutes: 15
+        run: npm run test:spam-filter
+      # The Event decoder page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Event decoder page"
+        timeout-minutes: 15
+        run: npm run test:event-decoder
+      # The Big holder moves page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Big holder moves page"
+        timeout-minutes: 15
+        run: npm run test:big-holder-moves
+      # The Bug bounty board page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Bug bounty board page"
+        timeout-minutes: 15
+        run: npm run test:bug-bounty
+      # The Contract playground page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Contract playground page"
+        timeout-minutes: 15
+        run: npm run test:contract-playground
+      # The Invoice tracker page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Invoice tracker page"
+        timeout-minutes: 15
+        run: npm run test:invoice-tracker

@@ -4,13 +4,14 @@
 
 import { normalizeNodeUrl } from '../lib/tools/health-board/src/health.js';
 import {
-  MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, isAddress, isComplete, newProgress, oldestReadTime, readChainId, readMore, readToken, summarize, toFile,
+  MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, historyLength, isAddress, isComplete, newProgress, oldestReadTime, readChainId, readMore, readToken, summarize, toFile,
 } from '../lib/tools/token-holders/src/holders.js';
 import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { checkAgainstNow, lastEntryAtBlock, newSnapshot, replay, snapshotCsv, snapshotDone, snapshotFile } from '../lib/tools/token-holders/src/snapshot.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
@@ -171,6 +172,92 @@ async function read({ further = false } = {}) {
   }
 }
 
+// ---------- holder snapshot at a past block (item 88) ----------
+
+const SNAP_MAX = 20_000; // history entries a browser may replay; bigger tokens use the command line
+let snapshot = null; // the finished file
+let snapController = null;
+
+function snapCommand() {
+  const token = $('token').value.trim() || '1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg';
+  const block = /^\d+$/.test($('snap-block').value.trim()) ? $('snap-block').value.trim() : '41649700';
+  $('snap-run').textContent = `npm run token-holders -- ${isAddress(token) ? token : '<token address>'} --at-block ${block}`;
+}
+
+const snapSay = (text, cls = '') => {
+  $('snap-status').className = `result ${cls}`.trim();
+  $('snap-status').textContent = text;
+};
+
+function download(name, text, type) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+async function makeSnapshot() {
+  snapCommand();
+  $('snap-result').hidden = true;
+  snapshot = null;
+  let url;
+  try {
+    url = nodeUrl();
+  } catch (e) {
+    snapSay(e.message, 'bad');
+    return;
+  }
+  const token = $('token').value.trim();
+  const text = $('snap-block').value.trim().replace(/[,_ ]/g, '');
+  if (!isAddress(token)) return snapSay('Pick a token above first, or paste its address.', 'bad');
+  if (!/^\d{1,12}$/.test(text) || Number(text) < 1) return snapSay('Type a block number, like 41649700.', 'bad');
+  const block = Number(text);
+  $('snap').disabled = true;
+  $('snap-stop').hidden = false;
+  snapController = new AbortController();
+  try {
+    snapSay('Reading the token…');
+    const chainId = await readChainId(url);
+    const info = await readToken(url, token);
+    const length = await historyLength(url, token);
+    if (length > SNAP_MAX) {
+      snapSay(`${info.symbol ?? 'This token'} has ${n(length)} history entries: too many for a browser. Copy the command below and run it on your computer.`, 'warn');
+      return;
+    }
+    snapSay(`Finding block ${n(block)} in ${n(length)} history entries…`);
+    const p = newSnapshot(token, block, await lastEntryAtBlock(url, token, block, length), chainId);
+    await replay(url, p, { signal: snapController.signal, onProgress: () => snapSay(`Adding up… ${n(p.next)} of ${n(p.lastSeq + 1)} entries.`) });
+    if (!snapshotDone(p)) {
+      snapSay('Stopped. Nothing was saved: press Make snapshot to start again.', 'warn');
+      return;
+    }
+    const checked = p.lastSeq === length - 1 && length > 0 ? await checkAgainstNow(url, p) : null;
+    snapshot = snapshotFile(p, info, { chainId, node: url, checked });
+    const d = info.decimals ?? 0;
+    $('snap-rows').replaceChildren(...snapshot.holders.slice(0, SHOWN).map((h, i) => el('tr', {},
+      el('td', { text: String(i + 1) }),
+      el('td', {}, el('a', { href: EXPLORER(h.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: h.address })),
+      el('td', { text: `${formatAmount(h.balance, d)} ${info.symbol ?? ''}`.trim() }))));
+    $('snap-result').hidden = false;
+    if (checked?.mismatches.length) snapSay(`Warning: ${checked.mismatches.length} of the largest balances do not match the token now, so this token moves coins without telling. Don't use this snapshot.`, 'bad');
+    else snapSay(`At the end of block ${n(block)}: ${n(snapshot.holderCount)} holders, ${formatAmount(snapshot.heldTotal, d)} ${info.symbol ?? ''} in all.${checked ? ' Checked against the token now: it matches.' : ''}`, 'ok');
+  } catch (e) {
+    snapSay(plainError(e, 'Could not make the snapshot: '), 'bad');
+  } finally {
+    snapController = null;
+    $('snap').disabled = false;
+    $('snap-stop').hidden = true;
+  }
+}
+
+function saveSnapshot(kind) {
+  if (!snapshot) return;
+  const name = `holders-${(snapshot.symbol ?? 'token').replace(/[^A-Za-z0-9]/g, '') || 'token'}-at-${snapshot.atBlock}`;
+  if (kind === 'csv') download(`${name}.csv`, snapshotCsv(snapshot), 'text/csv');
+  else download(`${name}.json`, `${JSON.stringify(snapshot, null, 2)}\n`, 'application/json');
+}
+
 function save() {
   if (!current) return;
   const { info, progress, url, chainId } = current;
@@ -213,6 +300,17 @@ function start() {
   $('more').addEventListener('click', () => read({ further: true }));
   $('stop').addEventListener('click', () => controller?.abort());
   $('save').addEventListener('click', save);
+  $('snap-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    makeSnapshot();
+  });
+  $('snap-stop').addEventListener('click', () => snapController?.abort());
+  $('snap-json').addEventListener('click', () => saveSnapshot('json'));
+  $('snap-csv').addEventListener('click', () => saveSnapshot('csv'));
+  for (const id of ['token', 'snap-block']) $(id).addEventListener('input', snapCommand);
+  $('pick').addEventListener('change', snapCommand);
+  const atBlock = new URLSearchParams(location.search).get('block');
+  if (atBlock && /^\d{1,12}$/.test(atBlock)) $('snap-block').value = atBlock;
   const params = new URLSearchParams(location.search);
   const token = params.get('token');
   const node = params.get('node');

@@ -9,6 +9,7 @@ import {
   KOIN, MAINNET_CHAIN_ID, checkPayee, checkRequest, findPayment, formatAmount, memoFor, newRequestId, readChainId,
   readRequestLink, readRequestToken, requestLink,
 } from '../lib/tools/pay-links/src/request.js';
+import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
 import { NETWORKS, describeError, payRequest } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
@@ -203,9 +204,34 @@ async function refreshPaid() {
   } else {
     say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
+  drawReceipt(r);
   $('unchecked-row').hidden = r.complete || r.status === 'paid';
   if ($('unchecked-row').hidden) $('unchecked-ok').checked = false;
   updatePayButton();
+}
+
+// ---- the receipt (item 78): shown once the request is paid, printable, with a link to check it again ----
+
+function drawReceipt(result) {
+  $('receipt-box').hidden = result.status !== 'paid';
+  if (result.status !== 'paid') return;
+  const r = receiptFor({ req: state.request, token: state.token, result, link: requestLink(state.request, new URL('./', location.href).href) });
+  const rows = r.payments.map((p) => {
+    const tx = el('a', { href: `../tx-explainer/?id=${encodeURIComponent(p.txId)}`, class: 'addr', text: `${p.txId.slice(0, 12)}…${p.txId.slice(-6)}` });
+    return el('tr', {}, el('td', { class: 'addr', text: p.from }), el('td', { class: 'num', text: `${p.amount} ${r.symbol}` }), el('td', {}, tx));
+  });
+  const check = el('a', { href: r.link, text: 'open the payment link' });
+  $('receipt').replaceChildren(
+    el('div', {}, el('h2', { text: 'Receipt' }), el('span', { class: 'paper-stamp paid', text: 'Paid' })),
+    el('p', { class: 'paper-meta', text: `Receipt ${r.number} · checked on chain ${r.checked}` }),
+    el('p', {}, el('strong', { text: 'Paid to: ' }), `${r.to}${r.name ? ` (@${r.name})` : ''}`),
+    r.note ? el('p', {}, el('strong', { text: 'For: ' }), r.note) : null,
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'From' }), el('th', { class: 'num', text: 'Amount' }), el('th', { text: 'Transaction' }))), el('tbody', {}, ...rows)),
+    el('p', { class: 'paper-total', text: `Total paid ${r.amount} ${r.symbol}` }),
+    el('p', { class: 'paper-check' }, 'Anyone can check this on the Koinos chain: ', check, ` (${r.link})`),
+  );
+  $('copy-receipt').dataset.copyText = receiptText(r);
+  $('copy-receipt').dataset.label = 'Copy receipt';
 }
 
 function updatePayButton() {
@@ -333,6 +359,11 @@ $('pay-now').addEventListener('click', async () => {
 });
 
 $('unchecked-ok').addEventListener('change', updatePayButton);
+$('print-receipt').addEventListener('click', () => {
+  $('receipt').classList.add('printing');
+  window.print();
+});
+window.addEventListener('afterprint', () => $('receipt').classList.remove('printing'));
 $('check').addEventListener('click', () => refreshPaid().catch((e) => say('paid-status', plainError(e), 'bad')));
 
 $('save-payee').addEventListener('click', async () => {

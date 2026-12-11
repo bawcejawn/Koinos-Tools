@@ -41,6 +41,7 @@ const REVIEWED = {
   'tools/book-sponsor/src/sponsor.js': 'BOOK_SPONSOR_ABI and REWARD_TOKEN_ABI only, both generated in this repo and checked by their tests',
   'tools/gift-links/src/gifts.js': 'GIFTS_ABI (generated from tools/gift-links/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
   'tools/pay-links/src/pay.js': "koilib's built-in utils.tokenAbi only (payments in history are decoded by hand in request.js)",
+  'tools/contract-playground/src/contract-playground.js': 'registry ABIs only (checked files on this site, picked by address with the registry and token list); never reads an ABI from the chain, and refuses contracts with no checked ABI (tested in tools/contract-playground/test)',
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
 };
 
@@ -49,7 +50,7 @@ const REVIEWED = {
 const CHAIN_ABI_GUARDED = new Set(['tools/tx-explainer/src/explain.js']);
 
 // Also catches koilib.Serializer / koilib.Contract and a space before the bracket.
-const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(/;
+const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(|\bdecodeResult\(|\bargumentFields\(/;
 const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store|fetchAbi|invokeGetContractMetadata/;
 
 function shippedFiles() {
@@ -67,7 +68,7 @@ function shippedFiles() {
 }
 
 // The code without comments and without the decoder functions' own definitions.
-const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/export async function (decodeCall|decodeEvent|encodeCall)\(/g, '');
+const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/export (?:async )?function (decodeCall|decodeEvent|encodeCall|decodeResult|argumentFields)\(/g, '');
 
 test('every shipped file that builds koilib decoders has been reviewed', () => {
   const found = shippedFiles().filter((f) => DECODERS.test(code(f)));
