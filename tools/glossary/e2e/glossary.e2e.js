@@ -59,6 +59,10 @@ test('glossary page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(`${base}?q=burn#vhp`);
     await page.waitForSelector('#vhp.glossary-here');
     assert.equal(await page.inputValue('#q'), '', 'the search is cleared so the word can show');
+    // Upgrade pass: words inside a sentence link to their own card.
+    await page.click('#koin p a[href="#mana"]');
+    await page.waitForSelector('#mana.glossary-here');
+    assert.equal(await page.locator('.glossary-here').count(), 1, 'only the newest word is lit');
     assert.deepEqual(seen.errors, []);
     await page.close();
   });
