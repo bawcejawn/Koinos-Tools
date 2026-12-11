@@ -170,3 +170,23 @@ export function tokenLinks(row) {
     card: `../token-report-card/?token=${enc(row.token)}`,
   };
 }
+
+// Upgrade pass (2026-12-11): starred tokens, kept in this browser only (token addresses, nothing else).
+export const STAR_KEY = 'koinos-tools.top-tokens.stars';
+const TOKEN = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+
+/** The saved stars (text from storage) -> a Set of token addresses; anything else is dropped. */
+export function readStars(text) {
+  try {
+    const list = JSON.parse(text ?? '[]');
+    return new Set(Array.isArray(list) ? list.filter((a) => TOKEN.test(String(a))).slice(0, 200) : []);
+  } catch {
+    return new Set();
+  }
+}
+export const writeStars = (stars) => JSON.stringify([...stars].filter((a) => TOKEN.test(a)).slice(0, 200));
+
+/** Rows with the starred ones first, each part keeping its order. */
+export function starredFirst(rows, stars) {
+  return [...rows.filter((r) => stars.has(r.token)), ...rows.filter((r) => !stars.has(r.token))];
+}

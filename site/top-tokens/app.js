@@ -6,7 +6,8 @@ import { candidates, readChainId, readDepth, short } from '../lib/tools/pool-dep
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import {
-  RULES, boardRows, decimalsOf, filterRows, formatChange, formatPrice, movers, parseSnapshots, sortRows, tokenLinks, withWeek,
+  RULES, STAR_KEY, boardRows, decimalsOf, filterRows, formatChange, formatPrice, movers, parseSnapshots, readStars, sortRows, starredFirst, tokenLinks,
+  withWeek, writeStars,
 } from '../lib/tools/top-tokens/src/top-tokens.js';
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
@@ -29,6 +30,26 @@ const state = {
   busy: false,
 };
 if (params.get('q')) ui.search.value = params.get('q').slice(0, 40);
+
+// Starred tokens (upgrade pass): kept in this browser only, token addresses only, always at the top of the board.
+function loadStars() {
+  try {
+    return readStars(localStorage.getItem(STAR_KEY));
+  } catch {
+    return new Set();
+  }
+}
+state.stars = loadStars();
+function toggleStar(token) {
+  if (state.stars.has(token)) state.stars.delete(token);
+  else state.stars.add(token);
+  try {
+    localStorage.setItem(STAR_KEY, writeStars(state.stars));
+  } catch {
+    say('This browser would not keep your stars; they last until you close the page.', 'warn');
+  }
+  draw();
+}
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -73,10 +94,18 @@ function changeCell(row) {
   return el('td', { class: `num change${kind}`, text: formatChange(row.week) });
 }
 
+function starButton(row) {
+  const on = state.stars.has(row.token);
+  const b = el('button', { type: 'button', class: `star${on ? ' on' : ''}`, 'aria-pressed': String(on), 'aria-label': `${on ? 'Unstar' : 'Star'} ${row.symbol || row.token}`, text: on ? '★' : '☆' });
+  b.addEventListener('click', () => toggleStar(row.token));
+  return b;
+}
+
 function rowOf(row) {
   const links = tokenLinks(row);
   return el('tr', {},
     el('th', { scope: 'row' },
+      starButton(row),
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its pools: one trade can move the price a lot.`, text: 'thin' }) : null),
@@ -99,7 +128,7 @@ function draw() {
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
   }
-  const shown = sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir);
+  const shown = starredFirst(sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir), state.stars);
   ui.rows.replaceChildren(...(shown.length ? shown.map(rowOf) : [el('tr', {}, el('td', { colspan: '7', class: 'hint', text: 'No token matches that search.' }))]));
   ui.board.hidden = false;
 }

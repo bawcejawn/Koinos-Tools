@@ -90,6 +90,18 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual((await symbols(page)).sort(), ['vUSDC', 'vUSDT']);
     await page.fill('#search', 'zzzz');
     assert.match(await page.textContent('#rows'), /No token matches/);
+    // Upgrade pass: a starred token stays on top whatever the sort, and is remembered after a reload.
+    await page.fill('#search', '');
+    await page.click('button[data-sort="symbol"]');
+    const last = (await symbols(page)).at(-1);
+    await page.click(`#rows tr:last-child button.star`);
+    assert.equal((await symbols(page))[0], last);
+    assert.equal(await page.getAttribute('#rows tr:first-child button.star', 'aria-pressed'), 'true');
+    await page.reload();
+    await ready(page);
+    assert.equal((await symbols(page))[0], last);
+    await page.click('#rows tr:first-child button.star');
+    assert.notEqual(await page.getAttribute('#rows tr:first-child button.star', 'aria-pressed'), 'true');
     assert.deepEqual(errors, []);
     await page.close();
   });

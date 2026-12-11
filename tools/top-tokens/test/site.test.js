@@ -24,7 +24,10 @@ test('no key or seed fields, no forms or frames', () => {
 });
 
 test('read only: nothing is signed or sent; the page fetches only this site\'s own files, node reads go through the pool reads', () => {
-  for (const c of [app, lib, cli]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|Serializer/i);
+  for (const c of [app, lib, cli]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|sessionStorage|Serializer/i);
+  for (const c of [lib, cli]) assert.doesNotMatch(code(c), /localStorage/);
+  const uses = [...code(app).matchAll(/localStorage\.(\w+)\(([^,)]+)/g)].map((m) => `${m[1]}(${m[2].trim()})`);
+  assert.deepEqual(uses.sort(), ['getItem(STAR_KEY)', 'setItem(STAR_KEY)'], 'stars are the only thing kept');
   assert.doesNotMatch(code(lib), /fetch\(/);
   const fetches = [...code(app).matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1]);
   assert.deepEqual(fetches, ['path'], 'one getJson helper');

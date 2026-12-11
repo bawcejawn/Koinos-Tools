@@ -148,3 +148,15 @@ test('snapshot command: real mainnet pool answers, a wrong chain skipped, no nod
   assert.ok(calls.every((c) => ['chain.get_chain_id', 'chain.read_contract'].includes(c.method)), 'read calls only');
   await assert.rejects(takeSnapshot({ tokenList, file, nodes: ['https://first.example'], fetchFn: wrong, log: quiet }), /No node could be read/);
 });
+
+test('stars: only token addresses are kept; starred rows come first in their own order', async () => {
+  const { readStars, writeStars, starredFirst } = await import('../src/top-tokens.js');
+  const A = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  const B = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh';
+  assert.deepEqual([...readStars(`["${A}","<img>",5,"${B}"]`)], [A, B]);
+  assert.deepEqual([...readStars('nope')], []);
+  assert.deepEqual([...readStars(null)], []);
+  assert.equal(writeStars(new Set([A, 'x'])), `["${A}"]`);
+  const rows = [{ token: 'x1' }, { token: B }, { token: 'x2' }, { token: A }];
+  assert.deepEqual(starredFirst(rows, new Set([A, B])).map((r) => r.token), [B, A, 'x1', 'x2']);
+});
