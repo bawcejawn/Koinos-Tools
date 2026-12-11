@@ -199,6 +199,13 @@ async function checkAgainstKoindx(best, live, number) {
 el.demo.addEventListener('click', () => setMode('demo'));
 el.live.addEventListener('click', () => setMode('live'));
 el.go.addEventListener('click', quote);
+// Upgrade pass: swap what you give and what you get, and quote again if a quote is showing.
+$('flip').addEventListener('click', () => {
+  const give = el.from.value;
+  el.from.value = el.to.value;
+  el.to.value = give;
+  if (!el.answer.hidden) quote();
+});
 el.amount.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') quote();
 });
