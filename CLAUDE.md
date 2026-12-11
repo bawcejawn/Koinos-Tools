@@ -289,7 +289,7 @@ npm run test:chain-memory-refresh # chain memory refresh on a real local chain: 
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run new-tool -- <id> # start a planned roadmap item from the starter kit (plan <id> adds one; see tools/kit)
 npm run test:kit      # starter kit end to end: two new tools on a copy of the repo pass every test, then their pages in a browser (needs Playwright's Chromium)
-npm run build:pages   # all three sites, same steps as the Pages build (no network): upload site/, tools/book-site/out/, tools/pocket-signer/out/
+npm run build:pages   # publish gate (clean copy of GitLab main + every test), then all three sites (no network); prints the fingerprints to upload
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
