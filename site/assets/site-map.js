@@ -665,6 +665,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "bug-bounty",
+  "page": "bug-bounty",
+  "name": "Bug bounty board",
+  "icon": "🐞",
+  "tagline": "Rewards for people who find and fix bugs",
+  "category": "network"
+ },
+ {
   "id": "sponsor-spots",
   "page": "sponsor-spots",
   "name": "Sponsor spots",

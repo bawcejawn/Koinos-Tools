@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "bug-bounty",
     "contract-playground",
     "invoice-tracker",
     "receipts",
@@ -1699,9 +1698,9 @@
       "tagline": "Rewards for people who find and fix bugs",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "Projects post rewards held in escrow; security researchers claim them for checked fixes.",
-      "page": null
+      "status": "live",
+      "summary": "Projects post rewards for finding bugs in their contracts. The board checks live that the reward money is really there, and lists every payout with its transaction.",
+      "page": "bug-bounty"
     },
     {
       "id": "job-board",

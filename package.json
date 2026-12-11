@@ -191,7 +191,9 @@
     "test:tax-report": "node --test tools/tax-report/e2e/tax-report.e2e.js",
     "test:event-decoder": "node --test tools/event-decoder/e2e/event-decoder.e2e.js",
     "test:big-holder-moves": "node --test tools/big-holder-moves/e2e/big-holder-moves.e2e.js",
-    "big-holder-moves": "node tools/big-holder-moves/src/cli.js"
+    "big-holder-moves": "node tools/big-holder-moves/src/cli.js",
+    "test:bug-bounty": "node --test tools/bug-bounty/e2e/bug-bounty.e2e.js",
+    "bug-bounty": "node tools/bug-bounty/src/cli.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

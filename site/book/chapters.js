@@ -820,6 +820,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['big-holder-moves'],
       },
+      {
+        id: 'bug-bounty',
+        text: 'Sam finds a bug in a game. He tells the makers in secret, not in the chat. They fix it and pay his reward.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['bug-bounty'],
+      },
     ],
   },
   {
