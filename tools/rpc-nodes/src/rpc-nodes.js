@@ -31,7 +31,7 @@ export const isFresh = (data, now = Date.now(), maxAgeMs = MAX_AGE_MS) => now - 
 const DAY_MS = 24 * 3600_000;
 // Methods that change the chain. This client never sends them.
 export const WRITE_METHODS = new Set(['chain.submit_transaction', 'chain.submit_block']);
-const STATUS_RANK = { ok: 0, slow: 1, behind: 2, stale: 3, 'wrong-chain': 4, down: 5 };
+const STATUS_RANK = { ok: 0, slow: 1, behind: 2, stale: 3, untrusted: 4, 'wrong-chain': 5, down: 6 };
 
 // The health board's own uptime rule (history.js), rounded for the file.
 function uptimeShare(history, url, since) {
