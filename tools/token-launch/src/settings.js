@@ -84,6 +84,11 @@ export function parseAmount(text, decimals) {
   if (typed.includes(',') && !/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(typed)) {
     throw new Error('Use a dot for decimals, like 1000000.5. Commas may only group thousands, like 1,000,000.');
   }
+  // Audit AB-037: one comma group and no dot ("1,500") is read as 1.5 in much of Europe and as 1500 elsewhere:
+  // refuse it rather than guess. Two or more groups (1,000,000) or a dot after them (1,500.0) can only mean thousands.
+  if (/^[1-9]\d{0,2},\d{3}$/.test(typed)) {
+    throw new Error('"1,500" could mean 1500 or 1.5. Type 1500 (no comma), or 1.5 with a dot.');
+  }
   const s = typed.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('Type a plain number, like 1000000.');
   const [whole, frac = ''] = s.split('.');
