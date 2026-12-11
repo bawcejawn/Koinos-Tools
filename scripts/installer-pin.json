@@ -1,0 +1,10 @@
+{
+  "commit": "d566160dac7cc723cf55cd90bad97d937b42ac2c",
+  "treeSha256": "0a9c2599643f004f63117cc36b73c7771d4210014b8e5516a70ffaa536ed0d71",
+  "starterTreeSha256": "ed58bcfd266c9025623647a07fb0040a0fcb06cdfd848f0fa17a61eb52c20469",
+  "scripts": {
+    "tools/local-chain/install.ps1": "e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c",
+    "tools/token-list/scan.ps1": "2952c82f2c4b613ddbc63e616e547bf63c69235638396f1a5bda341f54fdc837",
+    "tools/starter-app/get.mjs": "b2f1f1371bae20759e3eff4862beb699c054e42e027736d4596baee1920dadf8"
+  }
+}

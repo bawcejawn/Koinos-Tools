@@ -5,7 +5,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_FOLDER, FILES, TEMPLATE, cleanFolder, getCommand } from '../src/starter-app.js';
+import { DEFAULT_FOLDER, FILES, PIN, TEMPLATE, cleanFolder, getCommand } from '../src/starter-app.js';
+import { TEMPLATE as GET_TEMPLATE } from '../get.mjs';
+import { readPin, STARTER_TEMPLATE } from '../../../scripts/installer-pin.js';
 import { APP_FILES, LIBS, build } from '../template/serve.js';
 import { BUNDLES } from '../../../scripts/build-site.js';
 
@@ -14,12 +16,25 @@ const TEMPLATE_DIR = fileURLToPath(new URL('../template/', import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 test('the command copies the template, installs and starts, with a checked folder name', () => {
-  assert.equal(getCommand(), `npx.cmd --yes degit@2.8.4 ${TEMPLATE} ${DEFAULT_FOLDER}; cd ${DEFAULT_FOLDER}; npm.cmd install; npm.cmd start`);
-  assert.equal(getCommand('x', { windows: false }), `npx --yes degit@2.8.4 ${TEMPLATE} x; cd x; npm install; npm start`);
-  assert.match(getCommand('shop_2'), / shop_2; cd shop_2;/);
+  const pin = readPin();
+  assert.deepEqual({ ...PIN }, { commit: pin.commit, getSha256: pin.scripts['tools/starter-app/get.mjs'], treeSha256: pin.starterTreeSha256 });
+  assert.equal(getCommand(), `$c='${pin.commit}'; irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref='+$c) -OutFile get-starter.mjs; ` +
+    `if ((Get-FileHash get-starter.mjs).Hash -ne '${PIN.getSha256}') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; node get-starter.mjs $c ${PIN.treeSha256} ${DEFAULT_FOLDER}`);
+  assert.equal(getCommand('x', { windows: false }), `c=${pin.commit}; curl -fsSL -o get-starter.mjs "https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=$c" && ` +
+    `echo "${PIN.getSha256}  get-starter.mjs" | shasum -a 256 -c - && node get-starter.mjs "$c" ${PIN.treeSha256} x`);
+  assert.match(getCommand('shop_2'), / shop_2$/);
+  assert.doesNotMatch(getCommand() + getCommand('x', { windows: false }), /\/-\/raw\/main\/|degit/);
+  const readme = read('tools/starter-app/README.md');
+  const page = read('site/starter-app/index.html');
+  for (const c of [getCommand(), getCommand(DEFAULT_FOLDER, { windows: false })]) {
+    assert.ok(readme.includes(c), 'README shows the pinned command');
+    assert.ok(page.includes(c.replaceAll('&', '&amp;')), 'page shows the pinned command before its script runs');
+  }
   assert.equal(cleanFolder('  '), DEFAULT_FOLDER);
   for (const bad of ['my app', '../x', 'a;rm -rf', '-x', 'x'.repeat(41), 'é']) assert.throws(() => getCommand(bad), /folder name/, bad);
-  assert.ok(existsSync(join(ROOT, TEMPLATE.replace('gitlab:bawcejawn-group/koinos-tools/', ''))), 'the template folder is where the command points');
+  assert.ok(existsSync(join(ROOT, TEMPLATE)), 'the template folder is where the command points');
+  assert.equal(GET_TEMPLATE, TEMPLATE);
+  assert.equal(STARTER_TEMPLATE, TEMPLATE);
 });
 
 test('every file the page lists is in the template', () => {

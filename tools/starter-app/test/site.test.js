@@ -28,8 +28,9 @@ test('the page reads nothing and signs nothing', () => {
 test('the shown command is the one the code builds', async () => {
   const { getCommand } = await import('../src/starter-app.js');
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(page, new RegExp(`<pre id="command">${esc(getCommand())}</pre>`));
-  assert.match(page, new RegExp(`<pre id="command-unix">${esc(getCommand(undefined, { windows: false }))}</pre>`));
+  const html = (x) => x.replaceAll('&', '&amp;');
+  assert.match(page, new RegExp(`<pre id="command">${esc(html(getCommand()))}</pre>`));
+  assert.match(page, new RegExp(`<pre id="command-unix">${esc(html(getCommand(undefined, { windows: false })))}</pre>`));
 });
 
 test('scripts: this site only; links to other sites open safely', () => {
