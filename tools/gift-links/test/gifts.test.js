@@ -1,5 +1,6 @@
 // The gift link, the gift key and the claim signature, plus the plain-words helpers. No chain needed.
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Signer, utils } from 'koilib';
@@ -128,4 +129,38 @@ test('AB-146: a claim to the gift link\'s own one-time address is refused before
   const provider = new Proxy({}, { get: () => async () => { throw new Error('NETWORK was asked'); } });
   await assert.rejects(claimGiftFree({ provider, nodeUrl: 'http://n.invalid', link, to: keyAddress, network: 'mainnet' }), /one-time address/);
   await assert.rejects(claimGift({ provider, nodeUrl: 'http://n.invalid', signer: { getAddress: () => keyAddress }, link, to: keyAddress, network: 'mainnet' }), /one-time address/);
+});
+
+test('AB-139: 1000 junk entries on top of a giver\'s own gift can\'t hide it: the list hands back a cursor to read on', async () => {
+  const { listGiverGifts } = await import('../src/gifts.js');
+  const { GIFTS_ABI } = await import('../src/abi.js');
+  const { Serializer, Signer } = await import('koilib');
+  const { randomBytes } = await import('node:crypto');
+  const addr = () => new Signer({ privateKey: randomBytes(32).toString('hex') }).getAddress();
+  const ser = new Serializer(GIFTS_ABI.koilib_types);
+  const [GIVER, OTHER, TOKEN, CONTRACT] = [addr(), addr(), addr(), addr()];
+  const key = addr();
+  const gift = (id) => (id === 1
+    ? { id: '1', giver: GIVER, token: TOKEN, amount: '500', claim_key: key, expires: '9999999999999', note: 'for mum', state: 1, created_at: '1' }
+    : { id: String(id), giver: OTHER, token: TOKEN, amount: '1', claim_key: key, expires: '9999999999999', note: '', state: 2, created_at: '2', claimed_by: GIVER });
+  const ids = Array.from({ length: 1001 }, (_, i) => 1001 - i);
+  const provider = {
+    async readContract(op) {
+      const a = await ser.deserialize(op.args, 'gifts.account_list_args');
+      const start = BigInt(a.start ?? '0');
+      const from = start === 0n ? ids : ids.filter((x) => BigInt(x) <= start);
+      return { result: Buffer.from(await ser.serialize({ gifts: from.slice(0, a.limit || 50).map(gift) }, 'gifts.gifts')).toString('base64url') };
+    },
+  };
+  const first = await listGiverGifts({ provider, contract: CONTRACT, giver: GIVER });
+  assert.deepEqual(first.gifts, []);
+  assert.equal(first.more, true);
+  assert.equal(first.next, '1');
+  const second = await listGiverGifts({ provider, contract: CONTRACT, giver: GIVER, start: first.next });
+  assert.deepEqual(second.gifts.map((g) => g.id), [1n]);
+  assert.equal(second.more, false);
+  // the page has the button and uses the cursor
+  const app = readFileSync(new URL('../../../site/gift-links/app.js', import.meta.url), 'utf8');
+  assert.match(app, /listGiverGifts\(\{[^}]*start: older \? state\.mineNext/);
+  assert.match(readFileSync(new URL('../../../site/gift-links/index.html', import.meta.url), 'utf8'), /id="older-gifts"/);
 });

@@ -84,7 +84,16 @@ test('the DAO list shows each DAO\'s token address, a warning for unverified tok
   const list = app.slice(app.indexOf("$('list-daos').addEventListener"), app.indexOf("$('recent').addEventListener"));
   assert.match(list, /unverifiedTokens\(\[d\.token\]/);
   assert.match(list, /`Token: \$\{d\.token\}/);
-  assert.match(list, /`Made by: \$\{d\.creator\}`/);
+  assert.match(list, /`Made by: \$\{d\.creator\}/);
   assert.match(list, /Not on the verified token list/);
   assert.doesNotMatch(list, /innerHTML/);
+});
+
+test('AB-139: the DAO list reads on past the newest 50 (junk DAOs can\'t hide real ones) and marks your own', () => {
+  const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../../site/dao-voting/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="older-daos"/);
+  assert.match(app, /listDaos\(\{ provider: provider\(net\), address, start: older \? state\.daosFrom\.from : 0n, limit: 50 \}\)/);
+  assert.match(app, /state\.daosFrom = list\.length === 50 && list\.at\(-1\)\.id > 1n \? \{ net, address, from: list\.at\(-1\)\.id - 1n \}/);
+  assert.match(app, /one of your wallets/);
 });
