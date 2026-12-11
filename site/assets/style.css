@@ -1246,3 +1246,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .profile .profile-list { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
 .profile .profile-actions .next-actions { margin-top: .5rem; }
 .profile .mine-only { font-size: .8rem; color: var(--muted); }
+
+/* pool depth: size bars */
+.depth-bar { height: .45rem; background: var(--border); border-radius: 999px; overflow: hidden; margin: .35rem 0; }
+.depth-bar span { display: block; height: 100%; background: var(--accent); }
+.depth-bar-bad span { background: #c0392b; }

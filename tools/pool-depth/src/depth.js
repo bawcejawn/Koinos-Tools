@@ -247,3 +247,22 @@ export function describeDrop(drop, pool, symbols = {}) {
   const name = pool ? `${poolName(pool, symbols)} on ${VENUE[pool.venue]}` : drop.id;
   return `${name} lost ${drop.pct}% of its KOIN: from ${formatKoin(drop.high)} to ${formatKoin(drop.now)} in the last 24 hours.`;
 }
+
+/**
+ * About how much KOIN a pool pays out for a sale that moves its price down by `pct` percent (whole KOIN, rounded
+ * down; swap fees left out). A constant-product pool's price is koin / other; selling the token until the price is
+ * (1 - pct/100) of now leaves koin * sqrt(1 - pct/100) in the pool. koin: whole KOIN (a number).
+ */
+export function sellBeforeDrop(koin, pct = 5) {
+  if (!Number.isFinite(koin) || koin <= 0 || !(pct > 0 && pct < 100)) return 0;
+  return Math.floor(koin * (1 - Math.sqrt(1 - pct / 100)));
+}
+
+/** Pools to show: name filter (symbol, token or contract, any case) and order ('koin' biggest first, or 'name'). */
+export function arrangePools(pools, { filter = '', order = 'koin' } = {}) {
+  const q = String(filter).trim().toLowerCase();
+  const shown = q ? pools.filter((p) => [p.symbol, p.token, p.contract].some((v) => String(v ?? '').toLowerCase().includes(q))) : [...pools];
+  return order === 'name'
+    ? shown.sort((a, b) => String(a.symbol ?? a.token).localeCompare(String(b.symbol ?? b.token)))
+    : shown.sort((a, b) => b.koin - a.koin);
+}
