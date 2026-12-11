@@ -5,7 +5,8 @@
 // Written for a class of about 9 to 14 year olds, or an adult evening class: no crypto needed, nothing real is
 // sent. The book's practice wallet is enough; the book's real airdrop claims are left out on purpose.
 
-export const BOOK_URL = 'https://sams-koinos-book.github.io/';
+// The book's own site since 2026-12-10 (the old github.io address is retired: audit AB-129).
+export const BOOK_URL = 'https://sams-koinos-book.pages.dev/';
 
 // The picture book chapters the lessons use, by id (a test checks these against site/book/chapters.js).
 export const BOOK_CHAPTERS = Object.freeze({

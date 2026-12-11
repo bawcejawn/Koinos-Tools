@@ -38,7 +38,7 @@ test('every word is in the glossary, and every chapter is in the picture book wi
   const chapters = new Map(CHAPTERS.map((c) => [c.id, c.title]));
   for (const [id, title] of Object.entries(BOOK_CHAPTERS)) assert.equal(chapters.get(id), title, id);
   for (const l of LESSONS) for (const b of l.book) assert.ok(BOOK_CHAPTERS[b], `${l.id}: chapter ${b}`);
-  assert.equal(BOOK_URL, 'https://sams-koinos-book.github.io/');
+  assert.equal(BOOK_URL, 'https://sams-koinos-book.pages.dev/');
 });
 
 test('no crypto buying, no real sends, no keys asked for in any lesson', () => {
@@ -51,7 +51,7 @@ test('no crypto buying, no real sends, no keys asked for in any lesson', () => {
 test('the plain-text copy has the plan, the questions and the worksheet, but not the answers', () => {
   const text = lessonText(LESSONS[1], { words: { phishing: 'Phishing' } });
   assert.match(text, /^Lesson 2: Spot the scam \(40 minutes\)/);
-  assert.match(text, /Picture book: The Copycat \(https:\/\/sams-koinos-book\.github\.io\/\)/);
+  assert.match(text, /Picture book: The Copycat \(https:\/\/sams-koinos-book\.pages\.dev\/\)/);
   assert.match(text, /Words: Phishing, look-alike, poisoning/);
   assert.match(text, /20 min, Class game: the scam text quiz:/);
   assert.match(text, /Talk about it:\n- /);

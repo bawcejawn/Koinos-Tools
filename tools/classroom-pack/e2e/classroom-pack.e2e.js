@@ -39,7 +39,7 @@ test('classroom-pack page', { timeout: 5 * 60_000 }, async (t) => {
     const hrefs = await page.$$eval('#lessons a', (as) => as.map((a) => [a.getAttribute('href'), a.target, a.rel]));
     for (const [href, target, rel] of hrefs) {
       if (href.startsWith('https://')) {
-        assert.equal(href, 'https://sams-koinos-book.github.io/');
+        assert.equal(href, 'https://sams-koinos-book.pages.dev/');
         assert.equal(target, '_blank');
         assert.equal(rel, 'noopener noreferrer');
         continue;

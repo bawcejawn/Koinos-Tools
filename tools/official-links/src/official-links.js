@@ -10,7 +10,7 @@
 export const STANDARD = 'koinos-official-links/1';
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 // Hosts many people share: a link there is official only under the project's own path.
-export const SHARED_HOSTS = Object.freeze(['github.com', 'chromewebstore.google.com', 'twitter.com', 'x.com', 'medium.com', 'npmjs.com', 'www.npmjs.com', 't.me', 'discord.gg', 'discord.com']);
+export const SHARED_HOSTS = Object.freeze(['github.com', 'gitlab.com', 'chromewebstore.google.com', 'twitter.com', 'x.com', 'medium.com', 'npmjs.com', 'www.npmjs.com', 't.me', 'discord.gg', 'discord.com']);
 const KINDS = ['chain', 'wallet', 'trade', 'games', 'bridge', 'staking', 'nft', 'explorer', 'tools', 'token'];
 
 /** A checked https site -> { url, host, path } or throws. */
@@ -129,6 +129,10 @@ export const RETIRED = Object.freeze([
   { host: 'sams-koinos-book.github.io', now: 'https://sams-koinos-book.pages.dev' },
   { host: 'pocket-signer.github.io', now: 'https://pocket-signer.pages.dev' },
 ]);
+// Accounts on a shared host that GitHub suspended (2026-12-10): every page under them is retired too (audit AB-129).
+export const RETIRED_ACCOUNTS = Object.freeze([
+  { host: 'github.com', account: 'bawcejawn', now: 'https://gitlab.com/bawcejawn-group/koinos-tools' },
+]);
 
 // The account or listing name on a shared host: github.com/<owner>, x.com/<handle>, a Chrome Web Store
 // listing's name (/detail/<name>/<id>), <owner>.github.io, <project>.pages.dev.
@@ -173,7 +177,8 @@ export function checkLink(input, directory) {
   if (u.username || u.password) {
     return { level: 'danger', text: `This link hides its real address: it goes to ${host}, not to what is written before the @.`, host };
   }
-  const retired = RETIRED.find((r) => r.host === host);
+  const account = u.pathname.split('/').filter(Boolean)[0]?.toLowerCase() ?? '';
+  const retired = RETIRED.find((r) => r.host === host) ?? RETIRED_ACCOUNTS.find((r) => r.host === host && r.account === account);
   if (retired) {
     return { level: 'danger', text: `This is an old address that is no longer ours. It moved to ${retired.now}. Do not type a key or connect a wallet there.`, host, real: retired.now };
   }

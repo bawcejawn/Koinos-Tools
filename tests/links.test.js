@@ -74,3 +74,30 @@ test('every relative link points to something that exists', () => {
   }
   assert.deepEqual(dead, []);
 });
+
+test('AB-129: no page or list sends people to a retired address (old github.io sites, the suspended GitHub account)', () => {
+  const RETIRED_TEXT = /https?:\/\/(?:bawcejawn|sams-koinos-book|pocket-signer)\.github\.io|https?:\/\/github\.com\/bawcejawn(?:\/(?:Koinos-Tools|A-Few-Pools|KnodeGames2|WinFairly))?\/?(?:["'\s)<]|$|\/(?:commits|tree|blob)\/main)/i;
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return ['lib', 'node_modules'].includes(e.name) ? [] : walk(p);
+    return /\.(html|js|json)$/.test(e.name) ? [p] : [];
+  });
+  // Pinned links (a /blob/<commit> or /tree/<commit>) stay: nobody can make a commit with the same id. The frozen
+  // sign-preview v1 file keeps its old comment (its bytes are pinned by apps' SRI hashes).
+  const allowed = new Set(['site/sign-preview/v1/preview.js', 'site/book/book.css', 'tools/official-links/src/official-links.js']);
+  const toolCode = readdirSync(join(ROOT, 'tools')).flatMap((t) => ['src', 'data'].map((d) => join(ROOT, 'tools', t, d)).filter((d) => existsSync(d)));
+  for (const file of [...walk(join(ROOT, 'site')), ...toolCode.flatMap(walk)]) {
+    const rel = relative(ROOT, file);
+    if (allowed.has(rel)) continue;
+    let text = readFileSync(file, 'utf8');
+    // comments may name the old addresses (to say they are gone)
+    if (rel.endsWith('.js')) text = text.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    // a source record names its repo, and the page links it only at the record's pinned commit
+    if (rel.startsWith('site/source-verification/records/')) {
+      const r = JSON.parse(text);
+      if (r.source?.repo) assert.match(r.source.commit, /^[0-9a-f]{40}$/, rel);
+      text = text.replace(/"repo": "[^"]*"/g, '');
+    }
+    assert.doesNotMatch(text, RETIRED_TEXT, rel);
+  }
+});
