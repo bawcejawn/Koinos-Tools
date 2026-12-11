@@ -1221,3 +1221,14 @@ tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }
   .paper.printing a { color: inherit; }
 }
 .try-line { margin: .4rem 0 .8rem; }
+
+/* Upgrade pass (2026-12-11): on phones the tool starts higher. Facts, family tabs and wizard step chips become one
+   row each that scrolls sideways, instead of wrapping onto two or three lines above the tool. */
+@media (max-width: 600px) {
+  body.shell > header.page-hero .facts, .family-tabs, .wizard-chips {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: .15rem;
+  }
+  body.shell > header.page-hero .facts::-webkit-scrollbar, .family-tabs::-webkit-scrollbar, .wizard-chips::-webkit-scrollbar { display: none; }
+  body.shell > header.page-hero .facts li, .family-tabs > *, .wizard-chips > li { flex: 0 0 auto; white-space: nowrap; }
+  body.shell > header.page-hero .tagline { margin-bottom: .2rem; }
+}
