@@ -2,6 +2,7 @@
 // Everything from the chain or the person is shown as text (textContent), never as HTML.
 // Reads go through the starter kit's read-only client (tools/kit/src/chain-read.js).
 
+import { addTokenPicker } from '../assets/token-picker.js';
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { KIND_WORDS, addTimes, bigMoves, kindOf, newState, poolsOf, readMoves, readToken, shareOf, tally } from '../lib/tools/big-holder-moves/src/big-holder-moves.js';
@@ -153,3 +154,5 @@ ui.min.addEventListener('change', () => { if (state.read) draw(); });
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
 fillPicker().catch(() => ui.pick.replaceChildren(new Option('The token list could not be loaded: paste an address', '')));
 if (params.get('token')) check();
+
+addTokenPicker(document.getElementById('address'));

@@ -21,7 +21,7 @@ test('the page loads only its own code, needs no eval, and has no key or seed fi
 test('the page shows chain data only as text, and only imports this repo\'s code', () => {
   const app = read('site/token-holders/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /(^\.\.\/lib\/tools\/[a-z-]+\/src\/[a-z-]+\.js$)|^\.\.\/assets\/errors\.js$/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /(^\.\.\/lib\/tools\/[a-z-]+\/src\/[a-z-]+\.js$)|^\.\.\/assets\/(errors|token-picker)\.js$/);
   // It never signs or sends.
   assert.doesNotMatch(app, /kondor|signTransaction|sendTransaction|submit_transaction/);
 });

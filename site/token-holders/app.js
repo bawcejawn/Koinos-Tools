@@ -2,6 +2,7 @@
 // Koinos node (read only). Everything from the chain is shown as text (textContent), never as HTML.
 // Nothing is signed or sent; no wallet is used.
 
+import { addTokenPicker } from '../assets/token-picker.js';
 import { normalizeNodeUrl } from '../lib/tools/health-board/src/health.js';
 import {
   MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, historyLength, isAddress, isComplete, newProgress, oldestReadTime, rankOf, readChainId, readMore, readToken, summarize, toFile,
@@ -352,3 +353,5 @@ function findMe() {
 }
 $('find-me').addEventListener('click', findMe);
 $('mine').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findMe(); } });
+
+addTokenPicker(document.getElementById('token'));
