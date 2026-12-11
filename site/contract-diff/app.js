@@ -6,6 +6,7 @@ import {
   KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
 import { plainError } from '../assets/errors.js';
+import { copyButton } from '../assets/copy.js';
 import { addContractPicker } from '../assets/token-picker.js';
 import { describeFamily, indexAudit, loadAudit } from '../lib/tools/contract-audit/src/lookup.js';
 
@@ -165,6 +166,7 @@ async function run(first, second) {
     url.searchParams.set('a', first);
     if (second) url.searchParams.set('b', second);
     history.replaceState(null, '', url);
+    $('share-row').replaceChildren(copyButton(url.href, 'Copy a link to this comparison'));
   } catch (e) {
     status.className = 'result bad';
     status.textContent = /typo|not a Koinos address|No contract/.test(e.message) ? e.message : plainError(e, 'Could not read the chain: ');
