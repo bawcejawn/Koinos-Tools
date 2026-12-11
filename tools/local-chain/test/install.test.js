@@ -5,6 +5,7 @@
 // a busy PC (the auto-update check), and they test the installer, not the site.
 
 import { test } from 'node:test';
+import { lines } from '../../../scripts/installer-pin.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +43,7 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
     // This repo, plus the official download pages named in help messages (never downloaded by the script).
-    assert.match(url, /^https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
+    assert.match(url, /^https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit$|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
   }
   // The only thing it downloads is this repo's ZIP.
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
@@ -63,9 +64,9 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   assert.match(text, /--ignore-scripts/);
 });
 
-test('the guide page and README show the same one line, pointing at this script on main', () => {
-  const line = '& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))';
-  assert.ok(text.includes(line), 'install.ps1 header');
+test('the guide page and README show the same pinned line (scripts/installer-pin.json)', () => {
+  const line = lines().localChain;
+  assert.match(text, /Paste the one line from the guide page/, 'install.ps1 header points to it');
   const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');
   assert.ok(page.includes(line.replaceAll('&', '&amp;')), 'guide page');
   assert.ok(readFileSync(join(REPO, 'tools/local-chain/README.md'), 'utf8').includes(line), 'tool README');
@@ -143,7 +144,7 @@ test('the one-click file runs exactly the documented line, and nothing else', ()
   assert.doesNotMatch(cmd, /[^\x00-\x7F]/);
   const commands = cmd.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^(@echo off|rem\b|title\b|echo\b|pause$)/i.test(l));
   assert.deepEqual(commands, [
-    'powershell.exe -NoProfile -Command "& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))"',
+    lines().localChainCmd,
   ]);
   assert.doesNotMatch(cmd, /ExecutionPolicy/i);
   const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');

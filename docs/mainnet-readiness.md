@@ -41,7 +41,7 @@ Paste this one line into PowerShell. It installs Node.js, Docker Desktop, git an
 they are missing, downloads the newest Koinos Tools, and runs every test, one after another:
 
 ```powershell
-& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1))) -FullCheck
+$c='d566160dac7cc723cf55cd90bad97d937b42ac2c'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Flocal-chain%2Finstall.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '0a9c2599643f004f63117cc36b73c7771d4210014b8e5516a70ffaa536ed0d71' -FullCheck
 ```
 
 It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that

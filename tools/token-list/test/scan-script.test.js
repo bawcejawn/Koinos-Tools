@@ -5,10 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { lines } from '../../../scripts/installer-pin.js';
 
 const text = readFileSync(fileURLToPath(new URL('../scan.ps1', import.meta.url)), 'utf8');
 const README = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
-export const LINE = '& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080';
+export const LINE = lines().scan;
 
 test('scan.ps1 is plain ASCII (Windows PowerShell 5.1 misreads other characters)', () => {
   assert.doesNotMatch(text, /[^\x00-\x7F]/);
@@ -16,7 +17,7 @@ test('scan.ps1 is plain ASCII (Windows PowerShell 5.1 misreads other characters)
 
 test('scan.ps1 only reads from the node, downloads only this repo and never changes policy', () => {
   for (const url of [...text.matchAll(/https?:\/\/[^\s'")`]+/g)].map((m) => m[0])) {
-    assert.match(url, /^(https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
+    assert.match(url, /^(https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit$|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
   }
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
   // The only node calls this script makes itself: two read methods, through one guarded function.
@@ -33,7 +34,7 @@ test('scan.ps1 only reads from the node, downloads only this repo and never chan
   assert.match(text, /& node @scanArgs/, 'runs node.exe directly so Ctrl+C stops cleanly');
 });
 
-test('the one line is the same in the script header and the README', () => {
-  assert.ok(text.includes(LINE), 'scan.ps1 header');
+test('the README shows the pinned line, and the script header points to it', () => {
+  assert.match(text, /Paste the one line from tools\/token-list\/README\.md/);
   assert.ok(README.includes(LINE), 'tools/token-list/README.md');
 });

@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080
+$c='d566160dac7cc723cf55cd90bad97d937b42ac2c'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Ftoken-list%2Fscan.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '2952c82f2c4b613ddbc63e616e547bf63c69235638396f1a5bda341f54fdc837') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '0a9c2599643f004f63117cc36b73c7771d4210014b8e5516a70ffaa536ed0d71' -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
