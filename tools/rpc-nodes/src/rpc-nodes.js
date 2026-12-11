@@ -14,6 +14,7 @@
 
 import { MAINNET_CHAIN_ID, RpcError, isUp, normalizeNodeUrl, validateNodeList } from '../../health-board/src/health.js';
 import { uptime } from '../../health-board/src/history.js';
+import { sameChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, RpcError };
 
@@ -105,7 +106,7 @@ export function validateRpcNodes(data) {
 // A file that is broken, for another chain or older than maxAgeMs is not trusted: then the
 // fallback list is used, in its own order. Never returns an empty list.
 export function pickNodes(data, { chainId = MAINNET_CHAIN_ID, now = Date.now(), maxAgeMs = MAX_AGE_MS, fallback = FALLBACK_URLS } = {}) {
-  if (validateRpcNodes(data).length || data.chainId !== chainId || !isFresh(data, now, maxAgeMs)) {
+  if (validateRpcNodes(data).length || !sameChainId(data.chainId, chainId) || !isFresh(data, now, maxAgeMs)) {
     return { urls: [...fallback], fromFile: false };
   }
   const usable = data.nodes.filter((n) => n.usable && isUp(n.status)).map((n) => n.url);

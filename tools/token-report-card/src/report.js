@@ -30,7 +30,7 @@ import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
 import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
@@ -515,7 +515,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   }
 
   onProgress('Looking for every pool on A Few Pools and KoinDX…');
-  const pairsFile = files.koindxPairs && validatePairs(files.koindxPairs).length === 0 && files.koindxPairs.chainId === chainId ? files.koindxPairs : null;
+  const pairsFile = files.koindxPairs && validatePairs(files.koindxPairs).length === 0 && sameChainId(files.koindxPairs.chainId, chainId) ? files.koindxPairs : null;
   if (files.koindxPairs && !pairsFile && network === 'mainnet') knowledge.notes.push('The KoinDX pairs list could not be used (damaged, or for another chain), so only KoinDX pairs with KOIN were looked for.');
   const { pools, problems } = await readPools(url, token, { venues, pairsFile, fetchFn, timeoutMs, limits: lim });
   const ratio = await koinPerStable(url, venues, options);

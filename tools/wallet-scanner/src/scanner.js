@@ -23,7 +23,7 @@ import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -418,13 +418,13 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * apps: [{ address, name }].
  */
 export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, scamReports = null, apps = [], notes = [] } = {}) {
-  const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
+  const forThisChain = (file) => file && (file.chainId === undefined || sameChainId(file.chainId, chainId));
   const onMainnet = isMainnetChainId(chainId);
   const list = forThisChain(tokenList) ? tokenList : null;
   const k = {
     chainId,
     // checkToken() reads list.sameNames: every token on chain that shares a name.
-    tokenList: list && sameNames && sameNames.chainId === chainId ? { ...list, sameNames } : list,
+    tokenList: list && sameNames && sameChainId(sameNames.chainId, chainId) ? { ...list, sameNames } : list,
     watch: new Map(),
     names: new Map(),
     // Source records name code, not addresses: a record is valid on any chain.
@@ -432,7 +432,7 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
     verifiedAt: new Map(), // mainnet address -> record (it was verified there before)
     notes: [...notes],
     // What each code on mainnet can do (tools/contract-audit), by fingerprint and by address.
-    audit: forThisChain(codeAudit) && codeAudit.chainId === chainId ? indexAudit(codeAudit) : null,
+    audit: forThisChain(codeAudit) && sameChainId(codeAudit.chainId, chainId) ? indexAudit(codeAudit) : null,
     // Checked scam reports (site/report-scam/reports.json): Koinos mainnet addresses only.
     reports: onMainnet && scamReports ? indexReports(scamReports) : new Map(),
   };
