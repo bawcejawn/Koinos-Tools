@@ -1185,3 +1185,6 @@ table.ticker tbody tr:hover { background: var(--bg); }
 .journey-card h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
 .journey-card ol { margin: .4rem 0 .6rem 1.1rem; padding: 0; font-size: .92rem; }
 .journey-card.is-picked { border: 2px solid var(--accent, #3b6cf6); }
+/* Big holder moves (item 137) */
+tr.move-sell td:nth-child(2) { color: var(--bad, #c0392b); font-weight: 600; }
+tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }

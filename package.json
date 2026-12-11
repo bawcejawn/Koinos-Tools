@@ -188,7 +188,9 @@
     "test:top-tokens": "node --test tools/top-tokens/e2e/top-tokens.e2e.js",
     "test:token-profile": "node --test tools/token-profile/e2e/token-profile.e2e.js",
     "test:tax-report": "node --test tools/tax-report/e2e/tax-report.e2e.js",
-    "test:event-decoder": "node --test tools/event-decoder/e2e/event-decoder.e2e.js"
+    "test:event-decoder": "node --test tools/event-decoder/e2e/event-decoder.e2e.js",
+    "test:big-holder-moves": "node --test tools/big-holder-moves/e2e/big-holder-moves.e2e.js",
+    "big-holder-moves": "node tools/big-holder-moves/src/cli.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

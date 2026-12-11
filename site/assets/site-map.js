@@ -657,6 +657,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "big-holder-moves",
+  "page": "big-holder-moves",
+  "name": "Big holder moves",
+  "icon": "🐋",
+  "tagline": "See when big holders of a token move",
+  "category": "network"
+ },
+ {
   "id": "sponsor-spots",
   "page": "sponsor-spots",
   "name": "Sponsor spots",

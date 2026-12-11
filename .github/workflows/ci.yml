@@ -943,3 +943,7 @@ jobs:
       - name: "Event decoder page"
         timeout-minutes: 15
         run: npm run test:event-decoder
+      # The Big holder moves page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Big holder moves page"
+        timeout-minutes: 15
+        run: npm run test:big-holder-moves

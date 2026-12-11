@@ -23,7 +23,7 @@ export const TOPICS = {
     { id: 'community', label: 'For your community', ids: ['community-polls', 'dao-voting', 'raffle'] },
   ],
   network: [
-    { id: 'official', label: 'Find the real sites', ids: ['official-links', 'token-profile'] },
+    { id: 'official', label: 'Find the real sites', ids: ['official-links', 'token-profile', 'big-holder-moves'] },
     { id: 'airdrops', label: 'Airdrops', ids: ['airdrop', 'airdrop-claims'] },
     { id: 'health', label: "What's happening on Koinos", ids: ['this-week', 'vortex-exploit', 'new-on-koinos', 'health-board', 'upgrade-transparency', 'governance-tracker', 'sponsor-spots'] },
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },

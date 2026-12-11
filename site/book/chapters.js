@@ -814,6 +814,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['token-profile'],
       },
+      {
+        id: 'big-holder-moves',
+        text: 'A whale is a wallet with lots of coins. Sam sees one move a big pile into a pool. That is a sell, so he waits.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['big-holder-moves'],
+      },
     ],
   },
   {

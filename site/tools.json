@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "big-holder-moves",
     "spam-filter",
     "bug-bounty",
     "contract-playground",
@@ -1610,9 +1609,9 @@
       "tagline": "See when big holders of a token move",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)",
-      "page": null
+      "page": "big-holder-moves"
     },
     {
       "id": "recurring-payments",
