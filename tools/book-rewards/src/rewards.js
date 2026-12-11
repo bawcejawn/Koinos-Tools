@@ -241,7 +241,7 @@ export const MAINNET_BOOK_TOKENS = Object.freeze({ BUN: '1AzD8atS6Y7kg9BNpfvzMiZ
 export async function claimStatus({ provider, nodeUrl }, token, account) {
   if (!ADDRESS.test(String(account))) throw new Error('Wallet: not a Koinos address.');
   const read = await readRewardToken({ provider, nodeUrl }, token);
-  if (!read.isRewardToken || !read.sealed || !read.proven || read.notSetUp) throw new Error(read.reason ?? 'That is not a proven reward token.');
+  if (!read.isRewardToken || !read.sealed || !read.proven || read.notSetUp) throw new Error(read.reason ?? 'That is not a checked reward token.');
   const c = tokenContract(token, provider);
   const { result: b } = await c.functions.balance_of({ owner: account });
   const balance = big(b?.value);

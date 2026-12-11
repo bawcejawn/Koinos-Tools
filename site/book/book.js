@@ -169,10 +169,10 @@ function drawWalletBar() {
   // Real BUN and FLOUR on Koinos (what "Get the real …" buttons claimed), read from the chain.
   const real = make('span', 'ws-coins ws-real');
   if (realBal && realFor === wallet.address) {
-    real.append(make('span', 'ws-label', '⛓️ Real on Koinos:'));
+    real.append(make('span', 'ws-label', '⛓️ Real on Koinos (demo coins):'));
     for (const [symbol, amount] of Object.entries(realBal)) {
       const coin = make('span', 'ws-coin real', `${symbol} ${realCoins(amount)}`);
-      coin.title = `Real ${symbol} in this wallet on Koinos mainnet`;
+      coin.title = `Real ${symbol} in this wallet on Koinos mainnet: an educational demo coin with no promised value`;
       real.append(coin);
     }
   }

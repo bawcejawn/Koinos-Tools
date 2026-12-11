@@ -119,6 +119,11 @@ export function normalizeTax(r = {}) {
   };
 }
 
+/** Marked (taxed) pools other than FLOUR's own pool (audit AB-126). [] means only the real pool is taxed. */
+export function otherMarkedPools(tax) {
+  return [...new Set((tax?.marked ?? []).map(String))].filter((m) => m !== String(tax?.pool ?? ''));
+}
+
 /**
  * BUN allowances the FLOUR address has given (audit AB-026). Its key could have approved a spender before the
  * token was sealed, and that spender could later pull the BUN waiting for runs. The one allowance FLOUR gives
@@ -136,7 +141,8 @@ export async function flourAllowances(provider, address, tax, { list = listAllow
 /**
  * Reads FLOUR: { exists, isFlour, knownTemplate, codeSha256, sealed, proven, info, tax, allowances, reason }.
  * Use it only when knownTemplate, sealed and proven are all true. proven also needs no BUN allowance given by
- * the FLOUR address to anyone but its pool (AB-026).
+ * the FLOUR address to anyone but its pool (AB-026), and no marked pool but its own (AB-126). FLOUR is an
+ * educational demo token: pages call it "checked", never "proven".
  */
 export async function readFlour({ provider, nodeUrl }, address, deps = {}) {
   if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
@@ -163,6 +169,12 @@ export async function readFlour({ provider, nodeUrl }, address, deps = {}) {
     allowances = await flourAllowances(provider, address, tax, deps);
   } catch (e) {
     allowances = { rows: [], complete: false, error: e.message };
+  }
+  // Audit AB-126: the FLOUR owner can mark any contract as a taxed pool (the sealed code allows it). FLOUR counts as
+  // checked only while its own pool is the one marked contract; anything else is taxed on every move in or out.
+  const others = otherMarkedPools(tax);
+  if (others.length) {
+    return { ...base, info, tax, markedOthers: others, reason: `The FLOUR owner marked ${others.join(', ')} as a taxed pool besides its own pool: every FLOUR move to or from it is taxed, and contracts that need the exact amount can't pay FLOUR out. Do not use FLOUR there.` };
   }
   if (allowances.rows.length) {
     const r = allowances.rows[0];
@@ -202,7 +214,7 @@ export async function setupFlour({ provider, nodeUrl, signer, bytecode, settings
   }
   const pairRead = await readRewardToken({ provider, nodeUrl }, want.pair);
   if (!pairRead.proven || !pairRead.sealed || pairRead.knownTemplate !== REWARD_TEMPLATE) {
-    throw new Error('The pair must be a proven Koinos Tools reward token (BUN). Nothing was sent.');
+    throw new Error('The pair must be a checked Koinos Tools reward token (BUN). Nothing was sent.');
   }
   for (const [what, address] of [['pool', want.pool], ['pair (BUN)', want.pair]]) {
     const s = await readContractState(nodeUrl, address);

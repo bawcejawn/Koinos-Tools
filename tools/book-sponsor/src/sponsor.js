@@ -157,7 +157,7 @@ export async function readSponsor({ provider, nodeUrl }, address) {
   }
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
   const bad = await firstUnprovenToken({ provider, nodeUrl }, info.tokens);
-  if (bad) return { ...base, info, reason: `It pays for ${bad}, which is not a proven Koinos Tools reward token. Do not use it.` };
+  if (bad) return { ...base, info, reason: `It pays for ${bad}, which is not a checked Koinos Tools reward token. Do not use it.` };
   return { ...base, proven: true, info };
 }
 
@@ -173,7 +173,7 @@ export async function setupSponsor({ provider, nodeUrl, signer, bytecode, settin
   const want = checkSettings(settings, { sponsor: wallet, network: isMainnetChainId(chainId) ? 'mainnet' : network });
   if (isMainnetChainId(chainId) && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   const bad = await firstUnprovenToken({ provider, nodeUrl }, want.tokens);
-  if (bad) throw new Error(`${bad} is not a proven Koinos Tools reward token. Set up BUN and FLOUR first, and list only them. Nothing was sent.`);
+  if (bad) throw new Error(`${bad} is not a checked Koinos Tools reward token. Set up BUN and FLOUR first, and list only them. Nothing was sent.`);
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The sponsor code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
   const state = await readContractState(nodeUrl, wallet);
