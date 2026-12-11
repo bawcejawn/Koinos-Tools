@@ -73,8 +73,8 @@
     },
     {
       "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
-      "name": "Koinos Tools reward token (BUN)",
-      "note": "The picture book's reward token. New coins are made only by its own airdrop claims, once per wallet per airdrop; no owner minting, no tax, no freeze. Its code is sealed: nobody can upload new code. BUN runs it (1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc).",
+      "name": "Koinos Tools reward token (BUN, educational demo)",
+      "note": "Educational demo token from the picture book, no promised value. Made only by airdrop claims, once per wallet per drop; no owner minting, no tax; code sealed. Like KOIN: only a transaction its holder signs, or an allowance they gave, moves their BUN. BUN runs it (1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc).",
       "sources": [
         {
           "name": "Koinos Tools reward token code and tests",
@@ -85,8 +85,8 @@
     },
     {
       "codeSha256": "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e",
-      "name": "Koinos Tools taxed reward token (FLOUR)",
-      "note": "The picture book's taxed reward token. New coins are made only by its own airdrop claims; a 2% tax on buys and sells in marked pools goes to FLOUR/BUN liquidity. Its code is sealed. FLOUR runs it (13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb).",
+      "name": "Koinos Tools taxed reward token (FLOUR, educational demo)",
+      "note": "Educational demo token from the picture book, no promised value. Made only by airdrop claims; 2% tax in marked pools; code sealed. Like KOIN, only its holder's own transaction or allowance moves their FLOUR. Known limit: the owner picks which contracts count as taxed pools.",
       "sources": [
         {
           "name": "Koinos Tools FLOUR code and tests",

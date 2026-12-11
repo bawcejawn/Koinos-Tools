@@ -405,13 +405,15 @@ $('check').addEventListener('click', async () => {
       if (token.codeSha256 === FLOUR_SHA256) {
         const f = await readFlour({ provider, nodeUrl }, address);
         // AB-026: a BUN allowance given by the FLOUR address (to anyone but its pool) is a red flag.
+        // AB-126: so is any marked (taxed) pool other than FLOUR's own pool.
         if (f.allowanceProblem) throw new Error(f.reason);
+        if (!f.proven) throw new Error(f.reason ?? 'FLOUR could not be checked.');
         const x = f.tax;
         if (x) {
           taxLine = ` Tax: ${x.buyTaxBps / 100}% buy, ${x.sellTaxBps / 100}% sell, on ${x.marked.length} pool contract(s). Waiting for the next run: ${formatAmount(x.waiting, i.decimals)}. Runs so far: ${x.runs}, pool shares locked in the token: ${x.lpShares}. Owner: ${x.owner || 'nobody'}.`;
         }
       }
-      say('check-status', `✅ ${i.name} (${i.symbol}): a proven Koinos Tools reward token. Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.${taxLine}${on}`, 'ok');
+      say('check-status', `✅ ${i.name} (${i.symbol}): a checked Koinos Tools reward token (educational demo token: see its limits below). Airdrops: ${i.drops.map((d) => `${d.id} ${formatAmount(d.amount, i.decimals)} (claimed by ${d.claims} wallets)`).join(', ')}.${taxLine}${on}`, 'ok');
       return;
     }
     const sponsor = await readSponsor({ provider, nodeUrl }, address);
@@ -419,7 +421,7 @@ $('check').addEventListener('click', async () => {
       if (!sponsor.proven) throw new Error(sponsor.reason);
       const i = sponsor.info;
       if (net.network === 'mainnet' && i.koin !== MAINNET_KOIN) throw new Error(`Not OK: this sponsor uses ${i.koin} as KOIN, not the real KOIN contract.`);
-      say('check-status', `✅ A proven book sponsor. Pays for claims of ${i.tokens.join(' and ')}, ${formatAmount(i.minRc, 8)} to ${formatAmount(i.maxRc, 8)} KOIN of Mana each. Owner: ${i.owner}. KOIN contract: ${i.koin}.${on}`, 'ok');
+      say('check-status', `✅ A checked book sponsor. Pays for claims of ${i.tokens.join(' and ')}, ${formatAmount(i.minRc, 8)} to ${formatAmount(i.maxRc, 8)} KOIN of Mana each. Owner: ${i.owner}. KOIN contract: ${i.koin}.${on}`, 'ok');
       return;
     }
     throw new Error(sponsor.reason ?? token.reason ?? 'This is not a book coin or sponsor.');
