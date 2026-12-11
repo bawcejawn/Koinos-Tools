@@ -88,6 +88,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [I think I got hacked](research/got-hacked.md): a calm 7-step plan, each step opening our page for it (item 114).
 - [Proof of when](research/proof-of-when.md): OpenTimestamps on Bitcoin, nothing on Koinos; a KOIN transfer with the fingerprint in its memo, no new contract (item 161).
 - [Vortex bridge exploit replay](research/vortex-exploit.md): how the December 10, 2026 exploit was traced on both chains, and what the case file holds (item 168).
+- [Producer report cards](research/producer-cards.md): a card per producer and burn pool, blocks against VHP without calling luck "missed" (item 98).
 - [Top tokens this week](research/top-tokens.md): the ticker board of every KOIN pool, and how this week's change is kept without GitHub Actions (item 93).
 
 ## Upstream proposals

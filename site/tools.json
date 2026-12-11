@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "producer-cards",
     "token-profile",
     "tax-report",
     "token-logos",
@@ -1132,12 +1131,12 @@
       "number": 98,
       "name": "Producer report cards",
       "icon": "🏭",
-      "tagline": "Each block producer: blocks made, missed and uptime",
+      "tagline": "Each block producer: blocks made, fair share and uptime",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
-      "summary": "The network health page gets a card per block producer and burn pool: blocks made and missed, and uptime over time. Includes Knode Games and Fogata pools.",
-      "page": null,
+      "status": "live",
+      "summary": "The network health page gets a report card per block producer and burn pool (Fogata pools named): blocks made, how many its VHP suggests, and how often it made blocks over two weeks of checks.",
+      "page": "health-board",
       "upgrades": "health-board"
     },
     {

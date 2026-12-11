@@ -50,7 +50,7 @@
       <li>The page checks by itself when it opens. Press <strong>Check now</strong> to check again.</li>
       <li>Green means all good. Amber or red lists each problem in plain words.</li>
       <li>To be told while you work: tick <strong>Keep watching</strong>, press <strong>Desktop alerts</strong>, click <strong>Allow</strong>.</li>
-      <li>For an email even with this page closed: open <a href="https://gitlab.com/bawcejawn-group/koinos-tools">Koinos Tools on GitLab</a>, sign in (free), click <strong>Watch</strong>, <strong>Custom</strong>, tick <strong>Issues</strong>, <strong>Apply</strong>. A problem seen twice opens an <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues?q=label%3Ahealth-alert">alert issue</a>.</li>
+      <li>Scroll to <strong>Block producers</strong> for a report card per producer and burn pool: blocks made, what its VHP suggests, and two weeks of checks.</li>
       <li>Run a node or produce blocks? Add it under <strong>Watch your own node or producer</strong>. Building an app? See <strong>Public node list</strong>.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
@@ -75,22 +75,20 @@
 
     <h3>Nodes</h3>
     <table>
-      <thead><tr><th>Node</th><th>Status</th><th>Newest block</th><th>Block made</th><th>Answer time</th><th>Up (GitHub, 2 weeks)</th><th></th></tr></thead>
+      <thead><tr><th>Node</th><th>Status</th><th>Newest block</th><th>Block made</th><th>Answer time</th><th>Up (2 weeks of checks)</th><th></th></tr></thead>
       <tbody id="nodes"></tbody>
     </table>
 
     <h3>Block producers</h3>
     <p id="producers-note" class="hint"></p>
-    <table>
-      <thead><tr><th>Producer address</th><th>Blocks</th><th>Share</th><th>Last block</th></tr></thead>
-      <tbody id="producers"></tbody>
-    </table>
-    <p class="hint">Each Koinos block names the producer address that made it. A producer's share of blocks follows
-      the VHP it holds, plus some luck, so small shares jump around from hour to hour.</p>
+    <div id="producers" class="cards producer-cards"></div>
+    <p class="hint">One report card per producer and burn pool (like Fogata pools). Each Koinos block names the producer
+      address that made it, and a producer's share of blocks follows the VHP it holds, plus luck. Koinos has no fixed
+      schedule, so no block is "missed": a card says "fewer blocks than its VHP suggests" only when the gap is bigger
+      than normal luck. Two weeks of checks show how often it was making blocks.</p>
 
-    <h3>GitHub's last check</h3>
+    <h3>The scheduled check</h3>
     <div id="github"></div>
-    <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues?q=label%3Ahealth-alert">All alert issues</a></p>
 
     <h3>Watch your own node or producer</h3>
     <p class="hint">Only in this browser: nothing is sent anywhere. To add a node to the public list for everyone, use
@@ -113,7 +111,7 @@
     <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
 
     <h2 id="public-list">Public node list</h2>
-    <p>The order apps should use, best first, from GitHub's checks: working now, then most time up over the last day,
+    <p>The order apps should use, best first, from the scheduled checks: working now, then most time up over the last day,
       then fastest. Apps read it from one small file and move to the next node when one fails.</p>
     <table>
       <thead><tr><th>#</th><th>Node</th><th>Run by</th><th>Up, last day</th><th>Up, 2 weeks</th></tr></thead>
@@ -172,7 +170,7 @@ const provider = new TimeoutProvider(urls);  // a koilib Provider that moves on 
       <p>Everything here is free to reuse (MIT). The data files are published with this page:</p>
       <ul>
         <li><a href="nodes.json">nodes.json</a>: the public nodes that are checked. Add one by pull request.</li>
-        <li><a href="data/latest.json">data/latest.json</a>: GitHub's newest check, with every node, the producers and the alerts.</li>
+        <li><a href="data/latest.json">data/latest.json</a>: the newest scheduled check, with every node, the producers and the alerts.</li>
         <li><a href="data/history.json">data/history.json</a>: one short entry per check, two weeks.</li>
       </ul>
       <p>Run the same check on your own computer (Node.js 22 or newer, in the Koinos Tools folder):</p>

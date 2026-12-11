@@ -60,7 +60,7 @@ export async function runCheck({ list, previous, blocks = LIMITS.maxBlocks, issu
   const alerts = assess({ nodes, producers });
   const confirmed = confirmAlerts(alerts, previous);
   const plan = planIssue({ alerts, confirmed, history: previous, issueOpen, now: t, pageUrl });
-  const history = appendHistory(previous, historyEntry({ t, nodes, alerts, confirmed: confirmed.map((a) => a.key), opened: plan.action === 'open' }));
+  const history = appendHistory(previous, historyEntry({ t, nodes, alerts, confirmed: confirmed.map((a) => a.key), opened: plan.action === 'open', producers }));
   const latest = { format: LATEST_FORMAT, checkedAt: t, chainId: list.chainId, nodes, producers, producerError, alerts, confirmed: confirmed.map((a) => a.key) };
   return { latest, history, plan };
 }

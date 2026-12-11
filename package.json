@@ -35,6 +35,7 @@
     "test:upgrades": "node --test tools/upgrade-transparency/e2e/upgrades.e2e.js",
     "upgrades:recheck": "node tools/upgrade-transparency/src/recheck.js",
     "health-board": "node tools/health-board/src/cli.js",
+    "test:producer-cards": "node --test tools/health-board/e2e/producer-cards.e2e.js",
     "test:health-board": "node --test tools/health-board/e2e/health-board.e2e.js",
     "test:tx-explainer": "node --test tools/tx-explainer/e2e/tx-explainer.e2e.js",
     "test:sign-preview": "node --test tools/sign-preview/e2e/sign-preview.e2e.js",
@@ -179,6 +180,7 @@
     "test:proof-of-when": "node --test tools/proof-of-when/e2e/proof-of-when.e2e.js",
     "test:vortex-exploit": "node --test tools/vortex-exploit/e2e/vortex-exploit.e2e.js",
     "top-tokens": "node tools/top-tokens/src/cli.js",
+    "producer-names": "node tools/health-board/src/names-cli.js",
     "test:top-tokens": "node --test tools/top-tokens/e2e/top-tokens.e2e.js"
   },
   "dependencies": {

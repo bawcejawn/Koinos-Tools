@@ -252,6 +252,8 @@ npm run twap-price:check-mainnet # check the fair price page's A Few Pools pools
 npm run test:upgrades # upgrade watcher end to end, plus its page in a browser (needs Docker)
 npm run upgrades:recheck # compare site/upgrade-transparency/watchlist.json with mainnet (read only)
 npm run health-board  # check the public mainnet nodes and producers now (read only)
+npm run producer-names # names for the producer report cards (Fogata and other burn pools from the contract audit) into site/health-board/producers.json (no network)
+npm run test:producer-cards # producer report cards on the health page in a browser, with a pretend mainnet node: blocks, VHP, verdicts, two weeks of checks (needs Playwright's Chromium)
 npm run test:health-board # health board end to end, plus its page in a browser (needs Docker)
 npm run governance    # open governance proposals on mainnet now, in plain words (read only)
 npm run test:governance # governance tracker end to end with the real governance contract, plus its page (needs Docker)

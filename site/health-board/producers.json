@@ -1,0 +1,229 @@
+{
+ "format": "koinos-producer-names/1",
+ "producers": [
+  {
+   "address": "12ZaTWWVYAFZSZQGFDerr5c5XHYFTs13nU",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "13iFaqgdnsoqUTCwZC9GtRXwh8ZvdiiPwm",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "14QiYtbK68NrDtL6VGDCJM5rgxNVAFvXid",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "14iHqMGBznBM7xJXhkrQ266FgoFdymCqLM",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "15jueaBcMieDCMGw6wAmEK6cNSUVicknG1",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "18DmHs6kCnr4E9Rr2Hcvm3YfXhiQ9wBuNq",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "18UYKhWVCbTpFs8oYC54xoiCQQthhEkX7m",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1932QKYoPzaGmwBxTnnYhNqV9LQi2sYLHT",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1DGNQQimsyBQajzQdWXY96m84YyDC2pUpB",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1DdVzkfFXL89WXaAQKAHn1RmyRnkrM6bht",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1Fo9aPHekUiH1ac4FZnXwPYr1t3CVTaR9s",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1GJxaZw2BPU7NhB7fuVGKfQxaQ3tkhVKb8",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1KfD7n93LnnihyygopWUVTkbtWVe5aXXGW",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1MFXTiWWGGhrCzGsH5TJ9x1zRyN8sNwYPr",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1MbsVfNw6yzQqA8499d8KQj8qdLyRs8CzW",
+   "name": "Fogata pool",
+   "kind": "pool",
+   "project": "Fogata (Koinos Box)",
+   "link": null
+  },
+  {
+   "address": "1BhFPYEHPmKheQAykLXAXJjEA8Zq3oT8HJ",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1Cfndx37NtRFXm8TKL58TmP8w1hfuxWj52",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1EPZaqve43k9Jq5mNeT2ydCjUiytTTU4U",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1Fa2kG6Z4o2jfk6iQH8Ny2gv7UymE8RBUY",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1FodaaRAcubVgH7goBvLx7C87Mpex7fAvs",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1NKNNsD32EMLYrS2RRoBGsDVjXxv5ZBLX2",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "15NZhQoewzsbVUcSVsZ8BEBEKgaBNPLLgZ",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1GGxRhLN7Ek54xycG5XaZBE4bCgwV2xtvk",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1Lk4D5bYDzMeh4CFXLWTpLEeJFqKmqbkEt",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1P2TY6ZMrhgYG4LkeW5732RgSANAV4UzAx",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1AfKtyngh4cRoYmM9ew7b83ASCCNaP3rYj",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1JvU6DgZBvYkD9gsBzDfdcCVCudZzAnX8T",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1XtdNsX8wPmuRt5q26dh7Bz12YYbXAn9Q",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "16Qdyv5rTRuyB5pDEEsYFUoSGiu6VuW9do",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "1KcZ6LfmdW5HzBLLMZ9gxXWBweis7dP6jo",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  },
+  {
+   "address": "17MkpQsacSdEr5GVLhP5AkPwUZBTY1enMd",
+   "name": "KOIN staking pool",
+   "kind": "pool",
+   "project": null,
+   "link": null
+  }
+ ]
+}

@@ -919,3 +919,7 @@ jobs:
       - name: "Top tokens this week page"
         timeout-minutes: 15
         run: npm run test:top-tokens
+      # Producer report cards on the health page in a real browser, with a pretend mainnet node. Read only.
+      - name: "Producer report cards page"
+        timeout-minutes: 15
+        run: npm run test:producer-cards

@@ -30,7 +30,7 @@ test('the page shows data only as text', () => {
   const app = read('site/health-board/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   // Every import is this repo's own code.
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/health-board\/src\/|\.\.\/assets\/copy\.js$)/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/(health-board|kit)\/src\/|\.\.\/assets\/copy\.js$)/);
 });
 
 test('the generated data folder is git-ignored', () => {
