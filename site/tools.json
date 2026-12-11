@@ -2004,6 +2004,18 @@
       "status": "live",
       "summary": "A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.",
       "page": "classroom-pack"
+    },
+    {
+      "id": "vortex-exploit",
+      "number": 168,
+      "name": "Vortex bridge exploit replay",
+      "icon": "🌀",
+      "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "Replays the December 10, 2026 Vortex bridge exploit on the Koinos side: when it happened, the path the KOIN took in and out, a short animated replay, and automatic safeguards that would have stopped or limited it.",
+      "page": "vortex-exploit"
     }
   ]
 }

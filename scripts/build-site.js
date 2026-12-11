@@ -120,6 +120,7 @@ export const TOOL_SOURCES = [
   'tools/sponsor-spots/src',
   'tools/got-hacked/src',
   'tools/proof-of-when/src',
+  'tools/vortex-exploit/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

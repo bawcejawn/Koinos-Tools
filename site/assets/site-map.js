@@ -663,5 +663,13 @@ export const TOOLS = [
   "icon": "🍎",
   "tagline": "Teach online money and scams with the picture book",
   "category": "wallet"
+ },
+ {
+  "id": "vortex-exploit",
+  "page": "vortex-exploit",
+  "name": "Vortex bridge exploit replay",
+  "icon": "🌀",
+  "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
+  "category": "network"
  }
 ];

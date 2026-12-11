@@ -790,6 +790,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:cheer:happy', 'mia:wave'], props: ['blocks'], say: 'Go team!' },
         tools: ['weekly-challenge'],
       },
+      {
+        id: 'vortex-exploit',
+        text: 'A bridge keeps real coins safe while copies visit another town. A trickster fooled it into printing fake copies. Sam watches the replay and learns which locks would have stopped it.',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier'], say: 'Locks matter!' },
+        tools: ['vortex-exploit'],
+      },
     ],
   },
   {
