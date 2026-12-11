@@ -93,7 +93,8 @@ await chain.stop();
 
 Run the kit's own end-to-end test with `npm run test:chain` (needs Docker). `npm test` runs the
 fast tests only. CI runs both; the chain test runs on Linux, because GitHub's Windows machines
-cannot run Linux containers.
+cannot run Linux containers. The real runs of `install.ps1` (PowerShell, a repo copy, `npm install`) are opt-in, for
+a fresh test PC: set `KT_INSTALLER_TESTS=1` first (in PowerShell: `$env:KT_INSTALLER_TESTS=1; npm test`).
 
 ## Things that behave like mainnet
 
