@@ -1,8 +1,17 @@
 // Starter app (item 101): what the page needs to hand a builder the app. No network, no wallet.
 // The app itself is in ../template/ (copied as a whole by the command below).
 
-export const TEMPLATE = 'gitlab:bawcejawn-group/koinos-tools/tools/starter-app/template';
-export const DEGIT = 'degit@2.8.4'; // copies one folder of a GitHub repo, without its history (MIT, pinned)
+export const TEMPLATE = 'tools/starter-app/template';
+// The pinned version (AB-127): the command downloads tools/starter-app/get.mjs from this exact commit, refuses it unless
+// its SHA-256 matches, and get.mjs refuses the template unless it matches the fingerprint. Nothing from main is run.
+// scripts/installer-pin.js re-pins these; tests check them against scripts/installer-pin.json and git.
+export const PIN = Object.freeze({
+  commit: 'PIN_COMMIT',
+  getSha256: 'PIN_GET_SHA256',
+  treeSha256: 'PIN_STARTER_TREE',
+});
+// GitLab's API link (project 90164035): it answers scripts, where the web /-/raw/ link may ask for a browser check.
+const GET_URL = 'https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=';
 export const DEFAULT_FOLDER = 'my-koinos-app';
 
 // The template's files, in the order a builder meets them.
@@ -24,12 +33,17 @@ export function cleanFolder(text) {
 }
 
 /**
- * One line that copies the template, installs and starts it. Windows (the default): for PowerShell, with npx.cmd and
- * npm.cmd, because Windows PowerShell's default policy blocks the npx.ps1 / npm.ps1 scripts. windows: false gives the
- * line for macOS and Linux terminals.
+ * One line that copies the template from the pinned commit (fingerprints checked), installs and starts it. Windows (the
+ * default): for PowerShell (Get-FileHash checks get.mjs; node runs npm.cmd, which the default policy allows).
+ * windows: false gives the line for macOS and Linux terminals (shasum checks get.mjs).
  */
 export function getCommand(folder = DEFAULT_FOLDER, { windows = true } = {}) {
   const f = cleanFolder(folder);
-  const [npx, npm] = windows ? ['npx.cmd', 'npm.cmd'] : ['npx', 'npm'];
-  return `${npx} --yes ${DEGIT} ${TEMPLATE} ${f}; cd ${f}; ${npm} install; ${npm} start`;
+  const run = `node get-starter.mjs ${windows ? '$c' : '"$c"'} ${PIN.treeSha256} ${f}`;
+  if (windows) {
+    return `$c='${PIN.commit}'; irm ('${GET_URL}'+$c) -OutFile get-starter.mjs; ` +
+      `if ((Get-FileHash get-starter.mjs).Hash -ne '${PIN.getSha256}') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; ${run}`;
+  }
+  return `c=${PIN.commit}; curl -fsSL -o get-starter.mjs "${GET_URL}$c" && ` +
+    `echo "${PIN.getSha256}  get-starter.mjs" | shasum -a 256 -c - && ${run}`;
 }

@@ -1,17 +1,17 @@
 <#
   Koinos Tools: whole-chain contract scan, using a Koinos node you already run. Windows, one paste.
 
-  Paste this one line into PowerShell (change 8080 if your node's JSON-RPC uses another port):
-
-    & ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080
+  Paste the one line from tools/token-list/README.md into PowerShell (change 8080 at its end if
+  your node's JSON-RPC uses another port). That line names one exact commit, checks this script's
+  SHA-256 before running it, and passes the code's fingerprint.
 
   To only check that your node answers, and change nothing, add -CheckOnly at the end of that line.
 
   What it does, in order (it says each step as it goes):
     1. Checks for Node.js 22+ and installs it with winget if it is missing.
     2. Asks your node which chain it is on and how high it is (read only). Stops unless it is mainnet.
-    3. Downloads this repository (main branch, as a ZIP) into %USERPROFILE%\Koinos-Tools-Scan.
-       Running the line again replaces that folder with the newest version.
+    3. Downloads this repository (the exact version the line names, as a ZIP, checked against its fingerprint) into %USERPROFILE%\Koinos-Tools-Scan.
+       Running the line again replaces that folder with the version the line names.
     4. Installs the pinned libraries (npm ci, with install scripts turned off).
     5. Reads every block from your node and finds every contract ever uploaded, then reads each
        contract's code fingerprint and, for tokens, its symbol, name and decimals.
@@ -30,6 +30,7 @@
     -InstallDir <folder>  put the code somewhere else
     -DataDir <folder>     keep the scan's progress and result somewhere else
     -SourceDir <folder>   copy the code from this folder instead of downloading it
+    -Commit, -TreeSha256  the pinned version and its code fingerprint (the guide's line sets both)
     -SkipPrereqs          do not check or install Node.js
     -To <height>          stop at this block height (for a short test run)
     -NoOpen               do not open the browser and folder at the end
@@ -41,6 +42,8 @@ param(
   [string]$InstallDir = (Join-Path $HOME 'Koinos-Tools-Scan'),
   [string]$DataDir = (Join-Path $HOME 'Koinos-Tools-Scan-Data'),
   [string]$SourceDir = '',
+  [string]$Commit = '',
+  [string]$TreeSha256 = '',
   [switch]$SkipPrereqs,
   [long]$To = 0,
   [switch]$NoOpen,
@@ -51,7 +54,6 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # makes downloads much faster in Windows PowerShell 5.1
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 
-$ZipUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/archive/main/koinos-tools-main.zip'
 $IssueUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issue[title]=Contract%20scan%20result'
 $Mainnet = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA=='
 $Marker = '.koinos-tools-scan'
@@ -62,6 +64,31 @@ function Step([string]$Text) { Write-Host "`n== $Text ==" -ForegroundColor Cyan 
 function Ok([string]$Text) { Write-Host "   OK  $Text" -ForegroundColor Green }
 function Info([string]$Text) { Write-Host "   $Text" }
 function Fail([string]$Text) { Write-Host "`n   $Text`n" -ForegroundColor Red; throw 'Scan stopped.' }
+
+# The code fingerprint: SHA-256 over "<sha256 of file> <path>\n" for every file, paths sorted
+# byte by byte (scripts/installer-pin.js makes the same number from git for the pinned line).
+function Get-TreeSha256([string]$Root) {
+  $base = (Resolve-Path -LiteralPath $Root).ProviderPath.TrimEnd('\', '/')
+  $files = @(Get-ChildItem -LiteralPath $base -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($base.Length + 1).Replace('\', '/') })
+  [Array]::Sort($files, [StringComparer]::Ordinal)
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $sb = New-Object Text.StringBuilder
+  foreach ($f in $files) {
+    $h = ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes((Join-Path $base $f)))) -replace '-', '').ToLowerInvariant()
+    [void]$sb.Append($h).Append(' ').Append($f).Append("`n")
+  }
+  ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes($sb.ToString()))) -replace '-', '').ToLowerInvariant()
+}
+
+# Only a pinned version is ever downloaded: the line on the guide page names the exact commit and
+# the fingerprint of its code. Nothing from "main" is run.
+if (-not $SourceDir -and -not $CheckOnly) {
+  if ($Commit -notmatch '^[0-9a-f]{40}$' -or $TreeSha256 -notmatch '^[0-9a-f]{64}$') {
+    Fail 'Please paste the whole line from the guide page: it names the exact version to install and its fingerprint. Nothing was changed.'
+  }
+}
+# GitLab's API (project 90164035): its archive link answers scripts; the web /-/archive/ link may ask for a browser check.
+$ZipUrl = "https://gitlab.com/api/v4/projects/90164035/repository/archive.zip?sha=$Commit"
 
 $Npm = 'npm'
 if ($OnWindows) { $Npm = 'npm.cmd' }
@@ -122,7 +149,7 @@ if ($CheckOnly) {
   $n = Check-Node
   if ($n.ok) { Write-Host "Node:      OK, $($n.text)" } else { Write-Host "Node:      $($n.text)" }
   if (-not (Test-Path -LiteralPath $InstallDir)) { Write-Host "Code:      would download into $InstallDir" }
-  elseif (Test-Path -LiteralPath (Join-Path $InstallDir $Marker)) { Write-Host "Code:      would replace $InstallDir with the newest version" }
+  elseif (Test-Path -LiteralPath (Join-Path $InstallDir $Marker)) { Write-Host "Code:      would replace $InstallDir with the version the line names" }
   else { Write-Host "Code:      $InstallDir exists and is not ours: would stop without touching it" }
   $progressFile = Join-Path $DataDir 'progress.json'
   if (Test-Path -LiteralPath $progressFile) {
@@ -179,11 +206,16 @@ try {
     Info "Copying from $from"
   } else {
     Info "Downloading $ZipUrl"
-    $zip = Join-Path $work 'main.zip'
+    $zip = Join-Path $work 'code.zip'
     Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
     Expand-Archive -LiteralPath $zip -DestinationPath $work
-    $from = Join-Path $work 'koinos-tools-main'
+    $top = @(Get-ChildItem -LiteralPath $work -Directory)
+    if ($top.Count -ne 1) { Fail 'The download did not look like the Koinos Tools repository. Nothing was installed.' }
+    $from = $top[0].FullName
     if (-not (Test-Path -LiteralPath (Join-Path $from 'package.json'))) { Fail 'The download did not look like the Koinos Tools repository. Nothing was installed.' }
+    $got = Get-TreeSha256 $from
+    if ($got -ne $TreeSha256) { Fail "The download does not match the pinned fingerprint (got $got). Nothing was installed." }
+    Ok "code fingerprint matches the pinned version $($Commit.Substring(0, 12))"
   }
   New-Item -ItemType Directory -Path $InstallDir | Out-Null
   foreach ($item in Get-ChildItem -LiteralPath $from -Force) {
