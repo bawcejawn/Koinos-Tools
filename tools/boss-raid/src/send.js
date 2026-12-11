@@ -9,7 +9,7 @@ import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
-import { DEFAULT_MIN_RC, MAX_HEALTH, MIN_RC_FLOOR, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid } from './boss-raid.js';
+import { DEFAULT_MIN_RC, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid, strikeWindow } from './boss-raid.js';
 
 const raidContract = (address, provider) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -59,7 +59,13 @@ export async function buildDeployOperations(raid, bytecode, args) {
   return clone([upload, operation]);
 }
 
-/** One hit, for the player. */
+/** Step 1 of the day's hit (aim), for the player. */
+export async function buildAimOperations(raid, player) {
+  const { operation } = await raidContract(raid).functions.aim({ player }, { onlyOperation: true });
+  return clone([operation]);
+}
+
+/** Step 2 (the hit itself), for the player, in one of the STRIKE_BLOCKS blocks after the aim. */
 export async function buildHitOperations(raid, player) {
   const { operation } = await raidContract(raid).functions.hit({ player }, { onlyOperation: true });
   return clone([operation]);
@@ -68,25 +74,32 @@ export async function buildHitOperations(raid, player) {
 // ---------- checking ----------
 
 /**
- * The checks before the wallet opens, with nothing read from the network. raid: { address, boss } as read now;
- * me: the signing wallet; player: as read now; today: the chain's UTC day number (block time);
- * meHasCode: true when the wallet runs contract code (a smart wallet), which the raid refuses.
- * Throws a plain sentence ending "Nothing was sent.".
+ * The checks before the wallet opens, with nothing read from the network. raid: { address, boss, strikeBlocks } as
+ * read now; me: the signing wallet; player: as read now; today: the chain's UTC day number (block time); height: the
+ * chain's head block height; meHasCode: true when the wallet runs contract code (a smart wallet), which the raid refuses.
+ * Returns 'aim' (step 1 is next) or 'hit' (an aim is waiting for its hit). Throws a plain sentence ending
+ * "Nothing was sent.".
  */
-export function checkHit({ raid, me, player, today, meHasCode = false }) {
+export function checkHit({ raid, me, player, today, height = 0, meHasCode = false }) {
   const stop = (why) => { throw new Error(`${why} Nothing was sent.`); };
   if (!ADDRESS.test(String(me ?? ''))) stop('Connect a wallet first.');
   if (me === raid.address) stop('The raid itself can\'t hit.');
   if (meHasCode) stop('Only a plain wallet can hit, not a smart wallet or contract (its code could undo a hit it did not like).');
   if (!raid.boss || raid.boss.left <= 0n) stop('There is no boss to hit right now.');
-  if (player && player.hits > 0n && today <= player.lastDay) stop('You already hit the boss today (UTC). Come back tomorrow.');
+  if (player && strikeWindow(player, height, raid.strikeBlocks || STRIKE_BLOCKS).open) return 'hit';
+  const used = player && ((player.aims ?? 0n) > 0n || player.hits > 0n);
+  if (used && today <= player.lastDay) stop('You already used today\'s turn (UTC). Come back tomorrow.');
+  return 'aim';
 }
 
 // ---------- sending ----------
 
 /**
- * Checks and sends today's hit for the signing wallet. reader: createReader(...) from the kit (same chain as provider).
- * Returns { transactionId, blockNumber, rcUsed, hit: { round, damage, slain, left }, player, raid }.
+ * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (step 1, uses up
+ * today's turn, no damage rolled), then, once the aim is in a block, the hit (step 2, the damage). The wallet asks
+ * twice. If an aim is already waiting (a page reload), only the hit is sent. reader: createReader(...) from the kit
+ * (same chain as provider). onStep also gets 'aim' and 'hit' before each wallet request.
+ * Returns { transactionId, blockNumber, rcUsed, aim: { transactionId } | null, hit: { round, damage, slain, left }, player, raid }.
  */
 export async function sendHit({ provider, reader, signer, raid, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
@@ -98,15 +111,24 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const me = signer.getAddress();
   const head = await provider.getHeadInfo();
   const today = dayOf(head?.head_block_time ?? Date.now());
+  const height = BigInt(head?.head_topology?.height ?? 0);
   const before = await readPlayer(reader, raid, me);
-  checkHit({ raid: { address: raid, boss: r.boss }, me, player: before, today, meHasCode: (await reader.contractCode(me)).exists });
-  const operations = await buildHitOperations(raid, me);
-  // the raid refuses a hit whose Mana limit is below its min_rc: ask for exactly that (only a limit; a hit uses far less)
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, rcLimit: r.settings.minRc });
+  const strikeBlocks = r.settings.strikeBlocks || STRIKE_BLOCKS;
+  const next = checkHit({ raid: { address: raid, boss: r.boss, strikeBlocks }, me, player: before, today, height, meHasCode: (await reader.contractCode(me)).exists });
+  // the raid refuses a transaction whose Mana limit is below its min_rc: ask for exactly that (only a limit; each step uses far less)
+  let aim = null;
+  if (next === 'aim') {
+    onStep('aim');
+    aim = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildAimOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
+    const aimed = await readPlayer(reader, raid, me);
+    if (!aimed.aimHeight) throw new Error(`The aim was sent (transaction ${aim.transactionId}) but does not read back yet. Open the page again and press Hit within ${strikeBlocks} blocks.`);
+  }
+  onStep('hit');
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildHitOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
   onStep('confirm');
   const player = await readPlayer(reader, raid, me);
   const after = await readRaid(reader, raid);
-  // what this hit did: the hit event stored with its block (its round, and the block id the damage came from);
+  // what this hit did: the hit event stored with its block (its round, and the block ids the damage came from);
   // if the node can't give it yet, the wallet's totals before and after (one hit a day, so nothing else changed them)
   let ev = null;
   for (let i = 0; i < 4 && !ev; i += 1) {
@@ -114,9 +136,9 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
     ev = await readHitEvent(reader, raid, sent.transactionId).catch(() => null);
   }
   const hit = ev
-    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, day: ev.day }
+    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, aimSeed: ev.aimSeed, day: ev.day }
     : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null };
-  return { ...sent, hit, player, raid: after };
+  return { ...sent, aim: aim ? { transactionId: aim.transactionId } : null, hit, player, raid: after };
 }
 
 /**

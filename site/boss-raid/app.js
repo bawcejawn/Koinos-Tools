@@ -54,10 +54,11 @@ $('raid').addEventListener('input', forgetReview);
 $('wallet').addEventListener('change', forgetReview);
 showWhere();
 
-// "Today" as the contract sees it: the UTC day of the latest block, not this computer's clock.
-async function chainToday() {
+// "Today" as the contract sees it (the UTC day of the latest block, not this computer's clock), and the head block
+// height (the hit must land within a few blocks of the aim).
+async function chainNow() {
   const head = await reader().headInfo();
-  return dayOf(head.time);
+  return { today: dayOf(head.time), height: head.height };
 }
 
 function setBusy(busy) {
@@ -164,7 +165,8 @@ async function showPlayer() {
   if (!state.raid || !ADDRESS.test(me)) return;
   try {
     const p = await readPlayer(reader(), state.raid.address, me);
-    say('wallet-status', describePlayer(p, await chainToday()).says, 'ok');
+    const { today, height } = await chainNow();
+    say('wallet-status', describePlayer(p, today, height, state.raid.settings?.strikeBlocks || undefined).says, 'ok');
   } catch {
     // the hit step reads it again
   }
@@ -184,12 +186,15 @@ $('review').addEventListener('click', async () => {
     if (!raid.ok) throw new Error(raid.reason);
     const player = await readPlayer(r, state.raid.address, me);
     const meHasCode = (await r.contractCode(me)).exists;
-    checkHit({ raid: { address: state.raid.address, boss: raid.boss }, me, player, today: await chainToday(), meHasCode });
+    const { today, height } = await chainNow();
+    const next = checkHit({ raid: { address: state.raid.address, boss: raid.boss, strikeBlocks: raid.settings.strikeBlocks }, me, player, today, height, meHasCode });
     const lines = [
       `Network: ${net().label}.`,
       `Raid: ${plain(raid.settings.name, 40)} (${state.raid.address}).`,
-      `You hit boss ${n(raid.boss.round)} once for today, as ${me}.`,
-      `The damage (1 to ${n(raid.settings.maxHit)}) comes from the block your hit lands in; ${n(raid.boss.left)} health is left.`,
+      next === 'aim'
+        ? `Kondor asks twice: first to AIM (uses up today's turn, as ${me}), then to HIT boss ${n(raid.boss.round)}. Approve the hit within about ${raid.settings.strikeBlocks} blocks (2 minutes) or today's turn is lost.`
+        : `Your aim is waiting: Kondor asks once, to HIT boss ${n(raid.boss.round)} as ${me}.`,
+      `The damage (1 to ${n(raid.settings.maxHit)}) comes from the blocks your aim and your hit land in; ${n(raid.boss.left)} health is left.`,
       `No tokens move. This wallet pays a little Mana, which refills; it needs at least ${formatUnits(raid.settings.minRc, 8)} KOIN of Mana free (a limit, not what is used).`,
     ];
     $('review-lines').replaceChildren(...lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
@@ -216,7 +221,11 @@ $('sign').addEventListener('click', async () => {
     const r = await sendHit({
       provider: provider(), reader: reader(), signer: kondorSigner(me, state.raid.address), raid: state.raid.address,
       network: $('network').value === 'mainnet' ? 'mainnet' : 'test',
-      onStep: (s) => say('status', { check: 'Checking…', estimate: 'Working out the Mana…', sign: 'Approve the hit in Kondor…', send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…'),
+      onStep: (s) => {
+        if (s === 'aim' || s === 'hit') state.step = s;
+        const signing = state.step === 'hit' ? 'Step 2 of 2: approve the HIT in Kondor now…' : 'Step 1 of 2: approve the AIM in Kondor…';
+        say('status', { check: 'Checking…', aim: 'Aiming…', hit: 'Aimed. Now the hit…', estimate: 'Working out the Mana…', sign: signing, send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…');
+      },
     });
     say('status', `${describeHit(r.hit)} Transaction ${r.transactionId}.`, 'ok');
     forgetReview();

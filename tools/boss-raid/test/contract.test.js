@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, BOSS_RAID_ABI } from '../src/abi.js';
-import { DAY_MS, MAX_HEALTH, MIN_RC_FLOOR, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
+import { DAY_MS, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -16,7 +16,7 @@ const body = (fn) => {
   assert.ok(at > 0, fn);
   return src.slice(at, src.indexOf('\n  }\n', at));
 };
-const WRITES = ['initialize', 'hit'];
+const WRITES = ['initialize', 'aim', 'hit'];
 
 test('generated files match messages.js (run: node scripts/contract-codegen.js tools/boss-raid/contract)', () => {
   for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
@@ -29,7 +29,7 @@ test('entry points are the first 4 bytes of sha256(method name); reads are marke
   }
   for (const m of ['get_settings', 'get_boss', 'get_player', 'get_round', 'get_damage']) assert.equal(BOSS_RAID_ABI.methods[m].read_only, true, m);
   for (const m of WRITES) assert.equal(BOSS_RAID_ABI.methods[m].read_only, false, m);
-  assert.deepEqual(Object.keys(ENTRY).sort(), ['get_boss', 'get_damage', 'get_player', 'get_round', 'get_settings', 'hit', 'initialize']);
+  assert.deepEqual(Object.keys(ENTRY).sort(), ['aim', 'get_boss', 'get_damage', 'get_player', 'get_round', 'get_settings', 'hit', 'initialize']);
 });
 
 test('the reader accepts exactly the build CI makes, and its numbers match the contract', () => {
@@ -40,6 +40,8 @@ test('the reader accepts exactly the build CI makes, and its numbers match the c
   assert.match(src, new RegExp(`const TOP_SIZE: i32 = ${TOP_SIZE};`));
   assert.match(src, new RegExp(`const MAX_HEALTH: u64 = ${MAX_HEALTH};`));
   assert.match(src, new RegExp(`const MIN_RC_FLOOR: u64 = ${MIN_RC_FLOOR};`));
+  assert.match(src, new RegExp(`export const STRIKE_BLOCKS: u64 = ${STRIKE_BLOCKS};`));
+  assert.ok(!TEMPLATE_CODE['9c9f7d271bb5510d0d1634d2299fe167a3cd647c4c0908ebdcf28e5d28801752'], 'the one-step build /1 (AB-137) is not accepted');
 });
 
 test('no tokens, no other contracts, no owner: the raid never calls out and nobody can change it', () => {
@@ -64,6 +66,7 @@ test('initialize runs once, needs the raid address\'s own signature, and checks 
 
 test('a hit: signed by the player directly, once per UTC day, every check before the first write', () => {
   const b = body('hit');
+  const a = body('aim');
   const plainHit = src.slice(src.indexOf('  _requirePlainHit('), src.indexOf('\n  }\n', src.indexOf('  _requirePlainHit(')));
   // nothing the player controls may run while the hit can still be undone (review finding 1)
   assert.match(plainHit, /System\.getCaller\(\)\.caller\.length == 0, "the player must call this directly/);
@@ -73,10 +76,20 @@ test('a hit: signed by the player directly, once per UTC day, every check before
   assert.match(plainHit, /payee == null \|\| payee!\.bytes_value\.length == 0 \|\| Arrays\.equal\(payee!\.bytes_value, player\)/);
   assert.match(plainHit, /rc!\.uint64_value >= minRc/);
   assert.match(b, /this\._requirePlainHit\(args\.player, first\.min_rc\);/);
+  assert.match(a, /this\._requirePlainHit\(args\.player, first\.min_rc\);/);
   assert.ok(plainHit.indexOf('System.checkAuthority(') > plainHit.indexOf('getContractMetadata('), 'a wallet\'s code is ruled out before its authority is checked');
   assert.equal((src.match(/System\.checkAuthority\(/g) ?? []).length, 1);
-  assert.match(b, /const day = now \/ DAY_MS;/);
-  assert.match(b, /System\.require\(isNew \|\| day > p\.last_day, "already hit the boss today/);
+  // AB-137: the aim uses up the day's turn (and rolls nothing); the hit needs an aim, and lands within the window after it
+  assert.match(a, /const day = this\._now\(\) \/ DAY_MS;/);
+  assert.match(a, /System\.require\(isNew \|\| day > p\.last_day, "already used today's turn/);
+  assert.match(a, /p\.last_day = day;/);
+  assert.doesNotMatch(a, /rollDamage\(/);
+  assert.match(b, /System\.require\(p\.aim_height > 0 && p\.aim_seed\.length > 0, "aim first/);
+  assert.match(b, /System\.require\(height >= p\.aim_height, "the hit can't come before its aim"\)/);
+  assert.match(b, /System\.require\(height <= p\.aim_height \+ STRIKE_BLOCKS, "too late/);
+  assert.match(b, /const day = p\.aim_day;/);
+  assert.doesNotMatch(b, /last_day/);
+  assert.match(b, /p\.aim_height = 0;[\s\S]*p\.aim_seed = new Uint8Array\(0\);/);
   assert.match(b, /if \(dmg > b\.left\) dmg = b\.left;/);
   assert.match(b, /const slain = dmg == b\.left;/);
   for (const fn of WRITES) {
@@ -89,17 +102,20 @@ test('a hit: signed by the player directly, once per UTC day, every check before
       if (at >= 0) assert.ok(at < firstWrite, `${fn}: ${late} after a write`);
     }
   }
-  const auth = b.indexOf('this._requirePlainHit(');
-  for (const r of ['this.players.get(', 'this.boss.get(', 'this.rounds.get(', 'this.damages.get(']) assert.ok(b.indexOf(r) > auth, `${r} before the signature check`);
+  for (const w of [a, b]) {
+    const auth = w.indexOf('this._requirePlainHit(');
+    for (const r of ['this.players.get(', 'this.boss.get(', 'this.rounds.get(', 'this.damages.get(']) assert.ok(w.indexOf(r) < 0 || w.indexOf(r) > auth, `${r} before the signature check`);
+  }
   assert.doesNotMatch(src, /_enter\(|_exit\(|LOCK_SPACE_ID/);
 });
 
-test('the damage: from the block id, the wallet and the day, 1 to max_hit, checked multihash', () => {
+test('the damage: from the aim\'s and the hit\'s block ids, the wallet and the day, 1 to max_hit, checked multihash', () => {
   assert.match(src, /const digest = System\.hash\(Crypto\.multicodec\.sha2_256, msg\)!;/);
   assert.match(src, /digest\.length == 34 && digest\[0\] == 0x12 && digest\[1\] == 0x20/);
   assert.match(src, /return \(n % maxHit\) \+ 1;/);
   assert.match(src, /const id = System\.getHeadInfo\(\)\.head_topology!\.id;/);
-  assert.match(body('hit'), /let dmg = rollDamage\(seed, args\.player, day, s\.max_hit\);/);
+  assert.match(body('hit'), /both\.set\(aimSeed, 0\);\s*both\.set\(seed, aimSeed\.length\);\s*let dmg = rollDamage\(both, args\.player, day, s\.max_hit\);/);
+  assert.match(body('aim'), /p\.aim_seed = seed;/);
 });
 
 test('the top 10 in plain JavaScript: the same steps as the contract, most damage first, ties keep the earlier', () => {
