@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "event-decoder",
     "journeys",
     "big-holder-moves",
     "spam-filter",
@@ -1194,9 +1193,9 @@
       "tagline": "Read any contract's events in plain words",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.",
-      "page": null
+      "page": "event-decoder"
     },
     {
       "id": "mana-cost-report",

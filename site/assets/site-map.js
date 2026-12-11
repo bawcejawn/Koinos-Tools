@@ -489,6 +489,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "event-decoder",
+  "page": "event-decoder",
+  "name": "Event decoder",
+  "icon": "🧩",
+  "tagline": "Read any contract's events in plain words",
+  "category": "developer"
+ },
+ {
   "id": "glossary",
   "page": "glossary",
   "name": "Plain-word glossary",

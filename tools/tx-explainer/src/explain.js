@@ -406,7 +406,11 @@ function explainSystem(op) {
 
 // ---- events (from a receipt, when the transaction was already sent) ----
 
-async function explainEvent(ctx, event) {
+/**
+ * One event in plain words: { source, name, text, args? } (args only when a checked ABI decoded it).
+ * Used by the transaction explainer and the event decoder (item 103). Never decodes with an ABI from the chain.
+ */
+export async function explainEvent(ctx, event) {
   const source = String(event?.source ?? '');
   const name = String(event?.name ?? '');
   const base = { source, name };
@@ -428,6 +432,7 @@ async function explainEvent(ctx, event) {
   }
   if (!decoded) return { ...base, text: `${showValue(name)} from ${source} (no description to read it).` };
   const a = decoded.args ?? {};
+  base.args = a;
   if (/transfer_event$/.test(name) || /mint_event$/.test(name) || /burn_event$/.test(name) || /approve_event$/.test(name)) {
     const token = await tokenFor(ctx, source);
     if (/transfer_event$/.test(name)) return { ...base, text: `${amountText(a.value, token)} moved from ${a.from} to ${a.to}.` };

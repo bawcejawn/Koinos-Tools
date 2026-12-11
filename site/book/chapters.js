@@ -914,6 +914,12 @@ export const CHAPTERS = [
         scene: { bg: 'lab', cast: ['jo:think'], props: ['laptop', 'check'], say: 'All clear?' },
         tools: ['predeploy-check'],
       },
+      {
+        id: 'event-decoder',
+        text: 'Jo wants to see what the app did. Every contract leaves notes called events. The decoder reads them in plain words.',
+        scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
+        tools: ['event-decoder'],
+      },
     ],
   },
 ];

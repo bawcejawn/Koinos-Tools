@@ -939,3 +939,7 @@ jobs:
       - name: "Holder snapshot at a block"
         timeout-minutes: 15
         run: npm run test:holder-snapshot
+      # The Event decoder page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Event decoder page"
+        timeout-minutes: 15
+        run: npm run test:event-decoder
