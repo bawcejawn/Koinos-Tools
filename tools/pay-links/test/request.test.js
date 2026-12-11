@@ -212,3 +212,8 @@ test('receipts: only for a paid request; amounts, payers, transactions and the c
   assert.match(text, /From 1Jo: 3 KOIN, transaction 0x1220aa/);
   assert.match(text, /Checked on chain: 2026-12-11\nAnyone can check it again: https:\/\/koinos-tools\.pages\.dev\/pay-links\/\?to=1Payee$/);
 });
+
+test('AB-145: a pay link note loses bidi isolates and blank letters', async () => {
+  const { cleanNote } = await import('../src/request.js');
+  assert.equal(cleanNote('Rent⁦ forㅤ May⁩­'), 'Rent for May');
+});

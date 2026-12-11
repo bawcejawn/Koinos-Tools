@@ -137,3 +137,11 @@ test('review fix: hidden format characters are removed and sponsors cannot sound
   assert.match(readBooking(issue(8, { project: 'Official Koin Kart' })).problem, /cannot sound like Koinos Tools/);
   assert.match(readBooking(issue(9, { line: 'Verified by Koinos Tools.' })).problem, /cannot sound like Koinos Tools/);
 });
+
+test('AB-145: sponsor text loses hidden characters, cannot start with "@", and look-alike letters still sound official', async () => {
+  const { plainLine, soundsOfficial } = await import('../src/sponsor-spots.js');
+  assert.equal(plainLine('Koinㅤ Kart‮', 40), 'Koin Kart');
+  for (const t of ['Kоinos Tооls', 'Koinos Tools'.replace('o', 'ο'), 'Officiаl', 'Verífied', 'Vеrified']) assert.equal(soundsOfficial(t), true, t);
+  assert.equal(soundsOfficial('A Few Pools'), false);
+  assert.match(readBooking(issue(9, { project: '@koinkart' })).problem, /cannot start with "@"/);
+});

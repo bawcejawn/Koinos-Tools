@@ -26,6 +26,7 @@ import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { reportLine } from '../../report-scam/src/report-scam.js';
 import { ageFindings, readAge } from '../../address-book/src/trust.js';
+import { plainText } from '../../kit/src/text.js';
 
 export { MAINNET_CHAIN_ID };
 
@@ -46,11 +47,7 @@ const rank = (level) => LEVELS.indexOf(level);
 
 // Labels and notes: plain text, one line, no control or invisible characters, trimmed and capped.
 export function cleanText(text, max) {
-  return String(text ?? '')
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
+  return plainText(text).slice(0, max); // AB-145: every control, bidi and invisible character
 }
 
 // ---- the book ----

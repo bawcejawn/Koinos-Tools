@@ -19,6 +19,7 @@
 import { encodeMessage, argsBase64, rpc, readChainId, MAINNET_CHAIN_ID, formatAmount } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { checkToken, validateList } from '../../token-list/src/token-list.js';
+import { plainText } from '../../kit/src/text.js';
 
 export { MAINNET_CHAIN_ID, formatAmount, readChainId };
 
@@ -79,7 +80,7 @@ function num(fields, n) {
 function text(fields, n, max = 200) {
   const v = one(fields, n);
   if (!(v instanceof Uint8Array)) return '';
-  return new TextDecoder().decode(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  return plainText(new TextDecoder().decode(v)).slice(0, max); // AB-145: no bidi or invisible characters from chain
 }
 function address(fields, n) {
   const v = one(fields, n);

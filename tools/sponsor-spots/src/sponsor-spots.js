@@ -15,6 +15,7 @@
 // Runs in Node.js 22+ and the browser; no dependencies.
 
 import { KOIN, memoFor, paymentsInMany } from '../../pay-links/src/request.js';
+import { foldLookAlikes, looksLikeAtName, plainText } from '../../kit/src/text.js';
 
 export const FORMAT = 'koinos-tools-sponsor-spots/1';
 export const PRICE_PER_WEEK_KOIN = null; // Carl sets this (a whole number of KOIN); null = bookings closed
@@ -45,13 +46,14 @@ export function bookingId(issue) {
 
 /** One plain line: no control or hidden characters, spaces squeezed, at most `max` characters. */
 export function plainLine(text, max) {
-  const s = String(text ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const s = plainText(text); // AB-145: also the blank letters that are not "format" characters
   return s.length > max ? null : s;
 }
 
 /** True when a sponsor's text could read as Koinos Tools speaking (paid spots must never look like our own advice). */
 export function soundsOfficial(text) {
-  const t = String(text ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  // AB-145: look-alike letters (Cyrillic о, Greek ο, í) are folded to a-z first.
+  const t = foldLookAlikes(String(text ?? '').normalize('NFKC')).replace(/[^a-z0-9]+/g, ' ');
   return /\bkoinos ?tools\b|\bofficial\b|\bverified\b/.test(t);
 }
 
@@ -90,6 +92,7 @@ export function readBooking(issue) {
   const weeks = Number(a['how many weeks?']);
   let problem = null;
   if (!project) problem = `The project name must be 1 to ${LIMITS.project} characters.`;
+  else if (looksLikeAtName(project)) problem = 'The project name cannot start with "@" (that reads like an on-chain @name).';
   else if (soundsOfficial(project) || soundsOfficial(line)) problem = 'A sponsor spot cannot sound like Koinos Tools itself (no "Koinos Tools", "official" or "verified").';
   else if (!line) problem = `The line must be 1 to ${LIMITS.line} characters.`;
   else if (!link) problem = 'The link must be a plain https:// address.';
