@@ -89,11 +89,11 @@ test('AB-110: readEvmDeal refuses dirty address words and cut, padded or non-hex
 
 test('AB-110: take and its summary refuse amounts that were not read from the chain as BigInts', () => {
   const deal = { id: 9n, state: 'open', deadlineMs: Date.now() + 86_400_000, sellToken: WETH, sellAmount: '1000', wantToken: NATIVE, wantAmount: '100' };
-  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n }), /not read from the chain/);
-  assert.throws(() => takeSummary(deal, { payFee: 0n, getFee: 0n }), /not read from the chain/);
+  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }), /not read from the chain/);
+  assert.throws(() => takeSummary(deal, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }), /not read from the chain/);
   const good = { ...deal, sellAmount: 1000n, wantAmount: 100n };
-  assert.equal(BigInt(buildEvmTake(C, good, { payFee: 0n, getFee: 0n }).value), 100n);
-  assert.equal(takeSummary(good, { payFee: 0n, getFee: 0n }).pay, 100n);
+  assert.equal(BigInt(buildEvmTake(C, good, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }).value), 100n);
+  assert.equal(takeSummary(good, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }).pay, 100n);
 });
 
 test('AB-116: a real chain missing from every list (Blast, Celo, Mantle, Unichain) is a mainnet: no pin = refused, no "any fee wallet"', async (t) => {

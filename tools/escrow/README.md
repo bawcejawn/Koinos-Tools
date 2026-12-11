@@ -50,7 +50,7 @@ another contract running in a transaction the person signed.
 
 ## On EVM chains (Base, Ethereum, ...): A Few Pools' escrow with a fee
 
-`evm/EscrowFee.sol` (template `afp-escrow-fee/2`; the live Base escrow runs version 1) is the same deal for EVM chains, built for A Few Pools
+`evm/EscrowFee.sol` (template `afp-escrow-fee/3`; the live Base escrow runs version 1) is the same deal for EVM chains, built for A Few Pools
 (afewpools.com/escrow.html), which charges a fee:
 
 - The maker puts a token or the chain's own coin in; the taker pays and gets it in one transaction, or nothing happens.
@@ -84,7 +84,7 @@ both nodes lying together. Version 2 closes it in the contract (the take carries
 | `koinos-tools-escrow/1` (code `00792685…8ad3`) | Koinos mainnet, `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (pinned, **retired**: take and cancel only, no new deals) | first version |
 | `koinos-tools-escrow/2` (code in `contract/wasm.sha256`) | not deployed yet | only deal numbers it handed out (1..count) are ever used (AB-101); on a take the taker must receive exactly the amount (AB-105); `cancel_to` lets the maker send a cancelled deal to another wallet of theirs (AB-106); a wallet named as taker is listed under that wallet only once it takes the deal (AB-111) |
 | `afp-escrow-fee/1` (runtime `4c4e8066…592d`) | Base, `0xeE974e00E1bc9cF38bB6315c801076a9183e08a7` (pinned) | first version |
-| `afp-escrow-fee/2` (runtime in `evm/runtime-fee.sha256`) | not deployed yet | deal numbers bounded (AB-101); every receiver of a take gets exactly its amount (AB-105); `cancelTo` (AB-106); amounts capped at 2^200 so the fee math can't overflow (AB-107) |
+| `afp-escrow-fee/3` (runtime in `evm/runtime-fee.sha256`) | not deployed yet | deal numbers bounded (AB-101); every receiver of a take gets exactly its amount (AB-105); `cancelTo` (AB-106); amounts capped at 2^200 so the fee math can't overflow (AB-107); `take` names both tokens and amounts the taker reviewed and is refused if the deal differs (AB-124). Version 2 was never put on a chain |
 
 Version 1 escrows stay usable for their deals (take, cancel, return after the deadline); the pages read both versions.
 A new version goes live only when its address is pinned in a reviewed pull request.

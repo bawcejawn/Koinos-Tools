@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title A Few Pools escrow with a swap fee (afp-escrow-fee/2), for EVM chains (Base, Ethereum, ...)
+/// @title A Few Pools escrow with a swap fee (afp-escrow-fee/3), for EVM chains (Base, Ethereum, ...)
 /// @notice The EVM twin of the Koinos escrow (koinos-tools-escrow/1), with A Few Pools' fee:
 ///  - The maker puts tokens (or the chain's own coin) in and says what they want for them, who may take the deal
 ///    (one wallet, or anyone) and until when.
@@ -18,15 +18,17 @@ pragma solidity 0.8.28;
 /// Version 2 (audit 2026-12-08): only deal numbers 1..dealCount can be used (AB-101; pages still pin the address); on a take every
 /// receiver must get exactly its amount (AB-105); the maker can send a cancelled deal to another wallet of theirs
 /// (AB-106, e.g. when a token issuer froze the maker's address); amounts are capped so the fee math can't overflow
-/// (AB-107). Version 1 (afp-escrow-fee/1) stays live for its existing deals; its source is at Koinos Tools
-/// commit 40696fb.
+/// (AB-107). Version 3 (audit 2026-12-10, AB-124): take() names the deal's terms the taker reviewed (both tokens and
+/// both amounts) and is refused unless they are the stored ones, so a node that lies about a deal can't make a taker
+/// pay for a token they never saw (the Koinos escrow does the same since AB-114). Version 2 was never put on a chain.
+/// Version 1 (afp-escrow-fee/1) stays live for its existing deals; its source is at Koinos Tools commit 40696fb.
 
 interface IERC20 {
     function balanceOf(address owner) external view returns (uint256);
 }
 
 contract EscrowFee {
-    string public constant TEMPLATE = "afp-escrow-fee/2";
+    string public constant TEMPLATE = "afp-escrow-fee/3";
     uint256 public constant FEE_BPS = 15; // each fee: at most 0.15% of its side
     uint256 public constant MAX_DAYS = 366;
     uint256 public constant MAX_AMOUNT = 2 ** 200; // far above any real amount; keeps amount + fee and the fee math in range
@@ -110,10 +112,13 @@ contract EscrowFee {
     }
 
     /// @notice Take deal `id`: pay wantAmount + payFee, get sellAmount - getFee. The maker gets wantAmount, feeTo gets
-    /// both fees. Each fee is at most 0.15% of its side.
-    function take(uint256 id, uint256 payFee, uint256 getFee) external payable once {
+    /// both fees. Each fee is at most 0.15% of its side. sellToken, sellAmount, wantToken and wantAmount are the terms
+    /// the taker reviewed: the take is refused unless they are the deal's (audit AB-124).
+    function take(uint256 id, address sellToken, uint256 sellAmount, address wantToken, uint256 wantAmount, uint256 payFee, uint256 getFee) external payable once {
         Deal storage d = deals[_id(id)];
         require(d.state == OPEN, "no open deal with that number");
+        require(d.sellToken == sellToken && d.sellAmount == sellAmount && d.wantToken == wantToken && d.wantAmount == wantAmount,
+            "the deal's terms are not the ones you reviewed: nothing was taken");
         require(block.timestamp < d.deadline, "the deadline has passed");
         require(msg.sender != d.maker, "the maker can't take their own deal");
         require(d.taker == address(0) || d.taker == msg.sender, "this deal is for another wallet");
