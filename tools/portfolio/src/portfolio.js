@@ -285,7 +285,7 @@ export async function readPortfolio({ url, owners, files = {}, notes = [], extra
     else if (!c.complete) out.notes.push(`Only the newest ${c.scanned} history entries of ${c.owner} were read to find its tokens. Type in any token that is missing.`);
   }
   const valued = valueHoldings(holdings, prices);
-  return { ...out, rows: valued.rows, totals: valued.totals, koinUsd: prices?.koinUsd ?? null };
+  return { ...out, rows: valued.rows, totals: valued.totals, koinUsd: prices?.koinUsd ?? null, reports: knowledge.reports };
 }
 
 // ---- small helpers for pages ----

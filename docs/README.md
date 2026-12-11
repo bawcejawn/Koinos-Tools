@@ -96,6 +96,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Yearly tax report](research/tax-report.md): Koinos wallets are not read by tax apps; a Koinly-format file from account history (item 79).
 - [Event decoder](research/event-decoder.md): any contract's, transaction's or block's events in plain words, decoded only with checked ABIs (item 103).
 - [Journeys](research/journeys.md): five guided paths across tools with "Step 2 of 5" (item 135).
+- [Spam token filter](research/spam-filter.md): junk airdrops hidden in the portfolio and wallet history (item 141).
 - [Big holder moves](research/big-holder-moves.md): a token's biggest recent moves, sells into pools flagged (item 137).
 
 ## Upstream proposals

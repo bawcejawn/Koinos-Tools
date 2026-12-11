@@ -100,6 +100,7 @@
     "ai-facts": "node tools/chain-memory/src/ai-facts.js",
     "test:chain-memory-refresh": "node --test tools/chain-memory/e2e/refresh.e2e.js",
     "test:portfolio": "node --test tools/portfolio/e2e/portfolio.e2e.js",
+    "test:spam-filter": "node --test tools/portfolio/e2e/spam-filter.e2e.js",
     "test:address-book": "node --test --test-concurrency=1 tools/address-book/e2e/address-book.e2e.js tools/address-book/e2e/poisoning.e2e.js",
     "test:wallet-connect": "node --test --test-concurrency=1 tests/e2e/wallet-connect.e2e.js tests/e2e/kondor-miss.e2e.js",
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",

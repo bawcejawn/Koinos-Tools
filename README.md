@@ -160,7 +160,7 @@ already has, and link to it or build on it rather than copy it.
 | 129 | 138 | Recurring payments: set up a payment that repeats, like a subscription or allowance, that the payer can stop at any time. (Next-100 idea 31.) | Wallet | tool | planned |
 | 130 | 139 | Other languages: the site in other languages, starting with the most used tools and the safety words. (Next-100 idea 95.) | Wallet | tool | planned |
 | 131 | 140 | Producer setup checker: paste a producer address: is the producer key registered with the block production contract, is there enough VHP, and when was the last block made (read only). | Network | tool | planned |
-| 132 | 141 | Spam token filter: hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a "show hidden" switch. Upgrade to Portfolio. | Wallet | upgrade | planned |
+| 132 | 141 | Spam token filter: hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a "show hidden" switch. Upgrade to Portfolio. [Page](https://koinos-tools.pages.dev/portfolio/), [code](tools/portfolio/src/spam.js) | Wallet | upgrade | live |
 | 133 | 142 | Liquidity lock expiry alerts: a new alert recipe that warns holders before a pool's locked shares unlock, the usual moment a project pulls its liquidity. Upgrade to Event alert recipes. | Developer | upgrade | planned |
 | 134 | 143 | Project incident banner: when a project is hacked or paused, a warning shows on every tool that touches its contracts, from one checked list. | Wallet | tool | planned |
 | 135 | 144 | Bug bounty board: projects post rewards held in escrow; security researchers claim them for checked fixes. | Network | tool | planned |
@@ -202,36 +202,35 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🧹 Spam token filter (#141)
-2. 🐞 Bug bounty board (#144)
-3. 🧪 Contract playground (#148)
-4. 🧾 Invoice tracker (#149)
-5. 🧾 Receipts (#78)
-6. ⛽ Mana sponsor for any app (#130)
-7. 🎓 Certificates for classes and events (#164) (parked)
-8. 💹 Price history for any token (#91) (parked)
-9. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-10. 📈 Price alerts (#83) (parked)
-11. 🗓️ Daily wallet summary (#84) (parked)
-12. 🖼️ Share cards (#115) (parked)
-13. 🛒 Shop checkout screen (#77) (parked)
-14. ☀️ Koinos morning page (#116) (parked)
-15. 🗳️ Governance alerts (#100) (parked)
-16. 🪙 KOIN supply over time (#99) (parked)
-17. 🏦 Treasury view (#90) (parked)
-18. ⚖️ Token compare (#132) (parked)
-19. 🗓️ Unlock calendar (#133) (parked)
-20. 🚦 Network health light (#134) (parked)
-21. 🗝️ Backup wallet (#136) (parked)
-22. 🔁 Recurring payments (#138) (parked)
-23. 🌍 Other languages (#139) (parked)
-24. 🛠️ Producer setup checker (#140) (parked)
-25. ⏰ Liquidity lock expiry alerts (#142) (parked)
-26. 📢 Project incident banner (#143) (parked)
-27. 💼 Koinos job board (#145) (parked)
-28. 🏪 Merchant directory (#146) (parked)
-29. 🚰 Public testnet faucet (#147) (parked)
-30. 🌐 Our own web address (#150) (parked)
+1. 🐞 Bug bounty board (#144)
+2. 🧪 Contract playground (#148)
+3. 🧾 Invoice tracker (#149)
+4. 🧾 Receipts (#78)
+5. ⛽ Mana sponsor for any app (#130)
+6. 🎓 Certificates for classes and events (#164) (parked)
+7. 💹 Price history for any token (#91) (parked)
+8. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+9. 📈 Price alerts (#83) (parked)
+10. 🗓️ Daily wallet summary (#84) (parked)
+11. 🖼️ Share cards (#115) (parked)
+12. 🛒 Shop checkout screen (#77) (parked)
+13. ☀️ Koinos morning page (#116) (parked)
+14. 🗳️ Governance alerts (#100) (parked)
+15. 🪙 KOIN supply over time (#99) (parked)
+16. 🏦 Treasury view (#90) (parked)
+17. ⚖️ Token compare (#132) (parked)
+18. 🗓️ Unlock calendar (#133) (parked)
+19. 🚦 Network health light (#134) (parked)
+20. 🗝️ Backup wallet (#136) (parked)
+21. 🔁 Recurring payments (#138) (parked)
+22. 🌍 Other languages (#139) (parked)
+23. 🛠️ Producer setup checker (#140) (parked)
+24. ⏰ Liquidity lock expiry alerts (#142) (parked)
+25. 📢 Project incident banner (#143) (parked)
+26. 💼 Koinos job board (#145) (parked)
+27. 🏪 Merchant directory (#146) (parked)
+28. 🚰 Public testnet faucet (#147) (parked)
+29. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

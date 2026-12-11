@@ -20,6 +20,13 @@ used. Prices are a guide, not advice.
 The total shows both the pool-price value and what selling everything now, one token at a time,
 would pay. On a test chain there are no prices: balances only.
 
+## Spam token filter (item 141)
+
+[`src/spam.js`](src/spam.js) hides junk tokens airdropped to a wallet: not verified, and on the checked scam reports,
+a copy of a real token's name, a web address in the name, or bait words like "claim" or "free". The page hides those
+rows behind **Show hidden**; **Not junk** keeps a token (in this browser only, `koinos-tools.not-spam`). The wallet
+history page uses the same rules for entries where junk is all that arrived. `npm run test:spam-filter` tests both pages.
+
 ## Use it in your own code
 
 ```js

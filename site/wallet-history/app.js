@@ -9,6 +9,7 @@ import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { keepNodes, report } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { isSpamItem } from '../lib/tools/portfolio/src/spam.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -29,7 +30,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'), show: $('show'),
   status: $('status'), results: $('results'), filter: $('filter'), items: $('items'), older: $('older'), save: $('save'),
-  coverage: $('coverage'), share: $('share'),
+  coverage: $('coverage'), share: $('share'), showSpam: $('show-spam'), spamLine: $('spam-line'),
 };
 
 function el(tag, props = {}, ...children) {
@@ -84,6 +85,8 @@ ui.filter.addEventListener('change', () => render());
 ui.save.addEventListener('click', () => save());
 
 let busy = false;
+ui.showSpam.addEventListener('change', () => render());
+
 async function start() {
   if (busy) return;
   const owner = ui.owner.value.trim();
@@ -171,9 +174,16 @@ function render() {
   const keep = FILTERS[ui.filter.value] ?? FILTERS.all;
   ui.items.replaceChildren();
   let shown = 0;
+  // Spam token filter (item 141): junk airdrops are hidden unless the box is ticked.
+  const spamOpts = { reports: state.ctx.knowledge.reports };
+  let junk = 0;
   for (const item of state.items) {
     const w = item.words;
     if (!w || !keep(w)) continue;
+    if (isSpamItem(w, spamOpts)) {
+      junk += 1;
+      if (!ui.showSpam.checked) continue;
+    }
     shown += 1;
     const li = el('li', { class: `finding level-${w.level}` });
     const head = el('p', {}, el('span', { class: 'hint', text: when(item.time) }));
@@ -185,6 +195,8 @@ function render() {
     li.append(...keepNodes(itemLinks(item)));
     ui.items.append(li);
   }
+  ui.spamLine.hidden = !junk;
+  ui.spamLine.textContent = `🧹 ${junk} entr${junk === 1 ? 'y' : 'ies'} with only junk tokens sent to this wallet ${ui.showSpam.checked ? 'shown' : 'hidden'}.`;
   if (!shown) ui.items.append(el('li', { class: 'finding', text: state.items.length ? 'Nothing of this kind in what has been read so far. Click Show older to read further back.' : 'No history.' }));
   summarize();
   ui.older.hidden = state.done;

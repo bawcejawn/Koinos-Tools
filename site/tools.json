@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "spam-filter",
     "bug-bounty",
     "contract-playground",
     "invoice-tracker",
@@ -1660,9 +1659,9 @@
       "tagline": "Hide junk tokens airdropped to you",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Hides junk tokens that were airdropped to a wallet from the portfolio and wallet history, with a \"show hidden\" switch.",
-      "page": null,
+      "page": "portfolio",
       "upgrades": "portfolio"
     },
     {

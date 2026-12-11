@@ -293,17 +293,17 @@ export function tokenOf(ctx, address) {
   if (!ctx.tokens.has(address)) {
     ctx.tokens.set(address, (async () => {
       const entry = ctx.knowledge.tokenList?.tokens.find((t) => t.address === address);
-      let info = entry ? { symbol: entry.symbol, decimals: entry.decimals } : null;
+      let info = entry ? { symbol: entry.symbol, decimals: entry.decimals, name: entry.name } : null;
       if (!info && ctx.chain?.url) {
         try {
           const read = await readTokenInfo(ctx.chain.url, address, ctx.chain);
-          info = { symbol: String(read.symbol ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, 16) || '?', decimals: Number(read.decimals) };
+          info = { symbol: String(read.symbol ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, 16) || '?', decimals: Number(read.decimals), name: String(read.name ?? '').slice(0, 60) };
         } catch {
           info = null;
         }
       }
       const check = ctx.knowledge.tokenList ? checkToken(ctx.knowledge.tokenList, { address, symbol: info?.symbol }) : null;
-      return { address, symbol: info?.symbol ?? null, decimals: Number.isInteger(info?.decimals) ? info.decimals : null, check };
+      return { address, symbol: info?.symbol ?? null, name: info?.name ?? null, decimals: Number.isInteger(info?.decimals) ? info.decimals : null, check };
     })());
   }
   return ctx.tokens.get(address);
