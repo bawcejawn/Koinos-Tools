@@ -6,7 +6,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, KOIN_MAINNET, MULTISIG_ABI, NETWORKS, TEMPLATE_SHA256, TOKEN_APPROVE_ENTRY, TRANSFER_ENTRY, buildAction, checkAllowances, describeCall,
-  describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, sendAction, setupMultisig, sha256Hex,
+  describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, runProposal, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -261,7 +261,7 @@ async function proposalItem(p) {
   const info = state.info;
   const me = $('me').value;
   const st = proposalState(p, info, Date.now());
-  const level = st.state === 'waiting' ? 'warning' : st.state === 'done' ? 'ok' : 'info';
+  const level = st.state === 'waiting' || st.state === 'ready' ? 'warning' : st.state === 'done' ? 'ok' : 'info';
   const li = el('li', { class: `finding level-${level}` });
   li.append(el('strong', { text: `Proposal #${p.id}` }));
   li.append(el('p', { text: `The proposer's note (their own words, not checked): "${p.title}"` }));
@@ -287,7 +287,14 @@ async function proposalItem(p) {
     if (!p.approvals.includes(me)) button('Approve', 'approve');
     else button('Take back my approval', 'revoke');
   }
+  if (info.owners.includes(me) && st.state === 'ready' && p.approvals.includes(me)) button('Take back my approval', 'revoke');
   if (p.status === 0 && p.proposer === me) button('Cancel', 'cancel');
+  if (st.state === 'ready') {
+    // Anyone may run it, owner or not: the multisig pays, and a one-time key (never yours) signs. Kondor does not open.
+    const run = el('button', { type: 'button', text: 'Run it now' });
+    run.addEventListener('click', () => runIt(p));
+    actions.append(run);
+  }
   li.append(actions);
   return li;
 }
@@ -402,6 +409,24 @@ $('confirm-send').addEventListener('click', async () => {
     setBusy(false);
   }
 });
+
+async function runIt(p) {
+  if (state.busy) return;
+  setBusy(true);
+  let step = 'start';
+  try {
+    const { provider, nodeUrl, net } = conn();
+    const steps = { check: 'Checking the network, the multisig and the proposal…', send: 'Sending the run (the multisig pays; Kondor does not open)…', wait: 'Sent. Waiting for the next block…', confirm: 'Done. Reading again…' };
+    const sent = await runProposal({ provider, nodeUrl, wallet: state.wallet, id: p.id, network: net.network, onStep: (s) => { step = s; say('status', steps[s] ?? s); } });
+    say('status', `Proposal #${p.id} ran (block ${sent.blockNumber}).`, 'ok');
+    state.info = (await readMultisig({ provider, nodeUrl }, state.wallet)).info ?? state.info;
+    await showWallet();
+  } catch (e) {
+    say('status', describeError(e, step), 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
 
 // ---------- set up ----------
 

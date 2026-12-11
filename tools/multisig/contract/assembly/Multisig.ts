@@ -1,17 +1,25 @@
-// Koinos Tools 2-of-3 multisig wallet (template "koinos-tools-multisig/1"). MIT licensed.
+// Koinos Tools 2-of-3 multisig wallet (template "koinos-tools-multisig/2"). MIT licensed.
 //
 // A wallet with 3 owners (wallet addresses). Nothing leaves it unless 2 of the 3 owners agree:
 //  - An owner proposes what the wallet should do: up to 5 contract calls (for example "send 100 KOIN to
 //    this address"). Proposing counts as that owner's approval.
-//  - A second owner approves it, and the calls run at once, in that same transaction (paid for with the
-//    approving owner's Mana). If one call fails, nothing happens and the proposal stays open.
+//  - A second owner approves the EXACT calls: approve carries the sha256 of the calls the owner reviewed, and the
+//    wallet refuses it unless that matches what is stored (audit AB-121: a lying node can't make an owner approve
+//    calls they never saw).
+//  - With 2 approvals the proposal is ready, and anyone can run it (execute). The run is a transaction the WALLET
+//    pays for (payer = the wallet, its own Mana), signed only by a throwaway key that holds nothing: never by an
+//    owner (audit AB-032). A plain wallet's signature counts for every contract a transaction calls, so a proposal
+//    run inside an owner's signed transaction could reach that owner's own coins; here no owner signs it. The
+//    wallet pays only for that one call, at most RUN_RC_LIMIT, and at most once every 2 minutes per proposal.
+//    If one call fails, nothing happens and the proposal stays ready.
 //  - An owner can take back their approval while a proposal waits; the owner who proposed it can cancel it;
-//    a proposal that is not approved in time (1 minute to 30 days, chosen when proposing) can not run.
+//    a proposal that is not run in time (1 minute to 30 days, chosen when proposing) can not run.
 //  - Owners are swapped only by the wallet itself, through an approved proposal (replace_owner). After a
 //    swap, proposals that were waiting can not run any more (approvals given under the old owners never
 //    count again): propose them again.
 //  - The code is locked when it is set up: after initialize, authorize() refuses everything except the
-//    wallet's own calls, so the key of the wallet's address can never upload new code or move what it holds.
+//    wallet's own calls while a proposal runs, and paying for a run of a ready proposal, so the key of the
+//    wallet's address can never upload new code or move what it holds.
 //
 // Proof of a clean start: initialize refuses unless every storage space is empty (code uploaded to this
 // address earlier could have written fake proposals), and saves its own transaction id and block height.
@@ -20,10 +28,10 @@
 // While the calls of a proposal run, every method that changes anything refuses to run (a called contract
 // can not call back in), except replace_owner, which only the wallet itself may call.
 
-import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol } from "@koinos/sdk-as";
 import { multisig } from "./proto";
 
-export const TEMPLATE = "koinos-tools-multisig/1";
+export const TEMPLATE = "koinos-tools-multisig/2";
 export const OWNERS: i32 = 3;
 export const THRESHOLD: u32 = 2;
 export const MIN_LIFE_MS: u64 = 60 * 1000; // a proposal can be approved for at least 1 minute ...
@@ -34,13 +42,9 @@ const MAX_TOTAL_ARGS_BYTES: i32 = 4096; // all calls of one proposal together: i
 const LIST_BYTES: i32 = 32768; // a page of proposals stops before about this many bytes of call arguments
 const MAX_LIST: u32 = 20;
 const REPLACE_OWNER_ENTRY: u32 = 0xe67d169a; // first 4 bytes of sha256("replace_owner"); a test checks it
-// Token methods whose first field is the account whose coins move (KCS-4 / KCS-5): transfer, approve, burn,
-// transfer_from, set_approval_for_all. A test checks each against sha256(name).
-const TRANSFER_ENTRY: u32 = 0x27f576ca;
-const APPROVE_ENTRY: u32 = 0x74e21680;
-const BURN_ENTRY: u32 = 0x859facc5;
-const TRANSFER_FROM_ENTRY: u32 = 0x86c8ccd7;
-const APPROVAL_FOR_ALL_ENTRY: u32 = 0x20442216;
+const EXECUTE_ENTRY: u32 = 0xbe6bdfe8; // first 4 bytes of sha256("execute"); a test checks it
+export const RUN_RC_LIMIT: u64 = 1_000_000_000; // the wallet pays at most 10 KOIN of Mana for one run
+export const RETRY_MS: u64 = 2 * 60 * 1000; // and pays for a run of the same proposal at most once every 2 minutes
 
 const INFO_SPACE_ID = 0;
 const PROPOSALS_SPACE_ID = 1;
@@ -106,89 +110,46 @@ function txId(): Uint8Array {
   return v!.bytes_value;
 }
 
-// True if `needle` appears anywhere in `hay`.
-function containsBytes(hay: Uint8Array, needle: Uint8Array): bool {
-  if (needle.length == 0 || hay.length < needle.length) return false;
-  for (let s = 0; s <= hay.length - needle.length; s++) {
-    let k = 0;
-    while (k < needle.length && hay[s + k] == needle[k]) k++;
-    if (k == needle.length) return true;
-  }
-  return false;
+// sha256 as 32 bytes (the hash system call answers a multihash: 0x12 0x20 + the digest).
+function sha256(data: Uint8Array): Uint8Array {
+  const h = System.hash(Crypto.multicodec.sha2_256, data)!;
+  if (h.length == 34 && h[0] == 0x12 && h[1] == 0x20) return h.slice(2);
+  return h;
 }
 
-// Reads one varint at `pos[0]` into `out[0]`, only if written in its shortest form (no padded copies).
-function readVarint(b: Uint8Array, pos: i32[], out: u64[]): bool {
-  let v: u64 = 0;
-  let shift: u32 = 0;
-  let p = pos[0];
-  const start = p;
-  while (true) {
-    if (p >= b.length || shift > 63) return false;
-    const x = b[p++];
-    if (shift == 63 && x > 1) return false;
-    v |= (<u64>(x & 0x7f)) << shift;
-    if ((x & 0x80) == 0) {
-      if (x == 0 && p - start > 1) return false;
-      break;
-    }
-    shift += 7;
-  }
-  pos[0] = p;
-  out[0] = v;
-  return true;
+// The hash an owner's approve must carry: sha256 of the proposal's calls, encoded as a call_list.
+export function callsHash(calls: multisig.call[]): Uint8Array {
+  const l = new multisig.call_list();
+  l.calls = calls;
+  return sha256(Protobuf.encode(l, multisig.call_list.encode));
 }
 
-// True only if `args` is plain protobuf with field 1 present exactly once as a 25-byte value equal to `self`, every
-// field number used at most once, and only varint (0) or length-delimited (2) fields.
-function fromIsSelfOnly(args: Uint8Array, self: Uint8Array): bool {
-  const seen = new Set<u64>();
-  const pos: i32[] = [0];
-  const out: u64[] = [0];
-  let from = false;
-  while (pos[0] < args.length) {
-    if (!readVarint(args, pos, out)) return false;
-    const field = out[0] >> 3;
-    const wire = out[0] & 7;
-    if (field == 0 || seen.has(field)) return false;
-    seen.add(field);
-    if (wire == 0) {
-      if (field == 1 || !readVarint(args, pos, out)) return false;
-    } else if (wire == 2) {
-      if (!readVarint(args, pos, out)) return false;
-      const len = out[0];
-      if (len > <u64>(args.length - pos[0])) return false;
-      const start = pos[0];
-      pos[0] = start + <i32>len;
-      if (field == 1) {
-        if (len != 25 || !Arrays.equal(args.slice(start, start + 25), self)) return false;
-        from = true;
-      }
-    } else {
-      return false;
-    }
+// The addresses that signed this transaction.
+function signers(): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  const field = System.getTransactionField("signatures");
+  if (!field || !field.message_value) return out;
+  const signatures = Protobuf.decode<value.list_type>(field.message_value!.value!, value.list_type.decode);
+  const id = System.getTransactionField("id")!.bytes_value;
+  for (let i = 0; i < signatures.values.length; i++) {
+    const publicKey = System.recoverPublicKey(signatures.values[i].bytes_value, id);
+    if (publicKey) out.push(Crypto.addressFromPublicKey(publicKey!));
   }
-  return from;
+  return out;
 }
 
-// A proposal's calls run inside the final approver's own signed transaction, and a plain wallet's signature counts
-// for every contract in it (audit AB-032). So a call may never name an owner's own coins: a token call
-// (transfer, approve, burn, transfer_from, set_approval_for_all) must move the wallet's own coins (its first
-// field is this wallet), and any other call may not name an owner at all. Swapping an owner (a call to the
-// wallet itself) is the one exception.
-function checkCall(self: Uint8Array, owners: Uint8Array[], c: multisig.call): void {
-  if (Arrays.equal(c.contract_id, self)) return;
-  const e = c.entry_point;
-  if (e == TRANSFER_ENTRY || e == APPROVE_ENTRY || e == BURN_ENTRY || e == TRANSFER_FROM_ENTRY || e == APPROVAL_FOR_ALL_ENTRY) {
-    // Field 1 (from/owner) must be this wallet, written once (0x0a 0x19 <address>). Every field is read, because a
-    // protobuf decoder keeps the LAST copy of a repeated field: "0a19<wallet> 0a19<owner>" would name the owner.
-    System.require(fromIsSelfOnly(c.args, self),
-      "a proposal can only move the wallet's own coins, never an owner's: the token call must name this wallet as from/owner, once");
-    return;
+// The transaction's operations.
+function txOps(): Array<protocol.operation> {
+  const out = new Array<protocol.operation>();
+  const f = System.getTransactionField("operations");
+  if (f == null || f.message_value == null) return out;
+  const list = Protobuf.decode<value.list_type>(f.message_value!.value!, value.list_type.decode);
+  for (let i = 0; i < list.values.length; i++) {
+    const m = list.values[i].message_value;
+    if (m == null) return new Array<protocol.operation>();
+    out.push(Protobuf.decode<protocol.operation>(m.value!, protocol.operation.decode));
   }
-  for (let k = 0; k < owners.length; k++) {
-    System.require(!containsBytes(c.args, owners[k]), "a proposal's call can't name an owner: it would run in that owner's own signed transaction");
-  }
+  return out;
 }
 
 export class Multisig {
@@ -320,7 +281,6 @@ export class Multisig {
       if (Arrays.equal(c.contract_id, this.contractId)) {
         System.require(c.entry_point == REPLACE_OWNER_ENTRY, "the wallet can only call itself to swap an owner");
       }
-      checkCall(this.contractId, i.owners, c);
     }
     System.require(args.life_ms >= MIN_LIFE_MS && args.life_ms <= MAX_LIFE_MS, "a proposal can wait 1 minute to 30 days");
 
@@ -344,41 +304,101 @@ export class Multisig {
     return u64v(id);
   }
 
-  approve(args: multisig.owner_args): multisig.empty_object {
+  approve(args: multisig.approve_args): multisig.empty_object {
     const i = this.ready();
     this.enter();
     this.requireOwner(i, args.owner);
     const p = this.load(args.id);
     this.requireOpen(p);
+    System.require(Arrays.equal(args.calls_hash, callsHash(p.calls)),
+      "these are not the calls you reviewed: read the proposal again (from a node you trust) before approving");
     System.require(indexOf(p.approvals, args.owner) < 0, "you already approved this proposal");
     p.approvals.push(args.owner);
+    this.proposals.put(idKey(p.id), p);
     this.emit("approved", p.id, args.owner);
-
-    if (this.countApprovals(i, p) >= THRESHOLD) {
-      // The calls run first and the proposal is marked done only once every one of them worked (audit AB-029): a
-      // failed call reverts the whole transaction, so a proposal is never left marked done but half run. It
-      // can't run twice: the lock refuses any call back into approve during this transaction.
-      for (let k = 0; k < p.calls.length; k++) {
-        const c = p.calls[k];
-        checkCall(this.contractId, i.owners, c); // the owners can't have changed (owners_version), checked again anyway
-        const r = System.call(c.contract_id, c.entry_point, c.args);
-        if (r.code != 0) {
-          const why = r.res.error && r.res.error!.message.length > 0 ? r.res.error!.message : "unknown error";
-          // revert, never fail: a co-owner that is a contract could ignore a failure and keep a half-run
-          // proposal marked done (audit AB-029)
-          System.revert(`call ${k + 1} of the proposal failed: ${why}`);
-        }
-      }
-      p.status = DONE;
-      p.done_ms = this.now();
-      p.done_by = args.owner;
-      this.proposals.put(idKey(p.id), p);
-      this.emit("done", p.id, args.owner);
-    } else {
-      this.proposals.put(idKey(p.id), p);
-    }
+    if (this.countApprovals(i, p) >= THRESHOLD) this.emit("ready", p.id, args.owner);
     this.leave();
     return new multisig.empty_object();
+  }
+
+  // Why a proposal can't run now ("" = it can). Shared by execute and by authorize (paying for the run).
+  whyNotRunnable(i: multisig.wallet_info, p: multisig.proposal | null): string {
+    if (p == null) return "no proposal with that number";
+    if (p.status != WAITING) return "this proposal is no longer waiting (it ran or was cancelled)";
+    if (this.now() > p.expires_ms) return "this proposal ran out of time: propose it again";
+    if (p.owners_version != i.owners_version) return "the owners changed since this was proposed: propose it again";
+    if (this.countApprovals(i, p) < THRESHOLD) return "this proposal needs 2 owners' approval first";
+    return "";
+  }
+
+  // The run: straight from a transaction (never through a contract) that the wallet pays for and no owner signs.
+  execute(args: multisig.id_args): multisig.empty_object {
+    const i = this.ready();
+    this.enter();
+    System.require(System.getCaller().caller.length == 0, "run a proposal straight from a transaction, not through a contract");
+    const payer = System.getTransactionField("header.payer");
+    System.require(payer != null && Arrays.equal(payer!.bytes_value, this.contractId),
+      "a proposal runs only in a transaction the wallet pays for (payer = the wallet), so no owner has to sign it");
+    const who = signers();
+    for (let k = 0; k < who.length; k++) {
+      System.require(indexOf(i.owners, who[k]) < 0 && !Arrays.equal(who[k], this.contractId),
+        "an owner must never sign the run: use a throwaway key (the page makes one)");
+    }
+    const found = this.proposals.get(idKey(args.id));
+    const why = this.whyNotRunnable(i, found != null && found!.id == args.id && args.id > 0 ? found : null);
+    System.require(why.length == 0, why);
+    const p = found!;
+    // The calls run first and the proposal is marked done only once every one of them worked (audit AB-029): a
+    // failed call reverts the whole transaction, so a proposal is never left marked done but half run. It can't
+    // run twice: the lock refuses any call back into the wallet during this transaction.
+    for (let k = 0; k < p.calls.length; k++) {
+      const c = p.calls[k];
+      const r = System.call(c.contract_id, c.entry_point, c.args);
+      if (r.code != 0) {
+        const msg = r.res.error && r.res.error!.message.length > 0 ? r.res.error!.message : "unknown error";
+        // revert, never fail (audit AB-029)
+        System.revert(`call ${k + 1} of the proposal failed: ${msg}`);
+      }
+    }
+    p.status = DONE;
+    p.done_ms = this.now();
+    p.done_by = who.length > 0 ? who[0] : new Uint8Array(0);
+    this.proposals.put(idKey(p.id), p);
+    this.emit("done", p.id, p.done_by);
+    this.leave();
+    return new multisig.empty_object();
+  }
+
+  // The chain asks before the wallet pays for a transaction. Yes only for one run of a ready proposal: a single
+  // operation, execute on this wallet, no owner's signature, Mana limit at most RUN_RC_LIMIT, and no other paid
+  // try of that proposal in the last 2 minutes (the try is noted even if the run then fails, so a run that keeps
+  // failing can't burn the wallet's Mana).
+  paysForRun(i: multisig.wallet_info): bool {
+    if (System.getCaller().caller.length != 0) return false;
+    const payer = System.getTransactionField("header.payer");
+    if (payer == null || !Arrays.equal(payer.bytes_value, this.contractId)) return false;
+    const rc = System.getTransactionField("header.rc_limit");
+    if (rc == null || rc.uint64_value > RUN_RC_LIMIT) return false;
+    // Signers before operations: the operations of a big transaction (an upload) don't fit the read buffer, and a
+    // read that doesn't fit stops authorize, which the chain also treats as "no".
+    const who = signers();
+    if (who.length == 0) return false;
+    for (let k = 0; k < who.length; k++) {
+      if (indexOf(i.owners, who[k]) >= 0 || Arrays.equal(who[k], this.contractId)) return false;
+    }
+    const ops = txOps();
+    if (ops.length != 1 || ops[0].call_contract == null) return false;
+    const c = ops[0].call_contract!;
+    if (!Arrays.equal(c.contract_id, this.contractId) || c.entry_point != EXECUTE_ENTRY) return false;
+    const id = Protobuf.decode<multisig.id_args>(c.args, multisig.id_args.decode).id;
+    if (id == 0) return false;
+    const p = this.proposals.get(idKey(id));
+    if (p == null || p!.id != id || this.whyNotRunnable(i, p).length > 0) return false;
+    const now = this.now();
+    if (p!.last_try_ms > 0 && now < p!.last_try_ms + RETRY_MS) return false;
+    p!.last_try_ms = now;
+    this.proposals.put(idKey(id), p!);
+    return true;
   }
 
   revoke(args: multisig.owner_args): multisig.empty_object {
@@ -474,7 +494,8 @@ export class Multisig {
   }
 
   // Before set up: only the new address's own key (to upload and initialize). After: only the wallet's own
-  // calls (made while an approved proposal runs). Never a signature, so the address's key is useless.
+  // calls (made while an approved proposal runs), and paying for a run. Never a signature, so the address's key
+  // is useless.
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     const i = this.info.get()!;
     if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
@@ -483,6 +504,8 @@ export class Multisig {
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
       return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId) && this.held());
     }
+    // Paying for one run of a ready proposal (see paysForRun).
+    if (args.type == authority.authorization_type.transaction_application) return new authority.authorize_result(this.paysForRun(i));
     return new authority.authorize_result(false);
   }
 }
