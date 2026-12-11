@@ -28,7 +28,7 @@ export function compile(name = 'HtlcSwap', file = here(`${name}.sol`)) {
   return { compiler: solc.version(), abi: c.abi, bytecode: `0x${c.evm.bytecode.object}`, runtime: `0x${c.evm.deployedBytecode.object}`, methods: c.evm.methodIdentifiers };
 }
 
-// A Few Pools' EVM escrow (tools/escrow/evm, afp-escrow-fee/2) is built here too: same pinned compiler and settings.
+// A Few Pools' EVM escrow (tools/escrow/evm, afp-escrow-fee/3) is built here too: same pinned compiler and settings.
 export const ESCROW_SOL = here('../../escrow/evm/EscrowFee.sol');
 export const ESCROW_SHA = here('../../escrow/evm/runtime-fee.sha256');
 // A Few Pools' EVM offer board (tools/escrow/evm/OfferBoard.sol, afp-board/1) too.

@@ -33,6 +33,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.refund_to(Protobuf.decode<htlc.refund_to_args>(call.args, htlc.refund_to_args.decode)), htlc.lock.encode);
     break;
   }
+  case 0xac437ef9: { // claim_to
+    out = Protobuf.encode(contract.claim_to(Protobuf.decode<htlc.claim_to_args>(call.args, htlc.claim_to_args.decode)), htlc.lock.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);

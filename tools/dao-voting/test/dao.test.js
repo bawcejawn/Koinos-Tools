@@ -70,9 +70,10 @@ test('plain words: rules and a proposal at each stage', () => {
   assert.match(describeProposal({ ...p, result: 'turnout too low' }, settings, meta, NOW + 100_000_000).status, /not enough tokens/);
 });
 
-test('building: the shared contract is one upload with every switch on; a DAO is one create_dao call', async () => {
+test('building: the shared contract is one upload with every switch on, then initialize; a DAO is one create_dao call', async () => {
   const ops = buildDeployOperations(DAO, new Uint8Array([0, 97, 115, 109]));
-  assert.equal(ops.length, 1);
+  assert.equal(ops.length, 2);
+  assert.deepEqual(ops[1], { call_contract: { contract_id: DAO, entry_point: ENTRY.initialize, args: '' } });
   const up = ops[0].upload_contract;
   assert.equal(up.contract_id, DAO);
   assert.ok(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract);

@@ -113,3 +113,11 @@ test('AB-031: on mainnet set_pool takes only the A Few Pools pool contract; AB-0
   assert.ok(transfer.indexOf('if (before < debit)') < transfer.indexOf('this.checkAuthority(args.from'), 'balance checked before the allowance is spent');
   assert.ok(transfer.indexOf('this.checkAuthority(args.from') < transfer.indexOf('fromBalance.value >= debit'), 'and checked again after');
 });
+
+test('AB-135: the wallet limit counts plain wallets only, so a shared contract can always take deposits', () => {
+  const src = read('assembly/LaunchToken.ts');
+  assert.match(src, /function isPlainWallet\(a: Uint8Array\): bool \{\s*const meta = System\.getContractMetadata\(a\);\s*return meta == null \|\| meta!\.hash\.length == 0;\s*\}/);
+  assert.match(src, /if \(limited && s\.max_wallet > 0 && !toPool && isPlainWallet\(args\.to\)\) \{/);
+  // the trade limit still applies to every buy and sell
+  assert.match(src, /if \(limited && s\.max_tx > 0 && \(fromPool \|\| toPool\) && !\(fromPool && toPool\)\) \{/);
+});

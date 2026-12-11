@@ -10,7 +10,8 @@
 //    team wallet (at least 30 days, optional cliff). Nobody can move them sooner, not even the owner.
 //  - Wallet and trade limits (optional, against snipers): a buy or sell can move at most max_tx, and a
 //    wallet can hold at most max_wallet. They switch off by themselves at limits_end_ms (at most 30 days
-//    after launch) and can only be loosened or ended sooner. Pools and tax-free addresses skip them.
+//    after launch) and can only be loosened or ended sooner. Pools and tax-free addresses skip them, and
+//    max_wallet counts only plain wallets (no contract code: shared contracts hold many people's tokens).
 //  - Trading start (optional): buys and sells with a listed pool open at trading_start_ms (at most 30
 //    days after launch; only the owner, adding the first liquidity, can trade before). Only sooner later.
 //  - Tax burn share: part of each tax can be burned instead of sent to the tax wallet. Only goes up.
@@ -94,6 +95,12 @@ function yes(): token.boole {
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
+}
+
+// True if no contract was ever uploaded to this address.
+function isPlainWallet(a: Uint8Array): bool {
+  const meta = System.getContractMetadata(a);
+  return meta == null || meta!.hash.length == 0;
 }
 
 function validName(n: string): bool {
@@ -382,7 +389,10 @@ export class LaunchToken {
     this.balances.put(args.from, fromBalance);
 
     const received = args.value - buyTax;
-    if (limited && s.max_wallet > 0 && !toPool) {
+    // The wallet limit counts plain wallets only. An address holding contract code (shared escrow, lock, gift or
+    // airdrop contracts, which hold many people's tokens) is never filled up by it, so nobody can block deposits
+    // by sending a shared contract max_wallet (audit AB-135). Splitting across wallets got around the limit anyway.
+    if (limited && s.max_wallet > 0 && !toPool && isPlainWallet(args.to)) {
       const b = this.balances.get(args.to)!.value;
       System.require(b <= s.max_wallet && received <= s.max_wallet - b, "the receiving wallet would hold more than the launch limit of " + s.max_wallet.toString() + " (in base units)");
     }

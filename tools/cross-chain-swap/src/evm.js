@@ -83,11 +83,20 @@ export const sameAddress = (a, b) => String(a).toLowerCase() === String(b).toLow
 
 // ---------- ABI words ----------
 
-const word = (n) => {
-  const v = BigInt(n);
+/**
+ * A whole number for a contract call: a BigInt, a safe whole Number, or decimal digits. Anything else (true, '0x10',
+ * ' 12', 1.5, null, an object) is refused rather than turned into some number (audit AB-110). Returns a BigInt.
+ */
+export function strictUint(n) {
+  let v;
+  if (typeof n === 'bigint') v = n;
+  else if (typeof n === 'number' && Number.isSafeInteger(n)) v = BigInt(n);
+  else if (typeof n === 'string' && /^[0-9]{1,78}$/.test(n)) v = BigInt(n);
+  else throw new Error('A number this page did not expect. Nothing was sent.');
   if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+  return v;
+}
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => String(a).toLowerCase().replace(/^0x/, '').padStart(64, '0');
 const b32Word = (h) => {
   const x = String(h).toLowerCase().replace(/^0x/, '');

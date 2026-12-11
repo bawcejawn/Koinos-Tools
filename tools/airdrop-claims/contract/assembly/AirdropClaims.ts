@@ -47,7 +47,7 @@ import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { u128 } from "as-bignum/assembly";
 import { claims } from "./proto";
 
-export const TEMPLATE = "koinos-tools-airdrop-claims/3";
+export const TEMPLATE = "koinos-tools-airdrop-claims/4";
 export const MAX_PER_CALL: u32 = 100;
 export const MAX_RECIPIENTS: u32 = 100000;
 export const MAX_TITLE: i32 = 60;
@@ -71,6 +71,7 @@ const STATE_SPACE_ID = 0; // next id
 const CAMPAIGNS_SPACE_ID = 1; // id (8 bytes, big end first) -> campaign
 const CLAIMS_SPACE_ID = 2; // address (25 bytes) + id (8 bytes) -> claim_entry
 const LOCKED_SPACE_ID = 3; // token address -> tokens this contract owes for that token
+const SETUP_SPACE_ID = 4; // the set-up proof (AB-125)
 
 // KCS-4 entry points (sha256 of the name, first 4 bytes).
 const BALANCE_OF: u32 = 0x5c721497;
@@ -260,6 +261,31 @@ export class AirdropClaims {
   locked: Storage.Map<Uint8Array, claims.uint64> = new Storage.Map(
     this.contractId, LOCKED_SPACE_ID, claims.uint64.decode, claims.uint64.encode, () => new claims.uint64()
   );
+  setup: Storage.Obj<claims.setup_info> = new Storage.Obj(
+    this.contractId, SETUP_SPACE_ID, claims.setup_info.decode, claims.setup_info.encode, () => new claims.setup_info()
+  );
+
+  // Nothing changes before initialize proved the address started empty (AB-125).
+  mustBeSetUp(): void {
+    System.require(this.setup.get()!.setup_transaction.length > 0, "this claims contract was never set up: don't use it");
+  }
+
+  // Once, in the same transaction as the upload (the pages check that: AB-125). Refuses an address whose storage
+  // holds anything, so a copy can never start with airdrops or claims planted by other code.
+  initialize(): claims.empty_object {
+    const empty = new Uint8Array(0);
+    System.require(
+      this.setup.get()!.setup_transaction.length == 0 && this.state.get()!.value == 0 &&
+      this.campaigns.getNext(empty) == null && this.entries.getNext(empty) == null && this.locked.getNext(empty) == null,
+      "this address already holds data from other code: put the claims contract on a NEW, empty account"
+    );
+    System.require(this.codeLocked(), "upload the claims contract with all three 'authorizes' options on, so its key can never act for it");
+    const n = new claims.setup_info();
+    n.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    n.setup_height = System.getHeadInfo().head_topology!.height;
+    this.setup.put(n);
+    return new claims.empty_object();
+  }
 
   codeLocked(): bool {
     const meta = System.getContractMetadata(this.contractId);
@@ -305,6 +331,9 @@ export class AirdropClaims {
     i.max_expiry_ms = MAX_EXPIRY_MS;
     i.max_claims = MAX_CLAIMS;
     i.max_rate_ppm = MAX_RATE_PPM;
+    const su = this.setup.get()!;
+    i.setup_transaction = su.setup_transaction;
+    i.setup_height = su.setup_height;
     return i;
   }
 
@@ -419,6 +448,7 @@ export class AirdropClaims {
 
   create(args: claims.create_args): claims.uint64 {
     System.require(this.codeLocked(), "this claims contract was not uploaded with its code locked, so it cannot be used");
+    this.mustBeSetUp();
     System.require(isAddress(args.creator), "creator must be an address");
     this.requireCreator(args.creator, "the creator must sign this transaction");
     System.require(!Arrays.equal(args.token, this.contractId), "the token must be another contract");
@@ -470,6 +500,7 @@ export class AirdropClaims {
   }
 
   add_recipients(args: claims.add_recipients_args): claims.empty_object {
+    this.mustBeSetUp();
     const c = this.mustGet(args.id);
     System.require(c.mode == LIST, "a first-come airdrop has no list");
     System.require(c.status == FILLING, "this airdrop is already open or cancelled: its list can't change");
@@ -502,6 +533,7 @@ export class AirdropClaims {
   }
 
   open(args: claims.id_args): claims.empty_object {
+    this.mustBeSetUp();
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "this airdrop is already open or cancelled");
     this.requireCreator(c.creator, "only the creator can open it");
@@ -516,6 +548,7 @@ export class AirdropClaims {
   }
 
   cancel(args: claims.id_args): claims.empty_object {
+    this.mustBeSetUp();
     const c = this.mustGet(args.id);
     System.require(c.status == FILLING, "only an airdrop that has not opened yet can be cancelled");
     this.requireCreator(c.creator, "only the creator can cancel it");
@@ -531,6 +564,7 @@ export class AirdropClaims {
   // ---- everyone ----
 
   claim(args: claims.claim_args): claims.empty_object {
+    this.mustBeSetUp();
     System.require(isAddress(args.address), "address must be an address");
     const c = this.mustGet(args.id);
     System.require(c.status == OPEN, "this airdrop is not open for claims");
@@ -582,6 +616,7 @@ export class AirdropClaims {
   }
 
   burn_expired(args: claims.id_args): claims.empty_object {
+    this.mustBeSetUp();
     const c = this.mustGet(args.id);
     System.require(c.status == OPEN, "only an open airdrop can end");
     System.require(finished(c), "this airdrop has not ended yet");

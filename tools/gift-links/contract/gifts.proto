@@ -13,6 +13,10 @@ message uint64 {
   uint64 value = 1 [jstype = JS_STRING];
 }
 
+message str {
+  string value = 1;
+}
+
 message busy_lock {
   bytes transaction = 1;
 }

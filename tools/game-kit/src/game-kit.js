@@ -12,6 +12,8 @@ export const TEMPLATE = 'koinos-tools-game-kit/1';
 // SHA-256 of every game kit build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
   '6ba86057fc60659d77c018d352a8799083c382e6dc4855aa351b691688e0e2b7': TEMPLATE,
+  // Audit AB-138: clear_score refills the top 10 from every remaining best score, in order (a sorted index).
+  'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 

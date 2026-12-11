@@ -17,12 +17,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
-import { CLAIMS_ABI } from '../src/abi.js';
+import { CLAIMS_ABI, ENTRY } from '../src/abi.js';
 import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, SetupError, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
 import { claimsUploadKoin, deployClaims } from '../src/deploy.js';
 import {
-  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, describeClaim, describeExpiry,
+  CLAIMS_SHA256, DAY_MS, TEMPLATE, checkClaimsContract, burnExpiredOperation, cancelOperation, openOperation, claimOperation, deployOperation, deployOperations, describeClaim, describeExpiry,
   planClaimTransactions as planClaims, readCampaign, readClaims, readInfo, tokenHasApprove,
   campaignFrom, nextAmount, planFirstComeTransaction as planFirstCome, readClaim, readFirstCome, shareAmount, shrinkingAmount,
 } from '../src/claims.js';
@@ -402,6 +402,34 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(checkClaimsContract(chain.rpcUrl, fresh(1)[0], provider), /no contract/);
   });
 
+  await t.test('AB-125: an address that held planted records is refused at set-up, and a copy without the set-up proof is not trusted', async () => {
+    const { RAW_PLANTER_ABI } = await import('../../escrow/e2e/contracts/raw-planter/abi.js');
+    const planter = buildTestContract('raw-planter');
+    const plantAt = async (space) => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      key.provider = provider;
+      const P = key.getAddress();
+      await send(key, [{ upload_contract: { contract_id: P, bytecode: utils.encodeBase64url(planter), abi: '', authorizes_upload_contract: true } }]);
+      const { operation } = await new Contract({ id: P, abi: RAW_PLANTER_ABI }).functions.plant({ space, key: utils.encodeBase64url(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1])), value: utils.encodeBase64url(new Uint8Array([8, 1])) }, { onlyOperation: true });
+      await send(key, [operation]);
+      return { key, P };
+    };
+    // a fake airdrop (space 1), claim (space 2) or owed total (space 3) planted first: initialize refuses
+    for (const space of [1, 2, 3]) {
+      const { key, P } = await plantAt(space);
+      await assert.rejects(send(key, deployOperations(P, bytecode)), /already holds data from other code/, `space ${space}`);
+    }
+    // uploaded over planted records WITHOUT initialize: nothing runs, and the page code refuses it
+    const { key, P } = await plantAt(1);
+    await send(key, [deployOperation(P, bytecode)]);
+    await assert.rejects(checkClaimsContract(chain.rpcUrl, P, provider), /can't prove it started empty/);
+    const [creator] = [await chain.newAccount({ koin: '50', token: '0' })];
+    creator.provider = provider;
+    const claimsOf = new Contract({ id: P, abi: CLAIMS_ABI, provider }).functions;
+    await assert.rejects(send(creator, [(await claimsOf.cancel({ id: '1' }, { onlyOperation: true })).operation]), /never set up/);
+    await assert.rejects(send(creator, [{ call_contract: { contract_id: P, entry_point: ENTRY.initialize, args: '' } }]), /already holds data from other code/);
+  });
+
   await t.test('a claims contract whose key gave an allowance before it was sealed is refused', async () => {
     // The real one passes, also when asked about the airdrop's token.
     const ok = await checkClaimsContract(chain.rpcUrl, CLAIMS, provider, { tokens: [TKN] });
@@ -414,7 +442,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await chain.fund(TRAP, { koin: '50', token: '1' });
     const spender = fresh(1)[0];
     await send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: String(10n ** 18n) }, { onlyOperation: true })).operation]);
-    await send(trapKey, [deployOperation(TRAP, bytecode)]);
+    await send(trapKey, deployOperations(TRAP, bytecode));
     const trapInfo = await readInfo(provider, TRAP);
     assert.equal(trapInfo.codeLocked, true, 'sealed like the real one');
     // Found from its history, even without naming the token.

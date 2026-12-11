@@ -55,6 +55,8 @@ const MAX_NOTE: i32 = 100;
 
 const BALANCE_OF: u32 = 0x5c721497;
 const TRANSFER: u32 = 0x27f576ca;
+const SYMBOL: u32 = 0xb76a7ca1;
+const DECIMALS: u32 = 0xee80fd2f;
 const CLAIM: u32 = 0xdd1b3c31;
 
 // A claim the gift pays for: its Mana limit must be in [MIN_RC, min(MAX_RC, the gift's mana_koin)]. MIN_RC keeps a
@@ -229,6 +231,8 @@ export class Gifts {
   }
 
   _enter(): void {
+    // nothing runs before initialize proved the address started empty (AB-125)
+    System.require(this.setup.get()!.setup_transaction.length > 0, "this gift contract was never set up: don't use it");
     const id = txId();
     System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
     const l = new gifts.busy_lock();
@@ -517,6 +521,14 @@ export class Gifts {
     const s = this.setup.get()!;
     System.require(s.koin.length == 0 && s.setup_transaction.length == 0 && s.setup_height == 0 && this.count.get()!.value == 0,
       "this gift contract is already set up");
+    // Refuse an address whose storage already holds anything, so a copy can never start with gifts, keys or an
+    // index planted by other code before this code was uploaded (AB-125). The pages check this ran in the upload tx.
+    const empty = new Uint8Array(0);
+    System.require(
+      this.gifts.getNext(empty) == null && this.accounts.getNext(empty) == null && this.keys.getNext(empty) == null &&
+      this.lock.get()!.transaction.length == 0,
+      "this address already holds data from other code: put the gift contract on a NEW, empty account"
+    );
     System.requireAuthority(authority.authorization_type.contract_call, this.contractId);
     const meta = System.getContractMetadata(this.contractId);
     System.require(
@@ -530,6 +542,15 @@ export class Gifts {
     }
     const meta2 = System.getContractMetadata(args.koin);
     System.require(meta2 != null && meta2!.hash.length > 0, "koin: no contract at that address");
+    // On every network the KOIN contract must at least call itself KOIN (tKOIN on test chains) with 8 decimals
+    // (AB-017): a contract that was never meant as KOIN is refused off mainnet too.
+    const sym = System.call(args.koin, SYMBOL, new Uint8Array(0));
+    System.require(sym.code == 0 && sym.res.object != null, "koin: that contract has no symbol: it is not KOIN");
+    const symbol = Protobuf.decode<gifts.str>(sym.res.object!, gifts.str.decode).value;
+    System.require(symbol == "KOIN" || symbol == "tKOIN", "koin: that contract's symbol is not KOIN (or tKOIN on a test chain)");
+    const dec = System.call(args.koin, DECIMALS, new Uint8Array(0));
+    System.require(dec.code == 0 && dec.res.object != null &&
+      Protobuf.decode<gifts.uint64>(dec.res.object!, gifts.uint64.decode).value == 8, "koin: that contract does not have 8 decimals");
     const n = new gifts.info();
     n.koin = args.koin;
     n.setup_transaction = System.getTransactionField("id")!.bytes_value;

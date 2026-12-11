@@ -157,3 +157,21 @@ test('the KOIN a giver adds for Mana: at least 0.2 KOIN; kept as Mana once a pai
   assert.match(body('take_back'), /if \(g\.mana_koin > 0 && !tried\) this\._push\(this\._koin\(\), g\.giver, g\.mana_koin\);/);
   assert.match(src, /_manaTried\(g: gifts\.gift\): bool \{\s*return g\.mana_koin > 0 && nonceValue\(System\.getAccountNonce\(g\.claim_key\)\) > 0;/);
 });
+
+test('AB-125: initialize refuses an address holding data from other code, and nothing runs before set up', () => {
+  const init = body('initialize');
+  assert.match(init, /this\.gifts\.getNext\(empty\) == null && this\.accounts\.getNext\(empty\) == null && this\.keys\.getNext\(empty\) == null &&\s*this\.lock\.get\(\)!\.transaction\.length == 0,\s*"this address already holds data from other code/);
+  assert.match(init, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);
+  assert.match(src, /_enter\(\): void \{\s*\/\/[^\n]*\n\s*System\.require\(this\.setup\.get\(\)!\.setup_transaction\.length > 0, "this gift contract was never set up/);
+  for (const name of ['create', 'claim', 'take_back']) assert.match(body(name), /\{\n\s*this\._enter\(\);/, name);
+});
+
+test('AB-017: on every network the KOIN contract must call itself KOIN (tKOIN on test chains) with 8 decimals', () => {
+  const init = body('initialize');
+  assert.match(src, /const SYMBOL: u32 = 0xb76a7ca1;/);
+  assert.match(src, /const DECIMALS: u32 = 0xee80fd2f;/);
+  assert.match(init, /System\.call\(args\.koin, SYMBOL, new Uint8Array\(0\)\)/);
+  assert.match(init, /System\.require\(symbol == "KOIN" \|\| symbol == "tKOIN", "koin: that contract's symbol is not KOIN/);
+  assert.match(init, /\.value == 8, "koin: that contract does not have 8 decimals"/);
+  assert.ok(init.indexOf('System.call(args.koin, SYMBOL') > init.indexOf('MAINNET_CHAIN_ID'), 'checked after (and as well as) the mainnet rule');
+});

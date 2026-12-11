@@ -13,6 +13,7 @@
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
   parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
@@ -23,7 +24,9 @@ export const TEMPLATE = 'koinos-tools-dao-voting/2';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
 // The one-contract-per-DAO build /1 never went to mainnet and was replaced by this shared one.
 export const TEMPLATE_CODE = Object.freeze({
-  '0f575740676f2da9fe999dc2fcba6a12c6623f81c5491b2069a59fcaa46f4712': TEMPLATE,
+  // Audit 2026-12-10 (AB-125): initialize in the upload transaction refuses an address holding data, and records a
+  // set-up proof the pages check. Never deployed, so the name stays and the old build (0f575740…) is dropped.
+  'd8555817ba76e2015d90d4f597351d683870f7963eb0caf90a5284462979a643': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // The shared DAO contract on each network (Carl uploads it once on mainnet with Kondor).
@@ -84,6 +87,10 @@ export async function readDaoContract({ nodeUrl, provider, address }) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO contract was not put on the chain the safe way: its key could still act for it. Don\'t use it.' };
   }
   const { result } = await daoContract(address, provider).functions.get_info({});
+  // AB-125: its set-up transaction uploaded this code and called initialize, which refuses an address that held
+  // data, so a copy can't start with records planted by other code
+  const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, reason: `This DAO contract can't prove it started empty: ${proof.reason} Don't use it.` };
   return { ok: true, codeSha256: state.codeSha256, template, daoCount: BigInt(result?.dao_count ?? 0) };
 }
 
@@ -217,7 +224,10 @@ export function readProposeForm(form, settings) {
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** The one-time upload of the shared contract, with every "authorizes" switch on (the contract refuses its own key). */
+/**
+ * The one-time upload of the shared contract, with every "authorizes" switch on (the contract refuses its own key),
+ * then initialize in the same transaction (AB-125: it refuses an address holding data and records the set-up proof).
+ */
 export function buildDeployOperations(contract, bytecode) {
   return clone([{
     upload_contract: {
@@ -228,7 +238,7 @@ export function buildDeployOperations(contract, bytecode) {
       authorizes_transaction_application: true,
       authorizes_upload_contract: true,
     },
-  }]);
+  }, { call_contract: { contract_id: contract, entry_point: ENTRY.initialize, args: '' } }]);
 }
 
 /** [create_dao]. args: readSetupForm's args plus creator. */

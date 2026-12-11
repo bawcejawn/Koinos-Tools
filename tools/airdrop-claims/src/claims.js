@@ -6,23 +6,26 @@
 // every claim waiting for an address with nothing else to download.
 
 import { Contract, utils } from 'koilib';
-import { CLAIMS_ABI } from './abi.js';
+import { CLAIMS_ABI, ENTRY } from './abi.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 import { base64ToBytes, readContractState, rpc, sha256Hex } from '../../upgrade-transparency/src/upgrades.js';
 import { MAINNET_TOKENS, listAllowances } from '../../allowances/src/allowances.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
-export const TEMPLATE = 'koinos-tools-airdrop-claims/3';
+export const TEMPLATE = 'koinos-tools-airdrop-claims/4';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
-export const CLAIMS_SHA256 = '97dda127b1b46c1913b07512519d8388c24bdf13b0859b5e6f0c51a674d1ee98';
+export const CLAIMS_SHA256 = '91d5389a4ce9d6130504a16cad7fbdb5e62e134bba13a11cde3c71eb2c85d125';
 // Earlier builds this site published, so a contract running one is named, not just refused. None is on mainnet.
 // Builds 1 and 2 counted tokens already in the contract as a new airdrop's deposit and did not measure payouts
 // (audit AB-012, AB-013), so the pages no longer set up airdrops on them.
+// Build 3 could be uploaded over records planted by other code, with no set-up proof (audit AB-125).
 export const OLD_BUILDS = Object.freeze({
+  '97dda127b1b46c1913b07512519d8388c24bdf13b0859b5e6f0c51a674d1ee98': Object.freeze({ build: 3, template: 'koinos-tools-airdrop-claims/3', usable: false, firstCome: true }),
   e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d: Object.freeze({ build: 2, template: 'koinos-tools-airdrop-claims/2', usable: false, firstCome: true }),
   cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90: Object.freeze({ build: 1, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
   '60e2eea02823fc7d8441adef08108901013652e43ad599c0d57608c82e49494e': Object.freeze({ build: 0, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
 });
-export const CURRENT_BUILD = Object.freeze({ build: 3, template: TEMPLATE, usable: true, firstCome: true });
+export const CURRENT_BUILD = Object.freeze({ build: 4, template: TEMPLATE, usable: true, firstCome: true });
 /** What this site knows about a claims contract build, by its code fingerprint (null = not ours). */
 export const buildOf = (sha) => (sha === CLAIMS_SHA256 ? CURRENT_BUILD : OLD_BUILDS[sha] ?? null);
 // The shared claims contract on each network. Empty until Carl uploads it on mainnet (see README).
@@ -403,6 +406,11 @@ export const burnExpiredOperation = (claimsId, id) => op(claimsContract(claimsId
  * The one-time upload of the shared contract (Carl does this on mainnet himself). All three "authorizes"
  * switches are on, so the contract's own authorize() decides, and it says no to new code forever.
  */
+/** The set-up: the upload (deployOperation), then initialize in the same transaction (AB-125: the set-up proof). */
+export function deployOperations(claimsId, bytecode) {
+  return [deployOperation(claimsId, bytecode), { call_contract: { contract_id: claimsId, entry_point: ENTRY.initialize, args: '' } }];
+}
+
 export function deployOperation(claimsId, bytecode) {
   if (!isAddress(claimsId)) refuse('Not a Koinos address.');
   return {
@@ -448,7 +456,7 @@ export const isFirstCome = (c) => c.mode === 'shrinking' || c.mode === 'share';
 
 export async function readInfo(provider, claimsId) {
   const { result = {} } = await claimsContract(claimsId, provider).functions.get_info({});
-  return { template: result.template ?? '', codeLocked: result.code_locked === true, nextId: big(result.next_id) };
+  return { template: result.template ?? '', codeLocked: result.code_locked === true, nextId: big(result.next_id), setupTransaction: result.setup_transaction ?? '', setupHeight: Number(result.setup_height ?? 0) };
 }
 
 /**
@@ -553,6 +561,10 @@ export async function checkClaimsContract(url, claimsId, provider, { tokens = []
   if (!(state.flags?.call && state.flags?.transaction && state.flags?.upload)) refuse('That claims contract was not uploaded with its code locked. Nothing was done.');
   const info = await readInfo(provider, claimsId);
   if (info.template !== build.template || !info.codeLocked) refuse('That claims contract does not say it is locked. Nothing was done.');
+  // AB-125: set up by uploading this code and calling initialize in one transaction, which refuses an address that
+  // held data: a copy can't start with airdrops planted by other code
+  const proof = await checkSetupProof(provider, claimsId, info, { initializeEntry: ENTRY.initialize, codes: { [state.codeSha256]: build.template } });
+  if (!proof.ok) refuse(`That claims contract can't prove it started empty: ${proof.reason} Nothing was done.`);
   await checkSealedAllowances(url, provider, claimsId, { tokens, network, codeSha256: state.codeSha256, ...options });
   return { ...info, build: build.build, firstCome: build.firstCome };
 }

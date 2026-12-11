@@ -117,6 +117,8 @@ export namespace dao {
     static encode(message: info, writer: Writer): void {
       if (message.template.length != 0) { writer.uint32(10); writer.string(message.template); }
       if (message.dao_count != 0) { writer.uint32(16); writer.uint64(message.dao_count); }
+      if (message.setup_transaction.length != 0) { writer.uint32(26); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(32); writer.uint64(message.setup_height); }
     }
 
     static decode(reader: Reader, length: i32): info {
@@ -127,6 +129,8 @@ export namespace dao {
         switch (tag >>> 3) {
           case 1: message.template = reader.string(); break;
           case 2: message.dao_count = reader.uint64(); break;
+          case 3: message.setup_transaction = reader.bytes(); break;
+          case 4: message.setup_height = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -135,6 +139,32 @@ export namespace dao {
 
     template: string = "";
     dao_count: u64 = 0;
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
+  }
+
+  export class setup_info {
+    static encode(message: setup_info, writer: Writer): void {
+      if (message.setup_transaction.length != 0) { writer.uint32(10); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(16); writer.uint64(message.setup_height); }
+    }
+
+    static decode(reader: Reader, length: i32): setup_info {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new setup_info();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.setup_transaction = reader.bytes(); break;
+          case 2: message.setup_height = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
   }
 
   export class create_args {

@@ -348,7 +348,7 @@ test('stress F1: on Koinos mainnet a claim or refund only touches a lock holding
   // the check runs for claim, refund and refund_to, right after the lock is read and before anything is built
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/koinos.js', import.meta.url), 'utf8');
-  assert.match(src, /action === 'claim' \|\| action === 'refund' \|\| action === 'refund_to'\) \{\s*const l = await readKoinosLock\([^)]*\);\s*(\/\/[^\n]*\s*)?assertListedLockToken\(chain, l\);/);
+  assert.match(src, /action === 'claim' \|\| action === 'claim_to' \|\| action === 'refund' \|\| action === 'refund_to'\) \{\s*const l = await readKoinosLock\([^)]*\);\s*(\/\/[^\n]*\s*)?assertListedLockToken\(chain, l\);/);
 });
 
 test('stress F4: the payment check runs as a read with half the contract\'s payment gas, and never sends the secret', async () => {

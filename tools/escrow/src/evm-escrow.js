@@ -10,15 +10,16 @@
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
 import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
-import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic, strictUint } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
   // version 1: the live Base escrow (ESCROW_DEPLOYMENTS[8453]), kept so its deals can still be taken and closed
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
-  // version 2 (audit 2026-12-08): deal numbers bounded (AB-101), receivers get exactly their amount on a take
-  // (AB-105), cancelTo (AB-106), amounts capped (AB-107)
-  'd01f65cb89fda434a213bdc899e03f6dcbd711c732e8585d44b0b7a96791324b': 'afp-escrow-fee/2',
+  // version 3 (audits 2026-12-08 and 2026-12-10): deal numbers bounded (AB-101), receivers get exactly their amount
+  // on a take (AB-105), cancelTo (AB-106), amounts capped (AB-107), take names the reviewed terms (AB-124).
+  // Version 2 was never put on a chain and is not accepted.
+  'b57d7cb45d124e694c1c582d84c2e7ac5a0ca482c0568b09351c4ebcc2550ce1': 'afp-escrow-fee/3',
 });
 // The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
 // ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
@@ -34,9 +35,10 @@ export const DEAL_STATE = Object.freeze({ 1: 'open', 2: 'taken', 3: 'cancelled' 
 
 export const ESCROW_SEL = Object.freeze({
   make: selector('make(address,uint256,address,uint256,address,uint64)'),
-  take: selector('take(uint256,uint256,uint256)'),
+  take: selector('take(uint256,address,uint256,address,uint256,uint256,uint256)'), // version 3: names the terms (AB-124)
+  takeV1: selector('take(uint256,uint256,uint256)'), // version 1 (the live Base escrow)
   cancel: selector('cancel(uint256)'),
-  cancelTo: selector('cancelTo(uint256,address)'), // version 2 only
+  cancelTo: selector('cancelTo(uint256,address)'), // version 3 only
   returnExpired: selector('returnExpired(uint256)'),
   getDeal: selector('getDeal(uint256)'),
   dealCount: selector('dealCount()'),
@@ -47,12 +49,8 @@ export const MADE_TOPIC = topic('Made(uint256,address,address,address,uint256,ad
 // estimate; unused gas is not paid. e2e/evm-escrow.e2e.js sends every action with these limits.
 export const ESCROW_GAS = Object.freeze({ make: '0x61a80', take: '0x927c0', cancel: '0x493e0', returnExpired: '0x493e0', cancelTo: '0x493e0' }); // 400k, 600k, 300k, 300k, 300k
 
-const U256 = 2n ** 256n - 1n;
-const word = (n) => {
-  const v = BigInt(n);
-  if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+// strict: a BigInt, safe whole Number or decimal digits only (AB-110)
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => {
   const h = String(a).toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
@@ -176,8 +174,8 @@ export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToke
   checkEvmAddress(contract, 'escrow address');
   const sellToken = side(sellIn, 'token you put in');
   const wantToken = side(wantIn, 'token you want');
-  const sa = BigInt(sellAmount);
-  const wa = BigInt(wantAmount);
+  const sa = strictUint(sellAmount);
+  const wa = strictUint(wantAmount);
   if (sa <= 0n || wa <= 0n) throw new Error('Both amounts must be more than 0. Nothing was sent.');
   if (sameAddress(sellToken, wantToken)) throw new Error('Pick two different tokens. Nothing was sent.');
   const t = taker ? checkEvmAddress(taker, 'taker address') : NATIVE;
@@ -190,25 +188,33 @@ export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToke
   };
 }
 
-/** The take transaction for a deal read from the chain (readEvmDeal). payFee / getFee: at most 0.15% of each side. */
-export function buildEvmTake(contract, deal, { payFee, getFee, nowMs = Date.now() }) {
+/**
+ * The take transaction for a deal read from the chain (readEvmDeal). payFee / getFee: at most 0.15% of each side.
+ * template: the escrow's version from checkEvmEscrow. Version 3 sends the terms shown to the taker (both tokens and
+ * amounts), and the contract refuses the take if the stored deal is different (AB-124).
+ */
+export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs = Date.now() }) {
   checkEvmAddress(contract, 'escrow address');
+  if (template !== 'afp-escrow-fee/3' && template !== 'afp-escrow-fee/1') throw new Error('Check the escrow first (its version is not known). Nothing was sent.');
   if (deal.state !== 'open') throw new Error('This deal is not open any more. Nothing was sent.');
   if (!(nowMs < deal.deadlineMs)) throw new Error('This deal has passed its end date. Nothing was sent.');
   bigints(deal);
-  const pf = BigInt(payFee);
-  const gf = BigInt(getFee);
+  // a negative BigInt reaches the 0.15% check below; anything that is not a whole number is refused (AB-110)
+  const pf = typeof payFee === 'bigint' ? payFee : strictUint(payFee);
+  const gf = typeof getFee === 'bigint' ? getFee : strictUint(getFee);
   if (pf < 0n || gf < 0n || pf > maxEscrowFee(deal.wantAmount) || gf > maxEscrowFee(deal.sellAmount)) throw new Error('The fee can be at most 0.15% of each side. Nothing was sent.');
   return {
     to: contract,
-    data: `${ESCROW_SEL.take}${word(deal.id)}${word(pf)}${word(gf)}`,
+    data: template === 'afp-escrow-fee/1'
+      ? `${ESCROW_SEL.takeV1}${word(deal.id)}${word(pf)}${word(gf)}`
+      : `${ESCROW_SEL.take}${word(deal.id)}${addrWord(deal.sellToken)}${word(deal.sellAmount)}${addrWord(deal.wantToken)}${word(deal.wantAmount)}${word(pf)}${word(gf)}`,
     value: sameAddress(deal.wantToken, NATIVE) ? hex(deal.wantAmount + pf) : '0x0',
     gas: ESCROW_GAS.take,
   };
 }
 
 export const buildEvmCancel = (contract, id) => ({ to: contract, data: `${ESCROW_SEL.cancel}${word(id)}`, value: '0x0', gas: ESCROW_GAS.cancel });
-/** Version 2 only: the maker cancels and the tokens go to `to`, another wallet of theirs (e.g. a token froze the maker). */
+/** Version 3 only: the maker cancels and the tokens go to `to`, another wallet of theirs (e.g. a token froze the maker). */
 export function buildEvmCancelTo(contract, id, to) {
   const a = checkEvmAddress(to, 'wallet to send the tokens to');
   if (sameAddress(a, NATIVE) || sameAddress(a, contract)) throw new Error('Send them to a wallet address (not the escrow). Nothing was sent.');
@@ -219,7 +225,9 @@ export const buildEvmReturn = (contract, id) => ({ to: contract, data: `${ESCROW
 /** What a take pays and gets, for the "Check before you sign" box. */
 export function takeSummary(deal, { payFee, getFee }) {
   bigints(deal);
-  return { pay: deal.wantAmount + BigInt(payFee), get: deal.sellAmount - BigInt(getFee), makerGets: deal.wantAmount, fees: { want: BigInt(payFee), sell: BigInt(getFee) } };
+  const pf = strictUint(payFee);
+  const gf = strictUint(getFee);
+  return { pay: deal.wantAmount + pf, get: deal.sellAmount - gf, makerGets: deal.wantAmount, fees: { want: pf, sell: gf } };
 }
 
 // a deal's amounts must be BigInts read from the chain (readEvmDeal), never text from a link: '100' + 0n is '1000'

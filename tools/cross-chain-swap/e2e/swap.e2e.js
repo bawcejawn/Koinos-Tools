@@ -384,6 +384,40 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal((await koinosLib.readKoinosLock({ provider, address: H, id })).refundedTo, '', 'a claimed lock names no refund wallet');
     assert.match(await raw(alice, [await op(F, 'refund_to', { id: '1', to: C })]), /already closed/);
     assert.match(await raw(carol, [await op(F, 'refund', { id: '1' })]), /already closed/);
+    // claim_to (AB-136): the receiver only, before the deadline, with the secret, into another wallet of theirs
+    const s2 = newSecret();
+    const t2 = await kNow();
+    assert.equal(await raw(alice, [await op(F, 'lock', { sender: A, receiver: B, token: LTAX, amount: String(3n * E8), hashlock: `0x${await hashOf(s2)}`, deadline: String(t2 + 60_000) })]), 'ok');
+    const id2 = String((await htlc(F).functions.get_info({})).result.lock_count);
+    assert.match(await raw(carol, [await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: C })]), /not signed by the receiver/, 'a helper can claim, but only to the receiver');
+    assert.match(await raw(alice, [await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: A })]), /not signed by the receiver/, 'not the sender either');
+    assert.match(await raw(bob, [await op(F, 'claim_to', { id: id2, secret: `0x${newSecret()}`, to: C })]), /wrong secret/);
+    assert.match(await raw(bob, [await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: F })]), /send it to a Koinos address/, 'never to the lock contract');
+    const innerClaim = (await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: R })).call_contract;
+    const relayedClaim = (await new Contract({ id: R, abi: RELAY_ABI }).functions.relay({ target: F, entry: innerClaim.entry_point, args: innerClaim.args }, { onlyOperation: true })).operation;
+    assert.match(await raw(bob, [relayedClaim]), /must call this directly/, 'a contract the receiver was tricked into calling cannot redirect it');
+    const c2 = await balance(LTAX, C);
+    const b2 = await balance(LTAX, B);
+    assert.equal(await raw(bob, [await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: C })]), 'ok');
+    assert.equal(await balance(LTAX, C), c2 + 3n * E8, 'the claim went to the wallet the receiver named');
+    assert.equal(await balance(LTAX, B), b2);
+    const claimed = await koinosLib.readKoinosLock({ provider, address: F, id: id2 });
+    assert.deepEqual([claimed.state, claimed.claimedTo, claimed.received, claimed.secret], [2, C, 3n * E8, s2], 'the secret is public, as with claim');
+    assert.equal(closed.claimedTo, '', 'a refunded lock names no claim wallet');
+    assert.match(await raw(bob, [await op(F, 'claim_to', { id: id2, secret: `0x${s2}`, to: C })]), /already closed/);
+    assert.match(await raw(carol, [await op(F, 'claim', { id: id2, secret: `0x${s2}` })]), /already closed/);
+    // the page library on the published contract: refusals in plain words, then a real claim_to
+    const s3 = newSecret();
+    assert.equal(await raw(alice, [await op(H, 'lock', { sender: A, receiver: B, token: LTAX, amount: String(2n * E8), hashlock: `0x${await hashOf(s3)}`, deadline: String((await kNow()) + 2 * HOUR) })]), 'ok');
+    const id3 = String((await htlc(H).functions.get_info({})).result.lock_count);
+    const open3 = await koinosLib.readKoinosLock({ provider, address: H, id: id3 });
+    assert.deepEqual([open3.state, open3.receiver, open3.amount], [1, B, 2n * E8], 'the new lock is open');
+    await assert.rejects(koinosLib.sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'claim_to', id: id3, secret: s3, to: C }), /Only the wallet the lock is for/);
+    for (const bad of [H, 'nope', '']) await assert.rejects(koinosLib.sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'claim_to', id: id3, secret: s3, to: bad }), /Enter the Koinos address/);
+    const c3 = await balance(LTAX, C);
+    const sentTo = await koinosLib.sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'claim_to', id: id3, secret: s3, to: C });
+    assert.deepEqual([sentTo.lock.state, sentTo.lock.claimedTo], [2, C]);
+    assert.equal(await balance(LTAX, C), c3 + 2n * E8);
   });
 
   await t.test('Koinos attacks: a fee-keeping token is refused; a smart wallet calling back in is stopped', async () => {

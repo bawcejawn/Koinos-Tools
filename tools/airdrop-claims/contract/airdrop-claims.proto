@@ -26,6 +26,13 @@ message contract_info {
   uint64 max_expiry_ms = 6 [jstype = JS_STRING];
   uint32 max_claims = 7;
   uint32 max_rate_ppm = 8;
+  bytes setup_transaction = 9;
+  uint64 setup_height = 10 [jstype = JS_STRING];
+}
+
+message setup_info {
+  bytes setup_transaction = 1;
+  uint64 setup_height = 2 [jstype = JS_STRING];
 }
 
 message campaign {
