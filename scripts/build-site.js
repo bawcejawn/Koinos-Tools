@@ -119,6 +119,7 @@ export const TOOL_SOURCES = [
   'tools/classroom-pack/src',
   'tools/sponsor-spots/src',
   'tools/got-hacked/src',
+  'tools/proof-of-when/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

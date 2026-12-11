@@ -86,6 +86,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Classroom pack](research/classroom-pack.md): money and scam lessons that exist for schools, and how ours use the book and the tools (item 167).
 - [Sponsor spots](research/sponsor-spots.md): paid, labelled spots without an ad network, and how bookings are checked on chain (item 151).
 - [I think I got hacked](research/got-hacked.md): a calm 7-step plan, each step opening our page for it (item 114).
+- [Proof of when](research/proof-of-when.md): OpenTimestamps on Bitcoin, nothing on Koinos; a KOIN transfer with the fingerprint in its memo, no new contract (item 161).
 
 ## Upstream proposals
 

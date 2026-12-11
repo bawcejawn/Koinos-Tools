@@ -649,6 +649,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "proof-of-when",
+  "page": "proof-of-when",
+  "name": "Proof of when",
+  "icon": "⏱️",
+  "tagline": "Prove you had a file on a date, without sharing it",
+  "category": "wallet"
+ },
+ {
   "id": "classroom-pack",
   "page": "classroom-pack",
   "name": "Classroom pack",

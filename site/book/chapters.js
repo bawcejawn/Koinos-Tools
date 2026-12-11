@@ -464,6 +464,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['kim:think', 'sam:point'], props: ['shield'], say: 'Stay calm!' },
         tools: ['got-hacked'],
       },
+      {
+        id: 'proof-of-when',
+        text: 'Mia writes a song. She stamps its fingerprint on Koinos. The song stays at home, but now anyone can see she had it first.',
+        scene: { bg: 'home', cast: ['mia:happy', 'sam:point'], props: ['book'], say: 'Mine first!' },
+        tools: ['proof-of-when'],
+      },
     ],
   },
   {

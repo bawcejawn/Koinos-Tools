@@ -886,10 +886,10 @@ jobs:
   chain-10:
     # 1 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
     # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
-    # Tests: boss-raid.
+    # Tests: boss-raid, proof-of-when.
     name: "Local chain and browser, part 10 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -906,3 +906,8 @@ jobs:
       - name: "Boss raid end-to-end"
         timeout-minutes: 30
         run: npm run test:boss-raid
+      # Proof of when: real stamps on a local chain in Docker (sent, read back with their block time, every refusal),
+      # then its page in a real browser with a stand-in wallet on the same chain. Never mainnet.
+      - name: "Proof of when end-to-end"
+        timeout-minutes: 25
+        run: npm run test:proof-of-when

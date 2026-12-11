@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "proof-of-when",
     "top-tokens",
     "producer-cards",
     "token-profile",
@@ -1925,9 +1924,9 @@
       "tagline": "Prove you had a file on a date, without sharing it",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it on that date. Mana paid by a sponsor, no wallet needed. Reuses the lock-a-fingerprint code from Fair game helpers and sits next to Prove I own this wallet.",
-      "page": null
+      "status": "live",
+      "summary": "Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.",
+      "page": "proof-of-when"
     },
     {
       "id": "game-night",
