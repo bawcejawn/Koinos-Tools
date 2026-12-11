@@ -366,6 +366,8 @@ export function startShell() {
   if (tool && new URLSearchParams(location.search).has('journey')) import('./journey-bar.js').then((m) => m.startJourneyBar(tool)).catch(() => {});
   // "Try an example" (upgrade pass): only pages with a box it can fill load it (never the book's own site).
   if (tool && document.querySelector('[data-example], [data-wallet-fill="koinos"][data-wallet-run]')) import('./try-example.js').then((m) => m.startTryExample()).catch(() => {});
+  // Drag and drop onto every file box (upgrade pass).
+  if (tool && document.querySelector('input[type="file"]')) import('./drop-files.js').then((m) => m.startDropFiles()).catch(() => {});
   startRefLinks();
   document.body.classList.add('shell-ready');
 }

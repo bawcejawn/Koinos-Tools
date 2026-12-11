@@ -139,6 +139,21 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     await other.setInputFiles('#open-file', file);
     await other.waitForFunction(() => /Added 1 invoice/.test(document.querySelector('#list-status').textContent));
     assert.match(await other.textContent('#list'), /Ana[\s\S]*80\.00 USD/);
+    // Upgrade pass: a file dropped on the list box goes in as if picked (shared drop-files.js).
+    const listText = await (await import('node:fs/promises')).readFile(file, 'utf8');
+    const third = await (await browser.newContext()).newPage();
+    await pretendNode(third, { site, answers: {} });
+    await third.goto(base);
+    await third.waitForSelector('.drop-zone');
+    await third.evaluate((text) => {
+      const zone = document.getElementById('open-file').closest('.drop-zone');
+      const dt = new DataTransfer();
+      dt.items.add(new File([text], 'list.json', { type: 'application/json' }));
+      zone.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }));
+      zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, listText);
+    await third.waitForFunction(() => /Added 1 invoice/.test(document.querySelector('#list-status').textContent));
+    assert.equal(await third.evaluate(() => document.querySelector('.drop-over')), null);
     await other.setInputFiles('#open-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
     await other.waitForFunction(() => /not an invoice list/.test(document.querySelector('#list-status').textContent));
     // Upgrades: what is still to come in, a reminder to copy, and Copy as new.

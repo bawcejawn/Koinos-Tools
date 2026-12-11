@@ -1232,3 +1232,4 @@ tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }
   body.shell > header.page-hero .facts li, .family-tabs > *, .wizard-chips > li { flex: 0 0 auto; white-space: nowrap; }
   body.shell > header.page-hero .tagline { margin-bottom: .2rem; }
 }
+.drop-zone.drop-over { outline: 3px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }

@@ -1,4 +1,4 @@
-// "Try an example" buttons (upgrade pass, 2026-12-11): the example wallet is the site's own public tip jar,
+// Shared upgrade-pass helpers (2026-12-11): "Try an example" buttons and drag and drop onto file boxes.
 // page examples are plain public addresses, and the shell loads the helper only where it has a box to fill.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,4 +32,12 @@ test('the shell loads it only on tool pages with a box to fill; text only', () =
   assert.match(shell, /if \(tool && document\.querySelector\('\[data-example\], \[data-wallet-fill="koinos"\]\[data-wallet-run\]'\)\) import\('\.\/try-example\.js'\)/);
   const code = read('site/assets/try-example.js');
   assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|localStorage|fetch\(/);
+});
+
+test('drag and drop: the shell loads it only on tool pages with a file box; it only fills that box', () => {
+  const shell = read('site/assets/shell.js');
+  assert.match(shell, /if \(tool && document\.querySelector\('input\[type="file"\]'\)\) import\('\.\/drop-files\.js'\)/);
+  const code = read('site/assets/drop-files.js');
+  assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|localStorage|fetch\(|FileReader|\.text\(\)/, 'it never reads the file itself');
+  assert.match(code, /input\.files = files;/);
 });
