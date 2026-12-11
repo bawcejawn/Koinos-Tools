@@ -206,3 +206,14 @@ test('Koinos Tools template builds are named, and a newer template lists the opt
   assert.deepEqual(other.templates, { a: null, b: null });
   assert.doesNotMatch(other.notes.join(' '), /Koinos Tools/);
 });
+
+test('AB-131: a side whose code could not be read is never "no difference"', () => {
+  const A = 'a'.repeat(64);
+  for (const [a, b] of [[null, A], [A, undefined], [null, null]]) {
+    const r = compareVersions({ codeSha256: a, flags: {} }, { codeSha256: b, flags: {} });
+    assert.equal(r.level, 'unknown');
+    assert.equal(r.sameCode, false);
+  }
+  // a right gained still says so
+  assert.equal(compareVersions({ codeSha256: null, flags: {} }, { codeSha256: A, flags: { upload: true } }).level, 'warning');
+});

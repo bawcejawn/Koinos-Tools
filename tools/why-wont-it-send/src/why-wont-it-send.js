@@ -92,7 +92,7 @@ function waitText(ms) {
 
 /**
  * What the numbers mean. state: from readSendState. sendCost: rc a KOIN send needs (BigInt) or null.
- * Returns { verdict: 'waiting' | 'blocked' | 'ok', title, findings: [{ id, level, title, says }], waiting (count),
+ * Returns { verdict: 'waiting' | 'blocked' | 'unknown' | 'ok', title, findings: [{ id, level, title, says }], waiting (count),
  *   canSend (BigInt: KOIN that can move now, in satoshi), gauge }.
  */
 export function diagnose(state, { sendCost = null } = {}) {
@@ -112,7 +112,7 @@ export function diagnose(state, { sendCost = null } = {}) {
       `Mana is set aside for sends that are waiting or just landed. It comes back about ${HOLD_BLOCKS} blocks (about ${Math.round((HOLD_BLOCKS * BLOCK_SECONDS) / 60)} minutes) after they land.`);
   }
   if (!state.mempool) {
-    add('no-mempool', 'info', 'Waiting sends could not be checked', 'The node did not answer about waiting sends. The Mana numbers are still right.');
+    add('no-mempool', 'warn', 'Waiting sends could not be checked', 'The node did not answer about waiting sends, so this page can\'t say nothing is waiting. If you sent something in the last few minutes, wait and check your wallet\'s history before sending again. The Mana numbers are still right.');
   }
   if (state.koin === 0n) {
     add('no-koin', 'bad', 'No KOIN, so no Mana', 'Every send needs Mana, and Mana comes from KOIN in this address. Get a little KOIN first, or use an app that pays Mana for you.');
@@ -128,12 +128,15 @@ export function diagnose(state, { sendCost = null } = {}) {
   }
 
   const blocked = findings.some((f) => f.level === 'bad');
-  const verdict = waiting > 0 || (state.reserved > 0n && !blocked) ? 'waiting' : blocked ? 'blocked' : 'ok';
+  // Never "clear" without having checked for waiting sends (audit AB-131): that is its own, unknown answer.
+  const verdict = waiting > 0 || (state.reserved > 0n && !blocked) ? 'waiting' : blocked ? 'blocked' : !state.mempool ? 'unknown' : 'ok';
   const title = verdict === 'ok'
     ? 'Clear: nothing is waiting and there is Mana. A send should go through now.'
     : verdict === 'waiting'
       ? 'Something is still waiting. Wait before sending again.'
-      : 'A send would fail right now.';
+      : verdict === 'unknown'
+        ? 'There is Mana for a send, but waiting sends could not be checked. Make sure nothing is still on its way before sending again.'
+        : 'A send would fail right now.';
   if (verdict === 'ok') add('clear', 'good', 'Safe to send', 'Nothing is waiting and this address has Mana for a send. If it still fails, check the wallet steps below.');
   return { verdict, title, findings, waiting, canSend, gauge: g, sendCost: cost };
 }

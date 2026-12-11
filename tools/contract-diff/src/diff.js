@@ -194,7 +194,8 @@ export function diffAbis(a, b) {
 /**
  * Compares two versions ({ codeSha256, size, flags, abi, abiError }; a is the older or "first" one).
  * Returns { sameCode, size: { a, b, change }, flags: [{ flag, from, to, words, risky }], abi, notes }.
- * notes are plain-words lines, most important first; level is 'same', 'changed' or 'warning'.
+ * notes are plain-words lines, most important first; level is 'same', 'changed', 'warning' or 'unknown' (one side's code
+ * could not be read, and nothing riskier was found).
  */
 export function compareVersions(a, b) {
   const sameCode = Boolean(a.codeSha256 && a.codeSha256 === b.codeSha256);
@@ -211,7 +212,11 @@ export function compareVersions(a, b) {
   else if (a.codeSha256 && b.codeSha256) {
     level = 'changed';
     notes.push(`Different code: fingerprint ${shortSha(a.codeSha256)} became ${shortSha(b.codeSha256)}.`);
-  } else notes.push('The code of one side could not be read, so the code itself is not compared.');
+  } else {
+    // Never "no difference" for code nobody could read (audit AB-131): its own grey answer.
+    level = 'unknown';
+    notes.push('The code of one side could not be read, so the code itself is not compared.');
+  }
   // Koinos Tools templates are named, with the options each build offers.
   const templates = { a: a.codeSha256 ? templateOf(a.codeSha256) : null, b: b.codeSha256 ? templateOf(b.codeSha256) : null };
   if (templates.a && templates.b && templates.a.template !== templates.b.template) {

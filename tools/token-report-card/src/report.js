@@ -369,6 +369,9 @@ export function grade(reasons) {
   const unchecked = reasons.filter((r) => r.level === 'unknown').length;
   let letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
   if (letter === 'A' && unchecked >= GRADING.uncheckedCap) letter = 'B';
+  // Too little known AND something to warn about can't be a B either (audit AB-131): unread code or one-key upgrades
+  // with powers and taxes unchecked is at most a C.
+  if (['A', 'B'].includes(letter) && unchecked >= GRADING.uncheckedCap && reasons.some((r) => r.level === 'warn' || r.level === 'bad')) letter = 'C';
   const words = unchecked ? `${GRADE_WORDS[letter]} ${unchecked} check${unchecked === 1 ? '' : 's'} could not be made here, and cost${unchecked === 1 ? 's' : ''} nothing.` : GRADE_WORDS[letter];
   return { letter, score, words, unchecked };
 }

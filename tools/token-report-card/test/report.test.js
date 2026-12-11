@@ -31,7 +31,10 @@ test('fair grading: a check we could not make costs nothing, but too many keep a
   assert.equal(two.score, 100);
   assert.equal(two.letter, 'B', 'too little known to call it solid');
   assert.match(two.words, /2 checks could not be made here/);
-  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'B', 'the cap only lowers an A');
+  // AB-131: too little known plus a warning is at most a C (unread code and one-key upgrades, powers and taxes unchecked)
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'C');
+  assert.equal(grade([{ level: 'warn' }, { level: 'unknown' }]).letter, 'A', 'one check missing does not cap');
+  assert.equal(grade([{ level: 'info' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'B', 'nothing to warn about: only the A cap');
 });
 
 test('grade boundaries follow GRADING exactly', () => {
@@ -183,7 +186,7 @@ test('typed addresses are checked before any read', async () => {
   assert.equal(await checkTokenAddress(`  ${UP} `), UP);
 });
 
-test('report card: a verified token with deep pools and a lock: each reason, and B for code nobody checked that one key can change', async () => {
+test('report card: a verified token with deep pools and a lock: each reason, and C for code nobody checked that one key can change', async () => {
   const state = await mainnetState();
   const card = await run(UP, state);
   assert.equal(card.info.symbol, 'UP');
@@ -197,7 +200,7 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(byId(card, 'pools').level, 'good');
   assert.match(byId(card, 'pools').detail, /^A Few Pools: about 60,000 KOIN on the other side\. KoinDX: about 5,000 KOIN/);
   assert.deepEqual(card.pools.map((p) => p.venue), ['afp', 'koindx'], 'A Few Pools first');
-  assert.equal(card.grade.letter, 'B'); // 100 - 10 - 10 = 80; taxes we can't read cost nothing
+  assert.equal(card.grade.letter, 'C'); // 100 - 10 - 10 = 80, but two checks could not be made and two are warnings (AB-131)
   // Fair ways up: verify the source, take away the single key. Nothing for the taxes we could not read.
   assert.deepEqual(card.improve.map((x) => x.id), ['code', 'changes']);
   assert.match(card.improve[0].href, /\/source-verification\/$/);

@@ -71,7 +71,7 @@ function verifiedNote(codeSha256) {
 
 function noticeCard(n, status) {
   const kind = n.kind === 'new-contract' ? 'New contract' : 'Upgrade';
-  const badge = { done: 'pill pill-live', unexpected: 'pill bad', waiting: 'pill pill-building', due: 'pill pill-building' }[status.key] ?? 'pill';
+  const badge = { done: 'pill pill-live', unexpected: 'pill bad', early: 'pill bad', waiting: 'pill pill-building', due: 'pill pill-building' }[status.key] ?? 'pill';
   const card = el('article', { class: 'card' },
     el('div', { class: 'meta' }, `${kind} · ${n.project}`, ' ', el('span', { class: badge, text: status.text })),
     el('h3', { text: n.name }),
