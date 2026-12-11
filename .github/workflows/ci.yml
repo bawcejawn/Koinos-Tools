@@ -927,3 +927,7 @@ jobs:
       - name: "Token profile page page"
         timeout-minutes: 15
         run: npm run test:token-profile
+      # The Yearly tax report page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Yearly tax report page"
+        timeout-minutes: 15
+        run: npm run test:tax-report

@@ -403,6 +403,7 @@ npm run top-tokens    # add one snapshot of every token's KOIN price to site/top
 npm run test:top-tokens # Top tokens this week: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run token-profile -- add "<link>" # list a signed token profile on the site after checking it (check: check every listed one; no network)
 npm run test:token-profile # Token profile page: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run test:tax-report # Yearly tax report: the page in a browser, with a pretend node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

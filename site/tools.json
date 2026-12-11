@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "tax-report",
     "token-logos",
     "holder-snapshot",
     "event-decoder",
@@ -892,9 +891,9 @@
       "tagline": "A year of buys, sells, swaps and payments as a spreadsheet",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Every buy, sell, swap and payment of a Koinos wallet for one year, with the price at the time, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.",
-      "page": null
+      "status": "live",
+      "summary": "Every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.",
+      "page": "tax-report"
     },
     {
       "id": "koinos-card",

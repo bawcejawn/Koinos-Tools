@@ -433,6 +433,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "tax-report",
+  "page": "tax-report",
+  "name": "Yearly tax report",
+  "icon": "📊",
+  "tagline": "A year of buys, sells, swaps and payments as a spreadsheet",
+  "category": "wallet"
+ },
+ {
   "id": "koinos-card",
   "page": "koinos-card",
   "name": "My Koinos card",

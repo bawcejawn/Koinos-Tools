@@ -91,6 +91,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Producer report cards](research/producer-cards.md): a card per producer and burn pool, blocks against VHP without calling luck "missed" (item 98).
 - [Top tokens this week](research/top-tokens.md): the ticker board of every KOIN pool, and how this week's change is kept without GitHub Actions (item 93).
 - [Token profile page](research/token-profile.md): profiles signed by the token's own address, logos kept inside them (item 86).
+- [Yearly tax report](research/tax-report.md): Koinos wallets are not read by tax apps; a Koinly-format file from account history (item 79).
 
 ## Upstream proposals
 

@@ -476,6 +476,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['top-tokens'],
       },
+      {
+        id: 'tax-report',
+        text: 'Tax time! Sam picks a year. The book makes one neat list of every swap, reward and send, ready for his helper.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['tax-report'],
+      },
     ],
   },
   {

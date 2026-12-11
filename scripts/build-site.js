@@ -123,6 +123,7 @@ export const TOOL_SOURCES = [
   'tools/vortex-exploit/src',
   'tools/top-tokens/src',
   'tools/token-profile/src',
+  'tools/tax-report/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
