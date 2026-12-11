@@ -14,6 +14,8 @@ export {
   getMana,
   estimateMana,
   TEST_COPY_NOTE,
+  WALLET_SAID_NO,
+  saidNoIn,
   sendWithManaEstimate,
   suggestRcLimit,
   formatMana,

@@ -13,7 +13,7 @@
 //    before anything is sent.
 
 import { Transaction } from 'koilib';
-import { TEST_COPY_NOTE, estimateMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana } from '../../koilib-fixes/src/index.js';
 import { assertExact64, assertNetwork, MAINNET_CHAIN_ID } from '../../allowances/src/allowances.js';
 import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
@@ -166,8 +166,8 @@ export function describeActionError(error, step, transactionId = '') {
   if (step === 'send' || step === 'wait') {
     return `It was sent${transactionId ? ` (transaction ${transactionId})` : ''}, but the node did not confirm it in time. It may still go through: click Show stakes again in a minute before trying again.`;
   }
-  if ((step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if ((step === 'estimate' || step === 'sign') && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return `It did not go through: ${message}`;
 }

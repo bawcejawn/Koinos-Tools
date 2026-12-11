@@ -12,7 +12,7 @@
 //   - after the block, the settings are read back from the chain and must match.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
 import { AFP_POOL, KOINDX_PAIR_CODES } from './liquidity.js';
@@ -620,8 +620,8 @@ export function describeError(error, step) {
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
     return 'It was sent, but the node did not confirm it in time. Look the token up below in a minute before trying again.';
   }
-  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return explainError(error)?.message ?? message;
 }

@@ -399,3 +399,15 @@ test('checkEscrowHistory reads the next page when a page comes back full', async
   assert.deepEqual(asked, ['0', '2']);
   assert.match(r.reason, /Other code was put at this address/);
 });
+
+test('AB-006: a Pocket Signer Cancel after the signed test copy gets the test-copy note too', async () => {
+  const { describeError, TEST_COPY_NOTE } = await import('../src/escrow.js');
+  const wallet = (message, extra = {}) => Object.assign(new Error(message), { fromWallet: true }, extra);
+  for (const msg of ['You pressed Cancel in Pocket Signer. Nothing was signed.', 'Cancelled. Nothing was signed.', 'Pocket Signer was disconnected. Nothing was signed.']) {
+    const said = describeError(wallet(msg, { afterTestRun: true }), 'sign');
+    assert.ok(said.includes(TEST_COPY_NOTE), said);
+    assert.match(said, /^You said no in Pocket Signer\./);
+    assert.equal(describeError(wallet(msg), 'sign'), 'You said no in Pocket Signer. Nothing was sent.');
+  }
+  assert.equal(describeError(wallet('Request rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
+});
