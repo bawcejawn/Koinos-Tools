@@ -1755,7 +1755,7 @@
       "number": 149,
       "name": "Invoice tracker",
       "icon": "🧾",
-      "tagline": "Track the Pay me links you sent: paid or not",
+      "tagline": "Invoices to print or send, and which ones are paid",
       "kind": "tool",
       "category": "wallet",
       "status": "live",

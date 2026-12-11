@@ -685,7 +685,7 @@ export const TOOLS = [
   "page": "invoice-tracker",
   "name": "Invoice tracker",
   "icon": "🧾",
-  "tagline": "Track the Pay me links you sent: paid or not",
+  "tagline": "Invoices to print or send, and which ones are paid",
   "category": "wallet"
  },
  {

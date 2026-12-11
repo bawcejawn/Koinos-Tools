@@ -143,3 +143,21 @@ test('nextNumber follows the newest invoice', () => {
   assert.equal(nextNumber([{ number: 'INV7' }], NOW), 'INV8');
   assert.equal(nextNumber([{ number: 'cash' }], NOW), '2026-001');
 });
+
+test('upgrades: money still waiting per currency, a reminder to copy, copy an old invoice', async () => {
+  const { copyOf, reminderText, waitingTotals } = await import('../src/invoice-tracker.js');
+  const a = await design({ payTo: JO, payAmount: '10' }, ids[0]);
+  const b = await design({ number: '2026-002', currency: 'EUR', items: [{ what: 'x', price: '5' }] }, ids[1]);
+  const c = markPaid(await design({ number: '2026-003' }, ids[2]), { now: NOW });
+  assert.deepEqual(waitingTotals([a, b, c], new Map(), NOW).map((w) => [w.currency, moneyText(w.raw)]), [['USD', '350.25'], ['EUR', '5.00']]);
+  assert.deepEqual(waitingTotals([a], new Map([[ids[0], { status: 'paid' }]]), NOW), []);
+  const late = reminderText(a, new Date('2026-12-25T00:00:00Z'));
+  assert.match(late, /^Hi Sam's Bakery,\n\nA friendly reminder about invoice 2026-001 for 350\.25 USD, which was due on 2026-12-20\./);
+  assert.match(late, /You can pay 10 KOIN with this link: https:\/\/koinos-tools\.pages\.dev\/pay-links\/\?/);
+  assert.match(late, /Thank you!\nJo Designs$/);
+  assert.match(reminderText(b, NOW), /due on 2026-12-20\./);
+  const copy = copyOf(a, [b, a], NOW);
+  assert.deepEqual([copy.number, copy.issued, copy.due, copy.billTo, copy.items.length, copy.payTo], ['2026-003', '2026-12-11', '', 'Sam\'s Bakery', 2, JO]);
+  copy.items[0].what = 'changed';
+  assert.equal(a.items[0].what, 'Logo', 'the old invoice is untouched');
+});

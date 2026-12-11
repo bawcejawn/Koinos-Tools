@@ -141,6 +141,13 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await other.textContent('#list'), /Ana[\s\S]*80\.00 USD/);
     await other.setInputFiles('#open-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
     await other.waitForFunction(() => /not an invoice list/.test(document.querySelector('#list-status').textContent));
+    // Upgrades: what is still to come in, a reminder to copy, and Copy as new.
+    assert.match(await page.textContent('#summary'), /Still to come in: 80\.00 USD\./);
+    assert.match(await page.getAttribute('#list button:has-text("Copy reminder")', 'data-copy-text'), /^Hi Ana,\n\nA friendly reminder about invoice \S+ for 80\.00 USD\./);
+    await page.click('#list button:has-text("Copy as new")');
+    assert.equal(await page.inputValue('#bill-to'), 'Ana');
+    assert.equal(await page.locator('#lines tr input').nth(0).inputValue(), 'Cake');
+    assert.match(await page.textContent('#status'), /Copied from/);
     await page.click('#list button:has-text("Delete")');
     assert.equal(await page.locator('#list tr').count(), 1, 'first press only asks');
     await page.click('#list button:has-text("Sure? Delete")');

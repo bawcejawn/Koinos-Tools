@@ -5,7 +5,7 @@
 
 import {
   STATUS_WORDS, STORE_KEY, checkPayments, invoiceText, invoiceTotal, invoicesCsv, lineTotal, listFile, makeInvoice, markPaid,
-  markUnpaid, moneyText, nextNumber, parseNumber, readList, statusOf,
+  copyOf, markUnpaid, moneyText, nextNumber, parseNumber, readList, reminderText, statusOf, waitingTotals,
 } from '../lib/tools/invoice-tracker/src/invoice-tracker.js';
 import { plainError } from '../assets/errors.js';
 
@@ -127,6 +127,22 @@ function resetForm() {
   showTotal();
 }
 
+function fillForm(v) {
+  $('number').value = v.number;
+  $('from').value = v.from;
+  $('bill-to').value = v.billTo;
+  $('currency').value = v.currency;
+  $('issued').value = v.issued;
+  $('due').value = v.due;
+  $('note').value = v.note;
+  $('pay-to').value = v.payTo;
+  $('pay-amount').value = v.payAmount;
+  if (v.payTo) $('koin-box').setAttribute('open', '');
+  $('lines').replaceChildren();
+  for (const it of v.items) addLine(it.what, it.qty, it.price);
+  showTotal();
+}
+
 async function save() {
   try {
     const inv = await makeInvoice({
@@ -208,6 +224,17 @@ function drawList() {
       drawList();
       if (state.shown === inv.id) showPaper(state.invoices[i]);
     }), ' ');
+    if (status !== 'paid') {
+      const remind = button('Copy reminder', () => {});
+      remind.dataset.copyText = reminderText(inv);
+      remind.dataset.label = 'Copy reminder';
+      actions.append(remind, ' ');
+    }
+    actions.append(button('Copy as new', () => {
+      fillForm(copyOf(inv, state.invoices));
+      say('status', `Copied from ${inv.number}: change what you need, then press Save invoice.`, 'good');
+      $('bill-to').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }), ' ');
     actions.append(button('Delete', () => {
       if (actions.dataset.sure !== 'yes') {
         actions.dataset.sure = 'yes';
@@ -229,8 +256,9 @@ function drawList() {
   $('list').replaceChildren(...rows);
   $('list-table').hidden = !rows.length;
   const count = (s) => state.invoices.filter((inv) => statusOf(inv, state.chain.get(inv.id)) === s).length;
+  const waiting = waitingTotals(state.invoices, state.chain).map((w) => `${moneyText(w.raw)} ${w.currency}`).join(' + ');
   $('summary').textContent = rows.length
-    ? `${rows.length} invoice(s): ${count('paid')} paid, ${count('unpaid') + count('part')} waiting, ${count('overdue')} overdue.`
+    ? `${rows.length} invoice(s): ${count('paid')} paid, ${count('unpaid') + count('part')} waiting, ${count('overdue')} overdue.${waiting ? ` Still to come in: ${waiting}.` : ''}`
     : 'No invoices yet.';
 }
 

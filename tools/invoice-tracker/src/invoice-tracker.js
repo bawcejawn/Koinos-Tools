@@ -232,3 +232,34 @@ export function nextNumber(invoices, now = new Date()) {
   if (!m) return `${now.getUTCFullYear()}-001`;
   return `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, '0')}`;
 }
+
+/** What is still owed, per currency: [{ currency, raw }] for invoices that are not paid, biggest first. */
+export function waitingTotals(invoices, chain = new Map(), now = new Date()) {
+  const sums = new Map();
+  for (const inv of invoices) {
+    if (statusOf(inv, chain.get(inv.id), now) === 'paid') continue;
+    sums.set(inv.currency, (sums.get(inv.currency) ?? 0n) + invoiceTotal(inv));
+  }
+  return [...sums].map(([currency, raw]) => ({ currency, raw })).sort((a, b) => (b.raw > a.raw ? 1 : b.raw < a.raw ? -1 : 0));
+}
+
+/** A friendly reminder to copy into an email or chat, for an invoice that is not paid yet. */
+export function reminderText(inv, now = new Date()) {
+  const late = inv.due && inv.due < today(now);
+  const lines = [
+    `Hi ${inv.billTo},`,
+    '',
+    `A friendly reminder about invoice ${inv.number} for ${moneyText(invoiceTotal(inv))} ${inv.currency}${inv.due ? `, ${late ? 'which was due on' : 'due on'} ${inv.due}` : ''}.`,
+  ];
+  if (inv.pay) lines.push(`You can pay ${inv.pay.amount} KOIN with this link: ${inv.pay.link}`);
+  lines.push('', 'Thank you!', inv.from || '');
+  return lines.join('\n').trim();
+}
+
+/** A new invoice's form values copied from an old one: same client and lines, a new number and today's date. */
+export function copyOf(inv, invoices, now = new Date()) {
+  return {
+    number: nextNumber(invoices, now), from: inv.from, billTo: inv.billTo, currency: inv.currency, issued: today(now), due: '',
+    note: inv.note, items: inv.items.map((it) => ({ ...it })), payTo: inv.pay?.to ?? '', payAmount: inv.pay?.amount ?? '',
+  };
+}
