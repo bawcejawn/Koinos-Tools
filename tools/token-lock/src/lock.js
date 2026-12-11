@@ -321,13 +321,48 @@ export async function depositStyle(template, token, hasApprove) {
   return (await hasApprove(token)) ? 'approve' : 'pull';
 }
 
+
+// Audit AB-122 (2026-12-10): anyone can make a lock (or a pool) in any token for anyone, and the page lists it under
+// that wallet. Claiming, staking, collecting or adding tokens runs that token's own code inside a transaction the
+// person's wallet signed, and on Koinos a plain wallet's signature counts for every contract in the transaction, so
+// a fake token can move everything the wallet holds. On mainnet every action whose token is not on the verified token
+// list therefore needs an explicit "I understand the risk" (the same rule and words as the escrow, AB-108).
+export const UNVERIFIED_RISK = 'A token that is not on the verified token list runs its own code inside your transaction, '
+  + 'and a fake one can take everything in your wallet, not only this amount.';
+
+/** The tokens whose code an action's transaction runs (kind + the lock/pool/params it was built from). */
+export function actionTokens(kind, params = {}, ctx = {}) {
+  const pool = ctx.pool ?? {};
+  switch (kind) {
+    case 'create_lock': return [params.token];
+    case 'claim_lock': return [ctx.lock?.token];
+    case 'stake': case 'unstake': return [pool.stakeToken];
+    case 'claim_rewards': case 'fund_pool': return [pool.rewardToken];
+    case 'claim_bonus': case 'fund_bonus': return [pool.bonusToken];
+    default: return []; // set_beneficiary, extend_lock, create_pool, loosen_pool_limits, set_pool_admin: no token call
+  }
+}
+
+/** Which of `tokens` are not on the verified list. Mainnet only (on a test chain nothing is real). */
+export function unverifiedActionTokens(tokens, network, verified) {
+  if (network !== 'mainnet') return [];
+  const ok = verified instanceof Set ? verified : new Set(verified ?? []);
+  return [...new Set((tokens ?? []).map((t) => String(t ?? '')))].filter((t) => !ok.has(t));
+}
+
+/** Builds one action: { operations, lines, deposit?, oneWay?, tokens } (tokens: see actionTokens). */
+export async function buildAction(kind, params, ctx) {
+  const built = await buildActionOps(kind, params, ctx);
+  return { ...built, tokens: actionTokens(kind, params, ctx) };
+}
+
 /**
  * Builds one action -> { operations, lines } (lines = plain sentences of what it does). Pure: nothing
  * is signed or sent. ctx: { locker, wallet, nowMs, token: { symbol, decimals } (the token involved),
  * lock (for lock actions), pool (for pool actions), stake (for unstake) }.
  * params are the form's text values.
  */
-export async function buildAction(kind, params, ctx) {
+async function buildActionOps(kind, params, ctx) {
   const { locker, wallet } = ctx;
   if (!ADDRESS.test(String(locker))) throw new Error('Open a token lock first.');
   if (!ADDRESS.test(String(wallet))) throw new Error('Connect your wallet first.');
@@ -825,8 +860,12 @@ export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name
 }
 
 /** Sends one built action from the signer's wallet. built = buildAction(...)'s answer. */
-export async function sendAction({ provider, nodeUrl, signer, locker, built, network, waitMs = 90_000, onStep = () => {} }) {
+export async function sendAction({ provider, nodeUrl, signer, locker, built, network, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !built) throw new TypeError('provider, nodeUrl, signer and built are required');
+  // AB-122: built by buildAction, so it always names its tokens; an unknown token list is refused, never guessed.
+  if (!Array.isArray(built.tokens)) throw new Error('This action does not say which tokens it runs. Press Review again. Nothing was sent.');
+  const risky = unverifiedActionTokens(built.tokens, network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const read = await readTokenLock({ provider, nodeUrl }, locker);
