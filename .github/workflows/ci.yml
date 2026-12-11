@@ -608,7 +608,7 @@ jobs:
   chain-4:
     # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
     # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
-    # Tests: book-sponsor, multisig, community-polls, upgrades, tx-explainer.
+    # Tests: book-sponsor, mana-sponsor, multisig, community-polls, upgrades, tx-explainer.
     name: "Local chain and browser, part 4 (ubuntu-latest)"
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -629,6 +629,14 @@ jobs:
       - name: "Book Mana sponsor end-to-end"
         timeout-minutes: 30
         run: npm run test:book-sponsor
+      # The Mana sponsor (Mana Station): built with the pinned compiler (the build must match
+      # tools/mana-sponsor/contract/wasm.sha256), set up on a real local chain in Docker. Free senders with no KOIN send
+      # with the station paying up to their daily Mana; plans bought with a token (paid straight to the owner), gifts,
+      # a big-upload ticket that pays for uploading the payee's own contract; every refusal leaves the station's Mana
+      # untouched. Linux only.
+      - name: "Mana sponsor end-to-end"
+        timeout-minutes: 30
+        run: npm run test:mana-sponsor
       # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
       # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN
       # that need 2 of 3 owners, revoke, cancel, expiry, swapping an owner, every refusal, a call-back attack and a

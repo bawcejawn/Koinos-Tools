@@ -1,0 +1,161 @@
+// The Mana sponsor's contract files: generated from one source, entry points right, build pinned, the rules it
+// promises are in the code; prices, limits and owner actions checked in plain words before anything is sent.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
+import * as messages from '../contract/messages.js';
+import { ENTRY, MANA_SPONSOR_ABI } from '../src/abi.js';
+import {
+  DEFAULT_MAX_PER_PURCHASE, DEFAULT_PRICES, MAINNET_TOKENS, MANA, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyPlan, buildOwnerOperation,
+  checkRules, checkSettings, limitToday, manaText, manaUnits, normalizePlan, planPrice, normalizePrice, priceFor, senderStatus, sponsoredOptions,
+  verifyStationTransaction,
+} from '../src/sponsor.js';
+
+const here = new URL('../contract/', import.meta.url);
+const read = (p) => readFileSync(new URL(p, here), 'utf8');
+const src = read('assembly/ManaSponsor.ts');
+const body = (name) => src.slice(src.indexOf(`  ${name}(`), src.indexOf('\n  }\n', src.indexOf(`  ${name}(`)));
+const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
+const B = '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS';
+const C = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+const D = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh';
+const rules = { max_rc: 2n * MANA, free_day_cap: 10n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA };
+
+test('generated files are up to date (run: node scripts/contract-codegen.js tools/mana-sponsor/contract)', () => {
+  for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
+});
+
+test('entry points: one per method, plus authorize; the KCS-4 numbers it refuses are right', () => {
+  assert.equal(Object.keys(ENTRY).length, messages.METHODS.length);
+  for (const [name] of messages.METHODS) assert.equal(MANA_SPONSOR_ABI.methods[name].entry_point, entryPoint(name), name);
+  assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
+  const hex = (n) => `0x${n.toString(16).padStart(8, '0')}`;
+  assert.match(src, new RegExp(`const TRANSFER: u32 = ${hex(entryPoint('transfer'))};`));
+  assert.match(src, new RegExp(`const APPROVE: u32 = ${hex(entryPoint('approve'))};`));
+  assert.match(src, new RegExp(`const BURN: u32 = ${hex(entryPoint('burn'))};`));
+});
+
+test('the build is pinned: wasm.sha256 is the newest published template', () => {
+  const sha = read('wasm.sha256').trim();
+  assert.match(sha, /^[0-9a-f]{64}$/);
+  assert.equal(TEMPLATE_SHA256, sha);
+  assert.equal(TEMPLATE_CODE[sha], TEMPLATE);
+  assert.match(src, new RegExp(`export const TEMPLATE = "${TEMPLATE}"`));
+  const pkg = JSON.parse(read('package.json'));
+  assert.deepEqual(pkg.devDependencies, { '@koinos/sdk-as': '1.5.1', assemblyscript: '0.27.29' });
+  assert.equal(JSON.parse(read('package-lock.json')).packages[''].name, pkg.name);
+  assert.equal(read('.npmrc').trim(), 'ignore-scripts=true');
+});
+
+test('the terms shown before buying are the contract\'s own words: no refunds, no auto-renew', () => {
+  assert.ok(src.includes(`export const TERMS = "${TERMS.replace(/'/g, "'")}";`));
+  assert.match(TERMS, /No refunds/);
+  assert.match(TERMS, /no auto-renew/);
+});
+
+test('the rules the contract promises are in its code', () => {
+  const authorize = body('authorize');
+  assert.match(authorize, /template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\)/);
+  assert.match(authorize, /args\.call!\.caller, this\.contractId/);
+  assert.match(authorize, /return new authority\.authorize_result\(false\);/); // never an upload
+  const decide = body('decide');
+  for (const rule of ['i.paused', 'MAX_OPS', 'r.max_rc', 'p.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
+    assert.ok(decide.includes(rule), rule);
+  }
+  assert.match(body('paysFor'), /header\.payer/);
+  for (const m of ['set_sender', 'gift_mana', 'set_rules', 'set_price', 'set_paused', 'set_owner', 'withdraw']) assert.match(body(m), /requireOwner\(i\)/, m);
+  assert.match(body('buy_plan'), /requireSigner\(args\.sender\)/);
+  assert.match(body('buy_big_upload'), /requireSigner\(args\.payee\)/);
+  assert.match(body('planCheck'), /days != 1 && days != 7 && days != 30/);
+  assert.match(body('checkRules'), /Arrays\.equal\(r\.treasury, this\.contractId\)/);
+  assert.match(body('pay'), /this\.treasury\(i\)/);
+});
+
+test('prices: Carl\'s Mana Station prices, the same rounding as the contract', () => {
+  assert.equal(DEFAULT_PRICES.price_1d, 3_000_000n);   // $0.03 per 1,000 Mana a day, 1 day
+  assert.equal(DEFAULT_PRICES.price_7d, 20_000_000n);  // $0.20, 7 days
+  assert.equal(DEFAULT_PRICES.price_30d, 75_000_000n); // $0.75, 30 days
+  assert.equal(DEFAULT_PRICES.big_per_1000, 5_000_000n);
+  assert.equal(DEFAULT_PRICES.big_min_mana, 5_000n * MANA);
+  assert.equal(DEFAULT_MAX_PER_PURCHASE.vUSDT, 500n * 10n ** 8n);
+  assert.equal(MAINNET_TOKENS.vUSDT, '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh');
+  assert.equal(priceFor(1_000n * MANA, DEFAULT_PRICES.price_30d), 75_000_000n);
+  assert.equal(priceFor(1n, 1000n), 1n); // a part of a Mana counts as a whole one
+  assert.equal(priceFor(MANA + 1n, 1000n), 2n);
+  assert.equal(priceFor(1n * MANA, 1n), 1n); // rounded up, never 0 for a priced term
+  const row = normalizePrice({ price_1d: '3000000', price_7d: '0', price_30d: '75000000' });
+  assert.equal(planPrice(row, 1_000n * MANA, 7), null);
+  assert.equal(planPrice(row, 2_000n * MANA, 1), 6_000_000n);
+  assert.equal(planPrice(row, 2_000n * MANA, 3), null);
+});
+
+test('Mana amounts in words and base units', () => {
+  assert.equal(manaUnits('2.5'), 250_000_000n);
+  assert.equal(manaUnits('50'), 50n * MANA);
+  assert.throws(() => manaUnits('-1'), /number of Mana/);
+  assert.throws(() => manaUnits('1.123456789'), /number of Mana/);
+  assert.equal(manaText(250_000_000n), '2.5');
+  assert.equal(manaText(0n), '0');
+});
+
+test('limits and settings are checked in plain words', () => {
+  assert.deepEqual(checkRules(rules), { ...rules, treasury: '' });
+  assert.throws(() => checkRules({ ...rules, max_rc: 0n }), /more than 0/);
+  assert.throws(() => checkRules({ ...rules, big_cap: 1_000_001n * MANA }), /1,000,000/);
+  assert.throws(() => checkRules({ ...rules, treasury: 'nope' }), /Payments go to/);
+  assert.throws(() => checkRules({ ...rules, treasury: A }, { station: A }), /not the station/);
+  assert.throws(() => checkSettings({ koin: A, owner: B, rules }, { station: B }), /your own wallet/);
+  assert.throws(() => checkSettings({ koin: A, owner: A, rules }), /not the KOIN contract/);
+});
+
+test('a sender\'s Mana today: plan while it runs, plus a running gift', () => {
+  const now = 1_000_000;
+  const p = normalizePlan({ sender: A, mana_per_day: String(5n * MANA), until: String(now + 10), gift_per_day: String(MANA), gift_until: String(now + 5) });
+  assert.equal(limitToday(p, now), 6n * MANA);
+  assert.equal(limitToday(p, now + 6), 5n * MANA);
+  assert.equal(limitToday(p, now + 10), 0n);
+  assert.equal(senderStatus(p, now + 10), 'ended');
+  assert.equal(senderStatus(normalizePlan({ sender: A, mana_per_day: '1', until: '0' }), now), 'active');
+  assert.equal(senderStatus(normalizePlan({}), now), 'none');
+});
+
+test('owner actions are checked before anything is built', async () => {
+  await assert.rejects(buildOwnerOperation(A, 'set_sender', { sender: A, manaPerDay: MANA }), /Sender/);
+  await assert.rejects(buildOwnerOperation(A, 'set_sender', { sender: B, manaPerDay: 0n }), /more than 0/);
+  await assert.rejects(buildOwnerOperation(A, 'set_sender', { sender: B, manaPerDay: MANA, contracts: [C, C] }), /twice/);
+  await assert.rejects(buildOwnerOperation(A, 'set_sender', { sender: B, manaPerDay: MANA, label: 'x'.repeat(41) }), /40/);
+  await assert.rejects(buildOwnerOperation(A, 'gift_mana', { sender: B, manaPerDay: MANA, days: 366 }), /365/);
+  await assert.rejects(buildOwnerOperation(A, 'gift_mana', { sender: B, manaPerDay: 0n, days: 7 }), /more than 0/);
+  await assert.rejects(buildOwnerOperation(A, 'withdraw', { to: A, value: 1n }), /not the station/);
+  await assert.rejects(buildOwnerOperation(A, 'set_price', { token: B, price_1d: 10n ** 13n }), /10,000/);
+  await assert.rejects(buildOwnerOperation(A, 'nope', {}), /Unknown/);
+  const gift = await buildOwnerOperation(A, 'gift_mana', { sender: B, manaPerDay: MANA, days: 14 });
+  assert.equal(gift.call_contract.contract_id, A);
+  assert.equal(gift.call_contract.entry_point, ENTRY.gift_mana);
+  const end = await buildOwnerOperation(A, 'gift_mana', { sender: B, days: 0 });
+  assert.equal(end.call_contract.entry_point, ENTRY.gift_mana);
+});
+
+test('a purchase is an approve for exactly the price, then buy_plan; anything else is refused', async () => {
+  await assert.rejects(buildBuyPlan({ station: A, buyer: B, sender: C, manaPerDay: MANA, days: 3, token: D, price: 1n }), /1, 7 or 30/);
+  await assert.rejects(buildBuyPlan({ station: A, buyer: B, sender: C, manaPerDay: 1n, days: 7, token: D, price: 1n }), /1 to 1,000,000/);
+  const ops = await buildBuyPlan({ station: A, buyer: B, sender: C, manaPerDay: 10n * MANA, days: 7, token: D, price: 200_000n });
+  assert.equal(ops.length, 2);
+  assert.equal(ops[0].call_contract.contract_id, D);
+  assert.equal(ops[1].call_contract.contract_id, A);
+  assert.equal(ops[1].call_contract.entry_point, ENTRY.buy_plan);
+  const header = { payer: B, chain_id: 'x' };
+  verifyStationTransaction({ header, operations: ops }, { payer: B, station: A, operations: ops, payment: { token: D } });
+  assert.throws(() => verifyStationTransaction({ header: { ...header, payer: C }, operations: ops }, { payer: B, station: A, operations: ops, payment: { token: D } }), /another account pays/);
+  const swapped = [ops[0], { call_contract: { ...ops[1].call_contract, contract_id: C } }];
+  assert.throws(() => verifyStationTransaction({ header, operations: swapped }, { payer: B, station: A, operations: ops, payment: { token: D } }), /another contract/);
+  assert.throws(() => verifyStationTransaction({ header, operations: ops }, { payer: B, station: A, operations: ops }), /another contract/);
+});
+
+test('sponsored transactions: the station pays, the sender is the payee', () => {
+  assert.deepEqual(sponsoredOptions({ station: A, sender: B, rcLimit: 50_000_000n }), { payer: A, payee: B, rcLimit: '50000000' });
+  assert.throws(() => sponsoredOptions({ station: A, sender: A, rcLimit: 1n }), /Sender/);
+  assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 0n }), /more than 0/);
+  assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 1001n * MANA }), /1,000 Mana/);
+});

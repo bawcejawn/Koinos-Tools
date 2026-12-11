@@ -195,7 +195,9 @@
     "test:bug-bounty": "node --test tools/bug-bounty/e2e/bug-bounty.e2e.js",
     "bug-bounty": "node tools/bug-bounty/src/cli.js",
     "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js",
-    "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js"
+    "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js",
+    "build:mana-sponsor-contract": "npm ci --prefix tools/mana-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/mana-sponsor/contract",
+    "test:mana-sponsor": "npm run build:mana-sponsor-contract && node --test tools/mana-sponsor/e2e/mana-sponsor.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
