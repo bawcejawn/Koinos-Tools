@@ -545,7 +545,8 @@ export async function buildAction(kind, params, ctx) {
           (pool.lockMs ?? 0n) > 0n
             ? `Your whole stake in this pool is then locked until about ${new Date(Number((now > pool.startMs ? now : pool.startMs) + pool.lockMs)).toLocaleString()}${pool.earlyExit ? ' (you may leave sooner, but you give up your unclaimed rewards)' : ': nobody can take it out sooner, not even you'}.`
             : 'You can take it back at any time.',
-          ...((pool.minStake ?? 0n) > 0n && (ctx.stake?.staked ?? 0n) + amount < pool.minStake ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
+          // (a minimum of 0 never shows: a positive amount is never below it; AB-147 M0026 was this redundant check)
+          ...((ctx.stake?.staked ?? 0n) + amount < (pool.minStake ?? 0n) ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
         ],
         deposit: { token: pool.stakeToken, amount, style },
       };

@@ -105,3 +105,40 @@ test('AB-114: a mainnet take with no second node is refused before any node is a
     /No second node to check this deal with\. Nothing was sent\./);
   assert.equal(asked, 0);
 });
+
+// AB-147 M0005: cancel_to does not exist on version 1, so a v1 deal is refused before anything is built or signed.
+test('cancel_to on the version 1 escrow is refused before anything is built or signed (behaviour, fake node)', async () => {
+  const { sendEscrowAction, MAINNET_CHAIN_ID, ESCROW_ABI, TEMPLATE_CODE } = await import('../src/escrow.js');
+  const { Serializer, utils } = await import('koilib');
+  const ser = new Serializer(ESCROW_ABI.koilib_types);
+  const v1 = Object.keys(TEMPLATE_CODE).find((k) => TEMPLATE_CODE[k] === 'koinos-tools-escrow/1');
+  const hash = Uint8Array.from([0x12, 0x20, ...Buffer.from(v1, 'hex')]);
+  const meta = Uint8Array.from([0x0a, hash.length + 8, 0x0a, hash.length, ...hash, 0x18, 1, 0x20, 1, 0x28, 1]);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const { method } = JSON.parse(init.body);
+    assert.equal(method, 'chain.invoke_system_call');
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: Buffer.from(meta).toString('base64url') } }));
+  };
+  const B = 'escrow.deal';
+  const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  const deal = { id: '1', maker: A, give_token: KOIN, give_amount: '5', get_token: KOIN, get_amount: '5', deadline: String(Date.now() + 86_400_000), state: 1 };
+  const answers = {
+    [ESCROW_ABI.methods.get_info.entry_point]: async () => ser.serialize({ template: 'koinos-tools-escrow/1', deal_count: '1', max_days: 366 }, 'escrow.info'),
+    [ESCROW_ABI.methods.get_deal.entry_point]: async () => ser.serialize(deal, B),
+  };
+  let signed = false;
+  const provider = {
+    getChainId: async () => MAINNET_CHAIN_ID,
+    getHeadInfo: async () => ({ head_block_time: String(Date.now()) }),
+    readContract: async (op) => ({ result: utils.encodeBase64url(await answers[op.entry_point]()) }),
+    call: async (method) => { throw new Error(`unexpected ${method}`); },
+  };
+  try {
+    await assert.rejects(
+      sendEscrowAction({ provider, nodeUrl: 'https://api.koinos.io', signer: { getAddress: () => A, signTransaction: () => { signed = true; } }, escrow: DEPLOYMENTS.mainnet, network: 'mainnet', action: 'cancel_to', id: 1n, to: A, verified: [KOIN] }),
+      /This escrow is version 1: it can only cancel back to the maker\. Nothing was sent\./,
+    );
+  } finally { globalThis.fetch = realFetch; }
+  assert.equal(signed, false);
+});
