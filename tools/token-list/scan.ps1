@@ -3,7 +3,7 @@
 
   Paste this one line into PowerShell (change 8080 if your node's JSON-RPC uses another port):
 
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080
+    & ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080
 
   To only check that your node answers, and change nothing, add -CheckOnly at the end of that line.
 
@@ -51,8 +51,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # makes downloads much faster in Windows PowerShell 5.1
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 
-$ZipUrl = 'https://github.com/bawcejawn/Koinos-Tools/archive/refs/heads/main.zip'
-$IssueUrl = 'https://github.com/bawcejawn/Koinos-Tools/issues/new?title=Contract%20scan%20result'
+$ZipUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/archive/main/koinos-tools-main.zip'
+$IssueUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issue[title]=Contract%20scan%20result'
 $Mainnet = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA=='
 $Marker = '.koinos-tools-scan'
 $MinNode = 22
@@ -182,7 +182,7 @@ try {
     $zip = Join-Path $work 'main.zip'
     Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
     Expand-Archive -LiteralPath $zip -DestinationPath $work
-    $from = Join-Path $work 'Koinos-Tools-main'
+    $from = Join-Path $work 'koinos-tools-main'
     if (-not (Test-Path -LiteralPath (Join-Path $from 'package.json'))) { Fail 'The download did not look like the Koinos Tools repository. Nothing was installed.' }
   }
   New-Item -ItemType Directory -Path $InstallDir | Out-Null

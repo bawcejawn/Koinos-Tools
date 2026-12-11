@@ -32,10 +32,10 @@ test('the library is read only and has no Node-only imports where the browser us
   }
 });
 
-test('the mainnet check workflow is read only and runs the check', () => {
-  const yml = read('.github/workflows/burn-rewards-mainnet.yml');
-  assert.match(yml, /permissions:\n {2}contents: read/);
-  assert.match(yml, /run: npm run burn-rewards -- --check/);
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ burn\-rewards\ \-\-\ \-\-check/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ burn\-rewards\ \-\-\ \-\-check/);
 });
 
 test('CI runs the page test', () => {

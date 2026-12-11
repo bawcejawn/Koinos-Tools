@@ -9,7 +9,7 @@
 export const STANDARD = 'koinos-scam-reports/1';
 export const CONFIRMED = 'scam-confirmed';
 export const REJECTED = 'scam-rejected';
-export const REPO = 'bawcejawn/Koinos-Tools';
+export const REPO = 'bawcejawn-group/koinos-tools'; // on GitLab since 2026-12-10
 export const KINDS = Object.freeze({ 'A token': 'token', 'A contract': 'contract', 'A wallet address': 'wallet', 'A website': 'site' });
 export const REASONS = Object.freeze({
   'Fake copy of a real token or app': 'fake-copy',
@@ -77,7 +77,7 @@ export function buildReports(issues, { updated = null } = {}) {
     name: 'Koinos Tools scam reports',
     network: 'mainnet',
     updated,
-    about: `Scam tokens, contracts, wallets and websites reported at https://github.com/${REPO}/issues and checked by hand. Only confirmed reports are listed.`,
+    about: `Scam tokens, contracts, wallets and websites reported at https://gitlab.com/${REPO}/-/issues and checked by hand. Only confirmed reports are listed.`,
     reports: [...byTarget.values()].sort((a, b) => a.target.localeCompare(b.target)),
   };
 }
@@ -107,15 +107,55 @@ export function reportLine(r) {
   return `Reported as a scam: ${REASON_WORDS[r.reason] ?? 'a scam'} (checked report #${r.issue}).`;
 }
 
-/** A link that opens the GitHub form with the fields filled in. */
+/**
+ * A link that opens a new GitLab issue with the report filled in. The body uses the same "### Heading" sections as the
+ * old GitHub form (and .gitlab/issue_templates/scam-report.md), so the same reader turns it into a report.
+ */
 export function reportUrl({ kind, target, reason }) {
-  const u = new URL(`https://github.com/${REPO}/issues/new`);
-  u.searchParams.set('template', 'scam-report.yml');
-  u.searchParams.set('title', `Scam report: ${String(target ?? '').slice(0, 80)}`);
-  const kindLabel = Object.keys(KINDS).find((k) => KINDS[k] === kind);
-  const reasonLabel = Object.keys(REASONS).find((k) => REASONS[k] === reason);
-  if (kindLabel) u.searchParams.set('kind', kindLabel);
-  if (target) u.searchParams.set('target', String(target).slice(0, 300));
-  if (reasonLabel) u.searchParams.set('reason', reasonLabel);
+  const u = new URL(`https://gitlab.com/${REPO}/-/issues/new`);
+  const kindLabel = Object.keys(KINDS).find((k) => KINDS[k] === kind) ?? '';
+  const reasonLabel = Object.keys(REASONS).find((k) => REASONS[k] === reason) ?? '';
+  const t = String(target ?? '').replace(/[\r\n]+/g, ' ').slice(0, 300);
+  u.searchParams.set('issue[title]', `Scam report: ${t.slice(0, 80)}`);
+  u.searchParams.set('issue[description]', [
+    '### What is it?', kindLabel || '_No response_',
+    '### Address or link', t || '_No response_',
+    '### What kind of scam?', reasonLabel || '_No response_',
+    '### What happened?', '_Tell us what happened, with links. Never share a private key or seed words._',
+  ].join('\n\n'));
   return u.href;
+}
+
+// ---- same code as a reported scam (item 74) ----
+
+// A code fingerprint shared by more contracts than this is a common template (a standard token, a pool): a scam
+// that used it says nothing about the others, so it is never used for a same-code warning.
+export const SAME_CODE_MAX_MEMBERS = 25;
+
+/**
+ * Code fingerprints of reported scam tokens and contracts: Map codeSha256 -> [report]. reports: indexReports(file);
+ * audit: indexAudit(code-audit file). Only code that is NOT a known, named project (confidence "known") and that at
+ * most SAME_CODE_MAX_MEMBERS contracts run is kept, so a common template never makes every copy look like a scam.
+ */
+export function scamCodeIndex(reports, audit) {
+  const out = new Map();
+  if (!reports?.size || !audit?.byAddress) return out;
+  for (const r of reports.values()) {
+    if (!['token', 'contract'].includes(r.kind)) continue;
+    const family = audit.byAddress.get(r.target);
+    if (!family || family.confidence === 'known' || !(family.members <= SAME_CODE_MAX_MEMBERS)) continue;
+    out.set(family.codeSha256, [...(out.get(family.codeSha256) ?? []), r]);
+  }
+  return out;
+}
+
+/** The report whose code an address runs (not the address's own report), or null. family: its code family. */
+export function sameCodeReport(scamCodes, family, address) {
+  const list = family ? scamCodes?.get(family.codeSha256) : null;
+  return list?.find((r) => r.target !== address) ?? null;
+}
+
+/** One plain line for a same-code warning. */
+export function sameCodeLine(r) {
+  return `It runs the same code as ${r.target}, which was reported as a scam: ${REASON_WORDS[r.reason] ?? 'a scam'} (checked report #${r.issue}). Same code does not prove the same people are behind it, but treat it with care.`;
 }

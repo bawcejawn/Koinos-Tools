@@ -1,7 +1,7 @@
 # My Koinos app
 
 A small Koinos app: connect Kondor, see balances, send KOIN with a plain-words preview before your wallet signs.
-Made from the [Koinos Tools starter app](https://bawcejawn.github.io/Koinos-Tools/starter-app/) (MIT).
+Made from the [Koinos Tools starter app](https://koinos-tools.pages.dev/starter-app/) (MIT).
 
 ## Run it
 
@@ -25,6 +25,6 @@ or any static host.
 ## Safety
 
 - The app never asks for a private key or seed phrase. Kondor signs.
-- Before Kondor opens, the [preview before signing](https://bawcejawn.github.io/Koinos-Tools/sign-preview/) box
+- Before Kondor opens, the [preview before signing](https://koinos-tools.pages.dev/sign-preview/) box
   shows what the send does; Cancel stops it.
 - Amounts use exact whole-number math; addresses are checked for typos; each send uses at most `maxManaKoin` of Mana.

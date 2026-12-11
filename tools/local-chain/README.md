@@ -4,7 +4,7 @@ One command starts a private Koinos chain on your own computer, with test KOIN a
 Every other tool in this repo is tested on it. It never connects to mainnet or to any other node.
 
 Step-by-step help for Windows beginners is on the website:
-https://bawcejawn.github.io/Koinos-Tools/local-chain/
+https://koinos-tools.pages.dev/local-chain/
 
 ## Quick start
 
@@ -24,7 +24,7 @@ containers) and [Node.js](https://nodejs.org) 22 or newer.
   ([install.ps1](install.ps1); add ` -CheckOnly` at the end of the line to preview):
 
   ```powershell
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))
+  & ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))
   ```
 - **Windows, start again later / stop:** after the first install, paste one of these into PowerShell
   (Ctrl+C in the chain window also stops it):

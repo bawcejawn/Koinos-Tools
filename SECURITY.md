@@ -10,7 +10,7 @@ anything that does, treat it as a security problem and report it.
 
 The website (every tool page people sign from) is published by `.github/workflows/pages.yml`. Its first job,
 `gate`, checks with GitHub that the commit being published is the merge of a pull request into `main`. A commit
-pushed straight to `main` is never built or published, not even by the scheduled data refresh (audit AB-046).
+pushed straight to `main` is never built or published, (audit AB-046).
 
 The repo owner should also turn on GitHub's own protection (Settings → Rules → Rulesets → New branch ruleset, target
 `main`): "Restrict deletions", "Block force pushes" and "Require a pull request before merging", plus Settings →

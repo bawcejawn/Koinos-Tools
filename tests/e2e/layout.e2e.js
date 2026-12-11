@@ -105,7 +105,7 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     assert.equal(await page.locator('#all-tools-fold[open]').count(), 0);
     assert.equal(await page.locator('.tool-card:visible').count(), 0);
     assert.ok(await page.locator('.group-card').count() >= 5);
-    assert.equal(await page.locator('a.pocket-link[href="https://pocket-signer.github.io/"]').count(), 1);
+    assert.equal(await page.locator('a.pocket-link[href="https://pocket-signer.pages.dev/"]').count(), 1);
     // The guides sit together at the top of Home, and not in the top bar (Carl, 2026-12-09)
     assert.equal(await page.locator('.hero-banners a.book-banner').count(), 2);
     assert.equal(await page.locator('.site-guides, a.site-guide').count(), 0);
@@ -429,7 +429,7 @@ test('table of contents: parts and numbered sections, filter, links from the top
     for (const t of JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((x) => x.status === 'live' && x.page)) {
       assert.ok(inMenu.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is in the All tools menu`);
     }
-    assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.github.io/"]').count(), 1);
+    assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.pages.dev/"]').count(), 1);
     await page.click('.site-menu[open] .mega-group >> nth=0');
     await page.waitForURL(/contents\/\?group=wallet$/);
     // a group's own page: only that group, its name as the title

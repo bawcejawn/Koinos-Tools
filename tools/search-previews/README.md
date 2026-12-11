@@ -1,7 +1,7 @@
 # Found in search, nice when shared
 
 A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.
-Page: https://bawcejawn.github.io/Koinos-Tools/search-previews/
+Page: https://koinos-tools.pages.dev/search-previews/
 
 ## How it works
 
@@ -12,7 +12,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/search-previews/
   link shows. `npm run search-previews -- --check` (and `npm test`) fail when a page is out of date: run it whenever
   `site/tools.json` gains a live page.
 - `npm run search-previews -- feeds` writes `site/new-on-koinos/feed.xml` and `site/this-week/feed.xml` from the
-  lists the Pages build has just made (git-ignored; the Pages build runs it every 30 minutes).
+  lists the Pages build has just made (git-ignored; the Pages build runs it every hour).
 - `npm run search-previews:image` redraws `site/assets/share-card.png` (1200 x 630) with Playwright's Chromium.
 
 ## Tests

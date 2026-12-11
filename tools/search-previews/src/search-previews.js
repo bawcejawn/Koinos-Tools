@@ -2,7 +2,7 @@
 // when its link is shared, the sitemap search engines read, and RSS feeds for New on Koinos and This week.
 // No network: everything is made from site/tools.json and the site's own files. Runs in Node.js 22+ and the browser.
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_NAME = 'Koinos Tools';
 export const IMAGE = 'assets/share-card.png';
 export const IMAGE_ALT = 'Koinos Tools: free tools for everyone on Koinos';
@@ -151,7 +151,7 @@ export function mondayOf(time) {
 
 /**
  * RSS for This week on Koinos, from the page's summary (summarizeWeek of tools/this-week). One entry per calendar week,
- * so a reader sees one new item a week, not one every 30 minutes; its numbers are the latest for that week.
+ * so a reader sees one new item a week, not one every hour; its numbers are the latest for that week.
  */
 export function thisWeekFeed(summary, base = SITE_URL) {
   const page = urlOf('this-week', base);

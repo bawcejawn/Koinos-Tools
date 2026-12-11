@@ -25,3 +25,20 @@ GitHub), which is the model here: a public, checked list in a repo, read by tool
   spender, held token, used contract or the wallet itself is a red finding. The file is checked first
   (`validateReports`); a damaged file is left out and named, never trusted. Reports are for Koinos mainnet only.
 - The page reads only its own `reports.json` (CSP `connect-src 'self'`) and opens GitHub with `noopener`.
+
+## Item 74: Same code as a known scam
+
+An upgrade of the wallet scanner, built on item 71's checked reports and the code audit's fingerprints.
+
+- **Prior art:** none on Koinos. On other chains, scanners such as Token Sniffer and De.Fi flag "same code as a
+  known scam" by bytecode similarity. We match exact code fingerprints only (sha256 of the uploaded code), which
+  gives no false matches from similar code, at the cost of missing scams that changed one byte.
+- **Why not every copy:** most Koinos tokens run a few shared templates (the chain memory has 329 code families;
+  the top ones have hundreds of members). A scam that used a standard template says nothing about the others, so
+  code run by more than 25 contracts (`SAME_CODE_MAX_MEMBERS`), or code the audit knows as a named project, is
+  never used for this warning.
+- **Wording:** "Same code does not prove the same people are behind it, but treat it with care." A spender
+  running the code is red (cancel the allowance), a token held or contract used is amber. The reported address
+  itself keeps its own, clearer report line.
+- **Code:** `scamCodeIndex`, `sameCodeReport`, `sameCodeLine` in `tools/report-scam/src/report-scam.js`; findings
+  of kind `same-code` in `tools/wallet-scanner/src/scanner.js`.

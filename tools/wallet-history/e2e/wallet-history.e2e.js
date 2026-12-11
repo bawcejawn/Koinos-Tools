@@ -59,7 +59,7 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   // A token list for this chain, so TKN has its name.
   const tokenList = {
     ...read('site/token-list/mainnet.json'), network: 'local', chainId: info.chainId, codeTemplates: [], lookalikes: [],
-    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://github.com/bawcejawn/Koinos-Tools' }], checked: '2026-12-05' }],
+    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://gitlab.com/bawcejawn-group/koinos-tools' }], checked: '2026-12-05' }],
   };
   assert.deepEqual(validateList(tokenList), []);
   const ctx = makeContext({ chainId: info.chainId, files: { tokenList }, book: [{ address: B, label: 'Bob' }], chain: { url } });

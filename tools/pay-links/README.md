@@ -3,7 +3,7 @@
 Ask for a payment with a link or QR code: "Pay 5 KOIN to @sam for one loaf". The payer opens it, checks
 a preview and pays in their own wallet (Kondor). Anyone with the link sees Paid or Not paid yet, read
 from the chain. No server, no sign-up.
-Page: https://bawcejawn.github.io/Koinos-Tools/pay-links/
+Page: https://koinos-tools.pages.dev/pay-links/
 
 ## How it works
 

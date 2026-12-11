@@ -22,7 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [22, 24, 26]
+        # Pull requests test Node 22 (the oldest we support) on both systems; main and manual runs test every Node
+        # version (2026-12-10: fewer jobs per push).
+        node: ${{ github.event_name == 'pull_request' && fromJSON('[22]') || fromJSON('[22, 24, 26]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,58 +34,6 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci --no-audit --no-fund
       - run: npm test
-
-  local-chain:
-    # Starts a real local Koinos chain in Docker and tests it end to end.
-    # Linux only: GitHub's Windows machines cannot run Linux containers.
-    name: Local chain end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:chain
-
-  wallet-connect:
-    # The one "Connect wallet" for the whole site in a real browser, with a stand-in Kondor that shares two
-    # public addresses: remembered across pages, reloads and tabs, account switcher, Disconnect; and the
-    # wallet scanner's calm "scan again" line when the node is busy. No network.
-    name: Wallet connect, every page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:wallet-connect
-
-  layout:
-    # Every page of the website in a real browser (Chromium), at desktop and phone width: no
-    # sideways scroll, no blocked or broken script, the three opening sections. No network.
-    name: Website layout, every page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:layout
-
   installer-windows:
     # The one-paste setup (tools/local-chain/install.ps1), run the way Carl runs it: Windows
     # PowerShell 5.1, as a script block, downloading the real ZIP of main from GitHub.
@@ -165,74 +115,6 @@ jobs:
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
-
-  koilib-fixes:
-    # The koilib fixes (timeouts, Mana estimates) on a real local chain in Docker. Linux only.
-    name: koilib fixes end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:koilib-fixes
-
-  allowances:
-    # The allowance checker on a real local chain in Docker, then its web page in a real browser
-    # (Chromium, with a stand-in for the Kondor wallet that signs with a throwaway test key). Linux only.
-    name: Allowance checker end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      # Downloads the Chromium build that matches the pinned playwright version.
-      - run: node scripts/install-browser.js
-      - run: npm run test:allowances
-
-  token-list:
-    # The token list's chain reader on a real local chain in Docker, then its web page in a real
-    # browser (Chromium), with the page's mainnet calls answered by the local chain. Linux only.
-    name: Token list end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-list
-
-  source-verification:
-    # Contract source verification on a real local chain in Docker, then its web page in a real
-    # browser (Chromium). Linux only.
-    name: Source verification end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:source-verification
-
   source-rebuild:
     # Rebuilds every published verification record from its public source, from scratch, in
     # Docker (site/source-verification/records/). Fails if any fingerprint differs.
@@ -250,174 +132,6 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run verify-source -- rebuild-all
-
-  swap-quote:
-    # The swap and quote library on a real local chain in Docker: quotes read from the chain, then
-    # real swaps on a pool contract (A Few Pools' pool, downloaded at a pinned commit and checked
-    # against its SHA-256 fingerprint), paying exactly what was quoted; then the web page in a real
-    # browser, with the mainnet node answered from recorded mainnet answers. Linux only.
-    name: Swap and quote end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      # Downloads the Chromium build that matches the pinned playwright version (for the page test).
-      - run: node scripts/install-browser.js
-      - run: npm run test:swap-quote
-
-  twap-price:
-    # The price feed reference contract: built with the pinned compiler (the build must match
-    # tools/twap-price/contract/wasm.sha256), deployed on a real local chain in Docker and checked
-    # against the standard's test numbers, then its web page in a real browser. Linux only.
-    name: Price feed end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:twap-price
-
-  escrow:
-    # The escrow contract: built with the pinned compiler (the build must match
-    # tools/escrow/contract/wasm.sha256), deployed and used on a real local chain in Docker (make, take,
-    # cancel, deadline refunds, every refusal, the deploy key locked out), then its web page in a real browser.
-    # Linux only.
-    name: Escrow end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:escrow
-
-  token-launch:
-    # The launch token template: built with the pinned compiler (the build must match
-    # tools/token-launch/contract/wasm.sha256), launched on a real local chain in Docker, bought and sold
-    # on a real A Few Pools pool with taxes, every owner action, then its web page in a real browser.
-    # Linux only.
-    name: Token launch end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-launch
-
-  dao-voting:
-    # The DAO voting contract: built with the pinned compiler (the build must match
-    # tools/dao-voting/contract/wasm.sha256), deployed and used on a real local chain in Docker (set up,
-    # propose, vote with locked tokens, withdraw, results with a fast-clock TEST ONLY build, every refusal,
-    # attacks), then its web page in a real browser. Linux only.
-    name: DAO voting end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:dao-voting
-
-  raffle:
-    # The raffle draw with real blocks of a local chain in Docker: lock, wait for the deciding blocks to be
-    # final, draw, check on the command line and in its web page in a real browser. Linux only.
-    name: Raffle end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:raffle
-
-  token-lock:
-    # The token lock template: built with the pinned compiler (the build must match
-    # tools/token-lock/contract/wasm.sha256), set up on a real local chain in Docker, real locks, vesting
-    # and staking pools with rewards in two tokens, every rule and a pre-load attack, then its web page in
-    # a real browser. Linux only.
-    name: Token lock end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-lock
-
-  cross-chain-swap:
-    # Cross-chain swaps: the Koinos lock contract built with the pinned compiler (must match
-    # tools/cross-chain-swap/contract/wasm.sha256) and the EVM one with the pinned solc (must match
-    # evm/runtime.sha256), a local Koinos chain in Docker plus a local EVM chain (hardhat node from npm),
-    # swaps both ways, refunds, refusals, attack contracts, then its web page in a real browser. Linux only.
-    name: Cross-chain swaps end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:cross-chain-swap
-
-  evm-fuzz:
-    # The EVM swap contract (published build, checked against evm/runtime.sha256) under 3,000 random actions on
-    # a local hardhat chain: locks, claims with right and wrong secrets, refunds, payOuts, token freezes and
-    # pauses, clock jumps. Every coin is accounted for after every step. No Docker. Linux only.
-    name: EVM swap contract random actions (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:evm-fuzz
-
   evm-scan:
     # Slither (free static analysis by Trail of Bits) on the EVM swap contract, pinned versions. Fails on any
     # finding not explained in tools/cross-chain-swap/README.md ("Slither's notes that are left out on purpose").
@@ -438,758 +152,6 @@ jobs:
           solc-select use 0.8.28
           solc --version
       - run: npm run scan:evm
-
-  book-rewards:
-    # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
-    # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
-    # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key,
-    # and a BUN DAO made with our DAO voting template (votes lock, count and return BUN).
-    # Linux only.
-    name: Book reward token end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:book-rewards
-
-  book-flour:
-    # FLOUR, the picture book's taxed reward token: built with the pinned compiler (the build must match
-    # tools/book-flour/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and A Few Pools'
-    # published pool contract (pinned download): claims, 2% taxes on buys and sells, runs that add the tax to the
-    # FLOUR/BUN pool with the shares locked, owner rules, every refusal and attack, a random stress run. Linux only.
-    name: Book FLOUR token end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:book-flour
-
-  book-sponsor:
-    # The picture book's Mana sponsor: built with the pinned compiler (the build must match
-    # tools/book-sponsor/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and FLOUR.
-    # Brand-new wallets with no KOIN claim with the sponsor paying; every other transaction, a claim that would
-    # fail, its own key and a withdraw by anyone but the owner are refused. Then the book set-up page in a real
-    # browser sets up BUN, FLOUR and a sponsor with a stand-in Kondor. Linux only.
-    name: Book Mana sponsor end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:book-sponsor
-
-  multisig:
-    # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
-    # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN
-    # that need 2 of 3 owners, revoke, cancel, expiry, swapping an owner, every refusal, a call-back attack and a
-    # pre-load attack, then its web page in a real browser. Linux only.
-    name: Multisig end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:multisig
-
-  community-polls:
-    # Community polls: built with the pinned compiler (the build must match
-    # tools/community-polls/contract/wasm.sha256), made and used on a real local chain in Docker (set up, questions,
-    # thumbs up and down, token-weighted votes and recounts, owner hand-over, the two-key upgrade, every refusal and
-    # attack), then its web page in a real browser. Linux only.
-    name: Community polls end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:community-polls
-
-  upgrades:
-    # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
-    # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the
-    # local chain. Linux only.
-    name: Upgrade transparency end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:upgrades
-
-  tx-explainer:
-    # The transaction explainer on a real local chain in Docker (a real transfer and unlimited approve,
-    # explained before and after sending), then its web page in a real browser. Linux only. Read only.
-    name: Transaction explainer end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:tx-explainer
-
-  sign-preview:
-    # Preview before signing: a test app on another origin loads the add-on with its integrity hash
-    # and sends real transactions on a local chain in Docker. Continue sends; Cancel, Esc and a box
-    # that cannot load stop the transaction before the wallet is asked. Linux only.
-    name: Preview before signing end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:sign-preview
-
-  wallet-scanner:
-    # The wallet safety scanner on a real local chain in Docker (an unknown contract and a plain
-    # wallet with allowances, a look-alike token), then its web page in a real browser pointed at
-    # the local chain. Linux only. Read only.
-    name: Wallet scanner end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:wallet-scanner
-
-  airdrop:
-    # The airdrop tool on a real local chain in Docker: the audit gate, then real batches of token
-    # transfers signed by a throwaway test key, back to back, then its web page in a real browser
-    # with a stand-in Kondor. Linux only. Never touches mainnet.
-    name: Airdrop end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:airdrop
-
-  airdrop-claims:
-    # The shared claims contract built from source (pinned compiler) and checked against its fingerprint,
-    # then on a real local chain in Docker: code lock, airdrops set up with the page's code, claims, end
-    # dates (chain time moved forward), burn, and the claim page in a real browser. Never touches mainnet.
-    name: Airdrop claims end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:airdrop-claims
-
-  wallet-history:
-    # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,
-    # the kit's grant), told in words, then its web page in a real browser pointed at the local
-    # chain (filter, CSV download). Linux only. Read only.
-    name: Wallet history end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:wallet-history
-
-  portfolio:
-    # Portfolio on a real local chain in Docker (two wallets added up, balances only), then its web
-    # page in a real browser: on the local chain, and with its mainnet calls answered from real
-    # mainnet pool data (dollar values, sell warnings, copies left out). Linux only. Read only.
-    name: Portfolio end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:portfolio
-
-
-  address-book:
-    # Address book and address check on a real local chain in Docker (a used wallet, an unused
-    # address, a token), then its page in a real browser: save, reload, watch list, file round trip.
-    # Linux only. Never touches mainnet.
-    name: Address book end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:address-book
-
-
-  mana-calculator:
-    # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
-    # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
-    # page's mainnet calls answered by the local chain. Linux only. Read only on mainnet: never used.
-    name: Mana calculator end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:mana-calculator
-
-  burn-rewards:
-    # The burn and block reward page in a real browser, against a fake node (no chain needed).
-    name: Burn and block reward page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:burn-rewards
-
-  koincity-stakes:
-    # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout, then claim,
-    # unstake and unlock sent on a real local chain in Docker to a TEST ONLY stand-in with KoinCity's layout.
-    name: KoinCity stakes page and actions (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:koincity-stakes
-
-  liquidity-positions:
-    # The liquidity positions page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
-    name: Liquidity positions page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:liquidity-positions
-
-  token-report-card:
-    # The token report card page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
-    name: Token report card page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-report-card
-
-  known-contracts:
-    # The known contracts page in a real browser, against a pretend node.
-    name: Known contracts page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:known-contracts
-
-  chain-memory:
-    # The chain memory page in a real browser (reads only the site's own files).
-    name: Chain memory page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:chain-memory
-
-  contract-finder:
-    # The contract finder page in a real browser (reads only the site's own files).
-    name: Contract finder page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:contract-finder
-
-  book-app:
-    # The picture book as an app, in a real browser: install details, offline after one visit, Get the app, Share.
-    name: Book app (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:book-app
-
-  koin-usd-price:
-    # The KOIN price page in a real browser, against a pretend node with real mainnet pool answers.
-    name: KOIN price page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:koin-usd-price
-
-  swap-links:
-    # The swap links page in a real browser. Nothing is loaded from afewpools.com (the test blocks it).
-    name: Swap links page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:swap-links
-
-  pool-depth:
-    # The pool depth board in a real browser, against a pretend node with real mainnet pool answers.
-    name: Pool depth page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:pool-depth
-
-  contract-diff:
-    # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
-    # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.
-    name: Contract diff end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:contract-diff
-
-  chain-memory-refresh:
-    # The chain memory refresh on a real local chain in Docker: a test contract uploaded and upgraded,
-    # read only up to the last irreversible block. Never touches mainnet.
-    name: Chain memory refresh end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:chain-memory-refresh
-
-  names:
-    # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
-    # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page
-    # in a real browser with a stand-in Kondor. Linux only. Never touches mainnet.
-    name: Names end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:names
-
-  pay-links:
-    # Pay me links on a real local chain in Docker: real payments with a memo found in the payee's history,
-    # a wallet that changes the payment caught, double payments refused, then the page in a real browser
-    # with a stand-in Kondor. Linux only. Never touches mainnet.
-    name: Pay me links end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:pay-links
-
-  pocket-signer:
-    # Pocket Signer's page in a phone-sized browser, against a pretend node: open a key, the check box,
-    # Cancel sends nothing, Sign sends one transaction signed by that key, Disconnect, no storage, no frames.
-    name: Pocket Signer page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:pocket-signer
-
-  pocket-signer-chain:
-    # Pocket Signer's sends on a real local chain in Docker (KOIN and a token, from a WIF and a backup
-    # file, Disconnect before Sign, no Mana), then the page sending on that chain. Never touches mainnet.
-    name: Pocket Signer end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:pocket-signer-chain
-
-  split-bill:
-    # The split the bill page in a real browser, against a pretend node: split a bill, open it, see who
-    # has paid, and each "Pay my share" opening the right Pay me link. Read only.
-    name: Split the bill page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:split-bill
-
-  tip-jar:
-    # The tip jar page in a real browser, against a pretend node: make a button (the snippet escaped, one
-    # line, no script), open a jar, pick an amount and land on the right Pay me link. Read only.
-    name: Tip jar page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:tip-jar
-
-  wallet-proof:
-    # Prove I own this wallet in a real browser, with a stand-in Kondor that signs with a key made for the
-    # test: ask, sign, check, and every tampered proof caught. No chain needed.
-    name: Wallet proof page (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:wallet-proof
-
-  gift-links:
-    # Gift links: the gift contract built with the pinned compiler (the build must match
-    # tools/gift-links/contract/wasm.sha256), then on a real local chain in Docker: make, claim, take back,
-    # expiry, a claim copied from the network pointed at another wallet, a relay contract, a fee token, the
-    # deploy key locked out, a seeded random run; then the page in a real browser. Linux only.
-    name: Gift links end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:gift-links
-
-  health-board:
-    # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,
-    # producers from real blocks, the scheduled check's files), then its web page in a real browser,
-    # with the mainnet nodes answered by the local chain. Linux only. Read only.
-    name: Health board end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:health-board
-
-  token-holders:
-    # Token holders on a real local chain in Docker: test tokens minted to many accounts, moved and
-    # emptied, every holder found with exact balances; then its web page in a real browser, with the
-    # mainnet node answered by the local chain. Linux only. The tool only reads.
-    name: Token holders end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-holders
-
-  fast-tx:
-    # Research item 18 on a real local chain in Docker: today's limits on back-to-back transactions
-    # (nonce clash, 10 waiting, dry-run nonce, Mana held 60 blocks) and the proposed sender. Linux only.
-    name: Back-to-back transactions end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:fast-tx
-
-  abi-registry:
-    # The ABI registry on a real local chain in Docker (uploads with and without an ABI, read back
-    # through contract_meta_store; a real transfer decoded; the whole-chain scan turned into an ABI
-    # index), then its web page in a real browser, with the page's mainnet calls answered by the
-    # local chain. Linux only. Read only, except test uploads and one transfer on the local chain.
-    name: ABI registry end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:abi-registry
-
-  governance:
-    # The governance tracker on a real local chain in Docker, with the official governance contract
-    # (built with its 10-block test weeks): proposals submitted, voted on by the kit's producer and
-    # followed to the end; then its web page in a real browser, with the mainnet nodes answered by
-    # the local chain. Linux only. Only the local chain is written to.
-    name: Governance tracker end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:governance
-
-  rpc-nodes:
-    # The public node list on a real local chain in Docker: the health board check writes the ranked
-    # file, the read-only client fails over from dead and silent nodes; then the page in a real
-    # browser, with the mainnet nodes answered by the local chain. Linux only. Read only.
-    name: Public node list end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:rpc-nodes
-
-  event-recipes:
-    # The alert recipes on a real local chain in Docker (real transfers, balances, Mana, code and
-    # producer checks, issues on a stand-in GitHub), then the page in a real browser. Linux only.
-    name: Event alerts end-to-end (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:event-recipes
-
   event-action:
     # The alert as people use it: this repo's GitHub Action, on GitHub's own Node.js (no setup),
     # reading real mainnet data. Read only, and "alert: print" only prints: no issue, no failure.
@@ -1216,366 +178,6 @@ jobs:
           address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
           below: '1'
           alert: print
-
-  kit:
-    # The starter kit (npm run new-tool): on a copy of the repo it plans and builds a read-only tool and an
-    # app tool, proves npm test passes once their TODOs are filled, then runs both new pages in a browser.
-    name: Starter kit for new tools (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:kit
-
-  token-grades:
-    # The Every token, graded page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Every token, graded page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:token-grades
-
-  new-on-koinos:
-    # The New on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "New on Koinos page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:new-on-koinos
-
-  this-week:
-    # The This week on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "This week on Koinos page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:this-week
-
-  contract-safety:
-    # The Contract safety check page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Contract safety check page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:contract-safety
-  official-links:
-    # The Official links page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Official links page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:official-links
-  predeploy-check:
-    # The Pre-deploy checklist page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Pre-deploy checklist page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:predeploy-check
-  glossary:
-    # The Plain-word glossary page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Plain-word glossary page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:glossary
-  game-kit:
-    # Game kit: the contract built with the pinned compiler (the build must match tools/game-kit/contract/wasm.sha256),
-    # used on a real local chain in Docker (set up, check-ins and streaks over TEST ONLY 4-second days, scores and the
-    # top 10, badges, owner hand-over, the seal, a relay attack, every refusal), then its page in a real browser with
-    # a pretend node. Linux only.
-    name: "Game kit end-to-end (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:game-kit
-  why-wont-it-send:
-    # The Why won't it send? page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Why won't it send? page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:why-wont-it-send
-  mana-budget:
-    # The Mana budget helper page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Mana budget helper page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:mana-budget
-  fair-game-helpers:
-    # The Fair game helpers page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Fair game helpers page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:fair-game-helpers
-  koinos-card:
-    # The My Koinos card page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "My Koinos card page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:koinos-card
-  which-wallet:
-    # The Which wallet should I use? page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Which wallet should I use? page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:which-wallet
-  get-koin:
-    # The Get KOIN safely page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Get KOIN safely page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:get-koin
-  connect-button-kit:
-    # The Connect button kit page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Connect button kit page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:connect-button-kit
-  site-tour:
-    # The Guided tour page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Guided tour page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:site-tour
-  spot-the-fake:
-    # The Spot the fake page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Spot the fake page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:spot-the-fake
-  trivia-daily:
-    # The Koinos trivia daily page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Koinos trivia daily page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:trivia-daily
-  koin-clicker:
-    # The Koin clicker daily page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Koin clicker daily page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:koin-clicker
-  streak-garden:
-    # The Streak garden page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Streak garden page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:streak-garden
-
-  egg-hunt:
-    # Easter egg hunt: the basket contract built with the pinned compiler (the build must match
-    # tools/egg-hunt/contract/wasm.sha256), used on a real local chain in Docker (set up, eggs, refills, send-ins,
-    # finds, shrinking and share rewards, caps, pause, end times, secret words, withdraws, owner hand-over, the seal,
-    # relay and token attacks, a random stress run checking the books every step), then its page in a real browser:
-    # finds and owner actions on that chain, hidden eggs on pages. Linux only. Never mainnet.
-    name: "Easter egg hunt end-to-end (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:egg-hunt
-
-  report-scam:
-    # The Report a scam page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Report a scam page (ubuntu-latest)"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:report-scam
   starter-app:
     # The Starter app page in a real browser (no node), then the template app itself on a real local chain in
     # Docker: connect, balances, a send through the preview box and a stand-in Kondor, Cancel, refusals. Linux only.
@@ -1593,12 +195,13 @@ jobs:
       - run: node scripts/install-browser.js
       - run: npm run test:starter-app
       - run: npm run test:starter-app-chain
-  code-cookbook:
-    # Code cookbook: every chain recipe on a real local chain in Docker (sends, Mana caps, approvals, another payer,
-    # events), a check that none was skipped, then the page in a real browser. Linux only.
-    name: "Code cookbook end-to-end (ubuntu-latest)"
+  pages-1:
+    # 11 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: wallet-connect, layout, evm-fuzz, burn-rewards, koincity-stakes, liquidity-positions, token-report-card, known-contracts, chain-memory, contract-finder, book-app.
+    name: "Pages in a browser, part 1 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1608,15 +211,63 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:code-cookbook
-  boss-raid:
-    # Boss raid: the contract built with the pinned compiler (the build must match tools/boss-raid/contract/wasm.sha256),
-    # used on a real local chain in Docker (set up, hits with the damage checked against the block, slaying and new
-    # bosses, the top 10, a TEST ONLY 4-second day, the seal, a relay attack, every refusal), then its page in a real
-    # browser with a stand-in Kondor on the same chain. Linux only.
-    name: "Boss raid end-to-end (ubuntu-latest)"
+      # The one "Connect wallet" for the whole site in a real browser, with a stand-in Kondor that shares two
+      # public addresses: remembered across pages, reloads and tabs, account switcher, Disconnect; and the
+      # wallet scanner's calm "scan again" line when the node is busy. No network.
+      - name: "Wallet connect, every page"
+        timeout-minutes: 15
+        run: npm run test:wallet-connect
+      # Every page of the website in a real browser (Chromium), at desktop and phone width: no
+      # sideways scroll, no blocked or broken script, the three opening sections. No network.
+      - name: "Website layout, every page"
+        timeout-minutes: 15
+        run: npm run test:layout
+      # The EVM swap contract (published build, checked against evm/runtime.sha256) under 3,000 random actions on
+      # a local hardhat chain: locks, claims with right and wrong secrets, refunds, payOuts, token freezes and
+      # pauses, clock jumps. Every coin is accounted for after every step. No Docker. Linux only.
+      - name: "EVM swap contract random actions"
+        timeout-minutes: 20
+        run: npm run test:evm-fuzz
+      # The burn and block reward page in a real browser, against a fake node (no chain needed).
+      - name: "Burn and block reward page"
+        timeout-minutes: 15
+        run: npm run test:burn-rewards
+      # The KoinCity stakes page in a real browser, against a pretend node in KoinCity's real layout, then claim,
+      # unstake and unlock sent on a real local chain in Docker to a TEST ONLY stand-in with KoinCity's layout.
+      - name: "KoinCity stakes page and actions"
+        timeout-minutes: 15
+        run: npm run test:koincity-stakes
+      # The liquidity positions page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
+      - name: "Liquidity positions page"
+        timeout-minutes: 15
+        run: npm run test:liquidity-positions
+      # The token report card page in a real browser, against a pretend node in A Few Pools' and KoinDX's real layouts.
+      - name: "Token report card page"
+        timeout-minutes: 15
+        run: npm run test:token-report-card
+      # The known contracts page in a real browser, against a pretend node.
+      - name: "Known contracts page"
+        timeout-minutes: 15
+        run: npm run test:known-contracts
+      # The chain memory page in a real browser (reads only the site's own files).
+      - name: "Chain memory page"
+        timeout-minutes: 15
+        run: npm run test:chain-memory
+      # The contract finder page in a real browser (reads only the site's own files).
+      - name: "Contract finder page"
+        timeout-minutes: 15
+        run: npm run test:contract-finder
+      # The picture book as an app, in a real browser: install details, offline after one visit, Get the app, Share.
+      - name: "Book app"
+        timeout-minutes: 15
+        run: npm run test:book-app
+  pages-2:
+    # 11 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: koin-usd-price, swap-links, pool-depth, pocket-signer, split-bill, tip-jar, wallet-proof, token-grades, new-on-koinos, this-week, contract-safety.
+    name: "Pages in a browser, part 2 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 165
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1626,12 +277,61 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:boss-raid
-  word-of-the-block:
-    # The Word of the block page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Word of the block page (ubuntu-latest)"
+      # The KOIN price page in a real browser, against a pretend node with real mainnet pool answers.
+      - name: "KOIN price page"
+        timeout-minutes: 15
+        run: npm run test:koin-usd-price
+      # The swap links page in a real browser. Nothing is loaded from afewpools.com (the test blocks it).
+      - name: "Swap links page"
+        timeout-minutes: 15
+        run: npm run test:swap-links
+      # The pool depth board in a real browser, against a pretend node with real mainnet pool answers.
+      - name: "Pool depth page"
+        timeout-minutes: 15
+        run: npm run test:pool-depth
+      # Pocket Signer's page in a phone-sized browser, against a pretend node: open a key, the check box,
+      # Cancel sends nothing, Sign sends one transaction signed by that key, Disconnect, no storage, no frames.
+      - name: "Pocket Signer page"
+        timeout-minutes: 15
+        run: npm run test:pocket-signer
+      # The split the bill page in a real browser, against a pretend node: split a bill, open it, see who
+      # has paid, and each "Pay my share" opening the right Pay me link. Read only.
+      - name: "Split the bill page"
+        timeout-minutes: 15
+        run: npm run test:split-bill
+      # The tip jar page in a real browser, against a pretend node: make a button (the snippet escaped, one
+      # line, no script), open a jar, pick an amount and land on the right Pay me link. Read only.
+      - name: "Tip jar page"
+        timeout-minutes: 15
+        run: npm run test:tip-jar
+      # Prove I own this wallet in a real browser, with a stand-in Kondor that signs with a key made for the
+      # test: ask, sign, check, and every tampered proof caught. No chain needed.
+      - name: "Wallet proof page"
+        timeout-minutes: 15
+        run: npm run test:wallet-proof
+      # The Every token, graded page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Every token, graded page"
+        timeout-minutes: 15
+        run: npm run test:token-grades
+      # The New on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "New on Koinos page"
+        timeout-minutes: 15
+        run: npm run test:new-on-koinos
+      # The This week on Koinos page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "This week on Koinos page"
+        timeout-minutes: 15
+        run: npm run test:this-week
+      # The Contract safety check page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Contract safety check page"
+        timeout-minutes: 15
+        run: npm run test:contract-safety
+  pages-3:
+    # 11 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: official-links, predeploy-check, glossary, why-wont-it-send, mana-budget, fair-game-helpers, koinos-card, which-wallet, get-koin, connect-button-kit, site-tour.
+    name: "Pages in a browser, part 3 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 165
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1641,12 +341,57 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:word-of-the-block
-  scavenger-hunt:
-    # The Chain scavenger hunt page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Chain scavenger hunt page (ubuntu-latest)"
+      # The Official links page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Official links page"
+        timeout-minutes: 15
+        run: npm run test:official-links
+      # The Pre-deploy checklist page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Pre-deploy checklist page"
+        timeout-minutes: 15
+        run: npm run test:predeploy-check
+      # The Plain-word glossary page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Plain-word glossary page"
+        timeout-minutes: 15
+        run: npm run test:glossary
+      # The Why won't it send? page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Why won't it send? page"
+        timeout-minutes: 15
+        run: npm run test:why-wont-it-send
+      # The Mana budget helper page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Mana budget helper page"
+        timeout-minutes: 15
+        run: npm run test:mana-budget
+      # The Fair game helpers page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Fair game helpers page"
+        timeout-minutes: 15
+        run: npm run test:fair-game-helpers
+      # The My Koinos card page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "My Koinos card page"
+        timeout-minutes: 15
+        run: npm run test:koinos-card
+      # The Which wallet should I use? page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Which wallet should I use? page"
+        timeout-minutes: 15
+        run: npm run test:which-wallet
+      # The Get KOIN safely page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Get KOIN safely page"
+        timeout-minutes: 15
+        run: npm run test:get-koin
+      # The Connect button kit page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Connect button kit page"
+        timeout-minutes: 15
+        run: npm run test:connect-button-kit
+      # The Guided tour page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Guided tour page"
+        timeout-minutes: 15
+        run: npm run test:site-tour
+  pages-4:
+    # 10 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: spot-the-fake, trivia-daily, koin-clicker, streak-garden, report-scam, word-of-the-block, scavenger-hunt, search-previews, installable-app, partner-links.
+    name: "Pages in a browser, part 4 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1656,12 +401,77 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:scavenger-hunt
-  search-previews:
-    # The Found in search, nice when shared page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Found in search, nice when shared page (ubuntu-latest)"
+      # The Spot the fake page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Spot the fake page"
+        timeout-minutes: 15
+        run: npm run test:spot-the-fake
+      # The Koinos trivia daily page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Koinos trivia daily page"
+        timeout-minutes: 15
+        run: npm run test:trivia-daily
+      # The Koin clicker daily page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Koin clicker daily page"
+        timeout-minutes: 15
+        run: npm run test:koin-clicker
+      # The Streak garden page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Streak garden page"
+        timeout-minutes: 15
+        run: npm run test:streak-garden
+      # The Report a scam page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Report a scam page"
+        timeout-minutes: 15
+        run: npm run test:report-scam
+      # The Word of the block page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Word of the block page"
+        timeout-minutes: 15
+        run: npm run test:word-of-the-block
+      # The Chain scavenger hunt page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Chain scavenger hunt page"
+        timeout-minutes: 15
+        run: npm run test:scavenger-hunt
+      # The Found in search, nice when shared page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Found in search, nice when shared page"
+        timeout-minutes: 15
+        run: npm run test:search-previews
+      # The Install the hub as an app page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Install the hub as an app page"
+        timeout-minutes: 15
+        run: npm run test:installable-app
+      # The Partner links page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Partner links page"
+        timeout-minutes: 15
+        run: npm run test:partner-links
+      # The Weekly challenge page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Weekly challenge page"
+        timeout-minutes: 15
+        run: npm run test:weekly-challenge
+      # The Secret Santa draw on the raffle page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Secret Santa draw page"
+        timeout-minutes: 15
+        run: npm run test:secret-santa
+      # The bracket maker on the raffle page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Bracket maker page"
+        timeout-minutes: 15
+        run: npm run test:bracket-maker
+      # The Classroom pack page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Classroom pack page"
+        timeout-minutes: 15
+        run: npm run test:classroom-pack
+      # The Sponsor spots page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Sponsor spots page"
+        timeout-minutes: 15
+        run: npm run test:sponsor-spots
+      # The I think I got hacked page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "I think I got hacked page"
+        timeout-minutes: 15
+        run: npm run test:got-hacked
+  chain-1:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: local-chain, koilib-fixes, allowances, token-list, source-verification.
+    name: "Local chain and browser, part 1 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1671,12 +481,37 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:search-previews
-  installable-app:
-    # The Install the hub as an app page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Install the hub as an app page (ubuntu-latest)"
+      # Starts a real local Koinos chain in Docker and tests it end to end.
+      # Linux only: GitHub's Windows machines cannot run Linux containers.
+      - name: "Local chain end-to-end"
+        timeout-minutes: 30
+        run: npm run test:chain
+      # The koilib fixes (timeouts, Mana estimates) on a real local chain in Docker. Linux only.
+      - name: "koilib fixes end-to-end"
+        timeout-minutes: 30
+        run: npm run test:koilib-fixes
+      # The allowance checker on a real local chain in Docker, then its web page in a real browser
+      # (Chromium, with a stand-in for the Kondor wallet that signs with a throwaway test key). Linux only.
+      - name: "Allowance checker end-to-end"
+        timeout-minutes: 30
+        run: npm run test:allowances
+      # The token list's chain reader on a real local chain in Docker, then its web page in a real
+      # browser (Chromium), with the page's mainnet calls answered by the local chain. Linux only.
+      - name: "Token list end-to-end"
+        timeout-minutes: 30
+        run: npm run test:token-list
+      # Contract source verification on a real local chain in Docker, then its web page in a real
+      # browser (Chromium). Linux only.
+      - name: "Source verification end-to-end"
+        timeout-minutes: 30
+        run: npm run test:source-verification
+  chain-2:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: swap-quote, twap-price, escrow, token-launch, dao-voting.
+    name: "Local chain and browser, part 2 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1686,12 +521,47 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:installable-app
-  partner-links:
-    # The Partner links page in a real browser, with a pretend node. Read only, never mainnet.
-    name: "Partner links page (ubuntu-latest)"
+      # The swap and quote library on a real local chain in Docker: quotes read from the chain, then
+      # real swaps on a pool contract (A Few Pools' pool, downloaded at a pinned commit and checked
+      # against its SHA-256 fingerprint), paying exactly what was quoted; then the web page in a real
+      # browser, with the mainnet node answered from recorded mainnet answers. Linux only.
+      - name: "Swap and quote end-to-end"
+        timeout-minutes: 30
+        run: npm run test:swap-quote
+      # The price feed reference contract: built with the pinned compiler (the build must match
+      # tools/twap-price/contract/wasm.sha256), deployed on a real local chain in Docker and checked
+      # against the standard's test numbers, then its web page in a real browser. Linux only.
+      - name: "Price feed end-to-end"
+        timeout-minutes: 30
+        run: npm run test:twap-price
+      # The escrow contract: built with the pinned compiler (the build must match
+      # tools/escrow/contract/wasm.sha256), deployed and used on a real local chain in Docker (make, take,
+      # cancel, deadline refunds, every refusal, the deploy key locked out), then its web page in a real browser.
+      # Linux only.
+      - name: "Escrow end-to-end"
+        timeout-minutes: 30
+        run: npm run test:escrow
+      # The launch token template: built with the pinned compiler (the build must match
+      # tools/token-launch/contract/wasm.sha256), launched on a real local chain in Docker, bought and sold
+      # on a real A Few Pools pool with taxes, every owner action, then its web page in a real browser.
+      # Linux only.
+      - name: "Token launch end-to-end"
+        timeout-minutes: 30
+        run: npm run test:token-launch
+      # The DAO voting contract: built with the pinned compiler (the build must match
+      # tools/dao-voting/contract/wasm.sha256), deployed and used on a real local chain in Docker (set up,
+      # propose, vote with locked tokens, withdraw, results with a fast-clock TEST ONLY build, every refusal,
+      # attacks), then its web page in a real browser. Linux only.
+      - name: "DAO voting end-to-end"
+        timeout-minutes: 30
+        run: npm run test:dao-voting
+  chain-3:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: raffle, token-lock, cross-chain-swap, book-rewards, book-flour.
+    name: "Local chain and browser, part 3 (ubuntu-latest)"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1701,4 +571,355 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: node scripts/install-browser.js
-      - run: npm run test:partner-links
+      # The raffle draw with real blocks of a local chain in Docker: lock, wait for the deciding blocks to be
+      # final, draw, check on the command line and in its web page in a real browser. Linux only.
+      - name: "Raffle end-to-end"
+        timeout-minutes: 30
+        run: npm run test:raffle
+      # The token lock template: built with the pinned compiler (the build must match
+      # tools/token-lock/contract/wasm.sha256), set up on a real local chain in Docker, real locks, vesting
+      # and staking pools with rewards in two tokens, every rule and a pre-load attack, then its web page in
+      # a real browser. Linux only.
+      - name: "Token lock end-to-end"
+        timeout-minutes: 30
+        run: npm run test:token-lock
+      # Cross-chain swaps: the Koinos lock contract built with the pinned compiler (must match
+      # tools/cross-chain-swap/contract/wasm.sha256) and the EVM one with the pinned solc (must match
+      # evm/runtime.sha256), a local Koinos chain in Docker plus a local EVM chain (hardhat node from npm),
+      # swaps both ways, refunds, refusals, attack contracts, then its web page in a real browser. Linux only.
+      - name: "Cross-chain swaps end-to-end"
+        timeout-minutes: 30
+        run: npm run test:cross-chain-swap
+      # The picture book's reward token (BUN, FLOUR): built with the pinned compiler (the build must match
+      # tools/book-rewards/contract/wasm.sha256), set up on a real local chain in Docker, claims once per wallet,
+      # holders-only and capped airdrops, claims through another contract, a pre-loaded address, the sealed key,
+      # and a BUN DAO made with our DAO voting template (votes lock, count and return BUN).
+      # Linux only.
+      - name: "Book reward token end-to-end"
+        timeout-minutes: 30
+        run: npm run test:book-rewards
+      # FLOUR, the picture book's taxed reward token: built with the pinned compiler (the build must match
+      # tools/book-flour/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and A Few Pools'
+      # published pool contract (pinned download): claims, 2% taxes on buys and sells, runs that add the tax to the
+      # FLOUR/BUN pool with the shares locked, owner rules, every refusal and attack, a random stress run. Linux only.
+      - name: "Book FLOUR token end-to-end"
+        timeout-minutes: 30
+        run: npm run test:book-flour
+  chain-4:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: book-sponsor, multisig, community-polls, upgrades, tx-explainer.
+    name: "Local chain and browser, part 4 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # The picture book's Mana sponsor: built with the pinned compiler (the build must match
+      # tools/book-sponsor/contract/wasm.sha256), set up on a real local chain in Docker next to BUN and FLOUR.
+      # Brand-new wallets with no KOIN claim with the sponsor paying; every other transaction, a claim that would
+      # fail, its own key and a withdraw by anyone but the owner are refused. Then the book set-up page in a real
+      # browser sets up BUN, FLOUR and a sponsor with a stand-in Kondor. Linux only.
+      - name: "Book Mana sponsor end-to-end"
+        timeout-minutes: 30
+        run: npm run test:book-sponsor
+      # The 2-of-3 multisig wallet: built with the pinned compiler (the build must match
+      # tools/multisig/contract/wasm.sha256), set up on a real local chain in Docker, real sends of a token and KOIN
+      # that need 2 of 3 owners, revoke, cancel, expiry, swapping an owner, every refusal, a call-back attack and a
+      # pre-load attack, then its web page in a real browser. Linux only.
+      - name: "Multisig end-to-end"
+        timeout-minutes: 30
+        run: npm run test:multisig
+      # Community polls: built with the pinned compiler (the build must match
+      # tools/community-polls/contract/wasm.sha256), made and used on a real local chain in Docker (set up, questions,
+      # thumbs up and down, token-weighted votes and recounts, owner hand-over, the two-key upgrade, every refusal and
+      # attack), then its web page in a real browser. Linux only.
+      - name: "Community polls end-to-end"
+        timeout-minutes: 30
+        run: npm run test:community-polls
+      # The upgrade watcher on a real local chain in Docker (deploys and upgrades a test contract),
+      # then its web page in a real browser (Chromium), with the page's mainnet calls answered by the
+      # local chain. Linux only.
+      - name: "Upgrade transparency end-to-end"
+        timeout-minutes: 30
+        run: npm run test:upgrades
+      # The transaction explainer on a real local chain in Docker (a real transfer and unlimited approve,
+      # explained before and after sending), then its web page in a real browser. Linux only. Read only.
+      - name: "Transaction explainer end-to-end"
+        timeout-minutes: 30
+        run: npm run test:tx-explainer
+  chain-5:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: sign-preview, wallet-scanner, airdrop, airdrop-claims, wallet-history.
+    name: "Local chain and browser, part 5 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # Preview before signing: a test app on another origin loads the add-on with its integrity hash
+      # and sends real transactions on a local chain in Docker. Continue sends; Cancel, Esc and a box
+      # that cannot load stop the transaction before the wallet is asked. Linux only.
+      - name: "Preview before signing end-to-end"
+        timeout-minutes: 30
+        run: npm run test:sign-preview
+      # The wallet safety scanner on a real local chain in Docker (an unknown contract and a plain
+      # wallet with allowances, a look-alike token), then its web page in a real browser pointed at
+      # the local chain. Linux only. Read only.
+      - name: "Wallet scanner end-to-end"
+        timeout-minutes: 30
+        run: npm run test:wallet-scanner
+      # The airdrop tool on a real local chain in Docker: the audit gate, then real batches of token
+      # transfers signed by a throwaway test key, back to back, then its web page in a real browser
+      # with a stand-in Kondor. Linux only. Never touches mainnet.
+      - name: "Airdrop end-to-end"
+        timeout-minutes: 30
+        run: npm run test:airdrop
+      # The shared claims contract built from source (pinned compiler) and checked against its fingerprint,
+      # then on a real local chain in Docker: code lock, airdrops set up with the page's code, claims, end
+      # dates (chain time moved forward), burn, and the claim page in a real browser. Never touches mainnet.
+      - name: "Airdrop claims end-to-end"
+        timeout-minutes: 30
+        run: npm run test:airdrop-claims
+      # Wallet history on a real local chain in Docker (a transfer, an unlimited and a set allowance,
+      # the kit's grant), told in words, then its web page in a real browser pointed at the local
+      # chain (filter, CSV download). Linux only. Read only.
+      - name: "Wallet history end-to-end"
+        timeout-minutes: 30
+        run: npm run test:wallet-history
+  chain-6:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: portfolio, address-book, mana-calculator, contract-diff, chain-memory-refresh.
+    name: "Local chain and browser, part 6 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # Portfolio on a real local chain in Docker (two wallets added up, balances only), then its web
+      # page in a real browser: on the local chain, and with its mainnet calls answered from real
+      # mainnet pool data (dollar values, sell warnings, copies left out). Linux only. Read only.
+      - name: "Portfolio end-to-end"
+        timeout-minutes: 30
+        run: npm run test:portfolio
+      # Address book and address check on a real local chain in Docker (a used wallet, an unused
+      # address, a token), then its page in a real browser: save, reload, watch list, file round trip.
+      # Linux only. Never touches mainnet.
+      - name: "Address book end-to-end"
+        timeout-minutes: 30
+        run: npm run test:address-book
+      # The Mana calculator on a real local chain in Docker (real transfers, approvals and an upload,
+      # their Mana read from real receipts), then its web page in a real browser (Chromium), with the
+      # page's mainnet calls answered by the local chain. Linux only. Read only on mainnet: never used.
+      - name: "Mana calculator end-to-end"
+        timeout-minutes: 30
+        run: npm run test:mana-calculator
+      # Contract diff on a real local chain in Docker: a test contract uploaded four times (new code,
+      # ABI and rights), read back and compared, then the page in a real browser. Never touches mainnet.
+      - name: "Contract diff end-to-end"
+        timeout-minutes: 30
+        run: npm run test:contract-diff
+      # The chain memory refresh on a real local chain in Docker: a test contract uploaded and upgraded,
+      # read only up to the last irreversible block. Never touches mainnet.
+      - name: "Chain memory refresh end-to-end"
+        timeout-minutes: 30
+        run: npm run test:chain-memory-refresh
+  chain-7:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: names, pay-links, pocket-signer-chain, gift-links, health-board.
+    name: "Local chain and browser, part 7 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # Name lookup and @name creation on a real local chain in Docker running the published Nicknames
+      # contract build (v3.3.0): names minted with a test wallet, read back both ways, then the page
+      # in a real browser with a stand-in Kondor. Linux only. Never touches mainnet.
+      - name: "Names end-to-end"
+        timeout-minutes: 30
+        run: npm run test:names
+      # Pay me links on a real local chain in Docker: real payments with a memo found in the payee's history,
+      # a wallet that changes the payment caught, double payments refused, then the page in a real browser
+      # with a stand-in Kondor. Linux only. Never touches mainnet.
+      - name: "Pay me links end-to-end"
+        timeout-minutes: 30
+        run: npm run test:pay-links
+      # Pocket Signer's sends on a real local chain in Docker (KOIN and a token, from a WIF and a backup
+      # file, Disconnect before Sign, no Mana), then the page sending on that chain. Never touches mainnet.
+      - name: "Pocket Signer end-to-end"
+        timeout-minutes: 30
+        run: npm run test:pocket-signer-chain
+      # Gift links: the gift contract built with the pinned compiler (the build must match
+      # tools/gift-links/contract/wasm.sha256), then on a real local chain in Docker: make, claim, take back,
+      # expiry, a claim copied from the network pointed at another wallet, a relay contract, a fee token, the
+      # deploy key locked out, a seeded random run; then the page in a real browser. Linux only.
+      - name: "Gift links end-to-end"
+        timeout-minutes: 40
+        run: npm run test:gift-links
+      # The node health checker on a real local chain in Docker (fresh, stuck and wrong-chain nodes,
+      # producers from real blocks, the scheduled check's files), then its web page in a real browser,
+      # with the mainnet nodes answered by the local chain. Linux only. Read only.
+      - name: "Health board end-to-end"
+        timeout-minutes: 30
+        run: npm run test:health-board
+  chain-8:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: token-holders, fast-tx, abi-registry, governance, rpc-nodes.
+    name: "Local chain and browser, part 8 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # Token holders on a real local chain in Docker: test tokens minted to many accounts, moved and
+      # emptied, every holder found with exact balances; then its web page in a real browser, with the
+      # mainnet node answered by the local chain. Linux only. The tool only reads.
+      - name: "Token holders end-to-end"
+        timeout-minutes: 30
+        run: npm run test:token-holders
+      # Research item 18 on a real local chain in Docker: today's limits on back-to-back transactions
+      # (nonce clash, 10 waiting, dry-run nonce, Mana held 60 blocks) and the proposed sender. Linux only.
+      - name: "Back-to-back transactions end-to-end"
+        timeout-minutes: 30
+        run: npm run test:fast-tx
+      # The ABI registry on a real local chain in Docker (uploads with and without an ABI, read back
+      # through contract_meta_store; a real transfer decoded; the whole-chain scan turned into an ABI
+      # index), then its web page in a real browser, with the page's mainnet calls answered by the
+      # local chain. Linux only. Read only, except test uploads and one transfer on the local chain.
+      - name: "ABI registry end-to-end"
+        timeout-minutes: 30
+        run: npm run test:abi-registry
+      # The governance tracker on a real local chain in Docker, with the official governance contract
+      # (built with its 10-block test weeks): proposals submitted, voted on by the kit's producer and
+      # followed to the end; then its web page in a real browser, with the mainnet nodes answered by
+      # the local chain. Linux only. Only the local chain is written to.
+      - name: "Governance tracker end-to-end"
+        timeout-minutes: 30
+        run: npm run test:governance
+      # The public node list on a real local chain in Docker: the health board check writes the ranked
+      # file, the read-only client fails over from dead and silent nodes; then the page in a real
+      # browser, with the mainnet nodes answered by the local chain. Linux only. Read only.
+      - name: "Public node list end-to-end"
+        timeout-minutes: 30
+        run: npm run test:rpc-nodes
+  chain-9:
+    # 5 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: event-recipes, kit, game-kit, egg-hunt, code-cookbook.
+    name: "Local chain and browser, part 9 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # The alert recipes on a real local chain in Docker (real transfers, balances, Mana, code and
+      # producer checks, issues on a stand-in GitHub), then the page in a real browser. Linux only.
+      - name: "Event alerts end-to-end"
+        timeout-minutes: 30
+        run: npm run test:event-recipes
+      # The starter kit (npm run new-tool): on a copy of the repo it plans and builds a read-only tool and an
+      # app tool, proves npm test passes once their TODOs are filled, then runs both new pages in a browser.
+      - name: "Starter kit for new tools"
+        timeout-minutes: 30
+        run: npm run test:kit
+      # Game kit: the contract built with the pinned compiler (the build must match tools/game-kit/contract/wasm.sha256),
+      # used on a real local chain in Docker (set up, check-ins and streaks over TEST ONLY 4-second days, scores and the
+      # top 10, badges, owner hand-over, the seal, a relay attack, every refusal), then its page in a real browser with
+      # a pretend node. Linux only.
+      - name: "Game kit end-to-end"
+        timeout-minutes: 30
+        run: npm run test:game-kit
+      # Easter egg hunt: the basket contract built with the pinned compiler (the build must match
+      # tools/egg-hunt/contract/wasm.sha256), used on a real local chain in Docker (set up, eggs, refills, send-ins,
+      # finds, shrinking and share rewards, caps, pause, end times, secret words, withdraws, owner hand-over, the seal,
+      # relay and token attacks, a random stress run checking the books every step), then its page in a real browser:
+      # finds and owner actions on that chain, hidden eggs on pages. Linux only. Never mainnet.
+      - name: "Easter egg hunt end-to-end"
+        timeout-minutes: 40
+        run: npm run test:egg-hunt
+      # Code cookbook: every chain recipe on a real local chain in Docker (sends, Mana caps, approvals, another payer,
+      # events), a check that none was skipped, then the page in a real browser. Linux only.
+      - name: "Code cookbook end-to-end"
+        timeout-minutes: 30
+        run: npm run test:code-cookbook
+  chain-10:
+    # 3 end-to-end tests one after another on one machine (2026-12-10: one job each was ~100 jobs per
+    # push, too much load on GitHub). A failing step fails the job; no step is skipped silently.
+    # Tests: boss-raid, proof-of-when, vortex-exploit.
+    name: "Local chain and browser, part 10 (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/install-browser.js
+      # Boss raid: the contract built with the pinned compiler (the build must match tools/boss-raid/contract/wasm.sha256),
+      # used on a real local chain in Docker (set up, hits with the damage checked against the block, slaying and new
+      # bosses, the top 10, a TEST ONLY 4-second day, the seal, a relay attack, every refusal), then its page in a real
+      # browser with a stand-in Kondor on the same chain. Linux only.
+      - name: "Boss raid end-to-end"
+        timeout-minutes: 30
+        run: npm run test:boss-raid
+      # Proof of when: real stamps on a local chain in Docker (sent, read back with their block time, every refusal),
+      # then its page in a real browser with a stand-in wallet on the same chain. Never mainnet.
+      - name: "Proof of when end-to-end"
+        timeout-minutes: 25
+        run: npm run test:proof-of-when
+      # The Vortex bridge exploit replay page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Vortex bridge exploit replay page"
+        timeout-minutes: 15
+        run: npm run test:vortex-exploit
+      # The Top tokens this week page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Top tokens this week page"
+        timeout-minutes: 15
+        run: npm run test:top-tokens
+      # Producer report cards on the health page in a real browser, with a pretend mainnet node. Read only.
+      - name: "Producer report cards page"
+        timeout-minutes: 15
+        run: npm run test:producer-cards

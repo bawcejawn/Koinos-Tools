@@ -51,7 +51,7 @@ export const MIN_RC = 10_000_000n;
 export const MAX_RC = 50_000_000n;
 export const MIN_MANA_KOIN = 20_000_000n;
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/gift-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/gift-links/';
 export const STATE = Object.freeze({ 1: 'open', 2: 'claimed', 3: 'returned' });
 export const MAX_DAYS = 366;
 export const MAX_NOTE = 100;

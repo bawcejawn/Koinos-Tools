@@ -1,8 +1,8 @@
 # Report a scam
 
-A simple GitHub form to report a scam token, contract, wallet or site, and an open list of the reports we checked.
+A simple GitLab form to report a scam token, contract, wallet or site, and an open list of the reports we checked.
 Checked reports show as red warnings in the wallet scanner and the address check.
-Page: https://bawcejawn.github.io/Koinos-Tools/report-scam/
+Page: https://koinos-tools.pages.dev/report-scam/
 
 ## How it works
 

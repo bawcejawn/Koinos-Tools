@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Found in search, nice when shared · Koinos Tools">
   <meta property="og:description" content="A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/search-previews/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/search-previews/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -74,11 +74,11 @@
     <p>Paste a feed address into any feed reader (Feedly, Inoreader, Thunderbird) to get news without visiting.</p>
     <ul class="feeds">
       <li><strong>New on Koinos</strong>: new tokens and contracts, with warning signs.
-        <div class="code"><button type="button" class="copy" data-copy="feed-new">Copy</button><pre id="feed-new">https://bawcejawn.github.io/Koinos-Tools/new-on-koinos/feed.xml</pre></div></li>
+        <div class="code"><button type="button" class="copy" data-copy="feed-new">Copy</button><pre id="feed-new">https://koinos-tools.pages.dev/new-on-koinos/feed.xml</pre></div></li>
       <li><strong>This week on Koinos</strong>: one roundup a week.
-        <div class="code"><button type="button" class="copy" data-copy="feed-week">Copy</button><pre id="feed-week">https://bawcejawn.github.io/Koinos-Tools/this-week/feed.xml</pre></div></li>
+        <div class="code"><button type="button" class="copy" data-copy="feed-week">Copy</button><pre id="feed-week">https://koinos-tools.pages.dev/this-week/feed.xml</pre></div></li>
       <li><strong>Sitemap</strong> (for search engines): every page of the site.
-        <div class="code"><button type="button" class="copy" data-copy="sitemap">Copy</button><pre id="sitemap">https://bawcejawn.github.io/Koinos-Tools/sitemap.xml</pre></div></li>
+        <div class="code"><button type="button" class="copy" data-copy="sitemap">Copy</button><pre id="sitemap">https://koinos-tools.pages.dev/sitemap.xml</pre></div></li>
     </ul>
 
     <h2>Code example</h2>
@@ -92,16 +92,16 @@ npm run search-previews -- --check</pre></div>
       <ul>
         <li>The command in the code example writes Open Graph tags (title, description, picture) into every page, between two marked comments, and <code>site/sitemap.xml</code>. A test fails when they are out of date.</li>
         <li>A page's own description is the one a shared link shows, so search results and chats say the same thing.</li>
-        <li>The Pages build writes the two RSS feeds from the lists it has just made (no network), every 30 minutes. This week has one entry per week.</li>
+        <li>The Pages build writes the two RSS feeds from the lists it has just made (no network), each time the site is published. This week has one entry per week.</li>
         <li>The preview above is read from the page itself, the same tags a chat app reads.</li>
       </ul>
       <h3>What already exists</h3>
       <p>Open Graph and RSS 2.0 are open standards every chat app and feed reader reads; nothing Koinos-specific was needed.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/search-previews">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/search-previews">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

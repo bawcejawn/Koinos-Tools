@@ -3,7 +3,7 @@
 //   npm run new-on-koinos                                  (from the repo's chain memory copy)
 //   npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet [--out site/new-on-koinos/new.json] [--site site]
 //
-// The Pages build runs it every 30 minutes, after the chain memory refresh and the token grades, so a new token
+// The Pages build runs it every hour, after the chain memory refresh and the token grades, so a new token
 // shows up on the page (and in the email alert) within about half an hour of its upload.
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';

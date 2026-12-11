@@ -39,11 +39,11 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
     // This repo, plus the official download pages named in help messages (never downloaded by the script).
-    assert.match(url, /^https:\/\/((github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
+    assert.match(url, /^https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
   }
   // The only thing it downloads is this repo's ZIP.
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
-  assert.doesNotMatch(text, /\birm\b(?! https:\/\/raw\.githubusercontent\.com\/bawcejawn)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
+  assert.doesNotMatch(text, /\birm\b(?! https:\/\/gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/raw\/main\/)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
   const ids = [...text.matchAll(/Winget-Install '([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(ids, ['Docker.DockerDesktop', 'Git.Git', 'OpenJS.NodeJS.LTS']);
   // git is installed only for the full check, and the full check runs the repo's own test runner.
@@ -61,7 +61,7 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
 });
 
 test('the guide page and README show the same one line, pointing at this script on main', () => {
-  const line = '& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))';
+  const line = '& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))';
   assert.ok(text.includes(line), 'install.ps1 header');
   const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');
   assert.ok(page.includes(line.replaceAll('&', '&amp;')), 'guide page');
@@ -140,7 +140,7 @@ test('the one-click file runs exactly the documented line, and nothing else', ()
   assert.doesNotMatch(cmd, /[^\x00-\x7F]/);
   const commands = cmd.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^(@echo off|rem\b|title\b|echo\b|pause$)/i.test(l));
   assert.deepEqual(commands, [
-    'powershell.exe -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))"',
+    'powershell.exe -NoProfile -Command "& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))"',
   ]);
   assert.doesNotMatch(cmd, /ExecutionPolicy/i);
   const page = readFileSync(join(REPO, 'site/local-chain/index.html'), 'utf8');

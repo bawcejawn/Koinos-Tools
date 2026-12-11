@@ -40,7 +40,7 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   const NOBODY = addr('address-book-e2e-nobody');
   const tokenList = {
     ...read('site/token-list/mainnet.json'), network: 'local', chainId: info.chainId, codeTemplates: [], lookalikes: [],
-    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://github.com/bawcejawn/Koinos-Tools' }], checked: '2026-12-05' }],
+    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://gitlab.com/bawcejawn-group/koinos-tools' }], checked: '2026-12-05' }],
   };
   const knowledge = makeKnowledge({ chainId: info.chainId, files: { tokenList } });
 
@@ -49,10 +49,13 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     let r;
     for (let i = 0; i < 30; i += 1) { // account_history indexes a block a moment after the chain accepts it
       r = await checkAddress(A, { url, chainId: info.chainId, book, knowledge });
-      if (r.verdict.level === 'ok') break;
+      if (r.facts.age?.entries > 0) break;
       await new Promise((res) => setTimeout(res, 1000));
     }
-    assert.equal(r.verdict.level, 'ok', JSON.stringify(r.findings));
+    // A wallet made minutes ago is "brand new" (item 73): the only amber note.
+    assert.equal(r.verdict.level, 'warning', JSON.stringify(r.findings));
+    assert.deepEqual(r.findings.filter((f) => f.level === 'warning' || f.level === 'danger').map((f) => f.text.replace(/ago .*/, 'ago')), ['First seen on Koinos less than a day ago']);
+    assert.ok(r.facts.age.first > Date.now() - 3600_000 && r.facts.age.last >= r.facts.age.first, JSON.stringify(r.facts.age));
     assert.ok(r.findings.some((f) => f.level === 'info' && f.text.startsWith('Saved in your address book on this browser as "Alice".')));
     assert.ok(r.findings.some((f) => /plain wallet/.test(f.text)));
 
@@ -112,6 +115,7 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await check();
     assert.match(await page.textContent('#verdict'), /.+/);
     assert.match(await page.textContent('#findings'), /plain wallet/);
+    assert.match(await page.textContent('#deal-list'), /Wallet age\s*less than a day \(since \d{4}-\d\d-\d\d\)\s*Last active\s*\d{4}-\d\d-\d\d\s*Scam reports\s*none on our checked list/);
     assert.equal(await page.inputValue('#entry-address'), A, 'the checked address is ready to save');
 
     await page.fill('#entry-label', 'Alice <b>x</b>');

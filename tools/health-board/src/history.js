@@ -1,9 +1,10 @@
 // The health board's history and its alert issue. A scheduled GitHub Actions job checks the nodes
-// every 30 minutes, adds one short entry to history.json and publishes it with the website, so the
+// every hour, adds one short entry to history.json and publishes it with the website, so the
 // page can show how often each node was up. No server and no database: the next run reads the
 // published file back and adds to it. Works in browsers and in Node.js.
 
 import { STATUSES, isUp } from './health.js';
+import { historyProducers, parseHistoryProducers } from './cards.js';
 
 export const HISTORY_FORMAT = 'koinos-health-history/1';
 export const LATEST_FORMAT = 'koinos-health-latest/1';
@@ -47,6 +48,7 @@ export function parseHistory(data, { nodeUrls = null } = {}) {
       alerts: keys(e.alerts),
       confirmed: keys(e.confirmed),
       opened: e.opened === true,
+      ...(parseHistoryProducers(e.prod) ? { prod: parseHistoryProducers(e.prod) } : {}),
     });
   }
   out.entries.sort((a, b) => a.t - b.t);
@@ -60,7 +62,7 @@ export function appendHistory(history, entry, { now = entry.t } = {}) {
 }
 
 // One history entry from one check.
-export function historyEntry({ t, nodes, alerts, confirmed = [], opened = false }) {
+export function historyEntry({ t, nodes, alerts, confirmed = [], opened = false, producers = null }) {
   const best = Math.max(0, ...nodes.filter((n) => n.ok).map((n) => n.height));
   return {
     t,
@@ -69,6 +71,7 @@ export function historyEntry({ t, nodes, alerts, confirmed = [], opened = false 
     alerts: alerts.map((a) => a.key),
     confirmed,
     opened,
+    ...(historyProducers(producers) ? { prod: historyProducers(producers) } : {}),
   };
 }
 

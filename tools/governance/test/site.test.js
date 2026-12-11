@@ -26,18 +26,10 @@ test('the page shows data only as text and imports only this repo\'s code', () =
   assert.match(app, /\.\.\/health-board\/nodes\.json/);
 });
 
-test('the scheduled check: read only on chain, issues written by a job that runs no repo code', () => {
-  const wf = read('.github/workflows/governance.yml');
-  assert.match(wf, /^permissions:\n {2}contents: read$/m);
-  const [checkJob, issueJob] = wf.split(/\n {2}issues:\n/);
-  assert.doesNotMatch(checkJob, /issues: write|contents: write/);
-  assert.match(checkJob, /npm run governance --/);
-  assert.match(checkJob, /persist-credentials: false/);
-  assert.match(issueJob, /issues: write/);
-  assert.doesNotMatch(issueJob, /checkout|npm |node /, 'the job that can write issues runs no code from the repo');
-  assert.match(issueJob, /github\.event_name != 'pull_request'/);
-  assert.match(issueJob, /\^\[0-9\]\+\$/, 'issue numbers are checked before use');
-  assert.doesNotMatch(wf, /\$\{\{ *(github\.event|steps\.[^}]*outputs)[^}]*\}\}[^\n]*run:/);
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ governance/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ governance/);
 });
 
 test('the e2e test has an npm script and a CI job; the test contract is pinned and git-ignored', () => {

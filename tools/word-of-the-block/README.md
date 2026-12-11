@@ -2,7 +2,7 @@
 
 A daily five-letter word, picked by the chain. Guess it in six tries; green is the right letter in the right place,
 yellow is in the word but elsewhere. Wins on days in a row make a streak.
-Page: https://bawcejawn.github.io/Koinos-Tools/word-of-the-block/
+Page: https://koinos-tools.pages.dev/word-of-the-block/
 
 ## How it works
 

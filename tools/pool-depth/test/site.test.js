@@ -34,8 +34,8 @@ test('scripts come from this site only, with no inline script', () => {
 
 test('links: A Few Pools first with a Swap on A Few Pools button, KoinDX second; all open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
-  for (const m of links) assert.ok(['github.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
-  for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  for (const m of links) assert.ok(['gitlab.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
+  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   const results = page.slice(page.indexOf('<section id="results"'), page.indexOf('</section>', page.indexOf('<section id="results"')));
   assert.match(results, /class="button"[^>]*>Swap on A Few Pools</);
   assert.ok(results.indexOf('afewpools.com') < results.indexOf('koindx-pools'), 'A Few Pools before KoinDX');
@@ -64,12 +64,11 @@ test('the site build copies the library and everything it imports', () => {
   }
 });
 
-test('the scheduled job: read only, publishes with the site, and the data folder is never in git', () => {
+test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ pool\-depth/, f);
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ pool\-depth/);
   assert.doesNotMatch(cli, /submit_transaction|privateKey|signTransaction|kondor/i);
-  const pages = read('.github/workflows/pages.yml');
-  assert.match(pages, /name: Pool depth from mainnet \(read only\)\s+continue-on-error: true[\s\S]*npm run pool-depth -- --out site\/pool-depth\/data\s+--previous "\$BASE\/pool-depth\/data\/history\.json"/);
-  assert.ok(pages.indexOf('npm run pool-depth') < pages.indexOf('upload-pages-artifact'), 'written before the site is uploaded');
   assert.match(read('.gitignore'), /^site\/pool-depth\/data\/$/m);
   assert.match(app, /getJson\('data\/latest\.json'\)\.then\(parseLatest\)/, 'published files are checked before use');
-  assert.match(app, /getJson\('data\/history\.json'\)\.then\(parseHistory\)/);
 });

@@ -2,7 +2,7 @@
 
 A no-code way to launch a Koinos token from one open, checked template, with optional buy and sell
 taxes, a team share, capped minting, launch limits, a trading start and on-chain links. Every option is
-honest by force: it is on chain for anyone to read, and after launch it can only move in holders' favour. Page: <https://bawcejawn.github.io/Koinos-Tools/token-launch/>
+honest by force: it is on chain for anyone to read, and after launch it can only move in holders' favour. Page: <https://koinos-tools.pages.dev/token-launch/>
 
 ## The template: `koinos-tools-launch-token/2`
 

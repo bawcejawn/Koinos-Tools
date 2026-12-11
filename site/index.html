@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Koinos Tools">
   <meta property="og:description" content="Free, open tools and standards for the whole Koinos community.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -23,6 +23,7 @@
   <script type="module" src="./assets/hub.js"></script>
   <script type="module" src="assets/wallet.js"></script>
   <script type="module" src="./assets/copy.js"></script>
+  <script type="module" src="./assets/sponsor-spot.js"></script>
 </head>
 <body class="hub">
   <header class="hero">
@@ -48,9 +49,9 @@
       <span class="go">Start →</span>
     </a>
     </div>
-    <p class="book-share">Share the book: <code id="book-link">https://sams-koinos-book.github.io/</code>
+    <p class="book-share">Share the book: <code id="book-link">https://sams-koinos-book.pages.dev/</code>
       <button type="button" class="copy" data-copy="book-link">Copy link</button></p>
-    <p class="pocket-line">📱 On a phone with no wallet app? <a class="pocket-link" href="https://pocket-signer.github.io/" target="_blank" rel="noopener">Pocket Signer</a> is one of the wallets in <strong>Connect wallet</strong>, next to Kondor.</p>
+    <p class="pocket-line">📱 On a phone with no wallet app? <a class="pocket-link" href="https://pocket-signer.pages.dev/" target="_blank" rel="noopener">Pocket Signer</a> is one of the wallets in <strong>Connect wallet</strong>, next to Kondor.</p>
   </header>
   <main>
     <section class="start" aria-labelledby="start-title">
@@ -72,13 +73,14 @@
     </section>
     <section class="fresh" aria-labelledby="fresh-title">
       <h2 id="fresh-title">Fresh on Koinos</h2>
-      <p class="hint">Updated every 30 minutes from the chain. Come back each week.</p>
+      <p class="hint">Read from the chain. Come back each week.</p>
       <div class="fresh-cards">
         <a class="fresh-card" href="./this-week/"><span class="tool-icon" aria-hidden="true">📅</span><span><strong>This week on Koinos</strong><span class="sub">The busiest contracts and the Koinos Fund, in 7 days.</span></span></a>
         <a class="fresh-card" href="./new-on-koinos/"><span class="tool-icon" aria-hidden="true">🆕</span><span><strong>New on Koinos</strong><span class="sub">Every new token and contract of the last 30 days.</span></span></a>
         <a class="fresh-card" href="./token-grades/"><span class="tool-icon" aria-hidden="true">🎓</span><span><strong>Every token, graded</strong><span class="sub">A report card grade for every token, with plain reasons.</span></span></a>
       </div>
     </section>
+    <div data-sponsor-spot="home" hidden></div>
     <section class="friends" aria-labelledby="friends-title">
       <h2 id="friends-title">Friends of Koinos Tools</h2>
       <div class="friend-cards">
@@ -94,7 +96,7 @@
       <h2 id="all-title">Find any tool</h2>
       <p class="hint">Type what you want to do, or <a href="contents/">📑 open the table of contents</a>: every tool on one page.</p>
       <div id="tools" aria-live="polite">Loading the tool list…</div>
-      <noscript>Turn on JavaScript to see the tool list, or read it in the README on GitHub.</noscript>
+      <noscript>Turn on JavaScript to see the tool list, or read it in the README on GitLab.</noscript>
     </section>
     <p class="more-links"><a href="./roadmap/">See what is coming next on the roadmap →</a></p>
     <section class="support" id="support" aria-labelledby="support-title">
@@ -108,7 +110,7 @@
   </main>
   <footer>
     <p>
-      Source and roadmap: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a>.
+      Source and roadmap: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a>.
       Official Koinos docs: <a href="https://docs.koinos.io/">docs.koinos.io</a>.
     </p>
   </footer>

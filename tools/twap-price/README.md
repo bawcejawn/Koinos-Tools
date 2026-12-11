@@ -3,7 +3,7 @@
 Reference code for the [Open Price Feed standard](../../standards/twap-price/README.md): a fair,
 time-weighted average price (TWAP) from Koinos DEX pools.
 
-- **Website (with a demo mode):** https://bawcejawn.github.io/Koinos-Tools/twap-price/
+- **Website (with a demo mode):** https://koinos-tools.pages.dev/twap-price/
 - **Standard, ABI, test numbers:** [`standards/twap-price/`](../../standards/twap-price/)
 
 | Folder | What it is |

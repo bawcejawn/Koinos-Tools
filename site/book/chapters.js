@@ -452,6 +452,30 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:point:smile', 'kim:think'], props: ['book'], say: 'Take the tour!' },
         tools: ['site-tour'],
       },
+      {
+        id: 'classroom-pack',
+        text: 'Sam\'s teacher reads this book with the whole class, then everyone plays the scam text quiz. Teachers get three free lessons, ready to print.',
+        scene: { bg: 'home', cast: ['sam:point:happy', 'kim:wave'], props: ['book'], say: 'Class game!' },
+        tools: ['classroom-pack'],
+      },
+      {
+        id: 'got-hacked',
+        text: 'Oh no! Kim signed on a fake site. Sam stays calm. Cancel spending rights. Make a new wallet. Move what is left. Warn others.',
+        scene: { bg: 'home', cast: ['kim:think', 'sam:point'], props: ['shield'], say: 'Stay calm!' },
+        tools: ['got-hacked'],
+      },
+      {
+        id: 'proof-of-when',
+        text: 'Mia writes a song. She stamps its fingerprint on Koinos. The song stays at home, but now anyone can see she had it first.',
+        scene: { bg: 'home', cast: ['mia:happy', 'sam:point'], props: ['book'], say: 'Mine first!' },
+        tools: ['proof-of-when'],
+      },
+      {
+        id: 'top-tokens',
+        text: 'Sam sees a big board of every token. He taps a column to sort it. A tiny pool jumps a lot, so it says thin.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['top-tokens'],
+      },
     ],
   },
   {
@@ -690,7 +714,7 @@ export const CHAPTERS = [
       },
       {
         id: 'alerts',
-        text: 'Sam wants a ding when coins arrive. An alert recipe sends Sam an email. Set it up once, free.',
+        text: 'Sam wants a ding when coins arrive. Email alerts are resting for now, so Sam peeks at the wallet page instead.',
         scene: { bg: 'night', cast: ['sam:phone:happy'], props: ['mail'], say: 'Ding!' },
         tools: ['event-recipes'],
       },
@@ -765,6 +789,18 @@ export const CHAPTERS = [
         text: 'Ten clues a week send Sam and Jo to real blocks and tokens on the chain. They find all ten and get a shiny badge.',
         scene: { bg: 'home', cast: ['sam:think', 'jo:happy:smile'], props: ['magnifier'], say: 'Found it!' },
         tools: ['scavenger-hunt'],
+      },
+      {
+        id: 'weekly-challenge',
+        text: 'This week the whole town has one goal: lots of new @names. Sam makes one, and the big bar fills up a little more.',
+        scene: { bg: 'home', cast: ['sam:cheer:happy', 'mia:wave'], props: ['blocks'], say: 'Go team!' },
+        tools: ['weekly-challenge'],
+      },
+      {
+        id: 'vortex-exploit',
+        text: 'A bridge keeps real coins safe while copies visit another town. A trickster fooled it into printing fake copies. Sam watches the replay and learns which locks would have stopped it.',
+        scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier'], say: 'Locks matter!' },
+        tools: ['vortex-exploit'],
       },
     ],
   },

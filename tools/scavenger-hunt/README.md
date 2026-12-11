@@ -1,7 +1,7 @@
 # Chain scavenger hunt
 
 Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.
-Page: https://bawcejawn.github.io/Koinos-Tools/scavenger-hunt/
+Page: https://koinos-tools.pages.dev/scavenger-hunt/
 
 ## How it works
 

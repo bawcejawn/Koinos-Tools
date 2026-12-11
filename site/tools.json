@@ -4,75 +4,43 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "weekly-challenge",
-    "streak-garden",
-    "boss-raid",
-    "word-of-the-block",
-    "scavenger-hunt",
-    "starter-app",
-    "code-cookbook",
-    "installable-app",
-    "own-domain",
-    "sponsor-spots",
-    "supporters-wall",
-    "ref-links",
-    "partner-links",
-    "auto-posts",
-    "search-previews",
-    "giveaway-mode",
-    "secret-santa",
-    "scam-message-check",
-    "proof-of-when",
-    "game-night",
-    "scam-text-quiz",
+    "token-profile",
+    "tax-report",
+    "token-logos",
+    "holder-snapshot",
+    "event-decoder",
+    "journeys",
+    "big-holder-moves",
+    "spam-filter",
+    "bug-bounty",
+    "contract-playground",
+    "invoice-tracker",
+    "receipts",
+    "mana-sponsor",
     "certificates",
-    "bracket-maker",
-    "split-bill-calculator",
-    "classroom-pack",
-    "got-hacked",
-    "report-scam",
-    "known-scam-code",
-    "wallet-trust",
-    "dead-or-alive",
-    "price-impact",
     "price-history",
     "old-koindx-shares",
-    "top-tokens",
     "price-alerts",
     "daily-summary",
     "share-cards",
-    "producer-cards",
-    "tax-report",
-    "token-profile",
-    "mana-sponsor",
-    "fairer-report-cards",
-    "token-logos",
     "shop-checkout",
-    "receipts",
     "morning-page",
     "governance-alerts",
     "koin-supply",
     "treasury-view",
-    "holder-snapshot",
-    "event-decoder",
     "token-compare",
     "unlock-calendar",
     "health-light",
-    "journeys",
     "backup-wallet",
-    "big-holder-moves",
     "recurring-payments",
     "other-languages",
     "producer-setup-check",
-    "spam-filter",
     "lock-expiry-alerts",
     "incident-banner",
-    "bug-bounty",
     "job-board",
     "merchant-directory",
     "testnet-faucet",
-    "contract-playground",
-    "invoice-tracker"
+    "own-domain"
   ],
   "tools": [
     {
@@ -276,7 +244,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "Get an email when something happens on Koinos: tokens arrive, a contract's code changes, a producer stops, a balance or Mana gets low. Free, set up once in your own GitHub.",
+      "summary": "Paused for now: these email alerts ran on a timer in your own GitHub account, which GitHub doesn't allow. A new way to get alerts is coming.",
       "page": "event-recipes"
     },
     {
@@ -686,7 +654,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "live",
-      "summary": "Every 30 minutes the free Pages build reads the newest irreversible blocks from a public node (read only) and adds new uploads and upgrades to Chain memory, so it never goes stale. Part of Chain memory.",
+      "summary": "A refresh reads the newest irreversible blocks (read only, run by hand on a node, never on a GitHub timer) and adds new uploads and upgrades to Chain memory, so it doesn't go stale. Part of Chain memory.",
       "page": "chain-memory",
       "upgrades": "chain-memory"
     },
@@ -724,7 +692,7 @@
       "kind": "upgrade",
       "category": "wallet",
       "status": "live",
-      "summary": "Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed every 30 minutes.",
+      "summary": "Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed every hour.",
       "page": "token-list",
       "upgrades": "token-list"
     },
@@ -749,7 +717,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an email alert recipe, so people see new projects (and new scams) the same day.",
+      "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an RSS feed, so people see new projects (and new scams) the same day.",
       "page": "new-on-koinos"
     },
     {
@@ -773,9 +741,9 @@
       "tagline": "See when a token was last used and if holders are still there",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The token report card shows when a token or contract was last used and whether holders are still there, so people avoid abandoned projects.",
-      "page": null,
+      "page": "token-report-card",
       "upgrades": "token-report-card"
     },
     {
@@ -848,9 +816,9 @@
       "tagline": "Check a wallet before you deal with it",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools.",
-      "page": null,
+      "page": "address-book",
       "upgrades": "address-book"
     },
     {
@@ -861,9 +829,9 @@
       "tagline": "Warns when a contract copies a reported scam",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "The wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first.",
-      "page": null,
+      "page": "wallet-scanner",
       "upgrades": "wallet-scanner"
     },
     {
@@ -875,7 +843,7 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "live",
-      "summary": "A new alert recipe: an email when a wallet gives a new approval, so a bad one is noticed before it is used.",
+      "summary": "An alert recipe for new approvals. Paused for now with the other email alerts (they ran on a GitHub timer).",
       "page": "event-recipes",
       "upgrades": "event-recipes"
     },
@@ -901,7 +869,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "A tablet page for a shop: type the price, show a QR code, it turns green when paid, with a daily total. Built on Pay me links; no server.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "receipts",
@@ -974,9 +943,10 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "planned",
-      "summary": "A new alert recipe: an email when KOIN or a token crosses a price you pick. Only built with an honest price nobody has to run a server for: the price read straight from the pool on chain, by the person's own free GitHub Action (no price API of ours).",
+      "summary": "A new alert: an email when KOIN or a token crosses a price you pick, with the price read straight from the pool on chain. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "daily-summary",
@@ -987,9 +957,10 @@
       "kind": "upgrade",
       "category": "developer",
       "status": "planned",
-      "summary": "A new alert recipe: a daily email of what came in, what went out and any new approvals.",
+      "summary": "A new alert: a daily email of what came in, what went out and any new approvals. Waits for a way to send alerts that needs no GitHub timer.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "which-wallet",
@@ -1037,7 +1008,7 @@
       "kind": "upgrade",
       "category": "network",
       "status": "planned",
-      "summary": "Token holders shows who held a token at any past block (read only, by a GitHub Action for big tokens), for fair airdrops and votes.",
+      "summary": "Token holders shows who held a token at any past block (read only, run by hand on a node for big tokens), for fair airdrops and votes.",
       "page": null,
       "upgrades": "token-holders"
     },
@@ -1063,7 +1034,8 @@
       "category": "network",
       "status": "planned",
       "summary": "A project's wallets, token locks and multisig in one plain page, so holders can see the project's money is safe (read only).",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "price-history",
@@ -1075,7 +1047,8 @@
       "category": "trading",
       "status": "planned",
       "summary": "A price chart for any token from past swaps on A Few Pools and KoinDX, with a Swap on A Few Pools button. Kept light: where KoinFlow already has live charts (like koinflow.netlify.app/trade/UP-KOIN), link there instead of building our own.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "every-pool",
@@ -1095,12 +1068,12 @@
       "number": 93,
       "name": "Top tokens this week",
       "icon": "🏆",
-      "tagline": "Most traded, most new holders, biggest movers",
+      "tagline": "Every token with a KOIN pool, live and sortable",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
-      "summary": "This week's most traded tokens, most new holders and biggest movers, each with its grade, an A Few Pools button and a KoinFlow chart link (no charts of our own).",
-      "page": null
+      "status": "live",
+      "summary": "A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).",
+      "page": "top-tokens"
     },
     {
       "id": "price-impact",
@@ -1110,9 +1083,9 @@
       "tagline": "Warn before a swap moves the price too much",
       "kind": "upgrade",
       "category": "trading",
-      "status": "planned",
+      "status": "live",
       "summary": "The swap quote snippet warns \"this swap moves the price 12%\" before signing, so apps stop painful mistakes on thin pools.",
-      "page": null,
+      "page": "swap-quote",
       "upgrades": "swap-quote"
     },
     {
@@ -1126,7 +1099,8 @@
       "status": "planned",
       "summary": "Liquidity positions finds forgotten shares in all 664 KoinDX pairs and shows how to take them out.",
       "page": null,
-      "upgrades": "liquidity-positions"
+      "upgrades": "liquidity-positions",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "price-embed",
@@ -1157,12 +1131,12 @@
       "number": 98,
       "name": "Producer report cards",
       "icon": "🏭",
-      "tagline": "Each block producer: blocks made, missed and uptime",
+      "tagline": "Each block producer: blocks made, fair share and uptime",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
-      "summary": "The network health page gets a card per block producer and burn pool: blocks made and missed, and uptime over time. Includes Knode Games and Fogata pools.",
-      "page": null,
+      "status": "live",
+      "summary": "The network health page gets a report card per block producer and burn pool (Fogata pools named): blocks made, how many its VHP suggests, and how often it made blocks over two weeks of checks.",
+      "page": "health-board",
       "upgrades": "health-board"
     },
     {
@@ -1175,7 +1149,8 @@
       "category": "network",
       "status": "planned",
       "summary": "KOIN, VHP, the burned share and new KOIN each month, from the chain, with proof.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "governance-alerts",
@@ -1188,7 +1163,8 @@
       "status": "planned",
       "summary": "A new alert recipe: an email when a governance proposal appears or a vote ends.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "starter-app",
@@ -1284,7 +1260,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed every 30 minutes, read only.",
+      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed by hand from a node, read only.",
       "page": "this-week"
     },
     {
@@ -1355,9 +1331,9 @@
       "tagline": "A calm plan for the worst moment",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A calm numbered plan: cancel spending rights, move what is left to a new wallet, check who controls the account.",
-      "page": null
+      "page": "got-hacked"
     },
     {
       "id": "share-cards",
@@ -1369,7 +1345,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "Any result on the site (a grade, a score, a streak) becomes a shareable picture and link.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "morning-page",
@@ -1381,7 +1358,8 @@
       "category": "network",
       "status": "planned",
       "summary": "One page each morning: yesterday on the chain, new contracts, today's game and one safety tip.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "weekly-challenge",
@@ -1391,9 +1369,9 @@
       "tagline": "One shared goal a week for everyone",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
-      "summary": "One shared goal each week, like 500 wallets saying gm, with a live progress bar read from the chain.",
-      "page": null
+      "status": "live",
+      "summary": "One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.",
+      "page": "weekly-challenge"
     },
     {
       "id": "koinos-wrapped",
@@ -1574,7 +1552,8 @@
       "category": "trading",
       "status": "planned",
       "summary": "Two or three tokens side by side: grade, holders, pools, powers and age, with an A Few Pools button for each.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "unlock-calendar",
@@ -1586,7 +1565,8 @@
       "category": "network",
       "status": "planned",
       "summary": "A calendar of when locked tokens, vesting and locked pool shares unlock, read from the token lock contracts.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "health-light",
@@ -1599,7 +1579,8 @@
       "status": "planned",
       "summary": "A small green, yellow or red light in every page's footer shows if the network is healthy now, linking to the health board.",
       "page": null,
-      "upgrades": "health-board"
+      "upgrades": "health-board",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "journeys",
@@ -1624,7 +1605,8 @@
       "category": "create",
       "status": "planned",
       "summary": "A contract template: if the owner does nothing for a time they choose, a backup wallet they named can take over, for inheritance and lost keys. (Next-100 idea 18.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "big-holder-moves",
@@ -1648,7 +1630,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "Set up a payment that repeats, like a subscription or allowance, that the payer can stop at any time. (Next-100 idea 31.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "other-languages",
@@ -1660,7 +1643,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "The site in other languages, starting with the most used tools and the safety words. (Next-100 idea 95.)",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "producer-setup-check",
@@ -1672,7 +1656,8 @@
       "category": "network",
       "status": "planned",
       "summary": "Paste a producer address: is the producer key registered with the block production contract, is there enough VHP, and when was the last block made (read only).",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "spam-filter",
@@ -1698,7 +1683,8 @@
       "status": "planned",
       "summary": "A new alert recipe that warns holders before a pool's locked shares unlock, the usual moment a project pulls its liquidity.",
       "page": null,
-      "upgrades": "event-recipes"
+      "upgrades": "event-recipes",
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "incident-banner",
@@ -1710,7 +1696,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "When a project is hacked or paused, a warning shows on every tool that touches its contracts, from one checked list.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "bug-bounty",
@@ -1734,7 +1721,8 @@
       "category": "network",
       "status": "planned",
       "summary": "People post tasks and gigs paid in KOIN, with escrow for the payment.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "merchant-directory",
@@ -1746,7 +1734,8 @@
       "category": "wallet",
       "status": "planned",
       "summary": "A list of shops and sites that take KOIN, each with a checked pay link or tip jar. Shops add themselves with a signed message.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "testnet-faucet",
@@ -1758,7 +1747,8 @@
       "category": "developer",
       "status": "planned",
       "summary": "Gives test KOIN on the public testnet, so builders can test there, not only on their own computer. Check first whether the community already runs one.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "contract-playground",
@@ -1794,7 +1784,8 @@
       "category": "developer",
       "status": "planned",
       "summary": "The site moves to Carl's own domain on Cloudflare Pages (free, business use allowed), with free privacy-friendly visitor counts. GitHub keeps building and testing; the old address forwards, and the sign preview add-on stays where apps load it.",
-      "page": null
+      "page": null,
+      "parked": "Carl set the name aside on 2026-12-09; it waits for a name he likes."
     },
     {
       "id": "sponsor-spots",
@@ -1804,9 +1795,9 @@
       "tagline": "Projects book a labelled spot, paid in KOIN",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
-      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a GitHub Action sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
-      "page": null
+      "status": "live",
+      "summary": "A \"Featured project\" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.",
+      "page": "sponsor-spots"
     },
     {
       "id": "supporters-wall",
@@ -1816,9 +1807,9 @@
       "tagline": "Everyone who tips is thanked by name for a month",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Anyone who tips Koinos Tools gets their @name or address on a supporters wall for a month, read from the chain. No sign-up.",
-      "page": null,
+      "page": "tip-jar",
       "upgrades": "tip-jar"
     },
     {
@@ -1854,9 +1845,9 @@
       "tagline": "The weekly Koinos roundup posted to Telegram and Discord",
       "kind": "upgrade",
       "category": "network",
-      "status": "planned",
-      "summary": "Every week a GitHub Action posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
-      "page": null,
+      "status": "live",
+      "summary": "Every week a run on Carl's computer (never a GitHub Action) posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
+      "page": "this-week",
       "upgrades": "this-week"
     },
     {
@@ -1879,9 +1870,9 @@
       "tagline": "Paste names, pick fair winners anyone can check",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle gets an everyday mode for streamers, teachers and clubs: paste a list of names, pick winners from a future Koinos block, and share a link anyone can check. No wallet, no crypto needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1892,9 +1883,9 @@
       "tagline": "A fair gift draw where each person sees only their match",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle draws a Secret Santa from a future block: each person opens their own link and sees only who they give to. No wallet, no sign-up.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1918,9 +1909,9 @@
       "tagline": "Paste a text or link and see the warning signs",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Official links checks a whole message, not only a link: paste a text, email or DM and it points out common scam signs (urgency, fake support, seed phrase asks) and any link that isn't on the official list. Works for any scam, not only crypto.",
-      "page": null,
+      "page": "official-links",
       "upgrades": "official-links"
     },
     {
@@ -1931,9 +1922,9 @@
       "tagline": "Prove you had a file on a date, without sharing it",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
-      "summary": "Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it on that date. Mana paid by a sponsor, no wallet needed. Reuses the lock-a-fingerprint code from Fair game helpers and sits next to Prove I own this wallet.",
-      "page": null
+      "status": "live",
+      "summary": "Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.",
+      "page": "proof-of-when"
     },
     {
       "id": "game-night",
@@ -1943,9 +1934,9 @@
       "tagline": "Coin flip, dice, teams and turns, fair for everyone",
       "kind": "upgrade",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Fair game helpers gets an everyday mode for game nights: flip a coin, roll dice, pick teams or whose turn, all from a Koinos block so nobody can cheat. No wallet needed.",
-      "page": null,
+      "page": "fair-game-helpers",
       "upgrades": "fair-game-helpers"
     },
     {
@@ -1956,9 +1947,9 @@
       "tagline": "Spot the fake text, email or DM",
       "kind": "upgrade",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Spot the fake gets an everyday edition with real-looking scam texts, emails and DMs (fake parcel, fake bank, fake support) instead of tokens. For families and older relatives; shareable score.",
-      "page": null,
+      "page": "spot-the-fake",
       "upgrades": "spot-the-fake"
     },
     {
@@ -1971,7 +1962,8 @@
       "category": "create",
       "status": "planned",
       "summary": "A teacher, club or event gives each person a certificate link that anyone can check, with no crypto words. Built on the Game kit's badges, so nothing new goes on chain.",
-      "page": null
+      "page": null,
+      "parked": "Saved for later: Carl picked 16 tools to build first on 2026-12-11."
     },
     {
       "id": "bracket-maker",
@@ -1981,9 +1973,9 @@
       "tagline": "Tournament brackets with fair seeding",
       "kind": "upgrade",
       "category": "create",
-      "status": "planned",
+      "status": "live",
       "summary": "The raffle family gets brackets for sports, games and office pools, seeded fairly from a future block and shareable as a link. No wallet needed.",
-      "page": null,
+      "page": "raffle",
       "upgrades": "raffle"
     },
     {
@@ -1994,9 +1986,9 @@
       "tagline": "Split a bill with friends, no wallet needed",
       "kind": "upgrade",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "Split the bill works as a plain calculator with no wallet; paying a share in KOIN is one optional button.",
-      "page": null,
+      "page": "split-bill",
       "upgrades": "split-bill"
     },
     {
@@ -2007,9 +1999,21 @@
       "tagline": "Teach online money and scams with the picture book",
       "kind": "guide",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.",
-      "page": null
+      "page": "classroom-pack"
+    },
+    {
+      "id": "vortex-exploit",
+      "number": 168,
+      "name": "Vortex bridge exploit replay",
+      "icon": "🌀",
+      "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
+      "kind": "tool",
+      "category": "network",
+      "status": "live",
+      "summary": "Replays the December 10, 2026 Vortex bridge exploit on the Koinos side: when it happened, the path the KOIN took in and out, a short animated replay, and automatic safeguards that would have stopped or limited it.",
+      "page": "vortex-exploit"
     }
   ]
 }

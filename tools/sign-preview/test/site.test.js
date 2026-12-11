@@ -13,15 +13,16 @@ const addon = read('site/sign-preview/v1/preview.js');
 const frameHtml = read('site/sign-preview/v1/frame.html');
 const frame = read('site/sign-preview/v1/frame.js');
 
-// v1 is frozen: apps pin it by this hash. A change must go to a new version folder (v2/) instead.
-const V1_SHA384 = 'sha384-BBK45HgVHS/x+VKAWXgM/dhJGsNU0fwpx2Wm0OxtogCllCTbKDH0R7LKxeuI9Ovp';
+// v1 is frozen: apps pin it by this hash. A change must go to a new version folder (v2/) instead. (One exception,
+// 2026-12-10: the site moved from bawcejawn.github.io to koinos-tools.pages.dev, so its frame address and hash changed.)
+const V1_SHA384 = 'sha384-2TGKJiMh6GZBFawgR6NtcmG6EyrodAuYpWWBRxyM4hbkw74mppt8wZRJpwPf1Cku';
 
 const sri = (text) => `sha384-${createHash('sha384').update(text).digest('base64')}`;
 
 test('v1/preview.js is frozen, and the page shows its exact integrity hash', () => {
   assert.equal(sri(readFileSync(new URL('site/sign-preview/v1/preview.js', root))), V1_SHA384,
     'v1/preview.js changed: apps that pinned it would stop loading it. Put the change in v2/ instead.');
-  const tags = [...page.matchAll(/&lt;script src="https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/preview\.js" integrity="([^"]+)" crossorigin="anonymous"/g)];
+  const tags = [...page.matchAll(/&lt;script src="https:\/\/koinos-tools\.pages\.dev\/sign-preview\/v1\/preview\.js" integrity="([^"]+)" crossorigin="anonymous"/g)];
   assert.ok(tags.length >= 1);
   for (const t of tags) assert.equal(t[1], V1_SHA384);
 });
@@ -43,7 +44,7 @@ test('the add-on only trusts answers from its own frame, for the transaction it 
   // Sandbox: scripts (and its own origin, for its own files) only. No pop-ups, top navigation or forms.
   assert.match(addon, /setAttribute\('sandbox', 'allow-scripts allow-same-origin'\)/);
   assert.doesNotMatch(addon, /allow-top-navigation|allow-popups|allow-forms|allow-modals/);
-  assert.match(addon, /OFFICIAL_FRAME = 'https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/sign-preview\/v1\/frame\.html'/);
+  assert.match(addon, /OFFICIAL_FRAME = 'https:\/\/koinos-tools\.pages\.dev\/sign-preview\/v1\/frame\.html'/);
 });
 
 test('the box: text only, answers only to the app that asked, decodes with this site\'s ABIs only', () => {

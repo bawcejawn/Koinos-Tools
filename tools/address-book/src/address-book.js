@@ -8,7 +8,8 @@
 //  - is it a plain wallet or a contract, a known app, a verified or copied token, verified code, and
 //    who may change its code (the wallet scanner's lookups);
 //  - has it ever been used (an address nobody used is often a typo);
-//  - the @names it has (Koinos Nicknames, mainnet).
+//  - the @names it has (Koinos Nicknames, mainnet);
+//  - for a deal with a stranger (item 73): how old the wallet is and when it was last active (trust.js).
 //
 // READ ONLY. Nothing here signs or sends anything, and no key is ever used or asked for. Every node
 // call goes through the read-only helpers of the other tools. No dependencies: Node 22+ and browser.
@@ -24,6 +25,7 @@ import { NICKNAMES_MAINNET, cleanName, lookupName, nameWarnings, namesOf } from 
 import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { reportLine } from '../../report-scam/src/report-scam.js';
+import { ageFindings, readAge } from '../../address-book/src/trust.js';
 
 export { MAINNET_CHAIN_ID };
 
@@ -261,7 +263,7 @@ export async function resolveInput(text, { url, chainId, fetchFn = globalThis.fe
  * Everything we can say about one address before you send to it.
  * Returns { address, label, findings: [{ level, text }], verdict: { level, text }, facts }.
  */
-export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, book = emptyBook(), knowledge, name = null, nameWarnings: nw = [], fetchFn = globalThis.fetch, timeoutMs = 15_000 } = {}) {
+export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, book = emptyBook(), knowledge, name = null, nameWarnings: nw = [], fetchFn = globalThis.fetch, timeoutMs = 15_000, now = Date.now() } = {}) {
   await addressBytes(address);
   const opts = { fetchFn, timeoutMs };
   const k = knowledge ?? makeKnowledge({ chainId });
@@ -293,6 +295,7 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   // The token list: a real token, or a known copy.
   const listed = k.tokenList?.tokens.find((t) => t.address === address) ?? null;
   const copy = k.tokenList?.lookalikes?.find((t) => t.address === address) ?? null;
+  facts.token = listed ? { symbol: listed.symbol, tier: tierOf(listed) } : null;
   if (copy) add('danger', `This is a known copy of a real token (${copy.symbol}): ${copy.reason ?? 'not the real one'}.`);
   else if (listed) add(tierOf(listed) === 'verified' ? 'ok' : 'info', `This is the ${listed.symbol} token contract (${tierOf(listed) === 'verified' ? 'verified' : `on the token list, ${tierOf(listed)}`}). Tokens are not wallets: sending tokens to a token's own address usually loses them.`);
 
@@ -320,6 +323,14 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   else if (a.error) add('warning', `Could not read its history (${a.error}).`);
   else if (a.scanned === 0 && !c.isContract) add('warning', 'Nobody has ever used this address. If you expected an active wallet, it may be a typo: check every letter.');
   else if (a.scanned > 0) add('info', `It has been used (${a.complete ? a.scanned : `${a.scanned}+`} entries in its history).`);
+  // How old it is and when it was last active (item 73), only when it has a history to read.
+  if (a.available && !a.error && a.scanned > 0) {
+    facts.age = await readAge(url, address, opts);
+    if (facts.age.error) add('warning', `Could not read how old it is (${facts.age.error}).`);
+    for (const x of ageFindings(facts.age, { isContract: Boolean(c.isContract), now })) add(x.level, x.text);
+  } else if (a.available && !a.error) {
+    facts.age = { entries: 0, first: null, last: null };
+  }
 
   // Its @names (mainnet only).
   if (isMainnetChainId(chainId)) {

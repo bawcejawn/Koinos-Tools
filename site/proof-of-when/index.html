@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Proof of when · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Proof of when · Koinos Tools">
+  <meta property="og:description" content="Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/proof-of-when/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">⏱️</span><h1>Proof of when</h1></div>
+    <p class="tagline">Prove you had a file on a date, without sharing it.</p>
+    <ul class="facts" aria-label="At a glance"><li>The file never leaves your computer</li><li>Signed in your own wallet</li><li>Anyone can check the link</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A time stamp for any file. Your browser makes the file's fingerprint (a code that only that exact file gives), and
+          your wallet puts that fingerprint on Koinos. The file itself never leaves your computer.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>The block it lands in has a date, and once that block is final nobody can change it. So you can show you had a song, a design or a
+          document by that day, without showing what is in it until you want to.</p>
+        <p class="example"><strong>Example:</strong> you finish a song. You stamp it today and keep the link. A year later
+          someone says it is theirs: you send the link and the file, and anyone can see yours was there first.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect wallet</strong> (Kondor or Pocket Signer).</li>
+      <li>Pick your file. Only its fingerprint is made here; the file is not uploaded.</li>
+      <li>Read the <strong>Check before you sign</strong> box, then press <strong>Stamp it</strong> and approve in your wallet.</li>
+      <li>Keep the proof link it gives you, and keep the file exactly as it is.</li>
+      <li>To check a proof: open its link and drop the file in. Changing even one letter of the file breaks the match.</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> a stamp uses a little Mana, which comes from the KOIN you hold and refills by itself,
+      plus 0.00000001 KOIN (the smallest amount there is). About 1 KOIN in your wallet is plenty. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
+
+    <section class="app-card" id="check-card" aria-labelledby="check-title" hidden>
+      <h2 id="check-title">Check a proof</h2>
+      <p id="check-label" class="hint" hidden></p>
+      <p id="check-status" class="result" role="status" aria-live="polite"></p>
+      <label for="check-file">The file (optional: only its fingerprint is made, here in your browser)</label>
+      <input id="check-file" type="file">
+      <p id="check-match" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="app-card steps-app" aria-label="Stamp a file">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>.</p>
+      <section class="step-card">
+        <h2>1. Connect your wallet</h2>
+        <p class="actions"><button id="connect" type="button">Connect wallet</button></p>
+        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+          </select>
+          <div id="koin-row" hidden>
+            <label for="koin">The test chain's KOIN address (npm run chain prints it)</label>
+            <input id="koin" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="1...">
+          </div>
+        </details>
+      </section>
+      <section class="step-card">
+        <h2>2. Pick your file</h2>
+        <div class="form">
+          <label for="file">Your file (any kind, it stays on this computer)</label>
+          <input id="file" type="file">
+          <p id="file-status" class="result" role="status" aria-live="polite"></p>
+          <label for="label">A name for your link (optional, only in your link, never on the chain)</label>
+          <input id="label" type="text" maxlength="80" placeholder="My song, final mix" autocomplete="off">
+          <button id="review" type="button">Check before you sign</button>
+        </div>
+      </section>
+      <section class="step-card">
+        <h2>3. Check and stamp</h2>
+        <div id="review-box" class="answer" data-wizard-go hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="review-lines"></ul>
+          <button id="sign" type="button" disabled>Stamp it</button>
+        </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+        <div id="done" hidden>
+          <p><strong>Your proof link.</strong> Save it somewhere safe, with the file. Anyone can open it to check.</p>
+          <div class="code"><button type="button" class="copy" data-copy="proof-link">Copy</button><pre id="proof-link"></pre></div>
+          <p><a id="open-proof" href="./">Open the proof</a></p>
+        </div>
+      </section>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The fingerprint is SHA-256, made by your browser (Web Crypto). The file is never read by anything else and never sent.</li>
+        <li>The stamp is one KOIN transfer of 0.00000001 KOIN to the Koinos Tools tip address
+          (<code>199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB</code>), with the note <code>proof-of-when:v1:sha256:&lt;fingerprint&gt;</code>.
+          KOIN refuses a transfer to yourself, so a stamp needs a receiver. No new contract: it works on mainnet today.</li>
+        <li>Checking reads the transaction by its id, the block it is in (for the time) and whether that block is final. Only the
+          exact stamp shape counts: one transfer, from the payer, of that amount, to that address, with that note.</li>
+        <li>It proves the file existed by that time, and which wallet stamped it. It does not prove who made the file.</li>
+        <li>The block time is set by the block's producer, within the network's limits (a few seconds), so "by" that time is what it proves.</li>
+        <li>The check reads a public Koinos node (api.koinos.io, then a backup). For a dispute, anyone can check the same transaction id on
+          another node or explorer.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>OpenTimestamps does this on Bitcoin. On Koinos nothing like it was found, so this tool reuses Pay me links' checked
+        transfer code. Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/proof-of-when">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

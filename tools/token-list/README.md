@@ -3,9 +3,9 @@
 The real addresses of Koinos tokens and known copies, as one open JSON file, plus code that reads
 and checks it.
 
-- **Page for people:** https://bawcejawn.github.io/Koinos-Tools/token-list/ (check any token, with try-it examples)
+- **Page for people:** https://koinos-tools.pages.dev/token-list/ (check any token, with try-it examples)
 - **The list:** [`site/token-list/mainnet.json`](../../site/token-list/mainnet.json), served at
-  https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json
+  https://koinos-tools.pages.dev/token-list/mainnet.json
 - **The standard (file format and rules for apps):** [`standards/token-list/`](../../standards/token-list/)
 - **Code:** [`src/token-list.js`](src/token-list.js), one ES module with no dependencies, for Node and browsers.
 
@@ -13,7 +13,7 @@ and checks it.
 
 ```js
 import { checkToken, search, readTokenInfo } from './token-list.js';
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 
 // A token your app is about to show or trade: match by address, warn on copied names.
 const info = await readTokenInfo('https://api.koinos.io', address); // { symbol, name, decimals }, read only
@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080
+& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
@@ -73,7 +73,7 @@ share, and every token named after a famous coin from another chain, built from
 [chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
 `checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
 look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
-rebuilds it every 30 minutes from the refreshed chain memory.
+rebuilds it every hour from the refreshed chain memory.
 
 ## Keeping the list right
 

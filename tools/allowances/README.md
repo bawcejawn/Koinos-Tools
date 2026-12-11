@@ -2,7 +2,7 @@
 
 See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want.
 
-- **Website:** https://bawcejawn.github.io/Koinos-Tools/allowances/ (step-by-step help for beginners)
+- **Website:** https://koinos-tools.pages.dev/allowances/ (step-by-step help for beginners)
 - **Code:** [`src/allowances.js`](src/allowances.js), one ES module that runs in Node and in the browser.
 
 An *allowance* (from `approve`) lets another account or contract move up to a set amount of one

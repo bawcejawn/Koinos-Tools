@@ -14,12 +14,18 @@ const root = new URL('../../../', import.meta.url);
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 
 /** The site's real public lists, as the page reads them. */
-export const siteFiles = () => ({
+export const siteFiles = ({ audit = false, pairs = null } = {}) => ({
   tokenList: json('site/token-list/mainnet.json'),
   sourceIndex: json('site/source-verification/records/index.json'),
   watchlist: json('site/upgrade-transparency/watchlist.json'),
   knownContracts: json('site/known-contracts/mainnet.json'),
+  ...(audit ? { codeAudit: json('site/known-contracts/code-audit.json') } : {}),
+  ...(pairs ? { koindxPairs: pairs } : {}),
 });
+
+/** The real KoinCity staking contract (site/known-contracts/mainnet.json, kind staking). */
+export const STAKING = '1JpcbhG3PtPyDS8yumjoBC4EPHnN9tQVwQ';
+export const VETH = '1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG';
 
 /** A valid address from a fixed seed (version 0, RIPEMD-like 20 bytes from sha256, real checksum). */
 export function addressFrom(seed) {
@@ -34,6 +40,17 @@ export const UP = '17t977jJZ7DYKPQsjqtStbpvmde1DditXW';
 export const AFP = MAINNET.afp.contract;
 export const PERIPHERY = MAINNET.koindx.periphery;
 export const KOINDX_UP = addressFrom('koindx-up-pair');
+// UP was the base coin of KoinCity-made tokens, so it sits in many KoinDX pairs against them.
+export const CITY_TOKEN = addressFrom('city-token');
+export const KOINDX_UP_CITY = addressFrom('koindx-up-city');
+export const KOINDX_UP_VETH = addressFrom('koindx-up-veth');
+export const KOINDX_OTHER = addressFrom('koindx-other');
+/** A pairs file (koinos-koindx-pairs/1) for the pretend mainnet. */
+export const pairsFile = (extra = {}) => ({
+  standard: 'koinos-koindx-pairs/1',
+  chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==',
+  pairs: { [KOINDX_UP]: [KOIN, UP], [KOINDX_UP_CITY]: [UP, CITY_TOKEN], [KOINDX_UP_VETH]: [VETH, UP], [KOINDX_OTHER]: [KOIN, CITY_TOKEN], ...extra },
+});
 export const NEW_TOKEN = addressFrom('new-token');
 export const FAKE_KOIN = addressFrom('fake-koin');
 export const LOCKER = addressFrom('locker');
@@ -80,7 +97,12 @@ export async function mainnetState({ evil = false } = {}) {
       [FAKE_KOIN]: { name: 'Koin', symbol: 'KOlN', decimals: 8, supply: 1_000n * E8, balances: { [WALLETS[2]]: 1_000n * E8 }, history: historyFor(FAKE_KOIN, [WALLETS[2]]) },
     },
     afp: [await afpPool(UP, 15_000_000n * E8, KOIN, 60_000n * E8), await afpPool(KOIN, 6_500_000n * E8, VUSDT, 100_000n * E8)],
-    koindx: { [KOINDX_UP]: { tokens: [KOIN, UP], reserves: [5_000n * E8, 1_000_000n * E8], total: 1n } },
+    koindx: {
+      [KOINDX_UP]: { tokens: [KOIN, UP], reserves: [5_000n * E8, 1_000_000n * E8], total: 1n },
+      [KOINDX_UP_CITY]: { tokens: [UP, CITY_TOKEN], reserves: [20_000_000n * E8, 5n * E8], total: 1n },
+      [KOINDX_UP_VETH]: { tokens: [VETH, UP], reserves: [1n * E8, 4_000_000n * E8], total: 1n },
+      [KOINDX_OTHER]: { tokens: [KOIN, CITY_TOKEN], reserves: [1n * E8, 1n * E8], total: 1n },
+    },
     periphery: { address: PERIPHERY, pairs: { [[UP, KOIN].sort().join('|')]: KOINDX_UP } },
   };
 }

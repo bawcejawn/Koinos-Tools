@@ -129,7 +129,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     assert.equal(await page.isVisible('button[data-copy="file-url"]'), false, 'developer detail starts closed');
     await page.click('summary:has-text("For app builders")');
     await page.click('button[data-copy="file-url"]');
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json');
 
     // An old ranking is said to be old, and the list order is used.
     published = { ...ranked, checkedAt: Date.now() - 5 * 3600_000 };

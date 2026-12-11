@@ -26,7 +26,7 @@ test('every source exists: a file in this repo, or a public https page', () => {
     if (q.source.startsWith('https://')) continue;
     assert.ok(existsSync(new URL(q.source, root)), `${q.id}: ${q.source} is missing`);
   }
-  assert.equal(sourceUrl('README.md'), 'https://github.com/bawcejawn/Koinos-Tools/blob/main/README.md');
+  assert.equal(sourceUrl('README.md'), 'https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/README.md');
   assert.equal(sourceUrl('https://github.com/koinos/koinos-mempool'), 'https://github.com/koinos/koinos-mempool');
 });
 
@@ -72,7 +72,7 @@ test('result: score, words and share text with a date or a set number', () => {
   assert.equal(r.right, 4);
   assert.equal(r.total, 5);
   assert.match(r.words, /One more/);
-  assert.equal(r.share, 'Koinos trivia (2026-12-08): 4/5\n🟩🟩🟥🟩🟩\nhttps://bawcejawn.github.io/Koinos-Tools/trivia-daily/');
+  assert.equal(r.share, 'Koinos trivia (2026-12-08): 4/5\n🟩🟩🟥🟩🟩\nhttps://koinos-tools.pages.dev/trivia-daily/');
   assert.match(result([true, true, true, true, true], { seed: 5 }).share, /^Koinos trivia \(set 5\): 5\/5/);
   assert.match(result([true, true, true, true, true]).words, /Perfect/);
   assert.match(result([false, false, false, false, false]).words, /A start/);

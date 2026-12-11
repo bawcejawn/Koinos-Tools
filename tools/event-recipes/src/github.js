@@ -34,7 +34,7 @@ export function keysIn(text) {
 export function findingsMarkdown(findings) {
   return findings.map((f) => {
     const lines = [`### ${f.title}`, '', ...f.lines.map((l) => `- ${l}`)];
-    if (f.link && /^https:\/\/(koinosscan\.com|bawcejawn\.github\.io)\//.test(f.link)) lines.push(`- [Details](${f.link})`);
+    if (f.link && /^https:\/\/(koinosscan\.com|koinos-tools\.pages\.dev)\//.test(f.link)) lines.push(`- [Details](${f.link})`);
     lines.push(keyMarker(f.key));
     return lines.join('\n');
   }).join('\n\n');

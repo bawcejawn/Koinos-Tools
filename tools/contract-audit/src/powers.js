@@ -49,8 +49,22 @@ export function guardsIn(texts = []) {
   return [...found];
 }
 
+// Hand-checked facts about a family's code (tools/contract-audit/data/notes.json "facts"), read from its
+// wasm by hand, each with the error message or missing function that proves it:
+//   mint: 'once'   its mint works only while the supply is 0, so once coins exist nobody can make more;
+//   info: 'once'   its name and details can be set only once;
+//   taxes: 'none'  its transfer moves the full amount: no fee or tax;
+//   upgrade: 'never' nobody can replace its code (checked by hand, see NO_AUTHORIZE).
+export const FACTS = Object.freeze({ mint: ['once'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
+
+// A contract uploaded with the "authorizes upload" switch asks its own authorize function before any new
+// code is put at its address. A code that has no authorize function can never say yes, so its code can
+// never be replaced. (The AssemblyScript SDK ends an unknown function with an error.)
+export const NO_AUTHORIZE = 'No one can replace its code: the chain asks its own authorize function before any upload, and its code has none.';
+
 // The powers a family's code has. methods: names found in the code. isToken: it answers like a token.
-export function powersOf({ methods = [], isToken = false, switches = {}, upgraded = 0, members = 1, texts = [], system = false, kind = null }) {
+// facts: hand-checked facts (FACTS). answered: functions the code itself answers (to see a missing authorize).
+export function powersOf({ methods = [], isToken = false, switches = {}, upgraded = 0, members = 1, texts = [], system = false, kind = null, facts = {}, answered = null }) {
   const have = new Set(methods);
   const out = [];
   for (const p of POWERS) {
@@ -61,10 +75,16 @@ export function powersOf({ methods = [], isToken = false, switches = {}, upgrade
     if (p.id === 'mint' && kind === 'pair') Object.assign(power, { level: 'note', words: 'Makes new pool shares when people add liquidity (normal for a pool).' });
     if (p.id === 'mint' && kind === 'nft') power.words = 'Can create new NFTs in this collection.';
     if (p.id === 'burn' && kind === 'pair') power.words = 'Pool shares are burned when people take their liquidity out.';
+    if (p.id === 'mint' && facts.mint === 'once') Object.assign(power, { level: 'note', words: 'Made its coins once, at launch: its code refuses to mint again once any coins exist.' });
+    if (p.id === 'metadata' && facts.info === 'once') power.words = 'Its name and details can be set only once, and then never changed.';
     out.push(power);
   }
+  // Only when the code could be read: an empty list means we know nothing, not that authorize is missing.
+  const noAuthorize = Boolean(switches.authorizesUploadContract && answered?.length && !answered.includes('authorize'));
   if (system) {
     out.push({ id: 'system-upgrade', level: 'note', words: 'A Koinos system contract: only a governance vote of the block producers can replace its code.', functions: [] });
+  } else if (facts.upgrade === 'never' || noAuthorize) {
+    out.push({ id: 'no-upgrade', level: 'note', words: NO_AUTHORIZE, functions: [] });
   } else if (switches.authorizesUploadContract) {
     out.push({ id: 'self-upgrade', level: 'note', words: 'The contract itself decides who may replace its code.', functions: [] });
   } else {

@@ -1,6 +1,6 @@
 // The starter app (the template a builder copies), end to end on a local Koinos test chain in Docker.
 // The app's files are served exactly as `npm start` serves them. Its node (api.koinos.io) is pointed at the
-// local chain and the preview box (bawcejawn.github.io) at this repo's site, both inside the browser; its
+// local chain and the preview box (koinos-tools.pages.dev) at this repo's site, both inside the browser; its
 // config.js is swapped for one with the local chain's KOIN and test token. Never touches mainnet.
 // Run it with:  npm run test:starter-app-chain  (needs Docker and Playwright's Chromium)
 //
@@ -25,7 +25,7 @@ const PROJECT = 'koinos-tools-starter-app-test';
 const RPC_PORT = 8660;
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const TEMPLATE = fileURLToPath(new URL('../template/', import.meta.url));
-const PAGES = 'https://bawcejawn.github.io/Koinos-Tools/';
+const PAGES = 'https://koinos-tools.pages.dev/';
 const NODE = 'https://api.koinos.io/';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
 
@@ -81,7 +81,7 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('request', (r) => {
       const u = new URL(r.url());
-      if (!['127.0.0.1', 'api.koinos.io', 'bawcejawn.github.io'].includes(u.hostname)) problems.push(`other site: ${r.url()}`);
+      if (!['127.0.0.1', 'api.koinos.io', 'koinos-tools.pages.dev'].includes(u.hostname)) problems.push(`other site: ${r.url()}`);
     });
     await page.route(`${appBase}config.js`, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: config }));
     await page.route(`${PAGES}**`, async (route) => {

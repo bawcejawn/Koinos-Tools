@@ -42,6 +42,25 @@ test('plan adds a planned item at the end, numbered after the last, in tools.jso
   assert.equal(rows.at(-1), `| ${tools.length} | ${item.number} | Kit check: shows a wallet's Mana and the latest block, read only, to prove the starter kit works. | Wallet | tool | planned |`);
 });
 
+test('plan puts the item in the build order before the parked ones; build takes it out again, README list too', (t) => {
+  const r = copy(t);
+  const orderOf = () => JSON.parse(r.read('site/tools.json')).buildOrder;
+  const listed = () => [...(r.read('README.md').split('### Build order')[1].split('\n## ')[0]).matchAll(/^\d+\. .*?#(\d+)\b/gm)].map((m) => Number(m[1]));
+  const numberOf = (id) => JSON.parse(r.read('site/tools.json')).tools.find((x) => x.id === id).number;
+  const before = orderOf();
+  r.run('plan', 'kit-check', ...PLAN);
+  const planned = orderOf();
+  const parked = JSON.parse(r.read('site/tools.json')).tools.filter((x) => x.parked).map((x) => x.id);
+  assert.deepEqual(planned.filter((id) => id !== 'kit-check'), before);
+  assert.equal(planned.indexOf('kit-check'), planned.length - 1 - parked.length, 'last, but before the parked ones');
+  assert.deepEqual(listed(), planned.map(numberOf), 'the README list follows');
+  assert.match(r.read('README.md'), new RegExp(`^${planned.length - parked.length}\\. 🧪 Kit check \\(#${numberOf('kit-check')}\\)$`, 'm'));
+  r.run('kit-check');
+  assert.deepEqual(orderOf(), before, 'a live item leaves the build order');
+  assert.deepEqual(listed(), before.map(numberOf));
+  assert.deepEqual(validateRegistry(JSON.parse(r.read('site/tools.json'))), []);
+});
+
 test('plan refuses a duplicate, a bad id, a missing field and invalid values', (t) => {
   const r = copy(t);
   assert.throws(() => r.run('plan', 'wallet-proof', ...PLAN), /already on the roadmap/);
@@ -68,10 +87,10 @@ test('build a viewer: every file, the roadmap switched to live, script, CI job, 
   const item = JSON.parse(r.read('site/tools.json')).tools.at(-1);
   assert.equal(item.status, 'live');
   assert.equal(item.page, 'kit-check');
-  assert.match(r.read('README.md'), /\[Page\]\(https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/kit-check\/\), \[code\]\(tools\/kit-check\/\) \| Wallet \| tool \| live \|\n/);
+  assert.match(r.read('README.md'), /\[Page\]\(https:\/\/koinos-tools\.pages\.dev\/kit-check\/\), \[code\]\(tools\/kit-check\/\) \| Wallet \| tool \| live \|\n/);
   assert.equal(JSON.parse(r.read('package.json')).scripts['test:kit-check'], 'node --test tools/kit-check/e2e/kit-check.e2e.js');
   assert.match(r.read('CLAUDE.md'), /npm run test:kit-check # Kit check: the page in a browser, with a pretend node \(needs Playwright's Chromium\)\n```/);
-  assert.match(r.read('.github/workflows/ci.yml'), /\n  kit-check:\n[\s\S]*- run: npm run test:kit-check\n$/);
+  assert.match(r.read('.github/workflows/ci.yml'), /\n {2}chain-\d+:\n(?:(?!\n {2}[a-z0-9-]+:\n)[\s\S])*- name: "Kit check page"\n {8}timeout-minutes: 15\n {8}run: npm run test:kit-check\n$/);
   assert.match(r.read('scripts/build-site.js'), /'tools\/kit-check\/src',\n\];/);
   assert.match(r.read('docs/README.md'), /- \[Kit check\]\(research\/kit-check\.md\)/);
   assert.match(r.read('docs/research/kit-check.md'), new RegExp(`^## Item ${item.number}: Kit check$`, 'm'));
@@ -109,6 +128,11 @@ test('the new tool goes in a menu section of its group: the first by default, or
   assert.equal(TOPICS.wallet.flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
   r.run('plan', 'kit-three', ...PLAN, '--name', 'Kit three');
   assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, safe, pay/);
+  // A section whose label has an apostrophe (double quotes) can be picked too.
+  r.run('plan', 'kit-four', ...PLAN.slice(0, 6), '--category', 'network', ...PLAN.slice(8), '--name', 'Kit four');
+  r.run('kit-four', '--topic', 'health');
+  const again = await import(`${pathToFileURL(join(r.dir, 'site/assets/topics.js')).href}?v=2`);
+  assert.equal(again.TOPICS.network.find((s) => s.id === 'health').ids.at(-1), 'kit-four');
 });
 
 test('build an app: app card page, on the app-page guard list', (t) => {
@@ -156,7 +180,7 @@ test("names with quotes and colons stay valid in the CI file", (t) => {
   const r = copy(t);
   r.run('plan', 'kit-check', ...PLAN, '--name', "Sam's tool: #1 & more");
   r.run('kit-check');
-  assert.match(r.read('.github/workflows/ci.yml'), /    name: "Sam's tool: #1 & more page \(ubuntu-latest\)"\n/);
+  assert.match(r.read('.github/workflows/ci.yml'), /      - name: "Sam's tool: #1 & more page"\n/);
 });
 
 test('an upgrade item is built inside the tool it upgrades, not as a new page', (t) => {

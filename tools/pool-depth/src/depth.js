@@ -5,7 +5,7 @@
 // token list is tried against KOIN (get_pool). KoinDX has one contract per pair: its main pairs, plus every
 // KOINDX-LP entry of the token list (each is a pair), keeping those that hold KOIN.
 //
-// History: a scheduled GitHub Actions job (pages.yml) reads the pools every 30 minutes, adds one short entry
+// History: a scheduled GitHub Actions job (pages.yml) reads the pools every hour, adds one short entry
 // to history.json and publishes it with the website; the next run reads the published file back. No server,
 // no database. A drop is a pool now holding at least 30% less KOIN than its highest in the last 24 hours,
 // counted only for pools that held at least 1,000 KOIN, and only for pools that were read now.

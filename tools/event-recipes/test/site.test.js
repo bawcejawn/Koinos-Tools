@@ -39,3 +39,13 @@ test('scripts and CI', () => {
   // The real action, run by GitHub against mainnet, read only, printing only.
   assert.match(ci, /uses: \.\/tools\/event-recipes\n\s+with:\n(\s+[a-z-]+: .+\n)*\s+alert: print/);
 });
+
+// These alerts run on a timer in the person's own GitHub account. GitHub does not allow that kind of job (Carl's
+// account was closed for it, 2026-12-10), so the page says they are not available and hides the maker.
+test('the page says the alerts are not available right now and hides the alert maker (2026-12-10)', () => {
+  const html = read('site/event-recipes/index.html');
+  assert.match(html, /<strong>Not available right now\.<\/strong>/);
+  assert.match(html, /<div id="paused-recipes" hidden>/);
+  const shown = html.slice(0, html.indexOf('<div id="paused-recipes" hidden>'));
+  assert.doesNotMatch(shown, /Make my alert|github\.com\/new/);
+});

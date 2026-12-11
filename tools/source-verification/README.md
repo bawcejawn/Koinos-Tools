@@ -2,7 +2,7 @@
 
 See whether the code a Koinos contract runs was built from public source code.
 
-- **Website:** https://bawcejawn.github.io/Koinos-Tools/source-verification/
+- **Website:** https://koinos-tools.pages.dev/source-verification/
 - **Standard:** [`standards/source-verification/`](../../standards/source-verification/) (the record format)
 - **Records:** [`site/source-verification/records/`](../../site/source-verification/records/), published on the website
 - **Code:** [`src/verify.js`](src/verify.js) (Node and browser), [`src/node/rebuild.js`](src/node/rebuild.js)

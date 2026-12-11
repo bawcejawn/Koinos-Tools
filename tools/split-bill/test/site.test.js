@@ -31,11 +31,11 @@ test('the address book is only read, in one place; never the guest wallet', () =
 
 test('scripts: this site only; nodes: mainnet is the official node', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', 'calculator.js', '../assets/wallet.js']);
   assert.match(page, /script-src 'self';/, 'no inline or eval scripts');
   assert.match(app, /mainnet: 'https:\/\/api\.koinos\.io'/);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 

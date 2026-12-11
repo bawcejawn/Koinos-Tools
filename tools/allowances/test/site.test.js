@@ -46,7 +46,7 @@ test('every script comes from this site, in the right order, and the CSP allows 
 
 test('the page links only to the real Kondor extension and to this project', () => {
   const links = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of links) assert.ok(['chromewebstore.google.com', 'github.com'].includes(host), host);
+  for (const host of links) assert.ok(['chromewebstore.google.com', 'gitlab.com', 'github.com'].includes(host), host);
   for (const m of page.matchAll(/chromewebstore\.google\.com\/detail\/([^"]+)"/g)) {
     assert.equal(m[1], 'kondor/ghipkefkpgkladckmlmdnadmcchefhjl');
   }
@@ -121,11 +121,10 @@ test('the README documents every export', async () => {
   }
 });
 
-test('item 75: the page offers a free approval alert for the wallet it checked', () => {
+test('item 75: approval email alerts are paused, so the page offers none (GitHub timers, 2026-12-10)', () => {
   const html = readFileSync(new URL('../../../site/allowances/index.html', import.meta.url), 'utf8');
-  const js = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
-  assert.match(html, /<a id="approval-alert" href="\.\.\/event-recipes\/\?recipe=approvals">/);
-  assert.match(js, /alertLink\.href = `\.\.\/event-recipes\/\?recipe=approvals&address=\$\{encodeURIComponent\(view\.owner\)\}`/);
+  assert.doesNotMatch(html, /id="approval-alert"/);
+  assert.match(html, /Email alerts for new approvals are paused for now/);
 });
 
 test('the page says approvals are not the wallet\'s "connected sites" list (Carl, 2026-12-09)', () => {

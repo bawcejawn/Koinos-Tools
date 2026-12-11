@@ -135,7 +135,7 @@ export function dayQuestions(seed, { count = DAILY, bank = QUESTIONS } = {}) {
 }
 
 /** A link for a question's source: a repo file on GitHub, or the public page itself. */
-export const sourceUrl = (source) => (/^https:\/\//.test(source) ? source : `https://github.com/bawcejawn/Koinos-Tools/blob/main/${source}`);
+export const sourceUrl = (source) => (/^https:\/\//.test(source) ? source : `https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/${source}`);
 
 const dateOf = (seed) => {
   const s = String(seed);
@@ -153,5 +153,5 @@ export function result(answers, { seed } = {}) {
   const day = dateOf(seed);
   const title = day ? `Koinos trivia (${day})` : `Koinos trivia (set ${seed})`;
   const squares = answers.map((a) => (a ? '🟩' : '🟥')).join('');
-  return { right, total, words, share: `${title}: ${right}/${total}\n${squares}\nhttps://bawcejawn.github.io/Koinos-Tools/trivia-daily/` };
+  return { right, total, words, share: `${title}: ${right}/${total}\n${squares}\nhttps://koinos-tools.pages.dev/trivia-daily/` };
 }

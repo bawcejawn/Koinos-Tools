@@ -110,7 +110,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   await t.test('"Use Pocket Signer" opens Pocket Signer, which shares the address only after Share', async () => {
     const [p] = await Promise.all([context.waitForEvent('page'), page.click('.wallet-row[data-chain="koinos"] button.pocket-connect')]);
     popup = p;
-    assert.match(await popup.textContent('#open-card .address-check'), /pocket-signer\.github\.io/, 'says which address to check, right above the key box');
+    assert.match(await popup.textContent('#open-card .address-check'), /pocket-signer\.pages\.dev/, 'says which address to check, right above the key box');
     // a random name for this tab's Pocket Signer tab, never a fixed public one another page could look up
     const name = await popup.evaluate(() => window.name);
     assert.match(name, /^pocket-[0-9a-f]{24}$/);

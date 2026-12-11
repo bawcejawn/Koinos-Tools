@@ -2,7 +2,7 @@
 
 Ten quick rounds: two tokens, addresses, @names or websites side by side, pick the real one. Uses real look-alikes
 from the token list.
-Page: https://bawcejawn.github.io/Koinos-Tools/spot-the-fake/
+Page: https://koinos-tools.pages.dev/spot-the-fake/
 
 ## How it works
 

@@ -78,7 +78,7 @@ const header = (tool, facts) => `  <header>
   </header>`;
 
 const footer = `  <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>
@@ -92,7 +92,7 @@ const details = (tool) => `    <details>
       </ul>
       <h3>What already exists</h3>
       <p>${T}: what the Koinos community already has (see docs/research/${tool.id}.md).
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/${tool.id}">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/${tool.id}">the tool's README</a>.</p>
     </details>`;
 
 const network = `      <details class="advanced">
@@ -491,7 +491,7 @@ test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ${JSON.stringify(scripts).replaceAll('","', "', '").replace('["', "['").replace('"]', "']")});
   for (const m of page.matchAll(/<a\\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   for (const dir of ['tools/${tool.id}/src', 'tools/kit/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
@@ -617,7 +617,7 @@ export function readmeMd(tool, type) {
   return `# ${tool.name}
 
 ${tool.summary}
-Page: https://bawcejawn.github.io/Koinos-Tools/${tool.id}/
+Page: https://koinos-tools.pages.dev/${tool.id}/
 
 ## How it works
 
@@ -661,22 +661,12 @@ export function bookPage(tool) {
 
 // ---- .github/workflows/ci.yml ----
 
+// A new page's browser test is one more step in the last shared end-to-end job, not a job of its own (2026-12-10:
+// one job per test was ~100 jobs per push, too much load on GitHub). A failing step still fails the job.
 export function ciJob(tool) {
-  return `
-  ${tool.id}:
-    # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
-    name: ${JSON.stringify(`${tool.name} page (ubuntu-latest)`)}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/install-browser.js
-      - run: npm run test:${tool.id}
+  return `      # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: ${JSON.stringify(`${tool.name} page`)}
+        timeout-minutes: 15
+        run: npm run test:${tool.id}
 `;
 }

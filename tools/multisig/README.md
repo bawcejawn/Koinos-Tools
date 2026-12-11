@@ -1,7 +1,7 @@
 # 2-of-3 multisig wallet
 
 A shared wallet with 3 owners: nothing leaves it unless 2 of them agree. One open contract per wallet,
-whose code is locked forever. Page: <https://bawcejawn.github.io/Koinos-Tools/multisig/>
+whose code is locked forever. Page: <https://koinos-tools.pages.dev/multisig/>
 
 ## The rules (all in `contract/assembly/Multisig.ts`)
 

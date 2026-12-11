@@ -41,7 +41,7 @@ test('scripts come from this site only, with no inline script, no eval and no ko
 
 test('links: only this project on the page; explorer links are fixed, encoded, and only on mainnet', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'github.com', host);
+  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   assert.match(app, /rel: 'noopener noreferrer'/);
   assert.match(app, /if \(onMainnet\) tokenCell\.append\(el\('a'/);

@@ -537,3 +537,49 @@ test('scam reports (item 71): a reported spender, token, contract or the wallet 
   assert.equal(broken.files.scamReports, undefined);
   assert.match(broken.notes[0], /scam report list could not be used/);
 });
+
+test('same code as a reported scam (item 74): rare code a checked report named is flagged; templates and known projects never', async () => {
+  const { buildReports, SAME_CODE_MAX_MEMBERS } = await import('../../report-scam/src/report-scam.js');
+  const SCAM = addr('scam-token');
+  const COPY_TOKEN = addr('copy-token');
+  const COPY_SPENDER = addr('copy-spender');
+  const COPY_USED = addr('copy-used');
+  const TEMPLATE_SCAM = addr('template-scam');
+  const TEMPLATE_COPY = addr('template-copy');
+  const KNOWN_SCAM = addr('known-scam');
+  const KNOWN_COPY = addr('known-copy');
+  const sha = (c) => c.repeat(64);
+  const many = Array.from({ length: SAME_CODE_MAX_MEMBERS }, (_, i) => addr(`tmpl-${i}`));
+  const family = (codeSha256, addresses, extra = {}) => ({ codeSha256, kind: 'token', confidence: 'unknown', name: 'Some code', members: addresses.length, addresses, ...extra });
+  const codeAudit = { standard: 'koinos-code-audit/1', chainId: MAINNET_CHAIN_ID, families: [
+    family(sha('a'), [SCAM, COPY_TOKEN, COPY_SPENDER, COPY_USED]),
+    family(sha('b'), [TEMPLATE_SCAM, TEMPLATE_COPY, ...many]),
+    family(sha('c'), [KNOWN_SCAM, KNOWN_COPY], { confidence: 'known', name: 'A known app' }),
+  ] };
+  const issue = (number, target) => ({ number, labels: ['scam-confirmed'], created_at: '2026-12-08', body: `### What is it?\n\nA token\n\n### Address or link\n\n${target}\n\n### What kind of scam?\n\nRug pull (makers took the money)` });
+  const scamReports = buildReports([issue(7, SCAM), issue(8, TEMPLATE_SCAM), issue(9, KNOWN_SCAM)]);
+  const { files, notes } = checkFiles({ scamReports, codeAudit });
+  assert.deepEqual(notes, []);
+  const knowledge = buildKnowledge({ chainId: MAINNET_CHAIN_ID, ...files });
+  assert.deepEqual([...knowledge.scamCodes.keys()], [sha('a')], 'only the rare, unnamed code is kept');
+  assert.equal(buildKnowledge({ chainId: 'other-chain', ...files }).scamCodes.size, 0, 'never on another chain');
+  const audit = (a) => knowledge.audit.byAddress.get(a);
+  const contract = (address) => ({ address, isContract: true, state: { exists: true }, rule: { level: 'one-key' }, audit: audit(address) });
+  const token = (address, symbol) => ({ address, symbol, decimals: 0, balance: 5n, audit: audit(address) });
+  const f = buildFindings({
+    owner: W, network: 'mainnet', knowledge,
+    contracts: new Map([[COPY_SPENDER, contract(COPY_SPENDER)], [COPY_USED, contract(COPY_USED)], [TEMPLATE_COPY, contract(TEMPLATE_COPY)], [KNOWN_COPY, contract(KNOWN_COPY)]]),
+    tokens: [token(SCAM, 'SCAM'), token(COPY_TOKEN, 'COPY'), token(TEMPLATE_COPY, 'TMPL'), token(KNOWN_COPY, 'KNWN')],
+    allowanceRows: [{ token: { address: COPY_TOKEN, symbol: 'COPY', decimals: 0 }, spender: COPY_SPENDER, value: 1n, unlimited: false }],
+    activity: { available: true, called: new Map([[COPY_USED, 1], [TEMPLATE_COPY, 1], [KNOWN_COPY, 1]]) }, failed: [],
+  });
+  const same = f.filter((x) => x.kind === 'same-code');
+  assert.deepEqual(same.map((x) => x.address).sort(), [COPY_SPENDER, COPY_TOKEN, COPY_USED].sort(), 'the copies, and nothing on template or known code');
+  assert.equal(same.find((x) => x.address === COPY_SPENDER).level, 'danger', 'a same-code spender: cancel now');
+  assert.equal(same.find((x) => x.address === COPY_TOKEN).level, 'warning');
+  for (const x of same) assert.match(x.detail, new RegExp(`same code as ${SCAM}.*#7.*does not prove`));
+  assert.deepEqual(same.find((x) => x.address === COPY_TOKEN).action, { text: 'Read the report', tool: 'report-scam', params: { q: SCAM } });
+  // The reported token itself keeps its own, clearer report line, not a same-code one.
+  assert.equal(f.find((x) => x.address === SCAM && x.kind === 'token').level, 'danger');
+  assert.ok(!same.some((x) => x.address === SCAM));
+});

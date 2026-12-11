@@ -1,7 +1,7 @@
 # Koinos trivia daily
 
 Five quick questions about Koinos each day, the same five for everyone, each with a one-line why and its source.
-Page: https://bawcejawn.github.io/Koinos-Tools/trivia-daily/
+Page: https://koinos-tools.pages.dev/trivia-daily/
 
 ## How it works
 

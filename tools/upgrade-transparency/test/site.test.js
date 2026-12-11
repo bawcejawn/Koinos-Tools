@@ -48,8 +48,8 @@ test('the demo buttons are watched contracts, and the data file addresses on the
   const demos = [...page.matchAll(/data-demo="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(demos.length, 2);
   for (const d of demos) assert.ok(watchlist.contracts.some((c) => c.address === d), d);
-  assert.match(page, /<pre id="notices-url">https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/upgrade-transparency\/notices\.json<\/pre>/);
-  assert.match(page, /<pre id="watchlist-url">https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/upgrade-transparency\/watchlist\.json<\/pre>/);
+  assert.match(page, /<pre id="notices-url">https:\/\/koinos-tools\.pages\.dev\/upgrade-transparency\/notices\.json<\/pre>/);
+  assert.match(page, /<pre id="watchlist-url">https:\/\/koinos-tools\.pages\.dev\/upgrade-transparency\/watchlist\.json<\/pre>/);
   assert.match(page, /<pre id="recheck-cmd">npm run upgrades:recheck<\/pre>/);
   assert.ok(JSON.parse(read('package.json')).scripts['upgrades:recheck']);
 });

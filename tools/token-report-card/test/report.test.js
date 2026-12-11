@@ -137,7 +137,9 @@ test('holders: pools, locks and the token itself are not people', () => {
   assert.equal(r[1].id, 'locks');
   assert.equal(r[1].level, 'good');
   assert.match(r[1].title, /30% of the supply is in a token lock/);
-  assert.match(r[1].detail, /60% of the supply is in pools/);
+  // Staking and lock contracts read straight from the chain (shared by many people) are named in the locks line.
+  r = holderReasons(summary([[a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), {}, { decimals: 0, symbol: 'T' }, { pools: 0n, shared: [{ address: LOCKER, name: 'Big staking pools', amount: 120n }, { address: AFP, name: 'Empty', amount: 0n }] });
+  assert.match(r[1].detail, /12% of the supply sits in staking and lock contracts \(Big staking pools\)\.$/);
   r = holderReasons(summary([[a, 600n], [b, 400n]]), {}, { decimals: 0 });
   assert.equal(r[0].level, 'bad');
   assert.match(r[0].title, /one account holds 60%/);
@@ -205,7 +207,9 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(kinds[AFP], 'pool');
   assert.equal(kinds[LOCKER], 'lock');
   assert.ok(card.holders.some((h) => WALLETS.includes(h.address) && h.kind === 'wallet'));
-  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'].includes(c.method)), 'read calls only');
+  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'].includes(c.method)), 'read calls only');
+  assert.equal(byId(card, 'activity').level, 'good', 'used a day ago');
+  assert.match(byId(card, 'activity').title, /^Activity: alive \(last used 1 day ago/);
 });
 
 test('report card: one wallet holding 90%, unknown code and no pools is an F', async () => {
@@ -302,7 +306,7 @@ test('fair ways to raise a grade: one per reason that is not green, real links o
   for (const [id, byLevel] of Object.entries(IMPROVE)) {
     for (const [level, tip] of Object.entries(byLevel)) {
       assert.ok(['info', 'ok', 'warn', 'bad'].includes(level), `${id}.${level}`);
-      assert.match(tip.href, /^https:\/\/(bawcejawn\.github\.io\/Koinos-Tools\/|github\.com\/bawcejawn\/Koinos-Tools\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
+      assert.match(tip.href, /^https:\/\/(koinos-tools\.pages\.dev\/|gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
       assert.ok(tip.text.length < 200 && tip.label, `${id}.${level}`);
       assert.doesNotMatch(tip.text, /\b(pay|buy a|fee|boost|sponsor)\b/i, 'no paid way up');
     }

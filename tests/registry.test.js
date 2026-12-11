@@ -220,8 +220,14 @@ test('UX fix 29: the hub says how many tools are live and how many are coming, u
   assert.ok(live >= 50 && coming >= 1);
   const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
   assert.equal(live, pages);
-  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 coming');
+  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 new coming');
+  assert.equal(totalsText({ live: 50, coming: 30, upgrades: 12 }), '🧰 50 tools live, 30 new coming, 12 upgrades coming');
   assert.equal(totalsText({ live: 7, coming: 0 }), '🧰 7 tools live');
+  // Carl, 2026-12-10: upgrades are changes to tools we have, so "coming" counts only new tools.
+  const { upgrades } = toolTotals(registry);
+  const notLive = registry.tools.filter((t) => t.status !== 'live' && t.status !== 'removed');
+  assert.equal(coming, notLive.filter((t) => t.kind !== 'upgrade').length);
+  assert.equal(upgrades, notLive.filter((t) => t.kind === 'upgrade').length);
   assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /<li id="hub-totals" hidden><\/li>/);
 });
 

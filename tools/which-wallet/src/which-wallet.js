@@ -28,7 +28,7 @@ export const WALLETS = Object.freeze([
   {
     id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', kind: 'Phone signer (Koinos Tools)',
     where: ['phone', 'computer'], backup: 'seed',
-    site: 'https://pocket-signer.github.io/',
+    site: 'https://pocket-signer.pages.dev/',
     good: 'Open your own key or backup file on your phone, send KOIN or tokens, then close it. Good for when Kondor is not around.',
     how: 'Open its page, open your key or backup file, check the box, sign, Disconnect.',
     catch: 'It keeps nothing, so you need your key or backup file each time. Use it only on its own site.',
@@ -36,7 +36,7 @@ export const WALLETS = Object.freeze([
   {
     id: 'guest', icon: '📖', name: 'Guest wallet (picture book)', kind: 'Practice wallet in the story (Koinos Tools)',
     where: ['phone', 'computer'], backup: 'file',
-    site: 'https://sams-koinos-book.github.io/',
+    site: 'https://sams-koinos-book.pages.dev/',
     good: 'Made for you in one tap inside Sam\'s Big Koinos Day, with no app to install. Try every step on a practice chain, then claim free BUN and FLOUR for real, with the Mana paid for you.',
     how: 'Open the picture book, make the guest wallet on the first pages, then press Download backup.',
     catch: 'It lives in that one browser. Clear the browser\'s data without the backup file and it is gone. For learning and small amounts only: move anything you keep to Kondor or KOIN Vault.',

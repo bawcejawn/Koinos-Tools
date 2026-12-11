@@ -7,7 +7,7 @@ import {
 } from '../src/history.js';
 
 const NOW = 1_800_000_000_000;
-const PAGE = 'https://bawcejawn.github.io/Koinos-Tools/health-board/';
+const PAGE = 'https://koinos-tools.pages.dev/health-board/';
 const alert = (key, level = 'warning') => ({ key, level, code: key.split(':')[0], subject: key.split(':').slice(1).join(':'), text: `Problem ${key}` });
 const entry = (t, alerts = [], extra = {}) => ({ t, best: 10, nodes: {}, alerts, confirmed: [], opened: false, ...extra });
 const hist = (...entries) => ({ format: HISTORY_FORMAT, entries });

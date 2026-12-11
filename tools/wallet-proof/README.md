@@ -2,7 +2,7 @@
 
 Prove a Koinos wallet is yours by signing a short message in your own wallet (Kondor). No coins move,
 no Mana is spent, nothing is sent to the chain. Anyone can check the proof from its link.
-Page: https://bawcejawn.github.io/Koinos-Tools/wallet-proof/
+Page: https://koinos-tools.pages.dev/wallet-proof/
 
 ## How it works
 

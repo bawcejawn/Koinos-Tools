@@ -3,7 +3,7 @@
 What burning KOIN for VHP (Virtual Hash Power) and producing Koinos blocks earns, worked out from the
 chain's own live numbers and checked against what the newest blocks really paid.
 
-**Page:** https://bawcejawn.github.io/Koinos-Tools/burn-rewards/
+**Page:** https://koinos-tools.pages.dev/burn-rewards/
 
 Read only: no wallet, no key, nothing is signed or sent.
 

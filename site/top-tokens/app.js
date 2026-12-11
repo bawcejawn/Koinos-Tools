@@ -1,0 +1,159 @@
+// Top tokens this week: the ticker board page. READ ONLY: it never signs or sends anything and never sees a key.
+// Everything from the chain, the published files or the person is shown as text (textContent), never as HTML.
+// Pool reads are the pool depth board's (tools/pool-depth/src/depth.js); dollars are the KOIN price page's.
+
+import { candidates, readChainId, readDepth, short } from '../lib/tools/pool-depth/src/depth.js';
+import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import {
+  RULES, boardRows, decimalsOf, filterRows, formatChange, formatPrice, movers, parseSnapshots, sortRows, tokenLinks, withWeek,
+} from '../lib/tools/top-tokens/src/top-tokens.js';
+import { plainError } from '../assets/errors.js';
+import { afpSwap } from '../assets/viewer.js';
+
+const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
+const VENUE = { afp: 'A Few Pools', koindx: 'KoinDX' };
+const SORT_KEYS = ['symbol', 'price', 'usd', 'depth', 'week', 'pools'];
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  search: $('search'), refresh: $('refresh'), status: $('status'), weekNote: $('week-note'), board: $('board'), rows: $('rows'),
+  movers: $('movers'), up: $('movers-up'), down: $('movers-down'),
+};
+
+const params = new URLSearchParams(location.search);
+const state = {
+  rows: [],
+  key: SORT_KEYS.includes(params.get('sort')) ? params.get('sort') : 'depth',
+  dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
+  busy: false,
+};
+if (params.get('q')) ui.search.value = params.get('q').slice(0, 40);
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+const outLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
+
+function say(text, kind = '') {
+  ui.status.textContent = text;
+  ui.status.className = kind ? `result ${kind}` : 'result';
+}
+
+async function getJson(path) {
+  const res = await fetch(path, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/** The first node that answers as Koinos mainnet. */
+async function mainnetNode() {
+  let last = null;
+  for (const url of NODES) {
+    try {
+      if (isMainnetChainId(await readChainId(url))) return url;
+      last = new Error('That node is not on Koinos mainnet.');
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last ?? new Error('Could not reach a Koinos node.');
+}
+
+function changeCell(row) {
+  const kind = !Number.isFinite(row.week) ? '' : row.week > 0 ? ' up' : row.week < 0 ? ' down' : '';
+  return el('td', { class: `num change${kind}`, text: formatChange(row.week) });
+}
+
+function rowOf(row) {
+  const links = tokenLinks(row);
+  return el('tr', {},
+    el('th', { scope: 'row' },
+      el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
+      row.thin ? ' ' : null,
+      row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its pools: one trade can move the price a lot.`, text: 'thin' }) : null),
+    el('td', { class: 'num', text: formatPrice(row.price) }),
+    el('td', { class: 'num', text: Number.isFinite(row.usd) ? `$${formatPrice(row.usd)}` : '–' }),
+    el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
+    changeCell(row),
+    el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }),
+    el('td', { class: 'links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')));
+}
+
+function moverItem(row) {
+  return el('li', {}, el('a', { href: tokenLinks(row).card, text: row.symbol || short(row.token) }), ' ',
+    el('span', { class: row.week > 0 ? 'change up' : 'change down', text: formatChange(row.week) }));
+}
+
+function draw() {
+  for (const b of ui.board.querySelectorAll('button[data-sort]')) {
+    const on = b.dataset.sort === state.key;
+    b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
+  }
+  const shown = sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir);
+  ui.rows.replaceChildren(...(shown.length ? shown.map(rowOf) : [el('tr', {}, el('td', { colspan: '7', class: 'hint', text: 'No token matches that search.' }))]));
+  ui.board.hidden = false;
+}
+
+function drawMovers() {
+  const m = movers(state.rows);
+  ui.up.replaceChildren(...(m.up.length ? m.up.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
+  ui.down.replaceChildren(...(m.down.length ? m.down.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
+  ui.movers.hidden = !m.up.length && !m.down.length;
+}
+
+async function load() {
+  if (state.busy) return;
+  state.busy = true;
+  ui.refresh.disabled = true;
+  try {
+    say('Reading the pools from the chain…');
+    const [list, snaps, url] = await Promise.all([
+      getJson('../token-list/mainnet.json'),
+      getJson('snapshots.json').then(parseSnapshots).catch(() => parseSnapshots(null)),
+      mainnetNode(),
+    ]);
+    const c = candidates(list);
+    const [{ pools, problems }, usd] = await Promise.all([
+      readDepth({ url, afpTokens: c.afpTokens, koindxPairs: c.koindxPairs, onProgress: ({ done, total }) => say(`Reading the pools… ${done} of ${total}`) }),
+      readKoinUsd({ url }).catch(() => ({ price: null })),
+    ]);
+    if (!pools.length) throw new Error('No pool could be read. Try Refresh in a minute.');
+    const now = Date.now();
+    const { since, rows } = withWeek(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list), koinUsd: usd?.price ?? null }), snaps, now);
+    state.rows = rows;
+    draw();
+    drawMovers();
+    ui.weekNote.textContent = since
+      ? `This week = since ${new Date(since).toLocaleString()}. Biggest movers leave out thin pools.`
+      : 'This week: no saved prices from a week ago yet, so that column shows –. The rest of the board is live.';
+    const left = problems.length ? ` ${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` : '';
+    say(`${rows.length} tokens, read ${new Date(now).toLocaleTimeString()}${usd?.price ? '' : ' (dollar prices did not load)'}.${left} Nothing was signed or sent.`, 'ok');
+  } catch (e) {
+    say(plainError(e, 'Could not read the board: '), 'bad');
+  } finally {
+    state.busy = false;
+    ui.refresh.disabled = false;
+  }
+}
+
+ui.board.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-sort]');
+  if (!b) return;
+  const key = b.dataset.sort;
+  state.dir = state.key === key ? (state.dir === 'asc' ? 'desc' : 'asc') : key === 'symbol' ? 'asc' : 'desc';
+  state.key = key;
+  draw();
+});
+ui.search.addEventListener('input', () => { if (state.rows.length) draw(); });
+ui.refresh.addEventListener('click', load);
+load();

@@ -24,7 +24,7 @@ export const REFERENCE_PRICES = Object.freeze({ disk: 61374n, network: 9287n, da
 const SAFETY = 104n; // percent: the upload transaction itself, and a small cushion
 
 export const LEVELS = ['danger', 'warn', 'info', 'good'];
-const REPO = 'https://github.com/bawcejawn/Koinos-Tools/blob/main/';
+const REPO = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/';
 
 // Every rule: what it looks for, and the plain words shown. `learned` is a file in this repo that shows or
 // tests the lesson, or null (the unit test checks each file exists).

@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Governance tracker · Koinos Tools">
   <meta property="og:description" content="Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when it ends, in plain words.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/governance/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/governance/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -49,7 +49,7 @@
       <li>The page reads the proposals by itself. Press <strong>Check again</strong> to refresh.</li>
       <li><strong>In plain words</strong> says what it changes. The stage says what is next: <strong>In review</strong>, <strong>Voting now</strong> or <strong>Passed, waiting to be applied</strong>.</li>
       <li>Pick your line under <strong>What you can do</strong>: holder, block producer, or app builder.</li>
-      <li>For an email at each stage: open <a href="https://github.com/bawcejawn/Koinos-Tools">Koinos Tools on GitHub</a>, sign in (free), click <strong>Watch</strong>, <strong>Custom</strong>, tick <strong>Issues</strong>, <strong>Apply</strong>.</li>
+      <li>For an email at each stage: open <a href="https://gitlab.com/bawcejawn-group/koinos-tools">Koinos Tools on GitLab</a>, sign in (free), click <strong>Watch</strong>, <strong>Custom</strong>, tick <strong>Issues</strong>, <strong>Apply</strong>.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
@@ -82,8 +82,8 @@
 
     <h3>Past proposals</h3>
     <p>The Governance contract forgets a proposal once it is finished. Every proposal seen since this tracker started
-      keeps its <a href="https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal+is%3Aclosed">closed
-      issue on GitHub</a>, with how it ended.</p>
+      keeps its <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues?q=label%3Agovernance-proposal+is%3Aclosed">closed
+      issue on GitLab</a>, with how it ended.</p>
 
     <details>
       <summary>For developers</summary>
@@ -112,11 +112,11 @@
 
 const { head, proposals, votes } = await readGovernance('https://api.koinos.io');
 for (const p of proposals) console.log(explain(p, { head, votes }));</pre></div>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/governance">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/governance">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

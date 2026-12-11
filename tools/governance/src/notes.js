@@ -5,7 +5,7 @@
 export const NOTES_STANDARD = 'koinos-governance-notes/1';
 const PROPOSAL_ID = /^0x1220[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const SOURCE_URL = /^https:\/\/(github\.com|bawcejawn\.github\.io|koinosscan\.com)\/[\w./%#?=&:+-]+$/;
+const SOURCE_URL = /^https:\/\/(github\.com|koinos-tools\.pages\.dev|koinosscan\.com)\/[\w./%#?=&:+-]+$/;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // Plain text only: no markup characters, so it is safe in a GitHub issue and on the page alike.
 const PLAIN = /^[^<>`\u0000-\u001f]+$/;

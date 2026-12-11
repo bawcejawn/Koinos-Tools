@@ -36,7 +36,7 @@ function scriptTag(base, extra = '') {
   const page = readFileSync(join(SITE, 'sign-preview', 'index.html'), 'utf8');
   const tag = page.match(/&lt;script src="([^"]+)" integrity="([^"]+)" crossorigin="anonymous" data-wrap="kondor"&gt;/);
   assert.ok(tag, 'the page shows the script tag');
-  const src = tag[1].replace('https://bawcejawn.github.io/Koinos-Tools', base);
+  const src = tag[1].replace('https://koinos-tools.pages.dev', base);
   return `<script src="${src}" integrity="${tag[2]}" crossorigin="anonymous" data-wrap="kondor" ${extra}></script>`;
 }
 

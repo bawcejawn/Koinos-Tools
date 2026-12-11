@@ -2,12 +2,12 @@
 // rule (nothing else on the book's origin), and the page that forwards the old address.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, exportBook, forwardBook } from '../src/export.js';
+import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, exportBook, forwardBook, isForwardPage } from '../src/export.js';
 import { BOOK_URL } from '../../../site/book/where.js';
 
 const parseCsp = (text) => new Map(text.split(';').map((p) => p.trim().split(/\s+/)).filter(([n]) => n).map(([n, ...v]) => [n, v]));
@@ -171,4 +171,21 @@ test('the offline copy: only on the book\'s own site, lists every file, changes 
     appendFileSync(join(libCopy, 'long', 'LICENSE'), '\n');
   exportBook({ out: changed, lib: libCopy });
   assert.notEqual(readFileSync(join(changed, 'sw.js'), 'utf8').match(/sams-book-([0-9a-f]{16})/)[1], version);
+});
+
+test('the export refuses a forwarded site/book (book:forward ran), so the book site never forwards to itself', (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'book-site-fwd-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const lib = join(tmp, 'lib');
+  buildSite({ out: lib });
+  const copy = join(tmp, 'root');
+  cpSync(join(root, 'site', 'book'), join(copy, 'site', 'book'), { recursive: true });
+  cpSync(join(root, 'LICENSE'), join(copy, 'LICENSE'));
+  forwardBook(join(copy, 'site', 'book'));
+  assert.throws(() => exportBook({ out: join(tmp, 'out'), root: copy, lib }), /forwarding page/);
+  assert.equal(isForwardPage(FORWARD_HTML), true);
+  // A real export's front page never forwards.
+  const out = join(tmp, 'real');
+  exportBook({ out, lib });
+  assert.equal(isForwardPage(readFileSync(join(out, 'index.html'), 'utf8')), false);
 });

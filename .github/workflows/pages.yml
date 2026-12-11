@@ -3,10 +3,6 @@ name: Publish website
 on:
   push:
     branches: [main]
-  schedule:
-    # Fresh data every 30 minutes for the health board, the public node list (site/rpc-nodes/),
-    # the Mana costs (site/mana-calculator/), the pool depth board (site/pool-depth/), the chain memory (site/chain-memory/), the token grades (site/token-grades/), New on Koinos (site/new-on-koinos/), This week on Koinos (site/this-week/) and the checked scam reports (site/report-scam/). GitHub may run scheduled jobs late or skip one; pages show the data's age.
-    - cron: '13,43 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,8 +14,6 @@ concurrency:
 
 jobs:
   test:
-    # Scheduled runs only refresh the health data: main's code was already tested when it was merged.
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,7 +29,7 @@ jobs:
   gate:
     # Audit AB-046: publish only code that reached main through a merged pull request. A direct push (or a
     # stolen push credential) to main must not change what people are asked to sign, so if main's newest commit
-    # is not the merge of a pull request into main, nothing is built or published (scheduled runs too).
+    # is not the merge of a pull request into main, nothing is built or published.
     # Runs no code from the repo: one read of GitHub's own record.
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -61,8 +55,7 @@ jobs:
     needs: [gate, test]
     if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # the data steps have their own limits (token grades 8, This week 2 + 5 minutes); this leaves room for the rest
-    timeout-minutes: 22
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: read
@@ -103,93 +96,25 @@ jobs:
       - run: npm run build:egg-hunt-contract
       # Copies the pinned koilib/kondor-js/long bundles and the tools' browser code into site/lib/.
       - run: npm run build:site
-      # The picture book lives on its own site (sams-koinos-book.github.io, so no other page can read its guest
+      # The picture book lives on its own site (sams-koinos-book.pages.dev, so no other page can read its guest
       # wallet). Here its old address becomes a page that forwards there.
       - run: npm run book:forward
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Is a health alert issue open?
-        id: issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=health-alert&state=open&per_page=1" --jq '.[0].number // empty' || true)
-          echo "number=$n" >> "$GITHUB_OUTPUT"
-      # READ ONLY: asks the public mainnet nodes for their newest blocks, adds to the history the
-      # site published last time, and decides what to do with the alert issue. If it fails, the
-      # site is still published (the page then checks from the browser only).
-      - name: Node health check (read only)
-        continue-on-error: true
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-          ISSUE_OPEN: ${{ steps.issue.outputs.number != '' && '--issue-open' || '' }}
-        run: >-
-          npm run health-board -- --out site/health-board/data
-          --previous "$BASE/health-board/data/history.json"
-          --page-url "$BASE/health-board/"
-          --plan "$RUNNER_TEMP/health/issue-plan.json" $ISSUE_OPEN
-          --rpc-out site/rpc-nodes/data/rpc-nodes.json
-      # READ ONLY: reads the receipts of the newest mainnet blocks and works out what common actions
-      # cost in Mana (site/mana-calculator/), adding to the samples the site published last time.
-      # If it fails, the site is still published (the page then measures from the browser).
-      - name: Mana costs from mainnet blocks (read only)
-        continue-on-error: true
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-        run: >-
-          npm run mana-costs -- --out site/mana-calculator/data
-          --previous "$BASE/mana-calculator/data/costs.json"
-      # READ ONLY: reads how much KOIN is in every KOIN pool on A Few Pools and KoinDX (site/pool-depth/),
-      # adding to the history the site published last time. If it fails, the site is still published
-      # (the page then reads the chain from the browser).
-      - name: Pool depth from mainnet (read only)
-        continue-on-error: true
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-        run: >-
-          npm run pool-depth -- --out site/pool-depth/data
-          --previous "$BASE/pool-depth/data/history.json"
-      # READ ONLY: adds the newest irreversible mainnet blocks to the chain memory (site/chain-memory/),
-      # starting from the copy the site published last time. If it fails, the site is still published
-      # with the repo's copy, and the next run carries on from there.
-      - name: Chain memory, new blocks from mainnet (read only)
-        continue-on-error: true
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-        run: >-
-          npm run chain-memory:refresh -- --out site/lib/chain-memory/mainnet
-          --previous "$BASE/lib/chain-memory/mainnet/"
-      # No network: Koinos facts for AI helpers (item 66), remade from the refreshed chain memory and this
-      # site's checked lists, next to the memory files (koinos-facts.json and koinos-facts.md).
-      - name: Koinos facts for AI helpers, from the refreshed chain memory (no network)
+      # No network, no node: these lists are made from the chain memory copy in this repo
+      # (tools/chain-memory/data, copied into site/lib/ by build:site). Fresh chain data comes in by pull request
+      # (docs/ops/data-refresh.md): GitHub Actions here only test and publish this repo's own code (2026-12-10).
+      - name: Koinos facts for AI helpers, from the chain memory (no network)
         continue-on-error: true
         run: npm run ai-facts -- --memory site/lib/chain-memory/mainnet
-      - name: Same-name tokens from the refreshed chain memory (no network)
+      - name: Same-name tokens from the chain memory (no network)
         continue-on-error: true
         run: npm run token-list:same-names -- --memory site/lib/chain-memory/mainnet --out site/token-list/same-names.json
-      # READ ONLY: grades the next 20 tokens (oldest grade first) with the token report card, starting from the
-      # list the site published last time (site/token-grades/). Stops after 5 minutes. If it fails, the site is
-      # still published with the repo's list (every token, no grades yet) and the next run carries on.
-      - name: Token grades, the next few tokens (read only)
-        continue-on-error: true
-        timeout-minutes: 8
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-        run: >-
-          npm run token-grades -- --memory site/lib/chain-memory/mainnet --out site/token-grades/grades.json
-          --previous "$BASE/token-grades/grades.json" --grade 20 --budget 300
-      # READ ONLY: the eggs of this site's egg basket that hide on a page (site/egg-hunt/eggs.json), so each page can
-      # draw its egg with no node read. With no basket yet it writes an empty list; if it fails, the repo's file is published.
-      - name: Egg hunt, where the eggs hide (read only)
-        continue-on-error: true
-        timeout-minutes: 3
-        run: npm run egg-hunt:eggs
-      # No network: the last 30 days of new contracts and tokens from the refreshed chain memory, with names,
-      # grades and warning signs (site/new-on-koinos/new.json). If it fails, the repo's list is published.
-      - name: New on Koinos, from the refreshed chain memory (no network)
+      - name: New on Koinos, from the chain memory (no network)
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
-      # READ ONLY: the scam reports a maintainer confirmed (label scam-confirmed) into site/report-scam/reports.json.
+      # The scam reports a maintainer confirmed (label scam-confirmed) into site/report-scam/reports.json: this repo's own
+      # issues, read from GitHub (no node, no other site).
       # Only the kind, address or site, the form's reason and the issue number are copied, never the reporter's words.
       # If it fails, the repo's list is published.
       - name: Checked scam reports (read only)
@@ -207,38 +132,10 @@ jobs:
             [ "$(jq length "$dir/page.json")" -lt 100 ] && break
           done
           npm run scam-reports -- --issues "$dir/all.json"
-      # This week on Koinos (site/this-week/), step 1: put the file the site published last time in place, so if the
-      # update below fails or is stopped, the same file is published again and no saved history is lost.
-      - name: This week on Koinos, the published file (read only)
-        continue-on-error: true
-        timeout-minutes: 2
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-        run: |
-          mkdir -p site/this-week/data
-          curl -fsS --max-time 30 --retry 3 "$BASE/this-week/data/week.json" -o site/this-week/data/week.json || rm -f site/this-week/data/week.json
-      # Step 2, READ ONLY: the irreversible mainnet blocks since then, the Koinos Fund, names for the busiest contracts
-      # and, once a day, KoinDX's public pair list. Replaces the file only when it finishes (about 3 minutes at most).
-      - name: This week on Koinos (read only)
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          prev=""
-          if [ -f site/this-week/data/week.json ]; then prev="--previous site/this-week/data/week.json"; fi
-          npm run this-week -- --out site/this-week/data $prev --budget 150
-      - name: This week on Koinos, no half-written file is published
-        if: ${{ !cancelled() }}
-        run: rm -f site/this-week/data/week.json.part
       # No network: RSS feeds for New on Koinos and This week from the lists just made (search-previews, item 156).
       - name: RSS feeds (no network)
         continue-on-error: true
         run: npm run search-previews -- feeds
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: health-issue-plan
-          path: ${{ runner.temp }}/health/issue-plan.json
-          if-no-files-found: ignore
-          retention-days: 3
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
@@ -257,47 +154,3 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  health-alert:
-    # Opens, updates or closes the health alert issue, as the check decided (tools/health-board/src/
-    # history.js planIssue). Runs no code from the repo: it reads the plan file and calls GitHub.
-    # The issue text is made only from the repo's own words and checked numbers and addresses.
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        continue-on-error: true
-        with:
-          name: health-issue-plan
-          path: ${{ runner.temp }}/health
-      - name: Update the alert issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLAN: ${{ runner.temp }}/health/issue-plan.json
-        run: |
-          if [ ! -f "$PLAN" ]; then echo "No plan: the health check did not finish."; exit 0; fi
-          action=$(jq -r '.action' "$PLAN")
-          jq -r '.body // ""' "$PLAN" > "$RUNNER_TEMP/body.md"
-          repo="$GITHUB_REPOSITORY"
-          open=$(gh api "repos/$repo/issues?labels=health-alert&state=open&per_page=1" --jq '.[0].number // empty')
-          echo "Plan: $action. Open alert issue: ${open:-none}."
-          case "$action" in
-            open)
-              if [ -n "$open" ]; then
-                gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
-              else
-                gh api "repos/$repo/labels" -f name=health-alert -f color=d73a4a -f description='Opened by the node health check' > /dev/null 2>&1 || true
-                gh api "repos/$repo/issues" -f "title=$(jq -r '.title' "$PLAN")" -F "body=@$RUNNER_TEMP/body.md" -f 'labels[]=health-alert' > /dev/null
-              fi ;;
-            comment)
-              if [ -n "$open" ]; then gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null; fi ;;
-            close)
-              if [ -n "$open" ]; then
-                gh api "repos/$repo/issues/$open/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
-                gh api -X PATCH "repos/$repo/issues/$open" -f state=closed -f state_reason=completed > /dev/null
-              fi ;;
-            *) ;;
-          esac

@@ -449,6 +449,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "top-tokens",
+  "page": "top-tokens",
+  "name": "Top tokens this week",
+  "icon": "🏆",
+  "tagline": "Every token with a KOIN pool, live and sortable",
+  "category": "trading"
+ },
+ {
   "id": "starter-app",
   "page": "starter-app",
   "name": "Starter app",
@@ -527,6 +535,22 @@ export const TOOLS = [
   "icon": "🧯",
   "tagline": "Find out why a send fails, in plain words",
   "category": "wallet"
+ },
+ {
+  "id": "got-hacked",
+  "page": "got-hacked",
+  "name": "I think I got hacked",
+  "icon": "🚨",
+  "tagline": "A calm plan for the worst moment",
+  "category": "wallet"
+ },
+ {
+  "id": "weekly-challenge",
+  "page": "weekly-challenge",
+  "name": "Weekly challenge",
+  "icon": "🏁",
+  "tagline": "One shared goal a week for everyone",
+  "category": "play"
  },
  {
   "id": "spot-the-fake",
@@ -609,6 +633,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "sponsor-spots",
+  "page": "sponsor-spots",
+  "name": "Sponsor spots",
+  "icon": "📣",
+  "tagline": "Projects book a labelled spot, paid in KOIN",
+  "category": "network"
+ },
+ {
   "id": "partner-links",
   "page": "partner-links",
   "name": "Partner links",
@@ -623,5 +655,29 @@ export const TOOLS = [
   "icon": "🔎",
   "tagline": "Search engines find every page; links show a picture",
   "category": "developer"
+ },
+ {
+  "id": "proof-of-when",
+  "page": "proof-of-when",
+  "name": "Proof of when",
+  "icon": "⏱️",
+  "tagline": "Prove you had a file on a date, without sharing it",
+  "category": "wallet"
+ },
+ {
+  "id": "classroom-pack",
+  "page": "classroom-pack",
+  "name": "Classroom pack",
+  "icon": "🍎",
+  "tagline": "Teach online money and scams with the picture book",
+  "category": "wallet"
+ },
+ {
+  "id": "vortex-exploit",
+  "page": "vortex-exploit",
+  "name": "Vortex bridge exploit replay",
+  "icon": "🌀",
+  "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
+  "category": "network"
  }
 ];

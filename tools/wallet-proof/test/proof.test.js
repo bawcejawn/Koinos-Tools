@@ -116,7 +116,7 @@ test('signProof asks the wallet to sign proof messages only, and checks what com
 test('proof and challenge links round-trip and refuse damage', async () => {
   const { message, signature } = await made();
   const link = proofLink({ message, signature });
-  assert.ok(link.startsWith('https://bawcejawn.github.io/Koinos-Tools/wallet-proof/?m='));
+  assert.ok(link.startsWith('https://koinos-tools.pages.dev/wallet-proof/?m='));
   assert.deepEqual(readProofLink(new URL(link).search), { message, signature });
   assert.throws(() => readProofLink(`${new URL(link).search}&sig=x`), /appears twice/);
   assert.throws(() => readProofLink(`?m=${encodeURIComponent(message)}`), /cut short/);

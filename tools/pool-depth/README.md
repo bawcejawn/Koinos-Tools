@@ -3,7 +3,7 @@
 How much KOIN is in every KOIN pool on A Few Pools and KoinDX, how that changed in the last day, and a warning
 when a pool suddenly loses a big part of it. Read only.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/pool-depth/>
+Page: <https://koinos-tools.pages.dev/pool-depth/>
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm run pool-depth                                   # print every pool now (mai
 npm run pool-depth -- --out site/pool-depth/data     # also write latest.json and history.json
 ```
 
-The website's scheduled job (`.github/workflows/pages.yml`, every 30 minutes) runs it with
+The website's scheduled job (`.github/workflows/pages.yml`, every hour) runs it with
 `--previous <published history.json>`, so the history grows without a server. Files: `koinos-pool-depth/1`
 (latest.json) and `koinos-pool-depth-history/1` (history.json: `{ t, k: { "<venue>:<address>": wholeKoin } }`).
 

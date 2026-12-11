@@ -3,13 +3,13 @@
 
   Paste this one line into PowerShell:
 
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))
+    & ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))
 
   To preview without changing anything, add -CheckOnly at the end of that line.
 
   To run EVERY test of every tool instead of starting the chain (about 1 to 2 hours), add -FullCheck:
 
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1))) -FullCheck
+    & ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1))) -FullCheck
 
   It also installs git and the test browser, then runs scripts/full-check.js and says what passed.
 
@@ -50,7 +50,7 @@ $ProgressPreference = 'SilentlyContinue' # makes downloads much faster in Window
 # Older Windows PowerShell may not offer TLS 1.2 by default; GitHub needs it.
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 
-$ZipUrl = 'https://github.com/bawcejawn/Koinos-Tools/archive/refs/heads/main.zip'
+$ZipUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/archive/main/koinos-tools-main.zip'
 $Marker = '.koinos-tools-install'
 $MinNode = 22
 $OnWindows = ($env:OS -eq 'Windows_NT')
@@ -245,7 +245,7 @@ try {
     $zip = Join-Path $work 'main.zip'
     Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
     Expand-Archive -LiteralPath $zip -DestinationPath $work
-    $from = Join-Path $work 'Koinos-Tools-main'
+    $from = Join-Path $work 'koinos-tools-main'
     if (-not (Test-Path -LiteralPath (Join-Path $from 'package.json'))) { Fail 'The download did not look like the Koinos Tools repository. Nothing was installed.' }
   }
   New-Item -ItemType Directory -Path $InstallDir | Out-Null

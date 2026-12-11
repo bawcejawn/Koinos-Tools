@@ -2,7 +2,7 @@
 // read-only failover client. Works in browsers and in Node.js 22+ (plain fetch, no dependencies).
 //
 // The list of nodes is the health board's reviewed list (site/health-board/nodes.json). The health
-// board's scheduled GitHub check (every 30 minutes) also writes the ranked file this tool defines,
+// board's scheduled GitHub check (every hour) also writes the ranked file this tool defines,
 // rpc-nodes.json (format koinos-rpc-nodes/1), published at PUBLISHED_URL. An app reads it, takes the
 // node order, and falls back to the next node when one fails (koilib-fixes' TimeoutProvider does
 // that safely, writes included; createReadClient below does it for reads).
@@ -18,7 +18,7 @@ import { uptime } from '../../health-board/src/history.js';
 export { MAINNET_CHAIN_ID, RpcError };
 
 export const RPC_NODES_FORMAT = 'koinos-rpc-nodes/1';
-export const PUBLISHED_URL = 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json';
+export const PUBLISHED_URL = 'https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json';
 // Used when the published file cannot be read: the health board's list, in its own order.
 export const FALLBACK_URLS = Object.freeze(['https://api.koinos.io', 'https://api.koinosblocks.com']);
 export const MAX_AGE_MS = 3 * 3600_000; // an older published file is not trusted for the order

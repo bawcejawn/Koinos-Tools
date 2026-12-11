@@ -3,7 +3,7 @@
 
 export const KOINDX_LP_SYMBOL = 'KOINDX-LP';
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-export const SITE_DATA = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+export const SITE_DATA = 'https://koinos-tools.pages.dev/lib/chain-memory/mainnet/';
 /** A code fingerprint the scan actually read. A blank one is not "the same code" as another blank one. */
 export const FINGERPRINT = /^[0-9a-f]{64}$/;
 

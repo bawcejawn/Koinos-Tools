@@ -45,7 +45,7 @@ test('scripts come from this site only, with no inline script and no eval', () =
 
 test('the page links only to this project and to KoinosScan for addresses', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'github.com', host);
+  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   // Links to other tools go to a fixed set of this site's own pages.
   assert.match(app, /TOOL_PAGES = new Set\(\['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch', 'report-scam'\]\)/);
@@ -61,7 +61,7 @@ test('the site build copies the scanner, and the lists it reads are on the site'
   assert.ok(TOOL_SOURCES.includes('tools/wallet-scanner/src'));
   for (const dep of ['tools/upgrade-transparency/src', 'tools/token-list/src']) assert.ok(TOOL_SOURCES.includes(dep), dep);
   for (const path of Object.values(SITE_FILES)) JSON.parse(read(`site/${path}`));
-  assert.equal(SITE_URL, 'https://bawcejawn.github.io/Koinos-Tools/');
+  assert.equal(SITE_URL, 'https://koinos-tools.pages.dev/');
 });
 
 test('the scanner imports nothing but this repo\'s own dependency-free files', () => {

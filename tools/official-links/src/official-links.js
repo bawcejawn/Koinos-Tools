@@ -116,11 +116,26 @@ export function distance(a, b, max = 3) {
   return prev[b.length];
 }
 
+// Hosts where anyone can get <name>.<host> for free: GitHub Pages and Cloudflare Pages (Koinos Tools, the book and
+// Pocket Signer live on pages.dev since 2026-12-10).
+export const OWNER_SUFFIXES = Object.freeze(['.github.io', '.pages.dev']);
+const ownerSuffix = (host) => OWNER_SUFFIXES.find((x) => String(host).endsWith(x)) ?? null;
+export const isOwnerHost = (host) => ownerSuffix(host) !== null;
+
+// Addresses Koinos Tools used before 2026-12-10 (GitHub suspended the account; the sites moved to Cloudflare Pages).
+// They are gone, and the names could one day belong to someone else: never "official" again.
+export const RETIRED = Object.freeze([
+  { host: 'bawcejawn.github.io', now: 'https://koinos-tools.pages.dev' },
+  { host: 'sams-koinos-book.github.io', now: 'https://sams-koinos-book.pages.dev' },
+  { host: 'pocket-signer.github.io', now: 'https://pocket-signer.pages.dev' },
+]);
+
 // The account or listing name on a shared host: github.com/<owner>, x.com/<handle>, a Chrome Web Store
-// listing's name (/detail/<name>/<id>), <owner>.github.io.
+// listing's name (/detail/<name>/<id>), <owner>.github.io, <project>.pages.dev.
 export function sharedName(host, path) {
   const parts = String(path).split('/').filter(Boolean).map((x) => x.toLowerCase());
-  if (host.endsWith('.github.io')) return host.slice(0, -'.github.io'.length);
+  const suffix = ownerSuffix(host);
+  if (suffix) return host.slice(0, -suffix.length);
   if (host === 'chromewebstore.google.com') return parts[0] === 'detail' ? (parts[1] ?? null) : null;
   return parts[0] ?? null;
 }
@@ -131,8 +146,8 @@ const sameSharedHost = (host) => (host === 'x.com' ? 'twitter.com' : host);
 function siteMatches(site, host, path) {
   const s = parseSite(site);
   host = sameSharedHost(host);
-  const shared = SHARED_HOSTS.includes(s.host) || s.host.endsWith('.github.io');
-  const hostOk = host === s.host || host === `www.${s.host}` || (!shared && host.endsWith(`.${s.host}`));
+  const shared = SHARED_HOSTS.includes(s.host) || isOwnerHost(s.host);
+  const hostOk = host === s.host || (!isOwnerHost(s.host) && host === `www.${s.host}`) || (!shared && host.endsWith(`.${s.host}`));
   if (!hostOk) return false;
   if (!s.path) return true;
   const p = path.replace(/\/$/, '');
@@ -158,6 +173,10 @@ export function checkLink(input, directory) {
   if (u.username || u.password) {
     return { level: 'danger', text: `This link hides its real address: it goes to ${host}, not to what is written before the @.`, host };
   }
+  const retired = RETIRED.find((r) => r.host === host);
+  if (retired) {
+    return { level: 'danger', text: `This is an old address that is no longer ours. It moved to ${retired.now}. Do not type a key or connect a wallet there.`, host, real: retired.now };
+  }
   for (const p of projects) {
     if (p.sites.some((s) => siteMatches(s, host, u.pathname))) {
       if (u.protocol !== 'https:') return { level: 'warning', text: `This is ${owns(p.name)} site, but the link is not secure (http). Use https://${host} instead.`, project: p, host };
@@ -174,9 +193,9 @@ export function checkLink(input, directory) {
     }
   }
   // A shared host (GitHub, the Chrome Web Store, X...): a look-alike account or listing name.
-  if (SHARED_HOSTS.includes(host) || host.endsWith('.github.io')) {
+  if (SHARED_HOSTS.includes(host) || isOwnerHost(host)) {
     const name = sharedName(host, u.pathname);
-    const sameHost = (a, b) => sameSharedHost(a) === sameSharedHost(b) || (a.endsWith('.github.io') && b.endsWith('.github.io'));
+    const sameHost = (a, b) => sameSharedHost(a) === sameSharedHost(b) || (isOwnerHost(a) && isOwnerHost(b));
     for (const p of projects) {
       for (const site of p.sites) {
         const s = parseSite(site);
@@ -201,7 +220,7 @@ export function checkLink(input, directory) {
   const label = mainLabel(host);
   const sk = skeleton(label);
   const candidates = projects.flatMap((p) => p.sites.map((site) => ({ p, s: parseSite(site) })))
-    .filter(({ s }) => !(SHARED_HOSTS.includes(s.host) || s.host.endsWith('.github.io')) && mainLabel(s.host).length >= 5)
+    .filter(({ s }) => !(SHARED_HOSTS.includes(s.host) || isOwnerHost(s.host)) && mainLabel(s.host).length >= 5)
     .map((c) => ({ ...c, real: mainLabel(c.s.host), realSk: skeleton(mainLabel(c.s.host)) }));
   const pretend = (c) => ({ level: 'danger', text: `This is NOT ${c.p.name}. It is made to look like ${c.s.host}. Do not connect a wallet or type anything there.`, project: c.p, host, real: c.s.host });
   // 1. The same name on another domain, or the same name with swapped letters (0 for o, rn for m...).

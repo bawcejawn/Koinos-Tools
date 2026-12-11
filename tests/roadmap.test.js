@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
+import { CATEGORIES, renderRoadmap, renderRoadmapStep, renderUpNext, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -111,7 +111,7 @@ test('roadmap page loads its script with a strict content policy', () => {
 
 test('hub and README link to the roadmap page', () => {
   assert.match(read('site/index.html'), /href="\.\/roadmap\/"/);
-  assert.ok(read('README.md').includes('https://bawcejawn.github.io/Koinos-Tools/roadmap/'));
+  assert.ok(read('README.md').includes('https://koinos-tools.pages.dev/roadmap/'));
 });
 
 // ---- Keeping the roadmap current (Carl, 2026-12-05) ----
@@ -209,10 +209,33 @@ test('every planned item is in the build order, and the README lists the same or
 
 test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
   const order = registry.buildOrder;
-  const firstNew = order.indexOf('starter-app');
-  assert.deepEqual(order.slice(firstNew, firstNew + 4), ['starter-app', 'code-cookbook', 'installable-app', 'own-domain']);
-  assert.ok(order.indexOf('report-scam') < order.indexOf('known-scam-code'));
+  // The builders went first and are live; report a scam went live before its same-code warning.
+  for (const id of ['starter-app', 'code-cookbook', 'installable-app', 'report-scam']) {
+    assert.equal(registry.tools.find((t) => t.id === id).status, 'live', id);
+  }
+  assert.equal(registry.tools.find((t) => t.id === 'known-scam-code').status, 'live', 'same-code warnings built after report a scam');
   for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
     assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
   }
+});
+
+test('2026-12-11 build order: Carl\'s 16 picks first, in his order; the rest saved for later; the web address last', () => {
+  const order = registry.buildOrder;
+  const of = (id) => registry.tools.find((t) => t.id === id);
+  for (const id of order) assert.notEqual(of(id).status, 'live', `${id} is live, so it leaves the build order`);
+  const picks = ['proof-of-when', 'top-tokens', 'producer-cards', 'token-profile', 'tax-report', 'token-logos', 'holder-snapshot',
+    'event-decoder', 'journeys', 'big-holder-moves', 'spam-filter', 'bug-bounty', 'contract-playground', 'invoice-tracker', 'receipts',
+    'mana-sponsor'];
+  const notLive = picks.filter((id) => of(id).status !== 'live');
+  assert.deepEqual(order.slice(0, notLive.length), notLive, 'Carl\'s picks that are not live yet come first, in his order');
+  for (const id of notLive) assert.equal(of(id).parked, undefined, `${id} is one of Carl's picks, never parked`);
+  for (const id of order.slice(notLive.length)) assert.ok(of(id).parked, `${id} is saved for later (parked)`);
+  assert.equal(order.at(-1), 'own-domain');
+});
+
+test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
+  const html = renderUpNext(registry);
+  assert.match(html, /data-next="price-alerts">[^<]*<span class="tag">#83<\/span> <span class="part-of">part of Event alert recipes/);
+  assert.match(html, /data-next="own-domain">.*?<span class="pill pill-parked">Parked<\/span>/);
+  assert.doesNotMatch(html, /data-next="(starter-app|code-cookbook)"/);
 });

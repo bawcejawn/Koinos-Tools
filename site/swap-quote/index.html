@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Shared swap and quote standard · Koinos Tools">
   <meta property="og:description" content="One shared way to quote and route swaps on Koinos across KoinDX, order books and other pools. Try it with made-up numbers or real mainnet prices.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/swap-quote/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/swap-quote/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -107,9 +107,9 @@
 
     <details>
       <summary>For developers</summary>
-    <p>The standard is in <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/swap-quote">standards/swap-quote</a>.
+    <p>The standard is in <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/swap-quote">standards/swap-quote</a>.
       The reference library (no dependencies, works in Node and the browser) is in
-      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/swap-quote">tools/swap-quote</a>.</p>
+      <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/swap-quote">tools/swap-quote</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { MAINNET, rpc, loadVenues, bestRoute, buildQuote } from './tools/swap-quote/src/index.js';
 
 const call = rpc(MAINNET.nodes);
@@ -118,10 +118,18 @@ const { venues, tokens: info } = await loadVenues(call, MAINNET, tokens);
 const KOIN = tokens[0], VUSDT = tokens[2];
 const best = bestRoute(venues, KOIN, VUSDT, 100n * 10n ** 8n); // 100 KOIN, in whole units
 console.log(buildQuote(best, { tokenIn: info[KOIN], tokenOut: info[VUSDT], network: 'mainnet', slippageBps: 50 }));</pre></div>
+    <h3>Before signing: warn on a big price move</h3>
+    <p>Show <code>priceWarning(quote).text</code> next to the swap. When <code>confirm</code> is true (5% or more), ask before your app opens the wallet.</p>
+    <div class="code"><button type="button" class="copy" data-copy="warning-usage">Copy</button><pre id="warning-usage">import { priceWarning } from './tools/swap-quote/src/index.js';
+
+const w = priceWarning(quote); // { level: 'ok' | 'warn' | 'stop' | 'unknown', text, confirm }
+showNote(w.text);
+if (w.confirm &amp;&amp; !(await askFirst(w.text))) return; // "This swap moves the price 12%: ..."
+// ...then build the calls and sign in the person's own wallet</pre></div>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

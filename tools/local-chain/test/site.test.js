@@ -113,7 +113,7 @@ test('guide: says plainly that test coins only work on this kit\'s chain', () =>
 test('guide: both Docker tabs offer the installer AND the one PowerShell line, and there are start-again and stop lines', () => {
   const page = read('site/local-chain/index.html');
   const decode = (t) => t.replace(/&amp;/g, '&');
-  const installLine = '& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))';
+  const installLine = '& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/local-chain/install.ps1)))';
   for (const id of ['panel-have', 'panel-need']) {
     const panel = page.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`))[0];
     assert.match(panel, /href="\.\/install-koinos-test-chain\.cmd" download/, `${id} has the download button`);

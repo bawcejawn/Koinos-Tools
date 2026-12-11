@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Contract safety check · Koinos Tools">
   <meta property="og:description" content="For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/contract-safety/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/contract-safety/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -56,7 +56,8 @@
       <div class="demos" id="demos">
         <span class="hint">Try:</span>
         <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
-        <button type="button" class="secondary" data-demo="1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC">A token (EGG)</button>
+        <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">A token that can mint (vUSDT)</button>
+        <button type="button" class="secondary" data-demo="1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC">A sealed token (EGG)</button>
         <button type="button" class="secondary" data-demo="1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis">A staking pool</button>
       </div>
       <div class="form">
@@ -88,7 +89,7 @@
 import { indexAudit } from './tools/contract-audit/src/lookup.js';
 import { checkAddress, verdictLine } from './tools/contract-safety/src/contract-safety.js';
 
-const audit = indexAudit(await (await fetch('https://bawcejawn.github.io/Koinos-Tools/known-contracts/code-audit.json')).json());
+const audit = indexAudit(await (await fetch('https://koinos-tools.pages.dev/known-contracts/code-audit.json')).json());
 const result = await checkAddress(createReader({ network: 'mainnet' }), '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC', { audit });
 console.log(verdictLine(result));
 for (const q of result.questions) console.log(q.ask, q.answer, q.words);</pre></div>
@@ -109,11 +110,11 @@ for (const q of result.questions) console.log(q.ask, q.answer, q.words);</pre></
       <h3>What already exists</h3>
       <p>Koinos explorers show a contract's code and ABI, but not, in plain words, what it lets someone do. The
         <a href="../token-report-card/">token report card</a> does this for tokens; this page does it for any contract.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-safety">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/contract-safety">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

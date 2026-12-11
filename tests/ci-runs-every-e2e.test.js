@@ -114,7 +114,10 @@ test('AB-118: the guard itself can fail (a commented-out run, a skipped job, an 
     try { ci = text; const { files } = filesRunByCi(); return files.has('tools/escrow/e2e/escrow.e2e.js') && ![...files.get('tools/escrow/e2e/escrow.e2e.js')].some((j) => j.soft.length); } finally { ci = saved; }
   };
   assert.equal(check(real), true);
-  assert.equal(check(real.replace('- run: npm run test:escrow', '- run: echo skipped  # npm run test:escrow')), false);
-  assert.equal(check(real.replace('- run: npm run test:escrow', '- run: npm run test:escrow || true')), false);
-  assert.equal(check(real.replace('- run: npm run test:escrow', '- if: false\n        run: npm run test:escrow')), false);
+  // Works for a job of its own (`- run: ...`) and for a step in a shared job (`run: ...` under `- name:`).
+  const line = /^(\s+)(- )?run: npm run test:escrow$/m;
+  assert.match(real, line);
+  assert.equal(check(real.replace(line, '$1$2run: echo skipped  # npm run test:escrow')), false);
+  assert.equal(check(real.replace(line, '$1$2run: npm run test:escrow || true')), false);
+  assert.equal(check(real.replace(line, '$1$2if: false\n$1  run: npm run test:escrow')), false);
 });

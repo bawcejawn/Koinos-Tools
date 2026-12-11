@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Verified token list and look-alikes · Koinos Tools">
   <meta property="og:description" content="The real addresses of Koinos tokens, and known copies to avoid. An open list any wallet or app can use.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/token-list/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/token-list/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -127,34 +128,36 @@
     <details>
       <summary>For wallet and app makers</summary>
     <p>The list is a JSON file. Read it from this address (free, no key, open to any website):</p>
-    <div class="code"><button type="button" class="copy" data-copy="list-url">Copy</button><pre id="list-url">https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json</pre></div>
+    <div class="code"><button type="button" class="copy" data-copy="list-url">Copy</button><pre id="list-url">https://koinos-tools.pages.dev/token-list/mainnet.json</pre></div>
     <p>Match tokens by <strong>address</strong>, never by symbol. Use the symbol only to warn: if a token that is not on
       the list has a symbol that reads like a listed one, show a warning. Code that does this for you, in one file with
       no dependencies:</p>
     <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { checkToken } from './token-list.js'; // tools/token-list/src/token-list.js
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const { status, real } = checkToken(list, { address, symbol });
 // status: 'verified' | 'listed' (known-code or unreviewed) | 'known-lookalike' | 'lookalike' | 'unknown'</pre></div>
-    <p>The format is written up as an open standard: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/token-list">standards/token-list</a>.
+    <p>The format is written up as an open standard: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/token-list">standards/token-list</a>.
       It builds on <a href="https://github.com/koindx/token-list">KoinDX's token list</a>, and every entry links to its sources.</p>
     </details>
 
     <h2>Add or fix a token</h2>
-    <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a>
+    <p>To move a token up to <strong>Verified</strong>, open an issue on <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues">GitLab</a>
       with its address and a public page from its own project that shows that address. Each change is checked against
       the chain before it is added. Tokens found on chain are added by a read-only scan, no request needed.</p>
     <p class="hint" id="updated"></p>
-      <h2>Code example</h2>
-    <p>Check a token in your own app before you show or trade it. The list is one open JSON file. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-list">the tool's README</a>.</p>
+    <div data-sponsor-spot hidden></div>
+
+    <h2>Code example</h2>
+    <p>Check a token in your own app before you show or trade it. The list is one open JSON file. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-list">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkToken } from 'koinos-tools/tools/token-list/src/token-list.js';
 
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const { status, real } = checkToken(list, { address: '1TokenAddress...', symbol: 'USDT' });
 // 'verified' | 'listed' | 'known-lookalike' | 'lookalike' (real = the real token) | 'unknown' (not on the list)</pre></div>
 
 </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

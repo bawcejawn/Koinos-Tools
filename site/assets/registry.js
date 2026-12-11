@@ -102,6 +102,9 @@ export function validateRegistry(registry) {
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
     }
+    if (tool.parked !== undefined && (typeof tool.parked !== 'string' || tool.parked.trim() === '' || tool.status === 'live')) {
+      problems.push(`${where}.parked must be a short reason, and only on an item that is not live`);
+    }
     if ((tool.kind === 'upgrade') !== (tool.upgrades !== undefined)) {
       problems.push(`${where}: an upgrade names the tool it upgrades in "upgrades", and only an upgrade has that field`);
     }
@@ -248,13 +251,19 @@ export function renderToolbar(registry) {
 }
 
 // The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
+// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". An upgrade is a change to a tool we
+// already have, not a new tool, so it is never counted as a tool: coming counts new tools only, and upgrades
+// still to come are counted on their own.
 export function toolTotals(registry) {
   const tools = onSite(registry);
   const live = tools.filter((t) => t.status === 'live').length;
-  return { live, coming: tools.length - live };
+  const coming = tools.filter((t) => t.status !== 'live' && t.kind !== 'upgrade').length;
+  const upgrades = tools.filter((t) => t.status !== 'live' && t.kind === 'upgrade').length;
+  return { live, coming, upgrades };
 }
-export function totalsText({ live, coming }) {
-  return coming > 0 ? `🧰 ${live} tools live, ${coming} coming` : `🧰 ${live} tools live`;
+export function totalsText({ live, coming, upgrades = 0 }) {
+  const parts = [coming > 0 ? `${coming} new coming` : '', upgrades > 0 ? `${upgrades} upgrades coming` : ''].filter(Boolean);
+  return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
 }
 
 export function hubCountText(shown, total) {
@@ -366,7 +375,14 @@ export function renderUpNext(registry) {
     '<details class="up-next">',
     `<summary>Build order: the next ${list.length}</summary>`,
     '<ol>',
-    ...list.map((t) => `<li data-next="${escapeHtml(t.id)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)} <span class="tag">#${escapeHtml(t.number)}</span>${t.status === 'building' ? ' <span class="pill pill-building">Being built</span>' : ''}</li>`),
+    ...list.map((t) => {
+      // An upgrade says which tool it becomes part of, so nobody reads it as one more separate tool.
+      const base = t.kind === 'upgrade' ? registry.tools.find((x) => x.id === t.upgrades) : null;
+      const part = base ? ` <span class="part-of">part of ${escapeHtml(base.name)}</span>` : '';
+      const pill = t.status === 'building' ? ' <span class="pill pill-building">Being built</span>'
+        : t.parked ? ' <span class="pill pill-parked">Parked</span>' : '';
+      return `<li data-next="${escapeHtml(t.id)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)} <span class="tag">#${escapeHtml(t.number)}</span>${part}${pill}</li>`;
+    }),
     '</ol>',
     '</details>',
   ].join('');

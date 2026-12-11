@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const text = readFileSync(fileURLToPath(new URL('../scan.ps1', import.meta.url)), 'utf8');
 const README = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
-export const LINE = '& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080';
+export const LINE = '& ([scriptblock]::Create((irm https://gitlab.com/bawcejawn-group/koinos-tools/-/raw/main/tools/token-list/scan.ps1))) -Port 8080';
 
 test('scan.ps1 is plain ASCII (Windows PowerShell 5.1 misreads other characters)', () => {
   assert.doesNotMatch(text, /[^\x00-\x7F]/);
@@ -16,7 +16,7 @@ test('scan.ps1 is plain ASCII (Windows PowerShell 5.1 misreads other characters)
 
 test('scan.ps1 only reads from the node, downloads only this repo and never changes policy', () => {
   for (const url of [...text.matchAll(/https?:\/\/[^\s'")`]+/g)].map((m) => m[0])) {
-    assert.match(url, /^(https:\/\/((github\.com|raw\.githubusercontent\.com)\/bawcejawn\/Koinos-Tools\/|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
+    assert.match(url, /^(https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
   }
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
   // The only node calls this script makes itself: two read methods, through one guarded function.
