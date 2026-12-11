@@ -50,9 +50,28 @@ const CONFUSABLE = {
   // Greek
   α: 'a', β: 'b', ε: 'e', ζ: 'z', η: 'h', ι: 'i', κ: 'k', μ: 'm', ν: 'n', ο: 'o', ρ: 'p', τ: 't',
   υ: 'y', χ: 'x', ϲ: 'c', ϳ: 'j',
-  // Latin letters that look like other Latin letters
+  // Latin letters that look like other Latin letters, and small capitals
   ı: 'i', ȷ: 'j', ɡ: 'g', ł: 'l', ø: 'o', ß: 'b',
+  ᴀ: 'a', ʙ: 'b', ᴄ: 'c', ᴅ: 'd', ᴇ: 'e', ɢ: 'g', ʜ: 'h', ɪ: 'i', ᴊ: 'j', ᴋ: 'k', ʟ: 'l', ᴍ: 'm', ɴ: 'n', ᴏ: 'o',
+  ᴘ: 'p', ʀ: 'r', ꜱ: 's', ᴛ: 't', ᴜ: 'u', ᴠ: 'v', ᴡ: 'w', ʏ: 'y', ᴢ: 'z',
+  // Armenian (audit AB-130: "KՕIN"); capitals fold to these small letters first
+  օ: 'o', ս: 'u', ո: 'n', ց: 'g', հ: 'h', զ: 'q', ա: 'w', ռ: 'n', ք: 'p', ɩ: 'i', ի: 'h', լ: 'l', ճ: 'n', ջ: 'g',
+  // Cherokee (capitals; small ones are listed after toLowerCase below) and Lisu: whole alphabets of Latin look-alikes
+  Ꭺ: 'a', Ᏼ: 'b', Ꮯ: 'c', Ꭰ: 'd', Ꭼ: 'e', Ꮐ: 'g', Ꮋ: 'h', Ꭵ: 'i', Ꭻ: 'j', Ꮶ: 'k', Ꮮ: 'l', Ꮇ: 'm', Ꮑ: 'n', Ꮎ: 'o',
+  Ꮲ: 'p', Ꭱ: 'r', Ꮪ: 's', Ꭲ: 't', Ꮩ: 'v', Ꮃ: 'w', Ꮤ: 'w', Ꮓ: 'z', Ꮢ: 'r', Ᏻ: 'g',
+  ꓐ: 'b', ꓑ: 'p', ꓓ: 'd', ꓔ: 't', ꓖ: 'g', ꓗ: 'k', ꓙ: 'j', ꓚ: 'c', ꓜ: 'z', ꓝ: 'f', ꓟ: 'm', ꓠ: 'n', ꓡ: 'l',
+  ꓢ: 's', ꓣ: 'r', ꓦ: 'v', ꓧ: 'h', ꓪ: 'w', ꓫ: 'x', ꓬ: 'y', ꓮ: 'a', ꓰ: 'e', ꓲ: 'i', ꓳ: 'o', ꓴ: 'u',
+  // Coptic and other Greek-like letters
+  ⲁ: 'a', ⲃ: 'b', ⲉ: 'e', ⲅ: 'r', ⲏ: 'h', ⲓ: 'i', ⲕ: 'k', ⲙ: 'm', ⲛ: 'n', ⲟ: 'o', ⲣ: 'p', ⲥ: 'c', ⲧ: 't', ⲩ: 'y', ⲭ: 'x',
 };
+// Cherokee small letters (U+AB70-ABBF) are the capitals' lower-case forms: map them the same way.
+for (const [big, latin] of Object.entries(CONFUSABLE)) {
+  const small = big.toLowerCase();
+  if (small !== big && !(small in CONFUSABLE)) CONFUSABLE[small] = latin;
+}
+// Any other letter outside plain Latin stays in the folded form as '?' (never dropped): "KՕIN" must not read as
+// "KIN", and sameLook() lets a '?' stand for one letter, so an unmapped look-alike still matches (AB-130).
+const OTHER_LETTER = /\p{L}/u;
 
 // A symbol the way people read it: width and accents folded (NFKD, marks removed), case ignored,
 // look-alike letters from other alphabets read as Latin, spaces and punctuation ignored, and
@@ -61,13 +80,28 @@ export function look(symbol) {
   return String(symbol ?? '')
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/./gsu, (c) => CONFUSABLE[c] ?? c)
-    .replace(/[^a-z0-9]/g, '')
+    .replace(/./gsu, (c) => CONFUSABLE[c] ?? CONFUSABLE[c.toLowerCase()] ?? c.toLowerCase())
+    .replace(/./gsu, (c) => (/[a-z0-9]/.test(c) ? c : OTHER_LETTER.test(c) ? '?' : ''))
     .replace(/0/g, 'o')
     .replace(/[1l]/g, 'i')
     .replace(/5/g, 's')
     .replace(/3/g, 'e');
+}
+
+/**
+ * True when two look() keys read the same: equal, or the same length where every '?' (a letter from another alphabet
+ * that has no mapping) stands for any one letter, and at least half the letters match exactly.
+ */
+export function sameLook(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length !== b.length || (!a.includes('?') && !b.includes('?'))) return false;
+  let exact = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] === b[i] && a[i] !== '?') exact += 1;
+    else if (a[i] !== '?' && b[i] !== '?') return false;
+  }
+  return exact * 2 >= a.length;
 }
 
 // True when the text has any character outside plain printable ASCII (a sign of a disguised name).
@@ -226,7 +260,7 @@ export function checkToken(list, token) {
     if (hasHiddenLetters(shownSymbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
     warnings.push(...(sameName?.warnings ?? []));
     const key = look(shownSymbol);
-    const real = (key ? verifiedTokens.find((t) => look(t.symbol) === key) : undefined) ?? sameName?.bridged ?? undefined;
+    const real = (key ? verifiedTokens.find((t) => sameLook(look(t.symbol), key)) : undefined) ?? sameName?.bridged ?? undefined;
     if (real) return { status: 'lookalike', real, token: entry, warnings, ...extra };
   }
   if (entry) return { status: 'listed', token: entry, warnings, ...extra };
