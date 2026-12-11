@@ -23,7 +23,7 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-mana-sponsor/1';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  'fe1a3b1f9b8791c3153a721d7c7acd2dd16be21c87a932418c42b8f764cfa380': TEMPLATE,
+  '64a079f0098b5ebb7f2c46210adb0571f5f347fbee6869f428adbc10182d4080': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -34,7 +34,7 @@ export const MAX_LABEL = 40;
 export const MAX_RC_HARD = 1_000n * MANA;
 export const MAX_MANA_DAY = 1_000_000n * MANA;
 export const MAX_UNIT = 1_000_000_000_000n;
-export const TERMS = 'Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender\'s Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.';
+export const TERMS = 'Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender\'s Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.';
 export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 // The stablecoins Carl's Mana Station took (both 8 decimals, bridged by Vortex).
 export const MAINNET_TOKENS = Object.freeze({
@@ -89,22 +89,25 @@ export function planPrice(row, manaPerDay, days) {
 }
 
 /** Checks a station's limits. Throws in plain words. Returns them as whole numbers. */
-export function checkRules({ max_rc, free_day_cap = 0n, keep_mana = 0n, sell_cap = 0n, big_cap = 0n, treasury = '' } = {}, { station } = {}) {
+export function checkRules({
+  max_rc, free_day_cap = 0n, keep_mana = 0n, sell_cap = 0n, big_cap = 0n, treasury = '', min_plan_mana = 0n, gift_day_cap = 0n,
+} = {}, { station } = {}) {
   const r = {
     max_rc: units(max_rc, 'Most Mana per transaction'), free_day_cap: units(free_day_cap, 'Free Mana a day'),
     keep_mana: units(keep_mana, 'Mana to keep'), sell_cap: units(sell_cap, 'Mana a day for sale'), big_cap: units(big_cap, 'Big-upload Mana'),
-    treasury: String(treasury ?? ''),
+    treasury: String(treasury ?? ''), min_plan_mana: units(min_plan_mana, 'Smallest plan'), gift_day_cap: units(gift_day_cap, 'Gift Mana a day'),
   };
   if (r.max_rc <= 0n || r.max_rc > MAX_RC_HARD) throw new Error('Most Mana per transaction: more than 0, at most 1,000 Mana.');
-  for (const k of ['free_day_cap', 'sell_cap', 'big_cap']) if (r[k] > MAX_MANA_DAY) throw new Error('Daily amounts: at most 1,000,000 Mana.');
-  if (r.keep_mana >= 2n ** 64n) throw new Error('Mana to keep: too big.');
+  for (const k of ['free_day_cap', 'sell_cap', 'big_cap', 'min_plan_mana', 'gift_day_cap']) if (r[k] > MAX_MANA_DAY) throw new Error('Daily amounts: at most 1,000,000 Mana.');
+  if (r.keep_mana > 1_000_000_000n * MANA) throw new Error('Mana to keep: at most 1,000,000,000.');
   if (r.treasury && (!ADDRESS.test(r.treasury) || r.treasury === station)) throw new Error('Payments go to: a wallet address (not the station), or empty for the owner.');
   return r;
 }
 
 const rulesArgs = (r) => ({
   max_rc: String(r.max_rc), free_day_cap: String(r.free_day_cap), keep_mana: String(r.keep_mana), sell_cap: String(r.sell_cap),
-  big_cap: String(r.big_cap), ...(r.treasury ? { treasury: r.treasury } : {}),
+  big_cap: String(r.big_cap), ...(r.treasury ? { treasury: r.treasury } : {}), min_plan_mana: String(r.min_plan_mana),
+  gift_day_cap: String(r.gift_day_cap),
 });
 
 /** Checks a set-up: the KOIN contract, the owner and the limits. */
@@ -156,14 +159,14 @@ export function verifySetupTransaction(tx, { wallet, operations }, expect = {}) 
 export function normalizeRules(r = {}) {
   return {
     maxRc: big(r.max_rc), freeDayCap: big(r.free_day_cap), keepMana: big(r.keep_mana), sellCap: big(r.sell_cap),
-    bigCap: big(r.big_cap), treasury: r.treasury ?? '',
+    bigCap: big(r.big_cap), treasury: r.treasury ?? '', minPlanMana: big(r.min_plan_mana), giftDayCap: big(r.gift_day_cap),
   };
 }
 
 export function normalizeInfo(r = {}) {
   return {
     template: r.template ?? '', koin: r.koin ?? '', owner: r.owner ?? '', rules: normalizeRules(r.rules ?? {}), paused: Boolean(r.paused),
-    sold: big(r.sold), bigOpen: big(r.big_open), freeDay: big(r.free_day), freeUsed: big(r.free_used),
+    sold: big(r.sold), bigOpen: big(r.big_open), freeDay: big(r.free_day), freeUsed: big(r.free_used), giftUsed: big(r.gift_used),
     paidSenders: [...(r.paid_senders ?? [])], setupTransaction: r.setup_transaction ?? '', setupHeight: big(r.setup_height),
   };
 }
@@ -457,7 +460,8 @@ export function sponsoredOptions({ station, sender, rcLimit, chainId }) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
   if (!ADDRESS.test(String(sender)) || sender === station) throw new Error('Sender: a wallet address.');
   const rc = units(rcLimit, 'rcLimit');
-  if (rc <= 0n || rc > MAX_RC_HARD) throw new Error('rcLimit: more than 0, at most 1,000 Mana.');
+  // Up to 1,000 Mana for a plan's call; more only makes sense with a big-upload ticket.
+  if (rc <= 0n || rc > MAX_MANA_DAY) throw new Error('rcLimit: more than 0, at most 1,000,000 Mana.');
   return { payer: station, payee: sender, rcLimit: String(rc), ...(chainId ? { chainId } : {}) };
 }
 

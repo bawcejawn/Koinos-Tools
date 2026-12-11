@@ -16,6 +16,8 @@ message rules {
   uint64 sell_cap = 4 [jstype = JS_STRING];
   uint64 big_cap = 5 [jstype = JS_STRING];
   bytes treasury = 6 [(koinos.btype) = ADDRESS];
+  uint64 min_plan_mana = 7 [jstype = JS_STRING];
+  uint64 gift_day_cap = 8 [jstype = JS_STRING];
 }
 
 message initialize_args {
@@ -37,6 +39,7 @@ message station_info {
   repeated bytes paid_senders = 10 [(koinos.btype) = ADDRESS];
   bytes setup_transaction = 11;
   uint64 setup_height = 12 [jstype = JS_STRING];
+  uint64 gift_used = 13 [jstype = JS_STRING];
 }
 
 message price {
@@ -60,6 +63,7 @@ message counters {
   uint64 sold = 3 [jstype = JS_STRING];
   uint64 big_open = 4 [jstype = JS_STRING];
   repeated bytes paid_senders = 5 [(koinos.btype) = ADDRESS];
+  uint64 gift_used = 6 [jstype = JS_STRING];
 }
 
 message plan {
@@ -186,6 +190,14 @@ message transfer_args {
   bytes from = 1 [(koinos.btype) = ADDRESS];
   bytes to = 2 [(koinos.btype) = ADDRESS];
   uint64 value = 3 [jstype = JS_STRING];
+}
+
+message balance_of_args {
+  bytes owner = 1 [(koinos.btype) = ADDRESS];
+}
+
+message uint64 {
+  uint64 value = 1 [jstype = JS_STRING];
 }
 
 message sender_event {

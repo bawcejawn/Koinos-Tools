@@ -28,6 +28,8 @@ export namespace sponsor {
       if (message.sell_cap != 0) { writer.uint32(32); writer.uint64(message.sell_cap); }
       if (message.big_cap != 0) { writer.uint32(40); writer.uint64(message.big_cap); }
       if (message.treasury.length != 0) { writer.uint32(50); writer.bytes(message.treasury); }
+      if (message.min_plan_mana != 0) { writer.uint32(56); writer.uint64(message.min_plan_mana); }
+      if (message.gift_day_cap != 0) { writer.uint32(64); writer.uint64(message.gift_day_cap); }
     }
 
     static decode(reader: Reader, length: i32): rules {
@@ -42,6 +44,8 @@ export namespace sponsor {
           case 4: message.sell_cap = reader.uint64(); break;
           case 5: message.big_cap = reader.uint64(); break;
           case 6: message.treasury = reader.bytes(); break;
+          case 7: message.min_plan_mana = reader.uint64(); break;
+          case 8: message.gift_day_cap = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -54,6 +58,8 @@ export namespace sponsor {
     sell_cap: u64 = 0;
     big_cap: u64 = 0;
     treasury: Uint8Array = new Uint8Array(0);
+    min_plan_mana: u64 = 0;
+    gift_day_cap: u64 = 0;
   }
 
   export class initialize_args {
@@ -97,6 +103,7 @@ export namespace sponsor {
       for (let i = 0; i < message.paid_senders.length; i++) { writer.uint32(82); writer.bytes(message.paid_senders[i]); }
       if (message.setup_transaction.length != 0) { writer.uint32(90); writer.bytes(message.setup_transaction); }
       if (message.setup_height != 0) { writer.uint32(96); writer.uint64(message.setup_height); }
+      if (message.gift_used != 0) { writer.uint32(104); writer.uint64(message.gift_used); }
     }
 
     static decode(reader: Reader, length: i32): station_info {
@@ -117,6 +124,7 @@ export namespace sponsor {
           case 10: message.paid_senders.push(reader.bytes()); break;
           case 11: message.setup_transaction = reader.bytes(); break;
           case 12: message.setup_height = reader.uint64(); break;
+          case 13: message.gift_used = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -135,6 +143,7 @@ export namespace sponsor {
     paid_senders: Array<Uint8Array> = [];
     setup_transaction: Uint8Array = new Uint8Array(0);
     setup_height: u64 = 0;
+    gift_used: u64 = 0;
   }
 
   export class price {
@@ -207,6 +216,7 @@ export namespace sponsor {
       if (message.sold != 0) { writer.uint32(24); writer.uint64(message.sold); }
       if (message.big_open != 0) { writer.uint32(32); writer.uint64(message.big_open); }
       for (let i = 0; i < message.paid_senders.length; i++) { writer.uint32(42); writer.bytes(message.paid_senders[i]); }
+      if (message.gift_used != 0) { writer.uint32(48); writer.uint64(message.gift_used); }
     }
 
     static decode(reader: Reader, length: i32): counters {
@@ -220,6 +230,7 @@ export namespace sponsor {
           case 3: message.sold = reader.uint64(); break;
           case 4: message.big_open = reader.uint64(); break;
           case 5: message.paid_senders.push(reader.bytes()); break;
+          case 6: message.gift_used = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -231,6 +242,7 @@ export namespace sponsor {
     sold: u64 = 0;
     big_open: u64 = 0;
     paid_senders: Array<Uint8Array> = [];
+    gift_used: u64 = 0;
   }
 
   export class plan {
@@ -761,6 +773,48 @@ export namespace sponsor {
 
     from: Uint8Array = new Uint8Array(0);
     to: Uint8Array = new Uint8Array(0);
+    value: u64 = 0;
+  }
+
+  export class balance_of_args {
+    static encode(message: balance_of_args, writer: Writer): void {
+      if (message.owner.length != 0) { writer.uint32(10); writer.bytes(message.owner); }
+    }
+
+    static decode(reader: Reader, length: i32): balance_of_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new balance_of_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.owner = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    owner: Uint8Array = new Uint8Array(0);
+  }
+
+  export class uint64 {
+    static encode(message: uint64, writer: Writer): void {
+      if (message.value != 0) { writer.uint32(8); writer.uint64(message.value); }
+    }
+
+    static decode(reader: Reader, length: i32): uint64 {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new uint64();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.value = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
     value: u64 = 0;
   }
 

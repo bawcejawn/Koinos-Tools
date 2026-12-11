@@ -64,7 +64,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const OWNER = owner.getAddress();
   const stationKey = await funded('600');
   const STATION = stationKey.getAddress();
-  const rules = { max_rc: 2n * MANA, free_day_cap: 10n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA };
+  const rules = { max_rc: 2n * MANA, free_day_cap: 10n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA, min_plan_mana: MANA, gift_day_cap: 10n * MANA };
 
   // The owner (or a buyer) signs from its own wallet.
   const ownerDoes = (kind, args, who = owner) => buildOwnerOperation(STATION, kind, args)
@@ -204,6 +204,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.match(q.terms, /No refunds/);
     assert.match((await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 10n * MANA, days: 3, token: TKN })).reason, /1, 7 or 30/);
     assert.match((await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 21n * MANA, days: 1, token: TKN })).reason, /sold out/);
+    await ownerDoes('set_rules', { rules: { ...rules, min_plan_mana: 5n * MANA } });
+    assert.match((await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 2n * MANA, days: 1, token: TKN })).reason, /smallest plan/);
+    await ownerDoes('set_rules', { rules });
   });
 
   await t.test('buying a plan: the sender must agree, the price goes straight to the owner, the station holds none', async () => {
@@ -311,10 +314,16 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const other = new Transaction({ signer: U, provider, options: sponsoredOptions({ station: STATION, sender: U.getAddress(), rcLimit: 10n * MANA }) });
     await other.pushOperation({ upload_contract: { contract_id: OWNER, bytecode: utils.encodeBase64url(code), abi: '' } });
     await refused(other.send());
+    // A small call to its own contract is paid by the ticket too (U has no plan).
+    const own = new Transaction({ signer: U, provider, options: sponsoredOptions({ station: STATION, sender: U.getAddress(), rcLimit: RC }) });
+    await own.pushOperation(await balanceCall(U.getAddress()));
+    assert.ok(!(await own.send()).reverted);
+    await own.wait('byBlock', 60_000);
+    assert.equal((await readTicket(provider, STATION, U.getAddress())).remaining, 40n * MANA - RC);
     // Still running: can't be closed yet.
     await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: 0n }), /more than 0/);
     const s = await readStation({ provider, nodeUrl }, STATION);
-    assert.equal(s.info.bigOpen, 40n * MANA);
+    assert.equal(s.info.bigOpen, 40n * MANA - RC);
   });
 
   await t.test('gifts: extra Mana a day for some days, on top of a plan or alone; owner only', async () => {
@@ -338,6 +347,17 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // A gift on top of S1's free 1 Mana a day (used up earlier): 1 more today.
     await ownerDoes('gift_mana', { sender: S1.getAddress(), manaPerDay: MANA, days: 1 });
     await sponsored(S1);
+    // Gifts have their own Mana a day: with no free Mana at all, a gift still works; past gift_day_cap it stops.
+    const giftUsed = (await readStation({ provider, nodeUrl }, STATION)).info.giftUsed;
+    assert.equal(giftUsed, 3n * RC); // G twice and S1's extra once today
+    await ownerDoes('set_rules', { rules: { ...rules, free_day_cap: 0n, gift_day_cap: giftUsed + RC } });
+    const G2 = fresh();
+    await ownerDoes('gift_mana', { sender: G2.getAddress(), manaPerDay: MANA, days: 2 });
+    await sponsored(G2);
+    await refused(sponsored(G2));
+    await ownerDoes('set_rules', { rules: { ...rules, gift_day_cap: 0n } });
+    await ownerDoes('set_rules', { rules });
+    await assert.rejects(ownerDoes('gift_mana', { sender: fresh().getAddress(), days: 0 }), /no gift to end|reverted/i);
     // A gift-only wallet can still buy a plan, and keeps its gift.
     await ownerDoes('gift_mana', { sender: G.getAddress(), manaPerDay: 2n * MANA, days: 3 });
     const q = await quotePlan(provider, STATION, { sender: G.getAddress(), manaPerDay: MANA, days: 1, token: TKN });

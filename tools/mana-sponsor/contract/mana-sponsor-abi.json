@@ -205,6 +205,22 @@
     "mana_sponsor.withdraw_event": {
       "type": "sponsor.withdraw_event",
       "argument": "sponsor.withdraw_event"
+    },
+    "mana_sponsor.rules_set": {
+      "type": "sponsor.rules",
+      "argument": "sponsor.rules"
+    },
+    "mana_sponsor.price_set": {
+      "type": "sponsor.price",
+      "argument": "sponsor.price"
+    },
+    "mana_sponsor.paused_set": {
+      "type": "sponsor.paused_args",
+      "argument": "sponsor.paused_args"
+    },
+    "mana_sponsor.owner_set": {
+      "type": "sponsor.address_arg",
+      "argument": "sponsor.address_arg"
     }
   },
   "koilib_types": {
@@ -256,6 +272,20 @@
                 "id": 6,
                 "options": {
                   "(btype)": "ADDRESS"
+                }
+              },
+              "min_plan_mana": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "gift_day_cap": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
                 }
               }
             }
@@ -353,6 +383,13 @@
               "setup_height": {
                 "type": "uint64",
                 "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "gift_used": {
+                "type": "uint64",
+                "id": 13,
                 "options": {
                   "jstype": "JS_STRING"
                 }
@@ -461,6 +498,13 @@
                 "rule": "repeated",
                 "options": {
                   "(btype)": "ADDRESS"
+                }
+              },
+              "gift_used": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
                 }
               }
             }
@@ -1002,6 +1046,28 @@
               "value": {
                 "type": "uint64",
                 "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
                 "options": {
                   "jstype": "JS_STRING"
                 }

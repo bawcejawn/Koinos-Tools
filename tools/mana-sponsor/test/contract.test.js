@@ -60,7 +60,9 @@ test('the rules the contract promises are in its code', () => {
   assert.match(authorize, /args\.call!\.caller, this\.contractId/);
   assert.match(authorize, /return new authority\.authorize_result\(false\);/); // never an upload
   const decide = body('decide');
-  for (const rule of ['i.paused', 'MAX_OPS', 'r.max_rc', 'p.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
+  assert.match(body('paysFor'), /getCaller\(\)\.caller\.length != 0\) return false/);
+  assert.match(body('pay'), /after - before == amount/);
+  for (const rule of ['gift_day_cap', 'giftPart', 'i.paused', 'MAX_OPS', 'r.max_rc', 'p.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
     assert.ok(decide.includes(rule), rule);
   }
   assert.match(body('paysFor'), /header\.payer/);
@@ -100,7 +102,9 @@ test('Mana amounts in words and base units', () => {
 });
 
 test('limits and settings are checked in plain words', () => {
-  assert.deepEqual(checkRules(rules), { ...rules, treasury: '' });
+  assert.deepEqual(checkRules(rules), { ...rules, treasury: '', min_plan_mana: 0n, gift_day_cap: 0n });
+  assert.throws(() => checkRules({ ...rules, keep_mana: 2n ** 63n }), /1,000,000,000/);
+  assert.throws(() => checkRules({ ...rules, gift_day_cap: 1_000_001n * MANA }), /1,000,000/);
   assert.throws(() => checkRules({ ...rules, max_rc: 0n }), /more than 0/);
   assert.throws(() => checkRules({ ...rules, big_cap: 1_000_001n * MANA }), /1,000,000/);
   assert.throws(() => checkRules({ ...rules, treasury: 'nope' }), /Payments go to/);
@@ -157,5 +161,5 @@ test('sponsored transactions: the station pays, the sender is the payee', () => 
   assert.deepEqual(sponsoredOptions({ station: A, sender: B, rcLimit: 50_000_000n }), { payer: A, payee: B, rcLimit: '50000000' });
   assert.throws(() => sponsoredOptions({ station: A, sender: A, rcLimit: 1n }), /Sender/);
   assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 0n }), /more than 0/);
-  assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 1001n * MANA }), /1,000 Mana/);
+  assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 1_000_001n * MANA }), /1,000,000 Mana/);
 });

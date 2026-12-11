@@ -14,10 +14,11 @@
 // used). Before paying, the chain asks this contract (authorize, type transaction_application). It says yes only when:
 //  - the station is not paused, and the payee is a sender (plan running, or a free sender) or holds a ticket;
 //  - every operation is a contract call (1 to 10), none to the station itself, only to the sender's listed contracts
-//    if it has a list, and no token transfer, approval or burn unless the sender is allowed them (so a stolen key
-//    can't sweep a wallet on the station's Mana);
+//    if it has a list, and no call to a method named transfer, approve or burn unless the sender is allowed them (a
+//    stolen key can still move value through other methods, like swaps: give free senders a contract list);
 //  - the transaction's Mana limit is at most max_rc, and fits in what the sender has left today;
-//  - free senders together stay under free_day_cap today (paid plans have their own Mana, sold up to sell_cap);
+//  - free senders together stay under free_day_cap today, gifts together under gift_day_cap (paid plans have their
+//    own Mana, sold up to sell_cap);
 //  - the station keeps keep_mana, plus the Mana held for open tickets.
 // Each transaction counts its FULL Mana limit (the chain does not tell a payer the real use beforehand), so apps
 // should set the limit close to what they need. Counters are kept even if the transaction later fails, and a
@@ -30,7 +31,7 @@ import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol }
 import { sponsor } from "./proto";
 
 export const TEMPLATE = "koinos-tools-mana-sponsor/1";
-export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
+export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
 
 const MANA: u64 = 100_000_000;                  // 1 Mana in base units
 const DAY: u64 = 86_400_000;
@@ -38,13 +39,14 @@ const TICKET_MS: u64 = DAY;                      // a big-upload ticket lasts 24
 const MAX_AHEAD: u64 = 90 * DAY;                 // a plan can be paid up to 90 days ahead
 const MAX_OPS: i32 = 10;
 const MAX_CONTRACTS: i32 = 5;
-const MAX_PAID: i32 = 50;                        // open plans at one time (keeps every loop short)
+const MAX_PAID: i32 = 100;                       // open plans at one time (keeps every loop short)
 const MAX_TOKENS: i32 = 5;
 const MAX_LABEL: i32 = 40;
 const MAX_LIST: u32 = 50;
 const MAX_GIFT_DAYS: u32 = 365;
 const MAX_MANA_DAY: u64 = 1_000_000 * MANA;      // per sender, and per ticket
 const MAX_RC_HARD: u64 = 1_000 * MANA;           // max_rc can never be set above this
+const MAX_KEEP: u64 = 1_000_000_000 * MANA;      // keep_mana cap: no sum of Mana amounts can overflow
 const MAX_UNIT: u64 = 1_000_000_000_000;         // price per 1,000 Mana: 10,000 whole tokens of 8 decimals
 const TX_BUFFER: u32 = 64 * 1024;
 const BIG_TX_BUFFER: u32 = 1024 * 1024;          // a ticket may upload a whole contract
@@ -59,6 +61,7 @@ const COUNTERS_SPACE = 4;
 const TRANSFER: u32 = 0x27f576ca;
 const APPROVE: u32 = 0x74e21680;
 const BURN: u32 = 0x859facc5;
+const BALANCE_OF: u32 = 0x5c721497;
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -192,6 +195,7 @@ export class ManaSponsor {
     i.big_open = c.big_open;
     i.free_day = c.free_day;
     i.free_used = c.free_used;
+    i.gift_used = c.gift_used;
     i.paid_senders = c.paid_senders;
     return i;
   }
@@ -259,9 +263,16 @@ export class ManaSponsor {
 
     // A big-upload ticket: only for the payee's own contract (upload it or call it).
     const t = this.tickets.get(payee);
-    let hasUpload = false;
-    for (let k = 0; k < ops.length; k++) if (ops[k].upload_contract != null) hasUpload = true;
-    if (t != null && t.until > now && (rc > r.max_rc || hasUpload)) {
+    const p = this.senders.get(payee);
+    let hasUpload = false, allOwn = true;
+    for (let k = 0; k < ops.length; k++) {
+      const o = ops[k];
+      if (o.upload_contract != null) hasUpload = true;
+      const target = o.upload_contract != null ? o.upload_contract!.contract_id : (o.call_contract != null ? o.call_contract!.contract_id : new Uint8Array(0));
+      if (!Arrays.equal(target, payee)) allOwn = false;
+    }
+    const noPlan = p == null || this.limitOf(p, now) == 0;
+    if (t != null && t.until > now && (rc > r.max_rc || hasUpload || (allOwn && noPlan))) {
       for (let k = 0; k < ops.length; k++) {
         const o = ops[k];
         if (o.set_system_call != null || o.set_system_contract != null) { this.why = "a ticket pays only for the payee's own contract"; return false; }
@@ -281,7 +292,6 @@ export class ManaSponsor {
       return true;
     }
 
-    const p = this.senders.get(payee);
     if (p == null) { this.why = "this wallet is not a sender of this station"; return false; }
     const limit = this.limitOf(p, now);
     if (limit == 0) { this.why = "this sender's plan has ended"; return false; }
@@ -298,10 +308,15 @@ export class ManaSponsor {
     const day = now / DAY;
     if (p.day != day) { p.day = day; p.used_today = 0; }
     if (p.used_today + rc > limit) { this.why = "this sender's Mana for today is used up"; return false; }
-    if (!p.paid) {
-      if (c.free_day != day) { c.free_day = day; c.free_used = 0; }
-      if (c.free_used + rc > r.free_day_cap) { this.why = "the station's free Mana for today is used up"; return false; }
-    }
+    // The part of this transaction past the sender's own Mana a day comes from its gift.
+    const base = p.until == 0 || now < p.until ? p.mana_per_day : 0;
+    const overBefore = p.used_today > base ? p.used_today - base : 0;
+    const overAfter = p.used_today + rc > base ? p.used_today + rc - base : 0;
+    const giftPart = overAfter - overBefore;
+    const basePart = rc - giftPart;
+    if (c.free_day != day) { c.free_day = day; c.free_used = 0; c.gift_used = 0; }
+    if (!p.paid && basePart > 0 && c.free_used + basePart > r.free_day_cap) { this.why = "the station's free Mana for today is used up"; return false; }
+    if (giftPart > 0 && c.gift_used + giftPart > r.gift_day_cap) { this.why = "the station's gift Mana for today is used up"; return false; }
     if (mana < rc + r.keep_mana + c.big_open) { this.why = "the station is low on Mana"; return false; }
     this.left = limit - p.used_today - rc;
     if (record) {
@@ -309,7 +324,9 @@ export class ManaSponsor {
       p.used_total += rc;
       p.tx_count += 1;
       this.senders.put(payee, p);
-      if (!p.paid) { c.free_used += rc; this.counters.put(c); }
+      if (!p.paid) c.free_used += basePart;
+      c.gift_used += giftPart;
+      if (!p.paid || giftPart > 0) this.counters.put(c);
     }
     return true;
   }
@@ -321,6 +338,8 @@ export class ManaSponsor {
   }
 
   paysFor(i: sponsor.station_info): bool {
+    // Only the chain asks (never a contract calling authorize itself, which would count the same Mana again).
+    if (System.getCaller().caller.length != 0) return false;
     const payer = System.getTransactionField("header.payer");
     if (payer == null || !Arrays.equal(payer.bytes_value, this.contractId)) return false;
     const pf = System.getTransactionField("header.payee");
@@ -340,6 +359,7 @@ export class ManaSponsor {
     if (!isAddress(sender) || Arrays.equal(sender, this.contractId)) { r.reason = "sender: a wallet address"; return null; }
     if (days != 1 && days != 7 && days != 30) { r.reason = "days must be 1, 7 or 30"; return null; }
     if (manaPerDay < MANA || manaPerDay > MAX_MANA_DAY) { r.reason = "Mana a day: 1 to 1,000,000"; return null; }
+    if (manaPerDay < i.rules!.min_plan_mana) { r.reason = "below the smallest plan this station sells"; return null; }
     const p = this.priceOf(token);
     if (p == null || !p.active || tier(p, days) == 0) { r.reason = "this token or term is not on sale"; return null; }
     const price = priceFor(manaPerDay, tier(p, days));
@@ -370,7 +390,10 @@ export class ManaSponsor {
       plan.mana_per_day = manaPerDay;
       plan.paid = true;
       plan.added_at = now;
-      if (old != null) { plan.gift_per_day = old.gift_per_day; plan.gift_until = old.gift_until; plan.used_total = old.used_total; plan.tx_count = old.tx_count; }
+      if (old != null) {
+        plan.gift_per_day = old.gift_per_day; plan.gift_until = old.gift_until; plan.used_total = old.used_total; plan.tx_count = old.tx_count;
+        plan.day = old.day; plan.used_today = old.used_today;
+      }
     }
     plan.until = until;
     return plan;
@@ -385,14 +408,28 @@ export class ManaSponsor {
 
   // Pulls the price from the buyer to the treasury. The buyer approves the station for exactly the price in the same
   // transaction (the helper adds that). Any failure stops the whole purchase.
+  // The treasury's balance must rise by exactly the price: a token that answers "false" without reverting, or takes
+  // a fee on transfers, is refused.
   pay(i: sponsor.station_info, token: Uint8Array, from: Uint8Array, amount: u64): void {
     if (amount == 0) return;
+    const to = this.treasury(i);
+    const before = this.balanceOf(token, to);
     const t = new sponsor.transfer_args();
     t.from = from;
-    t.to = this.treasury(i);
+    t.to = to;
     t.value = amount;
     const res = System.call(token, TRANSFER, Protobuf.encode(t, sponsor.transfer_args.encode));
     System.require(res.code == 0, "the payment did not go through: approve the station for the price first");
+    const after = this.balanceOf(token, to);
+    System.require(after > before && after - before == amount, "the payment did not arrive in full: this token can't be used");
+  }
+
+  balanceOf(token: Uint8Array, owner: Uint8Array): u64 {
+    const b = new sponsor.balance_of_args();
+    b.owner = owner;
+    const res = System.call(token, BALANCE_OF, Protobuf.encode(b, sponsor.balance_of_args.encode));
+    System.require(res.code == 0 && res.res.object != null, "could not read the payment token's balance");
+    return Protobuf.decode<sponsor.uint64>(res.res.object!, sponsor.uint64.decode).value;
   }
 
   buy_plan(args: sponsor.buy_plan_args): sponsor.plan {
@@ -519,6 +556,8 @@ export class ManaSponsor {
     System.require(r.max_rc > 0 && r.max_rc <= MAX_RC_HARD, "max_rc: more than 0, at most 1,000 Mana");
     System.require(r.free_day_cap <= MAX_MANA_DAY && r.sell_cap <= MAX_MANA_DAY && r.big_cap <= MAX_MANA_DAY, "daily caps: at most 1,000,000 Mana");
     System.require(r.treasury.length == 0 || (isAddress(r.treasury) && !Arrays.equal(r.treasury, this.contractId)), "treasury: a wallet address (not the station), or empty for the owner");
+    System.require(r.keep_mana <= MAX_KEEP, "Mana to keep: at most 1,000,000,000");
+    System.require(r.min_plan_mana <= MAX_MANA_DAY && r.gift_day_cap <= MAX_MANA_DAY, "plan and gift amounts: at most 1,000,000 Mana");
   }
 
   set_sender(args: sponsor.set_sender_args): sponsor.plan {
@@ -544,7 +583,10 @@ export class ManaSponsor {
       p = new sponsor.plan();
       p.sender = args.sender;
       p.added_at = this.now();
-      if (old != null) { p.gift_per_day = old.gift_per_day; p.gift_until = old.gift_until; p.used_total = old.used_total; p.tx_count = old.tx_count; }
+      if (old != null) {
+        p.gift_per_day = old.gift_per_day; p.gift_until = old.gift_until; p.used_total = old.used_total; p.tx_count = old.tx_count;
+        p.day = old.day; p.used_today = old.used_today;
+      }
     }
     p.buyer = i.owner;
     p.paid = false;
@@ -574,6 +616,7 @@ export class ManaSponsor {
     System.require(args.days == 0 || (args.mana_per_day > 0 && args.mana_per_day <= MAX_MANA_DAY), "Mana a day: more than 0, at most 1,000,000");
     const now = this.now();
     let p = this.senders.get(args.sender);
+    System.require(p != null || args.days > 0, "this wallet has no gift to end");
     if (p == null) {
       p = new sponsor.plan();
       p.sender = args.sender;
@@ -629,6 +672,7 @@ export class ManaSponsor {
     this.checkRules(args);
     i.rules = args;
     this.info.put(i);
+    System.event("mana_sponsor.rules_set", Protobuf.encode(args, sponsor.rules.encode), [i.owner]);
     return new sponsor.empty_object();
   }
 
@@ -648,6 +692,7 @@ export class ManaSponsor {
       list.prices.push(args);
     }
     this.prices.put(list);
+    System.event("mana_sponsor.price_set", Protobuf.encode(args, sponsor.price.encode), [args.token]);
     return new sponsor.empty_object();
   }
 
@@ -656,6 +701,7 @@ export class ManaSponsor {
     this.requireOwner(i);
     i.paused = args.paused;
     this.info.put(i);
+    System.event("mana_sponsor.paused_set", Protobuf.encode(args, sponsor.paused_args.encode), [i.owner]);
     return new sponsor.empty_object();
   }
 
@@ -665,6 +711,7 @@ export class ManaSponsor {
     System.require(isAddress(args.address) && !Arrays.equal(args.address, this.contractId) && !Arrays.equal(args.address, i.koin), "owner: a wallet address other than the station");
     i.owner = args.address;
     this.info.put(i);
+    System.event("mana_sponsor.owner_set", Protobuf.encode(args, sponsor.address_arg.encode), [args.address]);
     return new sponsor.empty_object();
   }
 

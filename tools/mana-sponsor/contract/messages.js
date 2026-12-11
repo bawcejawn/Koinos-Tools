@@ -24,16 +24,18 @@ export const MESSAGES = {
   //  sell_cap: the most Mana a day that can be SOLD as plans at one time (all open plans together); 0 = no sales.
   //  big_cap: the most Mana that big-upload tickets may hold at one time; 0 = no tickets.
   //  treasury: where payments go (empty = the owner's wallet). Never the station itself: it never holds money.
+  //  min_plan_mana: the smallest Mana a day one plan may buy (so nobody can fill every plan slot for pennies).
+  //  gift_day_cap: the most Mana a day all gifts together may use (gifts never share the free senders' Mana a day).
   rules: [
     [1, 'max_rc', 'uint64'], [2, 'free_day_cap', 'uint64'], [3, 'keep_mana', 'uint64'], [4, 'sell_cap', 'uint64'],
-    [5, 'big_cap', 'uint64'], [6, 'treasury', 'address'],
+    [5, 'big_cap', 'uint64'], [6, 'treasury', 'address'], [7, 'min_plan_mana', 'uint64'], [8, 'gift_day_cap', 'uint64'],
   ],
   initialize_args: [[1, 'koin', 'address'], [2, 'owner', 'address'], [3, 'rules', 'msg:rules']],
   station_info: [
     [1, 'template', 'string'], [2, 'koin', 'address'], [3, 'owner', 'address'], [4, 'rules', 'msg:rules'],
     [5, 'paused', 'bool'], [6, 'sold', 'uint64'], [7, 'big_open', 'uint64'], [8, 'free_day', 'uint64'],
     [9, 'free_used', 'uint64'], [10, 'paid_senders', 'list:address'], [11, 'setup_transaction', 'bytes'],
-    [12, 'setup_height', 'uint64'],
+    [12, 'setup_height', 'uint64'], [13, 'gift_used', 'uint64'],
   ],
   // A payment token's prices. price_1d / price_7d / price_30d: what 1,000 Mana a day costs for the whole term
   // (0 = that term is not offered). big_per_1000: what 1,000 Mana of a big-upload ticket costs; big_min_mana: the
@@ -47,7 +49,7 @@ export const MESSAGES = {
   //  sold: Mana a day of all open plans; big_open: Mana still held by open tickets; paid_senders: senders with a plan.
   counters: [
     [1, 'free_day', 'uint64'], [2, 'free_used', 'uint64'], [3, 'sold', 'uint64'], [4, 'big_open', 'uint64'],
-    [5, 'paid_senders', 'list:address'],
+    [5, 'paid_senders', 'list:address'], [6, 'gift_used', 'uint64'],
   ],
   // One sender: the wallet whose transactions the station pays for, up to mana_per_day each day (UTC).
   //  paid: bought as a plan (until = when it ends); otherwise added free by the owner (until 0 = no end).
@@ -89,6 +91,8 @@ export const MESSAGES = {
   withdraw_args: [[1, 'to', 'address'], [2, 'value', 'uint64']],
   // KCS-4 token messages it uses (same field numbers as KOIN and every KCS-4 token).
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64']],
+  balance_of_args: [[1, 'owner', 'address']],
+  uint64: [[1, 'value', 'uint64']],
   // Events.
   sender_event: [[1, 'sender', 'address'], [2, 'mana_per_day', 'uint64'], [3, 'until', 'uint64'], [4, 'by', 'address']],
   plan_event: [
@@ -132,4 +136,8 @@ export const EVENTS = {
   'mana_sponsor.plan_bought': 'plan_event',
   'mana_sponsor.ticket_bought': 'ticket_event',
   'mana_sponsor.withdraw_event': 'withdraw_event',
+  'mana_sponsor.rules_set': 'rules',
+  'mana_sponsor.price_set': 'price',
+  'mana_sponsor.paused_set': 'paused_args',
+  'mana_sponsor.owner_set': 'address_arg',
 };
