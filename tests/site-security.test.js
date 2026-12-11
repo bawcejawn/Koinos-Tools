@@ -116,3 +116,18 @@ test('signing pages never allow connect-src to every https host', () => {
   }
   assert.ok(signing >= 20, `found ${signing} signing pages`);
 });
+
+test('AB-128: Cloudflare Pages headers keep every Koinos Tools page out of other sites\' frames, except the sign-preview box', () => {
+  const h = readFileSync(new URL('../site/_headers', import.meta.url), 'utf8');
+  const rules = new Map();
+  let path = null;
+  for (const line of h.split('\n')) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    if (!line.startsWith(' ')) { path = line.trim(); rules.set(path, []); continue; }
+    rules.get(path).push(line.trim());
+  }
+  assert.deepEqual(rules.get('/*').slice(0, 2), ["Content-Security-Policy: frame-ancestors 'self'", 'X-Frame-Options: SAMEORIGIN']);
+  // the box apps put in a frame (site/sign-preview/v1/frame.html), by both of the addresses Cloudflare serves it at
+  for (const p of ['/sign-preview/v1/frame', '/sign-preview/v1/frame.html']) assert.deepEqual(rules.get(p), ['! Content-Security-Policy', '! X-Frame-Options'], p);
+  assert.equal(rules.size, 3, 'no other page is left frameable');
+});

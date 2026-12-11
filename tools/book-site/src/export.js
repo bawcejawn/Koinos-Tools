@@ -95,10 +95,21 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   writeFileSync(join(out, 'README.md'), README);
   writeFileSync(join(out, 'LICENSE'), readFileSync(join(root, 'LICENSE'), 'utf8'));
   writeFileSync(join(out, '.nojekyll'), '');
-  written.push('README.md', 'LICENSE', '.nojekyll');
+  // Cloudflare Pages reads _headers (never served as a file): no other site may show the book in a frame, so the
+  // guest wallet's key reveal and the signing steps can't be clickjacked (audit AB-128).
+  writeFileSync(join(out, '_headers'), HEADERS);
+  written.push('README.md', 'LICENSE', '.nojekyll', '_headers');
   if (isForwardPage(readFileSync(join(out, 'index.html'), 'utf8'))) throw new Error('the exported book index.html forwards elsewhere: refusing');
   return written.sort();
 }
+
+/** Cloudflare Pages headers for every file of the book's site. */
+export const HEADERS = `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+`;
 
 // The offline copy (the book as an app). Its name carries a fingerprint of every file, so each new version of
 // the book makes a new copy and the old one is deleted. Pages are fetched fresh first and the copy is used
