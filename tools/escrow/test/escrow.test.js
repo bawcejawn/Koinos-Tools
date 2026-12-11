@@ -405,3 +405,15 @@ test('AB-133: a named taker with a one-letter typo is a problem shown before the
   const { problems } = readCreateForm({ maker: A, taker: typo(B), giveToken: TKN, giveAmount: '1', getToken: KOIN, getAmount: '1', days: '1' }, metas, NOW);
   assert.match(problems.join(' '), /take it.*typo|checksum/);
 });
+
+test('AB-006: a Pocket Signer Cancel after the signed test copy gets the test-copy note too', async () => {
+  const { describeError, TEST_COPY_NOTE } = await import('../src/escrow.js');
+  const wallet = (message, extra = {}) => Object.assign(new Error(message), { fromWallet: true }, extra);
+  for (const msg of ['You pressed Cancel in Pocket Signer. Nothing was signed.', 'Cancelled. Nothing was signed.', 'Pocket Signer was disconnected. Nothing was signed.']) {
+    const said = describeError(wallet(msg, { afterTestRun: true }), 'sign');
+    assert.ok(said.includes(TEST_COPY_NOTE), said);
+    assert.match(said, /^You said no in Pocket Signer\./);
+    assert.equal(describeError(wallet(msg), 'sign'), 'You said no in Pocket Signer. Nothing was sent.');
+  }
+  assert.equal(describeError(wallet('Request rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
+});
