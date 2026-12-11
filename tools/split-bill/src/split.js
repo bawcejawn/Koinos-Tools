@@ -214,3 +214,9 @@ export async function billStatus(url, bill, decimals, { maxEntries = PAY_LIMITS.
     complete,
   };
 }
+
+/** A friendly nudge to copy for someone who has not paid their share yet (upgrade pass, 2026-12-11). */
+export function reminderFor(bill, share, { amount, symbol, link }) {
+  const what = bill.note ? ` for ${bill.note}` : '';
+  return `Hi ${share.who}, a friendly reminder${what}: your share is ${amount} ${symbol}. You can pay it here: ${link}`;
+}

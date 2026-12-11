@@ -164,3 +164,11 @@ test('billStatus: one history read finds every share; part payments, wrong memos
   const limited = await billStatus('https://api.koinos.io', bill, 8, { fetchFn: node.fetchFn, maxEntries: 2 });
   assert.equal(limited.complete, false);
 });
+
+test('reminderFor: a plain nudge with the share, the note and the pay link', async () => {
+  const { reminderFor } = await import('../src/split.js');
+  const bill = await dinner();
+  assert.equal(reminderFor(bill, bill.shares[1], { amount: '40', symbol: 'KOIN', link: 'https://x/pay-links/?id=1' }),
+    'Hi Lee, a friendly reminder for Pizza Friday: your share is 40 KOIN. You can pay it here: https://x/pay-links/?id=1');
+  assert.doesNotMatch(reminderFor({ ...bill, note: '' }, bill.shares[0], { amount: '1', symbol: 'KOIN', link: 'l' }), / for /);
+});

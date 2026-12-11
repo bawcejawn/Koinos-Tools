@@ -7,11 +7,12 @@ import {
   KOIN, MAINNET_CHAIN_ID, checkPayee, formatAmount, readChainId, readRequestToken,
 } from '../lib/tools/pay-links/src/request.js';
 import {
-  billLink, billStatus, billTotal, makeBill, readBillLink, readPeople, shareAmounts, shareLink,
+  billLink, billStatus, billTotal, makeBill, readBillLink, readPeople, reminderFor, shareAmounts, shareLink,
 } from '../lib/tools/split-bill/src/split.js';
 import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
+import { copyButton } from '../assets/copy.js';
 import { keepNodes } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
@@ -175,6 +176,7 @@ async function refresh() {
     if (share.status !== 'paid') {
       const link = onNetwork(shareLink(bill, i, new URL('../pay-links/', location.href).href));
       row.append(el('a', { class: 'button', href: link, text: 'Pay my share' }));
+      row.append(' ', copyButton(reminderFor(bill, share, { amount: formatAmount(share.due - share.paid, t.decimals), symbol: t.symbol, link }), 'Copy reminder'));
     }
     return row;
   }));

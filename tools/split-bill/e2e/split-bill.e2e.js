@@ -161,6 +161,10 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(href.startsWith(`http://127.0.0.1:${port}/pay-links/?`));
     const req = await readRequestLink(new URL(href).search);
     assert.deepEqual([req.to, req.amount, req.id, req.note], [JO, '30', ana.id, "Pizza <b>Friday</b>: Ana's share"]);
+    // Upgrade pass: a reminder to copy, with what is left and the share's own link.
+    const nudge = await page.locator('#shares li').nth(1).locator('button[data-copy-text]').getAttribute('data-copy-text');
+    assert.match(nudge, /^Hi Lee, a friendly reminder for Pizza <b>Friday<\/b>: your share is 30 KOIN\. You can pay it here: http:\/\/127\.0\.0\.1:\d+\/pay-links\/\?/);
+    assert.equal(await page.locator('#shares li').nth(0).locator('button[data-copy-text]').count(), 0);
     assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);
