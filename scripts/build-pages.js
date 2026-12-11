@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The whole Koinos Tools site in one command, the same steps as .github/workflows/pages.yml (no network, no node reads):
+// The whole Koinos Tools site in one command, the same steps as .github/workflows/pages.yml (no node reads; the only
+// network read is this repo's own confirmed scam reports on GitLab, which never stops the build):
 // contract builds, site/lib, the book forwarding page, then the lists made from the repo's own chain memory.
 // Output: site/ (Koinos Tools), tools/book-site/out/ (the book), tools/pocket-signer/out/ (Pocket Signer). Used on Carl's PC (site-jobs) and by anyone checking a clean copy.
 //   npm ci && npm run build:pages
@@ -22,6 +23,7 @@ export const STEPS = [
   ['ai-facts', '--memory', 'site/lib/chain-memory/mainnet'],
   ['token-list:same-names', '--memory', 'site/lib/chain-memory/mainnet', '--out', 'site/token-list/same-names.json'],
   ['new-on-koinos', '--memory', 'site/lib/chain-memory/mainnet'],
+  ['scam-reports', '--gitlab', '--keep-on-fail'], // this repo's own GitLab issues, read only (AB-143); kept as is if unreadable
   ['search-previews', 'feeds'],
 ];
 

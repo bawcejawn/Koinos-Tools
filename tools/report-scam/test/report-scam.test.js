@@ -114,26 +114,54 @@ test('the committed reports file is valid', () => {
   assert.deepEqual(validateReports(file), []);
 });
 
-test('npm run scam-reports: builds the file from saved issues', () => {
+test('npm run scam-reports: builds the file from saved issues', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'scam-'));
   writeFileSync(join(dir, 'issues.json'), JSON.stringify([[issue(5, [CONFIRMED])], [issue(6, ['scam-report'])]]));
   const lines = [];
-  const file = main(['--issues', join(dir, 'issues.json'), '--out', join(dir, 'out.json')], { log: (l) => lines.push(l), now: new Date('2026-12-08T12:00:00Z') });
+  const file = await main(['--issues', join(dir, 'issues.json'), '--out', join(dir, 'out.json')], { log: (l) => lines.push(l), now: new Date('2026-12-08T12:00:00Z') });
   assert.equal(file.reports.length, 1);
   assert.equal(JSON.parse(readFileSync(join(dir, 'out.json'), 'utf8')).updated, '2026-12-08');
   assert.match(lines[0], /1 confirmed scam report/);
-  assert.throws(() => main([]), /--issues/);
-  assert.throws(() => main(['--what']), /Unknown option/);
+  await assert.rejects(main([]), /--gitlab/);
+  await assert.rejects(main(['--what']), /Unknown option/);
   writeFileSync(join(dir, 'bad.json'), '{}');
-  assert.throws(() => main(['--issues', join(dir, 'bad.json'), '--out', join(dir, 'x.json')]), /not a list/);
+  await assert.rejects(main(['--issues', join(dir, 'bad.json'), '--out', join(dir, 'x.json')]), /not a list/);
 });
 
-test('the Pages build reads only confirmed reports, read only, and builds the list with the CLI', () => {
+test('AB-143: a confirmed report filed through the page\'s own GitLab link is read from GitLab and published', async () => {
+  const { reportUrl, reportOf, fetchGitlabIssues, GITLAB_PROJECT } = await import('../src/report-scam.js');
+  const SCAM = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+  const description = new URL(reportUrl({ kind: 'token', target: SCAM, reason: 'fake-copy' })).searchParams.get('issue[description]');
+  const gl = { iid: 7, id: 123456, description, labels: [CONFIRMED], created_at: '2026-12-10T10:00:00Z', state: 'opened' };
+  assert.deepEqual(reportOf(gl), { kind: 'token', target: SCAM, reason: 'fake-copy', issue: 7, reported: '2026-12-10' });
+  assert.equal(reportOf({ ...gl, labels: [CONFIRMED, 'scam-rejected'] }), null);
+  assert.equal(reportOf({ ...gl, iid: 0 }), null);
+  // read only, this project only, only the confirmed label, paged
+  const urls = [];
+  const pages = [Array.from({ length: 100 }, (_, i) => ({ ...gl, iid: 100 + i })), [gl]];
+  const fetchFn = async (url, init) => { urls.push([url, init?.method]); return { ok: true, json: async () => pages[urls.length - 1] }; };
+  assert.equal((await fetchGitlabIssues({ fetchFn })).length, 101);
+  assert.equal(urls.length, 2);
+  for (const [u, m] of urls) {
+    assert.ok(u.startsWith(`https://gitlab.com/api/v4/projects/${GITLAB_PROJECT}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=`), u);
+    assert.equal(m, undefined, 'GET only');
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'scam-gl-'));
+  const out = join(dir, 'out.json');
+  const file = await main(['--gitlab', '--out', out], { log: () => {}, fetchFn: async () => ({ ok: true, json: async () => [gl] }) });
+  assert.equal(file.reports[0].target, SCAM);
+  // GitLab down: --keep-on-fail keeps the file and does not fail; without it, it fails
+  writeFileSync(out, 'kept');
+  const down = async () => ({ ok: false, status: 503 });
+  assert.equal(await main(['--gitlab', '--keep-on-fail', '--out', out], { log: () => {}, fetchFn: down }), null);
+  assert.equal(readFileSync(out, 'utf8'), 'kept');
+  await assert.rejects(main(['--gitlab', '--out', out], { log: () => {}, fetchFn: down }), /503/);
+});
+
+test('the Pages build reads only confirmed reports, from GitLab, read only, with the CLI', () => {
   const yml = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
   const step = yml.slice(yml.indexOf('name: Checked scam reports'), yml.indexOf('npm run scam-reports') + 60);
   assert.match(step, /continue-on-error: true/);
-  assert.match(step, /issues\?labels=scam-confirmed&state=all&per_page=100&page=/);
-  assert.doesNotMatch(step, /-X|--method|-f |POST|PATCH/);
-  assert.match(step, /npm run scam-reports -- --issues/);
-  assert.match(yml, /issues: read/);
+  assert.doesNotMatch(step, /gh api|-X|--method|POST|PATCH|TOKEN/);
+  assert.match(step, /npm run scam-reports -- --gitlab --keep-on-fail/);
 });

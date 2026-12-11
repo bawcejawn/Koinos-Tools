@@ -116,24 +116,13 @@ jobs:
         continue-on-error: true
         run: npm run new-on-koinos -- --memory site/lib/chain-memory/mainnet
       # The scam reports a maintainer confirmed (label scam-confirmed) into site/report-scam/reports.json: this repo's own
-      # issues, read from GitHub (no node, no other site).
+      # issues, read from GitLab's public issues API (audit AB-143: the page files reports on GitLab; no node, no token).
       # Only the kind, address or site, the form's reason and the issue number are copied, never the reporter's words.
-      # If it fails, the repo's list is published.
+      # If GitLab can't be read, the repo's list is kept.
       - name: Checked scam reports (read only)
         continue-on-error: true
         timeout-minutes: 2
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dir="${RUNNER_TEMP}/scam-reports"
-          mkdir -p "$dir"
-          echo "[]" > "$dir/all.json"
-          for page in 1 2 3 4 5 6 7 8 9 10; do
-            gh api "repos/${GITHUB_REPOSITORY}/issues?labels=scam-confirmed&state=all&per_page=100&page=${page}" > "$dir/page.json"
-            jq -s '.[0] + .[1]' "$dir/all.json" "$dir/page.json" > "$dir/next.json" && mv "$dir/next.json" "$dir/all.json"
-            [ "$(jq length "$dir/page.json")" -lt 100 ] && break
-          done
-          npm run scam-reports -- --issues "$dir/all.json"
+        run: npm run scam-reports -- --gitlab --keep-on-fail
       # No network: RSS feeds for New on Koinos and This week from the lists just made (search-previews, item 156).
       - name: RSS feeds (no network)
         continue-on-error: true
