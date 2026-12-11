@@ -67,6 +67,8 @@ test('pickNodes: usable nodes first; a bad, old or other-chain file means the fa
   assert.deepEqual(pickNodes(data, { now: NOW }), { urls: [C, B, A], fromFile: true, checkedAt: NOW });
   assert.deepEqual(pickNodes(data, { now: NOW + MAX_AGE_MS + 1 }).urls, [...FALLBACK_URLS]);
   assert.equal(pickNodes(data, { now: NOW, chainId: 'other' }).fromFile, false);
+  // AB-123: another spelling of the mainnet id (standard base64, no padding) is still mainnet
+  assert.equal(pickNodes(data, { now: NOW, chainId: MAINNET_CHAIN_ID.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '') }).fromFile, true);
   assert.deepEqual(pickNodes({ junk: 1 }, { now: NOW, fallback: [B] }), { urls: [B], fromFile: false });
   // A file claiming a node is usable while its status says down is not believed.
   const lying = { ...data, nodes: data.nodes.map((n) => ({ ...n, usable: true })) };

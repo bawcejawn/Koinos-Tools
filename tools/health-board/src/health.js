@@ -6,6 +6,7 @@
 // several nodes before trusting one) come from A Few Pools (bawcejawn/A-Few-Pools at commit
 // 6b05493, js/rpc-failover.js and bot/src/chain.js); this code is written fresh for this repo.
 
+import { sameChainId } from '../../kit/src/chain-id.js';
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
 // The only node methods this file may call. None of them changes anything.
@@ -136,16 +137,16 @@ export async function checkNode(url, { now = Date.now, ...opts } = {}) {
 
 // Gives each node a status (see STATUSES) and how far behind the best node it is.
 export function rateNodes(results, { now = Date.now(), chainId = MAINNET_CHAIN_ID, limits = LIMITS } = {}) {
-  const onChain = results.filter((r) => r.ok && r.chainId === chainId);
+  const onChain = results.filter((r) => r.ok && sameChainId(r.chainId, chainId));
   const best = onChain.length ? Math.max(...onChain.map((r) => r.height)) : null;
   return results.map((r) => {
     let status = 'ok';
     if (!r.ok) status = 'down';
-    else if (r.chainId !== chainId) status = 'wrong-chain';
+    else if (!sameChainId(r.chainId, chainId)) status = 'wrong-chain';
     else if (now - r.headTime > limits.staleMs) status = 'stale';
     else if (best - r.height > limits.behindBlocks) status = 'behind';
     else if (r.latencyMs > limits.slowMs) status = 'slow';
-    return { ...r, status, behind: r.ok && r.chainId === chainId ? best - r.height : null, ageMs: r.ok ? Math.max(0, now - r.headTime) : null };
+    return { ...r, status, behind: r.ok && sameChainId(r.chainId, chainId) ? best - r.height : null, ageMs: r.ok ? Math.max(0, now - r.headTime) : null };
   });
 }
 

@@ -23,7 +23,7 @@ import {
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
 
@@ -132,7 +132,7 @@ export function showValue(value) {
 export function makeContext({ chainId = MAINNET_CHAIN_ID, files = {}, notes = [], registry = null, abis = {}, chain = null } = {}) {
   const checked = checkFiles(files);
   const knowledge = buildKnowledge({ chainId, ...checked.files, apps: KNOWN_APPS, notes: [...notes, ...checked.notes] });
-  const onThisChain = registry && registry.chainId === chainId;
+  const onThisChain = registry && sameChainId(registry.chainId, chainId);
   const cleanAbis = {};
   for (const [id, abi] of Object.entries(abis ?? {})) {
     try {
