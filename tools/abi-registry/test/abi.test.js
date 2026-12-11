@@ -20,8 +20,8 @@ test('entry points: numbers, hex text and decimal text; anything else is refused
 });
 
 test('normalizeAbi reads the older hyphen form (entry-point, read-only) the same as the koilib form', () => {
-  const older = { methods: { burn: { argument: 'a.b', return: '', 'entry-point': '0x859facc5', 'read-only': false, description: 'Burns' } }, types: 'CgQ=' };
-  const newer = { methods: { burn: { argument: 'a.b', return: '', entry_point: 0x859facc5, read_only: false, description: 'Burns' } }, types: 'CgQ=' };
+  const older = { methods: { burn: { argument: 'a.b', return: '', 'entry-point': '0x859facc5', 'read-only': false, description: 'Burns' } }, types: 'CgA=' };
+  const newer = { methods: { burn: { argument: 'a.b', return: '', entry_point: 0x859facc5, read_only: false, description: 'Burns' } }, types: 'CgA=' };
   assert.deepEqual(normalizeAbi(older), normalizeAbi(newer));
   assert.deepEqual(normalizeAbi(JSON.stringify(older)), normalizeAbi(newer));
   assert.deepEqual(normalizeAbi(older).methods.burn, { argument: 'a.b', return: '', entry_point: 0x859facc5, read_only: false, description: 'Burns' });
@@ -180,4 +180,28 @@ test('Carl\'s own contracts (A Few Pools, Knode Games) are in the registry, copi
     assert.equal(abi.source.onChain, app.address, `${app.name}: ABI read from its own address`);
     assert.equal(abi.source.codeSha256, app.known.codeSha256, `${app.name}: pinned to the code the watch list knows`);
   }
+});
+
+test('AB-043: a base64 "types" descriptor with code characters in a name is refused; real descriptors pass', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const str = (t) => [...new TextEncoder().encode(t)];
+  const lenField = (n, bytes) => [(n << 3) | 2, bytes.length, ...bytes];
+  const descriptor = (name) => Buffer.from(lenField(1, [...lenField(1, str('evil.proto')), ...lenField(4, lenField(1, str(name)))])).toString('base64');
+  const base = { methods: { f: { entry_point: 1, read_only: true } } };
+  for (const evil of ['X");process.exit(1);//', 'X\'', 'X`y`', 'X\\u0041', 'X{}']) {
+    assert.throws(() => normalizeAbi({ ...base, types: descriptor(evil) }), /not allowed/, evil);
+  }
+  assert.equal(normalizeAbi({ ...base, types: descriptor('my.pkg.MyMessage') }).types, descriptor('my.pkg.MyMessage'));
+  assert.throws(() => normalizeAbi({ ...base, types: 'CgQ=' }), /not a readable protobuf descriptor/);
+  // every ABI file this site ships (KOIN, VHP, PoB and the rest, read from the chain) still passes
+  const dir = new URL('../../../site/abi-registry/abis/', import.meta.url);
+  let checked = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    const file = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+    const abi = file.abi ?? file;
+    if (!abi.types) continue;
+    normalizeAbi(abi);
+    checked += 1;
+  }
+  assert.ok(checked >= 3, `${checked} shipped ABIs with a descriptor checked`);
 });

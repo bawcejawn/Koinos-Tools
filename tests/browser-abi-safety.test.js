@@ -44,6 +44,7 @@ const REVIEWED = {
   'tools/pay-links/src/pay.js': "koilib's built-in utils.tokenAbi only (payments in history are decoded by hand in request.js)",
   'tools/contract-playground/src/contract-playground.js': 'registry ABIs only (checked files on this site, picked by address with the registry and token list); never reads an ABI from the chain, and refuses contracts with no checked ABI (tested in tools/contract-playground/test)',
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
+  'tools/pocket-signer/src/pocket.js': "koilib's built-in utils.tokenAbi only (the send and the balance read); requested transactions are checked by link.js without decoding any ABI",
 };
 
 // Files allowed to read ABIs from the chain AND decode: each must prove in its own tests that chain
@@ -65,6 +66,10 @@ function shippedFiles() {
     }
   };
   walk('site/');
+  // Pocket Signer is its own site, built from these (audit AB-043 / RH-F2: it signs, so it is scanned too).
+  for (const dir of ['tools/pocket-signer/app/', 'tools/pocket-signer/src/']) {
+    for (const f of readdirSync(new URL(dir, root))) if (f.endsWith('.js') && f !== 'export.js') files.push(`${dir}${f}`);
+  }
   return files;
 }
 
@@ -97,6 +102,7 @@ test('the decoder check also finds namespaced and spaced constructors', () => {
 
 test('the scan covers every page script, not only app.js', () => {
   const files = shippedFiles();
+  assert.ok(files.includes('tools/pocket-signer/app/app.js') && files.includes('tools/pocket-signer/src/pocket.js'), 'Pocket Signer is scanned');
   assert.ok(files.includes('site/local-chain/check.js'));
   assert.ok(files.includes('site/assets/hub.js'));
   assert.ok(files.includes('site/sign-preview/v1/frame.js'), 'scripts in subfolders are scanned too');
