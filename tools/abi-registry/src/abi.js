@@ -79,6 +79,63 @@ function checkPlainTree(value, depth = 0, parentKey = '') {
   }
 }
 
+// The base64 "types" field is a protobuf FileDescriptorSet: protobufjs builds code from the names in it too
+// (CVE-2026-41242), so every text inside it must be a plain name (audit AB-043, TB-ABI-1). The descriptor is walked
+// as raw protobuf: each length-delimited field that is printable text is checked; one that parses as a message is
+// walked too. Text with quotes, a backslash, ; { } or line breaks is refused.
+const DESCRIPTOR_TEXT = /^[A-Za-z0-9_.\-/ ()[\]=,:+*<>@#$%&!?^|~]*$/;
+function b64Bytes(text) {
+  const bin = typeof atob === 'function' ? atob(text.replace(/-/g, '+').replace(/_/g, '/')) : Buffer.from(text, 'base64').toString('binary');
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+function walkDescriptor(bytes, depth = 0) {
+  if (depth > 40) throw new Error('ABI "types" is nested too deeply');
+  let at = 0;
+  const varint = () => {
+    let v = 0n;
+    for (let shift = 0n; shift < 70n; shift += 7n) {
+      if (at >= bytes.length) throw new Error('cut');
+      const b = bytes[at++];
+      v |= BigInt(b & 0x7f) << shift;
+      if (!(b & 0x80)) return v;
+    }
+    throw new Error('bad varint');
+  };
+  while (at < bytes.length) {
+    const key = varint();
+    const wire = Number(key & 7n);
+    if (key >> 3n === 0n) throw new Error('field 0');
+    if (wire === 0) varint();
+    else if (wire === 1) at += 8;
+    else if (wire === 5) at += 4;
+    else if (wire === 2) {
+      const len = Number(varint());
+      if (len < 0 || at + len > bytes.length) throw new Error('cut');
+      const part = bytes.subarray(at, at + len);
+      at += len;
+      checkDescriptorPart(part, depth);
+    } else throw new Error('bad wire type');
+    if (at > bytes.length) throw new Error('cut');
+  }
+}
+function checkDescriptorPart(part, depth) {
+  const printable = part.every((b) => b >= 0x20 && b < 0x7f);
+  if (printable) {
+    const text = String.fromCharCode(...part);
+    if (!DESCRIPTOR_TEXT.test(text)) throw new Error(`ABI "types" has a name with characters that are not allowed: ${text.slice(0, 40)}`);
+    return;
+  }
+  try {
+    walkDescriptor(part, depth + 1);
+  } catch (e) {
+    if (/not allowed|nested too deeply/.test(e.message)) throw e;
+    // not a message: binary bytes (a packed list or a default value), never a name protobufjs builds code from
+    if (part.some((b) => b === 0x22 || b === 0x27 || b === 0x60 || b === 0x5c || b === 0x3b || b === 0x7b || b === 0x7d)) {
+      throw new Error('ABI "types" has text with characters that are not allowed');
+    }
+  }
+}
+
 // Checks an ABI and returns a clean copy in the form koilib uses: every method with a numeric
 // entry_point, read_only true/false, argument and return type names. Accepts the ABI as an object or
 // as JSON text (the form the chain keeps). Throws with a plain message when it is not a usable ABI.
@@ -139,6 +196,13 @@ export function normalizeAbi(input) {
   }
   if (abi.types !== undefined) {
     if (typeof abi.types !== 'string' || !BASE64.test(abi.types)) throw new Error('ABI "types" must be base64 text (a protobuf descriptor)');
+    if (abi.types) {
+      try {
+        walkDescriptor(b64Bytes(abi.types));
+      } catch (e) {
+        throw new Error(/not allowed|nested too deeply/.test(e.message) ? e.message : 'ABI "types" is not a readable protobuf descriptor');
+      }
+    }
     if (abi.types) out.types = abi.types;
   }
   if (abi.koilib_types !== undefined) {
