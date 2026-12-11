@@ -194,10 +194,10 @@ export class KeySession {
   }
 
   /** Signs a "Koinos wallet proof" message (tools/wallet-proof); refuses anything else. */
-  async signWalletProof({ note = '', challenge = '', date = new Date() } = {}) {
+  async signWalletProof({ asker = '', note = '', challenge = '', date = new Date() } = {}) {
     let message;
     try {
-      message = proofMessage({ address: this.address, note, challenge, date });
+      message = proofMessage({ address: this.address, asker, note, challenge, date });
     } catch (e) {
       throw new SaidHere(e.message);
     }

@@ -590,7 +590,7 @@ $('sign').addEventListener('click', async () => {
 $('prove').addEventListener('click', async () => {
   if (!session) return;
   try {
-    const proof = await session.signWalletProof({ note: $('proof-note').value, challenge: $('proof-challenge').value.trim() });
+    const proof = await session.signWalletProof({ asker: $('proof-for').value, note: $('proof-note').value, challenge: $('proof-challenge').value.trim() });
     $('proof-link').textContent = proofLink(proof);
     $('copy-proof').hidden = false;
     say('proof-status', 'Signed. Share the link: anyone can check it on the Koinos Tools proof page.', 'good');
