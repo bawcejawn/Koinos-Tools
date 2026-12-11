@@ -109,7 +109,9 @@ async function lookUp(raw) {
       sourceLine(mine.entry.source),
       mine.entry.note ? el('p', { class: 'notes', text: mine.entry.note }) : null,
       chainLine ? el('p', { class: 'notes', text: chainLine }) : null,
-      el('p', {}, copyButton(JSON.stringify(mine.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address')),
+      el('p', {}, copyButton(JSON.stringify(mine.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address'), ' ',
+        // Upgrade pass: try its read functions with no code.
+        el('a', { href: `../contract-playground/?address=${encodeURIComponent(address)}`, text: 'Try its read functions in the playground' })),
       methodTable(mine.abi));
     return;
   }
