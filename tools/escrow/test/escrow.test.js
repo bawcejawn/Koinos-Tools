@@ -387,3 +387,15 @@ test('AB-117: a token cannot write its own sentence: symbols are cut to 12 safe 
   assert.doesNotMatch(s.join(' '), /verified list|bonus/);
   assert.match(s.at(-1), new RegExp(`^Tokens: KOIN\\.KoinosT is the token at ${TKN}`));
 });
+
+// AB-147 M0024: a FULL page of history means there may be more: the next page is read too.
+test('checkEscrowHistory reads the next page when a page comes back full', async () => {
+  const code = Buffer.from('other code');
+  const entry = (seq, ops) => ({ seq_num: String(seq), trx: { transaction: { operations: ops }, receipt: {} } });
+  const pages = [[entry(0, [{ call_contract: {} }]), entry(1, [{ call_contract: {} }])], [entry(2, [{ upload_contract: { contract_id: ESC, bytecode: code.toString('base64url') } }])]];
+  const asked = [];
+  const provider = { call: async (m, p) => { asked.push(p.seq_num); return { values: pages[asked.length - 1] ?? [] }; } };
+  const r = await checkEscrowHistory(provider, ESC, { pageSize: 2 });
+  assert.deepEqual(asked, ['0', '2']);
+  assert.match(r.reason, /Other code was put at this address/);
+});
