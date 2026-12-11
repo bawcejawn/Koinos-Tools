@@ -449,6 +449,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "token-profile",
+  "page": "token-profile",
+  "name": "Token profile page",
+  "icon": "🪧",
+  "tagline": "One trusted page per token, proven by its owner",
+  "category": "network"
+ },
+ {
   "id": "top-tokens",
   "page": "top-tokens",
   "name": "Top tokens this week",

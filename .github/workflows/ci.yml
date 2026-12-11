@@ -923,3 +923,7 @@ jobs:
       - name: "Producer report cards page"
         timeout-minutes: 15
         run: npm run test:producer-cards
+      # The Token profile page page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Token profile page page"
+        timeout-minutes: 15
+        run: npm run test:token-profile

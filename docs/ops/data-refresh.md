@@ -51,6 +51,8 @@ node (`--node http://127.0.0.1:8080` where the command takes it), so it doesn't 
 | Burn rewards (`burn-rewards-mainnet.yml`) | `npm run burn-rewards -- --check` | Carl's node, weekly |
 | KoinDX pairs list (from PR 262) | `npm run koindx-pairs -- --memory <folder> --out site/known-contracts/koindx-pairs.json` | Carl's node, weekly, by pull request |
 | Contract audit code read (`contract-audit.yml`, monthly) | `npm run contract-audit -- build --code <folder>` | Carl's node, monthly |
+| Top tokens week prices (new, 2026-12-11) | `node tools/top-tokens/src/cli.js --file data\koinos-tools\top-tokens\snapshots.json` | Carl's PC runner job `koinos-tools/top-tokens`, daily 06:27 UTC, 5-minute cap. The file lives only under `data\` (a fresh code copy can't reset it); `publish.mjs` copies it into `site/top-tokens/snapshots.json` before every publish. The repo's own file stays the empty seed tests use |
+| Producer report cards (new, 2026-12-11) | nothing new: the health check above now keeps each check's producers in `history.json` | Same as node health |
 
 Also run by hand, the same way: supporters wall (`npm run supporters-wall`), sponsor spots
 (`npm run sponsor-spots -- --issues <file>`), the weekly challenge target (`npm run weekly-challenge`, after This week)

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Token profile page · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Token profile page · Koinos Tools">
+  <meta property="og:description" content="A project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet).">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/token-profile/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet).">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🪧</span><h1>Token profile page</h1></div>
+    <p class="tagline">One trusted page per token, proven by its owner.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Signed by the token itself</li><li>No coins move</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One page per token: its logo, name, a short "about" and its links, made by the token's owner. The owner proves it
+          by signing the profile with the token's own address, so nobody else can make or change it.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Fake sites and copycat tokens copy logos and names. A profile signed by the token itself shows the real links,
+          next to its report card, holders and pools.</p>
+        <p class="example"><strong>Example:</strong> you see a token's Telegram link in a chat. You open its profile here and
+          check the link is the one the token's owner signed.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a token's address and press <strong>Show profile</strong>, or pick one from the list.</li>
+      <li>Check the green "Signed by the token's own address" line, then use its links and checks.</li>
+      <li>Own a token? Fill in <strong>Make your token's profile</strong>, sign it in Kondor with the token's account, and share the link.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Signing a profile moves no coins and spends no Mana.</p>
+
+    <section class="app-card" aria-label="Token profiles">
+      <div class="form">
+        <label for="token">Token address</label>
+        <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="show" type="button">Show profile</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="profile" hidden></div>
+      <div id="directory">
+        <h3>Listed profiles</h3>
+        <p id="directory-note" class="hint"></p>
+        <div id="listed" class="cards"></div>
+      </div>
+    </section>
+
+    <section class="step-card" id="make" aria-label="Make your token's profile">
+      <h2>Make your token's profile</h2>
+      <p class="where">Only the token's own address can sign it: that is the account that uploaded the token contract.
+        Open that account in Kondor first. Nothing is sent and no Mana is spent.</p>
+      <div class="form">
+        <label for="make-token">Your token's address</label>
+        <input id="make-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="make-name">Name to show</label>
+        <input id="make-name" type="text" maxlength="40" autocomplete="off">
+        <label for="make-about">About (one or two sentences)</label>
+        <textarea id="make-about" rows="3" maxlength="280"></textarea>
+        <label for="make-links">Links, one per line (https:// only: website, X, Telegram, Discord...)</label>
+        <textarea id="make-links" rows="4" spellcheck="false"></textarea>
+        <label for="make-logo">Logo (PNG, JPEG or WebP, under 24 KB)</label>
+        <input id="make-logo" type="file" accept="image/png,image/jpeg,image/webp">
+      </div>
+      <h3>Check before you sign</h3>
+      <pre id="make-message" class="message-preview">Fill in the boxes to see the message.</pre>
+      <p><button id="make-sign" type="button" disabled>Connect Kondor and sign</button></p>
+      <p id="make-status" class="result" role="status" aria-live="polite"></p>
+      <div id="made" hidden>
+        <p><strong>Signed.</strong> Share this link: it holds the whole profile, and anyone can check it here.</p>
+        <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>
+        <p><a id="made-open" href="#">Open the profile</a> · <a id="made-list" href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issuable_template=token-profile" target="_blank" rel="noopener noreferrer">Ask to list it on this site</a> (paste the link there)</p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Check a profile link in your own app (Node.js 22 with koilib, or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readProfileLink, verifyProfile } from './tools/token-profile/src/token-profile.js';
+
+const entry = readProfileLink(new URL(link).hash);
+const { ok, profile, problem } = await verifyProfile(entry);
+console.log(ok ? `${profile.name}: ${profile.links.join(', ')}` : problem);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>A profile is a short plain message (token, name, about, links, the logo's SHA-256, the time) signed with Kondor's
+          "sign message". Anyone can check it: the signer's address is worked out from the signature and must be the token's
+          own address. Nothing is read from the chain to check it.</li>
+        <li>Logos are kept inside the profile (PNG, JPEG or WebP, never SVG, never a link to another site). The signed
+          fingerprint means a logo can't be swapped later.</li>
+        <li>A share link keeps the profile after the #, which browsers never send to any server. Listed profiles are in
+          <code>profiles.json</code>, checked again by this page every time it loads.</li>
+        <li>A profile says what the owner says. It is not a grade: check the report card too.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos wallets and explorers show token names and symbols from the contract, and some keep their own logo lists.
+        There was no way for a token's owner to publish its links and logo with a proof anyone can check.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-profile">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

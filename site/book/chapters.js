@@ -802,6 +802,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: ['magnifier'], say: 'Locks matter!' },
         tools: ['vortex-exploit'],
       },
+      {
+        id: 'token-profile',
+        text: 'Sam sees a token link in a chat. He opens its profile. The token itself signed its real links, so he knows which one is true.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['token-profile'],
+      },
     ],
   },
   {

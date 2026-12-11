@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "token-profile",
     "tax-report",
     "token-logos",
     "holder-snapshot",
@@ -982,9 +981,9 @@
       "tagline": "One trusted page per token, proven by its owner",
       "kind": "tool",
       "category": "network",
-      "status": "planned",
+      "status": "live",
       "summary": "A project's page: logo, links, verified contract, holders and A Few Pools pools. Anyone can create the page for their own token; the owner proves it with a signed message (Prove I own this wallet).",
-      "page": null
+      "page": "token-profile"
     },
     {
       "id": "token-logos",

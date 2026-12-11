@@ -1161,3 +1161,12 @@ table.ticker tbody tr:hover { background: var(--bg); }
 .movers > div { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .8rem; }
 .movers h3 { margin: 0 0 .3rem; font-size: 1rem; }
 .movers ol { margin: 0; padding-left: 1.2rem; }
+
+/* Token profile */
+.profile-head { display: flex; gap: .8rem; align-items: center; }
+.profile-head h3 { margin: 0; }
+.profile-logo { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); background: var(--bg); }
+.profile-logo.none { display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; }
+.profile-logo.small { width: 24px; height: 24px; vertical-align: middle; }
+.profile-links { padding-left: 1.2rem; }
+.message-preview { white-space: pre-wrap; word-break: break-all; border: 1px dashed var(--border); padding: .6rem; border-radius: 8px; }

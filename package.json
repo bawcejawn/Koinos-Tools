@@ -180,8 +180,10 @@
     "test:proof-of-when": "node --test tools/proof-of-when/e2e/proof-of-when.e2e.js",
     "test:vortex-exploit": "node --test tools/vortex-exploit/e2e/vortex-exploit.e2e.js",
     "top-tokens": "node tools/top-tokens/src/cli.js",
+    "token-profile": "node tools/token-profile/src/cli.js",
     "producer-names": "node tools/health-board/src/names-cli.js",
-    "test:top-tokens": "node --test tools/top-tokens/e2e/top-tokens.e2e.js"
+    "test:top-tokens": "node --test tools/top-tokens/e2e/top-tokens.e2e.js",
+    "test:token-profile": "node --test tools/token-profile/e2e/token-profile.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
