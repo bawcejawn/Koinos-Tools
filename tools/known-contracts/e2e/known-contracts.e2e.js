@@ -49,6 +49,7 @@ test('known contracts page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors, node } = await open('', codes);
     assert.equal(await page.locator('#list .card').count(), LIST.contracts.length);
     assert.equal(await page.locator('#list .card h3').first().textContent(), 'A Few Pools pool contract');
+    assert.equal(await page.locator('#list .card').first().locator('a', { hasText: 'Try it in the playground' }).getAttribute('href'), `../contract-playground/?address=${LIST.contracts[0].address}`);
     assert.equal(node.calls.length, 0, 'nothing is read from a node until the check');
     await page.fill('#query', AFP);
     assert.equal(await page.locator('#list .card').count(), 1);

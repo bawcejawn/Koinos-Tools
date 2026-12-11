@@ -44,6 +44,7 @@ function card(r) {
   const href = `../chain-memory/?address=${encodeURIComponent(r.address)}`;
   const actions = el('p', { class: 'finder-actions' }, el('a', { href, text: 'Its whole past' }));
   if (r.isToken && !r.isPair) actions.append(' · ', el('a', { href: `../token-report-card/?token=${encodeURIComponent(r.address)}`, text: 'Token report card' }));
+  actions.append(' · ', el('a', { href: `../contract-playground/?address=${encodeURIComponent(r.address)}`, text: 'Try it in the playground' }));
   return el('li', { class: `finder-hit${r.verified || r.known ? ' is-known' : ''}${r.sameName > 0 && !r.verified ? ' is-lookalike' : ''}` },
     el('h3', {}, el('a', { href, text: title })),
     el('p', { class: 'addr', text: r.address }),
