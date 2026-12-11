@@ -28,12 +28,16 @@ import { ENTRY, GIFTS_ABI } from './abi.js';
 import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 
 export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'c3f6b7e9c06cc438466a3b3a8c3a4a48220722574a8927c5a829934b9946aa9f': TEMPLATE,
+  // Audit 2026-12-10: initialize refuses an address holding data and records a set-up proof the page checks
+  // (AB-125), and the KOIN contract must call itself KOIN with 8 decimals on every network (AB-017). Never
+  // deployed, so the name stays and the old build (c3f6b7e9…) is dropped.
+  '4deee5770e3638980d1137a9d09060d46b9f70e0f1b114f11528bbbcb6ad9fd2': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -205,6 +209,10 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   const chainId = await provider.getChainId().catch(() => '');
   if (!chainId) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'The node did not say which chain it is on. Try again.' };
   if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
+  // AB-125: its set-up transaction uploaded this code and called initialize, which refuses an address that held
+  // data, so a copy can't start with gifts or keys planted by other code
+  const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, info, reason: `This gift contract can't prove it started empty: ${proof.reason} Don't use it.` };
   return { ok: true, codeSha256: state.codeSha256, template, info };
 }
 

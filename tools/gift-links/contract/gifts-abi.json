@@ -114,6 +114,14 @@
               }
             }
           },
+          "str": {
+            "fields": {
+              "value": {
+                "type": "string",
+                "id": 1
+              }
+            }
+          },
           "busy_lock": {
             "fields": {
               "transaction": {

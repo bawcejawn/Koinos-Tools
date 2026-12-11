@@ -13,6 +13,7 @@ export const ABI_EXPORT = 'GIFTS_ABI';
 export const MESSAGES = {
   empty_object: [],
   uint64: [[1, 'value', 'uint64']],
+  str: [[1, 'value', 'string']],
   busy_lock: [[1, 'transaction', 'bytes']],
   // the standard token calls the contract makes
   balance_of_args: [[1, 'owner', 'address']],
