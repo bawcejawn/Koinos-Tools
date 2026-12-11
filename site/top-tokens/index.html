@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Top tokens this week · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Top tokens this week · Koinos Tools">
+  <meta property="og:description" content="A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/top-tokens/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏆</span><h1>Top tokens this week</h1></div>
+    <p class="tagline">Every token with a KOIN pool, live and sortable.</p>
+    <ul class="facts" aria-label="At a glance"><li>Live from the chain</li><li>Sort any column</li><li>Read only</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A ticker board of every token that has a KOIN pool on A Few Pools or KoinDX: its price in KOIN and in dollars,
+          how much KOIN sits in its pools, and how its price moved this week. Click any column to sort.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>One look shows what is moving, what is big and what is tiny. A token with little KOIN in its pools can jump on one
+          trade, so those are marked "thin".</p>
+        <p class="example"><strong>Example:</strong> you hear a token "went up 300%". You open the board, sort by this week,
+          and see its pool holds only 40 KOIN: one small buy did that.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open the page: the board fills in by itself from the chain.</li>
+      <li>Click a column name to sort (click again to flip). Type in the search box to find a token.</li>
+      <li>Click a token for its report card, <strong>Chart</strong> for KoinFlow's chart, or <strong>Swap</strong> for A Few Pools.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section class="board-card" aria-label="Ticker board">
+      <div id="movers" class="movers" hidden>
+        <div><h3>Up this week</h3><ol id="movers-up"></ol></div>
+        <div><h3>Down this week</h3><ol id="movers-down"></ol></div>
+      </div>
+      <div class="form board-tools">
+        <label for="search">Find a token</label>
+        <input id="search" type="search" placeholder="KOIN, VHP, or an address" autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <p id="week-note" class="hint"></p>
+      <div class="table-wrap">
+        <table id="board" class="ticker" hidden>
+          <thead><tr>
+            <th scope="col"><button type="button" data-sort="symbol">Token</button></th>
+            <th scope="col"><button type="button" data-sort="price">Price (KOIN)</button></th>
+            <th scope="col"><button type="button" data-sort="usd">Price ($)</button></th>
+            <th scope="col"><button type="button" data-sort="depth">KOIN in pools</button></th>
+            <th scope="col"><button type="button" data-sort="week">This week</button></th>
+            <th scope="col"><button type="button" data-sort="pools">Where</button></th>
+            <th scope="col">Links</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read the same board from your own app (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { candidates, readDepth } from './tools/pool-depth/src/depth.js';
+import { boardRows, decimalsOf, sortRows } from './tools/top-tokens/src/top-tokens.js';
+
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
+const c = candidates(list);
+const { pools } = await readDepth({ url: 'https://api.koinos.io', afpTokens: c.afpTokens, koindxPairs: c.koindxPairs });
+console.log(sortRows(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list) }), 'depth'));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Which tokens: every token on this site's token list, tried against KOIN on A Few Pools, plus KoinDX's KOIN pairs
+          (the same reads as the pool depth board). Only pools that hold KOIN count.</li>
+        <li>Price: all of a token's KOIN pools together (KOIN in them divided by the token in them). Dollars: the KOIN price from
+          the stablecoin pools (the KOIN price page).</li>
+        <li>This week: <code>snapshots.json</code> keeps past prices. It is made by a small read-only command (see the tool's README), run by hand or by
+          a job on your own computer (never by GitHub Actions). Without a snapshot from about a week ago the column shows –.</li>
+        <li>Biggest movers leave out thin pools (under 1,000 KOIN): one trade moves those a lot.</li>
+        <li>Charts are KoinFlow's: we link to them and draw none of our own. Read only: nothing is signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>KoinFlow has charts per pair, and KoinDX and A Few Pools list their own pools. Nothing showed every KOIN pool of
+        both on one sortable board. Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/top-tokens">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

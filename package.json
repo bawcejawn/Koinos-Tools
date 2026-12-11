@@ -177,7 +177,9 @@
     "test:sponsor-spots": "node --test tools/sponsor-spots/e2e/sponsor-spots.e2e.js",
     "test:got-hacked": "node --test tools/got-hacked/e2e/got-hacked.e2e.js",
     "test:proof-of-when": "node --test tools/proof-of-when/e2e/proof-of-when.e2e.js",
-    "test:vortex-exploit": "node --test tools/vortex-exploit/e2e/vortex-exploit.e2e.js"
+    "test:vortex-exploit": "node --test tools/vortex-exploit/e2e/vortex-exploit.e2e.js",
+    "top-tokens": "node tools/top-tokens/src/cli.js",
+    "test:top-tokens": "node --test tools/top-tokens/e2e/top-tokens.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

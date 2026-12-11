@@ -12,7 +12,7 @@ export const TOPICS = {
     { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour', 'installable-app', 'partner-links', 'classroom-pack'] },
   ],
   trading: [
-    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades'] },
+    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades', 'top-tokens'] },
     { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
     { id: 'pools', label: 'Pools and swaps', ids: ['pool-depth', 'swap-links'] },
     { id: 'advanced', label: 'Advanced (practice only)', ids: ['cross-chain-swap'] },

@@ -1146,3 +1146,18 @@ ol.hack-plan .hack-step h3 { margin: 0 0 .3rem; }
 ol.hack-plan .hack-step p { margin: .25rem 0; }
 ol.hack-plan .hack-step.done { opacity: .65; }
 ol.hack-plan .hack-step.done h3 { text-decoration: line-through; }
+
+/* Top tokens ticker board */
+.table-wrap { overflow-x: auto; }
+table.ticker { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.ticker th, table.ticker td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+table.ticker td.num { text-align: right; }
+table.ticker thead button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+table.ticker tbody tr:hover { background: var(--bg); }
+.change.up { color: #1f8a4c; }
+.change.down { color: #c0392b; }
+.movers[hidden] { display: none; }
+.movers { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.movers > div { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .8rem; }
+.movers h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.movers ol { margin: 0; padding-left: 1.2rem; }

@@ -470,6 +470,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['mia:happy', 'sam:point'], props: ['book'], say: 'Mine first!' },
         tools: ['proof-of-when'],
       },
+      {
+        id: 'top-tokens',
+        text: 'Sam sees a big board of every token. He taps a column to sort it. A tiny pool jumps a lot, so it says thin.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['top-tokens'],
+      },
     ],
   },
   {

@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "top-tokens",
     "producer-cards",
     "token-profile",
     "tax-report",
@@ -1070,12 +1069,12 @@
       "number": 93,
       "name": "Top tokens this week",
       "icon": "🏆",
-      "tagline": "Most traded, most new holders, biggest movers",
+      "tagline": "Every token with a KOIN pool, live and sortable",
       "kind": "tool",
       "category": "trading",
-      "status": "planned",
-      "summary": "This week's most traded tokens, most new holders and biggest movers, each with its grade, an A Few Pools button and a KoinFlow chart link (no charts of our own).",
-      "page": null
+      "status": "live",
+      "summary": "A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).",
+      "page": "top-tokens"
     },
     {
       "id": "price-impact",

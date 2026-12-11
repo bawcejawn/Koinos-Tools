@@ -915,3 +915,7 @@ jobs:
       - name: "Vortex bridge exploit replay page"
         timeout-minutes: 15
         run: npm run test:vortex-exploit
+      # The Top tokens this week page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Top tokens this week page"
+        timeout-minutes: 15
+        run: npm run test:top-tokens

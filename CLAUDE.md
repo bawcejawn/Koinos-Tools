@@ -397,6 +397,8 @@ npm run test:sponsor-spots # Sponsor spots in a browser: a paid week labelled Sp
 npm run test:got-hacked # I think I got hacked: the plan in a browser: every step in order, links filled in for an address, ticks, nothing read from outside (needs Playwright's Chromium)
 npm run test:proof-of-when # Proof of when: real stamps on a local chain, then the page with a stand-in wallet (needs Docker and Playwright's Chromium)
 npm run test:vortex-exploit # Vortex bridge exploit replay: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run top-tokens    # add one snapshot of every token's KOIN price to site/top-tokens/snapshots.json (read only; run by hand or a job on your own computer, never GitHub Actions)
+npm run test:top-tokens # Top tokens this week: the page in a browser, with a pretend node (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

@@ -449,6 +449,14 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "top-tokens",
+  "page": "top-tokens",
+  "name": "Top tokens this week",
+  "icon": "🏆",
+  "tagline": "Every token with a KOIN pool, live and sortable",
+  "category": "trading"
+ },
+ {
   "id": "starter-app",
   "page": "starter-app",
   "name": "Starter app",
