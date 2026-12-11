@@ -30,7 +30,7 @@ export const TOPICS = {
   ],
   developer: [
     { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'mana-budget', 'fair-game-helpers', 'connect-button-kit', 'starter-app', 'code-cookbook', 'event-decoder'] },
-    { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts'] },
+    { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts', 'contract-playground'] },
     { id: 'watch', label: 'Watch the chain', ids: ['event-recipes', 'search-previews'] },
   ],
   play: [

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Contract playground · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Contract playground · Koinos Tools">
+  <meta property="og:description" content="A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/contract-playground/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧪</span><h1>Contract playground</h1></div>
+    <p class="tagline">Call any contract's read functions, no code.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>No code</li><li>Checked ABIs only</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A form for asking a contract questions. Pick a contract, pick one of its read functions, fill in the
+          blanks and press <strong>Ask</strong>. You see the contract's answer, plus the code to ask it from your own app.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Contracts hold the real numbers: balances, pool reserves, who owns what. Normally you need code to read
+          them. Here you try any read function in seconds, and nothing can be changed or spent.</p>
+        <p class="example"><strong>Example:</strong> you are building an app and want to know what a pool's
+          <code>get_quote</code> returns. You pick the pool, fill in the amount and see the answer before writing a line.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Pick a contract from the list, or paste its address and press <strong>Open</strong>.</li>
+      <li>Pick a read function.</li>
+      <li>Fill in the blanks (for example an address in place of <code>1...</code>) and press <strong>Ask</strong>.</li>
+      <li>Read the answer. <strong>Copy</strong> the code example to ask the same in your app.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain,
+      and it only calls functions marked read only.</p>
+
+    <section aria-label="Contract playground">
+      <div class="form">
+        <label for="contract">Contract</label>
+        <select id="contract"><option value="">Loading the checked contracts…</option></select>
+        <label for="address">Or paste a contract address</label>
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="open" type="button">Open</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden>
+        <h3 id="contract-name"></h3>
+        <div class="form">
+          <label for="function">Read function</label>
+          <select id="function"></select>
+          <p id="function-about" class="hint"></p>
+          <label for="args">Arguments (JSON)</label>
+          <textarea id="args" rows="5" spellcheck="false" autocomplete="off"></textarea>
+          <p id="fields" class="hint"></p>
+          <button id="ask" type="button">Ask</button>
+        </div>
+        <p id="ask-status" class="result" role="status" aria-live="polite"></p>
+        <div class="code" id="answer-box" hidden><button type="button" class="copy" data-copy="answer">Copy</button><pre id="answer"></pre></div>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Ask the same from your own app (Node.js 22). It changes as you pick a function.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">// Save https://koinos-tools.pages.dev/abi-registry/abis/koin.json next to this file:
+// a checked ABI from Koinos Tools' ABI registry (never one read from the chain).
+import { Contract, Provider } from 'koilib';
+import abi from './koin.json' with { type: 'json' };
+
+const contract = new Contract({ id: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', abi, provider: new Provider(['https://api.koinos.io']) });
+const { result } = await contract.functions.total_supply({});
+console.log(result);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The list holds every contract in this site's checked <a href="../abi-registry/">ABI registry</a>, plus every token
+          on the checked <a href="../token-list/">token list</a> (they share the standard token ABI).</li>
+        <li>A contract with no checked ABI is refused. The page never reads an ABI from the chain: a crafted one could run
+          code in your browser. To add one, send it to the ABI registry.</li>
+        <li>Only functions the ABI marks read only are offered or called (<code>chain.read_contract</code>). Nothing is signed or sent.</li>
+        <li>Links can open a contract and function directly: <code>?address=1...&amp;fn=balance_of</code>.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Ethereum explorers have a "Read Contract" tab; on Koinos, koilib's <code>Contract</code> reads functions
+        in code, usually with the ABI the contract keeps on chain. This page uses only checked ABIs, offers every checked token at once,
+        and gives the matching code. Code and tests:
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/contract-playground">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

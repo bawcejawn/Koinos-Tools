@@ -955,3 +955,7 @@ jobs:
       - name: "Bug bounty board page"
         timeout-minutes: 15
         run: npm run test:bug-bounty
+      # The Contract playground page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Contract playground page"
+        timeout-minutes: 15
+        run: npm run test:contract-playground

@@ -127,6 +127,7 @@ export const TOOL_SOURCES = [
   'tools/event-decoder/src',
   'tools/big-holder-moves/src',
   'tools/bug-bounty/src',
+  'tools/contract-playground/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

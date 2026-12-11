@@ -193,7 +193,8 @@
     "test:big-holder-moves": "node --test tools/big-holder-moves/e2e/big-holder-moves.e2e.js",
     "big-holder-moves": "node tools/big-holder-moves/src/cli.js",
     "test:bug-bounty": "node --test tools/bug-bounty/e2e/bug-bounty.e2e.js",
-    "bug-bounty": "node tools/bug-bounty/src/cli.js"
+    "bug-bounty": "node tools/bug-bounty/src/cli.js",
+    "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

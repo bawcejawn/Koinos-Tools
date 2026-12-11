@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "contract-playground",
     "invoice-tracker",
     "receipts",
     "mana-sponsor",
@@ -1749,9 +1748,9 @@
       "tagline": "Call any contract's read functions, no code",
       "kind": "tool",
       "category": "developer",
-      "status": "planned",
+      "status": "live",
       "summary": "A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.",
-      "page": null
+      "page": "contract-playground"
     },
     {
       "id": "invoice-tracker",

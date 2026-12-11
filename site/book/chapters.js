@@ -932,6 +932,12 @@ export const CHAPTERS = [
         scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
         tools: ['event-decoder'],
       },
+      {
+        id: 'contract-playground',
+        text: 'Jo wants to ask a contract a question, like how many coins a wallet holds. The playground asks it, no code needed.',
+        scene: { bg: 'lab', cast: ['jo:point'], props: ['laptop'] },
+        tools: ['contract-playground'],
+      },
     ],
   },
 ];

@@ -49,3 +49,34 @@ export async function encodeCall(abiInput, contractId, name, args = {}) {
   const bytes = m.argument ? await serializerFor(abi).serialize(args, m.argument) : new Uint8Array(0);
   return { contract_id: contractId, entry_point: m.entry_point, args: utils.encodeBase64url(bytes) };
 }
+
+// The fields a method's argument takes, for forms: [{ name, type, repeated, kind }] where kind is
+// 'address', 'number', 'text', 'yes/no', 'bytes', 'list' or 'group'. Use only with checked ABIs.
+export function argumentFields(abiInput, name) {
+  const abi = normalizeAbi(abiInput);
+  const m = abi.methods[name];
+  if (!m) throw new Error(`method ${name} is not in the ABI`);
+  if (!m.argument) return [];
+  const type = serializerFor(abi).root.lookupType(m.argument);
+  return Object.values(type.fields).map((f) => {
+    const btype = f.options?.['(koinos.btype)'] ?? f.options?.['(btype)'] ?? null;
+    let kind = 'group';
+    if (f.repeated) kind = 'list';
+    else if (btype === 'ADDRESS' || btype === 'CONTRACT_ID') kind = 'address';
+    else if (/^u?int(32|64)$|^s?fixed(32|64)$|^sint(32|64)$|^double$|^float$/.test(f.type)) kind = 'number';
+    else if (f.type === 'string') kind = 'text';
+    else if (f.type === 'bool') kind = 'yes/no';
+    else if (f.type === 'bytes') kind = 'bytes';
+    return { name: f.name, type: f.type, repeated: Boolean(f.repeated), kind };
+  });
+}
+
+// A read function's answer (bytes or base64url text) -> a plain object, with the method's return type.
+export async function decodeResult(abiInput, name, result) {
+  const abi = normalizeAbi(abiInput);
+  const m = abi.methods[name];
+  if (!m) throw new Error(`method ${name} is not in the ABI`);
+  if (!m.return) return {};
+  const bytes = typeof result === 'string' ? utils.decodeBase64url(result) : (result ?? new Uint8Array(0));
+  return serializerFor(abi).deserialize(bytes, m.return);
+}

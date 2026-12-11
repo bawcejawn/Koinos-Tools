@@ -167,7 +167,7 @@ already has, and link to it or build on it rather than copy it.
 | 136 | 145 | Koinos job board: people post tasks and gigs paid in KOIN, with escrow for the payment. | Network | tool | planned |
 | 137 | 146 | Merchant directory: a list of shops and sites that take KOIN, each with a checked pay link or tip jar. Shops add themselves with a signed message. | Wallet | tool | planned |
 | 138 | 147 | Public testnet faucet: gives test KOIN on the public testnet, so builders can test there, not only on their own computer. Check first whether the community already runs one. | Developer | tool | planned |
-| 139 | 148 | Contract playground: a simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code. | Developer | tool | planned |
+| 139 | 148 | Contract playground: a simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code. [Page](https://koinos-tools.pages.dev/contract-playground/), [code](tools/contract-playground/) | Developer | tool | live |
 | 140 | 149 | Invoice tracker: for freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain. | Wallet | tool | planned |
 | 141 | 150 | Our own web address: the site moves to Carl's own domain on Cloudflare Pages (free, business use allowed), with free privacy-friendly visitor counts. GitHub keeps building and testing; the old address forwards, and the sign preview add-on stays where apps load it. | Developer | tool | planned |
 | 142 | 151 | Sponsor spots: a "Featured project" spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games. [Page](https://koinos-tools.pages.dev/sponsor-spots/), [code](tools/sponsor-spots/) | Network | tool | live |
@@ -202,34 +202,33 @@ again on 2026-12-11:
 - Trading stays light: where charts already exist (KoinFlow, like
   [UP/KOIN](https://koinflow.netlify.app/trade/UP-KOIN)), we link to them and build no charts of our own.
 
-1. 🧪 Contract playground (#148)
-2. 🧾 Invoice tracker (#149)
-3. 🧾 Receipts (#78)
-4. ⛽ Mana sponsor for any app (#130)
-5. 🎓 Certificates for classes and events (#164) (parked)
-6. 💹 Price history for any token (#91) (parked)
-7. 🗝️ Old KoinDX pool shares finder (#95) (parked)
-8. 📈 Price alerts (#83) (parked)
-9. 🗓️ Daily wallet summary (#84) (parked)
-10. 🖼️ Share cards (#115) (parked)
-11. 🛒 Shop checkout screen (#77) (parked)
-12. ☀️ Koinos morning page (#116) (parked)
-13. 🗳️ Governance alerts (#100) (parked)
-14. 🪙 KOIN supply over time (#99) (parked)
-15. 🏦 Treasury view (#90) (parked)
-16. ⚖️ Token compare (#132) (parked)
-17. 🗓️ Unlock calendar (#133) (parked)
-18. 🚦 Network health light (#134) (parked)
-19. 🗝️ Backup wallet (#136) (parked)
-20. 🔁 Recurring payments (#138) (parked)
-21. 🌍 Other languages (#139) (parked)
-22. 🛠️ Producer setup checker (#140) (parked)
-23. ⏰ Liquidity lock expiry alerts (#142) (parked)
-24. 📢 Project incident banner (#143) (parked)
-25. 💼 Koinos job board (#145) (parked)
-26. 🏪 Merchant directory (#146) (parked)
-27. 🚰 Public testnet faucet (#147) (parked)
-28. 🌐 Our own web address (#150) (parked)
+1. 🧾 Invoice tracker (#149)
+2. 🧾 Receipts (#78)
+3. ⛽ Mana sponsor for any app (#130)
+4. 🎓 Certificates for classes and events (#164) (parked)
+5. 💹 Price history for any token (#91) (parked)
+6. 🗝️ Old KoinDX pool shares finder (#95) (parked)
+7. 📈 Price alerts (#83) (parked)
+8. 🗓️ Daily wallet summary (#84) (parked)
+9. 🖼️ Share cards (#115) (parked)
+10. 🛒 Shop checkout screen (#77) (parked)
+11. ☀️ Koinos morning page (#116) (parked)
+12. 🗳️ Governance alerts (#100) (parked)
+13. 🪙 KOIN supply over time (#99) (parked)
+14. 🏦 Treasury view (#90) (parked)
+15. ⚖️ Token compare (#132) (parked)
+16. 🗓️ Unlock calendar (#133) (parked)
+17. 🚦 Network health light (#134) (parked)
+18. 🗝️ Backup wallet (#136) (parked)
+19. 🔁 Recurring payments (#138) (parked)
+20. 🌍 Other languages (#139) (parked)
+21. 🛠️ Producer setup checker (#140) (parked)
+22. ⏰ Liquidity lock expiry alerts (#142) (parked)
+23. 📢 Project incident banner (#143) (parked)
+24. 💼 Koinos job board (#145) (parked)
+25. 🏪 Merchant directory (#146) (parked)
+26. 🚰 Public testnet faucet (#147) (parked)
+27. 🌐 Our own web address (#150) (parked)
 
 The same list drives the website and its [roadmap page](https://koinos-tools.pages.dev/roadmap/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

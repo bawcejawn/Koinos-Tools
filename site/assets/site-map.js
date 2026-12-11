@@ -673,6 +673,14 @@ export const TOOLS = [
   "category": "network"
  },
  {
+  "id": "contract-playground",
+  "page": "contract-playground",
+  "name": "Contract playground",
+  "icon": "🧪",
+  "tagline": "Call any contract's read functions, no code",
+  "category": "developer"
+ },
+ {
   "id": "sponsor-spots",
   "page": "sponsor-spots",
   "name": "Sponsor spots",
