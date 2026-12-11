@@ -91,3 +91,12 @@ test('a transaction and a block: their events in order; failed and missing ones 
   assert.deepEqual(block.items.map((i) => i.tx), [TX(7), TX(7), null]);
   await assert.rejects(readBlockEvents(reader, 101), /not made yet/);
 });
+
+test('eventsCsv: one row per event, raw data only when not decoded, no spreadsheet formulas', async () => {
+  const { eventsCsv } = await import('../src/event-decoder.js');
+  const csv = eventsCsv([
+    { tx: '0x1220aa', source: '1K', name: 'token.transfer_event', text: '5 KOIN moved from 1a to 1b.', decoded: true, data: 'xx' },
+    { tx: null, source: '1P', name: '=cmd', text: 'Event "x", with a comma.', decoded: false, data: 'CgE=' },
+  ]);
+  assert.equal(csv, 'transaction,contract,event,what it says,raw data\n0x1220aa,1K,token.transfer_event,5 KOIN moved from 1a to 1b.,\nblock reward,1P,\'=cmd,"Event ""x"", with a comma.",CgE=\n');
+});

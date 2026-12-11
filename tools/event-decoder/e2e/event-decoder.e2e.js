@@ -80,6 +80,12 @@ test('event decoder page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(file.standard, 'koinos-events/1');
     assert.equal(file.events.length, 5);
     assert.equal(file.events[0].args.value, '100000000');
+    // Upgrade pass: the same events as a spreadsheet.
+    const [sheet] = await Promise.all([page.waitForEvent('download'), page.click('#save-csv')]);
+    assert.match(sheet.suggestedFilename(), /\.csv$/);
+    const csv = readFileSync(await sheet.path(), 'utf8').trim().split('\n');
+    assert.equal(csv[0], 'transaction,contract,event,what it says,raw data');
+    assert.equal(csv.length, 6);
     for (const c of node.calls) assert.ok(READ_METHODS.includes(c.method), c.method);
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);

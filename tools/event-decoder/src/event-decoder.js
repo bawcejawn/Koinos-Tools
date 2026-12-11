@@ -112,3 +112,15 @@ export function eventsFile(rows, { query = null, chainId = null, readAt = new Da
     events: rows.map((r) => ({ tx: r.tx ?? null, seq: r.seq ?? null, contract: r.source, name: r.name, data: r.data, decoded: r.decoded, args: r.args, text: r.text })),
   };
 }
+
+/** Upgrade pass (2026-12-11): the events as CSV for a spreadsheet: transaction, contract, event, what it says. */
+export function eventsCsv(rows) {
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // never a formula in a spreadsheet
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [['transaction', 'contract', 'event', 'what it says', 'raw data'].join(',')];
+  for (const r of rows) lines.push([r.tx ?? 'block reward', r.source, r.name, r.text, r.decoded ? '' : r.data].map(cell).join(','));
+  return `${lines.join('\n')}\n`;
+}

@@ -7,7 +7,7 @@ import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { loadAbiRegistry, makeContext } from '../lib/tools/tx-explainer/src/explain.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
-import { decodeEvents, eventsFile, filterEvents, parseQuery, readBlockEvents, readContractEvents, readTxEvents, shortName } from '../lib/tools/event-decoder/src/event-decoder.js';
+import { decodeEvents, eventsCsv, eventsFile, filterEvents, parseQuery, readBlockEvents, readContractEvents, readTxEvents, shortName } from '../lib/tools/event-decoder/src/event-decoder.js';
 import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
@@ -126,12 +126,14 @@ async function older() {
   }
 }
 
-function save() {
-  const file = eventsFile(filterEvents(state.rows, ui.filter.value), { query: ui.query.value.trim(), chainId: state.chainId });
-  const text = `${JSON.stringify(file, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2)}\n`;
+function save(kind = 'json') {
+  const rows = filterEvents(state.rows, ui.filter.value);
+  const text = kind === 'csv'
+    ? eventsCsv(rows)
+    : `${JSON.stringify(eventsFile(rows, { query: ui.query.value.trim(), chainId: state.chainId }), (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2)}\n`;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = `events-${ui.query.value.trim().slice(0, 40).replace(/[^A-Za-z0-9]/g, '') || 'koinos'}.json`;
+  a.href = URL.createObjectURL(new Blob([text], { type: kind === 'csv' ? 'text/csv' : 'application/json' }));
+  a.download = `events-${ui.query.value.trim().slice(0, 40).replace(/[^A-Za-z0-9]/g, '') || 'koinos'}.${kind}`;
   document.body.append(a);
   a.click();
   a.remove();
@@ -140,7 +142,8 @@ function save() {
 
 ui.check.addEventListener('click', check);
 ui.older.addEventListener('click', older);
-ui.save.addEventListener('click', save);
+ui.save.addEventListener('click', () => save('json'));
+$('save-csv').addEventListener('click', () => save('csv'));
 ui.filter.addEventListener('input', () => { if (state.query) draw(); });
 for (const input of [ui.query, ui.filter]) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
 for (const b of document.querySelectorAll('[data-demo]')) {
