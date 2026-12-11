@@ -9,7 +9,8 @@ import {
 } from '../../escrow/src/escrow.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
-import { assertCanLock } from './chains.js';
+import { CHAINS, assertCanLock, assertListedContract } from './chains.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
 
 // The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
@@ -33,8 +34,16 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const hex = (v) => String(v ?? '').toLowerCase().replace(/^0x/, '');
 
 /** Checks the address is a Koinos lock contract this repo published, deployed so nobody can change it. */
-export async function readKoinosHtlc({ nodeUrl, provider, address }) {
+export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
+  // AB-120: on Koinos mainnet only the listed lock contract is shown or locked into, never a copy (it could hold
+  // planted locks). requireListed: false only to finish coins already locked (claim, refund) and for the deploy's
+  // own read-back: those must work for any genuine lock contract, listed or not.
+  let chainId;
+  try { chainId = await provider.getChainId(); } catch { return { ok: false, reason: 'The node did not say which chain it is. Try again.' }; }
+  if (requireListed && isMainnetChainId(chainId)) {
+    try { assertListedContract(CHAINS['koinos-mainnet'], address); } catch (e) { return { ok: false, reason: e.message }; }
+  }
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];
@@ -150,7 +159,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   }
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
+  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: action === 'lock' });
   if (!h.ok) throw new Error(`${h.reason} Nothing was sent.`);
   const me = signer.getAddress();
   let operations;
@@ -210,7 +219,7 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, ne
   if ((await readContractState(nodeUrl, htlc)).exists) throw new Error('This address already has a contract. Use a NEW, empty account. Nothing was sent.');
   await checkSetupAccount(provider, htlc, { network });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: htlc, operations: clone(buildKoinosDeployOperations(htlc, bytecode)), waitMs, onStep });
-  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc });
+  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: false });
   if (!h.ok) throw new Error(`Sent, but the contract does not read back as expected: ${h.reason}`);
   return { htlc, ...sent };
 }
