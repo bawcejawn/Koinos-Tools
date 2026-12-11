@@ -244,3 +244,12 @@ test('UX fix 10: shares are "not enough read yet" until the holders found own 90
   assert.equal(whale.enough, false);
   assert.match(concentrationWords(whale), /^Concentrated|^Very concentrated/, 'a finding that stays true as more is read is still shown');
 });
+
+test('rankOf: a wallet\'s place among the holders found, or null', async () => {
+  const { rankOf } = await import('../src/holders.js');
+  const progress = { balances: { '1A': '500', '1B': '300', '1C': '0', '1D': '200' } };
+  assert.deepEqual(rankOf(progress, { totalSupply: '2000' }, '1B'), { rank: 2, of: 3, balance: '300', share: 0.15 });
+  assert.deepEqual(rankOf(progress, { totalSupply: null }, ' 1D '), { rank: 3, of: 3, balance: '200', share: 0.2 });
+  assert.equal(rankOf(progress, { totalSupply: '2000' }, '1C'), null);
+  assert.equal(rankOf(progress, { totalSupply: '2000' }, '1Z'), null);
+});

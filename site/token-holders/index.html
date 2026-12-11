@@ -89,6 +89,12 @@
       </table>
       <p class="notes">“Contract” means the account is a program, such as a swap pool, a bridge or a staking
         contract, not a person. Many tokens are held mostly by pools. Accounts link to KoinosScan.</p>
+      <div class="form find-me">
+        <label for="mine">Where does a wallet rank? (yours, or any)</label>
+        <input id="mine" type="text" data-wallet-fill="koinos" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="find-me" class="secondary">Find it</button>
+        <p id="mine-status" class="result" role="status" aria-live="polite"></p>
+      </div>
       <p><button type="button" id="save" class="secondary">Save as file</button></p>
     </div>
 

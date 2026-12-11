@@ -4,7 +4,7 @@
 
 import { normalizeNodeUrl } from '../lib/tools/health-board/src/health.js';
 import {
-  MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, historyLength, isAddress, isComplete, newProgress, oldestReadTime, readChainId, readMore, readToken, summarize, toFile,
+  MAINNET_CHAIN_ID, concentrationWords, entriesRead, formatAmount, formatShare, historyLength, isAddress, isComplete, newProgress, oldestReadTime, rankOf, readChainId, readMore, readToken, summarize, toFile,
 } from '../lib/tools/token-holders/src/holders.js';
 import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
@@ -336,3 +336,19 @@ function start() {
 }
 
 start();
+
+// Upgrade pass: where one wallet stands among the holders read so far.
+function findMe() {
+  const box = $('mine-status');
+  const address = $('mine').value.trim();
+  if (!current) { box.textContent = 'Read the holders first.'; return; }
+  if (!isAddress(address)) { box.textContent = 'Paste a Koinos address (it starts with 1).'; return; }
+  const r = rankOf(current.progress, current.info, address);
+  const sym = current.info.symbol ?? '';
+  const sofar = isComplete(current.progress) ? '' : ' (among the holders read so far)';
+  box.textContent = r
+    ? `Number ${r.rank.toLocaleString('en-US')} of ${r.of.toLocaleString('en-US')} holders${sofar}: ${formatAmount(r.balance, current.info.decimals)} ${sym}, ${formatShare(r.share)} of the supply.`
+    : `This wallet holds no ${sym || 'tokens'}${sofar}.`;
+}
+$('find-me').addEventListener('click', findMe);
+$('mine').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findMe(); } });
