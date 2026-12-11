@@ -71,10 +71,14 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#tab-ask');
     await page.fill('#ask-wallet', me);
     await page.click('#make-challenge');
+    // AB-140: no link without the asker's name (it goes in the proof)
+    assert.match(await page.textContent('#ask-status'), /Type your name first/);
+    await page.fill('#ask-name', 'Bob');
+    await page.click('#make-challenge');
     await page.waitForSelector('#challenge-made:not([hidden])');
     code = await page.textContent('#challenge-code');
     challengeUrl = await page.textContent('#challenge-link');
-    assert.deepEqual(readChallengeLink(new URL(challengeUrl).search), { challenge: code, wallet: me });
+    assert.deepEqual(readChallengeLink(new URL(challengeUrl).search), { challenge: code, wallet: me, asker: 'Bob' });
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -83,13 +87,14 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('prove: the message is shown, the wallet signs only it, the proof link checks out', async () => {
     const { page, errors, dialogs, asked } = await open(challengeUrl);
-    assert.match(await page.textContent('#asked'), new RegExp(`prove that ${me} is yours`));
+    assert.match(await page.textContent('#asked'), new RegExp(`"Bob" asked you to prove that ${me} is yours`));
     assert.equal(await page.inputValue('#challenge'), code);
+    assert.equal(await page.inputValue('#for'), 'Bob');
     await page.click('#connect');
     await page.waitForSelector('#sign:not([disabled])');
     await page.fill('#note', 'Bake-off <b>prize</b>');
     const shown = await page.textContent('#message');
-    assert.match(shown, new RegExp(`^Koinos wallet proof\\nWallet: ${me}\\nNote: Bake-off <b>prize</b>\\nChallenge: ${code}\\nSigned: `));
+    assert.match(shown, new RegExp(`^Koinos wallet proof\\nWallet: ${me}\\nFor: Bob\\nNote: Bake-off <b>prize</b>\\nChallenge: ${code}\\nSigned: `));
     assert.equal(await page.locator('#message b').count(), 0, 'the note is shown as text');
     await page.click('#sign');
     await page.waitForSelector('#proved:not([hidden])');
@@ -112,6 +117,8 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     const details = await page.locator('#details li').allTextContents();
     assert.ok(details.includes(`Wallet: ${me}`));
     assert.ok(details.includes(`Challenge code: ${code}`));
+    assert.ok(details.includes('Made for: Bob'));
+    await page.fill('#expect-name', 'Bob');
     await page.fill('#expect', code);
     await page.click('#recheck');
     await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#findings').textContent));
@@ -119,6 +126,12 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#expect', code === 'Zz9yXw8v' ? 'Yy8xWv7u' : 'Zz9yXw8v');
     await page.click('#recheck');
     await page.waitForFunction(() => /Do not trust/.test(document.querySelector('#verdict').textContent));
+    // AB-140: the right code, but the proof was made for someone else (a relayed request): red too.
+    await page.fill('#expect', code);
+    await page.fill('#expect-name', 'Carol');
+    await page.click('#recheck');
+    await page.waitForFunction(() => /made for "Bob", not for "Carol"/.test(document.querySelector('#findings').textContent));
+    assert.match(await page.textContent('#verdict'), /Do not trust/);
     assert.deepEqual(errors, []);
     await page.close();
   });

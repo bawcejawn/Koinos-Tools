@@ -18,7 +18,7 @@ import { Signer, utils } from 'koilib';
 export const SITE_URL = 'https://koinos-tools.pages.dev/wallet-proof/';
 export const HEADER = 'Koinos wallet proof';
 export const FOOTER = 'Signing this moves no coins and gives no access to the wallet.';
-export const LIMITS = Object.freeze({ note: 140, message: 600, maxAgeHours: 24 });
+export const LIMITS = Object.freeze({ note: 140, asker: 40, message: 700, maxAgeHours: 24 });
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const CHALLENGE = /^[1-9A-HJ-NP-Za-km-z]{8}$/;
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -29,7 +29,8 @@ export function cleanText(text, max = LIMITS.note) {
     .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, max);
+    .slice(0, max)
+    .trim(); // a cut right after a space must not leave one at the end (the reader would refuse the proof)
 }
 
 /** A fresh challenge code: 8 base58 characters from crypto.getRandomValues (about 47 bits). */
@@ -39,30 +40,35 @@ export function newChallenge(random = (n) => globalThis.crypto.getRandomValues(n
   return out;
 }
 
-/** The message to sign. `date` is a Date; the time is kept to the second, in UTC. */
-export function proofMessage({ address, note = '', challenge = '', date = new Date() }) {
+/**
+ * The message to sign. `date` is a Date; the time is kept to the second, in UTC. `asker` is who asked for the proof
+ * (audit AB-140): it is signed too, so a proof made for someone else can't be passed off as made for you.
+ */
+export function proofMessage({ address, asker = '', note = '', challenge = '', date = new Date() }) {
   if (!ADDRESS.test(String(address ?? ''))) throw new Error('Connect the wallet you want to prove first.');
   const c = String(challenge ?? '').trim();
   if (c && !CHALLENGE.test(c)) throw new Error('The challenge code should be 8 letters and numbers. Copy it again from the person who asked.');
   const n = cleanText(note);
+  const a = cleanText(asker, LIMITS.asker);
   const lines = [HEADER, `Wallet: ${address}`];
+  if (a) lines.push(`For: ${a}`);
   if (n) lines.push(`Note: ${n}`);
   if (c) lines.push(`Challenge: ${c}`);
   lines.push(`Signed: ${date.toISOString().replace(/\.\d{3}Z$/, 'Z')}`, FOOTER);
   return lines.join('\n');
 }
 
-/** Reads a proof message back: { address, note, challenge, signed (Date) }. Throws a plain message. */
+/** Reads a proof message back: { address, asker, note, challenge, signed (Date) }. Throws a plain message. */
 export function readProofMessage(message) {
   const text = String(message ?? '');
   if (text.length > LIMITS.message) throw new Error('This proof is too long to be one made here.');
   const lines = text.split('\n');
   if (lines[0] !== HEADER || lines.at(-1) !== FOOTER) throw new Error('This is not a wallet proof made here.');
-  const out = { address: null, note: '', challenge: '', signed: null };
-  const order = ['Wallet', 'Note', 'Challenge', 'Signed'];
+  const out = { address: null, asker: '', note: '', challenge: '', signed: null };
+  const order = ['Wallet', 'For', 'Note', 'Challenge', 'Signed'];
   let last = -1;
   for (const line of lines.slice(1, -1)) {
-    const m = /^(Wallet|Note|Challenge|Signed): (.+)$/.exec(line);
+    const m = /^(Wallet|For|Note|Challenge|Signed): (.+)$/.exec(line);
     if (!m) throw new Error('This proof has a line that does not belong in it.');
     const at = order.indexOf(m[1]);
     if (at <= last) throw new Error('This proof has its lines out of order or twice.');
@@ -70,6 +76,9 @@ export function readProofMessage(message) {
     if (m[1] === 'Wallet') {
       if (!ADDRESS.test(m[2])) throw new Error('The wallet in this proof is not a Koinos address.');
       out.address = m[2];
+    } else if (m[1] === 'For') {
+      if (cleanText(m[2], LIMITS.asker) !== m[2]) throw new Error('The name in this proof is damaged.');
+      out.asker = m[2];
     } else if (m[1] === 'Note') {
       if (cleanText(m[2]) !== m[2]) throw new Error('The note in this proof has hidden characters.');
       out.note = m[2];
@@ -116,7 +125,7 @@ export async function signerOf(message, signature) {
  * fresh is true only when, on top of that, it holds the challenge code you gave: only then does it show
  * that the owner signed it for you, now. A proof without it could be a copy of an old one.
  */
-export async function verifyProof({ message, signature }, { expectAddress = '', expectChallenge = '', now = new Date(), maxAgeHours = LIMITS.maxAgeHours } = {}) {
+export async function verifyProof({ message, signature }, { expectAddress = '', expectChallenge = '', expectAsker = '', now = new Date(), maxAgeHours = LIMITS.maxAgeHours } = {}) {
   const findings = [];
   const add = (level, text) => findings.push({ level, text });
   let proof;
@@ -131,9 +140,14 @@ export async function verifyProof({ message, signature }, { expectAddress = '', 
   else if (signer !== proof.address) add('danger', `Signed by another wallet (${signer}), not by the wallet in the message. Do not trust it.`);
   else add('good', `Signed by ${proof.address}. Only the owner of this wallet could make this signature.`);
   if (expectAddress && expectAddress !== proof.address) add('danger', `You asked about ${expectAddress}, but this proof is for ${proof.address}.`);
+  const asker = cleanText(expectAsker, LIMITS.asker);
+  if (asker && proof.asker !== asker) add('danger', proof.asker ? `It was made for "${proof.asker}", not for "${asker}". Someone may have passed your request on to the real owner.` : `It does not say it was made for "${asker}".`);
   if (expectChallenge) {
-    if (proof.challenge === expectChallenge) add('good', `It has your challenge code (${expectChallenge}), so it was made just now for you.`);
-    else add('danger', `It does not have your challenge code (${expectChallenge}). It may be an old proof someone copied.`);
+    if (proof.challenge !== expectChallenge) add('danger', `It does not have your challenge code (${expectChallenge}). It may be an old proof someone copied.`);
+    // AB-140: a code alone can be relayed (someone forwards your link to the real owner), so the proof must also say
+    // whom it was made for, in the signed message.
+    else if (proof.asker) add('good', `It has your challenge code (${expectChallenge}) and says it was made for "${proof.asker}". Check that is you.`);
+    else add('warning', `It has your challenge code (${expectChallenge}), but it does not say who it was made for: someone could have passed your link on to the real owner. Ask again with your name in the challenge link.`);
   } else if (proof.challenge) {
     add('warning', `It has the challenge code ${proof.challenge}. Check it is the code you gave.`);
   } else {
@@ -143,7 +157,7 @@ export async function verifyProof({ message, signature }, { expectAddress = '', 
   if (ageMs < -5 * 60_000) add('danger', 'Its time is in the future. Do not trust it.');
   else if (ageMs > maxAgeHours * 3600_000) add('warning', `It was signed ${Math.floor(ageMs / 3600_000)} hours ago. Ask for a new one if that matters.`);
   const ok = findings.every((f) => f.level !== 'danger');
-  const fresh = ok && Boolean(expectChallenge) && proof.challenge === expectChallenge;
+  const fresh = ok && Boolean(expectChallenge) && proof.challenge === expectChallenge && Boolean(proof.asker);
   return { ok, fresh, proof, signer, findings };
 }
 
@@ -161,31 +175,35 @@ export function proofLink({ message, signature }, base = SITE_URL) {
 export function readProofLink(search) {
   const p = typeof search === 'string' ? new URLSearchParams(search) : search;
   if (!p.get('m') && !p.get('sig')) return null;
-  for (const key of ['m', 'sig', 'challenge', 'wallet']) if (p.getAll(key).length > 1) throw new Error('This link is damaged (a field appears twice).');
+  for (const key of ['m', 'sig', 'challenge', 'wallet', 'for']) if (p.getAll(key).length > 1) throw new Error('This link is damaged (a field appears twice).');
   if (!p.get('m') || !p.get('sig')) throw new Error('This proof link is cut short. Ask for the whole link.');
   return { message: p.get('m'), signature: p.get('sig') };
 }
 
-/** A challenge link for the person asking: SITE_URL ?challenge=<code>[&wallet=<address>] */
-export function challengeLink({ challenge, wallet = '' }, base = SITE_URL) {
+/** A challenge link for the person asking: SITE_URL ?challenge=<code>&for=<their name>[&wallet=<address>] */
+export function challengeLink({ challenge, wallet = '', asker = '' }, base = SITE_URL) {
   if (!CHALLENGE.test(challenge)) throw new Error('That is not a challenge code.');
+  const a = cleanText(asker, LIMITS.asker);
+  if (!a) throw new Error('Type your name first: it goes in the proof, so nobody can pass your request on to someone else.');
   if (wallet && !ADDRESS.test(wallet)) throw new Error('That wallet is not a Koinos address.');
   const u = new URL(base);
   u.search = '';
   u.hash = '';
   u.searchParams.set('challenge', challenge);
+  u.searchParams.set('for', a);
   if (wallet) u.searchParams.set('wallet', wallet);
   return u.href;
 }
 
-/** A challenge from a link's query: { challenge, wallet } or null. */
+/** A challenge from a link's query: { challenge, wallet, asker } or null. */
 export function readChallengeLink(search) {
   const p = typeof search === 'string' ? new URLSearchParams(search) : search;
   if (!p.get('challenge')) return null;
-  for (const key of ['challenge', 'wallet']) if (p.getAll(key).length > 1) throw new Error('This link is damaged (a field appears twice).');
+  for (const key of ['challenge', 'wallet', 'for']) if (p.getAll(key).length > 1) throw new Error('This link is damaged (a field appears twice).');
   const challenge = p.get('challenge');
   const wallet = p.get('wallet') ?? '';
+  const asker = cleanText(p.get('for') ?? '', LIMITS.asker);
   if (!CHALLENGE.test(challenge)) throw new Error('The challenge code in this link is damaged.');
   if (wallet && !ADDRESS.test(wallet)) throw new Error('The wallet in this link is not a Koinos address.');
-  return { challenge, wallet };
+  return { challenge, wallet, asker };
 }
