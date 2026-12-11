@@ -1220,3 +1220,4 @@ tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }
   .paper.printing { position: absolute; left: 0; top: 0; width: 100%; border: 0; padding: 0; margin: 0; }
   .paper.printing a { color: inherit; }
 }
+.try-line { margin: .4rem 0 .8rem; }

@@ -75,6 +75,19 @@ test('contract-playground page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('Try the KOIN contract: one button opens it with no typing (upgrade pass)', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: {} });
+    await page.goto(base);
+    await page.click('button.try-example');
+    await page.waitForSelector('#result:not([hidden])');
+    assert.equal(await page.inputValue('#address'), KOIN);
+    assert.match(await page.textContent('#contract-name'), /KOIN/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('an address with no checked ABI is refused, and the chain is never asked', async () => {
     const page = await browser.newPage();
     const node = await pretendNode(page, { site, answers: {} });

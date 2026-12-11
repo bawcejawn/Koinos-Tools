@@ -85,6 +85,21 @@ test('why-wont-it-send page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('Try an example wallet: fills the public example and checks it (upgrade pass)', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers: answers({ pending: 0, reserved: '0', rc: '100' }) });
+    await costs(page);
+    await page.goto(base);
+    await page.click('button.try-example');
+    await page.waitForSelector('#findings:not([hidden])');
+    assert.equal(await page.inputValue('#address'), '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB');
+    assert.ok(node.calls.some((c) => JSON.stringify(c.params ?? {}).includes('199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB')));
+    assert.equal(await page.locator('button.try-example').count(), 1);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('no node answers: one plain message', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);

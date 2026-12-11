@@ -364,6 +364,8 @@ export function startShell() {
   if (main) watchWideTables(main);
   // Journeys (item 135): only pages opened as a journey step load the bar (never the book's own site).
   if (tool && new URLSearchParams(location.search).has('journey')) import('./journey-bar.js').then((m) => m.startJourneyBar(tool)).catch(() => {});
+  // "Try an example" (upgrade pass): only pages with a box it can fill load it (never the book's own site).
+  if (tool && document.querySelector('[data-example], [data-wallet-fill="koinos"][data-wallet-run]')) import('./try-example.js').then((m) => m.startTryExample()).catch(() => {});
   startRefLinks();
   document.body.classList.add('shell-ready');
 }
