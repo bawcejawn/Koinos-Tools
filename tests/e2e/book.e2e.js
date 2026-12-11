@@ -225,7 +225,7 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
       for (const s of ['@reader', 'FLOUR', 'BUN', 'Story steps are practice']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
-      await page.waitForFunction(() => /Real on Koinos:\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
+      await page.waitForFunction(() => /Real on Koinos \(demo coins\):\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');
