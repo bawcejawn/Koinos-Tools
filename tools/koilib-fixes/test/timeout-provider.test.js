@@ -142,11 +142,13 @@ test('a submit is never sent twice, and the error carries the transaction id', a
   await assert.rejects(p.call('chain.submit_block', { block: {} }), (e) => e instanceof SubmitUnknownError && /the block/.test(e.message) && e.txId === undefined);
 });
 
-test('a dry run (broadcast false) may fail over like a read, since it is never kept', async () => {
+test('a dry run (broadcast false) goes to one node only: its signed copy is never handed to a second node (AB-146)', async () => {
   const { fetch, calls } = fakeFetch({ [A]: hang, [B]: () => jsonResponse({ result: { receipt: { rc_used: '1' } } }) });
   const p = new TimeoutProvider([A, B], { ...fast, fetch });
-  assert.deepEqual(await p.call('chain.submit_transaction', { transaction: { id: 'x' }, broadcast: false }), { receipt: { rc_used: '1' } });
-  assert.equal(calls.length, 2);
+  await assert.rejects(p.call('chain.submit_transaction', { transaction: { id: 'x' }, broadcast: false }), (e) => e instanceof NodeError && !(e instanceof SubmitUnknownError));
+  assert.equal(calls.length, 1);
+  const ok = fakeFetch({ [A]: () => jsonResponse({ result: { receipt: { rc_used: '1' } } }) });
+  assert.deepEqual(await new TimeoutProvider([A, B], { ...fast, fetch: ok.fetch }).call('chain.submit_transaction', { transaction: { id: 'x' }, broadcast: false }), { receipt: { rc_used: '1' } });
   // but broadcast true, or broadcast left out (the node's default is to broadcast), is never retried
   for (const params of [{ transaction: { id: 'x' }, broadcast: true }, { transaction: { id: 'x' } }]) {
     const f = fakeFetch({ [A]: hang, [B]: () => jsonResponse({ result: {} }) });

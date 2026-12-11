@@ -90,6 +90,8 @@ export function checkExpiry(expires, nowMs, transactions = 1) {
 }
 
 /** rows: [{ address, amount (BigInt, smallest unit) }] -> groups of at most LIMITS.perCall, no repeats. */
+const U64_MAX = 2n ** 64n - 1n;
+
 export function checkRows(rows) {
   if (!Array.isArray(rows) || rows.length === 0) refuse('The list is empty.');
   if (rows.length > LIMITS.recipients) refuse(`At most ${LIMITS.recipients} addresses.`);
@@ -99,8 +101,12 @@ export function checkRows(rows) {
     if (seen.has(r.address)) refuse(`${r.address} is in the list twice.`);
     seen.add(r.address);
     if (big(r.amount) <= 0n) refuse(`${r.address}: the amount must be more than 0.`);
+    if (big(r.amount) > U64_MAX) refuse(`${r.address}: that amount is more than a Koinos token can hold.`);
   }
-  return rows.reduce((s, r) => s + big(r.amount), 0n);
+  const total = rows.reduce((s, r) => s + big(r.amount), 0n);
+  // Audit AB-146: the total is written as a u64: past it, it would wrap to a tiny number.
+  if (total > U64_MAX) refuse('All the amounts together are more than a Koinos token can hold. Split the list.');
+  return total;
 }
 
 // ---- first-come airdrops (build 2): the same math as the contract, in exact whole numbers ----

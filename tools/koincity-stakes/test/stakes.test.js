@@ -120,3 +120,23 @@ test('other contract addresses (a test chain copy) are used when given', async (
   assert.ok(state.calls.every((c) => [contracts.staking, contracts.locks].includes(c.params.contract_id)));
   assert.notEqual(MAINNET.staking, contracts.staking);
 });
+
+test('AB-146: a node that reports a huge pool count is refused, and at most 500 pools are ever read', async () => {
+  const { readStakes, ENTRY: E } = await import('../src/stakes.js');
+  const { encodeMessage } = await import('../../wallet-scanner/src/scanner.js');
+  const user = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  let count = 2n ** 60n;
+  const calls = [];
+  const fetchFn = async (_, init) => {
+    const p = JSON.parse(init.body).params;
+    calls.push(p.entry_point);
+    const bytes = p.entry_point === E.getTotalStakes ? encodeMessage([[1, count]]) : new Uint8Array(0);
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ jsonrpc: '2.0', id: 1, result: { result: Buffer.from(bytes).toString('base64url') } }) };
+  };
+  await assert.rejects(readStakes('https://node.example', user, { fetchFn, retries: 0, sleep: async () => {} }), /strange number of pools/);
+  assert.equal(calls.length, 1);
+  count = 100_000n;
+  calls.length = 0;
+  await readStakes('https://node.example', user, { fetchFn, retries: 0, sleep: async () => {} });
+  assert.ok(calls.length <= 1 + Math.ceil(500 / 8), `${calls.length} reads`);
+});

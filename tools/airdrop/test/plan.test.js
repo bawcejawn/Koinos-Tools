@@ -118,3 +118,15 @@ test('reportCsv lists every recipient with its batch, and cannot inject formulas
   const evil = reportCsv({ rows, batches: [rows], results: [{ status: '=cmd', transactionId: '@x' }], decimals: 8, symbol: 'T' });
   assert.match(evil, /'=cmd,'@x/);
 });
+
+test('AB-146: a holder listed twice is paid once, and a holders file that lists one twice is refused', async () => {
+  const P = await import('../src/plan.js');
+  const { Signer } = await import('koilib');
+  const { randomBytes } = await import('node:crypto');
+  const [x, y] = [0, 1].map(() => new Signer({ privateKey: randomBytes(32).toString('hex') }).getAddress());
+  const { rows } = P.fromHolders([{ address: x, balance: '100' }, { address: x, balance: '100' }, { address: y, balance: '50' }], { mode: 'same', amount: 5n });
+  assert.deepEqual(rows.map((r) => r.address), [x, y]);
+  const file = { standard: 'koinos-token-holders/1', token: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', decimals: 8, totalSupply: '300', complete: true, readAt: '2026-12-10T00:00:00Z',
+    holders: [{ address: x, balance: '100' }, { address: x, balance: '100' }, { address: y, balance: '100' }] };
+  assert.throws(() => P.holdersFromFile(file), /twice/);
+});

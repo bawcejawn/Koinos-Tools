@@ -98,3 +98,8 @@ test('This week feed: one entry per calendar week, with the numbers', () => {
   assert.match(xml, /12,345 transactions from 67 wallets/);
   assert.equal(thisWeekFeed(null).match(/<item>/g), null, 'no week yet: an empty feed');
 });
+
+test('AB-146: characters XML forbids (U+FFFE, lone surrogates, controls) are dropped so feed.xml still parses', async () => {
+  const { escapeAttr } = await import('../src/search-previews.js');
+  assert.equal(escapeAttr(`X${String.fromCharCode(0xfffe)}Y${String.fromCharCode(0xd800)}Z\u0001😀<`), 'XYZ😀&lt;');
+});

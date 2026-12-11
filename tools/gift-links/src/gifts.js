@@ -427,6 +427,8 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
+  // Audit AB-146: the gift key's private key is in the shared link, so anyone with the link could take it again.
+  if (to === link?.address) throw new Error('That is the gift link\'s own one-time address: anyone with the link could empty it. Pick your own wallet. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });
@@ -461,6 +463,8 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   if (!ADDRESS.test(String(to))) throw new Error('Type or pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   if (to === link.contract) throw new Error('The gift contract can\'t receive a gift. Nothing was sent.');
+  // Audit AB-146: the gift key's private key is in the shared link, so anyone with the link could take it again.
+  if (to === link?.address) throw new Error('That is the gift link\'s own one-time address: anyone with the link could empty it. Pick your own wallet. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });

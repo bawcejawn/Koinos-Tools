@@ -118,3 +118,14 @@ test('the create proof: the gift key signs sha256(domain, chain, contract, giver
   assert.notEqual(Signer.recoverAddress(await createDigest({ ...what, amount: '259' }), sig), k.address);
   assert.notDeepEqual(await createDigest(what), await claimDigest({ chainId: MAINNET_CHAIN_ID, contract: CONTRACT, id: 1n, to: TO }));
 });
+
+test('AB-146: a claim to the gift link\'s own one-time address is refused before anything is read', async () => {
+  const { claimGift, claimGiftFree } = await import('../src/gifts.js');
+  const { Signer } = await import('koilib');
+  const { randomBytes } = await import('node:crypto');
+  const keyAddress = new Signer({ privateKey: randomBytes(32).toString('hex') }).getAddress();
+  const link = { contract: '1JdWbdJbVwUdaRgdBu2rZXK7rKHXRXaMTD', address: keyAddress, key: new Uint8Array(32), network: 'mainnet' };
+  const provider = new Proxy({}, { get: () => async () => { throw new Error('NETWORK was asked'); } });
+  await assert.rejects(claimGiftFree({ provider, nodeUrl: 'http://n.invalid', link, to: keyAddress, network: 'mainnet' }), /one-time address/);
+  await assert.rejects(claimGift({ provider, nodeUrl: 'http://n.invalid', signer: { getAddress: () => keyAddress }, link, to: keyAddress, network: 'mainnet' }), /one-time address/);
+});

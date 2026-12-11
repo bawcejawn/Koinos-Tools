@@ -213,3 +213,13 @@ test('tokenHasApprove: only the token refusing means "no approve"; a busy or unr
     await assert.rejects(tokenHasApprove(answering(async () => { throw e; }), T), /node did not answer\). Nothing was sent/, e.message);
   }
 });
+
+test('AB-146: a claims list whose total or one amount passes u64 is refused before anything is built', async () => {
+  const { checkRows } = await import('../src/claims.js');
+  const a = new Signer({ privateKey: randomBytes(32).toString('hex') }).getAddress();
+  const b = new Signer({ privateKey: randomBytes(32).toString('hex') }).getAddress();
+  const U64 = 2n ** 64n - 1n;
+  assert.equal(checkRows([{ address: a, amount: U64 }]), U64);
+  assert.throws(() => checkRows([{ address: a, amount: U64 }, { address: b, amount: 2n }]), /together are more/);
+  assert.throws(() => checkRows([{ address: a, amount: U64 + 1n }]), /more than a Koinos token can hold/);
+});
