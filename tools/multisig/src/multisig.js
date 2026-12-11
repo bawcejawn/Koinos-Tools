@@ -21,6 +21,7 @@ import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
 import { ENTRY, MULTISIG_ABI } from './abi.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export const TEMPLATE = 'koinos-tools-multisig/1';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
@@ -273,7 +274,8 @@ export async function buildAction(kind, params, ctx) {
   const now = BigInt(ctx.nowMs ?? Date.now());
   const address = (v, label) => {
     const a = String(v ?? '').trim();
-    if (!ADDRESS.test(a)) throw new Error(`${label}: paste a Koinos address.`);
+    if (isAddressTypo(a)) throw new Error(`${label}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(a)) throw new Error(`${label}: paste a Koinos address.`);
     return a;
   };
   const title = (v, fallback) => {
@@ -446,7 +448,8 @@ export async function buildSetupOperations({ wallet, bytecode, name, owners }) {
   const list = (owners ?? []).map((o) => String(o ?? '').trim());
   if (list.length !== 3) throw new Error('Owners: paste exactly 3 wallet addresses.');
   list.forEach((o, i) => {
-    if (!ADDRESS.test(o)) throw new Error(`Owner ${i + 1}: paste a Koinos address.`);
+    if (isAddressTypo(o)) throw new Error(`Owner ${i + 1}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(o)) throw new Error(`Owner ${i + 1}: paste a Koinos address.`);
     if (o === wallet) throw new Error(`Owner ${i + 1}: the multisig can not own itself. Use 3 normal wallets.`);
   });
   if (new Set(list).size !== 3) throw new Error('Owners: the 3 owners must be 3 different wallets.');

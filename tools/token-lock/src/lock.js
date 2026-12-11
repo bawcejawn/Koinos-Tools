@@ -21,6 +21,7 @@ import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 };
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
@@ -383,7 +384,8 @@ async function buildActionOps(kind, params, ctx) {
   const show = (v) => `${formatAmount(v, dec)} ${sym}`.trim();
   const address = (v, label) => {
     const a = String(v ?? '').trim();
-    if (!ADDRESS.test(a)) throw new Error(`${label}: paste a Koinos address.`);
+    if (isAddressTypo(a)) throw new Error(`${label}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(a)) throw new Error(`${label}: paste a Koinos address.`);
     if (a === locker) throw new Error(`${label}: must be a wallet, not the token lock itself.`);
     return a;
   };

@@ -247,3 +247,11 @@ test('AB-032 review: a send from an unknown or unverified token gets the DANGER 
   assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'KOIN', decimals: 8, verified: true } })).lines.join(' '), /DANGER/);
   assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'TKN', decimals: 8 } })).lines.join(' '), /DANGER/, 'test networks: a token we read');
 });
+
+test('AB-133: an address with a one-letter typo is refused by its checksum, before anything is built', async () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const c = ctx({ token: tok, balance: 5n * 10n ** 8n });
+  await assert.rejects(buildAction('propose_send', { token: TOKEN, to: typo(D), amount: '1', days: '7' }, c), /typo|checksum/);
+  const bytecode = new Uint8Array([0, 97, 115, 109]);
+  await assert.rejects(buildSetupOperations({ wallet: MS, bytecode, name: 'Team', owners: [A, B, typo(C)] }), /Owner 3: .*checksum/);
+});

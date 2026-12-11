@@ -262,3 +262,12 @@ test('prepareSend sees mainnet as mainnet', async () => {
   assert.equal(p.transaction.header.chain_id, MAINNET_CHAIN_ID);
   // nothing was sent: this test never calls send()
 });
+
+test('AB-133: a send to an address with a one-letter typo is refused before the node is asked anything', async () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const s = newKey();
+  const asked = [];
+  const node = new Proxy({}, { get: (_, k) => { asked.push(k); return async () => { throw new Error('the node was asked'); }; } });
+  await assert.rejects(prepareSend({ provider: node, session: s, token: KOIN_MAINNET, to: typo(newKey().address), raw: 1n }), /typo|checksum/);
+  assert.deepEqual(asked, []);
+});

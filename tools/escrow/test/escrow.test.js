@@ -399,3 +399,9 @@ test('checkEscrowHistory reads the next page when a page comes back full', async
   assert.deepEqual(asked, ['0', '2']);
   assert.match(r.reason, /Other code was put at this address/);
 });
+
+test('AB-133: a named taker with a one-letter typo is a problem shown before the wallet opens', () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const { problems } = readCreateForm({ maker: A, taker: typo(B), giveToken: TKN, giveAmount: '1', getToken: KOIN, getAmount: '1', days: '1' }, metas, NOW);
+  assert.match(problems.join(' '), /take it.*typo|checksum/);
+});

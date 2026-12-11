@@ -18,6 +18,7 @@
 
 import { CHAINS, lockRulesOf } from './chains.js';
 import { NATIVE, checkEvmAddress, sameAddress } from './evm.js';
+import { isKoinosAddress } from '../../kit/src/address.js';
 
 export const MAKER_HOURS = 48;
 export const TAKER_HOURS = 24;
@@ -62,6 +63,7 @@ export function checkAddressFor(chainKey, text, what = 'address') {
   const a = String(text ?? '').trim();
   if (chain.kind === 'koinos') {
     if (!KOINOS_ADDRESS.test(a)) throw new Error(`The ${what} must be a Koinos address (it starts with 1).`);
+    if (!isKoinosAddress(a)) throw new Error(`The ${what} has a typo (its checksum does not match). Copy it again.`);
     return a;
   }
   return checkEvmAddress(a, what);
