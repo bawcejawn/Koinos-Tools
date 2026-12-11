@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Invoice tracker · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Invoice tracker · Koinos Tools">
+  <meta property="og:description" content="For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/invoice-tracker/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧾</span><h1>Invoice tracker</h1></div>
+    <p class="tagline">Track the Pay me links you sent: paid or not.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>No account</li><li>Crypto optional</li><li>Kept on this device</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Make a clean invoice in a minute: who it is for, what you did, what it costs. Print it, copy it into an
+          email, or add a Koinos address so it can be paid in KOIN with one link.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Small jobs need small paperwork. Your list shows what is paid, what is not, and what is late. Invoices paid
+          in KOIN tick themselves off, read straight from the chain.</p>
+        <p class="example"><strong>Example:</strong> you design a logo for a bakery. You make invoice 2026-001 for
+          250 USD, print it, and mark it paid when they pay cash. The next one you send as a KOIN link, and it turns
+          to Paid by itself.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Fill in who it is for and one line per job or item.</li>
+      <li>Optional: add your Koinos address and the KOIN amount to get a Pay me link.</li>
+      <li>Press <strong>Save invoice</strong>, then <strong>Print</strong> or <strong>Copy as text</strong>.</li>
+      <li>In <strong>Your invoices</strong>, press <strong>Check payments</strong>, or <strong>Mark paid</strong> for cash or bank.</li>
+      <li>Press <strong>Save list as file</strong> now and then: the list lives only in this browser.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Invoices stay in this browser and in files you
+      save: nothing is sent to a server, and only a random request number goes on the chain.</p>
+
+    <section aria-label="New invoice" class="no-print">
+      <h2>New invoice</h2>
+      <div class="form">
+        <label for="number">Invoice number</label>
+        <input id="number" type="text" maxlength="40" autocomplete="off">
+        <label for="from">Your name or business</label>
+        <input id="from" type="text" maxlength="120" autocomplete="organization">
+        <label for="bill-to">Bill to</label>
+        <input id="bill-to" type="text" maxlength="120" autocomplete="off" placeholder="Sam's Bakery">
+        <label for="currency">Currency</label>
+        <input id="currency" type="text" maxlength="12" value="USD" autocomplete="off">
+        <label for="issued">Invoice date</label>
+        <input id="issued" type="date">
+        <label for="due">Due date (optional)</label>
+        <input id="due" type="date">
+      </div>
+      <table class="table invoice-lines">
+        <thead><tr><th>What</th><th>Qty</th><th>Price each</th><th></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+      <p><button type="button" id="add-line" class="secondary">Add a line</button> <strong>Total: <span id="total">0.00</span></strong></p>
+      <div class="form">
+        <label for="note">Note (optional)</label>
+        <input id="note" type="text" maxlength="300" autocomplete="off" placeholder="Thank you! Bank details: ...">
+      </div>
+      <details class="advanced" id="koin-box">
+        <summary>Get paid in KOIN (optional)</summary>
+        <div class="form">
+          <label for="pay-to">Your Koinos address (where the KOIN goes)</label>
+          <input id="pay-to" type="text" data-wallet-fill="koinos-receiver" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <label for="pay-amount">Amount in KOIN</label>
+          <input id="pay-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="25">
+        </div>
+        <p class="hint">The invoice gets a <a href="../pay-links/">Pay me link</a>. When it is paid, the list shows Paid by itself.</p>
+      </details>
+      <p><button type="button" id="save">Save invoice</button></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="paper-box" aria-label="The invoice" hidden>
+      <article id="paper" class="paper"></article>
+      <p class="actions no-print"><button type="button" id="print">Print</button>
+        <button type="button" id="copy-text" class="secondary">Copy as text</button>
+        <button type="button" id="copy-link" class="secondary" hidden>Copy pay link</button></p>
+    </section>
+
+    <section aria-label="Your invoices" class="no-print">
+      <h2>Your invoices</h2>
+      <p id="summary" class="hint">No invoices yet.</p>
+      <table class="table" id="list-table" hidden>
+        <thead><tr><th>Number</th><th>Bill to</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="actions"><button type="button" id="check" class="secondary">Check payments</button>
+        <button type="button" id="save-file" class="secondary">Save list as file</button>
+        <button type="button" id="save-csv" class="secondary">Save as CSV</button>
+        <label class="secondary file-button" for="open-file">Open a list file</label>
+        <input id="open-file" type="file" accept=".json,application/json" hidden></p>
+      <p id="list-status" class="result" role="status" aria-live="polite"></p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+    </section>
+
+    <details class="no-print">
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Totals are worked out exactly (no rounding errors): prices to 8 places, quantities to 2.</li>
+        <li>The list is kept in this browser's storage (<code>koinos-tools.invoices</code>) and in files you save
+          (<code>koinos-invoices/1</code>). Opening a file adds its invoices; Pay me links are made again, never taken from the file.</li>
+        <li>A KOIN invoice is a <a href="../pay-links/">Pay me link</a> whose request number is the invoice's id. Check payments
+          reads each payee's newest 500 history entries once and adds up KOIN transfers with that memo that did not fail.</li>
+        <li>Read only: this page never signs or sends anything. The payer pays on the Pay me links page, in their own wallet.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Invoice apps like Wave or Zoho Invoice need an account and keep your data on their servers; crypto invoice
+        services usually hold the payment. This page needs neither, and builds on our own <a href="../pay-links/">Pay me links</a>
+        and <a href="../split-bill/">Split the bill</a>. Code and tests:
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/invoice-tracker">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

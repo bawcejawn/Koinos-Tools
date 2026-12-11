@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "invoice-tracker",
     "receipts",
     "mana-sponsor",
     "certificates",
@@ -1760,9 +1759,9 @@
       "tagline": "Track the Pay me links you sent: paid or not",
       "kind": "tool",
       "category": "wallet",
-      "status": "planned",
+      "status": "live",
       "summary": "For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.",
-      "page": null
+      "page": "invoice-tracker"
     },
     {
       "id": "own-domain",

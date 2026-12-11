@@ -1194,3 +1194,28 @@ tr.move-buy td:nth-child(2) { color: var(--good, #1e8449); font-weight: 600; }
 .bounty-card.is-closed { opacity: .7; }
 .bounty-card h3 { margin: 0 0 .3rem; }
 .bounty-rewards { margin: .4rem 0 .4rem 1.1rem; padding: 0; }
+
+/* Invoices and receipts: a printable sheet (invoice tracker, Pay me links receipts) */
+.paper { background: #fff; color: #111; border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.paper h2 { margin: 0 0 .25rem; }
+.paper .paper-meta { color: #555; margin: 0 0 1rem; }
+.paper table { width: 100%; border-collapse: collapse; margin: .75rem 0; }
+.paper th, .paper td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid #ddd; }
+.paper td.num, .paper th.num { text-align: right; }
+.paper .paper-total { font-size: 1.15rem; font-weight: 700; text-align: right; }
+.paper .paper-stamp { display: inline-block; border: 2px solid currentColor; border-radius: 6px; padding: .1rem .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.paper .paper-stamp.paid { color: #17803d; }
+.paper .paper-stamp.overdue { color: #b42318; }
+.paper .paper-check { font-size: .85rem; color: #555; }
+.invoice-lines input { width: 100%; min-width: 4rem; }
+.file-button { display: inline-block; cursor: pointer; padding: .45rem .9rem; border: 1px solid var(--border); border-radius: 8px; }
+.status-paid { color: var(--good, #17803d); font-weight: 600; }
+.status-overdue { color: var(--bad, #b42318); font-weight: 600; }
+.status-part { color: var(--warn, #b45309); font-weight: 600; }
+@media print {
+  body:has(.paper.printing) :is(.site-bar, .crumbs, .family-tabs, .tool-side, .more-tools, .site-foot, footer, .swipe-hint, .no-print, body > header, .result, .intro, .steps, .notice, main > h2, .sponsor-spot) { display: none !important; }
+  body:has(.paper.printing) .tool-main, body:has(.paper.printing) main { margin: 0; padding: 0; max-width: none; }
+  body:has(.paper.printing) section:not(:has(.paper.printing)) { display: none !important; }
+  .paper.printing { border: 0; padding: 0; }
+  .paper.printing a { color: inherit; }
+}

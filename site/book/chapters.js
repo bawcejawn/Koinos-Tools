@@ -482,6 +482,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['tax-report'],
       },
+      {
+        id: 'invoice-tracker',
+        text: 'Sam bakes cakes for a party. He makes a neat bill with a pay link. When they pay, his list says Paid by itself.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['invoice-tracker'],
+      },
     ],
   },
   {

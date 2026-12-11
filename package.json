@@ -194,7 +194,8 @@
     "big-holder-moves": "node tools/big-holder-moves/src/cli.js",
     "test:bug-bounty": "node --test tools/bug-bounty/e2e/bug-bounty.e2e.js",
     "bug-bounty": "node tools/bug-bounty/src/cli.js",
-    "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js"
+    "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js",
+    "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

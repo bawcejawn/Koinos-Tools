@@ -681,6 +681,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "invoice-tracker",
+  "page": "invoice-tracker",
+  "name": "Invoice tracker",
+  "icon": "🧾",
+  "tagline": "Track the Pay me links you sent: paid or not",
+  "category": "wallet"
+ },
+ {
   "id": "sponsor-spots",
   "page": "sponsor-spots",
   "name": "Sponsor spots",

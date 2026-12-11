@@ -100,6 +100,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Big holder moves](research/big-holder-moves.md): a token's biggest recent moves, sells into pools flagged (item 137).
 - [Bug bounty board](research/bug-bounty.md): rewards for bugs, with the reward money checked live and every payout listed (item 144).
 - [Contract playground](research/contract-playground.md): a form for any checked contract's read functions, checked ABIs only (item 148).
+- [Invoice tracker](research/invoice-tracker.md): invoices to print or send, optional KOIN Pay me links, paid or not read from the chain (item 149).
 
 ## Upstream proposals
 

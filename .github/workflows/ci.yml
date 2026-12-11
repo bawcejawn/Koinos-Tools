@@ -959,3 +959,7 @@ jobs:
       - name: "Contract playground page"
         timeout-minutes: 15
         run: npm run test:contract-playground
+      # The Invoice tracker page in a real browser, with a pretend node. Read only, never mainnet.
+      - name: "Invoice tracker page"
+        timeout-minutes: 15
+        run: npm run test:invoice-tracker
