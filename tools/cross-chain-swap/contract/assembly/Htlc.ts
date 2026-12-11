@@ -4,7 +4,8 @@
 //  - The SENDER locks tokens (lock) for one RECEIVER, with a hashlock: the SHA-256 of a 32-byte secret that only
 //    the person who started the swap knows, and a deadline.
 //  - Before the deadline, anyone who shows the secret (claim) sends the tokens to the receiver, and the secret
-//    becomes public on this chain. The other side of the swap uses that same secret to claim on the other chain.
+//    becomes public on this chain. The receiver can instead claim into another wallet of theirs (claim_to, AB-136),
+//    for when their own address can't receive the token. The other side of the swap uses that same secret to claim on the other chain.
 //  - From the deadline on, anyone can send the tokens back to the sender (refund), or the sender can send them to
 //    another wallet of theirs (refund_to, AB-115). They can never go anywhere else.
 //  - A claim records what the receiver's balance really went up by (received, AB-115); it never fails for it.
@@ -212,27 +213,49 @@ export class Htlc {
     return l;
   }
 
-  // Anyone may claim (a helper can do it for the receiver): the tokens can only go to the receiver.
-  claim(args: htlc.claim_args): htlc.lock {
-    this._enter();
-    const l = this._get(args.id);
+  // Before the deadline, the right secret: what both claims check.
+  _checkClaim(l: htlc.lock, secret: Uint8Array): void {
     System.require(l.state == LOCKED, "this lock is already closed");
     System.require(this._now() < l.deadline, "the deadline has passed: this lock can only be refunded now");
-    System.require(args.secret.length == 32, "the secret must be 32 bytes");
-    const digest = System.hash(Crypto.multicodec.sha2_256, args.secret)!;
+    System.require(secret.length == 32, "the secret must be 32 bytes");
+    const digest = System.hash(Crypto.multicodec.sha2_256, secret)!;
     // the chain answers a multihash: 0x12 (SHA-256), 0x20 (32 bytes), then the digest
     System.require(digest.length == 34 && digest[0] == 0x12 && digest[1] == 0x20, "unexpected hash from the chain");
     System.require(Arrays.equal(digest.slice(2), l.hashlock), "wrong secret");
+  }
 
+  _claimTo(l: htlc.lock, secret: Uint8Array, to: Uint8Array): htlc.lock {
     l.state = CLAIMED;
-    l.secret = args.secret;
+    l.secret = secret;
     l.closed_at = this._now();
     this.locks.put(idKey(l.id), l);
-    l.received = this._push(l.token, l.receiver, l.amount);
+    l.received = this._push(l.token, to, l.amount);
     this.locks.put(idKey(l.id), l);
     this._exit();
     this._event("htlc.claimed_event", l);
     return l;
+  }
+
+  // Anyone may claim (a helper can do it for the receiver): the tokens can only go to the receiver.
+  claim(args: htlc.claim_args): htlc.lock {
+    this._enter();
+    const l = this._get(args.id);
+    this._checkClaim(l, args.secret);
+    return this._claimTo(l, args.secret, l.receiver);
+  }
+
+  // The receiver only, before the deadline: claim into `to`, another wallet of theirs, for when the receiver's own
+  // address can't receive the token (for example a stablecoin that froze it), so the swap still completes (AB-136).
+  claim_to(args: htlc.claim_to_args): htlc.lock {
+    this._enter();
+    const l = this._get(args.id);
+    this._checkClaim(l, args.secret);
+    System.require(isAddress(args.to) && !Arrays.equal(args.to, this.contractId), "send it to a Koinos address");
+    const caller = System.getCaller().caller;
+    System.require(caller.length == 0 || Arrays.equal(caller, l.receiver), "the receiver must call this directly, not through another contract");
+    System.require(System.checkAuthority(authority.authorization_type.contract_call, l.receiver), "not signed by the receiver");
+    l.claimed_to = args.to;
+    return this._claimTo(l, args.secret, args.to);
   }
 
   // From the deadline on, anyone may refund: the tokens can only go back to the sender.

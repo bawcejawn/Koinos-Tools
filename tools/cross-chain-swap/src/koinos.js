@@ -25,7 +25,8 @@ export const TEMPLATE = 'koinos-tools-htlc/2';
 export const TEMPLATE_CODE = Object.freeze({
   // version 2 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 1 was never deployed.
   // Version 2 was never deployed either, so its fixes keep the name and its old build (4329d51d…) is dropped. Audit 2026-12-09: busy lock keyed by the transaction id (AB-113); refund_to and the recorded received amount (AB-115).
-  '4d0cd46105e7417d39886ea735d4d84e7cf0eb5deea18b962987836bc2864dc9': TEMPLATE,
+  // Audit 2026-12-10: claim_to (AB-136); still never deployed, so the name stays and the old build (4d0cd461…) is dropped.
+  'fdc27b580c0f567ed470dbe8484e4356e0c64c6febfd908552bf69876700d4e6': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -73,6 +74,8 @@ export function normalizeKoinosLock(l = {}) {
     received: Number(l.state ?? 0) === 2 ? BigInt(l.received ?? 0) : null,
     // a refund the sender sent to another wallet (refund_to, AB-115); '' for a plain refund to the sender
     refundedTo: String(l.refunded_to ?? ''),
+    // a claim the receiver sent to another wallet (claim_to, AB-136); '' when the receiver itself was paid
+    claimedTo: String(l.claimed_to ?? ''),
   };
 }
 
@@ -116,6 +119,11 @@ export async function buildKoinosRefundToOperations(htlc, id, to) {
   return clone([(await htlcContract(htlc).functions.refund_to({ id: String(id), to }, { onlyOperation: true })).operation]);
 }
 
+/** The receiver only: claim into another wallet of theirs (AB-136), for when their own address can't receive the token. */
+export async function buildKoinosClaimToOperations(htlc, id, secret, to) {
+  return clone([(await htlcContract(htlc).functions.claim_to({ id: String(id), secret: `0x${hex(secret)}`, to }, { onlyOperation: true })).operation]);
+}
+
 export function buildKoinosDeployOperations(htlc, bytecode) {
   return [{
     upload_contract: {
@@ -146,7 +154,8 @@ export function assertListedLockToken(chain, lock) {
  * chain); the node must be on that network. A NEW lock on mainnet needs the mainnet switch on (chains.js), and KOIN
  * (or another token listed for the chain). Claim and refund are never stopped by the switch; on mainnet they only
  * touch locks of a listed token (KOIN): a lock someone made directly with another token is not handled here.
- * action: 'lock' { args } | 'claim' { id, secret } | 'refund' { id } | 'refund_to' { id, to } (the sender only).
+ * action: 'lock' { args } | 'claim' { id, secret } | 'claim_to' { id, secret, to } (the receiver only) | 'refund' { id }
+ * | 'refund_to' { id, to } (the sender only).
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
  * lockRules: { swaps, deployments } for tests only.
  */
@@ -169,7 +178,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     operations = await buildKoinosLockOperations(htlc, args, meta);
     // the tokens going in must not be movable by an allowance the contract's address gave before it was sealed
     await assertNoAllowances(provider, htlc, [args.token], { network });
-  } else if (action === 'claim' || action === 'refund' || action === 'refund_to') {
+  } else if (action === 'claim' || action === 'claim_to' || action === 'refund' || action === 'refund_to') {
     const l = await readKoinosLock({ provider, address: htlc, id });
     // a claim or refund runs the lock's token inside the signer's transaction: on mainnet, listed tokens only
     assertListedLockToken(chain, l);
@@ -177,8 +186,13 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
       if (String(l.sender) !== me) throw new Error('Only the wallet that made the lock can send its refund to another wallet. Nothing was sent.');
       if (!ADDRESS.test(String(to ?? '')) || to === htlc) throw new Error('Enter the Koinos address the refund should go to (not the lock contract). Nothing was sent.');
     }
+    if (action === 'claim_to') {
+      if (String(l.receiver) !== me) throw new Error('Only the wallet the lock is for can send the claim to another wallet. Nothing was sent.');
+      if (!ADDRESS.test(String(to ?? '')) || to === htlc) throw new Error('Enter the Koinos address the coins should go to (not the lock contract). Nothing was sent.');
+    }
     await check(l, await chainNow(provider));
     operations = action === 'claim' ? await buildKoinosClaimOperations(htlc, id, secret)
+      : action === 'claim_to' ? await buildKoinosClaimToOperations(htlc, id, secret, to)
       : action === 'refund_to' ? await buildKoinosRefundToOperations(htlc, id, to) : await buildKoinosRefundOperations(htlc, id);
   } else {
     throw new Error('Unknown action.');
@@ -186,7 +200,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   // A claim carries the secret: no signed dry run (it would hand the node a signed claim it could send late), a
   // fixed Mana limit instead, and the checks run again after the wallet signed (a wallet window left open for hours).
   let rcLimit;
-  if (action === 'claim') {
+  if (action === 'claim' || action === 'claim_to') {
     const { available } = await getMana(provider, me);
     if (available < CLAIM_RC_MIN) {
       throw new Error('This wallet has too little free Mana to claim (it needs about 0.08 KOIN worth). Add some KOIN, wait a minute, and try '
@@ -194,7 +208,7 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     }
     rcLimit = available < CLAIM_RC_LIMIT ? available : CLAIM_RC_LIMIT;
   }
-  const claimOptions = action === 'claim' ? {
+  const claimOptions = action === 'claim' || action === 'claim_to' ? {
     rcLimit,
     beforeSend: async () => { await check(await readKoinosLock({ provider, address: htlc, id }), await chainNow(provider)); },
   } : {};
