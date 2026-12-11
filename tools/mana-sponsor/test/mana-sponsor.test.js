@@ -1,7 +1,7 @@
 // Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
+import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
 import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
 
 const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -107,4 +107,14 @@ test('gift review: end date, extend or replace, the station cap', () => {
   assert.doesNotMatch(text({ manaPerDay: 5n * MANA, days: 7, current: null, giftDayCap: 100n * MANA }), /Warning/);
   assert.match(text({ days: 0, current: running }), /leaves the station's list/);
   assert.doesNotMatch(text({ days: 0, current: { ...running, manaPerDay: MANA } }), /leaves/);
+});
+
+test('used today: a plan that ended mid-day does not eat into the gift', () => {
+  const now = 1_800_000_000_000;
+  const plan = { sender: A, paid: true, manaPerDay: 100n * MANA, until: now - 1, giftPerDay: 50n * MANA, giftUntil: now + 86400000, usedToday: 100n * MANA, giftUsedToday: 0n };
+  assert.equal(usedOfLimit(plan, now), 0n);
+  assert.equal(usedOfLimit({ ...plan, usedToday: 110n * MANA, giftUsedToday: 10n * MANA }, now), 10n * MANA);
+  assert.equal(usedOfLimit({ ...plan, until: now + 1 }, now), 100n * MANA);
+  assert.throws(() => ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 365, nowMs: now, current: { ...plan, giftPerDay: MANA } }, { station: B }), /365 days/);
+  assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 3, nowMs: now, current: null, currentUnknown: true }, { station: B }).join('\n'), /Could not read/);
 });

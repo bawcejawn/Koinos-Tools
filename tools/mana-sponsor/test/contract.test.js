@@ -73,7 +73,7 @@ test('the rules the contract promises are in its code', () => {
   assert.match(body('planCheck'), /plan.until == 0 || plan.until > now/); // an ended free wallet may buy
   assert.match(body('checkRules'), /Arrays\.equal\(r\.treasury, this\.contractId\)/);
   assert.match(body('pay'), /this\.treasury\(i\)/);
-  assert.match(body('withdraw'), /args\.value \+ c\.big_open/); // Mana paid for by open tickets stays
+  assert.match(body('withdraw'), /m - args\.value >= c\.big_open/); // Mana paid for by open tickets stays
   assert.match(body('senderPays'), /gift_used_today/); // own Mana and gift counted apart
 });
 

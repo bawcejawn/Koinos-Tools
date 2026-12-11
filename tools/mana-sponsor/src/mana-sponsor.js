@@ -39,6 +39,16 @@ export function priceLine(p, token) {
   return `${p.active ? '' : '(not on sale) '}${token?.symbol || p.token}: ${plans}${big}${max}.`;
 }
 
+/** Mana used today out of today's limit, counted the way the station does: own Mana and gift apart. */
+export function usedOfLimit(plan, nowMs = Date.now()) {
+  const base = plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n;
+  const gift = plan.giftUntil > nowMs ? plan.giftPerDay : 0n;
+  const used = plan.usedToday ?? 0n;
+  const giftUsed = (plan.giftUsedToday ?? 0n) < used ? (plan.giftUsedToday ?? 0n) : used;
+  const baseUsed = used - giftUsed;
+  return (giftUsed < gift ? giftUsed : gift) + (baseUsed < base ? baseUsed : base);
+}
+
 /** What the station gives one wallet, in lines. plan: normalizePlan(); ticket: normalizeTicket(). */
 export function walletLines(plan, ticket, nowMs = Date.now()) {
   const lines = [];
@@ -46,8 +56,7 @@ export function walletLines(plan, ticket, nowMs = Date.now()) {
   if (status === 'none') lines.push('This wallet is not on the station.');
   else {
     const limit = limitToday(plan, nowMs);
-    const used = plan.usedToday;
-    lines.push(`Today: ${mana(used > limit ? limit : used)} used of ${mana(limit)}${plan.label ? ` (${plan.label})` : ''}.`);
+    lines.push(`Today: ${mana(usedOfLimit(plan, nowMs))} used of ${mana(limit)}${plan.label ? ` (${plan.label})` : ''}.`);
     if (plan.paid) lines.push(plan.until > nowMs ? `Plan: ${mana(plan.manaPerDay)} a day until ${when(plan.until)}.` : `Plan: ended ${when(plan.until)}.`);
     else if (plan.manaPerDay > 0n) lines.push(`Free: ${mana(plan.manaPerDay)} a day${plan.until ? ` until ${when(plan.until)}` : ''}, from the owner.`);
     if (plan.giftUntil > nowMs) lines.push(`Gift: ${mana(plan.giftPerDay)} more a day until ${when(plan.giftUntil)}.`);
@@ -112,8 +121,11 @@ export function ownerReview(kind, a, { station, token } = {}) {
         if (current?.sender && !current.paid && current.manaPerDay === 0n) lines.push('It has no plan of its own, so it leaves the station\'s list.');
         break;
       }
-      const g = giftEffect(current, a.manaPerDay, a.days, a.nowMs ?? Date.now());
+      const nowMs = a.nowMs ?? Date.now();
+      const g = giftEffect(current, a.manaPerDay, a.days, nowMs);
+      if (g.until > nowMs + 365 * 86400000) throw new Error('A gift can run at most 365 days ahead: give fewer days.');
       lines.push(`Give ${a.sender} ${mana(a.manaPerDay)} more a day, free, until ${when(g.until)}.`);
+      if (a.currentUnknown) lines.push('Could not read this wallet\'s current gift: the end date may be later if it already has the same gift.');
       if (g.extends) lines.push(`Adds ${a.days} day(s) after its current gift ends.`);
       if (g.replaces) lines.push(`Replaces its current gift of ${mana(g.replaces.perDay)} a day until ${when(g.replaces.until)}: the days left on it are dropped.`);
       if (a.giftDayCap !== undefined) {

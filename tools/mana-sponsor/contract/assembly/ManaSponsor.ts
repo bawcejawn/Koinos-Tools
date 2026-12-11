@@ -759,7 +759,8 @@ export class ManaSponsor {
     System.require(args.value > 0, "withdraw more than 0");
     // Keep the Mana that open big-upload tickets were paid for (no refunds, so a paid ticket must still work).
     const c = this.counters.get()!;
-    System.require(this.mana() >= args.value + c.big_open, "keep the Mana held for open big-upload tickets: withdraw less, or wait until they end");
+    const m = this.mana();
+    System.require(args.value <= m && m - args.value >= c.big_open, "keep the Mana held for big-upload tickets: withdraw less, or close tickets that ended (close_ticket)");
     const t = new sponsor.transfer_args();
     t.from = this.contractId;
     t.to = args.to;

@@ -23,7 +23,7 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 export const TEMPLATE = 'koinos-tools-mana-sponsor/1';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  '2edd5a0eeae1b3c9dc96c30a92664fda00dcd9f76834918f6bb5f8f0d2c74065': TEMPLATE,
+  'cc59425659672e05cc2888ef121545ce86d62324d0e01c021f5ea0881d8e3e02': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

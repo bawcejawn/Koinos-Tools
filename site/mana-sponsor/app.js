@@ -234,8 +234,9 @@ $('g-save').addEventListener('click', async () => {
     const sender = $('g-address').value.trim();
     const manaPerDay = days ? manaUnits($('g-mana').value, 'Extra Mana a day') : 0n;
     // Read the wallet first, so the box says when the gift ends and whether it replaces one.
-    const current = await readSender(conn().provider, state.station, sender).catch(() => null);
-    ownerAction('gift_mana', { sender, manaPerDay, days, current, giftDayCap: state.read.info.rules.giftDayCap, nowMs: Date.now() });
+    let currentUnknown = false;
+    const current = await readSender(conn().provider, state.station, sender).catch(() => { currentUnknown = true; return null; });
+    ownerAction('gift_mana', { sender, manaPerDay, days, current, currentUnknown, giftDayCap: state.read.info.rules.giftDayCap, nowMs: Date.now() });
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 

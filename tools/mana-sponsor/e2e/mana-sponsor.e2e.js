@@ -411,7 +411,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const bigOpen = (await readStation({ provider, nodeUrl }, STATION)).info.bigOpen;
     assert.ok(bigOpen > 0n);
     const mana = await rcOf(STATION);
-    await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: mana - bigOpen / 2n }), /open big-upload tickets|reverted/i);
+    await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: mana - bigOpen / 2n }), /held for big-upload tickets|reverted/i);
   });
 
   await t.test('attack: a token that arrives short (1% fee) can\'t buy a plan', async () => {
