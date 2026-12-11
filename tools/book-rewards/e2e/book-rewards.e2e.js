@@ -281,6 +281,15 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await assert.rejects(raw(bob, [await viaProxy(PROXY_ID, BUN, 'burn', { from: IVY, value: String(3n * E8) }, 'token.burn_args')]), /from has not authorized/);
     await raw(bob, [await viaProxy(PROXY_ID, BUN, 'burn', { from: IVY, value: String(2n * E8) }, 'token.burn_args')]);
     assert.equal((await fns(BUN).allowance({ owner: IVY, spender: PROXY_ID })).result?.value ?? '0', '0');
+    // AB-025: Ivy's OWN signature does not let another contract move her BUN. She signs a transaction that calls
+    // the proxy (any app's contract), and it tries to send, burn or approve in her name: all refused, because the
+    // token's check (SDK checkAccountAuthority) refuses a plain wallet's signature when another contract is the caller.
+    const ivyBefore = await balance(BUN, IVY);
+    await assert.rejects(raw(ivy, [await viaProxy(PROXY_ID, BUN, 'transfer', { from: IVY, to: BOB, value: String(1n * E8) }, 'token.transfer_args')]), /from has not authorized/);
+    await assert.rejects(raw(ivy, [await viaProxy(PROXY_ID, BUN, 'burn', { from: IVY, value: String(1n * E8) }, 'token.burn_args')]), /from has not authorized/);
+    await assert.rejects(raw(ivy, [await viaProxy(PROXY_ID, BUN, 'approve', { owner: IVY, spender: BOB, value: String(1n * E8) }, 'token.approve_args')]), /not authorized/);
+    assert.equal(await balance(BUN, IVY), ivyBefore);
+    assert.equal((await fns(BUN).allowance({ owner: IVY, spender: BOB })).result?.value ?? '0', '0');
     // Zero-value sends and burns are refused, so no contract can fake an event in someone's name.
     await assert.rejects(raw(bob, [await viaProxy(PROXY_ID, BUN, 'transfer', { from: ALICE, to: BOB, value: '0' }, 'token.transfer_args')]), /send more than 0/);
     await assert.rejects(raw(bob, [await viaProxy(PROXY_ID, BUN, 'burn', { from: ALICE, value: '0' }, 'token.burn_args')]), /burn more than 0/);
