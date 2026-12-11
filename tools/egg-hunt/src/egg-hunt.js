@@ -165,14 +165,24 @@ export async function readTokenInfo(reader, basket, token) {
   return decodeTokenInfo(await reader.readContract(basket, ENTRY.get_token, bytesField(1, t)));
 }
 
-/** A token's symbol and decimals (KCS-4), read with fixed code. Unknown answers fall back to '?' and 8. */
+/**
+ * A token's symbol and decimals (KCS-4), read with fixed code. An unknown symbol shows as '?'. Decimals are read
+ * strictly (audit AB-134): an empty answer is 0 (protobuf leaves a 0 out), a failed read or a value above 18 throws,
+ * so amounts are never shown 10^8 times too small.
+ */
 export async function readTokenMeta(reader, token) {
-  const one = async (ep) => {
-    try { return readFields(await reader.readContract(token, ep)); } catch { return {}; }
-  };
-  const [s, d] = await Promise.all([one(TOKEN_ENTRY.symbol), one(TOKEN_ENTRY.decimals)]);
-  const decimals = Number(big(d, 1));
-  return { symbol: plain(text(s, 1), 12) || '?', decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 && d[1] ? decimals : 8 };
+  let s = {};
+  try { s = readFields(await reader.readContract(token, TOKEN_ENTRY.symbol)); } catch { s = {}; }
+  let d;
+  try {
+    d = readFields(await reader.readContract(token, TOKEN_ENTRY.decimals));
+  } catch {
+    throw new Error('Could not read how many decimals this token has. Try again in a minute. Nothing was sent.');
+  }
+  const raw = d[1] === undefined ? 0n : big(d, 1);
+  if (typeof d[1]?.[0] !== 'undefined' && typeof d[1][0] !== 'bigint') throw new Error('This token gave a strange decimals answer. Nothing was sent.');
+  if (raw > 18n) throw new Error(`This token says it has ${raw} decimals (at most 18 make sense). Nothing was sent.`);
+  return { symbol: plain(text(s, 1), 12) || '?', decimals: Number(raw) };
 }
 
 // ---------- where eggs hide (site/egg-hunt/eggs.json) ----------
