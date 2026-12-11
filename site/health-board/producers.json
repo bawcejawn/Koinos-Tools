@@ -2,6 +2,13 @@
  "format": "koinos-producer-names/1",
  "producers": [
   {
+   "address": "1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr",
+   "name": "Knode Games pool",
+   "kind": "pool",
+   "project": "Knode Games",
+   "link": "https://knodegames.com"
+  },
+  {
    "address": "12ZaTWWVYAFZSZQGFDerr5c5XHYFTs13nU",
    "name": "Fogata pool",
    "kind": "pool",

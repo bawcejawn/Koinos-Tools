@@ -20,5 +20,5 @@ stats inside their app. Nothing compared a producer's blocks with its VHP, or ke
 - Two weeks: each scheduled check now keeps `{ producer: blocks }` for the busiest 60 producers in
   `data/history.json`; a card says in how many checks it was making blocks.
 - Names: `site/health-board/producers.json` (`npm run producer-names`, no network) names every Fogata pool and other
-  KOIN staking pool from the contract audit's code fingerprints. Knode Games' producer is added by hand once its
-  address is confirmed.
+  KOIN staking pool from the contract audit's code fingerprints, plus hand-checked names (the Knode Games pool,
+  1Mpmf2…T1sr, from Carl on 2026-12-11).

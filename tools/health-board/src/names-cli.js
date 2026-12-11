@@ -13,8 +13,10 @@ export const OUT = join(ROOT, 'site', 'health-board', 'producers.json');
 const AUDIT = join(ROOT, 'site', 'known-contracts', 'code-audit.json');
 
 // Names checked by hand: { address, name, kind: 'pool' | 'producer', project, link }.
-// Knode Games' producer goes here once Carl confirms its address.
-export const HAND = [];
+export const HAND = [
+  // Carl, 2026-12-11: the Knode Games pool (its contract audit name: Knode Games vault).
+  { address: '1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr', name: 'Knode Games pool', kind: 'pool', project: 'Knode Games', link: 'https://knodegames.com' },
+];
 
 export function build() {
   return namesFromAudit(JSON.parse(readFileSync(AUDIT, 'utf8')), HAND);
