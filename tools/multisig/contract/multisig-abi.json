@@ -37,12 +37,21 @@
       "read-only": false
     },
     "approve": {
-      "argument": "multisig.owner_args",
+      "argument": "multisig.approve_args",
       "return": "multisig.empty_object",
-      "description": "An owner approves a proposal; with 2 approvals the calls run at once",
+      "description": "An owner approves the exact calls of a proposal (their hash); with 2 approvals it is ready to run",
       "entry_point": 1960973952,
       "read_only": false,
       "entry-point": "0x74e21680",
+      "read-only": false
+    },
+    "execute": {
+      "argument": "multisig.id_args",
+      "return": "multisig.empty_object",
+      "description": "Run a proposal with 2 approvals: in a transaction the wallet pays for, signed by a throwaway key, never an owner",
+      "entry_point": 3194740712,
+      "read_only": false,
+      "entry-point": "0xbe6bdfe8",
       "read-only": false
     },
     "revoke": {
@@ -228,6 +237,15 @@
               }
             }
           },
+          "call_list": {
+            "fields": {
+              "calls": {
+                "type": "call",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
           "proposal": {
             "fields": {
               "id": {
@@ -299,6 +317,13 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "last_try_ms": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -317,6 +342,28 @@
                 "options": {
                   "(btype)": "ADDRESS"
                 }
+              }
+            }
+          },
+          "approve_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "owner": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "calls_hash": {
+                "type": "bytes",
+                "id": 3
               }
             }
           },

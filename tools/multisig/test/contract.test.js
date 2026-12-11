@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, MULTISIG_ABI } from '../src/abi.js';
-import { LIMITS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/multisig.js';
+import { LIMITS, RETRY_MS, RUN_RC_LIMIT, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/multisig.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -50,21 +50,22 @@ test('the build is pinned: wasm.sha256 is the newest published template', () => 
 });
 
 test('the code keeps the promises the page makes', () => {
-  // Sealed: authorize allows only the wallet's own calls once set up.
+  // Sealed: authorize allows only the wallet's own calls while a proposal runs, and paying for one run.
   assert.match(src, /if \(i\.template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\);/);
-  assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\) && this\.held\(\)\);\n\s+\}\n\s+return new authority\.authorize_result\(false\);/);
+  assert.match(src, /return new authority\.authorize_result\(Arrays\.equal\(args\.call!\.caller, this\.contractId\) && this\.held\(\)\);\n\s+\}\n\s+\/\/ Paying for one run of a ready proposal \(see paysForRun\)\.\n\s+if \(args\.type == authority\.authorization_type\.transaction_application\) return new authority\.authorize_result\(this\.paysForRun\(i\)\);\n\s+return new authority\.authorize_result\(false\);/);
   assert.match(src, /meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
   // 2 of 3, fixed.
   assert.match(src, /export const OWNERS: i32 = 3;/);
   assert.match(src, /export const THRESHOLD: u32 = 2;/);
-  // Calls run in exactly one place: approve, under the lock; the proposal is marked done only after every call
+  // Calls run in exactly one place: execute, under the lock; the proposal is marked done only after every call
   // worked, and a failed call reverts (audit AB-029: never System.fail, which a calling contract could ignore).
   assert.equal([...src.matchAll(/System\.call\(/g)].length, 1);
-  const approve = body('approve');
-  assert.ok(approve.indexOf('p.status = DONE') > approve.indexOf('System.revert(`call '), 'marked done after the calls worked');
-  assert.ok(approve.indexOf('this.enter()') < approve.indexOf('System.call('), 'the lock is held while the calls run');
-  assert.match(approve, /this\.countApprovals\(i, p\) >= THRESHOLD/);
-  // Every method that changes anything checks the owner's authority and takes the guard.
+  const run = body('execute');
+  assert.ok(run.indexOf('p.status = DONE') > run.indexOf('System.revert(`call '), 'marked done after the calls worked');
+  assert.ok(run.indexOf('this.enter()') < run.indexOf('System.call('), 'the lock is held while the calls run');
+  assert.match(run, /this\.leave\(\);\n\s+return /);
+  assert.doesNotMatch(body('approve'), /System\.call\(/, 'approving never runs anything');
+  // Every owner method checks the owner's authority and takes the guard.
   for (const name of ['propose', 'approve', 'revoke', 'cancel']) {
     const b = body(name);
     assert.match(b, /this\.ready\(\);\n\s+this\.enter\(\);\n\s+this\.requireOwner\(i, args\.(proposer|owner)\);/, `${name} checks owner and guard`);
@@ -91,31 +92,38 @@ test('the code keeps the promises the page makes', () => {
   assert.match(src, /MAX_TOTAL_ARGS_BYTES: i32 = 4096;/);
   assert.equal(LIMITS.maxTotalArgsBytes, 4096);
   assert.match(body('propose'), /total <= MAX_TOTAL_ARGS_BYTES/);
+  assert.match(src, /RUN_RC_LIMIT: u64 = 1_000_000_000;/);
+  assert.equal(RUN_RC_LIMIT, 1_000_000_000n);
+  assert.match(src, /RETRY_MS: u64 = 2 \* 60 \* 1000;/);
+  assert.equal(RETRY_MS, 120_000);
   // The wallet's own history shows its proposals.
   assert.match(src, /\[owner, this\.contractId\]/);
 });
 
-test('AB-032: a proposal can never move an owner\'s own coins; AB-036: authorize only while a proposal runs', async () => {
+test('AB-121: approve carries the hash of the exact calls; AB-032: a run is paid by the wallet and signed by no owner', async () => {
   const { createHash } = await import('node:crypto');
   const entry = (n) => Number.parseInt(createHash('sha256').update(n).digest('hex').slice(0, 8), 16);
-  for (const [name, c] of [['transfer', 'TRANSFER_ENTRY'], ['approve', 'APPROVE_ENTRY'], ['burn', 'BURN_ENTRY'], ['transfer_from', 'TRANSFER_FROM_ENTRY'], ['set_approval_for_all', 'APPROVAL_FOR_ALL_ENTRY']]) {
-    const m = src.match(new RegExp(`const ${c}: u32 = (0x[0-9a-f]{8});`));
-    assert.ok(m, c);
-    assert.equal(Number(m[1]), entry(name), name);
+  assert.equal(Number(src.match(/const EXECUTE_ENTRY: u32 = (0x[0-9a-f]{8});/)[1]), entry('execute'));
+  assert.equal(ENTRY.execute, entry('execute'));
+  const approve = body('approve');
+  assert.match(approve, /System\.require\(Arrays\.equal\(args\.calls_hash, callsHash\(p\.calls\)\),/);
+  assert.ok(approve.indexOf('callsHash(p.calls)') < approve.indexOf('p.approvals.push'), 'checked before the approval counts');
+  assert.match(src, /l\.calls = calls;\n\s+return sha256\(Protobuf\.encode\(l, multisig\.call_list\.encode\)\);/);
+  const run = body('execute');
+  for (const must of ['System.getCaller().caller.length == 0', 'Arrays.equal(payer!.bytes_value, this.contractId)',
+    'indexOf(i.owners, who[k]) < 0 && !Arrays.equal(who[k], this.contractId)', 'System.require(why.length == 0, why);']) {
+    assert.ok(run.includes(must), must);
+    assert.ok(run.indexOf(must) < run.indexOf('System.call('), `${must} before any call runs`);
   }
-  const check = src.slice(src.indexOf('function checkCall('), src.indexOf('\n}\n', src.indexOf('function checkCall(')));
-  assert.match(check, /System\.require\(fromIsSelfOnly\(c\.args, self\)/, 'token calls name this wallet as from/owner');
-  // Every field is read: a repeated field 1 (a decoder keeps the LAST copy) or a padded tag is refused (review of AB-032).
-  const only = src.slice(src.indexOf('function fromIsSelfOnly('), src.indexOf('\n}\n', src.indexOf('function fromIsSelfOnly(')));
-  assert.match(only, /seen\.has\(field\)\) return false/);
-  assert.match(only, /len != 25 \|\| !Arrays\.equal\(args\.slice\(start, start \+ 25\), self\)/);
-  assert.match(only, /return from;/);
-  const varint = src.slice(src.indexOf('function readVarint('), src.indexOf('\n}\n', src.indexOf('function readVarint(')));
-  assert.match(varint, /x == 0 && p - start > 1\) return false/, 'shortest form only');
-  assert.match(check, /!containsBytes\(c\.args, owners\[k\]\)/, 'other calls name no owner');
-  const propose = src.slice(src.indexOf('  propose(args'), src.indexOf('\n  }\n', src.indexOf('  propose(args')));
-  assert.match(propose, /checkCall\(this\.contractId, i\.owners, c\);/);
-  const approve = src.slice(src.indexOf('  approve(args'), src.indexOf('\n  }\n', src.indexOf('  approve(args')));
-  assert.ok(approve.indexOf('checkCall(this.contractId, i.owners, c);') > 0);
-  assert.ok(approve.indexOf('checkCall(this.contractId, i.owners, c);') < approve.indexOf('System.call('), 'checked again right before each call runs');
+  const pays = body('paysForRun');
+  for (const must of ['System.getCaller().caller.length != 0) return false', '!Arrays.equal(payer.bytes_value, this.contractId)) return false',
+    'rc.uint64_value > RUN_RC_LIMIT) return false', 'ops.length != 1 || ops[0].call_contract == null) return false',
+    'c.entry_point != EXECUTE_ENTRY) return false', 'if (who.length == 0) return false',
+    'indexOf(i.owners, who[k]) >= 0 || Arrays.equal(who[k], this.contractId)) return false',
+    'this.whyNotRunnable(i, p).length > 0) return false', 'now < p!.last_try_ms + RETRY_MS) return false']) {
+    assert.ok(pays.includes(must), must);
+  }
+  assert.ok(pays.indexOf('p!.last_try_ms = now;') > pays.indexOf('RETRY_MS) return false'), 'a try is noted only once every check passed');
+  const why = body('whyNotRunnable');
+  for (const must of ['p.status != WAITING', 'this.now() > p.expires_ms', 'p.owners_version != i.owners_version', 'this.countApprovals(i, p) < THRESHOLD']) assert.ok(why.includes(must), must);
 });

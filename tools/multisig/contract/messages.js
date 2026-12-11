@@ -28,14 +28,20 @@ export const MESSAGES = {
   // One contract call the wallet makes when a proposal passes (for example a token's transfer).
   call: [[1, 'contract_id', 'address'], [2, 'entry_point', 'uint32'], [3, 'args', 'bytes']],
   propose_args: [[1, 'proposer', 'address'], [2, 'title', 'string'], [3, 'calls', 'list:call'], [4, 'life_ms', 'uint64']],
-  // status: 0 = waiting for approvals, 1 = done (the calls ran), 2 = cancelled.
+  // The calls of a proposal, as the approve hash covers them: sha256 of this message, encoded (audit AB-121).
+  call_list: [[1, 'calls', 'list:call']],
+  // status: 0 = waiting (for approvals, or with 2 approvals ready to run), 1 = done (the calls ran), 2 = cancelled.
   // owners_version: the wallet's owners_version when it was proposed; after an owner swap it can not run.
+  // last_try_ms: when the wallet last agreed to pay for a run of it (one try per 2 minutes, so nobody can burn the
+  // wallet's Mana by sending runs that fail).
   proposal: [
     [1, 'id', 'uint64'], [2, 'proposer', 'address'], [3, 'title', 'string'], [4, 'calls', 'list:call'],
     [5, 'approvals', 'list:address'], [6, 'status', 'uint32'], [7, 'created_ms', 'uint64'], [8, 'expires_ms', 'uint64'],
-    [9, 'done_ms', 'uint64'], [10, 'done_by', 'address'], [11, 'owners_version', 'uint64'],
+    [9, 'done_ms', 'uint64'], [10, 'done_by', 'address'], [11, 'owners_version', 'uint64'], [12, 'last_try_ms', 'uint64'],
   ],
   owner_args: [[1, 'id', 'uint64'], [2, 'owner', 'address']],
+  // calls_hash: sha256 of the proposal's calls (call_list) that this owner reviewed (audit AB-121).
+  approve_args: [[1, 'id', 'uint64'], [2, 'owner', 'address'], [3, 'calls_hash', 'bytes']],
   id_args: [[1, 'id', 'uint64']],
   list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32']],
   proposal_list: [[1, 'proposals', 'list:proposal']],
@@ -55,7 +61,8 @@ export const METHODS = [
   ['get_proposal', 'id_args', 'proposal', true, 'One proposal'],
   ['get_proposals', 'list_args', 'proposal_list', true, 'Proposals, newest first, from id start (0 = newest)'],
   ['propose', 'propose_args', 'uint64', false, 'An owner proposes calls for the wallet to make; counts as their approval; returns the id'],
-  ['approve', 'owner_args', 'empty_object', false, 'An owner approves a proposal; with 2 approvals the calls run at once'],
+  ['approve', 'approve_args', 'empty_object', false, 'An owner approves the exact calls of a proposal (their hash); with 2 approvals it is ready to run'],
+  ['execute', 'id_args', 'empty_object', false, 'Run a proposal with 2 approvals: in a transaction the wallet pays for, signed by a throwaway key, never an owner'],
   ['revoke', 'owner_args', 'empty_object', false, 'An owner takes back their approval of a waiting proposal'],
   ['cancel', 'owner_args', 'empty_object', false, 'The owner who proposed it cancels a waiting proposal'],
   ['replace_owner', 'replace_owner_args', 'empty_object', false, 'Swap one owner for another: only the wallet itself, through an approved proposal'],

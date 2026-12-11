@@ -152,6 +152,27 @@ export namespace multisig {
     life_ms: u64 = 0;
   }
 
+  export class call_list {
+    static encode(message: call_list, writer: Writer): void {
+      for (let i = 0; i < message.calls.length; i++) { writer.uint32(10); writer.fork(); call.encode(message.calls[i], writer); writer.ldelim(); }
+    }
+
+    static decode(reader: Reader, length: i32): call_list {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new call_list();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.calls.push(call.decode(reader, reader.uint32())); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    calls: Array<call> = [];
+  }
+
   export class proposal {
     static encode(message: proposal, writer: Writer): void {
       if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
@@ -165,6 +186,7 @@ export namespace multisig {
       if (message.done_ms != 0) { writer.uint32(72); writer.uint64(message.done_ms); }
       if (message.done_by.length != 0) { writer.uint32(82); writer.bytes(message.done_by); }
       if (message.owners_version != 0) { writer.uint32(88); writer.uint64(message.owners_version); }
+      if (message.last_try_ms != 0) { writer.uint32(96); writer.uint64(message.last_try_ms); }
     }
 
     static decode(reader: Reader, length: i32): proposal {
@@ -184,6 +206,7 @@ export namespace multisig {
           case 9: message.done_ms = reader.uint64(); break;
           case 10: message.done_by = reader.bytes(); break;
           case 11: message.owners_version = reader.uint64(); break;
+          case 12: message.last_try_ms = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -201,6 +224,7 @@ export namespace multisig {
     done_ms: u64 = 0;
     done_by: Uint8Array = new Uint8Array(0);
     owners_version: u64 = 0;
+    last_try_ms: u64 = 0;
   }
 
   export class owner_args {
@@ -225,6 +249,33 @@ export namespace multisig {
 
     id: u64 = 0;
     owner: Uint8Array = new Uint8Array(0);
+  }
+
+  export class approve_args {
+    static encode(message: approve_args, writer: Writer): void {
+      if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
+      if (message.owner.length != 0) { writer.uint32(18); writer.bytes(message.owner); }
+      if (message.calls_hash.length != 0) { writer.uint32(26); writer.bytes(message.calls_hash); }
+    }
+
+    static decode(reader: Reader, length: i32): approve_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new approve_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.id = reader.uint64(); break;
+          case 2: message.owner = reader.bytes(); break;
+          case 3: message.calls_hash = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    id: u64 = 0;
+    owner: Uint8Array = new Uint8Array(0);
+    calls_hash: Uint8Array = new Uint8Array(0);
   }
 
   export class id_args {
