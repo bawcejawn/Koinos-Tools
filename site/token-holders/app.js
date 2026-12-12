@@ -72,6 +72,33 @@ function stat(label, value) {
   return el('div', { class: 'card' }, el('p', { class: 'meta', text: label }), el('h3', { text: value }));
 }
 
+/** Upgrade pass: one bar of who holds the supply (largest 1, next 9, next 90, everyone else). Pure numbers in. */
+export function shareParts(c) {
+  const clamp = (x) => Math.min(1, Math.max(0, Number(x) || 0));
+  const top1 = clamp(c.top1); const top10 = Math.max(top1, clamp(c.top10)); const top100 = Math.max(top10, clamp(c.top100));
+  return [
+    { label: 'Largest holder', share: top1, cls: 'sb-1' },
+    { label: 'Next 9', share: top10 - top1, cls: 'sb-10' },
+    { label: 'Next 90', share: top100 - top10, cls: 'sb-100' },
+    { label: 'Everyone else', share: 1 - top100, cls: 'sb-rest' },
+  ];
+}
+
+function shareBar(s) {
+  const box = $('share-bar');
+  if (!s.enough) { box.hidden = true; return; }
+  const parts = shareParts(s.concentration);
+  const bar = el('div', { class: 'sb-track', role: 'img', 'aria-label': parts.map((p) => `${p.label} ${formatShare(p.share)}`).join(', ') });
+  for (const p of parts) {
+    const seg = el('span', { class: `sb-seg ${p.cls}`, title: `${p.label}: ${formatShare(p.share)}` });
+    seg.style.width = `${(p.share * 100).toFixed(2)}%`;
+    bar.append(seg);
+  }
+  const key = el('p', { class: 'sb-key' }, ...parts.flatMap((p) => [el('span', { class: `sb-dot ${p.cls}`, 'aria-hidden': 'true' }), ` ${p.label} ${formatShare(p.share)}  `]));
+  box.replaceChildren(el('p', { class: 'hint', text: 'Who holds the supply:' }), bar, key);
+  box.hidden = false;
+}
+
 async function render() {
   const { info, progress, url, token } = current;
   const s = summarize(progress, info);
@@ -88,6 +115,7 @@ async function render() {
       stat('Accounts holding half', s.concentration.toHalf === null ? '–' : n(s.concentration.toHalf)),
     ] : [stat('Shares of the supply', 'Not enough read yet')]),
   );
+  shareBar(s);
   if (s.complete) {
     $('coverage').textContent = `The whole history was read (${n(s.historyTotal)} entries): this is every holder. The holders found own ${formatShare(s.heldShare)} of the supply.`;
     $('more').hidden = true;

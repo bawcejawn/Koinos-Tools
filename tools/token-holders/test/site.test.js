@@ -46,3 +46,18 @@ test('the progress folder is git-ignored, and CI runs the end-to-end test', () =
   assert.equal(pkg.scripts['test:token-holders'], 'node --test tools/token-holders/e2e/token-holders.e2e.js');
   assert.equal(pkg.scripts['token-holders'], 'node tools/token-holders/src/cli.js');
 });
+
+test('the supply bar: four parts that add up to 1, never below 0, from odd numbers too', () => {
+  const src = readFileSync(new URL('../../../site/token-holders/app.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function shareParts'), src.indexOf('function shareBar'));
+  const shareParts = new Function(`${body.replace('export ', '')}; return shareParts;`)();
+  const parts = shareParts({ top1: 0.2, top10: 0.5, top100: 0.8 });
+  assert.deepEqual(parts.map((p) => p.label), ['Largest holder', 'Next 9', 'Next 90', 'Everyone else']);
+  assert.ok(Math.abs(parts.reduce((a, p) => a + p.share, 0) - 1) < 1e-9);
+  for (const odd of [{ top1: 2, top10: -1, top100: 'x' }, {}]) {
+    const p = shareParts(odd);
+    assert.ok(p.every((x) => x.share >= 0 && x.share <= 1));
+    assert.ok(Math.abs(p.reduce((a, x) => a + x.share, 0) - 1) < 1e-9);
+  }
+  assert.match(src, /seg\.style\.width = /, 'widths set through the style object (the page CSP blocks style attributes)');
+});

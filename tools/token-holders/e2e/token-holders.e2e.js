@@ -151,6 +151,10 @@ test('token holders on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await page.getAttribute('#holders tr:first-child', 'data-address'), full.holders[0].address);
     assert.match(await page.textContent('#coverage'), /whole history was read/);
     assert.match(await page.textContent('#stats'), new RegExp(`${full.holderCount}`));
+    // Who holds the supply, as one bar of four parts that add up to the whole.
+    await page.waitForSelector('#share-bar:not([hidden]) .sb-track');
+    assert.equal(await page.locator('#share-bar .sb-seg').count(), 4);
+    assert.match(await page.getAttribute('#share-bar .sb-track', 'aria-label'), /^Largest holder .*Everyone else /);
     // The KOIN contract holds some: it is marked as a contract; a person's account is not.
     await page.waitForSelector(`tr[data-address="${KOIN_CONTRACT}"] .tag`);
     assert.equal(await page.locator(`tr[data-address="${bob}"] .tag`).count(), 0);

@@ -1265,3 +1265,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .glossary-az a { text-decoration: none; padding: .1rem .2rem; }
 .glossary-az .az-none { opacity: .3; padding: .1rem .2rem; }
 .proposal-here { outline: 3px solid var(--accent, #6b4eff); outline-offset: 2px; }
+.sb-track { display: flex; height: 1.1rem; border-radius: .4rem; overflow: hidden; background: #e8e6ef; }
+.sb-seg { display: block; height: 100%; }
+.sb-key { font-size: .9rem; }
+.sb-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; vertical-align: middle; }
+.sb-1 { background: #c0392b; } .sb-10 { background: #e67e22; } .sb-100 { background: #f1c40f; } .sb-rest { background: #27ae60; }
