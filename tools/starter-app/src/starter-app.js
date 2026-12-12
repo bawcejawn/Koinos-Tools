@@ -6,7 +6,7 @@ export const TEMPLATE = 'tools/starter-app/template';
 // its SHA-256 matches, and get.mjs refuses the template unless it matches the fingerprint. Nothing from main is run.
 // scripts/installer-pin.js re-pins these; tests check them against scripts/installer-pin.json and git.
 export const PIN = Object.freeze({
-  commit: 'e70f7609bef3b2bd8f0ea8d4126119b8bd47e19d',
+  commit: 'ab6bc99c68077fe0d4e73b6a2a1097206418d9a1',
   getSha256: 'f3fb1d09ed337a69a43e2c9107407f87481a33a3ecdd5f8838c862dd238f34fc',
   treeSha256: 'fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8',
 });

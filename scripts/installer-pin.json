@@ -1,9 +1,9 @@
 {
-  "commit": "e70f7609bef3b2bd8f0ea8d4126119b8bd47e19d",
-  "treeSha256": "61174cb9b505fe3fadfdf10b59b5593a59780d456c2f3d5b6facf328c914d584",
+  "commit": "ab6bc99c68077fe0d4e73b6a2a1097206418d9a1",
+  "treeSha256": "511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61",
   "starterTreeSha256": "fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8",
   "scripts": {
-    "tools/local-chain/install.ps1": "9b130347741ccae6857aaf8db3e61ec17b46cfc17f4127802dbee9bc756d69f8",
+    "tools/local-chain/install.ps1": "0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49",
     "tools/token-list/scan.ps1": "1b8a29802b20be56c484084fca69035ef539a73866196c7854fb019dc00d0218",
     "tools/starter-app/get.mjs": "f3fb1d09ed337a69a43e2c9107407f87481a33a3ecdd5f8838c862dd238f34fc"
   }
