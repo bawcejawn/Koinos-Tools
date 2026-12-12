@@ -222,8 +222,8 @@ test('v2: payOut is encoded, and a lock reads back with its payout (paid, or wai
 test('the pages accept the version 2 code and A Few Pools\' fee version, and nothing else', async () => {
   const { RUNTIME_CODE: R } = await import('../src/evm.js');
   const { readFileSync } = await import('node:fs');
-  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/3', 'afp-htlc-fee/2']);
-  assert.equal(R[readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim()], 'afp-htlc-fee/2', 'the fee build in the repo');
+  assert.deepEqual(Object.values(R), ['koinos-tools-htlc/4', 'afp-htlc-fee/3']);
+  assert.equal(R[readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim()], 'afp-htlc-fee/3', 'the fee build in the repo');
 });
 
 test('fee version: lock carries the fee (at most 0.15%), claims get more gas, locks read 13 words, both Locked events count', async () => {

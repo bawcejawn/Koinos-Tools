@@ -1,4 +1,4 @@
-// Koinos Tools hash time lock for cross-chain swaps (template "koinos-tools-htlc/2"). MIT licensed.
+// Koinos Tools hash time lock for cross-chain swaps (template "koinos-tools-htlc/3"). MIT licensed.
 //
 // The Koinos half of a swap between Koinos and another chain (an "atomic swap"):
 //  - The SENDER locks tokens (lock) for one RECEIVER, with a hashlock: the SHA-256 of a 32-byte secret that only
@@ -12,6 +12,8 @@
 //  - No owner, no fee, and the code can never change: authorize() refuses every upload and every transaction
 //    signed with the contract key, and only this contract's own code moves the tokens it holds.
 //  - Tokens that keep a fee on transfers are refused, so every lock is fully backed.
+//  - A sender locks with a hashlock only once (version 3, AB-149): one secret can never open two locks of the same
+//    sender, so a taker who reopens an offer and locks again is refused instead of losing the second lock.
 //
 // Built on the ideas of Koinos Atomic Swaps by fbslo (github.com/fbslo/koinos-atomic-swaps, MIT), with the
 // safety patterns of this repo's escrow (reentrancy lock taken first, exact balance checks, authorize that allows
@@ -20,7 +22,7 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority } from "@koinos/sdk-as";
 import { htlc } from "./proto";
 
-export const TEMPLATE = "koinos-tools-htlc/2";
+export const TEMPLATE = "koinos-tools-htlc/3";
 
 const LOCKED: u32 = 1;
 const CLAIMED: u32 = 2;
@@ -37,6 +39,7 @@ const TRANSFER: u32 = 0x27f576ca;
 const LOCKS_SPACE_ID = 0;  // id (8 bytes, big endian) -> lock
 const COUNT_SPACE_ID = 1;  // number of locks made
 const BUSY_SPACE_ID = 2;   // the transaction changing a lock (no reentry; see txId)
+const USED_SPACE_ID = 3;   // sender (25 bytes) + hashlock (32 bytes) -> the lock id that used it (AB-149)
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -73,6 +76,9 @@ export class Htlc {
   );
   busy: Storage.Obj<htlc.busy_lock> = new Storage.Obj(
     this.contractId, BUSY_SPACE_ID, htlc.busy_lock.decode, htlc.busy_lock.encode, () => new htlc.busy_lock()
+  );
+  used: Storage.Map<Uint8Array, htlc.uint64> = new Storage.Map(
+    this.contractId, USED_SPACE_ID, htlc.uint64.decode, htlc.uint64.encode, null
   );
 
   // ---------- helpers ----------
@@ -189,6 +195,11 @@ export class Htlc {
     const caller = System.getCaller().caller;
     System.require(caller.length == 0 || Arrays.equal(caller, args.sender), "the sender must call this directly, not through another contract");
     System.require(System.checkAuthority(authority.authorization_type.contract_call, args.sender), "not signed by the sender");
+    // AB-149: one lock per sender and hashlock (written only after the authority check, see txId)
+    const usedKey = new Uint8Array(57);
+    usedKey.set(args.sender, 0);
+    usedKey.set(args.hashlock, 25);
+    System.require(this.used.get(usedKey) == null, "you locked with this hashlock before: one lock per secret");
 
     const id = this.count.get()!.value + 1;
     const c = new htlc.uint64();
@@ -206,6 +217,9 @@ export class Htlc {
     l.state = LOCKED;
     l.created_at = now;
     this.locks.put(idKey(id), l);
+    const usedBy = new htlc.uint64();
+    usedBy.value = id;
+    this.used.put(usedKey, usedBy);
 
     this._pull(l.token, l.sender, l.amount);
     this._exit();

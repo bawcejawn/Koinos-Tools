@@ -21,7 +21,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/airdrop-claims` (Airdrop claims) | `91d5389a…` | no | Carl's upload after the follow-up audit |
 | `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
-| `tools/cross-chain-swap` (Cross-chain swap) | `fdc27b58…` | no, mainnet switch off | A Few Pools owns it |
+| `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 <!-- /current-builds -->
 
 ## The short answer
@@ -264,6 +264,11 @@ now reads the payee's balance too, so the page's claim gas went up (fee version 
 the lowest passing claim). Before any deploy, A Few Pools' copy (`kt/`) must be synced from this repo: its pins
 and its claim gas (`CLAIM_GAS`, `CLAIM_GAS_FEE`) still match the old builds of the same names, and it refuses the new
 ones until then.
+
+Audit 2026-12-11 (none deployed yet): new versions Koinos `koinos-tools-htlc/3`, EVM `koinos-tools-htlc/4` and
+`afp-htlc-fee/3`. AB-149: a sender can lock with a hashlock only once, so one secret can never open two locks of the
+same taker. AB-152: an EVM claim whose token moves only part of the amount counts as paid (`PaidShort`) instead of
+reverting with the secret in it. Cross-chain mainnet stays off until the follow-up audit passes.
 
 ### Book reward tokens BUN and FLOUR (reviewed on 2026-12-06: `3083ff7b…`; current build in the table at the top)
 

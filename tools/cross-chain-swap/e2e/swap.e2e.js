@@ -63,7 +63,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(want, TEMPLATE_SHA256);
     const runtime = createHash('sha256').update(Buffer.from(evmBuild.runtime.slice(2), 'hex')).digest('hex');
     assert.equal(runtime, readFileSync(new URL('../evm/runtime.sha256', import.meta.url), 'utf8').trim());
-    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/3');
+    assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/4');
   });
 
   // ---------- the two chains ----------
@@ -286,6 +286,10 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.match(await raw(bob, [await op(H, 'lock', base)]), /not signed by the sender/);
     assert.equal(await raw(alice, [await op(H, 'lock', base)]), 'ok');
     const id = (await htlc(H).functions.get_info({})).result.lock_count;
+    // AB-149: the same sender can't lock with the same hashlock again (one secret, one lock), whatever the other terms
+    assert.match(await raw(alice, [await op(H, 'lock', base)]), /locked with this hashlock before/);
+    assert.match(await raw(alice, [await op(H, 'lock', { ...base, amount: String(2n * E8), deadline: String(now + 3 * HOUR) })]), /locked with this hashlock before/);
+    assert.equal((await htlc(H).functions.get_info({})).result.lock_count, id, 'no second lock was made');
     assert.match(await raw(bob, [await op(H, 'claim', { id, secret: `0x${newSecret()}` })]), /wrong secret/);
     assert.match(await raw(bob, [await op(H, 'claim', { id, secret: '0x1234' })]), /32 bytes/);
     assert.match(await raw(bob, [await op(H, 'refund', { id })]), /not yet/);
@@ -539,7 +543,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await evm.send(EVM_DEPLOYER, { to: FEE, data: `0x40c10f19${EB.slice(2).padStart(64, '0')}${(10n ** 20n).toString(16).padStart(64, '0')}` });
     const t2 = await evmNow(evm.url);
     await evm.send(EB, buildEvmApprove(FEE, E, 10n ** 19n));
-    assert.match(await reverted(evm.send(EB, buildEvmLock(E, { receiver: EA, token: FEE, amount: 10n ** 19n, hashlock, deadlineMs: t2 + 2 * HOUR }))), /full amount/);
+    assert.match(await reverted(evm.send(EB, buildEvmLock(E, { receiver: EA, token: FEE, amount: 10n ** 19n, hashlock: await hashOf(newSecret()), deadlineMs: t2 + 2 * HOUR }))), /full amount/);
 
     // a receiver contract that tries to claim or refund another lock when it is paid: the lock guard stops it
     const R = await evm.deploy(EVM_DEPLOYER, T.ReenterReceiver);
@@ -699,6 +703,44 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const rr = await evm.send(EC, buildEvmRefund(E, id3));
     const short3 = rr.logs.find((l) => l.topics[0] === topic('PaidShort(uint256,address,uint256)'));
     assert.ok(short3 && BigInt(short3.topics[1]) === id3 && `0x${short3.topics[2].slice(26)}` === EB, 'a short refund is recorded');
+  });
+
+  await t.test('EVM (AB-149, AB-152): one lock per sender and hashlock; a claim that moves part of the amount still counts', async () => {
+    const { selector: sel, topic } = await import('../src/evm.js');
+    const addr = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+    const num = (n) => BigInt(n).toString(16).padStart(64, '0');
+    const fee = await evm.deploy(EVM_DEPLOYER, `${JSON.parse(readFileSync(new URL('../evm/build/HtlcSwapFee.json', import.meta.url), 'utf8')).bytecode}${addr(EVM_DEPLOYER)}`);
+    for (const [C, withFee] of [[E, false], [fee, true]]) {
+      const lock = (from, o) => evm.send(from, buildEvmLock(C, withFee ? { ...o, fee: 0n } : o));
+      // AB-149: a taker who locks again for the same offer (same hashlock) is refused, however the rest differs
+      const secret = newSecret();
+      const hashlock = await hashOf(secret);
+      const now = await evmNow(evm.url);
+      const first = lockIdFromReceipt(await lock(EB, { receiver: EA, token: NATIVE, amount: 10n ** 15n, hashlock, deadlineMs: now + 2 * HOUR }), C);
+      assert.match(await reverted(lock(EB, { receiver: EA, token: NATIVE, amount: 10n ** 15n, hashlock, deadlineMs: now + 2 * HOUR })), /locked with this hashlock before/);
+      assert.match(await reverted(lock(EB, { receiver: EC, token: NATIVE, amount: 2n * 10n ** 15n, hashlock, deadlineMs: now + 3 * HOUR })), /locked with this hashlock before/);
+      // another sender's lock with that hashlock is not blocked (nobody can stop a taker by using the offer's hashlock first)
+      const other = lockIdFromReceipt(await lock(EC, { receiver: EA, token: NATIVE, amount: 10n ** 15n, hashlock, deadlineMs: now + 2 * HOUR }), C);
+      assert.equal(other, first + 1n);
+      // and once the lock is claimed, the same sender still can't reuse the hashlock
+      await evm.send(EC, buildEvmClaim(C, first, secret, null, { fee: withFee }));
+      assert.match(await reverted(lock(EB, { receiver: EA, token: NATIVE, amount: 10n ** 15n, hashlock, deadlineMs: now + 2 * HOUR })), /locked with this hashlock before/);
+
+      // AB-152: a token that moves 1 unit less than asked on the claim: the claim is recorded (the secret is out), never reverted
+      const SHORT = await evm.deploy(EVM_DEPLOYER, T.ShortToken);
+      await evm.send(EVM_DEPLOYER, { to: SHORT, data: `0x40c10f19${addr(EB)}${num(E18)}` });
+      await evm.send(EB, buildEvmApprove(SHORT, C, E18));
+      const s2 = newSecret();
+      const t2 = await evmNow(evm.url);
+      const id = lockIdFromReceipt(await lock(EB, { receiver: EA, token: SHORT, amount: E18, hashlock: await hashOf(s2), deadlineMs: t2 + 2 * HOUR }), C);
+      await evm.send(EVM_DEPLOYER, { to: SHORT, data: `${sel('setShort(bool)')}${num(1)}` });
+      const c = await evm.send(EC, buildEvmClaim(C, id, s2, null, { fee: withFee }));
+      const l = await readEvmLock(evm.url, C, id);
+      assert.equal(l.state, 2, 'the claim counts');
+      assert.equal(l.payout, 1, 'paid with what moved, not waiting (a retry could take other locks\' coins)');
+      assert.ok(c.logs.some((x) => x.topics[0] === topic('PaidShort(uint256,address,uint256)') && BigInt(x.topics[1]) === id), 'recorded as a short payment');
+      await evm.send(EVM_DEPLOYER, { to: SHORT, data: `${sel('setShort(bool)')}${num(0)}` });
+    }
   });
 
   await t.test('stress review: a payment gets fixed gas, so a griefer can only make it wait, never fail the claim', async () => {
