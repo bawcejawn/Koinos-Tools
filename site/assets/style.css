@@ -1264,3 +1264,4 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .glossary-az { display: flex; flex-wrap: wrap; gap: .15rem .45rem; margin: .5rem 0; font-weight: 700; }
 .glossary-az a { text-decoration: none; padding: .1rem .2rem; }
 .glossary-az .az-none { opacity: .3; padding: .1rem .2rem; }
+.proposal-here { outline: 3px solid var(--accent, #6b4eff); outline-offset: 2px; }

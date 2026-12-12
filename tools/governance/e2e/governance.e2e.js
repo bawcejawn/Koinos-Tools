@@ -298,6 +298,14 @@ test('governance tracker on a local chain', { timeout: 25 * 60_000 }, async (t) 
     // Copy gives the exact proposal id.
     await page.click('#proposals article:first-child button.copy');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shown.id);
+    // Copy link gives a link to this proposal's card; opening it lights the card up.
+    await page.click('#proposals article:first-child button.copy:text-is("Copy link")');
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(link, `${base}/governance/#proposal-${shown.id.replace(/^0x/i, '')}`);
+    await page.goto('about:blank');
+    await page.goto(link);
+    await page.waitForSelector('#proposals article.proposal-here');
+    assert.match(await page.textContent('#proposals article.proposal-here'), /Voting now/);
 
     // The first node is down: the page uses the second and says so.
     firstDown = true;

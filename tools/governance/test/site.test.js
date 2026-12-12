@@ -22,6 +22,7 @@ test('the page shows data only as text and imports only this repo\'s code', () =
   const app = read('site/governance/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/(governance|health-board)\/src\/|\.\.\/assets\/(copy|errors)\.js$)/);
+  assert.match(app, /export function proposalAnchor/);
   // It uses the health board's checked node list, not a copy of its own.
   assert.match(app, /\.\.\/health-board\/nodes\.json/);
 });
@@ -41,4 +42,13 @@ test('the e2e test has an npm script and a CI job; the test contract is pinned a
   const cpkg = JSON.parse(read('tools/governance/contract/package.json'));
   for (const v of Object.values(cpkg.devDependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, 'exact versions');
   assert.match(read('tools/governance/contract/.npmrc'), /ignore-scripts=true/);
+});
+
+test('each proposal card has a safe anchor for its share link', async () => {
+  const src = readFileSync(new URL('../../../site/governance/app.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function proposalAnchor'), src.indexOf('// After the list is drawn'));
+  const proposalAnchor = new Function(`${body.replace('export ', '')}; return proposalAnchor;`)();
+  assert.equal(proposalAnchor('0x1220abCD'), 'proposal-1220abCD');
+  assert.equal(proposalAnchor('"><img>'), null);
+  assert.equal(proposalAnchor(''), null);
 });
