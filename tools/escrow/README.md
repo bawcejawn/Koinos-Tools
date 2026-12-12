@@ -50,7 +50,7 @@ another contract running in a transaction the person signed.
 
 ## On EVM chains (Base, Ethereum, ...): A Few Pools' escrow with a fee
 
-`evm/EscrowFee.sol` (template `afp-escrow-fee/3`; the live Base escrow runs version 1) is the same deal for EVM chains, built for A Few Pools
+`evm/EscrowFee.sol` (template `afp-escrow-fee/3`; the live Base escrow runs version 1, which is retired: its take names only the deal number, so the library builds no make or take for it, only cancel and return (audit AB-124)) is the same deal for EVM chains, built for A Few Pools
 (afewpools.com/escrow.html), which charges a fee:
 
 - The maker puts a token or the chain's own coin in; the taker pays and gets it in one transaction, or nothing happens.

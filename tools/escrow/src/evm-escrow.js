@@ -28,6 +28,12 @@ export const ESCROW_RUNTIME = Object.freeze({
 export const ESCROW_DEPLOYMENTS = Object.freeze({
   8453: Object.freeze({ escrow: '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', feeTo: '0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF' }),
 });
+// Audit AB-124: version 1's take names only the deal number, so a lying node or a dropped block can swap the deal under
+// a taker. It is retired: no new deals and no takes on it; its makers can still cancel and anyone can return an
+// expired deal. Version 3 takes deals.
+export const RETIRED_TEMPLATE = 'afp-escrow-fee/1';
+export const TAKES_DEALS = 'afp-escrow-fee/3';
+export const RETIRED_WORDS = 'This is the old escrow (version 1): its take does not name the deal\'s terms, so this site no longer makes or takes deals on it. Its maker can still cancel a deal, and anyone can return one past its end date. Nothing was sent.';
 export const ESCROW_FEE_BPS = 15n; // the contract's limit: each fee at most 0.15% of its side
 export const maxEscrowFee = (amount) => (BigInt(amount) * ESCROW_FEE_BPS) / 10000n;
 export const MAX_DAYS = 366;
@@ -176,8 +182,11 @@ export async function readEvmDeal(url, contract, id, opts) {
 }
 
 /** The make transaction. taker: one wallet, or null/empty for anyone. The coin (NATIVE) goes as the value. */
-export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToken: wantIn, wantAmount, taker, deadlineMs, nowMs = Date.now() }) {
+export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToken: wantIn, wantAmount, taker, deadlineMs, template, nowMs = Date.now() }) {
   checkEvmAddress(contract, 'escrow address');
+  // new deals only on version 3, whose take names the terms (AB-124); template is the one checkEvmEscrow returned
+  if (template === RETIRED_TEMPLATE) throw new Error(RETIRED_WORDS);
+  if (template !== TAKES_DEALS) throw new Error('Check the escrow first (its version is not known). Nothing was sent.');
   const sellToken = side(sellIn, 'token you put in');
   const wantToken = side(wantIn, 'token you want');
   const sa = strictUint(sellAmount);
@@ -201,7 +210,8 @@ export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToke
  */
 export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs = Date.now() }) {
   checkEvmAddress(contract, 'escrow address');
-  if (template !== 'afp-escrow-fee/3' && template !== 'afp-escrow-fee/1') throw new Error('Check the escrow first (its version is not known). Nothing was sent.');
+  if (template === RETIRED_TEMPLATE) throw new Error(RETIRED_WORDS);
+  if (template !== TAKES_DEALS) throw new Error('Check the escrow first (its version is not known). Nothing was sent.');
   if (deal.state !== 'open') throw new Error('This deal is not open any more. Nothing was sent.');
   if (!(nowMs < deal.deadlineMs)) throw new Error('This deal has passed its end date. Nothing was sent.');
   bigints(deal);
@@ -211,9 +221,7 @@ export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs =
   if (pf < 0n || gf < 0n || pf > maxEscrowFee(deal.wantAmount) || gf > maxEscrowFee(deal.sellAmount)) throw new Error('The fee can be at most 0.15% of each side. Nothing was sent.');
   return {
     to: contract,
-    data: template === 'afp-escrow-fee/1'
-      ? `${ESCROW_SEL.takeV1}${word(deal.id)}${word(pf)}${word(gf)}`
-      : `${ESCROW_SEL.take}${word(deal.id)}${addrWord(deal.sellToken)}${word(deal.sellAmount)}${addrWord(deal.wantToken)}${word(deal.wantAmount)}${word(pf)}${word(gf)}`,
+    data: `${ESCROW_SEL.take}${word(deal.id)}${addrWord(deal.sellToken)}${word(deal.sellAmount)}${addrWord(deal.wantToken)}${word(deal.wantAmount)}${word(pf)}${word(gf)}`,
     value: sameAddress(deal.wantToken, NATIVE) ? hex(deal.wantAmount + pf) : '0x0',
     gas: ESCROW_GAS.take,
   };

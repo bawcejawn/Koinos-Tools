@@ -325,7 +325,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
       await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(B)}${word(5n * USD)}` });
       await evm.send(B, { to: USDC, data: `${selector('approve(address,uint256)')}${addrWord(E)}${word(5n * USD)}` });
       const t0 = await now();
-      await evm.send(B, buildEvmMake(E, { sellToken: USDC, sellAmount: 5n * USD, wantToken: NATIVE, wantAmount: 10n ** 15n, taker: null, deadlineMs: t0 + days * 86400_000, nowMs: t0 }));
+      await evm.send(B, buildEvmMake(E, { sellToken: USDC, sellAmount: 5n * USD, wantToken: NATIVE, wantAmount: 10n ** 15n, taker: null, deadlineMs: t0 + days * 86400_000, nowMs: t0, template: 'afp-escrow-fee/3' }));
       return BigInt(await evm.raw('eth_call', [{ to: E, data: selector('dealCount()') }, 'latest']));
     };
     const id = await deal(3);
