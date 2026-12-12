@@ -4,7 +4,7 @@
 import { TOPICS, findWords, linkWords, wordById } from '../lib/tools/glossary/src/glossary.js';
 
 const $ = (id) => document.getElementById(id);
-const ui = { q: $('q'), topics: $('topics'), status: $('status'), words: $('words') };
+const ui = { q: $('q'), topics: $('topics'), status: $('status'), words: $('words'), az: $('az') };
 let topic = null;
 
 function el(tag, { text, cls, ...attrs } = {}, ...children) {
@@ -48,6 +48,17 @@ ui.topics.addEventListener('click', (e) => {
   if (b) pickTopic(b.dataset.topic);
 });
 ui.q.addEventListener('input', show);
+
+// Upgrade pass: an A-Z bar; a letter jumps to its first word (letters with no word are greyed out).
+const firstByLetter = new Map();
+for (const w of findWords('', {})) {
+  const letter = w.word.trim().charAt(0).toUpperCase();
+  if (/^[A-Z]$/.test(letter) && !firstByLetter.has(letter)) firstByLetter.set(letter, w.id);
+}
+for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+  const id = firstByLetter.get(letter);
+  ui.az.append(id ? el('a', { href: `#${id}`, text: letter }) : el('span', { cls: 'az-none', text: letter, 'aria-hidden': 'true' }));
+}
 
 const params = new URLSearchParams(location.search);
 if (params.get('q')) ui.q.value = params.get('q').slice(0, 40);

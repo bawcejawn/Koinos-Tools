@@ -30,6 +30,11 @@ test('glossary page', { timeout: 5 * 60_000 }, async (t) => {
     const node = await pretendNode(page, { site });
     await page.goto(base);
     await page.waitForFunction((n) => document.querySelectorAll('#words article').length === n, WORDS.length);
+    // The A-Z bar: 26 letters; M jumps to the first M word and lights it up.
+    assert.equal(await page.locator('#az a, #az span').count(), 26);
+    await page.click('#az a:text-is("M")');
+    await page.waitForSelector('.glossary-here');
+    assert.match(await page.textContent('.glossary-here h3'), /^M/);
     await page.fill('#q', 'mana');
     assert.equal(await page.textContent('#words article:first-child h3'), 'Mana');
     assert.match(await page.textContent('#words article:first-child'), /refills by itself/);
