@@ -10,8 +10,9 @@ export const PIN = Object.freeze({
   getSha256: 'b2f1f1371bae20759e3eff4862beb699c054e42e027736d4596baee1920dadf8',
   treeSha256: 'fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8',
 });
-// GitLab's API link (project 90164035): it answers scripts, where the web /-/raw/ link may ask for a browser check.
-const GET_URL = 'https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=';
+// GitHub's raw link: the stored bytes of get.mjs at the pinned commit.
+const RAW = 'https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/';
+const GET_PATH = 'tools/starter-app/get.mjs';
 export const DEFAULT_FOLDER = 'my-koinos-app';
 
 // The template's files, in the order a builder meets them.
@@ -41,9 +42,9 @@ export function getCommand(folder = DEFAULT_FOLDER, { windows = true } = {}) {
   const f = cleanFolder(folder);
   const run = `node get-starter.mjs ${windows ? '$c' : '"$c"'} ${PIN.treeSha256} ${f}`;
   if (windows) {
-    return `$c='${PIN.commit}'; irm ('${GET_URL}'+$c) -OutFile get-starter.mjs; ` +
+    return `$c='${PIN.commit}'; irm ('${RAW}'+$c+'/${GET_PATH}') -OutFile get-starter.mjs; ` +
       `if ((Get-FileHash get-starter.mjs).Hash -ne '${PIN.getSha256}') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; ${run}`;
   }
-  return `c=${PIN.commit}; curl -fsSL -o get-starter.mjs "${GET_URL}$c" && ` +
+  return `c=${PIN.commit}; curl -fsSL -o get-starter.mjs "${RAW}$c/${GET_PATH}" && ` +
     `echo "${PIN.getSha256}  get-starter.mjs" | shasum -a 256 -c - && ${run}`;
 }

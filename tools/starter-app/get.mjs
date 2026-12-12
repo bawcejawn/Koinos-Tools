@@ -10,7 +10,9 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const API = 'https://gitlab.com/api/v4/projects/90164035/repository'; // bawcejawn-group/koinos-tools
+export const REPO = 'bawcejawn/Koinos-Tools'; // github.com/bawcejawn/Koinos-Tools
+export const API = `https://api.github.com/repos/${REPO}`;
+export const RAW = `https://raw.githubusercontent.com/${REPO}`;
 export const TEMPLATE = 'tools/starter-app/template';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -31,18 +33,16 @@ export async function download(commit, fingerprint, { fetchFn = fetch } = {}) {
   if (!/^[0-9a-f]{40}$/.test(commit) || !/^[0-9a-f]{64}$/.test(fingerprint)) {
     throw new Error('Please copy the whole command from the starter-app page: it names the exact version and its fingerprint.');
   }
-  const paths = [];
-  for (let page = 1; page < 50; page++) {
-    const res = await fetchOk(fetchFn, `${API}/tree?path=${encodeURIComponent(TEMPLATE)}&ref=${commit}&recursive=true&per_page=100&page=${page}`);
-    const list = await res.json();
-    for (const item of list) if (item.type === 'blob') paths.push(item.path);
-    if (list.length < 100) break;
-  }
+  // One list of the template's files at that commit (paths relative to the template), then each file's stored bytes.
+  const res = await fetchOk(fetchFn, `${API}/git/trees/${commit}:${TEMPLATE}?recursive=1`);
+  const list = await res.json();
+  if (list.truncated) throw new Error('The file list came back cut short. Try again later.');
+  const paths = (list.tree ?? []).filter((item) => item.type === 'blob').map((item) => item.path);
   const entries = [];
   for (const p of paths) {
-    if (!p.startsWith(`${TEMPLATE}/`) || p.split('/').some((s) => s === '..' || s === '')) throw new Error(`Unexpected file name: ${p}`);
-    const res = await fetchOk(fetchFn, `${API}/files/${encodeURIComponent(p)}/raw?ref=${commit}`);
-    entries.push({ path: p.slice(TEMPLATE.length + 1), bytes: Buffer.from(await res.arrayBuffer()) });
+    if (typeof p !== 'string' || p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.' || s === '')) throw new Error(`Unexpected file name: ${p}`);
+    const file = await fetchOk(fetchFn, `${RAW}/${commit}/${TEMPLATE}/${p.split('/').map(encodeURIComponent).join('/')}`);
+    entries.push({ path: p, bytes: Buffer.from(await file.arrayBuffer()) });
   }
   const got = treeSha256(entries);
   if (got !== fingerprint) throw new Error(`The download does not match the pinned fingerprint (got ${got}). Nothing was written.`);
