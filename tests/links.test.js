@@ -87,7 +87,7 @@ test('AB-129: no page or list sends people to a retired address (old github.io s
   const allowed = new Set(['site/sign-preview/v1/preview.js', 'site/book/book.css', 'tools/official-links/src/official-links.js']);
   const toolCode = readdirSync(join(ROOT, 'tools')).flatMap((t) => ['src', 'data'].map((d) => join(ROOT, 'tools', t, d)).filter((d) => existsSync(d)));
   for (const file of [...walk(join(ROOT, 'site')), ...toolCode.flatMap(walk)]) {
-    const rel = relative(ROOT, file);
+    const rel = relative(ROOT, file).replaceAll('\\', '/'); // Windows gives back-slashes; the names below use /
     if (allowed.has(rel)) continue;
     let text = readFileSync(file, 'utf8');
     // comments may name the old addresses (to say they are gone)
