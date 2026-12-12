@@ -6,9 +6,9 @@ export const TEMPLATE = 'tools/starter-app/template';
 // its SHA-256 matches, and get.mjs refuses the template unless it matches the fingerprint. Nothing from main is run.
 // scripts/installer-pin.js re-pins these; tests check them against scripts/installer-pin.json and git.
 export const PIN = Object.freeze({
-  commit: 'd566160dac7cc723cf55cd90bad97d937b42ac2c',
+  commit: 'f677e916a45b2d0bef541ca6536c7a9c2a7beb17',
   getSha256: 'b2f1f1371bae20759e3eff4862beb699c054e42e027736d4596baee1920dadf8',
-  treeSha256: 'ed58bcfd266c9025623647a07fb0040a0fcb06cdfd848f0fa17a61eb52c20469',
+  treeSha256: 'fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8',
 });
 // GitLab's API link (project 90164035): it answers scripts, where the web /-/raw/ link may ask for a browser check.
 const GET_URL = 'https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=';
