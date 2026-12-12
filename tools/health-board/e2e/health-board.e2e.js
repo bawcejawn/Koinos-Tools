@@ -147,12 +147,13 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#nodes tr').count(), 2);
     assert.match(await page.textContent('#nodes'), /Working.*Working/s);
     assert.match(await page.textContent('#nodes'), /100% of 2 checks/);
-    await page.waitForSelector('#producers tr');
-    assert.equal(await page.locator('#producers tr').count(), 1);
+    await page.waitForSelector('#producers .card');
+    assert.equal(await page.locator('#producers .card').count(), 1);
     assert.match(await page.textContent('#producers'), /100%/);
     assert.match(await page.getAttribute('#summary', 'class'), /unsure/);
+    assert.equal(await page.getAttribute('#summary .status-light', 'aria-label'), 'Something to watch');
     assert.match(await page.textContent('#summary'), /One producer made 100% of the last \d+ blocks/);
-    assert.match(await page.textContent('#github'), /GitHub last checked/);
+    assert.match(await page.textContent('#github'), /The scheduled check last ran/);
     assert.ok(nodeCalls.includes('block_store.get_blocks_by_height'));
     assert.ok(nodeCalls.every((m) => ['chain.get_head_info', 'chain.get_chain_id', 'block_store.get_blocks_by_height'].includes(m)), nodeCalls.join());
 
@@ -202,7 +203,7 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.unroute('**/health-board/data/latest.json');
     await page.route('**/health-board/data/latest.json', (route) => route.fulfill({ status: 404, body: 'not found' }));
     await page.reload();
-    await page.waitForFunction(() => /No GitHub check has been published yet/.test(document.querySelector('#github')?.textContent ?? ''));
+    await page.waitForFunction(() => /No scheduled check has been published yet/.test(document.querySelector('#github')?.textContent ?? ''));
     await page.waitForSelector('#nodes tr:nth-child(2)');
 
     // A broken node list is reported, not used.

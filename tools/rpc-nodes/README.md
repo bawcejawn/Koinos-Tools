@@ -3,9 +3,9 @@
 Which public Koinos API nodes work right now? This tool turns the health board's reviewed node list into
 one small ranked file that any app can read, plus a read-only client that switches nodes when one fails.
 
-- **Page:** part of the network health page, https://bawcejawn.github.io/Koinos-Tools/health-board/#public-list (one page for node checks, producers and this list, so they do not overlap)
-- **Ranked file (for apps):** https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json, written
-  every 30 minutes by the health board's free scheduled check (`.github/workflows/pages.yml`,
+- **Page:** part of the network health page, https://koinos-tools.pages.dev/health-board/#public-list (one page for node checks, producers and this list, so they do not overlap)
+- **Ranked file (for apps):** https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json, written
+  every hour by the health board's free scheduled check (`.github/workflows/pages.yml`,
   `npm run health-board -- --rpc-out ...`). Format `koinos-rpc-nodes/1`: `chainId`, `checkedAt`, `order` (best
   first) and `nodes` with `status`, `usable`, `latencyMs`, `height`, `uptimeDay`, `uptimeTwoWeeks`.
 - **Which nodes:** the same reviewed list the health board uses,

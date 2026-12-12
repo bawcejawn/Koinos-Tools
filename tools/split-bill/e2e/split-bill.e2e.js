@@ -89,6 +89,40 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('plain calculator: any money, a tip, no wallet and no node; one button fills the KOIN bill', async () => {
+    const state = koinOnly();
+    const { page, errors, dialogs } = await open(base, state);
+    await page.waitForLoadState('networkidle');
+    const before = state.calls.length;
+    await page.fill('#calc-total', '100');
+    await page.fill('#calc-tip', '15');
+    await page.fill('#calc-people', '3');
+    await page.click('#calc-go');
+    await page.waitForSelector('#calc-result:not([hidden])');
+    assert.deepEqual(await page.locator('#calc-shares li').allTextContents(), ['Person 1 pays 38.34', 'Person 2 pays 38.33', 'Person 3 pays 38.33']);
+    assert.match(await page.textContent('#calc-sum'), /Bill 100\.00 \+ tip 15\.00 = 115\.00/);
+    await page.fill('#calc-people', 'Sam\n<b>Lee</b>');
+    await page.waitForFunction(() => document.querySelectorAll('#calc-shares li').length === 2);
+    assert.equal(await page.locator('#calc-shares b').count(), 0, 'names are shown as text');
+    await page.fill('#calc-tip', '200');
+    await page.waitForFunction(() => /Tip: a number from 0 to 100/.test(document.querySelector('#calc-status').textContent));
+    assert.ok(await page.locator('#calc-result').isHidden());
+    await page.fill('#calc-tip', '10');
+    await page.fill('#calc-people', 'Sam\nLee');
+    await page.waitForSelector('#calc-result:not([hidden])');
+    assert.equal(state.calls.length, before, 'the calculator reads nothing from a node');
+    await page.click('#calc-koin');
+    assert.equal(await page.inputValue('#total'), '110.00');
+    assert.equal(await page.inputValue('#people'), 'Sam: 55.00\nLee: 55.00');
+    await page.fill('#to', JO);
+    await page.click('#split');
+    await page.waitForSelector('#made:not([hidden])');
+    assert.deepEqual(await page.locator('#made-shares li').allTextContents(), ['Sam: 55 KOIN', 'Lee: 55 KOIN']);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
   await t.test('mistakes get a plain message', async () => {
     const { page } = await open(base, koinOnly());
     await page.fill('#to', JO);
@@ -127,6 +161,10 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(href.startsWith(`http://127.0.0.1:${port}/pay-links/?`));
     const req = await readRequestLink(new URL(href).search);
     assert.deepEqual([req.to, req.amount, req.id, req.note], [JO, '30', ana.id, "Pizza <b>Friday</b>: Ana's share"]);
+    // Upgrade pass: a reminder to copy, with what is left and the share's own link.
+    const nudge = await page.locator('#shares li').nth(1).locator('button[data-copy-text]').getAttribute('data-copy-text');
+    assert.match(nudge, /^Hi Lee, a friendly reminder for Pizza <b>Friday<\/b>: your share is 30 KOIN\. You can pay it here: http:\/\/127\.0\.0\.1:\d+\/pay-links\/\?/);
+    assert.equal(await page.locator('#shares li').nth(0).locator('button[data-copy-text]').count(), 0);
     assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);

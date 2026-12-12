@@ -8,6 +8,7 @@ import {
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
+import { addContractPicker } from '../assets/token-picker.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -70,7 +71,7 @@ function verifiedNote(codeSha256) {
 
 function noticeCard(n, status) {
   const kind = n.kind === 'new-contract' ? 'New contract' : 'Upgrade';
-  const badge = { done: 'pill pill-live', unexpected: 'pill bad', waiting: 'pill pill-building', due: 'pill pill-building' }[status.key] ?? 'pill';
+  const badge = { done: 'pill pill-live', unexpected: 'pill bad', early: 'pill bad', waiting: 'pill pill-building', due: 'pill pill-building' }[status.key] ?? 'pill';
   const card = el('article', { class: 'card' },
     el('div', { class: 'meta' }, `${kind} · ${n.project}`, ' ', el('span', { class: badge, text: status.text })),
     el('h3', { text: n.name }),
@@ -303,6 +304,7 @@ async function check(address) {
 }
 
 $('check').addEventListener('click', () => check($('address').value));
+addContractPicker($('address'));
 $('address').addEventListener('keydown', (e) => { if (e.key === 'Enter') check($('address').value); });
 document.addEventListener('click', (event) => {
   const demo = event.target.closest('[data-demo], [data-check]');

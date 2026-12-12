@@ -37,7 +37,7 @@ test('search-previews page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, seen, outside } = await open(base);
     await page.waitForSelector('#preview:not([hidden])');
     assert.equal(await page.textContent('#preview-title'), 'Koinos Tools');
-    assert.equal(await page.textContent('#preview-url'), 'https://bawcejawn.github.io/Koinos-Tools/');
+    assert.equal(await page.textContent('#preview-url'), 'https://koinos-tools.pages.dev/');
     assert.ok(await page.$eval('#preview-image', (img) => img.complete && img.naturalWidth === 1200));
     assert.ok((await page.$$('#page option')).length > 50, 'every page is in the list');
     assert.deepEqual(outside, []);
@@ -55,7 +55,7 @@ test('search-previews page', { timeout: 5 * 60_000 }, async (t) => {
       return doc.querySelector('meta[name="description"]').content;
     });
     assert.equal(await page.textContent('#preview-description'), own);
-    assert.equal(await page.textContent('#preview-url'), 'https://bawcejawn.github.io/Koinos-Tools/token-report-card/');
+    assert.equal(await page.textContent('#preview-url'), 'https://koinos-tools.pages.dev/token-report-card/');
     assert.match(page.url(), /\?page=token-report-card$/);
     await page.close();
     const again = await open(`${base}?page=token-report-card`);

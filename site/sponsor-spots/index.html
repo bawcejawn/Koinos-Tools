@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Sponsor spots · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Sponsor spots · Koinos Tools">
+  <meta property="og:description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/sponsor-spots/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/sponsor-spot.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📣</span><h1>Sponsor spots</h1></div>
+    <p class="tagline">Projects book a labelled spot, paid in KOIN.</p>
+    <ul class="facts" aria-label="At a glance"><li>Always labelled Sponsored</li><li>Paid up front in KOIN</li><li>Never changes a grade</li><li>No tracking</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>One "Featured project" spot on the Home page and the token pages, always labelled <strong>Sponsored</strong>.
+          A project books it by the week and pays up front in KOIN. There is no ad network and no tracking.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Koinos Tools is free for everyone. Sponsor spots help pay for it without selling anyone's data, and paying
+          never changes a grade, a warning or a verified mark.</p>
+        <p class="example"><strong>Example:</strong> you run a Koinos game. You book 2 weeks; after it is approved you pay
+          with the Pay me link, and your game shows on the token pages from the next Monday.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Book a spot</strong> and fill in the short form on GitLab (name, one line, link, weeks).</li>
+      <li>We read it. Once approved, it shows below under <strong>Waiting for payment</strong> with its own Pay me link.</li>
+      <li>Pay with that link. Your spot starts the Monday after it is paid in full, or when the one before ends.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It reads only this site's own files;
+      paying happens on the Pay me links page, in your own wallet.</p>
+
+    <section class="app-card" aria-label="Sponsor spots">
+      <p class="where">Bookings are paid in KOIN on Koinos mainnet, to the Koinos Tools tip address.</p>
+      <p id="price" class="result" role="status" aria-live="polite">Loading…</p>
+      <p class="actions"><a id="book" class="button" href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issuable_template=sponsor-spot" target="_blank" rel="noopener noreferrer">Book a spot</a></p>
+
+      <h3>Showing now</h3>
+      <div data-sponsor-spot></div>
+
+      <h3>Coming up</h3>
+      <ul id="queue" class="sponsor-queue"></ul>
+
+      <h3>Waiting for payment</h3>
+      <ul id="waiting" class="sponsor-queue"></ul>
+
+      <details class="advanced">
+        <summary>The rules</summary>
+        <ul>
+          <li>One spot at a time, 1 to 8 weeks per booking, in the order bookings are paid in full.</li>
+          <li>No promises of profit, no gambling, nothing illegal, no copies of other projects. We may say no to any booking; an unpaid booking costs nothing.</li>
+          <li>The spot is drawn apart from every check: paying never changes a grade, a warning or a verified mark.</li>
+          <li>Weeks with no booking show our own projects, A Few Pools and Knode Games, labelled as ours.</li>
+        </ul>
+      </details>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Which spot shows at a time, from the published file (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { checkSpots, spotAt } from './tools/sponsor-spots/src/sponsor-spots.js';
+
+const file = await (await fetch('https://koinos-tools.pages.dev/sponsor-spots/spots.json')).json();
+console.log(spotAt(checkSpots(file), Date.now()));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>Each approved booking has a booking id made from its issue number (<code>Sponsor</code> + base58). Its Pay me
+          link sends KOIN to the tip address with the memo <code>pay:&lt;booking id&gt;</code>.</li>
+        <li>When the spots are refreshed (run by hand, then published by pull request), a script reads the approved issues and the tip address's history on the public
+          nodes (read only), counts what arrived for each booking the way Pay me links does, and writes
+          <code>spots.json</code>. Pages only read that file.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Crypto ad networks track visitors and show anyone who pays. Here every booking is read by a person first, paid
+        on chain where anyone can check it, and shown with no tracking. Code and tests:
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/sponsor-spots">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

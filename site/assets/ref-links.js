@@ -7,7 +7,7 @@ export const AFP_HOSTS = Object.freeze(['afewpools.com', 'www.afewpools.com']);
 export const REF = 'tools';
 
 /** The same link with ref=tools added when it goes to A Few Pools and names no ref yet; anything else unchanged. */
-export function tagAfp(href, base = 'https://bawcejawn.github.io/') {
+export function tagAfp(href, base = 'https://koinos-tools.pages.dev/') {
   let url;
   try { url = new URL(String(href ?? ''), base); } catch { return href; }
   if (url.protocol !== 'https:' || !AFP_HOSTS.includes(url.hostname) || url.username || url.password || url.port) return href;

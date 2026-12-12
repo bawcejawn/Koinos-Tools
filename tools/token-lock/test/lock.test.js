@@ -382,3 +382,9 @@ test('tokenHasApprove: only the token refusing means "no approve"; a busy or unr
     await assert.rejects(tokenHasApprove(answering(async () => { throw e; }), T), /node did not answer\). Nothing was sent/, e.message);
   }
 });
+
+test('AB-133: a beneficiary with a one-letter typo is refused by its checksum', async () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const base = { token: TOKEN, amount: '1', end: iso(NOW + DAY), mode: 'once' };
+  await assert.rejects(buildAction('create_lock', { ...base, beneficiary: typo(OTHER) }, ctx()), /typo|checksum/);
+});

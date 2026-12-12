@@ -1,20 +1,20 @@
 # Starter app
 
 A small, tested Koinos app to build on: connect Kondor, read balances, send KOIN with a preview before signing.
-Page: https://bawcejawn.github.io/Koinos-Tools/starter-app/ (with a live demo).
+Page: https://koinos-tools.pages.dev/starter-app/ (with a live demo).
 
 ## Start your own (needs Node.js 22+)
 
 Windows PowerShell (`npx.cmd`/`npm.cmd`, because PowerShell's default policy blocks `npx.ps1`/`npm.ps1`):
 
 ```powershell
-npx.cmd --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm.cmd install; npm.cmd start
+$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref='+$c) -OutFile get-starter.mjs; if ((Get-FileHash get-starter.mjs).Hash -ne 'b2f1f1371bae20759e3eff4862beb699c054e42e027736d4596baee1920dadf8') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; node get-starter.mjs $c fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8 my-koinos-app
 ```
 
 Mac or Linux:
 
 ```sh
-npx --yes degit@2.8.4 bawcejawn/Koinos-Tools/tools/starter-app/template my-koinos-app; cd my-koinos-app; npm install; npm start
+c=f677e916a45b2d0bef541ca6536c7a9c2a7beb17; curl -fsSL -o get-starter.mjs "https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=$c" && echo "b2f1f1371bae20759e3eff4862beb699c054e42e027736d4596baee1920dadf8  get-starter.mjs" | shasum -a 256 -c - && node get-starter.mjs "$c" fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8 my-koinos-app
 ```
 
 Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and change `config.js`.

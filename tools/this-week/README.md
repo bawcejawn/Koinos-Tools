@@ -3,12 +3,12 @@
 The last 7 days of Koinos in one page: transactions and active wallets, the busiest contracts, Koinos Fund
 proposals and their next payout, the busiest KoinDX pairs, and counts of new contracts (from New on Koinos).
 Moved here from A Few Pools' "This week" page (2026-12-08).
-Page: https://bawcejawn.github.io/Koinos-Tools/this-week/
+Page: https://koinos-tools.pages.dev/this-week/
 
 ## How it works
 
 - `src/cli.js` (`npm run this-week -- --out site/this-week/data --previous <published week.json>`): run by the
-  Pages build every 30 minutes. It reads the irreversible mainnet blocks since the last run (up to a time budget,
+  Pages build every hour. It reads the irreversible mainnet blocks since the last run (up to a time budget,
   smaller batches when a node struggles), the Koinos Fund contract (proposals, votes, next payout), names for the
   busiest contracts, and once a day KoinDX's public pair list (`api.koindx.com/v2/pairs`). Chain reads go through
   the starter kit's read-only client. It writes `site/this-week/data/week.json` (git-ignored, made at publish time).

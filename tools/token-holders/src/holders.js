@@ -411,3 +411,16 @@ export function validateFile(file) {
   }
   return errors;
 }
+
+/**
+ * Upgrade pass (2026-12-11): where one wallet stands among the holders read so far.
+ * Returns { rank (1 = largest), of (holders found), balance (text), share } or null when it holds none.
+ */
+export function rankOf(progress, info, address) {
+  const rows = Object.entries(progress.balances).map(([a, b]) => [a, BigInt(b)]).filter(([, b]) => b > 0n).sort(byBalance);
+  const i = rows.findIndex(([a]) => a === String(address ?? '').trim());
+  if (i < 0) return null;
+  const held = rows.reduce((s, [, b]) => s + b, 0n);
+  const supply = info.totalSupply !== null && info.totalSupply !== undefined ? BigInt(info.totalSupply) : held;
+  return { rank: i + 1, of: rows.length, balance: rows[i][1].toString(), share: share(rows[i][1], supply > 0n ? supply : held) };
+}

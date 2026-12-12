@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Event decoder · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Event decoder · Koinos Tools">
+  <meta property="og:description" content="Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/event-decoder/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🧩</span><h1>Event decoder</h1></div>
+    <p class="tagline">Read any contract's events in plain words.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Contract, transaction or block</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every time a contract does something, it leaves a note on chain called an event: “10 KOIN moved”, “a vote
+          was counted”. This page reads those notes for a contract, a transaction or a block, and says them in plain words.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Events are how apps and alerts know what happened. Raw, they are unreadable bytes; here you see who, what and
+          how much, and can save them as data for your own app.</p>
+        <p class="example"><strong>Example:</strong> you run a pool and want to see its last 50 swaps. You paste the pool's
+          address and read each swap in plain words, then save them as a file.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a contract address, a transaction id (0x1220…) or a block number.</li>
+      <li>Press <strong>Read events</strong>.</li>
+      <li>Read each event in plain words. Type in <strong>Only events named</strong> to keep, say, transfers.</li>
+      <li>For a contract, press <strong>Older events</strong> to go further back. <strong>Save as file</strong> keeps them as data.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Event decoder">
+      <div class="form">
+        <label for="query">Contract address, transaction id or block number</label>
+        <input id="query" type="text" placeholder="1... or 0x1220... or 41649700" autocomplete="off" spellcheck="false" maxlength="80">
+        <label for="filter">Only events named (optional)</label>
+        <input id="filter" type="text" placeholder="transfer" autocomplete="off" spellcheck="false" maxlength="60">
+        <button id="check" type="button">Read events</button>
+      </div>
+      <p class="hint">Try: <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN contract</button> ·
+        <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">A Few Pools pools</button></p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden>
+        <table class="table">
+          <thead><tr><th>Event</th><th>What it says</th><th>Transaction</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p><button type="button" id="older" class="secondary" hidden>Older events</button>
+          <button type="button" id="save" class="secondary">Save as file</button>
+          <button type="button" id="save-csv" class="secondary">Save as spreadsheet</button></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Decode the same events in your own app or alert (Node.js 22 or a browser), with this site's checked ABIs.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { loadAbiRegistry, makeContext } from './tools/tx-explainer/src/explain.js';
+import { decodeEvents, filterEvents, readContractEvents } from './tools/event-decoder/src/event-decoder.js';
+
+const reader = createReader({ network: 'mainnet' });
+const { registry, abis } = await loadAbiRegistry();
+const ctx = makeContext({ registry, abis, chain: { url: 'https://api.koinos.io' } });
+const { items } = await readContractEvents(reader, '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
+for (const e of filterEvents(await decodeEvents(ctx, items), 'transfer')) console.log(e.text, e.args);</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>A contract: its own history (<code>account_history</code>), newest first, 50 entries a press, keeping only
+          events that contract sent. A transaction: its receipt from the block that holds it. A block: every
+          transaction's events, then the block's own (rewards). Reverted transactions sent no events.</li>
+        <li>Events are decoded only with ABIs from this site's checked <a href="../abi-registry/">ABI registry</a> and the
+          standard token ABI, never one read from the chain (a crafted one could run code in your browser). Anything else
+          is shown with its name and raw data.</li>
+        <li>Saved files use <code>koinos-events/1</code>: transaction, contract, name, raw data, decoded values and the
+          plain-words line. Read only: nothing is signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>KoinosScan shows events one transaction at a time; koilib can decode events in code if you already have the
+        ABI. This page puts both together for any contract with a checked ABI, and links each event to the
+        <a href="../tx-explainer/">transaction explainer</a>. For alerts, see <a href="../event-recipes/">event alert recipes</a>.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/event-decoder">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

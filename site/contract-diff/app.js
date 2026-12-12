@@ -6,6 +6,8 @@ import {
   KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
 import { plainError } from '../assets/errors.js';
+import { copyButton } from '../assets/copy.js';
+import { addContractPicker } from '../assets/token-picker.js';
 import { describeFamily, indexAudit, loadAudit } from '../lib/tools/contract-audit/src/lookup.js';
 
 const NODE = 'https://api.koinos.io';
@@ -46,9 +48,9 @@ function showResult(a, b, title) {
   $('result-box').hidden = false;
   $('result-title').textContent = title;
   const box = $('summary');
-  box.className = `answer ${r.level === 'warning' ? 'danger' : r.level === 'changed' ? 'unsure' : 'good'}`;
+  box.className = `answer ${r.level === 'warning' ? 'danger' : r.level === 'changed' || r.level === 'unknown' ? 'unsure' : 'good'}`;
   const head = r.level === 'warning' ? 'Look closely: this change gives the contract more power.'
-    : r.level === 'changed' ? 'These are different.' : 'No difference found.';
+    : r.level === 'changed' ? 'These are different.' : r.level === 'unknown' ? 'Could not compare: the code of one side could not be read.' : 'No difference found.';
   box.replaceChildren(el('p', {}, el('strong', { text: head })), ...r.notes.map((n) => el('p', { text: n })));
   const details = $('details');
   details.replaceChildren();
@@ -164,6 +166,7 @@ async function run(first, second) {
     url.searchParams.set('a', first);
     if (second) url.searchParams.set('b', second);
     history.replaceState(null, '', url);
+    $('share-row').replaceChildren(copyButton(url.href, 'Copy a link to this comparison'));
   } catch (e) {
     status.className = 'result bad';
     status.textContent = /typo|not a Koinos address|No contract/.test(e.message) ? e.message : plainError(e, 'Could not read the chain: ');
@@ -191,6 +194,8 @@ $('pick').addEventListener('submit', (e) => {
   $('status').textContent = '';
   showResult(a, b, `${a.label} → ${b.label}`);
 });
+
+addContractPicker([$('first'), $('second')]);
 
 // ?a=1...&b=1... opens straight to a comparison (shareable links).
 const params = new URL(location.href).searchParams;

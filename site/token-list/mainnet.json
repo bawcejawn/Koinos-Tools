@@ -9,12 +9,12 @@
   "updated": "2026-12-06",
   "network": "mainnet",
   "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
-  "about": "https://bawcejawn.github.io/Koinos-Tools/token-list/",
+  "about": "https://koinos-tools.pages.dev/token-list/",
   "codeTemplates": [
     {
       "codeSha256": "ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc",
       "name": "KoinCity token template",
-      "note": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Its owner can still make more tokens or upload new code.",
+      "note": "The token code that UP and many KoinCity-made tokens run. Its transfer was checked in A Few Pools (2026-12-04): no hidden rule that blocks selling. Read by hand (2026-12-10): it made its coins once at launch, takes no tax, and nobody can upload new code.",
       "sources": [
         {
           "name": "A Few Pools token code check",
@@ -30,7 +30,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-05"
@@ -42,7 +42,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-05"
@@ -54,7 +54,7 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-06"
@@ -66,31 +66,31 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-06"
     },
     {
       "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
-      "name": "Koinos Tools reward token (BUN)",
-      "note": "The picture book's reward token. New coins are made only by its own airdrop claims, once per wallet per airdrop; no owner minting, no tax, no freeze. Its code is sealed: nobody can upload new code. BUN runs it (1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc).",
+      "name": "Koinos Tools reward token (BUN, educational demo)",
+      "note": "Educational demo token from the picture book, no promised value. Made only by airdrop claims, once per wallet per drop; no owner minting, no tax; code sealed. Like KOIN: only a transaction its holder signs, or an allowance they gave, moves their BUN. BUN runs it (1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc).",
       "sources": [
         {
           "name": "Koinos Tools reward token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-rewards"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/book-rewards"
         }
       ],
       "checked": "2026-12-09"
     },
     {
       "codeSha256": "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e",
-      "name": "Koinos Tools taxed reward token (FLOUR)",
-      "note": "The picture book's taxed reward token. New coins are made only by its own airdrop claims; a 2% tax on buys and sells in marked pools goes to FLOUR/BUN liquidity. Its code is sealed. FLOUR runs it (13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb).",
+      "name": "Koinos Tools taxed reward token (FLOUR, educational demo)",
+      "note": "Educational demo token from the picture book, no promised value. Made only by airdrop claims; 2% tax in marked pools; code sealed. Like KOIN, only its holder's own transaction or allowance moves their FLOUR. Known limit: the owner picks which contracts count as taxed pools.",
       "sources": [
         {
           "name": "Koinos Tools FLOUR code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/book-flour"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/book-flour"
         }
       ],
       "checked": "2026-12-09"
@@ -102,10 +102,22 @@
       "sources": [
         {
           "name": "Koinos Tools launch token code and tests",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
         }
       ],
       "checked": "2026-12-09"
+    },
+    {
+      "codeSha256": "fbf0c6a1d2fdcf6cb25b0458713af7e1e2a8a142c1014d58b415a82020a68218",
+      "name": "Koinos Tools launch token template /2 (build 6)",
+      "note": "Tax at most 10%, only goes down. Same options as build 5. The wallet limit counts plain wallets only, so shared contracts (escrow, lock, gift, airdrop) can always take deposits. On mainnet only the A Few Pools pool or a KoinDX pair can be marked as a pool. No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-11"
     }
   ],
   "tokens": [
@@ -963,7 +975,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -994,7 +1006,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1025,7 +1037,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1041,7 +1053,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1072,7 +1084,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1087,7 +1099,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1103,7 +1115,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1134,7 +1146,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1153,7 +1165,7 @@
         },
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1232,7 +1244,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1248,7 +1260,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1294,7 +1306,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1388,7 +1400,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1434,7 +1446,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (3)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1453,7 +1465,7 @@
         },
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1499,7 +1511,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1530,7 +1542,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1546,7 +1558,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (3)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1562,7 +1574,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1593,7 +1605,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1684,7 +1696,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1700,7 +1712,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1716,7 +1728,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1732,7 +1744,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1748,7 +1760,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1764,7 +1776,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1783,7 +1795,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1814,7 +1826,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1830,7 +1842,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1879,7 +1891,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1940,7 +1952,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -1986,7 +1998,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2020,7 +2032,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2066,7 +2078,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2097,7 +2109,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2161,7 +2173,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2177,7 +2189,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2193,7 +2205,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2272,7 +2284,7 @@
         },
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2318,7 +2330,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2394,7 +2406,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2413,7 +2425,7 @@
         },
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2447,7 +2459,7 @@
         },
         {
           "name": "KoinCity stake pools (3)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2508,7 +2520,7 @@
       "sources": [
         {
           "name": "KoinCity stake pool (1)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         }
       ],
       "checked": "2026-12-05"
@@ -2595,7 +2607,7 @@
       "sources": [
         {
           "name": "KoinCity stake pools (2)",
-          "url": "https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/"
+          "url": "https://koinos-tools.pages.dev/koincity-stakes/"
         },
         {
           "name": "koilib README (older KOIN address in examples)",
@@ -2613,7 +2625,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2627,7 +2639,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2641,7 +2653,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2655,7 +2667,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2669,7 +2681,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2683,7 +2695,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2697,7 +2709,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2711,7 +2723,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2725,7 +2737,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"
@@ -2739,7 +2751,7 @@
       "sources": [
         {
           "name": "Koinos Tools chain memory (whole-chain scan)",
-          "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
+          "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/chain-memory/data/mainnet/contract-index.json"
         }
       ],
       "checked": "2026-12-06"

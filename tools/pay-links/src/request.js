@@ -17,12 +17,13 @@ import { decodeTokenEvent, readHistoryPage } from '../../wallet-history/src/hist
 import { addressBytes, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { NICKNAMES_MAINNET, cleanName, lookupName, nameProblem } from '../../names/src/names.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { plainText } from '../../kit/src/text.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
 
 export const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const TRANSFER_ENTRY = 0x27f576ca; // KCS-4 transfer(from = 1, to = 2, value = 3, memo = 4)
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/pay-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/pay-links/';
 export const LIMITS = Object.freeze({
   note: 120, // characters
   symbol: 12, // characters of a token's symbol shown
@@ -50,11 +51,7 @@ export const memoFor = (id) => `pay:${id}`;
 
 /** A note: one line of plain text, no control or invisible characters, at most LIMITS.note characters. */
 export function cleanNote(text, max = LIMITS.note) {
-  return String(text ?? '')
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\u061c\u180e]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
+  return plainText(text).slice(0, max); // AB-145: every control, bidi and invisible character
 }
 
 /** "12.5" with `decimals` -> raw units (BigInt). Throws a plain message. */

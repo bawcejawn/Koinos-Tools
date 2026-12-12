@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bawcejawn/Koinos-Tools/blob/main/standards/token-list/schema.json",
+  "$id": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/standards/token-list/schema.json",
   "title": "Koinos token list (koinos-token-list/1)",
   "description": "See standards/token-list/README.md. validateList() in tools/token-list/src/token-list.js is the full check.",
   "type": "object",

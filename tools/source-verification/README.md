@@ -2,7 +2,7 @@
 
 See whether the code a Koinos contract runs was built from public source code.
 
-- **Website:** https://bawcejawn.github.io/Koinos-Tools/source-verification/
+- **Website:** https://koinos-tools.pages.dev/source-verification/
 - **Standard:** [`standards/source-verification/`](../../standards/source-verification/) (the record format)
 - **Records:** [`site/source-verification/records/`](../../site/source-verification/records/), published on the website
 - **Code:** [`src/verify.js`](src/verify.js) (Node and browser), [`src/node/rebuild.js`](src/node/rebuild.js)
@@ -14,7 +14,8 @@ See whether the code a Koinos contract runs was built from public source code.
    (system call `get_contract_metadata`, read with koilib's `invokeGetContractMetadata`).
 2. A **record** names a public commit, a Docker image pinned by digest, and the install and build
    commands. Records live in `site/source-verification/records/<fingerprint>.json`.
-3. CI rebuilds every record from scratch in Docker (`npm run verify-source -- rebuild-all`) and
+3. Anyone can rebuild every record from scratch in Docker (`npm run verify-source -- rebuild-all`, by hand: it downloads
+   the public sources, so it is not a CI job, audit AB-144) and
    fails if any fingerprint differs. So every published record is proven.
 4. The page (and `checkContract`) reads a contract's fingerprint and looks for a record with
    exactly that fingerprint: **verified**, **not verified**, or **code changed** (the address was
@@ -34,7 +35,7 @@ npm run verify-source -- check 1ABC...                  # is this mainnet contra
 npm run verify-source -- check 1ABC... --node https://other.node
 npm run verify-source -- rebuild <fingerprint>          # rebuild one published record
 npm run verify-source -- rebuild my-record.json         # rebuild your own record before you send it
-npm run verify-source -- rebuild-all                    # rebuild every published record (what CI does)
+npm run verify-source -- rebuild-all                    # rebuild every published record (by hand, in Docker)
 npm run verify-source -- index                          # rewrite records/index.json after adding a record
 ```
 
@@ -113,7 +114,7 @@ const result = await checkContract({ provider, address, records: registry() });
   fingerprints the chain gives for KOIN, TKN and the `get_contract_metadata` contract, rebuilds a tiny
   contract from a git repository in Docker, deploys it, checks it is verified, upgrades it and checks
   it is reported as changed, then drives the page in a real browser (Chromium). CI runs it on Linux.
-- CI also rebuilds every published record (`rebuild-all`).
+- `rebuild-all` rebuilds every published record (by hand; never in CI, since it downloads sources).
 
 ## The first records, and what we found
 

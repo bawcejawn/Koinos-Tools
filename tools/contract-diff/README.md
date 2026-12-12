@@ -4,7 +4,7 @@ Compare two versions of a Koinos contract, or the code of two contracts: is it t
 size changed, which upgrade rights it gained or gave up, and which functions (ABI methods) and events
 were added, removed, renamed or changed.
 
-**Page:** https://bawcejawn.github.io/Koinos-Tools/contract-diff/ (shareable: `?a=1...&b=1...`)
+**Page:** https://koinos-tools.pages.dev/contract-diff/ (shareable: `?a=1...&b=1...`)
 
 Read only: no wallet, no key, nothing is signed or sent.
 

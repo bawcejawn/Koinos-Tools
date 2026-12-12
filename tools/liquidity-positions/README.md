@@ -4,7 +4,7 @@ The A Few Pools and KoinDX pool shares any Koinos address holds: how big each sh
 what the coins put in would be worth if they had just been held. Read only. An add-on to the
 [portfolio](../portfolio/), which counts tokens but not pool shares.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/liquidity-positions/>
+Page: <https://koinos-tools.pages.dev/liquidity-positions/>
 
 ## Use it from code
 

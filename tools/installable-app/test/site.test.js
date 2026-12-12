@@ -13,7 +13,7 @@ const install = read('site/assets/install.js');
 const code = (text) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 // Runs sw.js in a pretend service worker scope and returns its rules.
-function loadSw(scope = 'https://bawcejawn.github.io/Koinos-Tools/') {
+function loadSw(scope = 'https://koinos-tools.pages.dev/') {
   const listeners = {};
   const self = { location: new URL('sw.js', scope), registration: { scope }, addEventListener: (t, f) => { listeners[t] = f; }, skipWaiting() {}, clients: { claim() {} } };
   vm.runInNewContext(read('site/sw.js'), { self, URL, caches: {}, fetch: () => {}, Response: {} });
@@ -38,22 +38,22 @@ test('manifest: name, start and scope at the site root, icons that exist at the 
 test('offline copy: only this site\'s own GET requests, never the preview add-on, the book, nodes or wallets', () => {
   const { handles, listeners } = loadSw();
   const get = (url, method = 'GET', mode = 'navigate') => handles({ url, method, mode });
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/'), true);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/allowances/app.js'), true);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/book/'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/sw.js'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/'), true);
+  assert.equal(get('https://koinos-tools.pages.dev/allowances/app.js'), true);
+  assert.equal(get('https://koinos-tools.pages.dev/sign-preview/v1/preview.js'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/sign-preview/v1/frame.html'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/book/'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/sw.js'), false);
   assert.equal(get('https://bawcejawn.github.io/OtherRepo/'), false, 'other sites on the same origin');
   assert.equal(get('https://api.koinos.io/'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/', 'POST'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/', 'POST'), false);
   // Data is never kept; files with a ?query are not kept; pages are, by path.
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json', 'GET', 'cors'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/koinos-facts.json', 'GET', 'cors'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/assets/style.css?v=2', 'GET', 'no-cors'), false);
-  assert.equal(get('https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=1abc&amount=5', 'GET', 'navigate'), true);
+  assert.equal(get('https://koinos-tools.pages.dev/token-list/mainnet.json', 'GET', 'cors'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/lib/chain-memory/mainnet/koinos-facts.json', 'GET', 'cors'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/assets/style.css?v=2', 'GET', 'no-cors'), false);
+  assert.equal(get('https://koinos-tools.pages.dev/pay-links/?to=1abc&amount=5', 'GET', 'navigate'), true);
   const { keyOf } = loadSw();
-  assert.equal(keyOf({ url: 'https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=1abc&amount=5#k' }), 'https://bawcejawn.github.io/Koinos-Tools/pay-links/');
+  assert.equal(keyOf({ url: 'https://koinos-tools.pages.dev/pay-links/?to=1abc&amount=5#k' }), 'https://koinos-tools.pages.dev/pay-links/');
   for (const t of ['install', 'activate', 'fetch']) assert.equal(typeof listeners[t], 'function', t);
   // Network first; the copy only when offline, and only from our own cache (the origin is shared).
   const sw = read('site/sw.js');
@@ -65,7 +65,7 @@ test('offline copy: only this site\'s own GET requests, never the preview add-on
 
 test('every page of the hub allows its manifest and the offline copy in its CSP; frozen and book pages untouched', () => {
   const files = readdirSync(new URL('site/', root), { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => f.endsWith('.html') && !/^(lib|book|sign-preview\/v1)\//.test(f));
+    .filter((f) => f.endsWith('.html') && !/^(lib|book|sign-preview\/v[12])\//.test(f));
   let n = 0;
   for (const f of files) {
     const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(read(`site/${f}`))?.[1];
@@ -75,7 +75,7 @@ test('every page of the hub allows its manifest and the offline copy in its CSP;
     if (f !== 'offline.html') assert.match(csp, /worker-src 'self'/, f);
   }
   assert.ok(n > 60, `${n} pages`);
-  assert.doesNotMatch(read('site/sign-preview/v1/frame.html'), /manifest-src/);
+  for (const v of ['v1', 'v2']) assert.doesNotMatch(read(`site/sign-preview/${v}/frame.html`), /manifest-src/);
   assert.match(read('tools/kit/scaffold/templates.js'), /manifest-src 'self'; worker-src 'self'/);
 });
 

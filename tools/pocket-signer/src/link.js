@@ -14,11 +14,13 @@ import { sameChainId } from '../../kit/src/chain-id.js';
 export const PROTOCOL = 'pocket-signer/1';
 
 /**
- * The only sites that may use Pocket Signer from another tab: Koinos Tools (bawcejawn.github.io), and Carl's own
- * A Few Pools and Knode Games (Carl, 2026-12-09). Exact origins: https only, no other subdomain.
+ * The only sites that may use Pocket Signer from another tab: Koinos Tools (koinos-tools.pages.dev), and Carl's own
+ * A Few Pools and Knode Games (Carl, 2026-12-09). Exact origins: https only, no other subdomain (so not a Cloudflare
+ * preview copy such as <hash>.koinos-tools.pages.dev). The old https://bawcejawn.github.io is gone on purpose
+ * (2026-12-10, GitHub suspended that account): if the name were ever freed, a stranger's pages there must not count.
  */
 export const APP_ORIGINS = Object.freeze([
-  'https://bawcejawn.github.io',
+  'https://koinos-tools.pages.dev',
   'https://afewpools.com',
   'https://www.afewpools.com',
   'https://knodegames.com',
@@ -27,14 +29,14 @@ export const APP_ORIGINS = Object.freeze([
 
 /** The name Pocket Signer shows for a site that may use it. */
 export function siteName(origin) {
-  if (origin === 'https://bawcejawn.github.io') return 'Koinos Tools';
+  if (origin === 'https://koinos-tools.pages.dev') return 'Koinos Tools';
   if (/^https:\/\/(www\.)?afewpools\.com$/.test(origin)) return 'A Few Pools';
   if (/^https:\/\/(www\.)?knodegames\.com$/.test(origin)) return 'Knode Games';
   return 'A test page on this computer';
 }
 
 /** Pocket Signer's own site, where Koinos Tools pages open it. */
-export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
+export const POCKET_ORIGIN = 'https://pocket-signer.pages.dev';
 
 /** The most a page may ask to sign at once: a whole transaction, as JSON. */
 export const MAX_REQUEST_BYTES = 64 * 1024;

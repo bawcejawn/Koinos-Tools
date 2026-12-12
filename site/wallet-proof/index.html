@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Prove I own this wallet · Koinos Tools">
   <meta property="og:description" content="Prove a Koinos wallet is yours by signing a short message in your own wallet. No coins move, no Mana is spent. Anyone can check the proof.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/wallet-proof/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/wallet-proof/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -69,8 +69,10 @@
         <div id="asked" class="answer" hidden></div>
         <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button></p>
         <div class="form">
-          <label for="note">Note (who asked, and what for)</label>
-          <input id="note" type="text" placeholder="For Bob's giveaway on Discord" autocomplete="off" maxlength="140">
+          <label for="for">Who asked (their name: it goes in the proof)</label>
+          <input id="for" type="text" placeholder="Bob" autocomplete="off" maxlength="40">
+          <label for="note">Note (what for)</label>
+          <input id="note" type="text" placeholder="The giveaway on Discord" autocomplete="off" maxlength="140">
           <label for="challenge">Challenge code (from the person who asked, if they gave one)</label>
           <input id="challenge" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
           <div id="message-box" hidden>
@@ -90,6 +92,8 @@
 
       <section id="ask" class="panel" hidden>
         <div class="form">
+          <label for="ask-name">Your name (they see it, and it goes in the proof)</label>
+          <input id="ask-name" type="text" placeholder="Bob" autocomplete="off" maxlength="40">
           <label for="ask-wallet">Their wallet (optional)</label>
           <input id="ask-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
           <button id="make-challenge" type="button">Make a challenge link</button>
@@ -106,6 +110,8 @@
         <ul id="findings" class="findings"></ul>
         <ul id="details"></ul>
         <div class="form">
+          <label for="expect-name">Your name (as in your challenge link)</label>
+          <input id="expect-name" type="text" placeholder="Bob" autocomplete="off" maxlength="40">
           <label for="expect">Your challenge code (to check it is in this proof)</label>
           <input id="expect" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
           <button id="recheck" type="button" class="secondary">Check again</button>
@@ -119,14 +125,14 @@
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readProofLink, verifyProof } from './tools/wallet-proof/src/proof.js';
 
 const proof = readProofLink(new URL(linkTheySent).search);
-const { ok, findings } = await verifyProof(proof, { expectChallenge: 'Ab3dEf7h' });
+const { ok, fresh, findings } = await verifyProof(proof, { expectChallenge: 'Ab3dEf7h', expectAsker: 'Bob' });
 console.log(ok, findings.map((f) => f.text));</pre></div>
 
     <details>
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>The message says which wallet, your note, the challenge code and the time. Kondor signs the SHA-256 of it, the same as koilib's <code>signMessage</code>.</li>
+        <li>The message says which wallet, who asked for it, your note, the challenge code and the time. The name of who asked is signed too, so a request someone passes on to the real owner shows the wrong name. Kondor signs the SHA-256 of it, the same as koilib's <code>signMessage</code>.</li>
         <li>Checking recovers the public key from the signature and turns it into an address. If it is the wallet in the message, only that wallet's owner could have signed.</li>
         <li>A copied proof can be shown again by someone else. That is what the challenge code is for: ask with a fresh code, and only accept a proof that holds it. The page shows ✅ only once you type your code.</li>
         <li>Only sign a proof on this page, and put who asked in the note ("for Bob on Discord"), so a proof made for one person can't be passed off to another.</li>
@@ -134,11 +140,11 @@ console.log(ok, findings.map((f) => f.text));</pre></div>
       </ul>
       <h3>What already exists</h3>
       <p>Bitcoin and Ethereum wallets have "sign message" and "verify message" (EIP-191 on Ethereum). Kondor and koilib can sign a message, but we found no page to make or check a wallet proof for Koinos.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-proof">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/wallet-proof">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Partner links
 
 Trusted outside services we recommend, each clearly marked with how it is tied to Koinos Tools.
-Page: https://bawcejawn.github.io/Koinos-Tools/partner-links/
+Page: https://koinos-tools.pages.dev/partner-links/
 
 ## How it works
 

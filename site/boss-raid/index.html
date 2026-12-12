@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Boss raid · Koinos Tools">
   <meta property="og:description" content="A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/boss-raid/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/boss-raid/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -57,7 +57,8 @@
     <ol class="steps">
       <li>Open a raid link, or paste the raid's address and press <strong>Look</strong>.</li>
       <li>Press <strong>Connect Kondor</strong> and pick your wallet.</li>
-      <li>Press <strong>Check before you sign</strong>, read the box, then <strong>Sign</strong> and approve in Kondor.</li>
+      <li>Press <strong>Check before you sign</strong>, read the box, then <strong>Sign</strong>. Kondor asks twice: approve the
+        <strong>aim</strong>, then the <strong>hit</strong> within about 2 minutes.</li>
       <li>Come back tomorrow (days change at midnight UTC) for your next hit.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each hit uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. A hit needs about 1 KOIN of Mana free (most raids ask for that as a limit; far less is used). <a href="../mana-calculator/">Check my Mana</a></p>
@@ -118,17 +119,19 @@ import { readRaid, rollDamage } from './tools/boss-raid/src/boss-raid.js';
 
 const raid = await readRaid(createReader({ network: 'mainnet' }), '1...raid address');
 console.log(raid.boss.left, 'health left');
-// a hit event carries the block id (seed): damage = 1 + sha256(block id, wallet, day) % biggest hit
-console.log(await rollDamage('0x1220...', '1...wallet', 20431, raid.settings.maxHit));</pre></div>
+// a hit event carries both block ids (aimSeed, seed): damage = 1 + sha256(aim block id, hit block id, wallet, day) % biggest hit
+console.log(await rollDamage('0x1220...aim' + '1220...hit', '1...wallet', 20431, raid.settings.maxHit));</pre></div>
 
     <details>
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/1</code>): nobody can change its code, and it
+        <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/2</code>): nobody can change its code, and it
           has no owner. Its name, boss health and biggest hit are set once, when it is put on the chain.</li>
-        <li>A wallet signs its own hit, once per UTC day. Damage = 1 + (first 8 bytes of sha256(block id + wallet + day)) mod the
-          biggest hit, never more than the health left. The hit event keeps the block id, so anyone can check it.</li>
+        <li>A wallet hits once per UTC day, in two steps. The <strong>aim</strong> uses up the day's turn and records the block
+          it lands in; no damage is rolled then. The <strong>hit</strong> must land in one of the next 40 blocks. Damage = 1 +
+          (first 8 bytes of sha256(aim block id + hit block id + wallet + day)) mod the biggest hit, never more than the
+          health left. The hit event keeps both block ids, so anyone can check it.</li>
         <li>The last hit slays the boss: that wallet is the slayer, and a new boss with full health appears. Each boss keeps its
           top 10 hitters by damage.</li>
         <li>A hit must come from a plain wallet (not a smart wallet), be the only thing in its transaction, and be paid by
@@ -138,18 +141,20 @@ console.log(await rollDamage('0x1220...', '1...wallet', 20431, raid.settings.max
         <li>No tokens move and the contract calls no other contract. Honest limits: one person can use many wallets (each hit
           still costs Mana); a block producer could pick which block a hit lands in; and a player who sends another
           transaction just before the hit, in the same block, could see the roll and empty the wallet's Mana so a bad hit
-          fails and is tried again later. Nothing of value is won.</li>
+          fails. Because the aim already used up the day's turn, that player can only try again in the few blocks left
+          before the hit's window closes, not all day. A contract can't read an older block's id, so this can't be closed
+          fully. Nothing of value is won.</li>
         <li>This page reads only through the read-only client, decodes with fixed code, and builds the hit with the ABI in
           this repo. To put a raid on a chain, use <code>deployRaid</code> in <code>tools/boss-raid/src/send.js</code> (local
           test chains only until the audits are done).</li>
       </ul>
       <h3>What already exists</h3>
       <p>No community boss game on Koinos was found. It reuses the game kit's sealed set-up and the escrow's checked sending.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/boss-raid">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/boss-raid">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -30,10 +30,10 @@ test('starter-app page', { timeout: 5 * 60_000 }, async (t) => {
     const nodeCalls = [];
     page.on('request', (r) => { if (r.method() === 'POST') nodeCalls.push(r.url()); });
     await page.goto(`${site}/starter-app/`);
-    assert.match(await page.textContent('#command'), /^npx\.cmd --yes degit@2\.8\.4 bawcejawn\/Koinos-Tools\/tools\/starter-app\/template my-koinos-app; cd my-koinos-app; npm\.cmd install; npm\.cmd start$/);
-    assert.match(await page.textContent('#command-unix'), /^npx --yes degit@2\.8\.4 .* npm start$/);
+    assert.match(await page.textContent('#command'), /^\$c='[0-9a-f]{40}'; irm .*get-starter\.mjs \$c [0-9a-f]{64} my-koinos-app$/);
+    assert.match(await page.textContent('#command-unix'), /^c=[0-9a-f]{40}; curl .*shasum -a 256 -c - && node get-starter\.mjs "\$c" [0-9a-f]{64} my-koinos-app$/);
     await page.fill('#folder', 'coffee-shop');
-    assert.match(await page.textContent('#command'), / coffee-shop; cd coffee-shop;/);
+    assert.match(await page.textContent('#command'), / coffee-shop$/);
     await page.fill('#folder', 'my app; del *');
     assert.match(await page.textContent('#folder-status'), /folder name/);
     assert.equal(await page.textContent('#command'), '', 'no line to copy until the name is fixed');

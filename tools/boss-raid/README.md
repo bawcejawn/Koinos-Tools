@@ -1,18 +1,20 @@
 # Boss raid
 
-One giant monster for a whole community. Every wallet hits it once a UTC day, the damage comes from the block the hit
-lands in, and whoever gives the last hit is the slayer; then a new boss appears.
-Page: https://bawcejawn.github.io/Koinos-Tools/boss-raid/
+One giant monster for a whole community. Every wallet hits it once a UTC day in two steps (aim, then hit), the damage
+comes from the blocks they land in, and whoever gives the last hit is the slayer; then a new boss appears.
+Page: https://koinos-tools.pages.dev/boss-raid/
 
 ## How it works
 
-- `contract/`: the raid contract (template `koinos-tools-boss-raid/1`), one per raid, sealed for good, with no owner.
+- `contract/`: the raid contract (template `koinos-tools-boss-raid/2`), one per raid, sealed for good, with no owner.
   Set up once in its deploy transaction (signed by the raid address): name, boss health (up to 1,000,000,000,000) and
-  the biggest hit. `hit` is signed and paid by the player, from a plain wallet (no contract code), directly, as the
-  only operation in its transaction, with no other payee and a Mana limit of at least the raid's `min_rc` (set at
-  set-up, at least 0.01 KOIN; 1 KOIN by default), once per UTC day, so no code the player controls can see the roll and
-  undo it inside the hit's own transaction. Damage = 1 + (first 8 bytes of
-  sha256(block id ++ wallet ++ day)) mod the biggest hit, capped at the health left; the hit event keeps the block id.
+  the biggest hit. A day's hit is two transactions (audit AB-137): `aim` uses up the day's turn and records the id and
+  height of the block it lands in (no damage is rolled), then `hit` must land within `STRIKE_BLOCKS` (40) blocks
+  after it. Each is signed and paid by the player, from a plain wallet (no contract code), directly, as the only
+  operation in its transaction, with no other payee and a Mana limit of at least the raid's `min_rc` (set at set-up, at
+  least 0.01 KOIN; 1 KOIN by default), so no code the player controls can see the roll and undo it inside the hit's own
+  transaction. Damage = 1 + (first 8 bytes of sha256(aim block id ++ hit block id ++ wallet ++ aim day)) mod the
+  biggest hit, capped at the health left; the hit event keeps both block ids (`aim_seed`, `seed`).
   The hit that takes the health to 0 slays the boss (round record: slayer, end time, hits, top 10 by damage) and a new
   boss with full health appears. No tokens, no calls to other contracts, no stored lock (every check before the first
   write). Messages and methods live in `contract/messages.js`; `node scripts/contract-codegen.js tools/boss-raid/contract`
@@ -20,12 +22,15 @@ Page: https://bawcejawn.github.io/Koinos-Tools/boss-raid/
 - `src/boss-raid.js`: reads a raid through the starter kit's read-only client and decodes with fixed code: `readRaid`
   (checks the code fingerprint and the seal), `readPlayer`, `readRound`, `readDamage`, `rollDamage` (check a hit
   yourself), plain words.
-- `src/send.js`: `sendHit` (checks, then the escrow's checked sending, signed in the person's own wallet) and
+- `src/send.js`: `sendHit` (checks, then the aim and the hit through the escrow's checked sending, signed in the
+  person's own wallet: the wallet asks twice; if an aim is already waiting, only the hit) and
   `deployRaid` (local test chains only until the audits are done).
 - Honest limits: one person can use many wallets (each hit still costs Mana); a block producer could pick which block
   a hit lands in; and a player who sends another transaction just before the hit, in the same block, could see the
-  roll there and empty the wallet's Mana so a bad hit fails and is tried again later (a contract can't read an older
-  block's id, so this can't be closed). Nothing of value is won.
+  roll there and empty the wallet's Mana so a bad hit fails. Because the aim already used up the day's turn, such a
+  player can only try again in the blocks left in the 40-block window, not all day as with the old one-step build
+  `/1` (which the reader no longer accepts); a hit that misses the window is lost. A contract can't read an older
+  block's id, so this can't be closed fully. Nothing of value is won.
 
 ## Putting a raid on a chain
 

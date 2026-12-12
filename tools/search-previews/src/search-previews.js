@@ -2,7 +2,7 @@
 // when its link is shared, the sitemap search engines read, and RSS feeds for New on Koinos and This week.
 // No network: everything is made from site/tools.json and the site's own files. Runs in Node.js 22+ and the browser.
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_NAME = 'Koinos Tools';
 export const IMAGE = 'assets/share-card.png';
 export const IMAGE_ALT = 'Koinos Tools: free tools for everyone on Koinos';
@@ -14,11 +14,14 @@ const MAX_DESCRIPTION = 200;
 export const EXTRA_PAGES = Object.freeze({
   '': { title: SITE_NAME, description: 'Free, open tools and standards for the whole Koinos community. Nothing to install, no sign-up, never asks for your keys.' },
   contents: { title: `All tools · ${SITE_NAME}`, description: 'Every Koinos Tools page in one list, sorted into groups: wallet, trading, network, developer, create and play.' },
-  roadmap: { title: `Roadmap · ${SITE_NAME}`, description: 'Everything built and planned for Koinos Tools, in order, with what comes next.' },
 });
 
+// Characters XML 1.0 forbids (most controls, U+FFFE/U+FFFF) and lone surrogate halves: one of them makes the whole
+// feed.xml unreadable (audit AB-146), so they are dropped before escaping.
+const NOT_XML = /[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
 export function escapeAttr(text) {
-  return String(text ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(text ?? '').replace(NOT_XML, '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 const escapeXml = escapeAttr;
 const unescapeAttr = (text) => String(text).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -151,7 +154,7 @@ export function mondayOf(time) {
 
 /**
  * RSS for This week on Koinos, from the page's summary (summarizeWeek of tools/this-week). One entry per calendar week,
- * so a reader sees one new item a week, not one every 30 minutes; its numbers are the latest for that week.
+ * so a reader sees one new item a week, not one every hour; its numbers are the latest for that week.
  */
 export function thisWeekFeed(summary, base = SITE_URL) {
   const page = urlOf('this-week', base);

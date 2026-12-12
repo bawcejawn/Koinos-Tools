@@ -2,7 +2,7 @@
 // Fixed text only: no network, nothing saved, nothing signed. Runs in Node.js 22+ and in the browser.
 // Every "try it" link points at a LIVE tool (checked by linkOf and by the tests), or at a fixed https site.
 
-export const BOOK_URL = 'https://sams-koinos-book.github.io/';
+export const BOOK_URL = 'https://sams-koinos-book.pages.dev/';
 export const AFP_URL = 'https://afewpools.com/';
 export const KONDOR_URL = 'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl';
 

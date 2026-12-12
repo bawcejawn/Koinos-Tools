@@ -30,6 +30,11 @@ test('glossary page', { timeout: 5 * 60_000 }, async (t) => {
     const node = await pretendNode(page, { site });
     await page.goto(base);
     await page.waitForFunction((n) => document.querySelectorAll('#words article').length === n, WORDS.length);
+    // The A-Z bar: 26 letters; M jumps to the first M word and lights it up.
+    assert.equal(await page.locator('#az a, #az span').count(), 26);
+    await page.click('#az a:text-is("M")');
+    await page.waitForSelector('.glossary-here');
+    assert.match(await page.textContent('.glossary-here h3'), /^M/);
     await page.fill('#q', 'mana');
     assert.equal(await page.textContent('#words article:first-child h3'), 'Mana');
     assert.match(await page.textContent('#words article:first-child'), /refills by itself/);
@@ -59,6 +64,10 @@ test('glossary page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(`${base}?q=burn#vhp`);
     await page.waitForSelector('#vhp.glossary-here');
     assert.equal(await page.inputValue('#q'), '', 'the search is cleared so the word can show');
+    // Upgrade pass: words inside a sentence link to their own card.
+    await page.click('#koin p a[href="#mana"]');
+    await page.waitForSelector('#mana.glossary-here');
+    assert.equal(await page.locator('.glossary-here').count(), 1, 'only the newest word is lit');
     assert.deepEqual(seen.errors, []);
     await page.close();
   });

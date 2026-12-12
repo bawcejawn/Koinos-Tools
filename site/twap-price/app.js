@@ -4,6 +4,7 @@
 import { SimPool, attackStory, seededRandom } from '../lib/tools/twap-price/src/simulate.js';
 import { deviationBps, q64ToDecimal, q64ToSignificant, MIN_WINDOW_S } from '../lib/tools/twap-price/src/twap.js';
 import { KNOWN_FEEDS, findFeed } from '../lib/tools/twap-price/src/sources.js';
+import { addTokenPicker } from '../assets/token-picker.js';
 
 const $ = (id) => document.getElementById(id);
 const E8 = 10n ** 8n;
@@ -157,6 +158,7 @@ $('source').addEventListener('change', () => {
 $('advanced').addEventListener('toggle', () => {
   if ($('advanced').open) $('source').value = OTHER;
 });
+for (const id of ['token-a', 'token-b']) addTokenPicker($(id));
 for (const id of ['feed', 'token-a', 'token-b', 'custom-url']) $(id).addEventListener('input', () => { $('source').value = OTHER; });
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';

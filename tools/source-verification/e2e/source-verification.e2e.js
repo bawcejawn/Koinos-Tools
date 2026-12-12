@@ -188,7 +188,7 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
     }));
 
     await page.route('**/source-verification/records/index.json', (route) => route.fulfill({
-      contentType: 'application/json', body: JSON.stringify(buildIndex([record])),
+      contentType: 'application/json', body: JSON.stringify((() => { const i = buildIndex([record]); i.records[0].deployments = [{ network: 'mainnet', address: '1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9' }]; return i; })()),
     }));
 
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -202,6 +202,8 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
       ['Project website (tiny.example.com)', 'https://tiny.example.com/', 'noopener noreferrer'],
     ]);
     assert.equal(await page.$$eval('#verified-list img', (i) => i.length), 0);
+    // Each mainnet address in the list has a one-tap Check it button (not pressed here: it would read mainnet).
+    assert.equal(await page.locator('#verified-list button.pick-verified').count(), 1);
     await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
@@ -224,6 +226,7 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
     await page.waitForFunction(() => /^Verified/.test(document.querySelector('#verdict').textContent), null, { timeout: 30_000 });
     // Same code as the record, but this address is not one of its listed deployments: maybe a copy.
     assert.equal(await page.textContent('#verdict'), `Verified code: the same code as "${record.name}"`);
+    assert.equal(await page.locator('#verdict .verified-stamp').count(), 0, 'a possible copy gets no stamp');
     assert.match(await page.textContent('#details'), /cannot tell whether this is the original or a copy/);
     assert.equal((await page.textContent('#fingerprint')).trim(), record.codeSha256);
     assert.equal(await page.$$eval('#details img', (i) => i.length), 0);

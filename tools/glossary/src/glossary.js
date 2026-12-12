@@ -119,3 +119,33 @@ export function findWords(query, { topic = null, words = WORDS } = {}) {
 export function wordById(id, words = WORDS) {
   return words.find((w) => w.id === id) ?? null;
 }
+
+/**
+ * Upgrade pass (2026-12-11): a word's sentence split into plain text and links to other words it mentions
+ * (the first time each, whole words only, never itself). Returns [string | { id, text }].
+ */
+export function linkWords(text, selfId, words = WORDS) {
+  const names = [];
+  for (const w of words) {
+    if (w.id === selfId) continue;
+    for (const n of [w.word, ...(w.also ?? [])]) if (n && n.length > 2) names.push({ id: w.id, name: n });
+  }
+  names.sort((a, b) => b.name.length - a.name.length); // "Mana sponsor" before "Mana"
+  const parts = [];
+  const used = new Set();
+  let rest = String(text ?? '');
+  while (rest) {
+    let best = null;
+    for (const n of names) {
+      if (used.has(n.id)) continue;
+      const m = new RegExp(`(^|[^\\p{L}\\p{N}])(${n.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![\\p{L}\\p{N}])`, 'iu').exec(rest);
+      if (m && (!best || m.index + m[1].length < best.at)) best = { at: m.index + m[1].length, len: m[2].length, id: n.id };
+    }
+    if (!best) { parts.push(rest); break; }
+    if (best.at) parts.push(rest.slice(0, best.at));
+    parts.push({ id: best.id, text: rest.slice(best.at, best.at + best.len) });
+    used.add(best.id);
+    rest = rest.slice(best.at + best.len);
+  }
+  return parts;
+}

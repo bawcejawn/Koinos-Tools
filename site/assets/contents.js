@@ -99,8 +99,7 @@ function draw(registry) {
     make('ul', { class: 'toc-list' },
       ...OWN_SITES.map((x) => make('li', {}, make('a', { href: x.href, rel: 'noopener', target: '_blank' }, make('span', { class: 'toc-icon', 'aria-hidden': 'true', text: x.icon }), make('strong', { text: x.name })), make('span', { class: 'toc-tagline', text: `${x.tagline} (its own site)` }))),
       make('li', {}, make('a', { href: '../' }, make('span', { class: 'toc-icon', 'aria-hidden': 'true', text: '🏠' }), make('strong', { text: 'Home' })), make('span', { class: 'toc-tagline', text: '"What do you want to do?" and every group' })),
-      make('li', {}, make('a', { href: '../roadmap/' }, make('span', { class: 'toc-icon', 'aria-hidden': 'true', text: '🗺️' }), make('strong', { text: 'Roadmap' })), make('span', { class: 'toc-tagline', text: 'Everything planned, in build order' })),
-      make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', rel: 'noopener', target: '_blank' }, make('span', { class: 'toc-icon', 'aria-hidden': 'true', text: '💻' }), make('strong', { text: 'Source code' })), make('span', { class: 'toc-tagline', text: 'Free and open, MIT licensed' })))));
+      make('li', {}, make('a', { href: 'https://gitlab.com/bawcejawn-group/koinos-tools', rel: 'noopener', target: '_blank' }, make('span', { class: 'toc-icon', 'aria-hidden': 'true', text: '💻' }), make('strong', { text: 'Source code' })), make('span', { class: 'toc-tagline', text: 'Free and open, MIT licensed' })))));
   const total = parts.reduce((n, p) => n + p.sections.reduce((m, s) => m + s.tools.length, 0), 0);
   const count = document.getElementById('contents-count');
   const filter = document.getElementById('contents-filter');

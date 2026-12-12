@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Swap links and swap box · Koinos Tools">
   <meta property="og:description" content="Make a link that opens a ready-made swap on A Few Pools, or copy the A Few Pools swap box for your own site. Links only.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/swap-links/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/swap-links/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -77,6 +77,9 @@
       <h3>Your link</h3>
       <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
       <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
+      <p class="hint">Or show it as a QR code: a phone camera opens the same swap.</p>
+      <canvas id="swap-qr" class="qr" width="240" height="240" aria-label="QR code of your swap link"></canvas>
+      <p><a id="swap-qr-download" class="button secondary" download="swap-link-qr.png" href="#">Save the QR code</a></p>
 
       <h3>Swap box for your website</h3>
       <p class="hint">Paste this where your site allows HTML. The box shows a live quote and opens A Few Pools to swap; nothing is signed inside it.</p>
@@ -109,11 +112,11 @@ console.log(embedSnippet({ from: 'KOIN', to: 'vUSDT', theme: 'light' }));</pre><
         <li>A Few Pools has the swap page and the box at afewpools.com. This page only makes the links to them, for people who do not want to type addresses.</li>
       </ul>
       <h3>For developers</h3>
-      <p>One file, no dependencies. Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/swap-links">the tool's README</a>.</p>
+      <p>One file, no dependencies. Code, tests and notes: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/swap-links">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

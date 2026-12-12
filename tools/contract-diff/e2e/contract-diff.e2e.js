@@ -144,10 +144,16 @@ test('contract diff on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const base = `http://127.0.0.1:${server.address().port}/contract-diff/`;
 
     await page.goto(base);
+    // Both boxes suggest the known contracts by name (from this site's own list).
+    await page.waitForFunction(() => document.querySelectorAll('#first-contracts option').length > 3);
+    assert.equal(await page.getAttribute('#second', 'list'), 'first-contracts');
     await page.fill('#first', address);
     await page.click('#lookup button[type=submit]');
     await page.waitForSelector('#result-box:not([hidden])');
     assert.equal(await page.locator('#versions tr').count(), 4);
+    // A link to share the result opens the same comparison.
+    await page.waitForSelector('#share-row button');
+    assert.equal(await page.getAttribute('#share-row button', 'data-copy-text'), `${base}?a=${address}`);
     assert.match(await page.textContent('#versions tr:first-child'), /Version 4 \(now\)/);
     assert.match(await page.textContent('#summary'), /These are different/);
     assert.match(await page.textContent('#summary'), /look the same: the change is inside the code/);

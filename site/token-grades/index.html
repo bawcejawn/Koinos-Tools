@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Every token, graded · Koinos Tools">
   <meta property="og:description" content="The token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/token-grades/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/token-grades/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -72,9 +73,11 @@
       <button id="more" type="button" class="secondary" hidden>Show more</button>
     </section>
 
+    <div data-sponsor-spot hidden></div>
+
     <h2>Code example</h2>
     <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://bawcejawn.github.io/Koinos-Tools/token-grades/grades.json');
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const res = await fetch('https://koinos-tools.pages.dev/token-grades/grades.json');
 const { tokens } = await res.json();
 // Each token: { address, symbol, name, letter ('A'..'F', missing = not graded yet), score, worst, pool, checkedAt }
 console.log(tokens.filter((t) =&gt; t.letter === 'A').map((t) =&gt; t.symbol));</pre></div>
@@ -84,16 +87,16 @@ console.log(tokens.filter((t) =&gt; t.letter === 'A').map((t) =&gt; t.symbol));<
       <h3>How it works</h3>
       <ul>
         <li>The token list comes from chain memory: every contract on Koinos mainnet that answers like a token (KoinDX pool shares left out).</li>
-        <li>Every 30 minutes the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
+        <li>Every hour the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
         <li>This page only reads <code>grades.json</code> from this site. It never reads the chain, signs or sends anything.</li>
       </ul>
       <h3>What already exists</h3>
       <p>Koinos explorers list tokens but do not grade them, and swap sites show only the tokens they list. Nothing else grades every token on the chain. Code and tests:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-grades">the tool's README</a>.</p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-grades">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

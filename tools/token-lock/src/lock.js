@@ -12,7 +12,7 @@
 // the Mana; what the wallet signed is compared, field by field, with what was built; then it is sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
@@ -21,6 +21,7 @@ import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 };
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
@@ -321,13 +322,48 @@ export async function depositStyle(template, token, hasApprove) {
   return (await hasApprove(token)) ? 'approve' : 'pull';
 }
 
+
+// Audit AB-122 (2026-12-10): anyone can make a lock (or a pool) in any token for anyone, and the page lists it under
+// that wallet. Claiming, staking, collecting or adding tokens runs that token's own code inside a transaction the
+// person's wallet signed, and on Koinos a plain wallet's signature counts for every contract in the transaction, so
+// a fake token can move everything the wallet holds. On mainnet every action whose token is not on the verified token
+// list therefore needs an explicit "I understand the risk" (the same rule and words as the escrow, AB-108).
+export const UNVERIFIED_RISK = 'A token that is not on the verified token list runs its own code inside your transaction, '
+  + 'and a fake one can take everything in your wallet, not only this amount.';
+
+/** The tokens whose code an action's transaction runs (kind + the lock/pool/params it was built from). */
+export function actionTokens(kind, params = {}, ctx = {}) {
+  const pool = ctx.pool ?? {};
+  switch (kind) {
+    case 'create_lock': return [params.token];
+    case 'claim_lock': return [ctx.lock?.token];
+    case 'stake': case 'unstake': return [pool.stakeToken];
+    case 'claim_rewards': case 'fund_pool': return [pool.rewardToken];
+    case 'claim_bonus': case 'fund_bonus': return [pool.bonusToken];
+    default: return []; // set_beneficiary, extend_lock, create_pool, loosen_pool_limits, set_pool_admin: no token call
+  }
+}
+
+/** Which of `tokens` are not on the verified list. Mainnet only (on a test chain nothing is real). */
+export function unverifiedActionTokens(tokens, network, verified) {
+  if (network !== 'mainnet') return [];
+  const ok = verified instanceof Set ? verified : new Set(verified ?? []);
+  return [...new Set((tokens ?? []).map((t) => String(t ?? '')))].filter((t) => !ok.has(t));
+}
+
+/** Builds one action: { operations, lines, deposit?, oneWay?, tokens } (tokens: see actionTokens). */
+export async function buildAction(kind, params, ctx) {
+  const built = await buildActionOps(kind, params, ctx);
+  return { ...built, tokens: actionTokens(kind, params, ctx) };
+}
+
 /**
  * Builds one action -> { operations, lines } (lines = plain sentences of what it does). Pure: nothing
  * is signed or sent. ctx: { locker, wallet, nowMs, token: { symbol, decimals } (the token involved),
  * lock (for lock actions), pool (for pool actions), stake (for unstake) }.
  * params are the form's text values.
  */
-export async function buildAction(kind, params, ctx) {
+async function buildActionOps(kind, params, ctx) {
   const { locker, wallet } = ctx;
   if (!ADDRESS.test(String(locker))) throw new Error('Open a token lock first.');
   if (!ADDRESS.test(String(wallet))) throw new Error('Connect your wallet first.');
@@ -348,7 +384,8 @@ export async function buildAction(kind, params, ctx) {
   const show = (v) => `${formatAmount(v, dec)} ${sym}`.trim();
   const address = (v, label) => {
     const a = String(v ?? '').trim();
-    if (!ADDRESS.test(a)) throw new Error(`${label}: paste a Koinos address.`);
+    if (isAddressTypo(a)) throw new Error(`${label}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(a)) throw new Error(`${label}: paste a Koinos address.`);
     if (a === locker) throw new Error(`${label}: must be a wallet, not the token lock itself.`);
     return a;
   };
@@ -545,7 +582,8 @@ export async function buildAction(kind, params, ctx) {
           (pool.lockMs ?? 0n) > 0n
             ? `Your whole stake in this pool is then locked until about ${new Date(Number((now > pool.startMs ? now : pool.startMs) + pool.lockMs)).toLocaleString()}${pool.earlyExit ? ' (you may leave sooner, but you give up your unclaimed rewards)' : ': nobody can take it out sooner, not even you'}.`
             : 'You can take it back at any time.',
-          ...((pool.minStake ?? 0n) > 0n && (ctx.stake?.staked ?? 0n) + amount < pool.minStake ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
+          // (a minimum of 0 never shows: a positive amount is never below it; AB-147 M0026 was this redundant check)
+          ...((ctx.stake?.staked ?? 0n) + amount < (pool.minStake ?? 0n) ? [`Note: this pool's minimum stake is ${show(pool.minStake)}: the contract will refuse less.`] : []),
         ],
         deposit: { token: pool.stakeToken, amount, style },
       };
@@ -824,8 +862,12 @@ export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name
 }
 
 /** Sends one built action from the signer's wallet. built = buildAction(...)'s answer. */
-export async function sendAction({ provider, nodeUrl, signer, locker, built, network, waitMs = 90_000, onStep = () => {} }) {
+export async function sendAction({ provider, nodeUrl, signer, locker, built, network, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !built) throw new TypeError('provider, nodeUrl, signer and built are required');
+  // AB-122: built by buildAction, so it always names its tokens; an unknown token list is refused, never guessed.
+  if (!Array.isArray(built.tokens)) throw new Error('This action does not say which tokens it runs. Press Review again. Nothing was sent.');
+  const risky = unverifiedActionTokens(built.tokens, network, verified);
+  if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const read = await readTokenLock({ provider, nodeUrl }, locker);
@@ -858,8 +900,8 @@ export function describeError(error, step) {
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
     return 'It was sent, but the node did not confirm it in time. Look again in a minute before trying again.';
   }
-  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return explainError(error)?.message ?? message;
 }

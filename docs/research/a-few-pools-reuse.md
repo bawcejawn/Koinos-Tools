@@ -292,3 +292,14 @@ No keys, seeds or tokens were found in the files read for this note.
 - Site tests for escaping, Content Security Policy, framing and a stale service worker
   (`tests/site/site-escape.test.js`, `site.rt-web-*.test.js`).
 - Workflows with least-privilege permissions and actions pinned to a commit hash.
+
+## Item 94: Price impact warning (part of the swap quote)
+
+Apps that use the swap quote get one call, `priceWarning(quote)`, that says "this swap moves the price 12%" in plain words
+before signing, and asks the person to confirm at 5% or more, so a big swap on a thin pool is not signed by accident.
+
+- **Prior art:** Uniswap's interface warns at 3% and asks for a typed confirmation at 15%; 1inch and most wallets show a
+  red "high price impact" line. The quote already carried `priceImpactBps` (fees included); nothing on Koinos turned it into
+  a warning. Our levels are stricter (1% note, 5% confirm) because Koinos pools are thin.
+- **Where:** `tools/swap-quote/src/format.js` (`IMPACT`, `priceWarning`), the swap quote page's impact line, and step 4 of
+  "Running a quote" in the standard. No change to the quote format (no new version).

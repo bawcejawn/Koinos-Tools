@@ -12,7 +12,9 @@ copy-and-run was found. We build on koilib, kondor-js and long (pinned, from npm
 preview before signing; we copy no one's app.
 
 **How it is built.** A plain HTML and JavaScript folder (`tools/starter-app/template/`), no bundler, so a beginner can read
-every line. One PowerShell line copies it with degit (pinned 2.8.4), installs the three libraries at exact versions with
+every line. One PowerShell line downloads `tools/starter-app/get.mjs` from one pinned commit (checked by SHA-256),
+which copies the template from that commit only if every file matches the pinned fingerprint (degit was dropped:
+2.8.4 cannot read this GitLab repo), installs the three libraries at exact versions with
 install scripts off, and starts `serve.js`, which serves only the app's own files on 127.0.0.1. Sends: transfer operation
 from koilib's built-in token ABI, Mana limit = the account's Mana capped by `maxManaKoin`, Kondor gets plain data plus the
 ABI, the preview add-on (v1, integrity-pinned) shows the send first. Amounts are exact integer math (no floats, no commas),

@@ -1,5 +1,5 @@
 // Report a scam: the page. It reads only this site's own reports.json, never the chain, and never sends anything:
-// "Open the report form" opens GitHub's issue form in a new tab, filled in, for the person to send themselves.
+// "Open the report form" opens a new GitLab issue in a new tab, filled in, for the person to send themselves.
 // Everything from the file or the person is shown as text (textContent), never as HTML.
 
 import { REASON_WORDS, cleanTarget, reportUrl, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
@@ -10,7 +10,7 @@ const ui = {
   kind: $('kind'), target: $('target'), reason: $('reason'), open: $('open'), reportStatus: $('report-status'),
 };
 const KIND_WORDS = { token: 'Token', contract: 'Contract', wallet: 'Wallet', site: 'Website' };
-const ISSUES = 'https://github.com/bawcejawn/Koinos-Tools/issues/';
+const ISSUES = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/';
 let reports = null;
 
 function el(tag, { text, cls, ...attrs } = {}, ...children) {
@@ -84,9 +84,9 @@ function openForm() {
   if (reports?.reports.some((r) => r.target === target)) {
     return say(ui.reportStatus, 'This one is already reported and checked. Thank you!', 'good');
   }
-  // With noopener, window.open always returns null: GitHub never gets a handle on this page.
+  // With noopener, window.open always returns null: GitLab never gets a handle on this page.
   window.open(reportUrl({ kind, target, reason: ui.reason.value }), '_blank', 'noopener,noreferrer');
-  say(ui.reportStatus, 'GitHub opened in a new tab. Add what happened, then press Create.', 'good');
+  say(ui.reportStatus, 'GitLab opened in a new tab. Add what happened, then press Create issue.', 'good');
 }
 
 const params = new URLSearchParams(location.search);

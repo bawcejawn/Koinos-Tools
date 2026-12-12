@@ -20,6 +20,7 @@ import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 import { checkRequestedTransaction } from './link.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export { isMainnetChainId };
 
@@ -193,10 +194,10 @@ export class KeySession {
   }
 
   /** Signs a "Koinos wallet proof" message (tools/wallet-proof); refuses anything else. */
-  async signWalletProof({ note = '', challenge = '', date = new Date() } = {}) {
+  async signWalletProof({ asker = '', note = '', challenge = '', date = new Date() } = {}) {
     let message;
     try {
-      message = proofMessage({ address: this.address, note, challenge, date });
+      message = proofMessage({ address: this.address, asker, note, challenge, date });
     } catch (e) {
       throw new SaidHere(e.message);
     }
@@ -295,7 +296,8 @@ export function networkOf(chainId) {
 export async function prepareSend({ provider, session, token, to, raw, memo = '', expectChainId }) {
   if (!provider || !session) throw new TypeError('provider and session are required');
   if (!ADDRESS.test(String(token ?? ''))) throw new SaidHere('Pick a token. Nothing was sent.');
-  if (!ADDRESS.test(String(to ?? ''))) throw new SaidHere('That is not a Koinos address. Check it and try again. Nothing was sent.');
+  if (isAddressTypo(to)) throw new SaidHere('That address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
+  if (!isKoinosAddress(to)) throw new SaidHere('That is not a Koinos address. Check it and try again. Nothing was sent.');
   if (typeof memo !== 'string' || memo.length > 140) throw new SaidHere('The note can be at most 140 letters. Nothing was sent.');
   const from = session.address;
   const chainId = await provider.getChainId();

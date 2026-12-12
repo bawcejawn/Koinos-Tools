@@ -387,3 +387,33 @@ test('AB-117: a token cannot write its own sentence: symbols are cut to 12 safe 
   assert.doesNotMatch(s.join(' '), /verified list|bonus/);
   assert.match(s.at(-1), new RegExp(`^Tokens: KOIN\\.KoinosT is the token at ${TKN}`));
 });
+
+// AB-147 M0024: a FULL page of history means there may be more: the next page is read too.
+test('checkEscrowHistory reads the next page when a page comes back full', async () => {
+  const code = Buffer.from('other code');
+  const entry = (seq, ops) => ({ seq_num: String(seq), trx: { transaction: { operations: ops }, receipt: {} } });
+  const pages = [[entry(0, [{ call_contract: {} }]), entry(1, [{ call_contract: {} }])], [entry(2, [{ upload_contract: { contract_id: ESC, bytecode: code.toString('base64url') } }])]];
+  const asked = [];
+  const provider = { call: async (m, p) => { asked.push(p.seq_num); return { values: pages[asked.length - 1] ?? [] }; } };
+  const r = await checkEscrowHistory(provider, ESC, { pageSize: 2 });
+  assert.deepEqual(asked, ['0', '2']);
+  assert.match(r.reason, /Other code was put at this address/);
+});
+
+test('AB-133: a named taker with a one-letter typo is a problem shown before the wallet opens', () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const { problems } = readCreateForm({ maker: A, taker: typo(B), giveToken: TKN, giveAmount: '1', getToken: KOIN, getAmount: '1', days: '1' }, metas, NOW);
+  assert.match(problems.join(' '), /take it.*typo|checksum/);
+});
+
+test('AB-006: a Pocket Signer Cancel after the signed test copy gets the test-copy note too', async () => {
+  const { describeError, TEST_COPY_NOTE } = await import('../src/escrow.js');
+  const wallet = (message, extra = {}) => Object.assign(new Error(message), { fromWallet: true }, extra);
+  for (const msg of ['You pressed Cancel in Pocket Signer. Nothing was signed.', 'Cancelled. Nothing was signed.', 'Pocket Signer was disconnected. Nothing was signed.']) {
+    const said = describeError(wallet(msg, { afterTestRun: true }), 'sign');
+    assert.ok(said.includes(TEST_COPY_NOTE), said);
+    assert.match(said, /^You said no in Pocket Signer\./);
+    assert.equal(describeError(wallet(msg), 'sign'), 'You said no in Pocket Signer. Nothing was sent.');
+  }
+  assert.equal(describeError(wallet('Request rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
+});

@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Raffle and giveaway with provably fair winners · Koinos Tools">
   <meta property="og:description" content="Pick giveaway winners with future Koinos blocks, so nobody, not even the host, can choose who wins, and anyone can check it.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/raffle/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/raffle/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="rules.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="santa.js"></script>
+  <script type="module" src="bracket.js"></script>
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
@@ -37,7 +39,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Pick giveaway winners from Koinos blocks that did not exist yet when you published your list. Anyone with the list can press <strong>Draw</strong> and get the same winners.</p>
+        <p>Paste a list of names, lock it, and the winners are picked by Koinos blocks that did not exist yet when you posted. Anyone who opens your link presses <strong>Draw</strong> and gets the same winners. No wallet, no crypto needed: made for streamers, teachers and clubs too.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -52,7 +54,7 @@
       <li><strong>Host:</strong> paste the entries below, one per line, pick how many winners, press <strong>Lock the list</strong>.</li>
       <li>Post the text it shows (and the list file) right away, before the start block about 10 minutes later.</li>
       <li>About 13 minutes later, press <strong>Draw</strong> and post the result.</li>
-      <li><strong>Checking:</strong> open the post's link, load the list file, press <strong>Draw</strong>: same winners.</li>
+      <li><strong>Checking:</strong> open the post's link and press <strong>Draw</strong>: same winners. (A very long list does not fit in the link: then load the list file first.)</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
@@ -108,8 +110,9 @@
     <div id="announce-box" hidden>
       <p>Post this now:</p>
       <div class="code"><button type="button" class="copy" data-copy="announce">Copy</button><pre id="announce"></pre></div>
+      <p id="link-note" class="hint"></p>
       <p><button type="button" id="download" class="secondary">Download the list file</button>
-        <span class="hint">Post it too, so others can check.</span></p>
+        <span class="hint">Keep it, or post it too, so others can check.</span></p>
     </div>
     </section>
 
@@ -133,8 +136,91 @@
     </section>
     </section>
 
+    <section class="santa-card" id="santa" aria-labelledby="santa-title">
+    <h2 id="santa-title">🎅 Secret Santa draw</h2>
+    <p>A fair gift draw for a family, a class or an office. Everyone gets their own link that shows only who they
+      give to. The matches come from Koinos blocks that do not exist yet when you lock the names, so nobody, not even
+      you, can pick them. No wallet and no sign-up.</p>
+    <div id="santa-person" hidden>
+      <p class="santa-you">Hi <strong id="santa-you"></strong>, you give a gift to:</p>
+      <p class="santa-to" id="santa-to"></p>
+      <p id="santa-person-status" class="result" role="status"></p>
+    </div>
+    <div id="santa-check" hidden>
+      <table>
+        <thead><tr><th>Gives</th><th></th><th>To</th></tr></thead>
+        <tbody id="santa-pairs"></tbody>
+      </table>
+      <p id="santa-check-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <div id="santa-organizer">
+      <ol class="steps">
+        <li>Type everyone's name and press <strong>Lock the names</strong>.</li>
+        <li>Post the message it gives you in your group chat right away.</li>
+        <li>After about 5 minutes, press <strong>Make everyone's links</strong> and send each person their own link.</li>
+      </ol>
+      <div class="form">
+        <label for="santa-names">Names, one per line</label>
+        <textarea id="santa-names" rows="6" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Cleo"></textarea>
+        <button type="button" id="santa-lock">Lock the names</button>
+      </div>
+      <p id="santa-lock-status" class="result" role="status" aria-live="polite"></p>
+      <div id="santa-lock-box" hidden>
+        <p>Post this in your group chat now:</p>
+        <div class="code"><button type="button" class="copy" data-copy="santa-message">Copy</button><pre id="santa-message"></pre></div>
+        <p><button type="button" id="santa-draw" disabled>Make everyone's links</button></p>
+        <p id="santa-draw-status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <details id="santa-links-box" hidden>
+        <summary>Everyone's links</summary>
+        <p class="hint">Each link holds that person's match. Send each one privately, and don't open them yourself if you
+          are playing too. (Or let someone who is not playing run the draw.)</p>
+        <ul id="santa-links" class="santa-links"></ul>
+      </details>
+      <details id="santa-after" hidden>
+        <summary>After the party: prove it was fair</summary>
+        <p class="hint">This link shows every match and lets anyone check them against the blocks and the message you
+          posted. Share it only when the gifts are given.</p>
+        <div class="code"><button type="button" class="copy" data-copy="santa-check-link">Copy</button><pre id="santa-check-link"></pre></div>
+      </details>
+    </div>
+    </section>
+
+    <section class="santa-card bracket-card" id="bracket" aria-labelledby="bracket-title">
+    <h2 id="bracket-title">🏆 Bracket maker</h2>
+    <p>A knockout bracket for a game night, a sports day or an office pool. Who meets whom comes from Koinos blocks
+      that do not exist yet when you lock the players, so nobody can rig the draw. Tick the winners as you go and share
+      one link that shows the bracket so far. No wallet and no sign-up.</p>
+    <div id="bracket-organizer">
+      <ol class="steps">
+        <li>Type the players and press <strong>Lock the players</strong>.</li>
+        <li>Post the message it gives you in your group chat right away.</li>
+        <li>After about a minute, press <strong>Make the bracket</strong>, then tick each winner.</li>
+      </ol>
+      <div class="form">
+        <label for="bracket-players">Players or teams, one per line</label>
+        <textarea id="bracket-players" rows="6" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Cleo&#10;Dev"></textarea>
+        <button type="button" id="bracket-lock">Lock the players</button>
+      </div>
+      <p id="bracket-lock-status" class="result" role="status" aria-live="polite"></p>
+      <div id="bracket-lock-box" hidden>
+        <p>Post this in your group chat now:</p>
+        <div class="code"><button type="button" class="copy" data-copy="bracket-message">Copy</button><pre id="bracket-message"></pre></div>
+      </div>
+    </div>
+    <p><button type="button" id="bracket-make" disabled>Make the bracket</button></p>
+    <p id="bracket-status" class="result" role="status" aria-live="polite"></p>
+    <div id="bracket-view" hidden>
+      <p class="hint">Tap a name to tick who won that match. Tap it again to take the tick back.</p>
+      <p id="bracket-champion" class="bracket-champion" hidden></p>
+      <div id="bracket-rounds" class="bracket-rounds"></div>
+      <p>Share the bracket so far (the link holds the players and the ticks; anyone can check the seeding):</p>
+      <div class="code"><button type="button" class="copy" data-copy="bracket-link">Copy</button><pre id="bracket-link"></pre></div>
+    </div>
+    </section>
+
     <h2>Code example</h2>
-    <p>Lock and draw from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/raffle">the tool's README</a>.</p>
+    <p>Lock and draw from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/raffle">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">npm run raffle -- lock --list entries.txt --winners 1
 npm run raffle -- draw --list entries.txt --start 12345678 --hash &lt;fingerprint&gt;</pre></div>
 
@@ -158,11 +244,11 @@ npm run raffle -- draw --list entries.txt --start 12345678 --hash &lt;fingerprin
       <p>From the command line (read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="cli">Copy</button><pre id="cli">npm run raffle -- lock --list entries.txt --winners 1
 npm run raffle -- draw --list entries.txt --start 12345678 --hash &lt;fingerprint&gt;</pre></div>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/raffle">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/raffle">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

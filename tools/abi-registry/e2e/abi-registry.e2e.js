@@ -186,6 +186,8 @@ test('ABI registry on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#answer'), /checked ABI “KOIN system token”/);
     assert.equal(await page.locator('#answer table.methods tbody tr').count(), Object.keys(abiFiles['abis/koin.json'].methods).length);
     assert.match(await page.textContent('#answer'), /transfer.*changes something/s);
+    // Upgrade pass: a link opens the same contract in the playground.
+    assert.equal(await page.getAttribute('#answer a[href^="../contract-playground/"]', 'href'), '../contract-playground/?address=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
     // Copy ABI puts the exact ABI on the clipboard.
     await page.click('#answer [data-label="Copy ABI"]');
     assert.deepEqual(JSON.parse(await page.evaluate(() => navigator.clipboard.readText())), abiFiles['abis/koin.json']);

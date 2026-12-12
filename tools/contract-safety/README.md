@@ -1,7 +1,7 @@
 # Contract safety check
 
 For any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only).
-Page: https://bawcejawn.github.io/Koinos-Tools/contract-safety/
+Page: https://koinos-tools.pages.dev/contract-safety/
 
 ## How it works
 

@@ -28,7 +28,11 @@ switch (call.entry_point) {
     break;
   }
   case 0x74e21680: { // approve
-    out = Protobuf.encode(contract.approve(Protobuf.decode<multisig.owner_args>(call.args, multisig.owner_args.decode)), multisig.empty_object.encode);
+    out = Protobuf.encode(contract.approve(Protobuf.decode<multisig.approve_args>(call.args, multisig.approve_args.decode)), multisig.empty_object.encode);
+    break;
+  }
+  case 0xbe6bdfe8: { // execute
+    out = Protobuf.encode(contract.execute(Protobuf.decode<multisig.id_args>(call.args, multisig.id_args.decode)), multisig.empty_object.encode);
     break;
   }
   case 0x777ac4ea: { // revoke

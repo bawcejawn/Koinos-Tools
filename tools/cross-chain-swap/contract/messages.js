@@ -35,10 +35,13 @@ export const MESSAGES = {
     [12, 'received', 'uint64'],
     // a refund the sender sent to another wallet of theirs (refund_to, AB-115); empty for a refund to the sender
     [13, 'refunded_to', 'address'],
+    // a claim the receiver sent to another wallet of theirs (claim_to, AB-136); empty when the receiver was paid
+    [14, 'claimed_to', 'address'],
   ],
   claim_args: [[1, 'id', 'uint64'], [2, 'secret', 'hex']],
   lock_id_args: [[1, 'id', 'uint64']],
   refund_to_args: [[1, 'id', 'uint64'], [2, 'to', 'address']],
+  claim_to_args: [[1, 'id', 'uint64'], [2, 'secret', 'hex'], [3, 'to', 'address']],
   info: [[1, 'template', 'string'], [2, 'lock_count', 'uint64'], [3, 'max_days', 'uint32']],
 };
 
@@ -50,6 +53,7 @@ export const METHODS = [
   ['claim', 'claim_args', 'lock', false, 'Anyone, before the deadline: show the secret; the receiver gets the tokens and the secret becomes public'],
   ['refund', 'lock_id_args', 'lock', false, 'Anyone, from the deadline on: the sender gets the tokens back'],
   ['refund_to', 'refund_to_args', 'lock', false, 'The sender only, from the deadline on: the tokens go back to another wallet of theirs (AB-115)'],
+  ['claim_to', 'claim_to_args', 'lock', false, 'The receiver only, before the deadline: show the secret and get the tokens in another wallet of theirs (AB-136)'],
 ];
 
 export const EVENTS = {

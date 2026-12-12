@@ -11,8 +11,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Gift links · Koinos Tools">
   <meta property="og:description" content="Send KOIN or any token as a gift with a note. It arrives in your friend's wallet right away; nothing to claim. Friend has no wallet yet? Send a gift link.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/gift-links/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/gift-links/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -171,6 +171,7 @@
         <p class="hint">Gifts you made, newest first. Connect Kondor to see them.</p>
         <ul id="mine" class="deal-list"></ul>
         <p id="mine-status" class="result" role="status" aria-live="polite"></p>
+        <p class="actions"><button type="button" id="older-gifts" class="secondary" hidden>Show older gifts</button></p>
       </section>
       </details>
       <p id="more-links" class="hint">Want to ask for a payment instead? <a href="../pay-links/">Pay me links</a>. Tips for a stream or a shop? <a href="../tip-jar/">Tip jar</a>.</p>
@@ -225,11 +226,11 @@ await claimGiftFree({ provider, nodeUrl, network: 'mainnet', link: readGiftLink(
       </ul>
       <h3>What already exists</h3>
       <p>Other chains have link gifts (for example "Linkdrop" style claim links on Ethereum, and red envelopes in Asian wallets). We found none for Koinos.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/gift-links">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/gift-links">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

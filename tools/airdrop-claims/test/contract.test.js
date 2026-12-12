@@ -120,3 +120,18 @@ test('first-come rules the page promises are in the contract', async () => {
   assert.ok(claim.indexOf('balanceOf(c.eligible_token') < claim.indexOf('this.entries.put(k, e)'));
   assert.ok(claim.indexOf('const again = this.mustGet(args.id)') > claim.indexOf('balanceOf(c.eligible_token'));
 });
+
+test('AB-125: initialize refuses an address holding data in any space, and nothing changes before it', () => {
+  const at = src.indexOf('  initialize(): claims.empty_object {');
+  assert.ok(at > 0);
+  const init = src.slice(at, src.indexOf('\n  }\n', at));
+  for (const space of ['setup', 'state', 'campaigns', 'entries', 'locked']) assert.match(init, new RegExp(`this\\.${space}\\.`), space);
+  assert.match(init, /already holds data from other code/);
+  assert.match(init, /this\.codeLocked\(\)/);
+  const spaces = [...src.matchAll(/const ([A-Z_]+)_SPACE_ID = (\d+);/g)].map((m) => m[1]);
+  assert.deepEqual(spaces, ['STATE', 'CAMPAIGNS', 'CLAIMS', 'LOCKED', 'SETUP']);
+  for (const fn of ['create(args', 'add_recipients(args', 'open(args', 'cancel(args', 'claim(args', 'burn_expired(args']) {
+    const i = src.indexOf(`  ${fn}`);
+    assert.ok(i > 0 && /this\.mustBeSetUp\(\);/.test(src.slice(i, i + 400)), fn);
+  }
+});

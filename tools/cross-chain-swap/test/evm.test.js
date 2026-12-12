@@ -347,3 +347,40 @@ test('AB-110: token reads refuse odd decimals, strip markup from symbols; approv
   assert.equal(buildEvmApprove(TOKEN, TOKEN, MAX_APPROVE).data.slice(-64), MAX_APPROVE.toString(16).padStart(64, '0'));
   assert.equal(buildEvmApprove(TOKEN, TOKEN, 0n).data.slice(-64), '0'.repeat(64), 'clearing an old allowance (USDT) is allowed');
 });
+
+test('AB-116: with a test network picked, a chain this page does not know as a test network is treated as a mainnet', async () => {
+  for (const id of ['0x13e31', '0xa4ec', '0x1388']) await assert.rejects(checkEvmChain('http://x', SEPOLIA, fakeNode({ eth_chainId: id })), /MAINNET/, id);
+});
+
+test('AB-133: a refund wallet in mixed case whose capitals do not match its checksum is refused', async () => {
+  const { toChecksum } = await import('../src/evm.js');
+  const good = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'; // the EIP-55 example
+  assert.equal(toChecksum(good), good);
+  const bad = '0x5AAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'; // one capital wrong
+  assert.ok(buildEvmRefundTo(HTLC, 3, good));
+  assert.throws(() => buildEvmRefundTo(HTLC, 3, bad), /typo|checksum/);
+});
+
+test('AB-117: an EVM token\'s symbol is cut like a Koinos one: 12 safe characters, no spaces or brackets', async () => {
+  const { readEvmToken, safeSymbol, SEL: S } = await import('../src/evm.js');
+  const escrow = await import('../../escrow/src/escrow.js');
+  const { EVM } = await import('../src/chains.js');
+  const LOCAL = EVM['evm-31337'];
+  const TOKEN = '0x5555555555555555555555555555555555555555';
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const abiString = (s) => { const h = Buffer.from(s).toString('hex'); return `0x${word(32)}${word(h.length / 2)}${h.padEnd(Math.ceil(h.length / 64) * 64 || 64, '0')}`; };
+  const read = (symbol) => readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: async (_u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const result = method === 'eth_getCode' ? '0x6000' : params[0].data === S.decimals ? `0x${word(6)}` : params[0].data === S.symbol ? symbol : '0x';
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  } });
+  const cases = {
+    'USDC (verified)': 'USDCverified', 'USDC': 'USDC', 'wETH.e_v-2': 'wETH.e_v-2', 'US\u200bDC': 'USDC', '\u202eCDSU': 'CDSU',
+    'U\u0405DC': 'UDC', ' ': '?', '': '?', ['A'.repeat(5000)]: 'A'.repeat(12), '<b>USDC</b>': 'bUSDCb',
+  };
+  for (const [input, want] of Object.entries(cases)) {
+    assert.equal((await read(abiString(input))).symbol, want, JSON.stringify(input));
+    assert.equal(safeSymbol(input), escrow.safeSymbol(input), 'same rule as the Koinos escrow');
+  }
+  assert.equal((await read('0x')).symbol, '?', 'a token with no symbol');
+});

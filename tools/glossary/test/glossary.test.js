@@ -50,3 +50,19 @@ test('findWords: exact names first, then other names, then meanings; topics filt
 test('kid-safe, calm words: no money hype', () => {
   for (const w of WORDS) assert.doesNotMatch(`${w.word} ${w.says}`, /\b(earn|profit|moon|guaranteed|get rich|invest)\b/i, w.id);
 });
+
+test('linkWords: other words in a sentence become links, the first time each, never the word itself', async () => {
+  const { linkWords } = await import('../src/glossary.js');
+  const words = [
+    { id: 'mana', word: 'Mana' }, { id: 'koin', word: 'KOIN' }, { id: 'vhp', word: 'VHP', also: ['Virtual Hash Power'] },
+  ];
+  assert.deepEqual(linkWords('You need KOIN for Mana. KOIN again, and VHP.', 'mana', words),
+    ['You need ', { id: 'koin', text: 'KOIN' }, ' for Mana. KOIN again, and ', { id: 'vhp', text: 'VHP' }, '.']);
+  assert.deepEqual(linkWords('Mananana and koins', 'x', words), ['Mananana and koins'], 'whole words only');
+  assert.deepEqual(linkWords('', 'x', words), []);
+  for (const w of (await import('../src/glossary.js')).WORDS) {
+    const parts = linkWords(w.says, w.id);
+    assert.equal(parts.map((p) => (typeof p === 'string' ? p : p.text)).join(''), w.says, `${w.id}: the text is unchanged`);
+    assert.ok(parts.every((p) => typeof p === 'string' || p.id !== w.id));
+  }
+});

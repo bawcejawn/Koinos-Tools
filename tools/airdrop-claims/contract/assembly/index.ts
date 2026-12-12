@@ -31,6 +31,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_claims(Protobuf.decode<claims.get_claims_args>(call.args, claims.get_claims_args.decode)), claims.claim_list.encode);
     break;
   }
+  case 0x470ebe82: { // initialize
+    out = Protobuf.encode(contract.initialize(), claims.empty_object.encode);
+    break;
+  }
   case 0xfa8847b0: { // create
     out = Protobuf.encode(contract.create(Protobuf.decode<claims.create_args>(call.args, claims.create_args.decode)), claims.uint64.encode);
     break;

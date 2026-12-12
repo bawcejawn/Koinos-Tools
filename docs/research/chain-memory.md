@@ -32,7 +32,7 @@ come from the chain, so they are shown with `textContent`, never as HTML.
 ## Item 60: Chain memory keeps itself fresh
 
 **What exists.** Nothing that keeps a Koinos contract list current was found. Our own site already refreshes
-data in the Pages build every 30 minutes (health board, Mana costs, pool depth), each step adding to the copy
+data in the Pages build every hour (health board, Mana costs, pool depth), each step adding to the copy
 the site published last time.
 
 **What we built.** `npm run chain-memory:refresh` runs in the same Pages build: it starts from the published
@@ -99,7 +99,7 @@ token named ETH, USDT or USDC becomes a look-alike of the bridged vETH, vUSDT or
 files include it, so the scanner, report card, portfolio, history, address check, transaction explainer and
 airdrop audit all use it; the token list page shows every shared name as a chip. The repo keeps a copy built
 from its chain memory (a test checks it is current), and the Pages build rebuilds it from the refreshed memory
-every 30 minutes.
+every hour.
 
 **Safety.** No network. A missing or damaged file is left out (validated before use), and every name and
 address is shown as text.

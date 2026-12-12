@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Pay me links · Koinos Tools">
   <meta property="og:description" content="Ask for a KOIN or token payment with a link or QR code. The payer checks a preview and pays in their own wallet; the page shows paid or not paid from the chain.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/pay-links/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/pay-links/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -55,7 +55,7 @@
       <li><strong>To get paid:</strong> fill in who gets paid, the amount and a note, then press <strong>Make my link</strong>.</li>
       <li>Send the link, or show the QR code.</li>
       <li><strong>To pay:</strong> open the link, check who and how much, press <strong>Connect Kondor</strong>, then <strong>Pay</strong>.</li>
-      <li>Open the link again any time to see <strong>Paid</strong> or <strong>Not paid yet</strong>.</li>
+      <li>Open the link again any time to see <strong>Paid</strong> or <strong>Not paid yet</strong>. Once paid, print or copy the <strong>receipt</strong>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (one payment uses about 1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You pay in your own Kondor wallet, after a preview. The note stays in the link; the payment's memo (a request number) is public on the chain.</p>
@@ -111,6 +111,11 @@
         <div id="request" class="answer"></div>
         <ul id="payee-checks" class="findings"></ul>
         <p id="paid-status" class="result" role="status" aria-live="polite"></p>
+        <div id="receipt-box" hidden>
+          <article id="receipt" class="paper"></article>
+          <p class="actions"><button id="print-receipt" type="button" class="secondary">Print receipt</button>
+            <button id="copy-receipt" type="button" class="secondary">Copy receipt</button></p>
+        </div>
         <div id="preview" class="where" hidden>
           <p><strong>Check before you sign</strong></p>
           <ul id="preview-lines"></ul>
@@ -159,6 +164,8 @@ const { status } = await findPayment('https://api.koinos.io', req, raw); // 'pai
         <li>The link holds who gets paid, the token, the amount, the note and a random request number. Nothing is kept on a server.</li>
         <li>Paying is one token transfer from your wallet to the address in the link, with the memo <code>pay:</code> and the request number.
           The page checks every detail the wallet signed before sending it.</li>
+        <li>Once paid, the page makes a receipt (who paid, how much, each transaction, the date it was checked) to print or copy,
+          with the link itself so anyone can check it on chain again.</li>
         <li>Paid or not is read from the receiver's history: a transfer of that token, to that address, with that memo, that did not fail.
           A token with a tax counts what arrived.</li>
         <li>An @name is shown as well as the address. If the name now points to another wallet, the page warns you; the payment always goes to the address in the link.</li>
@@ -166,11 +173,11 @@ const { status } = await findPayment('https://api.koinos.io', req, raw); // 'pai
       </ul>
       <h3>What already exists</h3>
       <p>Other chains have payment links and QR codes (Solana Pay, EIP-681 links on Ethereum, Stellar payment requests). We found none for Koinos.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/pay-links">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/pay-links">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -3,7 +3,7 @@
 Shows which Koinos contracts are coming or about to change, which changed lately, and who is allowed
 to change them. Read only: nothing here signs or sends anything, and no key is ever used.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/ ([`site/upgrade-transparency/`](../../site/upgrade-transparency/))
+- **Page:** https://koinos-tools.pages.dev/upgrade-transparency/ ([`site/upgrade-transparency/`](../../site/upgrade-transparency/))
 - **Standard:** [`standards/upgrade-transparency/`](../../standards/upgrade-transparency/) (`koinos-upgrade-notice/1`, `koinos-upgrade-watchlist/1`)
 - **Data:** [`notices.json`](../../site/upgrade-transparency/notices.json) (announced new contracts and upgrades) and
   [`watchlist.json`](../../site/upgrade-transparency/watchlist.json) (watched contracts with their last recorded state)
@@ -13,7 +13,7 @@ to change them. Read only: nothing here signs or sends anything, and no key is e
 | File | What it does |
 |---|---|
 | `src/upgrades.js` | No dependencies; runs in Node 22+ and in the browser. Reads a contract's fingerprint and permission flags (system call 112, `get_contract_metadata`), where a system contract name points (`get_contract_address`), the uploads in its history (with the SHA-256 of each upload's code), and an upload's block time. Compares states, says who can change a contract in plain words, follows a notice, and checks notices and watch lists (the standard's reference checker). |
-| `src/recheck.js` | `npm run upgrades:recheck`: checks every watched contract on mainnet. Exits 1 when anything changed, and prints the new state to review and record. Runs daily in [`upgrades.yml`](../../.github/workflows/upgrades.yml). |
+| `src/recheck.js` | `npm run upgrades:recheck`: checks every watched contract on mainnet. Exits 1 when anything changed, and prints the new state to review and record. Run by hand: [docs/ops/data-refresh.md](../../docs/ops/data-refresh.md). |
 | `test/` | Fast tests with a fake node (`npm test`). |
 | `e2e/upgrades.e2e.js` | `npm run test:upgrades` (needs Docker): deploys and upgrades a test contract on the local test chain, checks every reader and `recheck()`, then the page in a real browser with its mainnet calls answered by the local chain. |
 

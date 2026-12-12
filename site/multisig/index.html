@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="2-of-3 multisig wallet · Koinos Tools">
   <meta property="og:description" content="A shared Koinos wallet with 3 owners: any 2 must agree before it sends tokens, so one lost or stolen key can not empty it. Open, checked code.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/multisig/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/multisig/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -59,7 +59,7 @@
       <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 3 KOIN for each step; setting up a new multisig needs about 70 in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
-    <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: the second approval sends at once and can not be undone.</p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: your approval covers exactly the calls shown, and once 2 owners approve, anyone can run it and it can not be undone.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
@@ -148,8 +148,7 @@
       <summary>Advanced: propose any contract call</summary>
       <div class="form">
         <p class="hint">For a call an app or developer gave you (for example a swap or a vote). The other owners will see
-          it as an unknown call. Only use this when you know exactly what it does. A call may not name an owner: it runs in
-          the approving owner's own signed transaction, so it could move that owner's own coins.</p>
+          it as an unknown call. Only use this when you know exactly what it does.</p>
         <label for="cu-contract">Contract</label>
         <input id="cu-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="cu-entry">Entry point</label>
@@ -212,18 +211,21 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The template is AssemblyScript (<code>koinos-tools-multisig/1</code>), MIT licensed. Code fingerprint (SHA-256)
+      <p>The template is AssemblyScript (<code>koinos-tools-multisig/2</code>), MIT licensed. Code fingerprint (SHA-256)
         of the build this page uploads: <code id="fingerprint" class="addr"></code>. CI rebuilds it and checks the
         fingerprint on every change.</p>
       <p>Owners act with normal one-signature transactions (<code>propose</code>, <code>approve</code>,
-        <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. The approval that reaches 2 runs the
-        proposal's calls (up to 5 <code>call_contract</code>s) in the same transaction, paid with that owner's Mana. Because that owner signs it, a call may
-        never name an owner (token calls must move the multisig's own coins). If a
-        call fails the whole transaction reverts and the proposal keeps waiting. Proposals can be approved for 1 minute
-        to 30 days, and only while the owners are the same as when they were proposed.</p>
+        <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. <code>approve</code> carries the
+        SHA-256 of the exact calls the owner reviewed, and the wallet refuses it if the stored calls differ. Approving
+        never runs anything. A proposal with 2 approvals runs through <code>execute</code>, in its own transaction:
+        one operation, paid by the multisig itself (<code>payer</code> = the multisig, at most 10 KOIN of Mana, one paid
+        try per proposal every 2 minutes) and signed only by a one-time key the page makes, never by an owner. So a
+        proposal's calls (up to 5 <code>call_contract</code>s) can never use an owner's signature. If a call fails the
+        whole run reverts and the proposal keeps waiting. Proposals can be approved and run for 1 minute to 30 days, and
+        only while the owners are the same as when they were proposed.</p>
       <p>It is uploaded with <code>authorizes_call_contract</code>, <code>authorizes_transaction_application</code> and
         <code>authorizes_upload_contract</code> on. After <code>initialize</code>, <code>authorize</code> allows only
-        the contract's own calls, so the address's key can never upload code or move funds, and the code can never
+        the contract's own calls and paying for one run of a ready proposal, so the address's key can never upload code or move funds, and the code can never
         change. The wallet may call itself only for <code>replace_owner</code>. While a proposal runs, every other
         method refuses to run, so a called contract can not call back in.</p>
       <p>Checking a copy (and setting one up) needs a node with <code>block_store</code> (public Koinos nodes have it):
@@ -236,13 +238,16 @@
         you or a co-owner watched.</p>
       <p>Owners must call the wallet straight from their own transaction (or from their own smart wallet): a contract
         in a transaction an owner signs for some app can not approve a proposal in their name.</p>
+      <p>A ready proposal runs in a transaction the multisig pays for, signed only by a one-time key the page makes and
+        then forgets (it holds nothing). No owner signs it, so a contract a proposal calls can never reach an owner's
+        own coins. Keep a little KOIN in the multisig: its Mana pays for runs, at most 10 KOIN of Mana each.</p>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:multisig-contract</pre></div>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/multisig">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/multisig">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

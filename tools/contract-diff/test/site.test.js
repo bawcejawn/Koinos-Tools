@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -21,7 +22,7 @@ test('the page loads only its own code, talks only to the mainnet node, has no k
 test('the page shows data only as text and imports only this repo\'s code', () => {
   const app = read('site/contract-diff/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /(^\.\.\/lib\/tools\/contract-diff\/src\/)|^\.\.\/assets\/errors\.js$|^\.\.\/lib\/tools\/contract-audit\/src\/lookup\.js$/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /(^\.\.\/lib\/tools\/contract-diff\/src\/)|^\.\.\/assets\/(errors|copy|token-picker)\.js$|^\.\.\/lib\/tools\/contract-audit\/src\/lookup\.js$/);
 });
 
 test('chain ABIs are only checked as data, never decoded with', () => {
@@ -29,8 +30,8 @@ test('chain ABIs are only checked as data, never decoded with', () => {
   assert.doesNotMatch(src, /from 'node:|koilib|Serializer|decodeCall|decodeEvent|encodeCall|submit_transaction/);
 });
 
-test('CI runs the end-to-end test', () => {
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:contract-diff/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:contract-diff'), 'npm run full-check runs test:contract-diff');
 });
 
 test('the compare details leave out empty lists instead of printing "null" (seen live on mainnet, 2026-12-09)', () => {

@@ -1,5 +1,6 @@
 // The boss raid on a real local chain in Docker: made and used through the same code the page uses (set up, hits,
-// slaying, new bosses, the top 10), the damage checked against the block it landed in, every refusal the contract
+// slaying, new bosses, the top 10), the damage checked against the blocks the aim and the hit landed in (two steps,
+// AB-137), the strike window, every refusal the contract
 // promises, attacks, the seal, a second "day" (TEST ONLY 4-second day build), and the page itself with a stand-in
 // Kondor. Never touches mainnet. Not part of "npm test". Run it with:
 //   npm run test:boss-raid   (needs Docker; builds the contract first)
@@ -22,7 +23,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { BOSS_RAID_ABI } from '../src/abi.js';
 import { SHORT_DAY_MS, buildAttackContract, buildShortDayRaid } from './build-test-contracts.js';
 import { TEMPLATE_SHA256, decodeHitEvent, readDamage, readPlayer, readRaid, readRound, rollDamage } from '../src/boss-raid.js';
-import { buildDeployOperations, buildHitOperations, deployRaid, sendHit } from '../src/send.js';
+import { buildAimOperations, buildDeployOperations, buildHitOperations, deployRaid, sendHit } from '../src/send.js';
 
 const PROJECT = 'koinos-tools-boss-raid-test';
 const RPC_PORT = 8640;
@@ -81,6 +82,12 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }
   };
   const raw = async (signer, ops, opts) => (await send(signer, ops, opts)).status;
+  // Both steps by hand: aim, then hit (the next block at the earliest). Resolves with the hit's { status, blockId, id, aim }.
+  const aimThenHit = async (signer, raid) => {
+    const aim = await send(signer, await buildAimOperations(raid, signer.getAddress()));
+    if (aim.status !== 'ok') return { status: `aim: ${aim.status}` };
+    return { ...await send(signer, await buildHitOperations(raid, signer.getAddress())), aim };
+  };
   // The hit event as stored with its block, and that block's time.
   const hitInBlock = async ({ blockId, id }) => {
     const answer = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: true, return_receipt: true });
@@ -103,7 +110,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.raid, R);
     t.diagnostic(`make a raid used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/1', health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
+    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/2', strikeBlocks: 40, health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
     const r = await readRaid(reader, R);
     assert.equal(r.boss.round, 1n);
     assert.equal(r.boss.left, 5n);
@@ -151,31 +158,67 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal((await readRaid(reader, R)).ok, true);
   });
 
-  await t.test('a hit: signed by the player, once a day, damage from the block id, never more than the health left', async () => {
+  await t.test('a hit: aim then hit, signed by the player, once a day, damage from both block ids, never more than the health left', async () => {
     await assert.rejects(sendHit({ provider, reader, signer: alice, raid: R, network: 'mainnet' }), /not Koinos mainnet/);
-    const r = await sendHit({ provider, reader, signer: alice, raid: R, network: 'test' });
+    const steps = [];
+    const r = await sendHit({ provider, reader, signer: alice, raid: R, network: 'test', onStep: (s) => steps.push(s) });
     t.diagnostic(`a hit used ${r.rcUsed} rc`);
+    assert.deepEqual(steps.filter((s) => s === 'aim' || s === 'hit'), ['aim', 'hit'], 'two wallet requests: aim, then hit');
+    assert.ok(r.aim?.transactionId);
     assert.ok(r.hit.damage >= 1n && r.hit.damage <= 5n);
     assert.equal(r.hit.round, 1n, 'the result comes from the hit event stored with its block');
-    assert.equal(r.hit.damage, await rollDamage(r.hit.seed, A, r.hit.day, 5n) > 5n ? 5n : await rollDamage(r.hit.seed, A, r.hit.day, 5n));
-    await assert.rejects(sendHit({ provider, reader, signer: alice, raid: R, network: 'test' }), /already hit the boss today/);
-    assert.match(await raw(alice, await buildHitOperations(R, A)), /already hit the boss today/);
+    const rolledA = await rollDamage(r.hit.aimSeed + r.hit.seed, A, r.hit.day, 5n);
+    assert.equal(r.hit.damage, rolledA);
+    await assert.rejects(sendHit({ provider, reader, signer: alice, raid: R, network: 'test' }), /already used today's turn/);
+    assert.match(await raw(alice, await buildAimOperations(R, A)), /already used today's turn/);
+    assert.match(await raw(alice, await buildHitOperations(R, A)), /aim first/, 'the aim is used up by its hit');
     assert.match(await raw(alice, await buildHitOperations(R, B)), /must pay for their own hit/);
+    assert.match(await raw(alice, await buildAimOperations(R, B)), /must pay for their own hit/);
     assert.match(await raw(alice, await buildHitOperations(R, R)), /player must be/);
-    // the damage is exactly the rule, from the block the hit landed in
-    const sent = await send(bob, await buildHitOperations(R, B));
+    // the damage is exactly the rule, from the blocks the aim and the hit landed in
+    const sent = await aimThenHit(bob, R);
     assert.equal(sent.status, 'ok');
     const { event, time } = await hitInBlock(sent);
     assert.equal(`0x${event.seed}`, sent.blockId, 'the seed is the id of the block the hit landed in');
+    assert.equal(`0x${event.aimSeed}`, sent.aim.blockId, 'the aim seed is the id of the block the aim landed in');
+    assert.notEqual(event.seed, event.aimSeed);
     assert.equal(event.player, B);
     assert.equal(event.day, Math.floor(time / 86_400_000));
-    const rolled = await rollDamage(event.seed, B, event.day, 5n);
+    const rolled = await rollDamage(event.aimSeed + event.seed, B, event.day, 5n);
     const before = 5n - r.hit.damage; // what alice left (if she did not slay it)
     assert.equal(event.damage, r.hit.slain ? rolled : (rolled < before ? rolled : before));
     const p = await readPlayer(reader, R, B);
     assert.equal(p.hits, 1n);
     assert.equal(p.damage, event.damage);
     assert.equal(p.bestHit, event.damage);
+    assert.equal(p.aims, 1n);
+    assert.equal(p.aimHeight, 0n, 'the hit closes the aim');
+  });
+
+  await t.test('AB-137: no hit without an aim, a hit only within the strike window after it; the aim uses up the day', async () => {
+    const key = await chain.newAccount({ koin: '200', token: '0' });
+    key.provider = provider;
+    const K = key.getAddress();
+    assert.match(await raw(key, await buildHitOperations(R, K)), /aim first/);
+    const aim = await send(key, await buildAimOperations(R, K));
+    assert.equal(aim.status, 'ok');
+    const aimed = await readPlayer(reader, R, K);
+    assert.ok(aimed.aimHeight > 0n);
+    assert.equal(`0x${aimed.aimSeed}`, aim.blockId);
+    assert.equal((await readRaid(reader, R)).settings.strikeBlocks, 40);
+    // a hit that fails (here a Mana limit below the raid's smallest) leaves the aim waiting; nothing was rolled
+    assert.match(await raw(key, await buildHitOperations(R, K), { rcLimit: '9999999' }), /Mana limit/);
+    assert.equal((await readPlayer(reader, R, K)).aimHeight, aimed.aimHeight);
+    // past the window: too late, and the turn is gone for today (a second aim is refused)
+    await chain.advanceBlocks(41);
+    assert.match(await raw(key, await buildHitOperations(R, K)), /too late/);
+    assert.match(await raw(key, await buildAimOperations(R, K)), /already used today's turn/);
+    await assert.rejects(sendHit({ provider, reader, signer: key, raid: R, network: 'test' }), /already used today's turn/);
+    const p = await readPlayer(reader, R, K);
+    assert.equal(p.hits, 0n);
+    assert.equal(p.aims, 1n);
+    // a player still counts once they have aimed
+    assert.ok((await readRaid(reader, R)).settings.players >= 3n);
   });
 
   await t.test('slaying: the last hit is the slayer, a new boss appears, each boss keeps its top 10', async () => {
@@ -185,7 +228,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       assert.ok(r.hit.damage >= 1n);
     }
     const raid = await readRaid(reader, R);
-    assert.equal(raid.settings.players, 12n);
+    assert.equal(raid.settings.players, 13n, '12 players plus the AB-137 test wallet');
     assert.ok(raid.boss.round >= 3n, `round ${raid.boss.round}`);
     let total = 0n;
     let slain = 0;
@@ -251,8 +294,12 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await raw(key, [upload]), 'ok');
     assert.match(await raw(key, await buildHitOperations(R, W)), /only a plain wallet/);
     await assert.rejects(sendHit({ provider, reader, signer: key, raid: R, network: 'test' }), /Only a plain wallet can hit/);
-    // and the same fresh wallet, alone and paying for itself, hits fine
-    assert.equal(await raw(fresh, await buildHitOperations(R, F)), 'ok');
+    // the same rules hold for the aim
+    assert.match(await raw(fresh, [...await buildAimOperations(R, F), await op(R, 'get_boss')]), /only operation/);
+    assert.match(await raw(fresh, await buildAimOperations(R, F), { payer: key }), /must pay for their own hit/);
+    assert.match(await raw(key, await buildAimOperations(R, W)), /only a plain wallet/);
+    // and the same fresh wallet, alone and paying for itself, aims and hits fine
+    assert.equal((await aimThenHit(fresh, R)).status, 'ok');
     assert.equal((await readPlayer(reader, R, F)).hits, 1n);
   });
 
@@ -290,11 +337,11 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     let sum = 0n;
     for (let i = 0; i < 3; i += 1) {
       await nextDay();
-      const sent = await send(carol, await buildHitOperations(S, carol.getAddress()));
+      const sent = await aimThenHit(carol, S);
       assert.equal(sent.status, 'ok', `day ${i + 1}`);
-      const { event, time } = await hitInBlock(sent);
-      assert.equal(event.day, Math.floor(time / SHORT_DAY_MS));
-      assert.equal(event.damage, await rollDamage(event.seed, carol.getAddress(), event.day, 100n));
+      const { event } = await hitInBlock(sent);
+      // the day is the aim's day (the hit may land just after midnight)
+      assert.equal(event.damage, await rollDamage(event.aimSeed + event.seed, carol.getAddress(), event.day, 100n));
       sum += event.damage;
     }
     const p = await readPlayer(reader, S, carol.getAddress());
@@ -359,17 +406,18 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.waitForSelector('#review-box:not([hidden])');
     const lines = await page.textContent('#review-lines');
     assert.match(lines, /Local test chain/);
-    assert.match(lines, new RegExp(`You hit boss ${before.boss.round} once for today, as ${P}`));
+    assert.match(lines, new RegExp(`Kondor asks twice: first to AIM \\(uses up today's turn, as ${P}\\), then to HIT boss ${before.boss.round}`));
     assert.match(lines, /No tokens move/);
     await page.click('#sign');
     await waitFor('status', /You hit boss \d+ for \d+|SLEW boss/);
     assert.match(await page.textContent('#status'), /Transaction 0x/);
-    await waitFor('wallet-status', /You hit today/);
+    await waitFor('wallet-status', /You used today's turn/);
     const p = await readPlayer(reader, R, P);
     assert.equal(p.hits, 1n);
+    assert.equal(p.aims, 1n);
     // a second hit today is stopped before Kondor opens
     await page.click('#review');
-    await waitFor('status', /already hit the boss today/);
+    await waitFor('status', /already used today's turn/);
     assert.ok(await page.locator('#review-box').isHidden());
     assert.deepEqual(errors, []);
     await page.close();

@@ -24,7 +24,7 @@ so run those on the PC where the node runs.
    If you have no Koinos-Tools folder yet, run this line once first:
 
    ```powershell
-   git clone https://github.com/bawcejawn/Koinos-Tools $HOME\Koinos-Tools
+   git clone https://gitlab.com/bawcejawn-group/koinos-tools $HOME\Koinos-Tools
    ```
 
 3. Copy one prompt below (the grey box), paste it into Claude Code and press Enter.
@@ -146,7 +146,7 @@ Our rules say transaction code needs a review by someone who did not write it. Y
 reviewer for a project thread's pull request.
 
 ```text
-Review pull request #<number> in bawcejawn/Koinos-Tools as an independent reviewer. You did not write it.
+Review pull request #<number> (merge request) in gitlab.com/bawcejawn-group/koinos-tools as an independent reviewer. You did not write it.
 Read CLAUDE.md and the full diff. Look for: key or secret handling, wrong amounts or units (satoshi vs
 KOIN), anything that could reach mainnet, HTML or shell injection, unsafe ABIs in the browser, missing tests
 for failure cases. Run npm test and the pull request's test:* command. Post your findings as one review

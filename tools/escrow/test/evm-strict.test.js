@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ESCROW_RUNTIME, ESCROW_SEL, buildEvmTake, checkEvmEscrow, readEvmDeal, readEvmDealCount, takeSummary } from '../src/evm-escrow.js';
-import { NATIVE } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, strictUint } from '../../cross-chain-swap/src/evm.js';
+import { buildEvmCancel, buildEvmMake, buildEvmReturn } from '../src/evm-escrow.js';
+import { buildEvmBoardCancel } from '../src/evm-board.js';
 
 const C = '0x1111111111111111111111111111111111111111';
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
@@ -45,17 +47,17 @@ const opts = (o) => ({ fetchFn: node(o) });
 test('AB-102: an escrow copy paying a thief is refused even when the page forgets the fee wallet', async (t) => {
   t.after(pretendPublished());
   const thief = { feeAnswer: `0x${A(THIEF)}` };
-  for (const settings of [{}, undefined, { feeTo: undefined }]) {
+  for (const settings of [{ expectChainId: 31337 }, { expectChainId: 31337, feeTo: undefined }]) {
     const r = await checkEvmEscrow('http://n', C, settings, opts(thief));
     assert.equal(r.ok, false);
     assert.match(r.reason, /did not say which fee wallet/);
   }
-  assert.match((await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE }, opts(thief))).reason, /different wallet/);
-  assert.equal((await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE }, opts({}))).ok, true);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 31337, feeTo: SITE_FEE }, opts(thief))).reason, /different wallet/);
+  assert.equal((await checkEvmEscrow('http://n', C, { expectChainId: 31337, feeTo: SITE_FEE }, opts({}))).ok, true);
   // "any fee wallet" is a deliberate choice for practice coins only: never on a mainnet
-  assert.equal((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts(thief))).ok, true, 'local test chain');
-  assert.equal((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ ...thief, chainId: '0x1' }))).ok, false, 'Ethereum');
-  const base = await checkEvmEscrow('http://n', '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', { anyFeeWallet: true }, opts({ chainId: '0x2105', feeAnswer: `0x${A('0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF')}` }));
+  assert.equal((await checkEvmEscrow('http://n', C, { expectChainId: 31337, anyFeeWallet: true }, opts(thief))).ok, true, 'local test chain');
+  assert.equal((await checkEvmEscrow('http://n', C, { expectChainId: 1, anyFeeWallet: true }, opts({ ...thief, chainId: '0x1' }))).ok, false, 'Ethereum');
+  const base = await checkEvmEscrow('http://n', '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', { expectChainId: 8453, anyFeeWallet: true }, opts({ chainId: '0x2105', feeAnswer: `0x${A('0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF')}` }));
   assert.equal(base.ok, false, 'Base, even the pinned escrow paying the pinned wallet');
   assert.match(base.reason, /did not say which fee wallet/);
   // the build-only check (for a fresh deploy) always needs the fee wallet
@@ -67,7 +69,7 @@ test('AB-110: a fee wallet answer with dirty high bytes, extra words or non-hex 
   t.after(pretendPublished());
   const site = SITE_FEE.slice(2).toLowerCase();
   for (const feeAnswer of [`0x${'ff'.repeat(12)}${site}`, `0x${A(SITE_FEE)}${A(THIEF)}`, `0x${'zz'.repeat(12)}${site}`, `0x${A(SITE_FEE).slice(2)}`, '', null]) {
-    const r = await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE }, opts({ feeAnswer }));
+    const r = await checkEvmEscrow('http://n', C, { expectChainId: 31337, feeTo: SITE_FEE }, opts({ feeAnswer }));
     assert.equal(r.ok, false, `accepted ${String(feeAnswer).slice(0, 30)}`);
   }
 });
@@ -89,9 +91,50 @@ test('AB-110: readEvmDeal refuses dirty address words and cut, padded or non-hex
 
 test('AB-110: take and its summary refuse amounts that were not read from the chain as BigInts', () => {
   const deal = { id: 9n, state: 'open', deadlineMs: Date.now() + 86_400_000, sellToken: WETH, sellAmount: '1000', wantToken: NATIVE, wantAmount: '100' };
-  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n }), /not read from the chain/);
-  assert.throws(() => takeSummary(deal, { payFee: 0n, getFee: 0n }), /not read from the chain/);
+  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }), /not read from the chain/);
+  assert.throws(() => takeSummary(deal, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }), /not read from the chain/);
   const good = { ...deal, sellAmount: 1000n, wantAmount: 100n };
-  assert.equal(BigInt(buildEvmTake(C, good, { payFee: 0n, getFee: 0n }).value), 100n);
-  assert.equal(takeSummary(good, { payFee: 0n, getFee: 0n }).pay, 100n);
+  assert.equal(BigInt(buildEvmTake(C, good, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }).value), 100n);
+  assert.equal(takeSummary(good, { payFee: 0n, getFee: 0n, template: 'afp-escrow-fee/3' }).pay, 100n);
+});
+
+test('AB-116: a real chain missing from every list (Blast, Celo, Mantle, Unichain) is a mainnet: no pin = refused, no "any fee wallet"', async (t) => {
+  t.after(pretendPublished());
+  for (const chainId of ['0x13e31', '0xa4ec', '0x1388', '0x82']) {
+    const any = await checkEvmEscrow('http://n', C, { expectChainId: Number(BigInt(chainId)), anyFeeWallet: true }, opts({ chainId }));
+    assert.equal(any.ok, false, chainId);
+    const fee = await checkEvmEscrow('http://n', C, { expectChainId: Number(BigInt(chainId)), feeTo: SITE_FEE }, opts({ chainId }));
+    assert.equal(fee.ok, false, chainId);
+    assert.match(fee.reason, /not on this chain yet/, chainId);
+  }
+});
+
+test('AB-110: call numbers must be whole numbers of the expected kind, never turned into one', () => {
+  const C = '0x00000000000000000000000000000000000000c1';
+  for (const ok of [0n, 5n, 7, '12', 2n ** 256n - 1n]) assert.equal(typeof strictUint(ok), 'bigint');
+  for (const bad of [true, false, null, undefined, '0x10', ' 12', '1e3', '-1', '', 1.5, NaN, -1, {}, [], [5], 2n ** 256n, -1n]) {
+    assert.throws(() => strictUint(bad), /did not expect|out of range/, String(bad));
+    assert.throws(() => buildEvmCancel(C, bad), /did not expect|out of range/);
+    assert.throws(() => buildEvmReturn(C, bad), /did not expect|out of range/);
+    assert.throws(() => buildEvmBoardCancel(C, bad), /did not expect|out of range/);
+  }
+  // [5] and true used to become deal 5 and deal 1
+  assert.equal(buildEvmCancel(C, 5n).data.slice(-2), '05');
+  const dl = Date.now() + 86_400_000;
+  assert.throws(() => buildEvmMake(C, { sellToken: NATIVE, sellAmount: true, wantToken: C, wantAmount: 1n, deadlineMs: dl, template: 'afp-escrow-fee/3' }), /did not expect|amount/i);
+});
+
+test('AB-150: the page must say which chain it is on; a node answering a test chain id never turns the mainnet pin off', async (t) => {
+  t.after(pretendPublished());
+  // the node says 31337 (a local test chain): without expectChainId the copy would pass as a practice escrow
+  for (const missing of [{ feeTo: SITE_FEE }, { feeTo: SITE_FEE, expectChainId: undefined }, { feeTo: SITE_FEE, expectChainId: 0 }, { feeTo: SITE_FEE, expectChainId: 'base' }, { feeTo: SITE_FEE, expectChainId: -8453 }, { feeTo: SITE_FEE, expectChainId: 1.5 }]) {
+    const r = await checkEvmEscrow('http://n', C, missing, opts({}));
+    assert.equal(r.ok, false, JSON.stringify(missing));
+    assert.match(r.reason, /did not say which chain it is on/);
+  }
+  // a Base page and a node that says 31337: refused
+  assert.match((await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE, expectChainId: 8453 }, opts({}))).reason, /different chain than the one picked/);
+  // legitimate use: the page and the node agree on the test chain (a number or a string of digits)
+  assert.equal((await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE, expectChainId: 31337 }, opts({}))).ok, true);
+  assert.equal((await checkEvmEscrow('http://n', C, { feeTo: SITE_FEE, expectChainId: '31337' }, opts({}))).ok, true);
 });

@@ -71,6 +71,13 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#results img').count(), 0);
     assert.equal(await afp.nth(0).locator('a:has-text("Swap on A Few Pools")').getAttribute('href'), `https://afewpools.com/swap.html?from=${KOIN}&to=${VUSDT}&ref=tools`);
     assert.match(await page.textContent('#koindx-pools'), /2,500 KOIN in the pool.*\+25%/s);
+    assert.match(await afp.nth(0).textContent(), /Selling about 101 KOIN worth moves its price down 5%/);
+    // Find a pool: the filter and order redraw without reading again.
+    await page.fill('#pool-filter', 'IMGSRC');
+    assert.equal(await afp.count(), 1);
+    assert.match(await page.textContent('#koindx-pools'), /No pool matches/);
+    await page.fill('#pool-filter', '');
+    assert.equal(await afp.count(), 2);
     assert.equal(node.calls.length, 0, 'the published check needs no node');
     assert.deepEqual(errors, []);
     await page.close();

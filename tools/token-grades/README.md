@@ -2,7 +2,7 @@
 
 Every token on Koinos mainnet, each with a grade from A to F from the token report card, in one list to sort
 and filter. Roadmap item 64.
-Page: https://bawcejawn.github.io/Koinos-Tools/token-grades/
+Page: https://koinos-tools.pages.dev/token-grades/
 
 ## How it works
 
@@ -10,7 +10,7 @@ Page: https://bawcejawn.github.io/Koinos-Tools/token-grades/
   KoinDX pool shares left out (309 at block 41,649,700).
 - `src/cli.js` (`npm run token-grades`) grades the next tokens with `reportCard()` from
   `tools/token-report-card` and writes `site/token-grades/grades.json` (`koinos-token-grades/1`). The Pages build
-  runs it every 30 minutes with `--grade 20 --budget 300`, starting from the list the site published last time:
+  runs it every hour with `--grade 20 --budget 300`, starting from the list the site published last time:
   never-graded tokens first, then the oldest grades. Every token is graded again every few hours, with calm reads.
   It reads lightly (1,000 history entries, 10 seconds per token) and tries the next public node when one fails.
   A token that cannot be read keeps its earlier grade and is marked with the time it failed.

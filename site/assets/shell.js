@@ -99,6 +99,44 @@ export function searchTools(query, tools = TOOLS) {
   return tools.filter((t) => words.every((w) => `${t.name} ${t.tagline}`.toLowerCase().includes(w)));
 }
 
+/**
+ * What the search box does with a query (Carl, 2026-12-11: "type a wallet or contract address into the search bar"):
+ * an address opens its check with every tool that fits; a transaction id opens the explainer; @name opens names.
+ */
+export function searchKind(query) {
+  const q = String(query ?? '').trim();
+  if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(q)) return { kind: 'address', value: q };
+  if (/^0x1220[0-9a-fA-F]{64}$/.test(q)) return { kind: 'tx', value: q.toLowerCase() };
+  if (/^@[a-z0-9][a-z0-9.-]{1,31}$/i.test(q)) return { kind: 'name', value: q.slice(1).toLowerCase() };
+  return { kind: 'words', value: q };
+}
+
+/** "My profile" for the connected wallet (its public address, remembered by wallet.js), or null. */
+export function myProfileShortcut(address) {
+  if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(address ?? ''))) return null;
+  return { icon: '🪪', name: 'My profile', tagline: 'Your balance, pools, @names and contracts, with buttons to act', href: href(`wallet-profile/?address=${encodeURIComponent(address)}`) };
+}
+
+function rememberedKoinos() {
+  try {
+    const raw = globalThis.localStorage?.getItem('koinos-tools.wallet.koinos') ?? '';
+    let list;
+    try { list = JSON.parse(raw); } catch { list = raw; }
+    return (Array.isArray(list) ? list : [list]).find((a) => typeof a === 'string' && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)) ?? '';
+  } catch { return ''; }
+}
+
+/** The first search result for an address, transaction or @name, or null for plain words. */
+export function searchShortcut(query) {
+  const s = searchKind(query);
+  const short = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
+  // Carl, 2026-12-11: an address opens its profile card (balance, pools, @names, contracts, producer, safety check).
+  if (s.kind === 'address') return { icon: '🪪', name: `Profile of ${short(s.value)}`, tagline: 'Balance, pools, @names, contracts it runs, and a safety check', href: href(`wallet-profile/?address=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'tx') return { icon: '🧾', name: `Explain transaction ${short(s.value)}`, tagline: 'What it did, in plain words', href: href(`tx-explainer/?id=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'name') return { icon: '🏷️', name: `Look up @${s.value}`, tagline: 'Who owns this @name', href: href(`names/?q=${encodeURIComponent(s.value)}`) };
+  return null;
+}
+
 function toolLink(t, cls) {
   return make('a', { href: pageHref(t), class: cls },
     make('span', { class: 'site-icon', 'aria-hidden': 'true', text: t.icon }),
@@ -111,15 +149,29 @@ function closeMenus(except) {
 
 function searchBox() {
   const box = make('div', { class: 'site-search', role: 'search' });
-  const input = make('input', { type: 'search', placeholder: 'Find a tool…', 'aria-label': 'Find a tool', autocomplete: 'off', spellcheck: 'false' });
+  const input = make('input', { type: 'search', placeholder: 'Find a tool, or paste an address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
   const list = make('div', { class: 'site-search-results', hidden: true });
   const draw = () => {
-    const found = searchTools(input.value).slice(0, 8);
+    const shortcut = searchShortcut(input.value);
+    const found = shortcut ? [] : searchTools(input.value).slice(0, 8);
     list.replaceChildren(...found.map((t) => toolLink(t, 'site-menu-item')));
-    if (input.value.trim() && !found.length) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
-    list.hidden = !input.value.trim();
+    if (shortcut) {
+      list.append(make('a', { href: shortcut.href, class: 'site-menu-item site-search-shortcut' },
+        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: shortcut.icon }),
+        make('span', { class: 'site-link-text' }, make('strong', { text: shortcut.name }), make('span', { text: shortcut.tagline }))));
+    }
+    if (input.value.trim() && !found.length && !shortcut) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
+    // An empty box with a wallet connected offers "My profile".
+    const mine = input.value.trim() ? null : myProfileShortcut(rememberedKoinos());
+    if (mine) {
+      list.append(make('a', { href: mine.href, class: 'site-menu-item site-search-shortcut' },
+        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: mine.icon }),
+        make('span', { class: 'site-link-text' }, make('strong', { text: mine.name }), make('span', { text: mine.tagline }))));
+    }
+    list.hidden = !input.value.trim() && !mine;
   };
   input.addEventListener('input', draw);
+  input.addEventListener('focus', draw);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { input.value = ''; draw(); }
     if (e.key === 'Enter') {
@@ -135,8 +187,8 @@ function searchBox() {
 // Pages that live on their own sites (Carl, 2026-12-09: "where is the Pocket wallet?"). Shown in the All tools menu,
 // the hub and the footer, so they are never more than one click away.
 export const OWN_SITES = Object.freeze([
-  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.github.io/' },
-  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.github.io/' },
+  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.pages.dev/' },
+  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.pages.dev/' },
 ]);
 
 // The two guides for newcomers, first in the All tools menu and the footer (Carl, 2026-12-09: "the book and the 4 minute guide should be
@@ -193,7 +245,6 @@ function topBar(tool) {
     ...GUIDES.map((g) => make('a', { class: 'site-menu-link guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
       make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.name)),
     make('a', { class: 'site-menu-link', href: href('contents/') }, make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Table of contents'),
-    make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'),
     ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
       make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)));
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
@@ -289,9 +340,8 @@ function siteFooter() {
       make('li', {}, make('a', { href: href('./'), text: 'Home' })),
       ...GUIDES.map((g) => make('li', {}, make('a', { href: guideHref(g), text: g.name, ...guideAttrs(g) }))),
       make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
-      make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
       ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
-      make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
+      make('li', {}, make('a', { href: 'https://gitlab.com/bawcejawn-group/koinos-tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
     make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }
@@ -334,6 +384,13 @@ export function startShell() {
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());
   if (main) watchWideTables(main);
+  // Journeys (item 135): only pages opened as a journey step load the bar (never the book's own site).
+  if (tool && new URLSearchParams(location.search).has('journey')) import('./journey-bar.js').then((m) => m.startJourneyBar(tool)).catch(() => {});
+  // "Try an example" (upgrade pass): only pages with a box it can fill load it (never the book's own site).
+  if (tool && document.querySelector('[data-example], [data-wallet-fill="koinos"][data-wallet-run]')) import('./try-example.js').then((m) => m.startTryExample()).catch(() => {});
+  // Drag and drop onto every file box (upgrade pass).
+  if (tool?.category === 'play') import('./play-bar.js').then((m) => m.startPlayBar(tool)).catch(() => {});
+  if (tool && document.querySelector('input[type="file"]')) import('./drop-files.js').then((m) => m.startDropFiles()).catch(() => {});
   startRefLinks();
   document.body.classList.add('shell-ready');
 }

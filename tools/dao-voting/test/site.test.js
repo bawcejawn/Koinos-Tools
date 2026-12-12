@@ -71,7 +71,7 @@ test('the site build copies the library and everything it imports', () => {
 
 test('links on the page go only to Kondor\'s store page, Koinos docs and this project', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['gitlab.com', 'chromewebstore.google.com'].includes(host), host);
 });
 
 test('a shared link can\'t swap in another DAO contract on mainnet, and the make-a-DAO review shows the token address', () => {
@@ -84,7 +84,16 @@ test('the DAO list shows each DAO\'s token address, a warning for unverified tok
   const list = app.slice(app.indexOf("$('list-daos').addEventListener"), app.indexOf("$('recent').addEventListener"));
   assert.match(list, /unverifiedTokens\(\[d\.token\]/);
   assert.match(list, /`Token: \$\{d\.token\}/);
-  assert.match(list, /`Made by: \$\{d\.creator\}`/);
+  assert.match(list, /`Made by: \$\{d\.creator\}/);
   assert.match(list, /Not on the verified token list/);
   assert.doesNotMatch(list, /innerHTML/);
+});
+
+test('AB-139: the DAO list reads on past the newest 50 (junk DAOs can\'t hide real ones) and marks your own', () => {
+  const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../../site/dao-voting/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="older-daos"/);
+  assert.match(app, /listDaos\(\{ provider: provider\(net\), address, start: older \? state\.daosFrom\.from : 0n, limit: 50 \}\)/);
+  assert.match(app, /state\.daosFrom = list\.length === 50 && list\.at\(-1\)\.id > 1n \? \{ net, address, from: list\.at\(-1\)\.id - 1n \}/);
+  assert.match(app, /one of your wallets/);
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAINNET_CHAIN_ID, validateNodeList } from '../src/health.js';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { ciFilesPresent, publishCommands, fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -30,34 +31,22 @@ test('the page shows data only as text', () => {
   const app = read('site/health-board/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   // Every import is this repo's own code.
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/health-board\/src\/|\.\.\/assets\/copy\.js$)/);
+  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^(\.\.\/lib\/tools\/(health-board|kit)\/src\/|\.\.\/assets\/copy\.js$)/);
 });
 
 test('the generated data folder is git-ignored', () => {
   assert.match(read('.gitignore'), /^site\/health-board\/data\/$/m);
 });
 
-test('the scheduled check: read only, published with the site, alerts with the least access', () => {
-  const yml = read('.github/workflows/pages.yml');
-  assert.match(yml, /schedule:\n\s+#[^\n]*\n[^\n]*\n\s+- cron: '13,43 \* \* \* \*'/);
-  assert.match(yml, /^permissions:\n {2}contents: read\n/m);
-  // The check job may read issues but not write them; it cannot block publishing the site.
-  const build = yml.slice(yml.indexOf('\n  build:'), yml.indexOf('\n  deploy:'));
-  assert.match(build, /permissions:\n\s+contents: read\n\s+issues: read\n/);
-  assert.match(build, /- name: Node health check \(read only\)\n\s+continue-on-error: true/);
-  assert.match(build, /npm run health-board -- --out site\/health-board\/data/);
-  // Only the alert job can write issues, and it runs no code from the repo (no checkout).
-  const alert = yml.slice(yml.indexOf('\n  health-alert:'));
-  assert.match(alert, /permissions:\n\s+issues: write\n\s+steps:/);
-  assert.doesNotMatch(alert, /actions\/checkout|\bnpm (run|ci|test)|\bnode [a-z./-]+\.js/);
-  assert.doesNotMatch(yml, /secrets\./);
-  // Scheduled runs skip the full test suite, but pushes to main still run it before publishing.
-  assert.match(yml, /test:\n\s+#[^\n]*\n\s+if: github.event_name != 'schedule'/);
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+  // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ health\-board/, 'a publish step');
+  assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ health\-board/);
 });
 
-test('CI runs the end-to-end test', () => {
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:health-board/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:health-board'), 'npm run full-check runs it');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:health-board'], 'node --test tools/health-board/e2e/health-board.e2e.js');
   assert.equal(pkg.scripts['health-board'], 'node tools/health-board/src/cli.js');

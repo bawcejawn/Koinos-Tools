@@ -4,7 +4,7 @@ Every token one or more Koinos wallets hold, added up, with what it is worth in 
 dollars, read from the chain itself. Read only: nothing here signs or sends anything, and no key is
 used. Prices are a guide, not advice.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/portfolio/ ([`site/portfolio/`](../../site/portfolio/))
+- **Page:** https://koinos-tools.pages.dev/portfolio/ ([`site/portfolio/`](../../site/portfolio/))
 
 ## How values are worked out
 
@@ -19,6 +19,13 @@ used. Prices are a guide, not advice.
 
 The total shows both the pool-price value and what selling everything now, one token at a time,
 would pay. On a test chain there are no prices: balances only.
+
+## Spam token filter (item 141)
+
+[`src/spam.js`](src/spam.js) hides junk tokens airdropped to a wallet: not verified, and on the checked scam reports,
+a copy of a real token's name, a web address in the name, or bait words like "claim" or "free". The page hides those
+rows behind **Show hidden**; **Not junk** keeps a token (in this browser only, `koinos-tools.not-spam`). The wallet
+history page uses the same rules for entries where junk is all that arrived. `npm run test:spam-filter` tests both pages.
 
 ## Use it in your own code
 

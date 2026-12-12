@@ -21,51 +21,57 @@ test('the accepted build is exactly the published one', () => {
   const sha = readFileSync(new URL('../evm/runtime-fee.sha256', import.meta.url), 'utf8').trim();
   assert.deepEqual(ESCROW_RUNTIME, {
     '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1', // live on Base: its deals stay usable
-    [sha]: 'afp-escrow-fee/2',
+    [sha]: 'afp-escrow-fee/3', // version 2 was never on a chain: not accepted
   });
 });
 
 test('selectors and event topic match the contract', () => {
-  assert.equal(ESCROW_SEL.take, selector('take(uint256,uint256,uint256)'));
+  assert.equal(ESCROW_SEL.take, selector('take(uint256,address,uint256,address,uint256,uint256,uint256)'));
+  assert.equal(ESCROW_SEL.takeV1, selector('take(uint256,uint256,uint256)'));
   assert.equal(MADE_TOPIC, topic('Made(uint256,address,address,address,uint256,address,uint256,uint64)'));
 });
 
 test('make: words in order, the coin goes as the value, the taker is optional, checks in plain words', () => {
   const dl = NOW + 7 * 86_400_000;
-  const tx = buildEvmMake(C, { sellToken: NATIVE, sellAmount: 10n ** 18n, wantToken: USDC, wantAmount: 3000n * 10n ** 6n, deadlineMs: dl, nowMs: NOW });
+  const tx = buildEvmMake(C, { sellToken: NATIVE, sellAmount: 10n ** 18n, wantToken: USDC, wantAmount: 3000n * 10n ** 6n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' });
   assert.equal(tx.to, C);
   assert.equal(tx.value, '0xde0b6b3a7640000');
   assert.equal(tx.gas, ESCROW_GAS.make);
   assert.equal(tx.data, `${ESCROW_SEL.make}${A(NATIVE)}${W(10n ** 18n)}${A(USDC)}${W(3000n * 10n ** 6n)}${A(NATIVE)}${W(dl / 1000)}`);
-  const only = buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: FEE, deadlineMs: dl, nowMs: NOW });
+  const only = buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: FEE, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' });
   assert.equal(only.value, '0x0');
   assert.ok(only.data.includes(A(FEE)));
-  const bad = (p) => assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, ...p }), /Nothing was sent/);
+  const bad = (p) => assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3', ...p }), /Nothing was sent/);
   bad({ sellAmount: 0n });
   bad({ wantAmount: 0n });
   bad({ wantToken: WETH.toLowerCase() });
   bad({ deadlineMs: NOW });
   bad({ deadlineMs: NOW + 367 * 86_400_000 });
-  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: '0x123', deadlineMs: dl, nowMs: NOW }), /taker address/);
-  assert.throws(() => buildEvmMake(C, { sellToken: '0x4200', sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /token you put in/, 'a short typo is not zero-padded');
-  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: `${USDC}00`, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /token you want/);
-  assert.throws(() => buildEvmMake('0xabc', { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /escrow address/);
+  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: '0x123', deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /taker address/);
+  assert.throws(() => buildEvmMake(C, { sellToken: '0x4200', sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /token you put in/, 'a short typo is not zero-padded');
+  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: `${USDC}00`, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /token you want/);
+  assert.throws(() => buildEvmMake('0xabc', { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /escrow address/);
 });
 
 test('take: fees at most 0.15% of each side; the coin side sends price plus fee', () => {
   const deal = { id: 5n, state: 'open', deadlineMs: Date.now() + 86_400_000, sellToken: WETH, sellAmount: 10n ** 18n, wantToken: NATIVE, wantAmount: 10n ** 16n };
   assert.equal(maxEscrowFee(10n ** 16n), 15n * 10n ** 12n);
-  const tx = buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount), getFee: maxEscrowFee(deal.sellAmount) });
-  assert.equal(tx.data, `${ESCROW_SEL.take}${W(5)}${W(15n * 10n ** 12n)}${W(15n * 10n ** 14n)}`);
+  const V3 = 'afp-escrow-fee/3';
+  const tx = buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount), getFee: maxEscrowFee(deal.sellAmount), template: V3 });
+  // AB-124: version 3 names the terms the taker was shown, so a lying node's deal is refused by the contract
+  assert.equal(tx.data, `${ESCROW_SEL.take}${W(5)}${A(WETH)}${W(10n ** 18n)}${A(NATIVE)}${W(10n ** 16n)}${W(15n * 10n ** 12n)}${W(15n * 10n ** 14n)}`);
+  // AB-124: the version 1 escrow (its take names only the number) is retired: no take is built for it
+  assert.throws(() => buildEvmTake(C, deal, { payFee: 1n, getFee: 2n, template: 'afp-escrow-fee/1' }), /old escrow \(version 1\)[\s\S]*Nothing was sent\./);
+  for (const template of [undefined, 'afp-escrow-fee/2', 'x']) assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n, template }), /Check the escrow first/);
   assert.equal(BigInt(tx.value), 10n ** 16n + 15n * 10n ** 12n);
-  assert.throws(() => buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount) + 1n, getFee: 0n }), /0.15%/);
-  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: maxEscrowFee(deal.sellAmount) + 1n }), /0.15%/);
-  assert.throws(() => buildEvmTake(C, deal, { payFee: -1n, getFee: 0n }), /0.15%/);
-  assert.equal(buildEvmTake(C, { ...deal, wantToken: USDC }, { payFee: 0n, getFee: 0n }).value, '0x0');
+  assert.throws(() => buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount) + 1n, getFee: 0n, template: V3 }), /0.15%/);
+  assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: maxEscrowFee(deal.sellAmount) + 1n, template: V3 }), /0.15%/);
+  assert.throws(() => buildEvmTake(C, deal, { payFee: -1n, getFee: 0n, template: V3 }), /0.15%/);
+  assert.equal(buildEvmTake(C, { ...deal, wantToken: USDC }, { payFee: 0n, getFee: 0n, template: V3 }).value, '0x0');
   assert.deepEqual(takeSummary(deal, { payFee: 3n, getFee: 4n }), { pay: 10n ** 16n + 3n, get: 10n ** 18n - 4n, makerGets: 10n ** 16n, fees: { want: 3n, sell: 4n } });
-  assert.throws(() => buildEvmTake(C, { ...deal, state: 'taken' }, { payFee: 0n, getFee: 0n }), /not open/);
-  assert.throws(() => buildEvmTake(C, { ...deal, deadlineMs: Date.now() - 1 }, { payFee: 0n, getFee: 0n }), /end date/);
-  assert.throws(() => buildEvmTake('0x12', deal, { payFee: 0n, getFee: 0n }), /escrow address/);
+  assert.throws(() => buildEvmTake(C, { ...deal, state: 'taken' }, { payFee: 0n, getFee: 0n, template: V3 }), /not open/);
+  assert.throws(() => buildEvmTake(C, { ...deal, deadlineMs: Date.now() - 1 }, { payFee: 0n, getFee: 0n, template: V3 }), /end date/);
+  assert.throws(() => buildEvmTake('0x12', deal, { payFee: 0n, getFee: 0n, template: V3 }), /escrow address/);
   assert.equal(buildEvmCancel(C, 2n).data, `${ESCROW_SEL.cancel}${W(2)}`);
   assert.equal(buildEvmReturn(C, 2n).data, `${ESCROW_SEL.returnExpired}${W(2)}`);
 });
@@ -91,17 +97,17 @@ function node({ code, feeTo = FEE, deal, chainId = '0x14a34' }) {
 
 test('checkEvmEscrow: unknown code refused; the fee wallet must be the site\'s', async (t) => {
   const opts = (o) => ({ fetchFn: node(o) });
-  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ code: '0x' }))).reason, /No contract/);
-  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, opts({ code: '0x6080' }))).reason, /not the A Few Pools escrow/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 84532, anyFeeWallet: true }, opts({ code: '0x' }))).reason, /No contract/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 84532, anyFeeWallet: true }, opts({ code: '0x6080' }))).reason, /not the A Few Pools escrow/);
   assert.match((await checkEvmEscrow('http://n', 'nope', {})).reason, /escrow address/);
   // the real build passes; a different fee wallet is refused
   const { existsSync } = await import('node:fs');
   const file = new URL('../../cross-chain-swap/evm/build/EscrowFee.json', import.meta.url);
   if (!existsSync(file)) { t.skip('build the EVM contracts first (npm run build:htlc-evm; the e2e job does)'); return; }
   const built = JSON.parse(readFileSync(file, 'utf8'));
-  const ok = await checkEvmEscrow('http://n', C, { feeTo: FEE.toLowerCase() }, opts({ code: built.runtime }));
-  assert.deepEqual([ok.ok, ok.template, ok.feeTo], [true, 'afp-escrow-fee/2', FEE]);
-  assert.match((await checkEvmEscrow('http://n', C, { feeTo: USDC }, opts({ code: built.runtime }))).reason, /different wallet/);
+  const ok = await checkEvmEscrow('http://n', C, { expectChainId: 84532, feeTo: FEE.toLowerCase() }, opts({ code: built.runtime }));
+  assert.deepEqual([ok.ok, ok.template, ok.feeTo], [true, 'afp-escrow-fee/3', FEE]);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 84532, feeTo: USDC }, opts({ code: built.runtime }))).reason, /different wallet/);
 });
 
 test('readEvmDeal: every field, an open deal has no taker, a wrong answer is no deal', async () => {
@@ -127,32 +133,32 @@ test('checkEvmEscrow on a mainnet: only the pinned escrow, paying the pinned fee
     return { fetchFn: async (u, init) => { if (JSON.parse(init.body).method === 'eth_getCode') codeAsked++; return inner(u, init); } };
   };
   // a look-alike at another address on Base is refused before its code is even read
-  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn('0x2105'))).reason, /only the escrow 0xeE97/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 8453 }, nodeOn('0x2105'))).reason, /only the escrow 0xeE97/);
   assert.equal(codeAsked, 0);
   // another mainnet with no pinned escrow: refused
-  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn('0x1'))).reason, /not on this chain yet/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 1 }, nodeOn('0x1'))).reason, /not on this chain yet/);
   // the site asking for a different fee wallet than the pinned one: refused
-  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { feeTo: FEE }, nodeOn('0x2105'))).reason, /fee wallet is not the one/);
+  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 8453, feeTo: FEE }, nodeOn('0x2105'))).reason, /fee wallet is not the one/);
   // a node that will not say its chain: refused
-  assert.match((await checkEvmEscrow('http://n', BASE.escrow, {}, nodeOn(null))).reason, /did not say which chain/);
+  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 8453 }, nodeOn(null))).reason, /did not say which chain/);
   // a test network still takes any address (practice coins)
-  assert.match((await checkEvmEscrow('http://n', C, { anyFeeWallet: true }, nodeOn('0x14a34'))).reason, /not the A Few Pools escrow/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 84532, anyFeeWallet: true }, nodeOn('0x14a34'))).reason, /not the A Few Pools escrow/);
   const { existsSync } = await import('node:fs');
   const file = new URL('../../cross-chain-swap/evm/build/EscrowFee.json', import.meta.url);
   if (!existsSync(file)) { t.skip('build the EVM contracts first (npm run build:htlc-evm; the e2e job does)'); return; }
   const built = JSON.parse(readFileSync(file, 'utf8'));
-  const ok = await checkEvmEscrow('http://n', BASE.escrow, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }));
+  const ok = await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 8453, feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }));
   assert.equal(ok.ok, true);
   // the pinned address answering with another fee wallet (it never would: feeTo is fixed) is refused too
-  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: FEE }))).reason, /different wallet/);
+  assert.match((await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 8453, feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: FEE }))).reason, /different wallet/);
 });
 
 test('checkEvmEscrow: the node must be on the picked chain and give a clear chain id; a fresh deploy is checked by build only', async (t) => {
   const BASE = ESCROW_DEPLOYMENTS[8453];
   const nodeOn = (chainId, o = {}) => ({ fetchFn: node({ chainId, code: '0x6080', ...o }) });
   assert.match((await checkEvmEscrow('http://n', BASE.escrow, { expectChainId: 84532 }, nodeOn('0x2105'))).reason, /different chain than the one picked/);
-  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn(''))).reason, /did not say which chain/);
-  assert.match((await checkEvmEscrow('http://n', C, {}, nodeOn('8453'))).reason, /did not say which chain/, 'only a 0x number counts');
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 8453 }, nodeOn(''))).reason, /did not say which chain/);
+  assert.match((await checkEvmEscrow('http://n', C, { expectChainId: 8453 }, nodeOn('8453'))).reason, /did not say which chain/, 'only a 0x number counts');
   const { existsSync } = await import('node:fs');
   const file = new URL('../../cross-chain-swap/evm/build/EscrowFee.json', import.meta.url);
   if (!existsSync(file)) { t.skip('build the EVM contracts first'); return; }
@@ -160,7 +166,7 @@ test('checkEvmEscrow: the node must be on the picked chain and give a clear chai
   // a brand-new escrow on Base (not pinned yet): the build check passes, the deal check does not
   const fresh = await checkEvmEscrowBuild('http://n', C, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }));
   assert.equal(fresh.ok, true);
-  assert.equal((await checkEvmEscrow('http://n', C, { feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).ok, false);
+  assert.equal((await checkEvmEscrow('http://n', C, { expectChainId: 8453, feeTo: BASE.feeTo }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).ok, false);
   assert.match((await checkEvmEscrowBuild('http://n', C, { feeTo: FEE }, nodeOn('0x2105', { code: built.runtime, feeTo: BASE.feeTo }))).reason, /different wallet/);
 });
 
@@ -193,4 +199,15 @@ test('AB-101: the creation check wants exactly the published creation code + fee
   assert.match((await check({ ...ok, receipt: { status: '0x0', contractAddress: C } })).reason, /did not create this address/);
   assert.match((await check({ tx: null, receipt: null })).reason, /does not know that transaction/);
   assert.match((await checkEvmEscrowCreation('http://n', C, 'nope', { bytecode: BYTECODE, feeTo: FEE })).reason, /not a transaction hash/);
+});
+
+test('AB-124: no new deal on the retired version 1 escrow, nor on an escrow whose version was not checked', () => {
+  const dl = NOW + 7 * 86_400_000;
+  const make = (template) => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template });
+  assert.throws(() => make('afp-escrow-fee/1'), /old escrow \(version 1\)/);
+  for (const t of [undefined, 'afp-escrow-fee/2', '']) assert.throws(() => make(t), /Check the escrow first/);
+  assert.ok(make('afp-escrow-fee/3').data.startsWith(ESCROW_SEL.make));
+  // cancelling and returning a version 1 deal still work (the maker's own coins)
+  assert.equal(buildEvmCancel(C, 3n).data, `${ESCROW_SEL.cancel}${W(3)}`);
+  assert.equal(buildEvmReturn(C, 3n).data, `${ESCROW_SEL.returnExpired}${W(3)}`);
 });

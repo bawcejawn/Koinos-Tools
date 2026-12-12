@@ -12,7 +12,7 @@ const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
 const src = read('assembly/DaoVoting.ts');
 const body = (fn) => {
-  const at = src.indexOf(`  ${fn}(args:`);
+  const at = Math.max(src.indexOf(`  ${fn}(args:`), src.indexOf(`  ${fn}():`));
   assert.ok(at > 0, fn);
   return src.slice(at, src.indexOf('\n  }\n', at));
 };
@@ -58,13 +58,26 @@ test('one shared contract: anyone makes a DAO (signed by its creator, who gets n
   const b = body('create_dao');
   assert.match(b, /this\._requireAuthority\(args\.creator, "creator"\)/);
   assert.match(b, /n\.id = i\.dao_count \+ 1;/);
-  assert.doesNotMatch(src, /initialize|_signedByContractKey/);
+  // no key powers; initialize only checks the address started empty and records the set-up (AB-125)
+  assert.doesNotMatch(src, /_signedByContractKey|requireAuthority\([^)]*this\.contractId/);
   // nothing reads a proposal or ballot without its DAO number in the key, and a proposal must belong to its DAO
   assert.doesNotMatch(src, /this\.(proposals|ballots)\.(get|put)\(idKey\(/);
   assert.match(src, /p\.id == id && p\.dao == d, "no proposal with that number in this DAO"/);
   for (const fn of ['propose', 'vote', 'withdraw']) assert.match(body(fn), /const s = this\._dao\(args\.dao\);/, fn);
   // the creator can't change anything later: no method takes a DAO's rules after create_dao
   assert.doesNotMatch(src, /set_dao|update_dao|change_rules/);
+});
+
+test('AB-125: initialize refuses an address holding data in any space, and nothing runs before it', () => {
+  const b = body('initialize');
+  for (const space of ['setup', 'daos', 'proposals', 'ballots', 'lock']) assert.match(b, new RegExp(`this\\.${space}\\.`), space);
+  assert.match(b, /dao_count == 0/);
+  assert.match(b, /already holds data from other code/);
+  assert.match(b, /authorizes_call_contract && meta!\.authorizes_transaction_application && meta!\.authorizes_upload_contract/);
+  assert.match(body('_enter'), /setup\.get\(\)!\.setup_transaction\.length > 0, "this DAO contract was never set up/);
+  // every space id the contract uses is checked
+  const spaces = [...src.matchAll(/const ([A-Z_]+)_SPACE_ID = (\d+);/g)].map((m) => m[1]);
+  assert.deepEqual(spaces, ['INFO', 'DAOS', 'PROPOSALS', 'BALLOTS', 'LOCK', 'SETUP']);
 });
 
 test('every change takes the reentrancy lock first and unlocks after the token calls', () => {

@@ -132,6 +132,41 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.match((await readGiftContract({ nodeUrl, provider, address: third.getAddress() })).reason, /never set up/);
   });
 
+  await t.test('AB-125: an address that held planted records is refused at set-up; AB-017: a token that is not KOIN is refused', async () => {
+    const { RAW_PLANTER_ABI } = await import('../../escrow/e2e/contracts/raw-planter/abi.js');
+    const planter = buildTestContract('raw-planter');
+    const plantAt = async (space) => {
+      const key = await chain.newAccount({ koin: '500', token: '0' });
+      key.provider = provider;
+      const P = key.getAddress();
+      assert.equal(await raw(key, [{ upload_contract: { contract_id: P, bytecode: utils.encodeBase64url(planter), abi: '', authorizes_upload_contract: true } }]), 'ok');
+      const { operation } = await new Contract({ id: P, abi: RAW_PLANTER_ABI }).functions.plant({ space, key: utils.encodeBase64url(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1])), value: utils.encodeBase64url(new Uint8Array([8, 1])) }, { onlyOperation: true });
+      assert.equal(await raw(key, [operation]), 'ok');
+      return key;
+    };
+    // a fake gift (space 0), a fake index entry (2) or a fake gift key (4) planted first: initialize refuses
+    for (const space of [0, 2, 4]) {
+      const key = await plantAt(space);
+      assert.match(await raw(key, await buildDeployOperations(key.getAddress(), bytecode, KOIN)), /already holds data from other code/, `space ${space}`);
+    }
+    // the code uploaded over planted records WITHOUT initialize: nothing runs, and the page code refuses it
+    const key = await plantAt(0);
+    const P = key.getAddress();
+    const [upload, init] = await buildDeployOperations(P, bytecode, KOIN);
+    assert.equal(await raw(key, [upload]), 'ok');
+    const r = await readGiftContract({ nodeUrl, provider, address: P });
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /never set up/);
+    const take = (await new Contract({ id: P, abi: GIFTS_ABI }).functions.take_back({ id: '1' }, { onlyOperation: true })).operation;
+    assert.match(await raw(alice, [take]), /never set up/);
+    // initialize in a later transaction is refused too (and it would not be the set-up proof the page checks)
+    assert.match(await raw(key, [init]), /already holds data from other code/);
+    // AB-017: off mainnet too, the "KOIN" must call itself KOIN with 8 decimals: the test token is refused
+    const fake = await chain.newAccount({ koin: '500', token: '0' });
+    fake.provider = provider;
+    assert.match(await raw(fake, await buildDeployOperations(fake.getAddress(), bytecode, TKN)), /symbol is not KOIN/);
+  });
+
   let k1;
   await t.test('Alice gives 25 KOIN: the link is made first, the gift is found from the link alone', async () => {
     k1 = newGiftKey();

@@ -151,9 +151,20 @@ test('token holders on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await page.getAttribute('#holders tr:first-child', 'data-address'), full.holders[0].address);
     assert.match(await page.textContent('#coverage'), /whole history was read/);
     assert.match(await page.textContent('#stats'), new RegExp(`${full.holderCount}`));
+    // Who holds the supply, as one bar of four parts that add up to the whole.
+    await page.waitForSelector('#share-bar:not([hidden]) .sb-track');
+    assert.equal(await page.locator('#share-bar .sb-seg').count(), 4);
+    assert.match(await page.getAttribute('#share-bar .sb-track', 'aria-label'), /^Largest holder .*Everyone else /);
     // The KOIN contract holds some: it is marked as a contract; a person's account is not.
     await page.waitForSelector(`tr[data-address="${KOIN_CONTRACT}"] .tag`);
     assert.equal(await page.locator(`tr[data-address="${bob}"] .tag`).count(), 0);
+    // Upgrade pass: where a wallet ranks among the holders.
+    await page.fill('#mine', full.holders[1].address);
+    await page.click('#find-me');
+    assert.match(await page.textContent('#mine-status'), new RegExp(`^Number 2 of ${full.holderCount} holders: `));
+    await page.fill('#mine', '1BRmrUgtSQVUggoeE9weG4f7nidyydnYfQ');
+    await page.click('#find-me');
+    assert.match(await page.textContent('#mine-status'), /holds no /);
     assert.ok(nodeCalls.every((m) => ['chain.get_chain_id', 'chain.read_contract', 'account_history.get_account_history', 'chain.invoke_system_call', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'].includes(m)), nodeCalls.join());
     // Not mainnet, so no verified-list verdict is shown.
     assert.equal((await page.textContent('#check')).trim(), '');

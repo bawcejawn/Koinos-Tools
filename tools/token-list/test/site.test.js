@@ -35,7 +35,7 @@ test('list and chain data are shown as text only, with no key fields', () => {
 
 test('scripts come only from this site, and the page may only talk to itself and the official node', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/sponsor-spot.js', '../assets/wallet.js']);
   assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
@@ -60,8 +60,8 @@ test('every command or address on the page has a Copy button, and the list addre
   const pres = [...page.matchAll(/<pre id="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(pres.length >= 2);
   for (const id of pres) assert.ok(page.includes(`data-copy="${id}"`), id);
-  assert.match(page, /<pre id="list-url">https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/token-list\/mainnet\.json<\/pre>/);
-  assert.equal(list.about, 'https://bawcejawn.github.io/Koinos-Tools/token-list/');
+  assert.match(page, /<pre id="list-url">https:\/\/koinos-tools\.pages\.dev\/token-list\/mainnet\.json<\/pre>/);
+  assert.equal(list.about, 'https://koinos-tools.pages.dev/token-list/');
   assert.match(app, /copyButton\(t\.address\)/);
 });
 

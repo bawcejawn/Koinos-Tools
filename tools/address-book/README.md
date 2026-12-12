@@ -15,6 +15,8 @@ nothing is signed or sent.
 | A contract on no list, or one whose code can be changed | amber, with the wallet safety scanner's findings |
 | Never used (no history at all) | amber: often a typo |
 | @names it has (Koinos Nicknames, mainnet) | good to know; a typed @name is looked up with the name lookup's look-alike warnings |
+| First seen on Koinos less than 7 days ago (a plain wallet; item 73) | amber: a brand-new wallet, start small or use escrow on A Few Pools |
+| Wallet age, last active, scam reports, @name | the **Before a deal** card (`src/trust.js`: two one-entry history reads, oldest and newest, and their block times) |
 | A read that failed | amber, never "fine" |
 
 It reuses the [token list](../token-list/), the [wallet safety scanner](../wallet-scanner/) (contract

@@ -23,7 +23,7 @@ out again, or withdraws free tokens. Each egg pays one token: fixed, shrinking b
 what the egg holds; most finds, an end time, pause, a clue, the page it hides on and an optional magic word (only its
 sha256 is stored). A find is once per wallet, signed and paid by that wallet, called directly, with a lowest-amount
 guard, and never pays part of a reward. The site draws each egg on its page from site/egg-hunt/eggs.json, which the
-Pages build writes every 30 minutes from the chain (read only), so no page reads a node for it. Measured on a local
+Pages build writes every hour from the chain (read only), so no page reads a node for it. Measured on a local
 chain: set-up 2.1M rc (plus mainnet disk cost for ~76 KB), a new egg 0.9M, a refill 3.4M, a find 5.8M.
 Nothing can tell one person from many wallets: the rules make farming slow and costly, and the owner keeps each egg
 to what they are happy to give away. Not on mainnet until its two contract audits are clean (Carl, 2026-12-08).

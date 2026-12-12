@@ -117,8 +117,11 @@ export function fromHolders(holders, { mode, amount, total, exclude = [], minBal
   const skip = new Set(exclude);
   const left = { excluded: 0, small: 0, zero: 0, overLimit: 0 };
   const kept = [];
+  const once = new Set();
   for (const h of holders ?? []) {
     const balance = BigInt(h.balance);
+    if (once.has(h.address)) continue; // a holder listed twice is paid once (AB-146)
+    once.add(h.address);
     if (skip.has(h.address)) left.excluded += 1;
     else if (balance <= 0n) left.zero += 1;
     else if (balance < BigInt(minBalance)) left.small += 1;
@@ -152,6 +155,12 @@ export function fromHolders(holders, { mode, amount, total, exclude = [], minBal
 export function holdersFromFile(file) {
   const problems = validateHoldersFile(file);
   if (problems.length) throw new Error(`This is not a token holders file: ${problems[0]}`);
+  // Audit AB-146: a file that lists one holder twice is broken; paying from it would pay them twice.
+  const seen = new Set();
+  for (const h of file.holders) {
+    if (seen.has(h.address)) throw new Error(`This holders file lists ${h.address} twice. Make a fresh one.`);
+    seen.add(h.address);
+  }
   return { token: file.token, holders: file.holders.map((h) => ({ address: h.address, balance: h.balance })) };
 }
 

@@ -38,15 +38,17 @@ test('scripts come from this site only, with no inline script and no koilib', ()
 
 test('links go only to this project and to its own tool pages', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'github.com', host);
+  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
   for (const folder of [...app.matchAll(/pageLink\('([a-z-]+)'/g)].map((m) => m[1])) {
     assert.ok(read(`site/${folder}/app.js`).includes("params.get('address')"), `${folder} reads ?address=`);
   }
 });
 
-test('a link only fills the check box; nothing is read until Check is clicked', () => {
+test('a link only fills the check box; the check (reads only) runs by itself only from the site search (&check=1)', () => {
   assert.match(app, /if \(fromLink && \/\^1\[1-9A-HJ-NP-Za-km-z\]\{25,34\}\$\/\.test\(fromLink\)\) ui\.target\.value = fromLink;/);
-  assert.doesNotMatch(app.slice(app.indexOf('// ---- start ----')), /check\(\)/);
+  const start = app.slice(app.indexOf('// ---- start ----'));
+  assert.deepEqual([...start.matchAll(/check\(\)/g)].length, 1);
+  assert.match(start, /if \(ui\.target\.value && params\.get\('check'\) === '1'\) check\(\);/);
 });
 
 test('nodes: mainnet is the official node, local is the kit on this computer', () => {

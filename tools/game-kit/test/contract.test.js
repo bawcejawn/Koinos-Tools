@@ -133,3 +133,13 @@ test('the top 10 in plain JavaScript: the same steps as the contract give the bo
   assert.equal(b.length, 10);
   assert.ok(src.includes('if (i == pos) top.push(entry);') && src.includes('if (pos == kept.length && top.length < BOARD_SIZE) top.push(entry);'));
 });
+
+test('AB-138: a clear refills the top 10 from a sorted index of every best score', () => {
+  assert.match(src, /const RANKS_SPACE_ID = 5;/);
+  assert.match(src, /k\.set\(boardKey\(u64\.MAX_VALUE - e\.score\), 8\);\s*k\.set\(boardKey\(e\.at\), 16\);\s*k\.set\(e\.player, 24\);/);
+  const post = body('post_score');
+  assert.match(post, /if \(best\.score > 0\) this\.ranks\.remove\(rankKey\(args\.board, best\)\);\s*this\.ranks\.put\(rankKey\(args\.board, entry\)/);
+  const clear = body('clear_score');
+  assert.match(clear, /this\.ranks\.remove\(rankKey\(args\.board, old\)\);/);
+  assert.match(clear, /while \(b\.entries\.length < BOARD_SIZE\) \{\s*const next = this\.ranks\.getNext\(at\);\s*if \(next == null \|\| !Arrays\.equal\(next\.key!\.subarray\(0, 8\), bk\)\) break;/);
+});

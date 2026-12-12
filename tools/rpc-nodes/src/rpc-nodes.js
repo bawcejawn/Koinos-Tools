@@ -2,7 +2,7 @@
 // read-only failover client. Works in browsers and in Node.js 22+ (plain fetch, no dependencies).
 //
 // The list of nodes is the health board's reviewed list (site/health-board/nodes.json). The health
-// board's scheduled GitHub check (every 30 minutes) also writes the ranked file this tool defines,
+// board's scheduled GitHub check (every hour) also writes the ranked file this tool defines,
 // rpc-nodes.json (format koinos-rpc-nodes/1), published at PUBLISHED_URL. An app reads it, takes the
 // node order, and falls back to the next node when one fails (koilib-fixes' TimeoutProvider does
 // that safely, writes included; createReadClient below does it for reads).
@@ -14,11 +14,12 @@
 
 import { MAINNET_CHAIN_ID, RpcError, isUp, normalizeNodeUrl, validateNodeList } from '../../health-board/src/health.js';
 import { uptime } from '../../health-board/src/history.js';
+import { sameChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, RpcError };
 
 export const RPC_NODES_FORMAT = 'koinos-rpc-nodes/1';
-export const PUBLISHED_URL = 'https://bawcejawn.github.io/Koinos-Tools/rpc-nodes/data/rpc-nodes.json';
+export const PUBLISHED_URL = 'https://koinos-tools.pages.dev/rpc-nodes/data/rpc-nodes.json';
 // Used when the published file cannot be read: the health board's list, in its own order.
 export const FALLBACK_URLS = Object.freeze(['https://api.koinos.io', 'https://api.koinosblocks.com']);
 export const MAX_AGE_MS = 3 * 3600_000; // an older published file is not trusted for the order
@@ -31,7 +32,7 @@ export const isFresh = (data, now = Date.now(), maxAgeMs = MAX_AGE_MS) => now - 
 const DAY_MS = 24 * 3600_000;
 // Methods that change the chain. This client never sends them.
 export const WRITE_METHODS = new Set(['chain.submit_transaction', 'chain.submit_block']);
-const STATUS_RANK = { ok: 0, slow: 1, behind: 2, stale: 3, 'wrong-chain': 4, down: 5 };
+const STATUS_RANK = { ok: 0, slow: 1, behind: 2, stale: 3, untrusted: 4, 'wrong-chain': 5, down: 6 };
 
 // The health board's own uptime rule (history.js), rounded for the file.
 function uptimeShare(history, url, since) {
@@ -105,7 +106,7 @@ export function validateRpcNodes(data) {
 // A file that is broken, for another chain or older than maxAgeMs is not trusted: then the
 // fallback list is used, in its own order. Never returns an empty list.
 export function pickNodes(data, { chainId = MAINNET_CHAIN_ID, now = Date.now(), maxAgeMs = MAX_AGE_MS, fallback = FALLBACK_URLS } = {}) {
-  if (validateRpcNodes(data).length || data.chainId !== chainId || !isFresh(data, now, maxAgeMs)) {
+  if (validateRpcNodes(data).length || !sameChainId(data.chainId, chainId) || !isFresh(data, now, maxAgeMs)) {
     return { urls: [...fallback], fromFile: false };
   }
   const usable = data.nodes.filter((n) => n.usable && isUp(n.status)).map((n) => n.url);

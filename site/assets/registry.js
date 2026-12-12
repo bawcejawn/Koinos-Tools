@@ -9,7 +9,9 @@ const SOON = (t) => t.status === 'planned' || t.status === 'building';
 // Every tool the hub shows: live ones in their groups, the rest under Coming soon. Removed ones are left out.
 // A live upgrade lives on the page of the tool it upgrades, so the hub shows no card of its own for it.
 export const isLiveUpgrade = (t) => t.kind === 'upgrade' && t.status === 'live';
-const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
+// An item with its own site (Pocket Signer) is in use there, so the hub never lists it as coming soon (2026-12-12).
+export const ownSite = (t) => typeof t.site === 'string';
+const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t) && !ownSite(t));
 // upgrade: a numbered change to a tool we already have (names that tool in `upgrades`), so the hub
 // never gets a second tool for the same job. guide: a plain-words how-to page.
 export const KINDS = ['tool', 'standard', 'research', 'guide', 'upgrade'];
@@ -101,6 +103,9 @@ export function validateRegistry(registry) {
     }
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
+    }
+    if (tool.site !== undefined && (typeof tool.site !== 'string' || !/^https:\/\/[a-z0-9.-]+\/$/.test(tool.site) || tool.status === 'removed' || tool.page !== null)) {
+      problems.push(`${where}.site must be the https:// address of its own site (ending in /), on an item with no page here`);
     }
     if (tool.parked !== undefined && (typeof tool.parked !== 'string' || tool.parked.trim() === '' || tool.status === 'live')) {
       problems.push(`${where}.parked must be a short reason, and only on an item that is not live`);
@@ -219,7 +224,7 @@ export function renderGroups(registry) {
       '</section>',
     ].join('');
   });
-  const soon = hubOrder(registry.tools.filter(SOON));
+  const soon = hubOrder(registry.tools.filter((t) => SOON(t) && !ownSite(t)));
   if (soon.length > 0) {
     groups.push([
       '<section class="group soon" id="group-soon" data-group="soon">',
@@ -250,19 +255,20 @@ export function renderToolbar(registry) {
   ].join('');
 }
 
-// The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
-// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". An upgrade is a change to a tool we
-// already have, not a new tool, so it is never counted as a tool: coming counts new tools only, and upgrades
-// still to come are counted on their own.
+// The hub's headline count (UX fix 29): tools you can use now, what is being built next, and what is saved for later.
+// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". Carl, 2026-12-11: he picked 16 items to
+// build next and saved the rest for later, so "coming next" counts only items that are not parked, and parked items
+// are counted on their own. Live upgrades are changes to a tool we have, never counted as a tool.
 export function toolTotals(registry) {
   const tools = onSite(registry);
   const live = tools.filter((t) => t.status === 'live').length;
-  const coming = tools.filter((t) => t.status !== 'live' && t.kind !== 'upgrade').length;
-  const upgrades = tools.filter((t) => t.status !== 'live' && t.kind === 'upgrade').length;
-  return { live, coming, upgrades };
+  const notLive = tools.filter((t) => t.status !== 'live');
+  const coming = notLive.filter((t) => !t.parked).length;
+  const later = notLive.filter((t) => t.parked).length;
+  return { live, coming, later };
 }
-export function totalsText({ live, coming, upgrades = 0 }) {
-  const parts = [coming > 0 ? `${coming} new coming` : '', upgrades > 0 ? `${upgrades} upgrades coming` : ''].filter(Boolean);
+export function totalsText({ live, coming, later = 0 }) {
+  const parts = [coming > 0 ? `${coming} coming next` : '', later > 0 ? `${later} saved for later` : ''].filter(Boolean);
   return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
 }
 
@@ -292,7 +298,7 @@ export function filterHub(registry, query) {
   return { ids, groups, text: hubCountText(cards.filter((t) => ids.has(t.id)).length, cards.length) };
 }
 
-// ---- Roadmap page (site/roadmap/) ----
+// ---- Roadmap rendering (kept for the README checks and tests; the page was removed 2026-12-12) ----
 
 // The items of buildOrder that are not live yet, in that order (empty without a buildOrder).
 export function upNext(registry) {

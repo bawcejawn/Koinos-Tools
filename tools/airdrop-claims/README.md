@@ -3,8 +3,8 @@
 One shared contract where anyone can set up an airdrop that people claim themselves, and a page where
 anyone types an address to see every airdrop waiting for it.
 
-- **Claim page:** https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/
-- **Set one up:** the [airdrop page](https://bawcejawn.github.io/Koinos-Tools/airdrop/), step 4, "Let people claim them"
+- **Claim page:** https://koinos-tools.pages.dev/airdrop-claims/
+- **Set one up:** the [airdrop page](https://koinos-tools.pages.dev/airdrop/), step 4, "Let people claim them"
   (a list), or the claim page's step 2, "Start a first-come airdrop" (no list; each claim gets less)
 - **Research and choices:** [docs/research/airdrop-claims-sources.md](../../docs/research/airdrop-claims-sources.md)
 
@@ -117,7 +117,7 @@ Steps (Windows, Chrome with Kondor):
 
 1. In Kondor, click your account name at the top, then **Create new account**. Name it "Claims contract". Copy its
    address. Never use this account for anything else, and never approve anything with it.
-2. Open https://bawcejawn.github.io/Koinos-Tools/airdrop-claims/, pick **Koinos mainnet** as the network, and open **Set up the claims contract (once per network)** (near
+2. Open https://koinos-tools.pages.dev/airdrop-claims/, pick **Koinos mainnet** as the network, and open **Set up the claims contract (once per network)** (near
    the bottom). Read the KOIN amount on the ⚡ Mana line.
 3. In Kondor, from your main account, send exactly that many KOIN to the new account. Wait one minute.
 4. On the page, press **Connect Kondor**, share the new account, and pick it in the list.

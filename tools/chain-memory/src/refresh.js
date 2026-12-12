@@ -5,7 +5,7 @@
 // READ ONLY, enforced: every request goes through readOnlyRpc() from the contract scanner, which refuses
 // any method that is not a read. Nothing is signed or sent, and no key is used.
 //
-// The Pages workflow runs it every 30 minutes, after `npm run build:site`, starting from the copy the site
+// The Pages workflow runs it every hour, after `npm run build:site`, starting from the copy the site
 // published last time (or the repo's copy when that one is missing or older), and publishes the result
 // in site/lib/chain-memory/mainnet/. The repo's own copy is only the starting point.
 //

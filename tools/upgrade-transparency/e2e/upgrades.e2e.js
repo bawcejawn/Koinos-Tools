@@ -175,6 +175,7 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
 
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/upgrade-transparency/`);
+    await page.waitForFunction(() => document.querySelectorAll('#address-contracts option').length > 3);
 
     // Coming up: the notice card, with its app and demo links, and the live warning.
     await page.waitForFunction(() => /not to the announced code/.test(document.querySelector('#notices')?.textContent ?? ''));

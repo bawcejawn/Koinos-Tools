@@ -18,9 +18,9 @@ async function transferFrom(from, { chainId = MAINNET_CHAIN_ID, payee, to = newK
 }
 
 test('only Koinos Tools may use Pocket Signer from another tab; pages on this computer only in tests', () => {
-  assert.deepEqual(APP_ORIGINS, ['https://bawcejawn.github.io', 'https://afewpools.com', 'https://www.afewpools.com', 'https://knodegames.com', 'https://www.knodegames.com']);
+  assert.deepEqual(APP_ORIGINS, ['https://koinos-tools.pages.dev', 'https://afewpools.com', 'https://www.afewpools.com', 'https://knodegames.com', 'https://www.knodegames.com']);
   for (const o of APP_ORIGINS) assert.equal(appAllowed(o), true, o);
-  for (const o of ['http://afewpools.com', 'https://app.afewpools.com', 'https://afewpools.com.evil.example', 'https://knodegames.co', 'https://evil.example', 'https://bawcejawn.github.io.evil.example', 'http://bawcejawn.github.io', 'null', '', undefined, 'https://pocket-signer.github.io']) {
+  for (const o of ['http://afewpools.com', 'https://app.afewpools.com', 'https://afewpools.com.evil.example', 'https://knodegames.co', 'https://evil.example', 'https://bawcejawn.github.io', 'https://koinos-tools.pages.dev.evil.example', 'http://koinos-tools.pages.dev', 'https://abc123.koinos-tools.pages.dev', 'https://koinos-tools-x.pages.dev', 'null', '', undefined, 'https://pocket-signer.pages.dev']) {
     assert.equal(appAllowed(o), false, String(o));
   }
   assert.equal(appAllowed('http://127.0.0.1:8123'), false, 'the real site never answers a local page');

@@ -1,4 +1,4 @@
-// The scheduled pool depth check (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
+// The scheduled pool depth check (run by .github/workflows/pages.yml every hour, and by anyone):
 //   npm run pool-depth -- [--out site/pool-depth/data] [--previous <history.json URL or file>] [--node <url>]
 // Reads every KOIN pool on A Few Pools and KoinDX from mainnet, adds one entry to the history, and writes
 // latest.json and history.json into --out (without --out it only prints). READ ONLY: nothing is signed or sent.

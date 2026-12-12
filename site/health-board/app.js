@@ -1,10 +1,12 @@
 // Node and block producer health board. Your browser asks each node for its newest block (read
-// only), and the page also shows what the scheduled GitHub check found (data/latest.json and
+// only), and the page also shows what the last published check found (data/latest.json and
 // data/history.json, published with the site). Everything from a node or a file is shown as text
 // (textContent), never as HTML. Nothing is signed or sent; no wallet is used.
 
 import { LIMITS, STATUS_TEXT, assess, checkNode, isAddress, normalizeNodeUrl, pickReadNode, producerStats, rateNodes, readRecentBlocks, validateNodeList } from '../lib/tools/health-board/src/health.js';
 import { LATEST_FORMAT, parseHistory, uptime } from '../lib/tools/health-board/src/history.js';
+import { CARD_RULES, VERDICT_TEXT, parseNames, producerCards, readVhp } from '../lib/tools/health-board/src/cards.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { copyButton } from '../assets/copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +18,7 @@ const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURICompone
 
 let list = null;
 let history = null;
+let names = {};
 let watchTimer = null;
 let lastAlertKeys = null;
 let checking = false;
@@ -79,7 +82,7 @@ function setStatus(text, cls = '') {
   s.textContent = text;
 }
 
-// --- The GitHub check (published with the site) -------------------------------------------------
+// --- The scheduled check (run on the site owner's computer, published with the site) -------------------------------------------------
 
 async function loadGithub() {
   const box = $('github');
@@ -93,20 +96,20 @@ async function loadGithub() {
     latest = null;
   }
   if (!latest || latest.format !== LATEST_FORMAT || !Number.isSafeInteger(latest.checkedAt)) {
-    box.append(el('p', { class: 'hint', text: 'No GitHub check has been published yet. Press "Check now" to check from your browser.' }));
+    box.append(el('p', { class: 'hint', text: 'No scheduled check has been published yet. Press "Check now" to check from your browser.' }));
     return;
   }
   const age = Date.now() - latest.checkedAt;
-  box.append(el('p', {}, 'GitHub last checked ', el('strong', { text: ago(age) }), ` (${new Date(latest.checkedAt).toLocaleString()}).`,
+  box.append(el('p', {}, 'The scheduled check last ran ', el('strong', { text: ago(age) }), ` (${new Date(latest.checkedAt).toLocaleString()}).`,
     history ? ` ${history.entries.length} checks kept, back to ${history.entries.length ? new Date(history.entries[0].t).toLocaleDateString() : '–'}.` : ''));
   if (age > OLD_GITHUB_MS) {
-    box.append(el('p', { class: 'notice', text: 'This check is old: GitHub sometimes runs scheduled checks late or skips them. Press "Check now" for a fresh answer.' }));
+    box.append(el('p', { class: 'notice', text: 'This check is old: It was made a while ago. Press "Check now" for a fresh answer.' }));
   }
   const alerts = Array.isArray(latest.alerts) ? latest.alerts.filter((a) => a && typeof a.text === 'string').slice(0, 20) : [];
   if (alerts.length) {
-    box.append(el('p', { text: 'Problems GitHub found then:' }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+    box.append(el('p', { text: 'Problems it found then:' }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
   } else {
-    box.append(el('p', { class: 'ok', text: 'GitHub found no problems then.' }));
+    box.append(el('p', { class: 'ok', text: 'It found no problems then.' }));
   }
 }
 
@@ -144,25 +147,49 @@ function renderNodes(rated) {
   }
 }
 
-function renderProducers(stats, watch) {
-  const body = $('producers');
-  body.replaceChildren();
+const VERDICT_CLASS = { ahead: 'pill-ok', 'on-track': 'pill-ok', behind: 'pill-warning', silent: 'pill-danger', unsure: '' };
+const vhpText = (v) => `${Math.round(Number(v / 100_000_000n)).toLocaleString('en-US')} VHP`;
+
+// One report card per producer and burn pool (item 98): blocks made, what its VHP suggests, two weeks of checks.
+function renderProducers(stats, watch, vhp = {}) {
+  const box = $('producers');
   const w = stats.window;
   $('producers-note').textContent = w.blocks
     ? `The last ${w.blocks.toLocaleString('en-US')} blocks (${w.fromHeight.toLocaleString('en-US')} to ${w.toHeight.toLocaleString('en-US')}, about ${Math.max(1, Math.round((w.toTime - w.fromTime) / 60_000))} minutes), read from ${stats.node}.`
     : 'No blocks were read.';
-  const rows = [...stats.producers];
-  for (const address of watch) if (!rows.some((p) => p.address === address)) rows.push({ address, blocks: 0, share: 0, lastTime: null, missing: true });
-  for (const p of rows) {
-    const watched = watch.includes(p.address);
-    body.append(el('tr', { class: p.missing ? 'bad' : '' },
-      el('td', {}, el('a', { href: EXPLORER(p.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: p.address }), ' ', copyButton(p.address, 'Copy', 'copy'),
-        watched ? el('small', { text: p.missing ? ' Watched by you: made none of these blocks' : ' Watched by you' }) : null),
-      el('td', { text: p.blocks.toLocaleString('en-US') }),
-      el('td', { text: percent(p.share) }),
-      el('td', { text: p.lastTime ? ago(Date.now() - p.lastTime) : '–' }),
-    ));
+  const cards = producerCards(stats, { vhp, names, history, watch });
+  box.replaceChildren(...cards.map((c) => {
+    const title = c.name ?? (c.kind === 'pool' ? 'Burn pool' : 'Producer');
+    const expected = c.expected === null
+      ? el('p', { class: 'hint', text: 'Its VHP was not read, so there is nothing to compare with.' })
+      : el('p', { class: 'hint', text: `Its VHP (${vhpText(c.vhp)}, ${percent(c.vhpShare)} of the producers here) suggests about ${Math.round(c.expected).toLocaleString('en-US')} blocks${c.fewer ? `: ${c.fewer.toLocaleString('en-US')} fewer than that` : ''}.` });
+    const up = c.uptime && c.uptime.checks
+      ? el('p', { class: 'hint', text: `Making blocks in ${c.uptime.active} of ${c.uptime.checks} checks over two weeks (${percent(c.uptime.share)}).` })
+      : null;
+    return el('div', { class: `card producer-card${c.verdict === 'silent' ? ' bad' : ''}${c.address === ASKED_PRODUCER ? ' asked' : ''}`, id: `producer-${c.address}` },
+      el('h3', {}, title, ' ', el('span', { class: 'pill', text: c.kind === 'pool' ? 'Burn pool' : 'Producer' })),
+      c.project ? el('p', { class: 'hint', text: c.project }) : null,
+      el('p', {}, el('strong', { text: `${c.blocks.toLocaleString('en-US')} blocks` }), ` · ${percent(c.share)} of these blocks · last ${c.lastTime ? ago(Date.now() - c.lastTime) : '–'}`),
+      el('p', {}, el('span', { class: `pill ${VERDICT_CLASS[c.verdict]}`.trim(), text: VERDICT_TEXT[c.verdict] })),
+      expected,
+      up,
+      el('p', {}, el('a', { href: EXPLORER(c.address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: c.address }), ' ', copyButton(c.address, 'Copy', 'copy')),
+      c.watched ? el('p', { class: 'hint', text: c.blocks ? 'Watched by you' : 'Watched by you: made none of these blocks' }) : null);
+  }));
+}
+
+async function loadNames() {
+  try {
+    const res = await fetch('producers.json', { cache: 'no-cache' });
+    names = parseNames(await res.json());
+  } catch {
+    names = {};
   }
+}
+
+// One big light on top: green all good, amber something to watch, red a serious problem.
+function statusLight(level, label) {
+  return el('span', { class: `status-light status-light-${level}`, role: 'img', 'aria-label': label });
 }
 
 function renderSummary(alerts) {
@@ -170,11 +197,12 @@ function renderSummary(alerts) {
   box.replaceChildren();
   if (!alerts.length) {
     box.className = 'answer good';
-    box.append(el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
+    box.append(statusLight('good', 'All good'), el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
     return;
   }
-  box.className = `answer ${alerts.some((a) => a.level === 'critical') ? 'danger' : 'unsure'}`;
-  box.append(el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+  const critical = alerts.some((a) => a.level === 'critical');
+  box.className = `answer ${critical ? 'danger' : 'unsure'}`;
+  box.append(statusLight(critical ? 'bad' : 'warn', critical ? 'Serious problem' : 'Something to watch'), el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
 }
 
 function notifyNew(alerts) {
@@ -190,6 +218,11 @@ function notifyNew(alerts) {
   }
 }
 
+const ASKED_PRODUCER = (() => {
+  const v = new URLSearchParams(location.search).get('producer') ?? '';
+  return /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(v) ? v : null;
+})();
+let shownAsked = false;
 let checkAgain = false; // something changed during a check: run one more when it ends
 
 export async function checkNow() {
@@ -205,7 +238,8 @@ export async function checkNow() {
     const results = await Promise.all(nodes.map((n) => checkNode(n.url)));
     const rated = rateNodes(results, { chainId: list.chainId }).map((r, i) => ({ ...nodes[i], ...r }));
     renderNodes(rated);
-    const watch = myProducers();
+    // ?producer=<address> (from a wallet profile): always show that producer's card, even if not on the watch list.
+    const watch = [...new Set([...myProducers(), ...(ASKED_PRODUCER ? [ASKED_PRODUCER] : [])])];
     let stats = null;
     const reader = pickReadNode(rated);
     if (reader) {
@@ -213,6 +247,11 @@ export async function checkNow() {
       try {
         stats = { node: reader.url, ...producerStats(await readRecentBlocks(reader.url, { headId: reader.headId, headHeight: reader.height, count: Number($('blocks').value) })) };
         renderProducers(stats, watch);
+        if (isMainnetChainId(list.chainId)) {
+          setStatus('Reading each producer\'s VHP…');
+          const addresses = [...new Set([...stats.producers.map((p) => p.address), ...watch])].slice(0, CARD_RULES.maxHistoryProducers);
+          renderProducers(stats, watch, await readVhp(reader.url, addresses));
+        }
       } catch (e) {
         $('producers').replaceChildren();
         $('producers-note').textContent = `Could not read the newest blocks: ${e.message}`;
@@ -220,6 +259,10 @@ export async function checkNow() {
     } else {
       $('producers').replaceChildren();
       $('producers-note').textContent = 'No working node to read blocks from.';
+    }
+    if (ASKED_PRODUCER && !shownAsked) {
+      const card = document.getElementById(`producer-${ASKED_PRODUCER}`);
+      if (card) { shownAsked = true; card.scrollIntoView({ block: 'center' }); }
     }
     const alerts = assess({ nodes: rated, producers: stats, watch });
     renderSummary(alerts);
@@ -312,6 +355,7 @@ async function start() {
   }
   $('blocks').value = String(Math.min(500, LIMITS.maxBlocks));
   setupForms();
+  await loadNames();
   await loadGithub();
   await checkNow();
 }

@@ -1,0 +1,41 @@
+{
+  "methods": {
+    "plant": {
+      "argument": "raw_planter.plant_args",
+      "return": "raw_planter.empty_object",
+      "description": "Write `value` under `key` in storage space `space` of this address",
+      "entry_point": 2516864407,
+      "read_only": false,
+      "entry-point": "0x96044d97",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "raw_planter": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "plant_args": {
+            "fields": {
+              "space": {
+                "type": "uint32",
+                "id": 1
+              },
+              "key": {
+                "type": "bytes",
+                "id": 2
+              },
+              "value": {
+                "type": "bytes",
+                "id": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

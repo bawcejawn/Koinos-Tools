@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Easter egg hunt · Koinos Tools">
   <meta property="og:description" content="Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/egg-hunt/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/egg-hunt/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -194,16 +194,16 @@ await sendEggAction({ provider, reader, signer, basket, network: 'test', action:
         <li>A find: once per wallet per egg, signed and paid by that wallet, called directly (no contract can find for a wallet). The finder says the least they accept, so a reward that dropped meanwhile is refused, never paid in part. An egg that holds less than one reward waits for a refill.</li>
         <li>The page an egg hides on and its magic word are part of the game, not a lock: the egg list is public on the chain, and a magic word is public once the first find uses it. Keep each egg's budget to what you are happy to give away.</li>
         <li>Nothing on a chain can tell one person from many wallets. Each wallet paying its own Mana, the most finds and the owner's budget only make farming slow and costly: keep each egg to what you are happy to give away.</li>
-        <li>Where eggs hide: every 30 minutes the site reads the basket's eggs and the pages they hide on (read only) into egg-hunt/eggs.json; each page shows its egg from that file, with no node read.</li>
+        <li>Where eggs hide: the basket's eggs and the pages they hide on are read (read only) into egg-hunt/eggs.json when the site's data is refreshed; each page shows its egg from that file, with no node read.</li>
         <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
       </ul>
       <h3>What already exists</h3>
       <p>The picture book's hidden BUN drops are fixed, one-time airdrops; airdrop claims are one-time too. No refillable, owner-run egg or faucet contract for any token was found for Koinos (see docs/research/egg-hunt.md), so this code is our own, built from the airdrop claims and game kit patterns.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/egg-hunt">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/egg-hunt">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Connect button kit
 
-A connect button for Koinos apps that never hangs. Page: https://bawcejawn.github.io/Koinos-Tools/connect-button-kit/
+A connect button for Koinos apps that never hangs. Page: https://koinos-tools.pages.dev/connect-button-kit/
 
 ## How it works
 

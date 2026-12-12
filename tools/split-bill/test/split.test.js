@@ -83,7 +83,7 @@ test('shareAmounts: fixed amounts first, the rest split evenly; totals must add 
 test('a bill link round-trips; each share is a Pay me link to the same payee with its own number', async () => {
   const bill = await dinner();
   const link = billLink(bill);
-  assert.ok(link.startsWith('https://bawcejawn.github.io/Koinos-Tools/split-bill/?'));
+  assert.ok(link.startsWith('https://koinos-tools.pages.dev/split-bill/?'));
   const back = await readBillLink(new URL(link).search);
   assert.deepEqual(back, bill);
   assert.equal(billTotal(bill, 8), 120n * E8 + 1n);
@@ -92,7 +92,7 @@ test('a bill link round-trips; each share is a Pay me link to the same payee wit
   const pay = await readRequestLink(new URL(shareLink(bill, 1)).search);
   assert.equal(pay.to, JO);
   assert.equal(pay.id, ids[1]);
-  assert.ok(shareLink(bill, 0).startsWith('https://bawcejawn.github.io/Koinos-Tools/pay-links/?'));
+  assert.ok(shareLink(bill, 0).startsWith('https://koinos-tools.pages.dev/pay-links/?'));
   const other = await checkBill({ to: JO, token: TOKEN, shares: [{ who: 'Sam', amount: '1', id: ids[0] }] });
   assert.equal(new URL(billLink(other)).searchParams.get('token'), TOKEN);
   assert.equal(await readBillLink('?to=' + JO), null, 'no shares: not a bill');
@@ -163,4 +163,12 @@ test('billStatus: one history read finds every share; part payments, wrong memos
   assert.equal(node.calls.length, 1, 'one read for the whole bill');
   const limited = await billStatus('https://api.koinos.io', bill, 8, { fetchFn: node.fetchFn, maxEntries: 2 });
   assert.equal(limited.complete, false);
+});
+
+test('reminderFor: a plain nudge with the share, the note and the pay link', async () => {
+  const { reminderFor } = await import('../src/split.js');
+  const bill = await dinner();
+  assert.equal(reminderFor(bill, bill.shares[1], { amount: '40', symbol: 'KOIN', link: 'https://x/pay-links/?id=1' }),
+    'Hi Lee, a friendly reminder for Pizza Friday: your share is 40 KOIN. You can pay it here: https://x/pay-links/?id=1');
+  assert.doesNotMatch(reminderFor({ ...bill, note: '' }, bill.shares[0], { amount: '1', symbol: 'KOIN', link: 'l' }), / for /);
 });

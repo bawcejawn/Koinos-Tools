@@ -1,7 +1,7 @@
 # Mana calculator
 
 How much Mana a Koinos wallet has, what common actions really cost, and when it is full again.
-Page: https://bawcejawn.github.io/Koinos-Tools/mana-calculator/
+Page: https://koinos-tools.pages.dev/mana-calculator/
 
 Read only: it never asks for a wallet or a key, and never signs or sends anything.
 
@@ -24,7 +24,7 @@ blocks and sorts the transactions into plain kinds (send KOIN, send a token, app
 other one-step and several-step app actions, contract uploads). It keeps up to 300 samples per
 kind for 30 days and reports the middle value and the 90th percentile.
 
-GitHub runs it with the site every 30 minutes (`.github/workflows/pages.yml`, read only) and
+GitHub runs it with the site every hour (`.github/workflows/pages.yml`, read only) and
 publishes `site/mana-calculator/data/costs.json` (format `koinos-mana-costs/1`). If that file is
 missing, the page measures the newest 1,000 blocks from the browser.
 

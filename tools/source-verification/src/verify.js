@@ -15,7 +15,7 @@ export { MAINNET_CHAIN_ID, isAddress };
 
 export const STANDARD = 'koinos-source-verification/1';
 // Where the published records live (this repo's GitHub Pages site).
-export const REGISTRY_URL = 'https://bawcejawn.github.io/Koinos-Tools/source-verification/records/';
+export const REGISTRY_URL = 'https://koinos-tools.pages.dev/source-verification/records/';
 // Koinos allows contracts up to about 1 MB; anything far bigger is not a contract build.
 export const MAX_WASM_BYTES = 4 * 1024 * 1024;
 

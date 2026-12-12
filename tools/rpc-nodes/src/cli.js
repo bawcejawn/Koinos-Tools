@@ -18,7 +18,7 @@ export async function main({ fetchImpl = globalThis.fetch, log = console.log, ur
   log(picked.fromFile
     ? `Order published by GitHub (${Math.round((now() - picked.checkedAt) / 60_000)} min ago):`
     : `GitHub's ranking could not be used${picked.problem ? ` (${picked.problem})` : ''}: list order:`);
-  const rated = rateNodes(await Promise.all(picked.urls.map((u) => checkNode(u, { fetchImpl }))), { chainId: list.chainId });
+  const rated = rateNodes(await Promise.all(picked.urls.map((u) => checkNode(u, { fetchImpl }))), { chainId: list.chainId, now: now() });
   rated.forEach((r, i) => log(`${i + 1}. ${r.url}  now: ${STATUS_TEXT[r.status]}${r.ok ? `, block ${r.height}, ${Math.round(r.latencyMs)} ms` : ` (${r.message})`}`));
   return { picked, rated };
 }

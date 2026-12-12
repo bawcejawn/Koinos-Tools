@@ -13,5 +13,5 @@ weekly roundup. Static site generators make these, but this site has no generato
 **How it is built.** One script writes the tags into every page's HTML (between marked comments, so it can run again
 and a test can check it), plus `sitemap.xml`. One shared picture for every page keeps it to one committed file.
 Feeds are made by the Pages build from the lists it already makes, with no network; This week has one entry per
-calendar week, so readers get one item a week, not one every 30 minutes. A `robots.txt` only works at the root of a
+calendar week, so readers get one item a week, not one every hour. A `robots.txt` only works at the root of a
 domain, so it waits for the site's own domain (item 150); until then the sitemap can be submitted by hand.

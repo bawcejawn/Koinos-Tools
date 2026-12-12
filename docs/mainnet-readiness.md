@@ -3,6 +3,27 @@
 Stress test of 2026-12-06. Everything here was tested on a private local test chain only. Nothing was
 sent to Koinos mainnet.
 
+## What is live and what changed since (updated 2026-12-11)
+
+The report below is the 2026-12-06 stress test; its fingerprints are the builds reviewed that day. Several builds
+changed in the Dec 8 and Dec 10 audit rounds, so before any upload compare the build the page offers with the
+current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.test.js` keeps this table current).
+
+<!-- current-builds -->
+| Contract | Current build | On mainnet | Before an upload |
+| --- | --- | --- | --- |
+| `tools/escrow` (Escrow) | `9e0bc1f9…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2. | A Few Pools owns escrow: no new upload from here. |
+| `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | no | **Do not upload** until approve binds the exact calls (AB-032, AB-121); version 2 does that and needs its own audit first. |
+| `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | the page offers only listed builds |
+| `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |
+| `tools/book-sponsor` (Book Mana sponsor) | `fdc1ebd4…` | **live**: the first sponsor (`1PZcw…`, 1 KOIN cap) and the second one the book uses now (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`, real claims ON) | none |
+| `tools/gift-links` (Gift links) | `4deee577…` | no | Carl's upload after the follow-up audit |
+| `tools/airdrop-claims` (Airdrop claims) | `91d5389a…` | no | Carl's upload after the follow-up audit |
+| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit |
+| `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
+| `tools/cross-chain-swap` (Cross-chain swap) | `fdc27b58…` | no, mainnet switch off | A Few Pools owns it |
+<!-- /current-builds -->
+
 ## The short answer
 
 No contract has a known way to steal, mint or freeze anyone's tokens. Six independent reviewers read
@@ -18,7 +39,7 @@ before anything went to mainnet.
 | Launch a token (`tools/token-launch`) | **Pass** | nothing |
 | Token lock and staking (`tools/token-lock`) | **Pass** | nothing |
 | 2-of-3 multisig (`tools/multisig`) | **Pass** (after this PR's fix) | nothing |
-| Escrow (`tools/escrow`) | **Pass** | Carl's upload (and A Few Pools' page, if it uses this contract) |
+| Escrow (`tools/escrow`) | **Pass** (then) | Version 1 went live on 2026-12-08; later audit rounds changed the build (see the table above) |
 | DAO voting (`tools/dao-voting`) | **Pass** (shared contract `/2`, 2026-12-08: retested and reviewed) | Carl's upload (one shared contract for every DAO) |
 | Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
 | Airdrop claims (`tools/airdrop-claims`) | **Pass** (PR 64's fixes merged inside PR 84) | Carl's upload |
@@ -28,12 +49,12 @@ before anything went to mainnet.
 | Names (`tools/names`) | **Pass** | nothing (uses the existing Nicknames contract) |
 | Book reward token BUN (`tools/book-rewards`) | **Pass** (after PR 95's fix); **live on mainnet** since 2026-12-07 | nothing |
 | Book taxed token FLOUR (`tools/book-flour`) | **Pass** (after its independent review's fixes); **set up and funded on mainnet** since 2026-12-07 | The FLOUR/BUN pool is not on A Few Pools yet. The book now teaches FLOUR's sealed claim list (PR 151). Do not edit the sealed token. |
-| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes); **set up and funded on mainnet** since 2026-12-07 | The cap is 1.0 KOIN of Mana per claim and is locked, but a real claim costs about 1.6 KOIN, so a second sponsor with a higher cap is planned. The book's real claims stay off until then. |
+| Book Mana sponsor (`tools/book-sponsor`) | **Pass** (after PR 95's fixes); **set up and funded on mainnet** since 2026-12-07 | The cap is 1.0 KOIN of Mana per claim and is locked, but a real claim costs about 1.6 KOIN, so a second sponsor with a higher cap was set up (`1NxhsR51…`); the book's real claims use it (on). |
 | Pay me links (`tools/pay-links`) | **Pass** (after its review fixes) | nothing (one plain token transfer, no new contract) |
 | Gift links (`tools/gift-links`) | **Pass** (after its review fixes) | Carl's upload of the gift contract (Advanced, "Set up the gift contract") |
 
 "Pass" means: independent review with every finding fixed or accepted, edge tests and a seeded random
-run on a real local chain, and the full test suite green in CI.
+run on a real local chain, and the full test suite green (CI then; since 2026-12-10 the same tests gate every publish).
 
 ## How to run every test yourself (Windows, fresh PC)
 
@@ -41,7 +62,7 @@ Paste this one line into PowerShell. It installs Node.js, Docker Desktop, git an
 they are missing, downloads the newest Koinos Tools, and runs every test, one after another:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1))) -FullCheck
+$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Flocal-chain%2Finstall.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c' -FullCheck
 ```
 
 It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that
@@ -90,7 +111,7 @@ Each contract's local-chain test (`npm run test:<tool>`) now ends with a **stres
 
 Severity is the reviewer's: medium means "worth fixing before mainnet", low means "small or unlikely".
 
-### Launch token (changed: build 3, `91e1a5a4…`)
+### Launch token (reviewed on 2026-12-06: build 3, `91e1a5a4…`; current build in the table at the top)
 
 1. **Medium, fixed.** Any contract could send or burn **0** tokens "from" any wallet, which made fake
    history entries. A zero amount now never rides on an allowance.
@@ -147,7 +168,7 @@ Stress: the token lock's u64 stress part now also runs a decaying payout and a b
 in one minute, next to dust stakers. On CI: rounding dust 111 (decaying) and 65 (bonus) units of 2^64-1,
 never more paid than funded.
 
-### Multisig (changed: `6ef3e83d…`)
+### Multisig (reviewed on 2026-12-06: `6ef3e83d…`; current build in the table at the top)
 
 1. **Found by the stress test, fixed.** The Koinos SDK reads arguments and stored records into a 1 KB
    buffer by default. A proposal with more than about 1 KB of call data could be saved but never read
@@ -244,7 +265,7 @@ the lowest passing claim). Before any deploy, A Few Pools' copy (`kt/`) must be 
 and its claim gas (`CLAIM_GAS`, `CLAIM_GAS_FEE`) still match the old builds of the same names, and it refuses the new
 ones until then.
 
-### Book reward tokens BUN and FLOUR (changed: `3083ff7b…`)
+### Book reward tokens BUN and FLOUR (reviewed on 2026-12-06: `3083ff7b…`; current build in the table at the top)
 
 Coins are made only by claiming an airdrop, once per wallet. A seeded random run of claims, sends,
 allowances (direct and through a contract) and burns at the u64 edges is checked against a model: every
@@ -270,7 +291,7 @@ book's proven BUN. Said plainly, not changed: the shares are locked as long as A
 removing liquidity with a marked pool is taxed like a sell or a buy; the owner can mark any contract (at most 10)
 until the role is given up.
 
-### Book Mana sponsor (changed: `fdc1ebd4…`)
+### Book Mana sponsor (reviewed on 2026-12-06: `fdc1ebd4…`; current build in the table at the top)
 
 The sponsor pays the Mana for readers' claims, so it was pushed hardest. Found and fixed:
 - **(high) Free mempool flood.** One wallet could queue many copies of the same claim (back-to-back
@@ -288,7 +309,7 @@ The sponsor pays the Mana for readers' claims, so it was pushed hardest. Found a
   claim's cost after set-up.
 - Set-up and funding are done (2026-12-07). The live cap is 1.0 KOIN of Mana per claim, and it cannot
   be raised on this contract. A real claim costs about 1.6 KOIN of Mana, over the cap, so a second
-  sponsor with a higher cap is planned and the book's real claims stay off until it is set up.
+  sponsor with a higher cap was set up later (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`) and the book's real claims use it.
 - Tested: padded and reshaped claims, the biggest token there can be, three wallets racing for the last
   claim in one block (one wins, the others are left out of the block and cost nothing), and a seeded
   random run of claims with Mana limits in and out of range. Every refusal happens before a block, at no
@@ -383,7 +404,7 @@ different from what is written here.
    contract (for example "Claims contract"). Never use this account for anything else.
 2. From your main account, send it the KOIN the page shows for the upload (the page shows the Mana it
    needs). The KOIN left in it stays there for good, by design, so send only what the page asks for.
-3. Open the tool's page on bawcejawn.github.io/Koinos-Tools, open **Advanced**, pick **Mainnet**, and
+3. Open the tool's page on koinos-tools.pages.dev, open **Advanced**, pick **Mainnet**, and
    use the upload step. Pick the new account in Kondor when it asks.
 4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull

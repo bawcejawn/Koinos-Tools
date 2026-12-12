@@ -16,7 +16,10 @@ export const MESSAGES = {
     [1, 'template', 'string'], [2, 'code_locked', 'bool'], [3, 'next_id', 'uint64'],
     [4, 'max_recipients_per_call', 'uint32'], [5, 'min_expiry_ms', 'uint64'], [6, 'max_expiry_ms', 'uint64'],
     [7, 'max_claims', 'uint32'], [8, 'max_rate_ppm', 'uint32'],
+    // the set-up proof (AB-125): the transaction that uploaded the code and called initialize, and its height
+    [9, 'setup_transaction', 'bytes'], [10, 'setup_height', 'uint64'],
   ],
+  setup_info: [[1, 'setup_transaction', 'bytes'], [2, 'setup_height', 'uint64']],
   // status: 0 = being filled (only the creator sees it as a draft), 1 = open for claims, 2 = cancelled (refunded)
   // mode: 0 = a fixed list of addresses and amounts; 1 = first come, shrinking: max_claims claims, the first gets
   //   first_amount and each one after gets about the same step less, the last the least, adding up to total exactly;
@@ -71,6 +74,7 @@ export const METHODS = [
   ['get_campaigns', 'get_campaigns_args', 'campaign_list', true, 'Airdrops in order, after an id (0 = from the start)'],
   ['get_claim', 'claim_args', 'claim_info', true, 'What one address can claim from one airdrop'],
   ['get_claims', 'get_claims_args', 'claim_list', true, 'Every airdrop an address is in, after an airdrop id (0 = from the start)'],
+  ['initialize', 'empty_object', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)'],
   ['create', 'create_args', 'uint64', false, 'Start an airdrop with tokens already sent to this contract in the same transaction'],
   ['add_recipients', 'add_recipients_args', 'empty_object', false, 'Creator: add addresses and amounts (before it opens)'],
   ['open', 'id_args', 'empty_object', false, 'Creator: open it for claims once every token is given to someone (no changes after this)'],

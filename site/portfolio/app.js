@@ -2,6 +2,7 @@
 // chain (symbols, names) is shown with textContent, never as HTML.
 
 import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { NOT_SPAM_KEY, readNotSpam, splitSpam, writeNotSpam } from '../lib/tools/portfolio/src/spam.js';
 import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
@@ -18,6 +19,7 @@ const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURICompone
 const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owners: $('owners'), tokens: $('tokens'),
+  spamLine: $('spam-line'), spamCount: $('spam-count'), showSpam: $('show-spam'),
   show: $('show'), status: $('status'), results: $('results'), total: $('total'), rows: $('rows'), notes: $('notes'), share: $('share'),
   goalName: $('goal-name'), goalTarget: $('goal-target'), goalUnit: $('goal-unit'),
   goalSave: $('goal-save'), goalSample: $('goal-sample'), goalClear: $('goal-clear'),
@@ -221,6 +223,48 @@ async function show() {
 
 const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 
+function drawRows(p, onMainnet) {
+  ui.rows.replaceChildren();
+  // Spam token filter (item 141): junk airdrops are hidden unless "Show hidden" is ticked.
+  const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) });
+  ui.spamLine.hidden = !hidden.length;
+  ui.spamCount.textContent = `🧹 ${hidden.length} junk token${hidden.length === 1 ? '' : 's'} hidden: likely spam sent to this wallet.`;
+  for (const r of ui.showSpam.checked ? [...shown, ...hidden] : shown) {
+    // An address that does not answer like a token is listed plainly, not as "?" (UX fix 17).
+    const label = r.symbol ?? (r.error ? 'Not a token, ignored' : 'No symbol');
+    const tokenCell = el('td', {}, el('strong', { text: label }), el('br'));
+    if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
+    else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
+    const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
+    if (p.owners.length > 1 && !r.error) {
+      const d = el('details', {}, el('summary', { text: 'by wallet' }));
+      for (const [owner, b] of Object.entries(r.balances)) if (b > 0n) d.append(el('div', { class: 'hint', text: `${short(owner)}: ${r.decimals === null ? b : formatAmount(b, r.decimals)}` }));
+      amount.append(d);
+    }
+    if (r.spam.length && hidden.includes(r)) {
+      const keep = el('button', { type: 'button', class: 'secondary small', text: 'Not junk' });
+      keep.addEventListener('click', () => {
+        const kept = readNotSpam(localStorage.getItem(NOT_SPAM_KEY));
+        kept.add(r.address);
+        localStorage.setItem(NOT_SPAM_KEY, writeNotSpam(kept));
+        drawRows(p, onMainnet);
+      });
+      tokenCell.append(el('br'), el('span', { class: 'pill pill-warning', text: 'Junk' }), ' ', keep);
+    }
+    const tr = el('tr', { class: r.spam.length && hidden.includes(r) ? 'is-spam' : '' }, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
+    ui.rows.append(tr);
+    for (const n of [...r.notes, ...(hidden.includes(r) ? r.spam.map((x) => ({ level: 'warning', text: `Hidden as junk: ${x.text}` })) : [])]) {
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
+    }
+  }
+  if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'Only junk tokens here: tick Show hidden to see them.' })));
+  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+}
+
+ui.showSpam.addEventListener('change', () => {
+  if (lastPortfolio) drawRows(lastPortfolio, isMainnetChainId(lastPortfolio.chainId));
+});
+
 function render(p, choice) {
   lastPortfolio = p;
   exampleHeld = null;
@@ -265,26 +309,7 @@ function render(p, choice) {
   });
   ui.total.replaceChildren(box, ...lines);
 
-  ui.rows.replaceChildren();
-  for (const r of p.rows) {
-    // An address that does not answer like a token is listed plainly, not as "?" (UX fix 17).
-    const label = r.symbol ?? (r.error ? 'Not a token, ignored' : 'No symbol');
-    const tokenCell = el('td', {}, el('strong', { text: label }), el('br'));
-    if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
-    else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
-    const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
-    if (p.owners.length > 1 && !r.error) {
-      const d = el('details', {}, el('summary', { text: 'by wallet' }));
-      for (const [owner, b] of Object.entries(r.balances)) if (b > 0n) d.append(el('div', { class: 'hint', text: `${short(owner)}: ${r.decimals === null ? b : formatAmount(b, r.decimals)}` }));
-      amount.append(d);
-    }
-    const tr = el('tr', {}, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
-    ui.rows.append(tr);
-    for (const n of r.notes) {
-      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
-    }
-  }
-  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+  drawRows(p, onMainnet);
 
   ui.notes.replaceChildren(...p.notes.map((n) => el('li', { text: n })));
   ui.notes.append(el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}. Up to ${LIMITS.tokens} tokens and ${LIMITS.owners} wallets.` }));

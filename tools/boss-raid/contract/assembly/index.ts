@@ -33,6 +33,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.initialize(Protobuf.decode<bossraid.initialize_args>(call.args, bossraid.initialize_args.decode)), bossraid.empty_object.encode);
     break;
   }
+  case 0xa27f9823: { // aim
+    out = Protobuf.encode(contract.aim(Protobuf.decode<bossraid.player_args>(call.args, bossraid.player_args.decode)), bossraid.aim_event.encode);
+    break;
+  }
   case 0x63d04dee: { // hit
     out = Protobuf.encode(contract.hit(Protobuf.decode<bossraid.player_args>(call.args, bossraid.player_args.decode)), bossraid.hit_event.encode);
     break;

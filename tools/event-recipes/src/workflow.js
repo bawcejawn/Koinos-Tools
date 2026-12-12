@@ -5,7 +5,7 @@
 import { RECIPES, parseSettings, plain } from './recipes.js';
 
 export const ACTION = 'bawcejawn/Koinos-Tools/tools/event-recipes';
-export const PAGE = 'https://bawcejawn.github.io/Koinos-Tools/event-recipes/';
+export const PAGE = 'https://koinos-tools.pages.dev/event-recipes/';
 const COMMIT = /^[0-9a-f]{40}$/;
 
 // How often: hourly by default (at a minute picked from the address, so not everyone runs at :00).

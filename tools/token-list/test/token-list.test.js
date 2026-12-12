@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ENTRY_POINTS, MAINNET_CHAIN_ID, STANDARD, checkToken, compareWithChain, decodeField1, hasHiddenLetters,
-  look, readChainId, readTokenInfo, search, validateList,
+  look, readChainId, readTokenInfo, sameLook, search, validateList,
 } from '../src/token-list.js';
 import { recheck } from '../src/recheck.js';
 
@@ -304,4 +304,35 @@ test('tiers: only verified tokens are "verified"; others are "listed", and copie
   assert.deepEqual(search(list, FOUND).listed.map((t) => t.address), [FOUND]);
   assert.equal(search(list, 'koin').verdict, 'good');
   assert.deepEqual(search(list, 'koin').listed, []);
+});
+
+test('AB-130: Armenian, Cherokee, Lisu, small-capital and unmapped look-alike letters still read as the real symbol', async () => {
+  const { mergeFound } = await import('../src/merge-found.js');
+  const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  const FAKE = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
+  const list = {
+    standard: STANDARD, name: 'test', version: { major: 1, minor: 0, patch: 0 }, updated: '2026-12-10', network: 'mainnet', chainId: MAINNET_CHAIN_ID,
+    tokens: [{ address: KOIN, symbol: 'KOIN', name: 'Koin', decimals: 8, sources: [{ name: 'koinos', url: 'https://koinos.io' }], checked: '2026-12-10' }],
+    lookalikes: [],
+  };
+  const copies = [
+    'KՕIN', 'kօin', // Armenian capital / small OH
+    'ᏦᎤᎥᏁ', // Cherokee: Ꮶ Ꭴ Ꭵ Ꮑ (Ꭴ is unmapped: a wildcard)
+    'ꓗꓳꓲꓠ', // Lisu ꓗꓳꓲꓠ
+    'ᴋᴏɪɴ', // small capitals ᴋᴏɪɴ
+    'KഠIN', // Malayalam ഠ: no mapping at all, still one letter standing for the O
+    'K0IN', 'KO1N',
+  ];
+  for (const sym of copies) assert.equal(checkToken(list, { address: FAKE, symbol: sym }).status, 'lookalike', JSON.stringify(sym));
+  // never dropped: an unmapped letter is a '?', so "KՕIN" is not "KIN", and a symbol made only of unknown letters matches nothing
+  assert.equal(look('KഠIN'), 'k?in');
+  assert.equal(sameLook('k?in', 'koin'), true);
+  assert.equal(sameLook('k?in', 'kin'), false);
+  assert.equal(sameLook('????', 'koin'), false);
+  assert.equal(checkToken(list, { address: FAKE, symbol: 'KONG' }).status, 'unknown');
+  // the token-list merge files a copy found on chain under lookalikes
+  const report = { readAt: '2026-12-10T00:00:00Z', tokens: [{ address: FAKE, symbol: 'KՕIN', name: 'Koin', decimals: 8, foundIn: [{ source: 'koindx-pools', pools: 1 }] }] };
+  const { list: out } = mergeFound(list, report);
+  assert.ok(out.lookalikes.some((l) => l.address === FAKE));
+  assert.ok(!out.tokens.some((t) => t.address === FAKE));
 });

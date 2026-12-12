@@ -39,9 +39,12 @@ const REVIEWED = {
   'tools/book-rewards/src/rewards.js': 'REWARD_TOKEN_ABI only, generated in this repo (tools/book-rewards/src/abi.js, checked by its tests)',
   'tools/book-flour/src/flour.js': 'FLOUR_TOKEN_ABI only, generated in this repo (tools/book-flour/src/abi.js, checked by its tests)',
   'tools/book-sponsor/src/sponsor.js': 'BOOK_SPONSOR_ABI and REWARD_TOKEN_ABI only, both generated in this repo and checked by their tests',
+  'tools/mana-sponsor/src/sponsor.js': 'MANA_SPONSOR_ABI (generated in this repo, checked by its tests) and the built-in TOKEN_APPROVE_ABI only',
   'tools/gift-links/src/gifts.js': 'GIFTS_ABI (generated from tools/gift-links/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
   'tools/pay-links/src/pay.js': "koilib's built-in utils.tokenAbi only (payments in history are decoded by hand in request.js)",
+  'tools/contract-playground/src/contract-playground.js': 'registry ABIs only (checked files on this site, picked by address with the registry and token list); never reads an ABI from the chain, and refuses contracts with no checked ABI (tested in tools/contract-playground/test)',
   'tools/tx-explainer/src/explain.js': 'registry ABIs (checked files on this site) and kcs4; chain ABIs only for names (tested in tools/tx-explainer/test)',
+  'tools/pocket-signer/src/pocket.js': "koilib's built-in utils.tokenAbi only (the send and the balance read); requested transactions are checked by link.js without decoding any ABI",
 };
 
 // Files allowed to read ABIs from the chain AND decode: each must prove in its own tests that chain
@@ -49,7 +52,7 @@ const REVIEWED = {
 const CHAIN_ABI_GUARDED = new Set(['tools/tx-explainer/src/explain.js']);
 
 // Also catches koilib.Serializer / koilib.Contract and a space before the bracket.
-const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(/;
+const DECODERS = /new\s+(?:[\w$]+\.)?(?:Serializer|Contract)\s*\(|\bdecodeCall\(|\bdecodeEvent\(|\bencodeCall\(|\bdecodeResult\(|\bargumentFields\(/;
 const CHAIN_ABI = /readChainAbi|get_contract_meta|contract_meta_store|fetchAbi|invokeGetContractMetadata/;
 
 function shippedFiles() {
@@ -63,11 +66,15 @@ function shippedFiles() {
     }
   };
   walk('site/');
+  // Pocket Signer is its own site, built from these (audit AB-043 / RH-F2: it signs, so it is scanned too).
+  for (const dir of ['tools/pocket-signer/app/', 'tools/pocket-signer/src/']) {
+    for (const f of readdirSync(new URL(dir, root))) if (f.endsWith('.js') && f !== 'export.js') files.push(`${dir}${f}`);
+  }
   return files;
 }
 
 // The code without comments and without the decoder functions' own definitions.
-const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/export async function (decodeCall|decodeEvent|encodeCall)\(/g, '');
+const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/export (?:async )?function (decodeCall|decodeEvent|encodeCall|decodeResult|argumentFields)\(/g, '');
 
 test('every shipped file that builds koilib decoders has been reviewed', () => {
   const found = shippedFiles().filter((f) => DECODERS.test(code(f)));
@@ -95,6 +102,7 @@ test('the decoder check also finds namespaced and spaced constructors', () => {
 
 test('the scan covers every page script, not only app.js', () => {
   const files = shippedFiles();
+  assert.ok(files.includes('tools/pocket-signer/app/app.js') && files.includes('tools/pocket-signer/src/pocket.js'), 'Pocket Signer is scanned');
   assert.ok(files.includes('site/local-chain/check.js'));
   assert.ok(files.includes('site/assets/hub.js'));
   assert.ok(files.includes('site/sign-preview/v1/frame.js'), 'scripts in subfolders are scanned too');

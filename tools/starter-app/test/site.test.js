@@ -28,15 +28,16 @@ test('the page reads nothing and signs nothing', () => {
 test('the shown command is the one the code builds', async () => {
   const { getCommand } = await import('../src/starter-app.js');
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(page, new RegExp(`<pre id="command">${esc(getCommand())}</pre>`));
-  assert.match(page, new RegExp(`<pre id="command-unix">${esc(getCommand(undefined, { windows: false }))}</pre>`));
+  const html = (x) => x.replaceAll('&', '&amp;');
+  assert.match(page, new RegExp(`<pre id="command">${esc(html(getCommand()))}</pre>`));
+  assert.match(page, new RegExp(`<pre id="command-unix">${esc(html(getCommand(undefined, { windows: false })))}</pre>`));
 });
 
 test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   assert.ok(TOOL_SOURCES.includes('tools/starter-app/src'));
 });

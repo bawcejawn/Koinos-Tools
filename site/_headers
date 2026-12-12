@@ -1,0 +1,23 @@
+# Cloudflare Pages reads this file (it is never served). Audit AB-128: no other site may show Koinos Tools pages in a
+# frame (clickjacking on signing pages). The only page made to sit in other apps' frames is the sign-preview box.
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/sign-preview/v1/frame
+  ! Content-Security-Policy
+  ! X-Frame-Options
+
+/sign-preview/v1/frame.html
+  ! Content-Security-Policy
+  ! X-Frame-Options
+
+/sign-preview/v2/frame
+  ! Content-Security-Policy
+  ! X-Frame-Options
+
+/sign-preview/v2/frame.html
+  ! Content-Security-Policy
+  ! X-Frame-Options

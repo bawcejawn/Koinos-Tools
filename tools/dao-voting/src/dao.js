@@ -13,6 +13,7 @@
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
   parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
@@ -23,7 +24,9 @@ export const TEMPLATE = 'koinos-tools-dao-voting/2';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
 // The one-contract-per-DAO build /1 never went to mainnet and was replaced by this shared one.
 export const TEMPLATE_CODE = Object.freeze({
-  '0f575740676f2da9fe999dc2fcba6a12c6623f81c5491b2069a59fcaa46f4712': TEMPLATE,
+  // Audit 2026-12-10 (AB-125): initialize in the upload transaction refuses an address holding data, and records a
+  // set-up proof the pages check. Never deployed, so the name stays and the old build (0f575740…) is dropped.
+  'd8555817ba76e2015d90d4f597351d683870f7963eb0caf90a5284462979a643': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // The shared DAO contract on each network (Carl uploads it once on mainnet with Kondor).
@@ -34,6 +37,9 @@ export const RESULTS = Object.freeze({ 0: 'not started', 1: 'voting', 2: 'passed
 const HOUR_MS = 3600 * 1000;
 // a " in a name or title could close the quotes around it and pose as another proposer or tally (audit AB-005)
 const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
+// Free text (a DAO name or a vote title) never shows a whole wallet address: a title like 'Fund", by 1Trusted...'
+// could otherwise pose as another proposer (audit AB-005). An address in it is shortened to 1abc…wxyz.
+const freeText = (s, max) => plain(s, max).replace(/\b1[1-9A-HJ-NP-Za-km-z]{25,34}\b/g, (a) => `${a.slice(0, 4)}…${a.slice(-4)}`);
 
 const daoContract = (address, provider) => new Contract({ id: address, abi: DAO_VOTING_ABI, provider });
 
@@ -84,6 +90,10 @@ export async function readDaoContract({ nodeUrl, provider, address }) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO contract was not put on the chain the safe way: its key could still act for it. Don\'t use it.' };
   }
   const { result } = await daoContract(address, provider).functions.get_info({});
+  // AB-125: its set-up transaction uploaded this code and called initialize, which refuses an address that held
+  // data, so a copy can't start with records planted by other code
+  const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, reason: `This DAO contract can't prove it started empty: ${proof.reason} Don't use it.` };
   return { ok: true, codeSha256: state.codeSha256, template, daoCount: BigInt(result?.dao_count ?? 0) };
 }
 
@@ -127,7 +137,7 @@ const utc = (ms) => `${new Date(ms).toISOString().replace('T', ' ').slice(0, 16)
 export function describeSettings(s, meta) {
   const amount = (v) => (meta ? `${formatAmount(v, meta.decimals)} ${plain(meta.symbol, 12)}` : `${v} base units`);
   return [
-    `DAO ${s.id} "${plain(s.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
+    `DAO ${s.id} "${freeText(s.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : s.token} tokens, locked while voting.`,
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
@@ -142,7 +152,7 @@ export function describeProposal(p, settings, meta, now = Date.now()) {
   const total = p.yes + p.no + p.abstain;
   const decided = p.yes + p.no;
   const lines = [
-    `Proposal ${p.id}: "${plain(p.title, 100)}", by ${p.proposer}.`,
+    `Proposal ${p.id}: "${freeText(p.title, 100)}", by ${p.proposer}.`,
     `Yes ${amount(p.yes)} (${pct(p.yes, decided)} of yes + no), no ${amount(p.no)}, abstain ${amount(p.abstain)}; ${p.voters} voter${p.voters === 1 ? '' : 's'}.`,
     `Turnout ${amount(total)} of the ${amount(settings.quorum)} needed.`,
   ];
@@ -217,7 +227,10 @@ export function readProposeForm(form, settings) {
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** The one-time upload of the shared contract, with every "authorizes" switch on (the contract refuses its own key). */
+/**
+ * The one-time upload of the shared contract, with every "authorizes" switch on (the contract refuses its own key),
+ * then initialize in the same transaction (AB-125: it refuses an address holding data and records the set-up proof).
+ */
 export function buildDeployOperations(contract, bytecode) {
   return clone([{
     upload_contract: {
@@ -228,7 +241,7 @@ export function buildDeployOperations(contract, bytecode) {
       authorizes_transaction_application: true,
       authorizes_upload_contract: true,
     },
-  }]);
+  }, { call_contract: { contract_id: contract, entry_point: ENTRY.initialize, args: '' } }]);
 }
 
 /** [create_dao]. args: readSetupForm's args plus creator. */

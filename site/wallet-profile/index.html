@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Wallet profile · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Wallet profile · Koinos Tools">
+  <meta property="og:description" content="Type or search any address to see its profile: KOIN, VHP, Mana and tokens, liquidity in A Few Pools and KoinDX pools, its @names, the Koinos Tools contracts it runs (with a link to manage each) and whether it makes blocks. Your own wallet gets buttons to act; everyone else's is read only.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/wallet-profile/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Type or search any address to see its profile: KOIN, VHP, Mana and tokens, liquidity in A Few Pools and KoinDX pools, its @names, the Koinos Tools contracts it runs (with a link to manage each) and whether it makes blocks. Your own wallet gets buttons to act; everyone else's is read only.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🪪</span><h1>Wallet profile</h1></div>
+    <p class="tagline">One wallet at a glance: balance, pools, @names, contracts it runs.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Any address</li><li>Buttons only for your own wallet</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Type or search any address to see its profile: KOIN, VHP, Mana and tokens, liquidity in A Few Pools and KoinDX pools, its @names, the Koinos Tools contracts it runs (with a link to manage each) and whether it makes blocks. Your own wallet gets buttons to act; everyone else's is read only.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Everything about one wallet sits on many pages. Here it is on one card, with a button for each next step. Look at anyone's wallet; only your own gets the buttons that act.</p>
+        <p class="example"><strong>Example:</strong> you paste your address in the search box and see your KOIN, your pool shares, your @name and the Mana Station you run, with Manage next to it.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect wallet</strong> for your own profile, or paste any Koinos address (the search box at the top works too).</li>
+      <li>Press <strong>Show profile</strong>.</li>
+      <li>Read the cards: balance, pools, @names, contracts it runs and whether it makes blocks.</li>
+      <li>On your own wallet, use the buttons on each card. Other wallets are read only.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Wallet profile">
+      <div class="form">
+        <label for="address">Koinos address</label>
+        <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="check" type="button">Show profile</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" class="profile" hidden>
+        <div class="card" id="head-card">
+          <h3 id="who"></h3>
+          <p id="badges" class="profile-badges"></p>
+          <p id="viewer-line" class="hint"></p>
+        </div>
+        <div class="card" id="balance-card">
+          <h3>Balance</h3>
+          <div id="balance"></div>
+          <ul id="tokens" class="profile-list"></ul>
+          <p id="tokens-status" class="hint"></p>
+          <div class="profile-actions" data-section="balance"></div>
+        </div>
+        <div class="card" id="pools-card">
+          <h3>Liquidity pools</h3>
+          <ul id="pools" class="profile-list"></ul>
+          <p id="pools-status" class="hint"></p>
+          <div class="profile-actions" data-section="pools"></div>
+        </div>
+        <div class="card" id="names-card">
+          <h3>@names</h3>
+          <ul id="names" class="profile-list"></ul>
+          <p id="names-status" class="hint"></p>
+          <div class="profile-actions" data-section="names"></div>
+        </div>
+        <div class="card" id="contracts-card">
+          <h3>Contracts it runs</h3>
+          <ul id="contracts" class="profile-list"></ul>
+          <p class="hint">Found from its newest history: Koinos Tools contracts (Mana Stations, polls, games, egg baskets, shared wallets) whose owner is this wallet.</p>
+          <div class="profile-actions" data-section="contracts"></div>
+        </div>
+        <div class="card" id="producer-card" hidden>
+          <h3>Block producer</h3>
+          <p id="producer"></p>
+          <div class="profile-actions" data-section="producer"></div>
+        </div>
+        <div class="profile-actions" data-section="safety"></div>
+        <ul id="notes" class="hint"></ul>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Read the same numbers from your own app (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { readProfile } from './tools/wallet-profile/src/wallet-profile.js';
+
+const reader = createReader({ network: 'mainnet' });
+const p = await readProfile(reader, '1...your address');
+console.log(p.koin, p.vhp, p.mana, p.owned.map((o) => `${o.template.name} ${o.contract}`));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>KOIN, VHP and Mana are read from the node; other tokens and their prices come from the Portfolio tool, pool shares from Liquidity positions, @names from the Nicknames contract.</li>
+        <li>Contracts it runs: the wallet's newest 200 history entries give the contracts it used; each one whose code is a Koinos Tools template is asked for its owner. Blocks it signed show up in the same history, and the producer list names pools.</li>
+        <li>"Your wallet" means the address your connected wallet shared with this site. The buttons open the tool page where you sign in your own wallet; this page never signs or sends anything.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Explorers (KoinosBlocks, Koiner) show balances and history; none puts pools, @names, owned contracts and next steps on one card (see docs/research/wallet-profile.md).
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/wallet-profile">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

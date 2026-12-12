@@ -1,13 +1,13 @@
-// Pocket Signer link from Koinos Tools (github.com/bawcejawn/Koinos-Tools), MIT License. Other sites may copy this file as is.
+// Pocket Signer link from Koinos Tools (gitlab.com/bawcejawn-group/koinos-tools), MIT License. Other sites may copy this file as is.
 // Koinos Tools' side of the Pocket Signer link (Carl, 2026-12-08: Pocket Signer must work with every tool, so a
-// Kondor outage never holds anyone up). Pocket Signer runs on its own site, https://pocket-signer.github.io/, in its
+// Kondor outage never holds anyone up). Pocket Signer runs on its own site, https://pocket-signer.pages.dev/, in its
 // own tab: the key is opened there and never comes here. This file opens that tab from a click, and asks it, with
 // postMessage only, for the address the person shares and for signatures the person checks and signs there.
 //
 // Pocket Signer's rules for these messages are in tools/pocket-signer/src/link.js (a test keeps PROTOCOL the same).
 
 export const PROTOCOL = 'pocket-signer/1';
-export const POCKET_ORIGIN = 'https://pocket-signer.github.io';
+export const POCKET_ORIGIN = 'https://pocket-signer.pages.dev';
 export const POCKET_URL = `${POCKET_ORIGIN}/`;
 // The Pocket Signer tab's name: random, one per Koinos Tools tab (kept for this tab only), never a fixed public name,
 // so no other page can find that tab by name and send it somewhere else.

@@ -51,3 +51,5 @@ tools/egg-hunt/contract/node_modules/
 tools/boss-raid/contract/build/
 site/new-on-koinos/feed.xml
 site/this-week/feed.xml
+site/weekly-challenge/data/
+tools/mana-sponsor/contract/build/

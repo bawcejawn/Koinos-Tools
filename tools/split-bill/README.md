@@ -3,7 +3,7 @@
 One link for a shared bill: "Pizza, 120 KOIN to @jo: Sam 40, Lee 40, Ana 40". Each person taps their
 name and pays their share in their own wallet. Anyone with the link sees who has paid, read from the
 chain. No server, no sign-up.
-Page: https://bawcejawn.github.io/Koinos-Tools/split-bill/
+Page: https://koinos-tools.pages.dev/split-bill/
 
 ## How it works
 

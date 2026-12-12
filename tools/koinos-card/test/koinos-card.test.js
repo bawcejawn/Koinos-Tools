@@ -94,3 +94,13 @@ test('payLink: a Pay me link to the card address for the amount typed, with a fr
 test('groupedAddress: groups of 4 for reading out loud', () => {
   assert.equal(groupedAddress('1234567890'), '1234 5678 90');
 });
+
+test('AB-145: a card name cannot pose as an @name, and hidden characters are removed from name and bio', async () => {
+  const KOIN_ADDR = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  for (const name of ['@carl', ' @carl', '＠carl', '​@carl']) {
+    await assert.rejects(checkCard({ address: KOIN_ADDR, name }), /leave out the "@"/);
+  }
+  const card = await checkCard({ address: KOIN_ADDR, name: 'ca­rㅤl', bio: 'Claim‮NIOK' });
+  assert.equal(card.name, 'ca r l');
+  assert.equal(card.bio, 'Claim NIOK');
+});

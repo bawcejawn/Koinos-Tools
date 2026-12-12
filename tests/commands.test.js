@@ -1,5 +1,5 @@
-// CLAUDE.md lists every npm command, and every end-to-end test (test:*) has its own CI job, so a
-// tool built later cannot be left out of either. Every e2e file is run by some npm script.
+// CLAUDE.md lists every npm command, so a tool built later cannot be left out. Every end-to-end test (test:*) runs in
+// npm run full-check (tests/ci-runs-every-e2e.test.js). Every e2e file is run by some npm script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -8,18 +8,11 @@ const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const scripts = JSON.parse(read('package.json')).scripts;
 const claude = read('CLAUDE.md');
-const ci = read('.github/workflows/ci.yml');
 
 test('CLAUDE.md lists every npm command', () => {
   for (const name of Object.keys(scripts)) {
     if (name === 'test') continue; // "npm test"
     assert.match(claude, new RegExp(`npm run ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`), `CLAUDE.md has no "npm run ${name}"`);
-  }
-});
-
-test('every test:* script runs in CI', () => {
-  for (const name of Object.keys(scripts).filter((n) => n.startsWith('test:'))) {
-    assert.match(ci, new RegExp(`run: npm run ${name}\\n`), `no CI job runs "npm run ${name}"`);
   }
 });
 

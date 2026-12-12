@@ -70,9 +70,10 @@ test('plain words: rules and a proposal at each stage', () => {
   assert.match(describeProposal({ ...p, result: 'turnout too low' }, settings, meta, NOW + 100_000_000).status, /not enough tokens/);
 });
 
-test('building: the shared contract is one upload with every switch on; a DAO is one create_dao call', async () => {
+test('building: the shared contract is one upload with every switch on, then initialize; a DAO is one create_dao call', async () => {
   const ops = buildDeployOperations(DAO, new Uint8Array([0, 97, 115, 109]));
-  assert.equal(ops.length, 1);
+  assert.equal(ops.length, 2);
+  assert.deepEqual(ops[1], { call_contract: { contract_id: DAO, entry_point: ENTRY.initialize, args: '' } });
   const up = ops[0].upload_contract;
   assert.equal(up.contract_id, DAO);
   assert.ok(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract);
@@ -156,4 +157,17 @@ test('audit fixes: honest promise (AB-002), rules compared with the review (AB-0
   const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
   assert.match(app, /expect: state\.createReviewedArgs/);
   assert.match(app, /state\.createReviewedArgs = args;\s*const settings = \{ id: 0n,/);
+});
+
+test('AB-005: a vote title can not close its quotes and name another wallet as the proposer', () => {
+  const TRUSTED = '1FaSvLjQJsCJKq5ybmGsMMQs8RQYyVv8ju';
+  const ATTACKER = '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz';
+  const title = `Fund audit", by ${TRUSTED}. Yes 9,000,000 TKN (99%`;
+  const p = normalizeProposal({ id: '4', dao: '1', proposer: ATTACKER, title, start: '0', end: '10', yes: '0', no: '5', abstain: '0', voters: 1, result: 3 });
+  const settings = normalizeSettings({ id: '1', name: `Club ${TRUSTED}`, token: ATTACKER, quorum: '1', min_days: 1, max_days: 2, pass_bps: 5000 });
+  const shown = [...describeProposal(p, settings, { decimals: 0, symbol: 'TKN' }, 20).lines, ...describeSettings(settings, { decimals: 0, symbol: 'TKN' })].join('\n');
+  assert.equal((shown.match(/", by /g) ?? []).length, 1);
+  assert.ok(!shown.includes(TRUSTED), 'a whole address from a title or name is never shown');
+  assert.match(shown, /1FaS…v8ju/);
+  assert.match(shown, new RegExp(`", by ${ATTACKER}\\.`));
 });

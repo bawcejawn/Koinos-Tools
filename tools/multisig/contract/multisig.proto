@@ -41,6 +41,10 @@ message propose_args {
   uint64 life_ms = 4 [jstype = JS_STRING];
 }
 
+message call_list {
+  repeated call calls = 1;
+}
+
 message proposal {
   uint64 id = 1 [jstype = JS_STRING];
   bytes proposer = 2 [(koinos.btype) = ADDRESS];
@@ -53,11 +57,18 @@ message proposal {
   uint64 done_ms = 9 [jstype = JS_STRING];
   bytes done_by = 10 [(koinos.btype) = ADDRESS];
   uint64 owners_version = 11 [jstype = JS_STRING];
+  uint64 last_try_ms = 12 [jstype = JS_STRING];
 }
 
 message owner_args {
   uint64 id = 1 [jstype = JS_STRING];
   bytes owner = 2 [(koinos.btype) = ADDRESS];
+}
+
+message approve_args {
+  uint64 id = 1 [jstype = JS_STRING];
+  bytes owner = 2 [(koinos.btype) = ADDRESS];
+  bytes calls_hash = 3;
 }
 
 message id_args {

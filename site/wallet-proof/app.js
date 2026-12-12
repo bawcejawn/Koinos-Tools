@@ -57,7 +57,7 @@ $('tab-ask').addEventListener('click', () => show('ask'));
 
 function draft() {
   if (!state.connected) return null;
-  return proofMessage({ address: state.connected, note: $('note').value, challenge: $('challenge').value.trim(), date: new Date() });
+  return proofMessage({ address: state.connected, asker: $('for').value, note: $('note').value, challenge: $('challenge').value.trim(), date: new Date() });
 }
 
 function preview() {
@@ -74,6 +74,7 @@ function preview() {
   }
 }
 $('note').addEventListener('input', preview);
+$('for').addEventListener('input', preview);
 $('challenge').addEventListener('input', preview);
 
 function withTimeout(promise, ms, message) {
@@ -144,7 +145,7 @@ $('make-challenge').addEventListener('click', () => {
   try {
     const wallet = $('ask-wallet').value.trim();
     const code = newChallenge();
-    const link = challengeLink({ challenge: code, wallet }, base());
+    const link = challengeLink({ challenge: code, wallet, asker: $('ask-name').value }, base());
     $('challenge-code').textContent = code;
     $('challenge-link').textContent = link;
     $('challenge-made').hidden = false;
@@ -158,10 +159,10 @@ $('make-challenge').addEventListener('click', () => {
 
 async function check() {
   const expect = $('expect').value.trim();
-  const r = await verifyProof(state.proof, { expectChallenge: expect });
+  const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: $('expect-name').value });
   // Green only with your own challenge code in it: without it, a proof could be an old one someone copied.
   const [kind, words] = !r.ok ? ['danger', '❌ Do not trust this proof']
-    : r.fresh ? ['good', '✅ Proven: this wallet signed this for you, with your code']
+    : r.fresh ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
       : ['unsure', '⚠️ Signed by this wallet, but not yet proof it was made for you. Type the code you gave below.'];
   $('verdict').className = `answer ${kind}`;
   $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
@@ -170,6 +171,7 @@ async function check() {
   const rows = [];
   if (p) {
     rows.push(['Wallet', p.address]);
+    rows.push(['Made for', p.asker || 'nobody named']);
     if (p.note) rows.push(['Note', p.note]);
     rows.push(['Challenge code', p.challenge || 'none']);
     rows.push(['Signed', p.signed.toLocaleString()]);
@@ -194,8 +196,10 @@ try {
   } else if (asked) {
     state.asked = asked;
     $('challenge').value = asked.challenge;
+    $('for').value = asked.asker;
     $('asked').hidden = false;
-    $('asked').replaceChildren(el('p', { text: `Someone asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their code is filled in below.` }));
+    // AB-140: say who asked, so a request someone passed on to you is easy to spot.
+    $('asked').replaceChildren(el('p', { text: `${asked.asker ? `"${asked.asker}"` : 'Someone'} asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their name and code are filled in below, and go in the proof. Only sign if ${asked.asker ? 'they' : 'the person'} asked you directly.` }));
     show('prove');
   } else {
     show('prove');

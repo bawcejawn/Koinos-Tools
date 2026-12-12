@@ -159,7 +159,8 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names:
   };
   const isToken = tokens.length > 0 || (forPowers.includes('transfer') && forPowers.includes('balance_of'));
   const kind = note?.kind ?? kindFromCode({ methods: forPowers, tokens, codeSha256, switches });
-  const { powers, guards } = powersOf({ methods: forPowers, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system', kind });
+  const facts = note?.facts ?? {};
+  const { powers, guards } = powersOf({ methods: forPowers, isToken, switches, upgraded, members: contracts.length, texts: parsed.texts, system: kind === 'system', kind, facts, answered });
   const confidence = note ? (note.confidence ?? 'known') : (kind === 'contract' ? 'unknown' : 'likely');
   const readable = answered.length > 0;
   return {
@@ -185,7 +186,27 @@ export async function auditFamily({ codeSha256, contracts, fetched, wasm, names:
     guards,
     level: levelOf({ powers, hidden, unnamed: approves ? 0 : unnamed, readable }),
     ...(note?.summary ? { summary: note.summary } : {}),
+    ...(note?.facts ? { facts: note.facts } : {}),
   };
+}
+
+/**
+ * Powers and level again from what a family entry already holds (no wasm needed): used when the rules in
+ * powers.js or the hand-checked facts in notes.json change between whole-chain reads. Keeps guards.
+ */
+export function repowerFamily(f, note = null) {
+  if (!f.codeRead) return f;
+  const facts = note?.facts ?? f.facts ?? {};
+  const answered = f.methods ?? [];
+  const forPowers = [...new Set([...answered, ...(f.abiMethods ?? [])])];
+  const isToken = f.tokens > 0 || (forPowers.includes('transfer') && forPowers.includes('balance_of'));
+  const approves = Boolean(f.switches?.authorizesCallContract || f.switches?.authorizesTransactionApplication);
+  const { powers } = powersOf({ methods: forPowers, isToken, switches: f.switches ?? {}, upgraded: f.upgraded, members: f.members, system: f.kind === 'system', kind: f.kind, facts, answered });
+  const out = { ...f, powers, level: levelOf({ powers, hidden: f.hidden ?? [], unnamed: approves ? 0 : (f.unnamed ?? 0), readable: answered.length > 0 }) };
+  if (note?.summary) out.summary = note.summary;
+  if (note?.name && !note.byAddress) out.name = note.name;
+  if (note?.facts) out.facts = note.facts;
+  return out;
 }
 
 async function idsOf(names) {
@@ -260,11 +281,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     writeOutputs(audit, code);
     const read = audit.families.filter((f) => f.codeRead).length;
     console.log(`${audit.families.length} code families written, code read for ${read}.`);
+  } else if (cmd === 'repower') {
+    // New power rules or hand-checked facts, without reading every code again (no network).
+    const memory = loadMemory();
+    const notes = namesFromLists({ index: memory.index, lists: loadLists(), notes: loadNotes(), builds: [] });
+    const file = JSON.parse(readFileSync(SITE_FILE, 'utf8'));
+    file.families = file.families.map((f) => repowerFamily(f, notes.get(f.codeSha256) ?? null));
+    const problems = validateAudit(file);
+    if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+    writeFileSync(SITE_FILE, `${JSON.stringify(file, null, 1)}\n`);
+    console.log(`${file.families.length} code families: powers written again.`);
   } else if (cmd === 'check') {
     const problems = validateAudit(JSON.parse(readFileSync(SITE_FILE, 'utf8')));
     console.log(problems.length ? problems.join('\n') : 'code-audit.json is valid.');
     process.exitCode = problems.length ? 1 : 0;
   } else {
-    console.log('usage: npm run contract-audit -- build --code <folder> | check');
+    console.log('usage: npm run contract-audit -- build --code <folder> | repower | check');
   }
 }

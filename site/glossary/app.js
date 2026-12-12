@@ -1,10 +1,10 @@
 // Plain-word glossary: the page. No network: the words come with the page's own code.
 // Everything is shown with textContent, never as HTML.
 
-import { TOPICS, findWords, wordById } from '../lib/tools/glossary/src/glossary.js';
+import { TOPICS, findWords, linkWords, wordById } from '../lib/tools/glossary/src/glossary.js';
 
 const $ = (id) => document.getElementById(id);
-const ui = { q: $('q'), topics: $('topics'), status: $('status'), words: $('words') };
+const ui = { q: $('q'), topics: $('topics'), status: $('status'), words: $('words'), az: $('az') };
 let topic = null;
 
 function el(tag, { text, cls, ...attrs } = {}, ...children) {
@@ -22,7 +22,8 @@ function card(w) {
     el('h3', { text: w.word }),
   ];
   if (w.also?.length) body.push(el('p', { cls: 'hint', text: `Also: ${w.also.join(', ')}` }));
-  body.push(el('p', { text: w.says }));
+  // Upgrade pass: other words in the sentence link to their own card.
+  body.push(el('p', {}, ...linkWords(w.says, w.id).map((part) => (typeof part === 'string' ? part : el('a', { href: `#${part.id}`, text: part.text })))));
   if (w.tool) body.push(el('a', { cls: 'glossary-see', href: `../${w.tool}/`, text: 'See it →' }));
   return el('article', { cls: 'glossary-card', id: w.id }, ...body);
 }
@@ -48,6 +49,17 @@ ui.topics.addEventListener('click', (e) => {
 });
 ui.q.addEventListener('input', show);
 
+// Upgrade pass: an A-Z bar; a letter jumps to its first word (letters with no word are greyed out).
+const firstByLetter = new Map();
+for (const w of findWords('', {})) {
+  const letter = w.word.trim().charAt(0).toUpperCase();
+  if (/^[A-Z]$/.test(letter) && !firstByLetter.has(letter)) firstByLetter.set(letter, w.id);
+}
+for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+  const id = firstByLetter.get(letter);
+  ui.az.append(id ? el('a', { href: `#${id}`, text: letter }) : el('span', { cls: 'az-none', text: letter, 'aria-hidden': 'true' }));
+}
+
 const params = new URLSearchParams(location.search);
 if (params.get('q')) ui.q.value = params.get('q').slice(0, 40);
 show();
@@ -57,6 +69,7 @@ function jump() {
   const w = wordById(decodeURIComponent(location.hash.slice(1)));
   if (!w) return;
   if (ui.q.value || topic) { ui.q.value = ''; topic = null; show(); }
+  for (const old of document.querySelectorAll('.glossary-here')) old.classList.remove('glossary-here');
   const box = document.getElementById(w.id);
   box?.classList.add('glossary-here');
   box?.scrollIntoView({ block: 'center' });

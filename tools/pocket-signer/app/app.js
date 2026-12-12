@@ -9,7 +9,7 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
-import { APP_ORIGINS, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
+import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const ENABLE_MS = 800; // Sign waits a moment after the box fills: no accidental double tap
@@ -23,6 +23,13 @@ const $ = (id) => document.getElementById(id);
 if (window.top !== window.self) {
   $('framed').hidden = false;
   throw new Error('Pocket Signer refuses to run in a frame.');
+}
+// Only at its one real address (or on this computer, for the tests). Cloudflare keeps every upload live at its own
+// <hash>.pocket-signer.pages.dev address too: an old copy there must never take a key.
+if (location.origin !== POCKET_ORIGIN && !['127.0.0.1', 'localhost'].includes(location.hostname)) {
+  $('framed').textContent = `This is not Pocket Signer's real address. Close this tab and open ${POCKET_ORIGIN}/ instead.`;
+  $('framed').hidden = false;
+  throw new Error('Pocket Signer runs only at its own address.');
 }
 // Opened by another page's window.open: only the sites in APP_ORIGINS (src/link.js) may do that. The page stays
 // hidden until that page answers from a Koinos Tools address (see "Link" at the end); any other opener could
@@ -583,7 +590,7 @@ $('sign').addEventListener('click', async () => {
 $('prove').addEventListener('click', async () => {
   if (!session) return;
   try {
-    const proof = await session.signWalletProof({ note: $('proof-note').value, challenge: $('proof-challenge').value.trim() });
+    const proof = await session.signWalletProof({ asker: $('proof-for').value, note: $('proof-note').value, challenge: $('proof-challenge').value.trim() });
     $('proof-link').textContent = proofLink(proof);
     $('copy-proof').hidden = false;
     say('proof-status', 'Signed. Share the link: anyone can check it on the Koinos Tools proof page.', 'good');

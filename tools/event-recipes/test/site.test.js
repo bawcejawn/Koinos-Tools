@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES, siteCommit } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, ciFilesPresent } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -30,12 +31,21 @@ test('the site build records its commit (GitHub\'s, or git\'s)', () => {
   assert.ok(local === null || /^[0-9a-f]{40}$/.test(local));
 });
 
-test('scripts and CI', () => {
+test('scripts, and full-check runs the end-to-end test', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['event-alert'], 'node tools/event-recipes/src/run.js');
   assert.equal(pkg.scripts['test:event-recipes'], 'node --test tools/event-recipes/e2e/event-recipes.e2e.js');
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:event-recipes/);
-  // The real action, run by GitHub against mainnet, read only, printing only.
-  assert.match(ci, /uses: \.\/tools\/event-recipes\n\s+with:\n(\s+[a-z-]+: .+\n)*\s+alert: print/);
+  assert.ok(fullCheckRunsScript('test:event-recipes'), 'npm run full-check runs it');
+  // AB-144: nothing here runs the action against mainnet (no CI file at all since 2026-12-12).
+  assert.deepEqual(ciFilesPresent(), []);
+});
+
+// These alerts run on a timer in the person's own GitHub account. GitHub does not allow that kind of job (Carl's
+// account was closed for it, 2026-12-10), so the page says they are not available and hides the maker.
+test('the page says the alerts are not available right now and hides the alert maker (2026-12-10)', () => {
+  const html = read('site/event-recipes/index.html');
+  assert.match(html, /<strong>Not available right now\.<\/strong>/);
+  assert.match(html, /<div id="paused-recipes" hidden>/);
+  const shown = html.slice(0, html.indexOf('<div id="paused-recipes" hidden>'));
+  assert.doesNotMatch(shown, /Make my alert|github\.com\/new/);
 });

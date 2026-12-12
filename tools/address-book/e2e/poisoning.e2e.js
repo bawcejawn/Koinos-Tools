@@ -81,4 +81,24 @@ test('address poisoning alarm on the address book page', { timeout: 3 * 60_000 }
     assert.deepEqual(seen.dialogs, []);
     await page.close();
   });
+
+  await t.test('from the site search box: the check runs by itself and lists the tools for a wallet', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: { ...answers([entry(MOM, ME, 1n)]), 'chain.invoke_system_call': () => ({}) } });
+    await page.goto(`${site}/`);
+    await page.fill('.site-search input', ME);
+    const first = page.locator('.site-search-results a').first();
+    // The search box opens the address's profile; its safety check is this page.
+    assert.match(await first.textContent(), /Profile of 1AFMFj…5FeC/);
+    assert.match(await first.getAttribute('href'), /wallet-profile\/\?address=/);
+    await page.goto(`${site}/address-book/?address=${ME}&check=1#target`);
+    await page.waitForFunction(() => /Checked:|Could not/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#status'), /Checked:/);
+    const links = await page.$$eval('#result-links a', (as) => as.map((a) => [a.textContent, new URL(a.href).pathname.split('/').at(-2), new URL(a.href).searchParams.get('address')]));
+    assert.deepEqual(links.map((l) => l[1]), ['wallet-scanner', 'wallet-history', 'portfolio', 'allowances']);
+    for (const l of links) assert.equal(l[2], ME);
+    assert.deepEqual(seen.dialogs, []);
+    await page.close();
+  });
 });

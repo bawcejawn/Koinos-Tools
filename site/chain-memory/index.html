@@ -10,8 +10,8 @@
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Chain memory · Koinos Tools">
   <meta property="og:description" content="Every contract ever uploaded to Koinos mainnet, its code family, tokens and upgrades, as open files anyone can read.">
-  <meta property="og:url" content="https://bawcejawn.github.io/Koinos-Tools/chain-memory/">
-  <meta property="og:image" content="https://bawcejawn.github.io/Koinos-Tools/assets/share-card.png">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/chain-memory/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
@@ -29,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🧠</span><h1>Chain memory</h1></div>
     <p class="tagline">Every contract ever uploaded to Koinos, in one place.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Updated every 30 minutes</li><li>Open files</li><li>Read only</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Dated data</li><li>Open files</li><li>Read only</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -99,12 +99,12 @@
       <a class="button secondary" href="../lib/chain-memory/mainnet/koinos-facts.json" download>For apps (JSON)</a>
     </div>
     <p class="hint">Or copy this line into your AI helper's chat:</p>
-    <div class="code"><button type="button" class="copy" data-copy="ai-prompt">Copy</button><pre id="ai-prompt">Before you answer anything about Koinos, read https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/koinos-facts.md and use those addresses and facts instead of guessing.</pre></div>
+    <div class="code"><button type="button" class="copy" data-copy="ai-prompt">Copy</button><pre id="ai-prompt">Before you answer anything about Koinos, read https://koinos-tools.pages.dev/lib/chain-memory/mainnet/koinos-facts.md and use those addresses and facts instead of guessing.</pre></div>
     <ul id="facts-topics" class="facts-topics" aria-label="Lessons in the pack"></ul>
 
     <h2>Code example</h2>
     <p>Read the memory in your own app (Node.js 22 or a browser, no dependencies).</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const base = 'https://bawcejawn.github.io/Koinos-Tools/lib/chain-memory/mainnet/';
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const base = 'https://koinos-tools.pages.dev/lib/chain-memory/mainnet/';
 const index = await (await fetch(base + 'contract-index.json')).json();
 const c = index.contracts.find((x) => x.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
 console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.firstUpload.height);</pre></div>
@@ -115,7 +115,7 @@ console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.fi
       <ul>
         <li>A scan of every block of Koinos mainnet, read from a full node (read only): every contract upload, then each
           contract's code fingerprint and, when it answers like a token, its symbol, name and decimals.</li>
-        <li>Every 30 minutes, the site's build reads the newest irreversible blocks from a public node (read only) and
+        <li>Every hour, the site's build reads the newest irreversible blocks from a public node (read only) and
           adds new contracts and upgrades, so the memory never goes stale.</li>
         <li>Names come only from this site's checked files: the <a href="../known-contracts/">known contracts list</a> and
           the <a href="../token-list/">verified token list</a>. A token's own name is what it says about itself, not a check.</li>
@@ -131,14 +131,14 @@ console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.fi
         <li><code>koinos-facts.json</code>: standard <code>koinos-ai-facts/1</code>: <code>systemContracts</code>,
           <code>tokens</code>, <code>apps</code>, <code>abis</code>, <code>codeFamilies</code>, <code>numbers</code> and
           <code>lessons</code> (each with <code>id</code>, <code>topic</code>, <code>fact</code> and the <code>source</code>
-          file that shows it). <code>koinos-facts.md</code> is the same, as plain text. Remade every 30 minutes;
+          file that shows it). <code>koinos-facts.md</code> is the same, as plain text. Remade with every site update;
           the repo's <code>ai-facts</code> script makes it on your own computer.</li>
-        <li>Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/chain-memory">tools/chain-memory</a>.</li>
+        <li>Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/chain-memory">tools/chain-memory</a>.</li>
       </ul>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -115,6 +115,22 @@ export const TOOL_SOURCES = [
   'tools/scavenger-hunt/src',
   'tools/search-previews/src',
   'tools/partner-links/src',
+  'tools/weekly-challenge/src',
+  'tools/classroom-pack/src',
+  'tools/sponsor-spots/src',
+  'tools/got-hacked/src',
+  'tools/proof-of-when/src',
+  'tools/vortex-exploit/src',
+  'tools/top-tokens/src',
+  'tools/token-profile/src',
+  'tools/tax-report/src',
+  'tools/event-decoder/src',
+  'tools/big-holder-moves/src',
+  'tools/bug-bounty/src',
+  'tools/contract-playground/src',
+  'tools/invoice-tracker/src',
+  'tools/mana-sponsor/src',
+  'tools/wallet-profile/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
@@ -124,7 +140,7 @@ export const DATA_FOLDERS = [
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
@@ -141,6 +157,7 @@ export const BUILT_CODE = [
   ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
   ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
   ['tools/egg-hunt/contract/build/egg-hunt.wasm', 'egg-hunt/egg-hunt.wasm'],
+  ['tools/mana-sponsor/contract/build/mana-sponsor.wasm', 'mana-sponsor/mana-sponsor.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

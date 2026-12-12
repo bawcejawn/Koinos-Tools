@@ -44,7 +44,7 @@ test('README roadmap shows each tool\'s group', () => {
   }
 });
 
-const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
+const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t) && typeof t.site !== 'string');
 // Tools that work together are one card for their page of tabs (fix 20, site/assets/families.js).
 const notFirstTab = (t) => t.status === 'live' && rootOf(t.id) !== t.id;
 const onHubCards = onSite.filter((t) => !notFirstTab(t));
@@ -78,7 +78,7 @@ test('hub page loads the hub script and the tool list container', () => {
 test('the hub shows every tool exactly once (Carl: no duplicate "ready" section)', () => {
   const html = renderHub(registry);
   for (const tool of registry.tools) {
-    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' || isLiveUpgrade(tool) || notFirstTab(tool) ? 0 : 1, tool.id);
+    assert.equal(html.split(`data-id="${tool.id}"`).length - 1, tool.status === 'removed' || typeof tool.site === 'string' || isLiveUpgrade(tool) || notFirstTab(tool) ? 0 : 1, tool.id);
   }
   assert.equal(html.match(/<article/g).length, onHubCards.length);
   assert.ok(!html.includes('Ready to use now'));
@@ -217,17 +217,19 @@ test('every upgrade on the real list names a real tool', () => {
 test('UX fix 29: the hub says how many tools are live and how many are coming, upgrades not counted twice', () => {
   const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
   const { live, coming } = toolTotals(registry);
-  assert.ok(live >= 50 && coming >= 1);
+  assert.ok(live >= 50);
+  assert.equal(coming, 0, 'Carl scrapped every unbuilt item (2026-12-12); Pocket Signer has its own site');
   const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
   assert.equal(live, pages);
-  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 new coming');
-  assert.equal(totalsText({ live: 50, coming: 30, upgrades: 12 }), '🧰 50 tools live, 30 new coming, 12 upgrades coming');
+  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 coming next');
+  assert.equal(totalsText({ live: 50, coming: 12, later: 24 }), '🧰 50 tools live, 12 coming next, 24 saved for later');
   assert.equal(totalsText({ live: 7, coming: 0 }), '🧰 7 tools live');
-  // Carl, 2026-12-10: upgrades are changes to tools we have, so "coming" counts only new tools.
-  const { upgrades } = toolTotals(registry);
-  const notLive = registry.tools.filter((t) => t.status !== 'live' && t.status !== 'removed');
-  assert.equal(coming, notLive.filter((t) => t.kind !== 'upgrade').length);
-  assert.equal(upgrades, notLive.filter((t) => t.kind === 'upgrade').length);
+  // Carl, 2026-12-11: his picks are "coming next"; the rest (parked) are "saved for later".
+  const { later } = toolTotals(registry);
+  const notLive = registry.tools.filter((t) => t.status !== 'live' && t.status !== 'removed' && typeof t.site !== 'string');
+  assert.equal(coming, notLive.filter((t) => !t.parked).length);
+  assert.equal(later, notLive.filter((t) => t.parked).length);
+  assert.equal(coming + later, notLive.length);
   assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /<li id="hub-totals" hidden><\/li>/);
 });
 

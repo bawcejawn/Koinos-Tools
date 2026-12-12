@@ -62,6 +62,7 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     const days = await page.$$eval('#feed .new-day h3', (els) => els.map((e) => e.textContent));
     assert.ok(days.length >= 2 && ['Today', 'Yesterday'].includes(days[0]), days.join());
     assert.equal(await page.getAttribute('[data-hours="168"]', 'aria-pressed'), 'true');
+    assert.equal(await page.getAttribute('header .facts a', 'href'), 'feed.xml', 'the RSS feed is one tap away at the top');
     assert.match(await page.textContent('#status'), /3 shown · up to block 41,700,000/);
     assert.equal(node.calls.length, 0);
     assert.deepEqual(seen.errors, []);
@@ -141,10 +142,11 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
-  await t.test('the email alert has its own Copy button', async () => {
+  await t.test('email alerts are paused (no GitHub timers, 2026-12-10): the page says so and offers no recipe', async () => {
     const { page } = await open();
-    assert.equal(await page.locator('button.copy[data-copy="alert-recipe"]').count(), 1);
-    assert.match(await page.textContent('#alert-recipe'), /gh issue create/);
+    assert.equal(await page.locator('#alert-recipe').count(), 0);
+    assert.match(await page.textContent('main'), /Email alerts are not available right now/);
+    assert.doesNotMatch(await page.textContent('main'), /gh issue create/);
     await page.close();
   });
 });

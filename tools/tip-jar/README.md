@@ -2,7 +2,7 @@
 
 A one-line tip button for any website, stream page or README. A visitor taps it, picks an amount and
 tips in their own wallet, after a preview. The button is a plain link: no script runs on your site.
-Page: https://bawcejawn.github.io/Koinos-Tools/tip-jar/
+Page: https://koinos-tools.pages.dev/tip-jar/
 
 ## How it works
 

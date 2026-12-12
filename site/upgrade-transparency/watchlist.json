@@ -141,7 +141,6 @@
         "site": "https://afewpools.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/pool",
       "known": {
         "codeSha256": "a8cf1a548de1750484714fa2d55fe87eaf651f336c5766f2a7dbde0800638c7f",
         "system": false,
@@ -162,7 +161,6 @@
         "site": "https://afewpools.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/A-Few-Pools/commits/main/contracts/baskets",
       "known": {
         "codeSha256": "8931872a83f63bb9f8cef0e4562adbce85bc35357a1d733b861b5b6945edeb6a",
         "system": false,
@@ -182,7 +180,6 @@
         "site": "https://knodegames.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/vault",
       "known": {
         "codeSha256": "11043e1fde1d8d7dbac75e9e5e788d058a7116b0dab6149fc09ecdc7b1c4258b",
         "system": false,
@@ -202,7 +199,6 @@
         "site": "https://knodegames.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/desk",
       "known": {
         "codeSha256": "309506ccfaadd3427e937aa88cd34c9ea2a9e6088e49e51f014d546489dd5f35",
         "system": false,
@@ -222,7 +218,6 @@
         "site": "https://knodegames.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/picks",
       "known": {
         "codeSha256": "92d555d0680157854452e35162c1b1c5c100904996194b8c1c848df50e5e1c3d",
         "system": false,
@@ -242,7 +237,6 @@
         "site": "https://knodegames.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/race",
       "known": {
         "codeSha256": "9993581baf822cd070331008441c5ad974f5c0b134520dfb7422b9efd1873864",
         "system": false,
@@ -262,7 +256,6 @@
         "site": "https://knodegames.com/"
       },
       "updatesOften": true,
-      "changes": "https://github.com/bawcejawn/KnodeGames2/commits/main/contracts/sponsor",
       "known": {
         "codeSha256": "b84e1add3ffa14a7d1933d5ce5a4ad33caa4bca887a489f87f710b3c121c83a6",
         "system": false,

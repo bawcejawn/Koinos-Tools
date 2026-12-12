@@ -77,5 +77,5 @@ test('the page explains a free poll vs a binding token vote, and links to DAO vo
 
 test('links on the page go only to Kondor\'s store page and this project', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['gitlab.com', 'chromewebstore.google.com'].includes(host), host);
 });

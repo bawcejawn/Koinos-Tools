@@ -21,7 +21,7 @@ const checked = (url, status, latencyMs = 100, extra = {}) => ({ url, status, ok
 
 test('the fallback list is the health board list, and the published address is on this site', () => {
   assert.deepEqual([...FALLBACK_URLS], read('site/health-board/nodes.json').nodes.map((n) => n.url));
-  assert.match(PUBLISHED_URL, /^https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/rpc-nodes\/data\/rpc-nodes\.json$/);
+  assert.match(PUBLISHED_URL, /^https:\/\/koinos-tools\.pages\.dev\/rpc-nodes\/data\/rpc-nodes\.json$/);
 });
 
 test('buildRpcNodes ranks usable first, then uptime, then speed', () => {
@@ -67,6 +67,8 @@ test('pickNodes: usable nodes first; a bad, old or other-chain file means the fa
   assert.deepEqual(pickNodes(data, { now: NOW }), { urls: [C, B, A], fromFile: true, checkedAt: NOW });
   assert.deepEqual(pickNodes(data, { now: NOW + MAX_AGE_MS + 1 }).urls, [...FALLBACK_URLS]);
   assert.equal(pickNodes(data, { now: NOW, chainId: 'other' }).fromFile, false);
+  // AB-123: another spelling of the mainnet id (standard base64, no padding) is still mainnet
+  assert.equal(pickNodes(data, { now: NOW, chainId: MAINNET_CHAIN_ID.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '') }).fromFile, true);
   assert.deepEqual(pickNodes({ junk: 1 }, { now: NOW, fallback: [B] }), { urls: [B], fromFile: false });
   // A file claiming a node is usable while its status says down is not believed.
   const lying = { ...data, nodes: data.nodes.map((n) => ({ ...n, usable: true })) };

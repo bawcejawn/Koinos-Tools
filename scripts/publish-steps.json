@@ -1,0 +1,56 @@
+{
+  "about": "What a publish runs, in order (audit AB-144): the one list for npm run build:pages and for the PC runner (site-jobs update.mjs reads it from the commit it tests). builds: every contract build (they publish nothing; built first so no test skips for a missing build). Then every test. Then site: the Koinos Tools site, the book and Pocket Signer exports (before book:forward), the lists made from the repo's own chain memory. No step reads a Koinos node; scam-reports reads this repo's own GitLab issues and never stops the build.",
+  "builds": [
+    "build:twap-contract",
+    "build:escrow-contract",
+    "build:gift-contract",
+    "build:dao-contract",
+    "build:htlc-contract",
+    "build:htlc-evm",
+    "build:governance-contract",
+    "build:token-contract",
+    "build:claims-contract",
+    "build:token-lock-contract",
+    "build:book-rewards-contract",
+    "build:book-sponsor-contract",
+    "build:book-flour-contract",
+    "build:multisig-contract",
+    "build:polls-contract",
+    "build:game-kit-contract",
+    "build:egg-hunt-contract",
+    "build:boss-raid-contract",
+    "build:mana-sponsor-contract"
+  ],
+  "site": [
+    "build:site",
+    "book:export",
+    "pocket-signer:export",
+    "book:forward",
+    [
+      "ai-facts",
+      "--memory",
+      "site/lib/chain-memory/mainnet"
+    ],
+    [
+      "token-list:same-names",
+      "--memory",
+      "site/lib/chain-memory/mainnet",
+      "--out",
+      "site/token-list/same-names.json"
+    ],
+    [
+      "new-on-koinos",
+      "--memory",
+      "site/lib/chain-memory/mainnet"
+    ],
+    [
+      "scam-reports",
+      "--gitlab",
+      "--keep-on-fail"
+    ],
+    [
+      "search-previews",
+      "feeds"
+    ]
+  ]
+}

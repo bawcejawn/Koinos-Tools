@@ -3,7 +3,7 @@
 // No dependencies: Node 22+ and the browser.
 
 import { keccak256 } from './keccak.js';
-import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
+import { EVM_MAINNET_IDS, assertCanLock, isEvmTestChainId } from './chains.js';
 
 // SHA-256 of the deployed (runtime) code of every HtlcSwap build the pages accept -> template. The newest equals
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
@@ -83,11 +83,20 @@ export const sameAddress = (a, b) => String(a).toLowerCase() === String(b).toLow
 
 // ---------- ABI words ----------
 
-const word = (n) => {
-  const v = BigInt(n);
+/**
+ * A whole number for a contract call: a BigInt, a safe whole Number, or decimal digits. Anything else (true, '0x10',
+ * ' 12', 1.5, null, an object) is refused rather than turned into some number (audit AB-110). Returns a BigInt.
+ */
+export function strictUint(n) {
+  let v;
+  if (typeof n === 'bigint') v = n;
+  else if (typeof n === 'number' && Number.isSafeInteger(n)) v = BigInt(n);
+  else if (typeof n === 'string' && /^[0-9]{1,78}$/.test(n)) v = BigInt(n);
+  else throw new Error('A number this page did not expect. Nothing was sent.');
   if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+  return v;
+}
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => String(a).toLowerCase().replace(/^0x/, '').padStart(64, '0');
 const b32Word = (h) => {
   const x = String(h).toLowerCase().replace(/^0x/, '');
@@ -147,7 +156,7 @@ export async function readChainId(url, opts) {
 export async function checkEvmChain(url, chain, opts) {
   if (chain?.network !== 'test' && chain?.network !== 'mainnet') throw new Error('Unknown network. Nothing was sent.');
   const id = await readChainId(url, opts);
-  if (chain.network === 'test' && EVM_MAINNET_IDS.includes(id)) throw new Error('This node is an EVM MAINNET, but a test network was picked. Nothing was sent.');
+  if (chain.network === 'test' && (EVM_MAINNET_IDS.includes(id) || !isEvmTestChainId(id))) throw new Error('This node is an EVM MAINNET (or a chain this page does not know as a test network), but a test network was picked. Nothing was sent.');
   if (id !== chain.chainId) throw new Error(`This node is chain ${id}, not ${chain.label} (${chain.chainId}). Nothing was sent.`);
   return id;
 }
@@ -246,6 +255,13 @@ function decodeString(data) {
   return new TextDecoder().decode(hexToBytes(hex));
 }
 
+/**
+ * A token's own symbol as the pages show it (audit AB-117): only A-Z a-z 0-9 . _ - kept, at most 12, '?' when nothing
+ * is left. The same rule as the Koinos escrow's safeSymbol, so a symbol can't carry spaces, brackets or words like
+ * "USDC (verified)" into a review sentence. The token is always named by its address next to it.
+ */
+export const safeSymbol = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12) || '?';
+
 /** symbol and decimals of a token (the chain's own coin for NATIVE). */
 export async function readEvmToken(url, chain, token, opts) {
   if (sameAddress(token, NATIVE)) return { address: NATIVE, symbol: chain.symbol, decimals: 18, native: true };
@@ -258,8 +274,7 @@ export async function readEvmToken(url, chain, token, opts) {
     throw new Error('This token reports strange decimals.');
   }
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error('This token reports strange decimals.');
-  // printable ASCII only, and no characters that mean something in HTML
-  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]|[<>"'&`]/g, '').trim().slice(0, 12) || '?';
+  const symbol = safeSymbol(decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')));
   return { address: toChecksum(token), symbol, decimals, native: false };
 }
 
@@ -324,6 +339,7 @@ export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.re
 /** The lock's sender only, from the deadline on (AB-115): the refund goes to `to`, another wallet of theirs. */
 export function buildEvmRefundTo(contract, id, to) {
   if (!HEX_ADDRESS.test(String(to)) || /^0x0{40}$/.test(to) || String(to).toLowerCase() === String(contract).toLowerCase()) throw new Error('Enter the wallet the refund should go to (not the swap contract). Nothing was sent.');
+  to = checkEvmAddress(to, 'refund wallet'); // AB-133: a mixed-case address with a wrong checksum is a typo
   return { to: contract, data: `${SEL.refundTo}${word(id)}${addrWord(to)}`, value: '0x0' };
 }
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });

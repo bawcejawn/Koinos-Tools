@@ -254,6 +254,6 @@ test('the wallet bar reads the real BUN and FLOUR of the guest wallet (read only
   assert.equal(await realBalances({ koilib: stub, provider: {}, net: { ...MAINNET, sponsor: null }, account }), null);
   assert.equal(await realBalances({ koilib: stub, provider: {}, account: 'nope' }), null);
   const book = readFileSync(new URL('../site/book/book.js', import.meta.url), 'utf8');
-  assert.match(book, /⛓️ Real on Koinos:/);
+  assert.match(book, /⛓️ Real on Koinos \(demo coins\):/);
   assert.doesNotMatch(book, /'🧪 Practice mode'/, 'the badge says the story steps are practice, not the whole book');
 });

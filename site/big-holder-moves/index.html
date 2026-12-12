@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Big holder moves · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Big holder moves · Koinos Tools">
+  <meta property="og:description" content="Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/big-holder-moves/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🐋</span><h1>Big holder moves</h1></div>
+    <p class="tagline">See when big holders of a token move.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Sells into pools flagged</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Pick a token and see its biggest recent moves: who sent how much, to whom, and whether it went into a swap
+          pool (most likely a sell) or came out of one (a buy).</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>When a big holder sells, the price can drop fast. Seeing large moves early, and whether they go into a pool,
+          helps you decide before you buy or while you hold.</p>
+        <p class="example"><strong>Example:</strong> you hold a small token. You see a wallet holding 8% just moved 5% into a
+          pool an hour ago: a big sell. You check the pool depth before you trade.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Paste a token's address (or pick one from the list).</li>
+      <li>Pick how big a move counts (default: half a percent of all the coins), then press <strong>Show big moves</strong>.</li>
+      <li>Read each move: red means into a pool (a sell), green out of one (a buy).</li>
+      <li>Press <strong>Read further back</strong> for older moves.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
+
+    <section aria-label="Big holder moves">
+      <div class="form">
+        <label for="pick">Pick a verified token</label>
+        <select id="pick"><option value="">Loading the token list…</option></select>
+        <label for="address">or paste a token address</label>
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="min">A big move is at least</label>
+        <select id="min">
+          <option value="0.001">0.1% of all the coins</option>
+          <option value="0.005" selected>0.5% of all the coins</option>
+          <option value="0.01">1% of all the coins</option>
+          <option value="0.05">5% of all the coins</option>
+        </select>
+        <button id="check" type="button">Show big moves</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden>
+        <div id="summary"></div>
+        <table class="table">
+          <thead><tr><th>When</th><th>What</th><th>Amount</th><th>From → to</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p><button type="button" id="more" class="secondary">Read further back</button></p>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Find a token's big moves from your own app or a scheduled check (Node.js 22 or a browser).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { bigMoves, kindOf, newState, poolsOf, readMoves, readToken } from './tools/big-holder-moves/src/big-holder-moves.js';
+
+const reader = createReader({ network: 'mainnet' });
+const token = '1...token address';
+const { supply } = await readToken(reader, token);
+const state = await readMoves(reader, newState(token));
+for (const m of bigMoves(state.moves, supply, 0.01)) console.log(kindOf(m, poolsOf(token)), m.value, m.from, m.to);</pre></div>
+    <h3>Alerts</h3>
+    <p>Email alerts ran in your own GitHub account and are paused for now (see <a href="../event-recipes/">event alert
+      recipes</a>). To check a token by hand, run this on your computer (Node.js 22, in the Koinos Tools folder):</p>
+    <div class="code"><button type="button" class="copy" data-copy="cli">Copy</button><pre id="cli">npm run big-holder-moves -- 1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg --min 1</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>It reads the token's own history (<code>account_history</code>), newest first, 2,000 entries a press, and
+          decodes its transfer, mint and burn events with fixed code (never an ABI from the chain).</li>
+        <li>A move into A Few Pools' pool contract or a KoinDX pair holding the token is shown as most likely a sell; out
+          of one, a buy. Names come from this site's checked lists. Reverted transactions moved nothing and are skipped.</li>
+        <li>Read only: nothing is signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>KoinosScan lists a token's transfers one by one, with no size filter or pool labels. Our
+        <a href="../token-holders/">token holders</a> page shows who holds most of a token now; this page shows when they move.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/big-holder-moves">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
