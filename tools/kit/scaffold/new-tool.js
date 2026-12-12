@@ -4,7 +4,7 @@
 //   npm run new-tool -- plan <id> --name "..." --icon 🧰 --tagline "..." --category wallet --summary "..."
 //       adds a planned item at the end of the roadmap (site/tools.json and the README table).
 //   npm run new-tool -- <id> [--type viewer|app] [--chapter <book chapter id>] [--dry-run]
-//       builds a planned roadmap item: its page, code, tests, browser test, CI job, research note and
+//       builds a planned roadmap item: its page, code, tests, browser test (npm run full-check runs it), research note and
 //       book page, and switches it to live (Carl's rule: live in the pull request that builds it).
 //
 // --topic <section id> picks the menu section in site/assets/topics.js (default: the group's first one).
@@ -209,7 +209,7 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   lines[rowStart] = cells.join(' | ');
   files.write('README.md', writeBuildOrderList(lines.join('\n'), built));
 
-  // npm script, CLAUDE.md command list, CI job.
+  // npm script (npm run full-check runs every test:* script; there is no CI), CLAUDE.md command list.
   const pkg = json(files.read('package.json'));
   const script = `test:${id}`;
   if (pkg.scripts[script]) throw new KitError(`package.json already has ${script}`);
@@ -218,10 +218,6 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
   const claude = files.read('CLAUDE.md');
   const words = type === 'app' ? 'the page in a browser with a stand-in Kondor and a pretend node' : 'the page in a browser, with a pretend node';
   files.write('CLAUDE.md', insertBefore(claude, '## Commands\n\n```sh\n', '```\n', `npm run ${script} # ${tool.name}: ${words} (needs Playwright's Chromium)\n`, 'CLAUDE.md'));
-  const ci = files.read('.github/workflows/ci.yml');
-  // The file ends inside the last shared end-to-end job (chain-N), so the new step joins that job.
-  if (!/\n {2}(?:pages|chain)-\d+:\n(?:(?!\n {2}[a-z0-9-]+:\n)[\s\S])*$/.test(ci)) throw new Error('.github/workflows/ci.yml must end with a shared end-to-end job (pages-N or chain-N)');
-  files.write('.github/workflows/ci.yml', `${ci.replace(/\n*$/, '\n')}${T.ciJob(tool)}`);
 
   // The page loads its code from site/lib (scripts/build-site.js copies these folders).
   const build = files.read('scripts/build-site.js');

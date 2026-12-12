@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BUNDLES, TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -35,12 +36,13 @@ test('mainnet uses only the Koinos Nicknames contract', () => {
   assert.match(create, /network === 'mainnet' && contract !== NICKNAMES_MAINNET/);
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ names:recheck/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ names:recheck/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ names:recheck/);
 });
 
-test('CI runs the end-to-end test', () => {
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:names/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:names'), 'npm run full-check runs test:names');
 });

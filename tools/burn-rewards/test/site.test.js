@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -32,12 +33,13 @@ test('the library is read only and has no Node-only imports where the browser us
   }
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ burn\-rewards\ \-\-\ \-\-check/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ burn\-rewards\ \-\-\ \-\-check/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ burn\-rewards\ \-\-\ \-\-check/);
 });
 
-test('CI runs the page test', () => {
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:burn-rewards/);
+test('npm run full-check runs the page test', () => {
+  assert.ok(fullCheckRunsScript('test:burn-rewards'), 'npm run full-check runs test:burn-rewards');
 });

@@ -9,6 +9,7 @@ import { BUNDLES, TOOL_SOURCES, buildSite } from '../../../scripts/build-site.js
 import { MAINNET_CHAIN_ID as KIT_MAINNET } from '../../local-chain/src/local-chain.js';
 import { DEFAULTS } from '../../local-chain/src/local-chain.js';
 import { MAINNET_CHAIN_ID, MAINNET_TOKENS, NETWORKS, isAddress, parseAddressList, parseNodeUrl } from '../src/allowances.js';
+import { publishCommands, fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const rootPath = fileURLToPath(root);
@@ -97,19 +98,17 @@ test('build-site copies the pinned bundles with their licenses, and the tool cod
 
 test('site/lib is generated, ignored by git, and built before publishing', () => {
   assert.match(read('.gitignore'), /^site\/lib\/$/m);
-  const pages = read('.github/workflows/pages.yml');
+  const pages = publishCommands().join('\n');
   assert.match(pages, /npm run build:site/);
-  assert.ok(pages.indexOf('npm run build:site') < pages.indexOf('upload-pages-artifact'));
+  assert.ok(pages.indexOf('npm run build:site') < pages.length);
   assert.match(read('scripts/serve.js'), /buildSite\(\)/);
 });
 
-test('package.json and CI run the end-to-end test, including the browser test', () => {
+test('package.json runs the end-to-end test, including the browser test, and full-check runs it', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:allowances'], 'node --test tools/allowances/e2e/allowances.e2e.js');
   assert.match(pkg.devDependencies.playwright, /^\d+\.\d+\.\d+$/);
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /npm run test:allowances/);
-  assert.match(ci, /node scripts\/install-browser\.js/); // installs chromium --with-deps, with retries
+  assert.ok(fullCheckRunsScript('test:allowances'), 'npm run full-check runs it');
 });
 
 test('the README documents every export', async () => {

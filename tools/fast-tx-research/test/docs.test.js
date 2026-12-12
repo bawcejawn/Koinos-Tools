@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { PENDING_LIMIT } from '../src/index.js';
+import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -43,7 +44,7 @@ test('the page, README and research note agree on the limit, and the proposal is
 test('the e2e test has its npm script and a CI job, and uses its own port and project', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:fast-tx'], 'node --test tools/fast-tx-research/e2e/fast-tx.e2e.js');
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:fast-tx\n/);
+  assert.ok(fullCheckRunsScript('test:fast-tx'), 'npm run full-check runs test:fast-tx');
   const e2e = read('tools/fast-tx-research/e2e/fast-tx.e2e.js');
   assert.match(e2e, /const PROJECT = 'koinos-tools-fast-tx-test';/);
   assert.match(e2e, /const RPC_PORT = 8380;/);

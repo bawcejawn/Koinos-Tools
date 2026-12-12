@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAINNET_CHAIN_ID, validateNodeList } from '../src/health.js';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { ciFilesPresent, publishCommands, fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -37,15 +38,15 @@ test('the generated data folder is git-ignored', () => {
   assert.match(read('.gitignore'), /^site\/health-board\/data\/$/m);
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ health\-board/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ health\-board/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ health\-board/);
 });
 
-test('CI runs the end-to-end test', () => {
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:health-board/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:health-board'), 'npm run full-check runs it');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:health-board'], 'node --test tools/health-board/e2e/health-board.e2e.js');
   assert.equal(pkg.scripts['health-board'], 'node tools/health-board/src/cli.js');

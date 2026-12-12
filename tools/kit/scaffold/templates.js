@@ -545,7 +545,7 @@ export function e2eJs(tool, type) {
   });
 
   // ${T}: sign and send on the local test chain (tools/local-chain/src/index.js, own project name and
-  // ports), never mainnet; then change the CI job to start Docker. See tools/escrow/e2e for the pattern.`
+  // ports), never mainnet. See tools/escrow/e2e for the pattern.`
     : `  await t.test('check an address: Mana and latest block, read calls only', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
@@ -656,17 +656,5 @@ export function bookPage(tool) {
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['${tool.id}'],
       },
-`;
-}
-
-// ---- .github/workflows/ci.yml ----
-
-// A new page's browser test is one more step in the last shared end-to-end job, not a job of its own (2026-12-10:
-// one job per test was ~100 jobs per push, too much load on GitHub). A failing step still fails the job.
-export function ciJob(tool) {
-  return `      # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
-      - name: ${JSON.stringify(`${tool.name} page`)}
-        timeout-minutes: 15
-        run: npm run test:${tool.id}
 `;
 }

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MESSAGES } from '../src/index.js';
+import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -63,9 +64,9 @@ test('the README documents every export and the A Few Pools provenance', async (
   assert.match(readme, /released those parts under the MIT license/);
 });
 
-test('package.json runs the end-to-end test, and CI runs that script', () => {
+test('package.json runs the end-to-end test, and full-check runs that script', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:koilib-fixes'], 'node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js');
   assert.equal(pkg.dependencies.koilib, '10.0.0', 'the fixes are written for koilib 10.0.0 exactly');
-  assert.match(read('.github/workflows/ci.yml'), /npm run test:koilib-fixes/);
+  assert.ok(fullCheckRunsScript('test:koilib-fixes'), 'npm run full-check runs test:koilib-fixes');
 });

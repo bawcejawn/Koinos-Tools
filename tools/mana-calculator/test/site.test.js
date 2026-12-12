@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { ciFilesPresent, publishCommands, fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -37,13 +38,13 @@ test('the generated data folder is git-ignored', () => {
   assert.match(read('.gitignore'), /^site\/mana-calculator\/data\/$/m);
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ mana\-costs/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ mana\-costs/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ mana\-costs/);
 });
 
-test('CI runs the end-to-end test', () => {
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:mana-calculator/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:mana-calculator'), 'npm run full-check runs it');
 });

@@ -8,6 +8,7 @@ import {
   CONFIRMED, REJECTED, STANDARD, buildReports, cleanTarget, formFields, indexReports, reportLine, reportOf, reportUrl, validateReports,
 } from '../src/report-scam.js';
 import { main } from '../src/cli.js';
+import { publishCommands } from '../../../scripts/test-plan.js';
 
 const SCAM = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC'; // a real address shape, only as text
 const body = ({ kind = 'A token', target = SCAM, reason = 'Fake airdrop or giveaway', details = 'my key is 5Kxxx, it took my KOIN' } = {}) =>
@@ -158,10 +159,8 @@ test('AB-143: a confirmed report filed through the page\'s own GitLab link is re
   await assert.rejects(main(['--gitlab', '--out', out], { log: () => {}, fetchFn: down }), /503/);
 });
 
-test('the Pages build reads only confirmed reports, from GitLab, read only, with the CLI', () => {
-  const yml = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
-  const step = yml.slice(yml.indexOf('name: Checked scam reports'), yml.indexOf('npm run scam-reports') + 60);
-  assert.match(step, /continue-on-error: true/);
-  assert.doesNotMatch(step, /gh api|-X|--method|POST|PATCH|TOKEN/);
-  assert.match(step, /npm run scam-reports -- --gitlab --keep-on-fail/);
+test('a publish reads only confirmed reports, read only, with the CLI, and keeps going if it cannot', () => {
+  const steps = publishCommands().filter((c) => /scam-reports/.test(c));
+  assert.deepEqual(steps, ['npm run scam-reports --gitlab --keep-on-fail']);
+  assert.doesNotMatch(steps[0], /gh api|-X|--method|POST|PATCH|TOKEN/);
 });

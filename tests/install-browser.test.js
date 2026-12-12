@@ -51,17 +51,9 @@ test('waits longer before each retry', async () => {
   assert.deepEqual(waits, [15_000, 30_000]);
 });
 
-test('every CI job and the starter kit template install the browser through the retrying script', () => {
-  for (const file of ['.github/workflows/ci.yml', 'tools/kit/scaffold/templates.js']) {
-    const text = readFileSync(new URL(file, root), 'utf8');
-    assert.doesNotMatch(text, /run: npx playwright install/, file);
-  }
-  // Since 2026-12-10 the end-to-end tests share a few jobs (pages-N, chain-N): each of those installs the browser once.
-  const ci = readFileSync(new URL('.github/workflows/ci.yml', root), 'utf8');
-  for (const [, body] of ci.matchAll(/^ {2}(?:pages|chain)-\d+:\n([\s\S]*?)(?=^ {2}[a-z0-9-]+:\n|(?![\s\S]))/gm)) {
-    assert.match(body, /run: node scripts\/install-browser\.js/);
-  }
-  assert.ok((ci.match(/run: node scripts\/install-browser\.js/g) ?? []).length >= 10);
+test('the starter kit template installs the browser through the retrying script', () => {
+  const text = readFileSync(new URL('tools/kit/scaffold/templates.js', root), 'utf8');
+  assert.doesNotMatch(text, /npx playwright install/);
 });
 
 test('a runner with no Ubuntu archive in its apt sources gets it back, once (seen 2026-12-09)', { skip: process.platform === 'win32' }, () => {

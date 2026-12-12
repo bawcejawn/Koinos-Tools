@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -56,14 +57,13 @@ test('every command box on the page has a Copy button', () => {
   assert.match(app, /node\('button', 'Copy', \{ type: 'button', class: 'copy', 'data-copy': id \}\)/);
 });
 
-test('package.json and CI: the commands, the end-to-end test and the rebuild of every record', () => {
+test('package.json: the commands, the end-to-end test and the rebuild of every record', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['verify-source'], 'node tools/source-verification/src/node/cli.js');
   assert.equal(pkg.scripts['test:source-verification'], 'node --test tools/source-verification/e2e/source-verification.e2e.js');
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /npm run test:source-verification/);
-  // AB-144: rebuilding downloads other people's sources, so it is never a CI job; it is a by-hand command (README).
-  assert.doesNotMatch(ci, /rebuild-all/);
+  assert.ok(fullCheckRunsScript('test:source-verification'), 'npm run full-check runs it');
+  // AB-144: rebuilding downloads other people's sources, so it is never a publish step; it is a by-hand command (README).
+  assert.doesNotMatch(publishCommands().join('\n'), /rebuild-all/);
   assert.match(read('tools/source-verification/README.md'), /npm run verify-source -- rebuild-all/);
 });
 

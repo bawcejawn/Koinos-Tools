@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES, siteCommit } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, ciFilesPresent } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -30,14 +31,13 @@ test('the site build records its commit (GitHub\'s, or git\'s)', () => {
   assert.ok(local === null || /^[0-9a-f]{40}$/.test(local));
 });
 
-test('scripts and CI', () => {
+test('scripts, and full-check runs the end-to-end test', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['event-alert'], 'node tools/event-recipes/src/run.js');
   assert.equal(pkg.scripts['test:event-recipes'], 'node --test tools/event-recipes/e2e/event-recipes.e2e.js');
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:event-recipes/);
-  // AB-144: no CI job runs the action against mainnet any more (no workflow reads a Koinos node or another site).
-  assert.doesNotMatch(ci, /uses: \.\/tools\/event-recipes/);
+  assert.ok(fullCheckRunsScript('test:event-recipes'), 'npm run full-check runs it');
+  // AB-144: nothing here runs the action against mainnet (no CI file at all since 2026-12-12).
+  assert.deepEqual(ciFilesPresent(), []);
 });
 
 // These alerts run on a timer in the person's own GitHub account. GitHub does not allow that kind of job (Carl's

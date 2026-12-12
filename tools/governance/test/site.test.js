@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -27,16 +28,17 @@ test('the page shows data only as text and imports only this repo\'s code', () =
   assert.match(app, /\.\.\/health-board\/nodes\.json/);
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ governance/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ governance/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ governance/);
 });
 
 test('the e2e test has an npm script and a CI job; the test contract is pinned and git-ignored', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts['test:governance'], /governance\.e2e\.js/);
-  assert.match(read('.github/workflows/ci.yml'), /npm run test:governance/);
+  assert.ok(fullCheckRunsScript('test:governance'), 'npm run full-check runs test:governance');
   assert.match(read('.gitignore'), /^tools\/governance\/contract\/build\/$/m);
   assert.match(read('tools/governance/contract/wasm.sha256'), /^[0-9a-f]{64}\n$/);
   const cpkg = JSON.parse(read('tools/governance/contract/package.json'));

@@ -266,8 +266,8 @@ On Windows, step by step:
 
 1. Install Node.js: go to https://nodejs.org, click the **LTS** download button, open the
    downloaded file and click **Next** until it finishes.
-2. On this repo's GitLab page (https://gitlab.com/bawcejawn-group/koinos-tools), click **Code**, then **zip**
-   under "Download source code".
+2. On this repo's GitHub page (https://github.com/bawcejawn/Koinos-Tools), click the green **Code** button, then
+   **Download ZIP**.
    Right-click the ZIP in your Downloads folder and choose **Extract All…**, then **Extract**.
 3. Open the extracted folder, click the address bar at the top of the window, type `cmd`
    and press **Enter**. A black command window opens in that folder.
@@ -276,9 +276,10 @@ On Windows, step by step:
 6. Type `npm run serve` and press **Enter**, then open http://localhost:8080 in your browser
    to see the website. Press **Ctrl+C** in the command window to stop it.
 
-There is no CI server (the code moved to GitLab on 2026-12-10 and CI is off). Every test still runs before anything
-is published: a jobs runner on the owner's PC takes only GitLab `main`, in a fresh copy, runs `npm test`, and
-publishes only when every test passes. `npm run build:pages` does the same by hand (see [SECURITY.md](SECURITY.md)).
+There is no CI server and no GitHub Actions, on purpose (2026-12-12). Every test still runs before anything is merged
+and before anything is published: pull requests are tested in a cloud workspace (`npm test`, and `npm run full-check`
+for chain and page changes), and a jobs runner on the owner's PC takes only `main`, in a fresh copy, runs `npm test`,
+and publishes only when every test passes. `npm run build:pages` does the same by hand (see [SECURITY.md](SECURITY.md)).
 
 ## Contributing
 

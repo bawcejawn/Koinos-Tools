@@ -1,12 +1,13 @@
 // This week, posted for you: the weekly post's text and where it may be sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KOIN, emptyState } from '../src/this-week.js';
 import { PAGE, postName, postText, sendPost } from '../src/auto-post.js';
 import { main } from '../src/auto-post-cli.js';
+import { ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 14, 15);
@@ -80,7 +81,7 @@ test('the command: --dry-run prints only; a damaged week file posts nothing', as
   await assert.rejects(() => main(['--week', failing], { env: { DISCORD_WEBHOOK_URL: HOOK }, now: NOW, log: () => {}, fetchImpl: async () => ({ ok: false, status: 404 }) }), /did not go out/);
 });
 
-test('no GitHub workflow posts: the weekly post is run by hand (GitHub Actions only test and publish our own code)', () => {
-  const dir = new URL('../../../.github/workflows/', import.meta.url);
-  for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /auto-post|TELEGRAM_BOT_TOKEN|DISCORD_WEBHOOK_URL/, f);
+test('nothing posts by itself: the weekly post is run by hand (no CI file, no publish step posts)', () => {
+  assert.deepEqual(ciFilesPresent(), []);
+  assert.doesNotMatch(publishCommands().join('\n'), /auto-post|TELEGRAM_BOT_TOKEN|DISCORD_WEBHOOK_URL/);
 });
