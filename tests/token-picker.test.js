@@ -44,3 +44,8 @@ test('contract picker: known contracts by name and project; bad entries dropped'
   assert.match(readFileSync(new URL('../site/upgrade-transparency/app.js', import.meta.url), 'utf8'), /addContractPicker\(\$\('address'\)\)/);
   assert.match(readFileSync(new URL('../site/contract-diff/app.js', import.meta.url), 'utf8'), /addContractPicker\(\[\$\('first'\), \$\('second'\)\]\)/);
 });
+
+test('contract safety and the fair price page suggest verified tokens by name too', () => {
+  assert.match(readFileSync(new URL('../site/contract-safety/app.js', import.meta.url), 'utf8'), /addTokenPicker\(ui\.address\)/);
+  assert.match(readFileSync(new URL('../site/twap-price/app.js', import.meta.url), 'utf8'), /for \(const id of \['token-a', 'token-b'\]\) addTokenPicker\(\$\(id\)\)/);
+});

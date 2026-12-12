@@ -244,6 +244,7 @@ test('reference price feed on a local chain', { timeout: 25 * 60_000 }, async (t
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${base}/twap-price/`);
+    await page.waitForFunction(() => document.querySelectorAll('#token-a-tokens option').length > 3 && document.querySelectorAll('#token-b-tokens option').length > 3);
 
     await page.click('#demo-calm');
     await page.click('#demo-dump');

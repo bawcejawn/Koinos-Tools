@@ -6,6 +6,7 @@ import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { checkAddress, verdictLine } from '../lib/tools/contract-safety/src/contract-safety.js';
 import { indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { plainError } from '../assets/errors.js';
+import { addTokenPicker } from '../assets/token-picker.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -34,6 +35,7 @@ if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', '');
 }
+addTokenPicker(ui.address);
 if (params.get('address')) ui.address.value = params.get('address').slice(0, 40);
 
 function say(text, kind = '') {

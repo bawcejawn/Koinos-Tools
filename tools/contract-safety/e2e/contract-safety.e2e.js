@@ -63,6 +63,7 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const n = await pretendNode(page, { site, answers: node(codes) });
     await page.goto(base);
+    await page.waitForFunction(() => document.querySelectorAll('#address-tokens option').length > 3); // pick a verified token by name
     await page.click(`[data-demo="${VUSDT}"]`);
     await page.waitForSelector('#result:not([hidden]) .safety-q');
     assert.match(await page.textContent('#verdict'), /someone can make more coins/);
