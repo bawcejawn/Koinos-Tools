@@ -73,9 +73,12 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId,
   } catch (e) {
     return { ok: false, reason: e.message };
   }
+  // AB-150: the page must say which chain it is on. A node that answers a test chain id must never switch the
+  // mainnet pin off, so a check without expectChainId is refused before the node is asked anything.
+  if (!validChainId(expectChainId)) return { ok: false, reason: 'The page did not say which chain it is on, so the escrow was not checked.' };
   const chainId = await nodeChainId(url, opts);
   if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
-  if (expectChainId !== undefined && chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
+  if (chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
   const pinned = ESCROW_DEPLOYMENTS[chainId];
   // AB-116: only known TEST chains are test networks; every other chain (even one no list names) is a mainnet
   const mainnet = !isEvmTestChainId(chainId) || !!pinned;
@@ -91,6 +94,9 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId,
   if (c.ok && pinned && !sameAddress(c.feeTo, pinned.feeTo)) return { ok: false, reason: 'This escrow pays its fees to a different wallet than the pinned one.' };
   return c.ok ? { ...c, chainId } : c;
 }
+
+// A chain id a page can pass: a whole number above 0 (a number, or a string of digits).
+export const validChainId = (id) => (typeof id === 'number' || (typeof id === 'string' && /^[0-9]{1,16}$/.test(id))) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
 
 // The chain id the node says, as a number; null when it gives no clear 0x number.
 async function nodeChainId(url, opts) {

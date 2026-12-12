@@ -10,7 +10,7 @@
 //  - show an escrow-deal listing (kind 1) only after checkEvmListing: the escrow is the checked one and the lister is
 //    the deal's maker (anyone can list any deal number).
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, strictUint } from '../../cross-chain-swap/src/evm.js';
-import { checkEvmEscrow, readEvmDeal } from './evm-escrow.js';
+import { checkEvmEscrow, readEvmDeal, validChainId } from './evm-escrow.js';
 import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-board.sha256 (a test checks it).
@@ -71,8 +71,10 @@ export const BOARD_DEPLOYMENTS = Object.freeze({});
 
 /** Checks the address runs exactly the published board with this site's fee settings. All three settings are
  *  required: a board that pays someone else is refused. { ok, reason?, ... } */
-export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = {}, opts) {
+export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee, expectChainId } = {}, opts) {
   if (!feeTo || !feeToken || minFee === undefined || minFee === null) return { ok: false, reason: 'This page does not know the offer board\'s fee settings, so it can\'t check the board.' };
+  // AB-150: like checkEvmEscrow, the page says which chain it is on; the node's own answer never decides it alone
+  if (!validChainId(expectChainId)) return { ok: false, reason: 'The page did not say which chain it is on, so the offer board was not checked.' };
   let a;
   try {
     a = checkEvmAddress(address, 'offer board address');
@@ -86,6 +88,7 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
     if (typeof id === 'string' && /^0x[0-9a-f]{1,16}$/i.test(id)) chainId = Number(BigInt(id));
   } catch { /* stays null: refused below */ }
   if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
+  if (chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
   if (!isEvmTestChainId(chainId)) {
     const pinned = BOARD_DEPLOYMENTS[chainId];
     if (!pinned) return { ok: false, reason: 'The offer board is not on this chain yet.' };
