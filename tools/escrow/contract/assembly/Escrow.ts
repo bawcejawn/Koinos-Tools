@@ -206,6 +206,7 @@ export class Escrow {
     const impacted: Uint8Array[] = [d.maker];
     if (d.taker.length > 0) impacted.push(d.taker);
     if (d.taken_by.length > 0 && !Arrays.equal(d.taken_by, d.taker)) impacted.push(d.taken_by);
+    if (d.cancelled_to.length > 0 && !Arrays.equal(d.cancelled_to, d.maker)) impacted.push(d.cancelled_to);
     System.event(name, Protobuf.encode(d, escrow.deal.encode), impacted);
   }
 
@@ -314,6 +315,7 @@ export class Escrow {
     if (d.taker.length > 0) System.require(Arrays.equal(args.taker, d.taker), "this deal is only for one wallet, and it is not this one");
     // the terms the taker reviewed must be the deal's terms (AB-114): a lying node can't change what they pay or get
     System.require(
+      Arrays.equal(args.maker, d.maker) &&
       Arrays.equal(args.give_token, d.give_token) && args.give_amount == d.give_amount &&
       Arrays.equal(args.get_token, d.get_token) && args.get_amount == d.get_amount,
       "the deal's terms are not the ones you reviewed: nothing was taken"
@@ -349,6 +351,7 @@ export class Escrow {
 
     d.state = CANCELLED;
     d.closed_at = this._now();
+    d.cancelled_to = d.maker;
     this.deals.put(idKey(d.id), d);
     this._push(d.give_token, d.maker, d.give_amount, false);
     this._exit();
@@ -367,6 +370,7 @@ export class Escrow {
 
     d.state = CANCELLED;
     d.closed_at = this._now();
+    d.cancelled_to = args.to;
     this.deals.put(idKey(d.id), d);
     this._push(d.give_token, args.to, d.give_amount, false);
     this._exit();

@@ -33,6 +33,8 @@ export const MESSAGES = {
     [6, 'get_token', 'address'], [7, 'get_amount', 'uint64'],
     [8, 'deadline', 'uint64'], [9, 'note', 'string'], [10, 'state', 'uint32'],
     [11, 'created_at', 'uint64'], [12, 'closed_at', 'uint64'], [13, 'taken_by', 'address'],
+    // where a cancelled deal's tokens went (the maker, or the wallet cancel_to named): in the deal and its event (AB-154)
+    [14, 'cancelled_to', 'address'],
   ],
   // the terms the taker reviewed (AB-114): the contract refuses the take unless they match the deal on chain, so a
   // lying node can't make a taker pay more or get less than what they saw
@@ -40,6 +42,8 @@ export const MESSAGES = {
     [1, 'id', 'uint64'], [2, 'taker', 'address'],
     [3, 'give_token', 'address'], [4, 'give_amount', 'uint64'],
     [5, 'get_token', 'address'], [6, 'get_amount', 'uint64'],
+    // the maker the taker reviewed (AB-154): a deal number can't point the taker at another maker's deal
+    [7, 'maker', 'address'],
   ],
   deal_id_args: [[1, 'id', 'uint64']],
   cancel_to_args: [[1, 'id', 'uint64'], [2, 'to', 'address']],

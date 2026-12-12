@@ -78,7 +78,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   // a take names the deal's terms as the chain has them (AB-114); the tests that probe other refusals send them
   const terms = async (id) => {
     const d = await readDeal({ provider, address: ESC, id: BigInt(id) });
-    return { give_token: d.giveToken, give_amount: String(d.giveAmount), get_token: d.getToken, get_amount: String(d.getAmount) };
+    return { maker: d.maker, give_token: d.giveToken, give_amount: String(d.giveAmount), get_token: d.getToken, get_amount: String(d.getAmount) };
   };
   // Sends raw operations (for the refusals the page itself would never build). Resolves with the revert text.
   const raw = async (signer, ops) => {
@@ -191,6 +191,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(words.canTake, true);
     const c = await action(alice, { action: 'cancel', id: 2n });
     assert.equal(c.deal.state, 'cancelled');
+    assert.equal((await readDeal({ provider, address: ESC, id: 2n })).cancelledTo, A, 'AB-154: a plain cancel records the maker');
     assert.equal(await balance(KOIN, ESC), held);
     assert.equal(await balance(KOIN, A), before);
   });
@@ -434,7 +435,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         const d = deals.get(id);
         if (kind === 'take') {
           const short = rng.next() < 0.1;
-          ops = d ? [await approveOp(s, actor, d.get, short ? d.getAmount - 1n : d.getAmount), await op('take', { id: String(id), taker: actor, give_token: d.give, give_amount: String(d.giveAmount), get_token: d.get, get_amount: String(d.getAmount) })] : [await op('take', { id: String(id), taker: actor })];
+          ops = d ? [await approveOp(s, actor, d.get, short ? d.getAmount - 1n : d.getAmount), await op('take', { id: String(id), taker: actor, maker: d.maker, give_token: d.give, give_amount: String(d.giveAmount), get_token: d.get, get_amount: String(d.getAmount) })] : [await op('take', { id: String(id), taker: actor })];
           ok = !!d && d.state === 1 && actor !== d.maker && (d.taker === '' || d.taker === actor) && !short && b(actor, d.get) >= d.getAmount;
           after = () => { d.state = 2; move(actor, d.maker, d.get, d.getAmount); move(ESC, actor, d.give, d.giveAmount); };
         } else {
@@ -590,9 +591,10 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await chain.fund(B, { koin: '10', token: '100' });
     assert.equal(await raw(alice, [await op('create', await t0args({ get_amount: '7' }))]), 'ok');
     const id = await lastId();
-    const right = { id: String(id), taker: B, give_token: KOIN, give_amount: String(E8), get_token: TKN, get_amount: '7' };
+    const right = { id: String(id), taker: B, maker: A, give_token: KOIN, give_amount: String(E8), get_token: TKN, get_amount: '7' };
     const bBefore = await balance(TKN, B);
-    for (const wrong of [{ get_amount: '1' }, { get_amount: '8' }, { give_amount: String(E8 + 1n) }, { give_token: TKN, get_token: KOIN }, { get_token: KOIN }, { give_amount: '0', get_amount: '0' }]) {
+    for (const wrong of [{ get_amount: '1' }, { get_amount: '8' }, { give_amount: String(E8 + 1n) }, { give_token: TKN, get_token: KOIN }, { get_token: KOIN }, { give_amount: '0', get_amount: '0' },
+      { maker: C }, { maker: '' }]) { // AB-154: the maker the taker reviewed must be the deal's maker
       assert.match(await raw(bob, [await op('take', { ...right, ...wrong })]), /not the ones you reviewed/, JSON.stringify(wrong));
     }
     assert.match(await raw(bob, [await op('take', { id: String(id), taker: B })]), /not the ones you reviewed/, 'a take with no terms (an old page) is refused too');
@@ -616,6 +618,8 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const aBefore = await balance(TKN, A);
     const c = await action(alice, { action: 'cancel_to', id, to: C });
     assert.equal(c.deal.state, 'cancelled');
+    // AB-154: the deal (and so its event) records where the tokens went
+    assert.equal((await readDeal({ provider, address: ESC, id })).cancelledTo, C);
     assert.equal(await balance(TKN, C), cBefore + 5n * E8);
     assert.equal(await balance(TKN, A), aBefore);
     assert.match(await raw(alice, [await op('cancel_to', { id: String(id), to: C })]), /already closed/);

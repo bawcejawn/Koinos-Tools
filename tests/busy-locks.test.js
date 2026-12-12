@@ -50,3 +50,33 @@ test('every contract with a busy lock is on the list (none can be missed again)'
   assert.ok(found.length >= CONTRACTS.length, `harness: found ${found.join(', ')}`);
   for (const f of found) assert.ok(listed.has(f), `${f} has a busy lock but is not checked here: add it to CONTRACTS`);
 });
+
+// AB-154: every action that changes something must take the lock first, so an action added later without
+// this._enter() fails here. Read-only methods and authorize are left out; exceptions need a reason.
+const ENTER_CONTRACTS = CONTRACTS.filter(([f]) => /_enter\(\)/.test(read(f)));
+const NO_ENTER = new Map([
+  ['tools/gift-links/contract/assembly/Gifts.ts:initialize', 'runs once at set-up on empty storage, before any deposit; it only reads the KOIN symbol and decimals'],
+  ['tools/dao-voting/contract/assembly/DaoVoting.ts:initialize', 'runs once in the upload transaction, on empty storage, and calls no other contract'],
+]);
+for (const [file] of ENTER_CONTRACTS) {
+  test(`${file}: every action that changes something takes the busy lock first (AB-154)`, () => {
+    const src = read(file);
+    const messages = read(file.replace(/assembly\/[^/]+$/, 'messages.js'));
+    const actions = [...messages.matchAll(/\['([a-z_]+)', '[a-z_]+', '[a-z_]+', (true|false)/g)]
+      .filter((m) => m[2] === 'false' && m[1] !== 'authorize').map((m) => m[1]);
+    assert.ok(actions.length >= 2, `harness: found actions ${actions.join(', ')}`);
+    for (const name of actions) {
+      if (NO_ENTER.has(`${file}:${name}`)) continue;
+      const at = src.search(new RegExp(`\\n  ${name}\\((args: [a-z_]+\\.[a-z_]+)?\\): [a-z_.]+ \\{`));
+      assert.ok(at >= 0, `${name} not found in ${file}`);
+      const first = src.slice(at).split('\n')[2].trim();
+      assert.equal(first, 'this._enter();', `${name} must start with this._enter()`);
+    }
+  });
+}
+
+test('the _enter guard check fails on an action without it (it can catch a miss)', () => {
+  const src = '\n  take(args: escrow.take_args): escrow.deal {\n    const d = this._get(args.id);\n';
+  const at = src.search(/\n  take\(args: [a-z_]+\.[a-z_]+\): [a-z_.]+ \{/);
+  assert.notEqual(src.slice(at).split('\n')[2].trim(), 'this._enter();');
+});

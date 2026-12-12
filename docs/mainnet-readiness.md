@@ -12,7 +12,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 <!-- current-builds -->
 | Contract | Current build | On mainnet | Before an upload |
 | --- | --- | --- | --- |
-| `tools/escrow` (Escrow) | `9e0bc1f9…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2. | A Few Pools owns escrow: no new upload from here. |
+| `tools/escrow` (Escrow) | `63e46048…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2 (AB-154 folded in on 2026-12-12: the take names the maker, a cancel records where the tokens went). The Base escrow version 3 build is `bafd13f6…` (same two changes). | A Few Pools owns escrow: no new upload from here. |
 | `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | no | **Do not upload** until approve binds the exact calls (AB-032, AB-121); version 2 does that and needs its own audit first. |
 | `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | the page offers only listed builds |
 | `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |

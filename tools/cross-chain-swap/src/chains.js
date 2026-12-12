@@ -119,8 +119,11 @@ export function chainsFor(network, opts = {}) {
   return Object.values(CHAINS).filter((c) => c.network === network && (network === 'test' || deployments[c.key]));
 }
 
+// AB-154: a chain by its key, own keys only: a link naming 'constructor' or '__proto__' is an unknown chain.
+export const chainByKey = (key) => (typeof key === 'string' && Object.hasOwn(CHAINS, key) ? CHAINS[key] : undefined);
+
 export function chainOf(key) {
-  const c = CHAINS[key];
+  const c = chainByKey(key);
   if (!c) throw new Error('Unknown chain.');
   return c;
 }

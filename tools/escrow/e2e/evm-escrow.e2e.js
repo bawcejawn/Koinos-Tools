@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { compile, ESCROW_SOL } from '../../cross-chain-swap/evm/build.js';
-import { NATIVE, readEvmBalance, selector } from '../../cross-chain-swap/src/evm.js';
+import { NATIVE, readEvmBalance, selector, topic } from '../../cross-chain-swap/src/evm.js';
 import { buildEvmTestContracts } from '../../cross-chain-swap/e2e/build-test-contracts.js';
 import { reverted, startEvmChain } from '../../cross-chain-swap/e2e/evm-chain.js';
 import {
@@ -64,7 +64,7 @@ const word = (v) => BigInt(v).toString(16).padStart(64, '0');
 const addrWord = (a) => a.slice(2).toLowerCase().padStart(64, '0');
 const hex = (v) => `0x${BigInt(v).toString(16)}`;
 const MAKE = selector('make(address,uint256,address,uint256,address,uint64)');
-const TAKE = selector('take(uint256,address,uint256,address,uint256,uint256,uint256)');
+const TAKE = selector('take(uint256,address,address,uint256,address,uint256,uint256,uint256)'); // names the maker (AB-154)
 const CANCEL = selector('cancel(uint256)');
 const RETURN = selector('returnExpired(uint256)');
 const fee = (v) => (BigInt(v) * 15n) / 10000n;
@@ -117,7 +117,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     });
     return dealCount();
   };
-  const takeData = (id, d, pf = 0n, gf = 0n) => `${TAKE}${word(id)}${addrWord(d.sellToken)}${word(d.sellAmount)}${addrWord(d.wantToken)}${word(d.wantAmount)}${word(pf)}${word(gf)}`;
+  const takeData = (id, d, pf = 0n, gf = 0n) => `${TAKE}${word(id)}${addrWord(d.maker ?? NATIVE)}${addrWord(d.sellToken)}${word(d.sellAmount)}${addrWord(d.wantToken)}${word(d.wantAmount)}${word(pf)}${word(gf)}`;
   // terms: what the taker was shown (default: the stored deal, what an honest node shows)
   const take = async (id, { from = K, payFee, getFee, value, fundIt = true, terms } = {}) => {
     const d = await readDeal(id);
@@ -126,7 +126,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     const seen = { ...d, ...terms };
     if (fundIt) await fund(d.wantToken, from, d.wantAmount + pf);
     return evm.send(from, {
-      to: E, data: `${TAKE}${word(id)}${addrWord(seen.sellToken)}${word(seen.sellAmount)}${addrWord(seen.wantToken)}${word(seen.wantAmount)}${word(pf)}${word(gf)}`,
+      to: E, data: `${TAKE}${word(id)}${addrWord(seen.maker)}${addrWord(seen.sellToken)}${word(seen.sellAmount)}${addrWord(seen.wantToken)}${word(seen.wantAmount)}${word(pf)}${word(gf)}`,
       value: hex(value ?? (d.wantToken === NATIVE ? d.wantAmount + pf : 0n)), gas: hex(600_000),
     });
   };
@@ -136,7 +136,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     const JUNK = await deploy(`${T.TestToken}${enc('JUNK', 18)}`);
     const id = await make({ sell: JUNK, sellAmount: 10n ** 18n, want: USDC, wantAmount: 10n ** 6n });
     const before = await bal(USDC, K);
-    for (const terms of [{ sellToken: WETH }, { sellAmount: 10n ** 19n }, { wantToken: USDT }, { wantAmount: 10n ** 5n }]) {
+    for (const terms of [{ sellToken: WETH }, { sellAmount: 10n ** 19n }, { wantToken: USDT }, { wantAmount: 10n ** 5n }, { maker: X }, { maker: NATIVE }]) { // maker: AB-154
       assert.match(await reverted(take(id, { terms })), /not the ones you reviewed/, JSON.stringify(terms, (k, v) => (typeof v === 'bigint' ? String(v) : v)));
     }
     assert.equal((await readDeal(id)).state, 1, 'still open');
@@ -388,7 +388,10 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     assert.throws(() => buildEvmCancelTo(E, id, E), /not the escrow/);
     assert.throws(() => buildEvmCancelTo(E, id, NATIVE), /zero address/);
     const before = await bal(USDC, X);
-    assert.equal(await reverted(evm.send(M, { ...buildEvmCancelTo(E, id, X) })), 'ok');
+    const r = await evm.send(M, { ...buildEvmCancelTo(E, id, X) });
+    // AB-154: the Cancelled event names where the tokens went
+    const ev = r.logs.find((l) => l.topics[0] === topic('Cancelled(uint256,address)'));
+    assert.ok(ev && BigInt(ev.topics[1]) === BigInt(id) && `0x${ev.topics[2].slice(26)}`.toLowerCase() === X.toLowerCase(), 'Cancelled(id, to)');
     assert.equal(await bal(USDC, X), before + 500n);
     assert.equal((await readDeal(id)).state, 3);
     await evm.send(D, { to: USDC, data: `${selector('freeze(address,bool)')}${addrWord(M)}${word(0)}` });

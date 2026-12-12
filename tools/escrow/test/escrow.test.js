@@ -110,9 +110,21 @@ test('AB-114: the take names the deal\'s tokens and amounts, so escrow v2 can re
   assert.equal(take.call_contract.entry_point, ESCROW_ABI.methods.take.entry_point);
   const decoded = await new Serializer(ESCROW_ABI.koilib_types, { bytesConversion: true }).deserialize(take.call_contract.args, 'escrow.take_args');
   assert.deepEqual(
-    { id: decoded.id, taker: decoded.taker, give_token: decoded.give_token, give_amount: decoded.give_amount, get_token: decoded.get_token, get_amount: decoded.get_amount },
-    { id: '7', taker: B, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456' },
+    { id: decoded.id, taker: decoded.taker, maker: decoded.maker, give_token: decoded.give_token, give_amount: decoded.give_amount, get_token: decoded.get_token, get_amount: decoded.get_amount },
+    { id: '7', taker: B, maker: A, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456' }, // AB-154: the maker too
   );
+});
+
+test('AB-154: only the newest escrow build is deployed; a cancelled deal says where its tokens went', async () => {
+  const { isDeployableBuild, TEMPLATE_SHA256: NEWEST, describeDeal } = await import('../src/escrow.js');
+  assert.equal(isDeployableBuild(NEWEST), true);
+  assert.equal(isDeployableBuild('00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3'), false, 'version 1 is never put on a chain again');
+  const d = normalizeDeal({ id: '3', maker: A, give_token: KOIN, give_amount: '1', get_token: TKN, get_amount: '5', deadline: String(NOW + 1000), state: 3, cancelled_to: B });
+  assert.equal(d.cancelledTo, B);
+  assert.equal(normalizeDeal({ id: '3', maker: A, state: 3 }).cancelledTo, '');
+  const words = JSON.stringify(describeDeal(d, metas, NOW));
+  assert.match(words, new RegExp(`Cancelled: the maker sent their .* to ${B}`));
+  assert.match(JSON.stringify(describeDeal({ ...d, cancelledTo: A }, metas, NOW)), /went back to the maker/);
 });
 
 test('deploy: one upload with every "authorizes" switch on', () => {
@@ -277,11 +289,13 @@ test('mainnet: only the pinned escrow is read, used or put there; test networks 
   await assert.rejects(deployEscrow({ provider, nodeUrl: 'http://n', signer, bytecode: new Uint8Array([0]), network: 'mainnet' }), /does not put a new one there\. Nothing was sent/);
 });
 
-test('a test pick on a node that is really mainnet: the mainnet pin applies to reads too', async () => {
+test('a test pick on a node that is really mainnet: nothing is read there, not even the pinned escrow (AB-154)', async () => {
   const on = (chainId) => ({ getChainId: async () => chainId });
-  const r = await readEscrow({ nodeUrl: 'http://n', provider: on(MAINNET_CHAIN_ID), address: ESC, network: 'test' });
-  assert.equal(r.ok, false);
-  assert.match(r.reason, /This node is Koinos mainnet\. On Koinos mainnet only the shared escrow/);
+  for (const address of [ESC, DEPLOYMENTS.mainnet]) {
+    const r = await readEscrow({ nodeUrl: 'http://n', provider: on(MAINNET_CHAIN_ID), address, network: 'test' });
+    assert.equal(r.ok, false, address);
+    assert.match(r.reason, /This node is Koinos mainnet, but a test network was picked/);
+  }
   assert.match((await readEscrow({ nodeUrl: 'http://n', provider: on(''), address: ESC, network: 'test' })).reason, /did not give its chain id/);
 });
 
