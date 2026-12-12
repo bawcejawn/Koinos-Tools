@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, HEADERS, exportBook, forwardBook, isForwardPage } from '../src/export.js';
 import { BOOK_URL } from '../../../site/book/where.js';
+import { publishCommands } from '../../../scripts/test-plan.js';
 
 const parseCsp = (text) => new Map(text.split(';').map((p) => p.trim().split(/\s+/)).filter(([n]) => n).map(([n, ...v]) => [n, v]));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -78,11 +79,11 @@ test('the old address forwards to the book\'s own site', (t) => {
   assert.deepEqual([...store.keys()], ['other']);
 });
 
-test('the Pages build forwards the old book address after the tests and the site build', () => {
-  const pages = readFileSync(join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
+test('a publish forwards the old book address after the tests and the site build', () => {
+  const pages = publishCommands().join('\n');
   assert.match(pages, /npm run book:forward/);
   assert.ok(pages.indexOf('npm run build:site') < pages.indexOf('npm run book:forward'));
-  assert.ok(pages.indexOf('npm run book:forward') < pages.indexOf('upload-pages-artifact'));
+  assert.ok(pages.indexOf('npm run book:forward') < pages.length);
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['book:forward'], 'node tools/book-site/src/export.js --forward site/book');
   assert.equal(pkg.scripts['book:export'], 'npm run build:site && node tools/book-site/src/export.js --out tools/book-site/out');

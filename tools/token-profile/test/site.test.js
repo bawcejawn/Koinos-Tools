@@ -40,14 +40,14 @@ test('scripts: this site only, koilib through the import map; links outside open
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   assert.match(app, /const outLink = \(href, text\) => el\('a', \{ href, target: '_blank', rel: 'noopener noreferrer', text \}\)/);
   for (const dir of ['tools/token-profile/src', 'tools/wallet-proof/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
 
 test('the listing issue template exists and asks only for the link', () => {
-  const t = read('.gitlab/issue_templates/token-profile.md');
-  assert.match(t, /### Profile link/);
-  assert.match(page, /issues\/new\?issuable_template=token-profile/);
+  const t = read('.github/ISSUE_TEMPLATE/token-profile.yml');
+  assert.match(t, /label: Profile link/);
+  assert.match(page, /https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/issues\/new\?template=token-profile\.yml/);
 });

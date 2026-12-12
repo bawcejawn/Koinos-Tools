@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BUILT_CODE, TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -29,12 +30,12 @@ test('the page shows data only as text, imports only this repo\'s code, and chec
   assert.doesNotMatch(app, /Serializer|new Contract/, 'decoding only through the tool code, with built-in ABIs');
 });
 
-test('the site build copies the tool code and the built template; CI and Pages build it', () => {
+test('the site build copies the tool code and the built template; a publish builds it', () => {
   assert.ok(TOOL_SOURCES.includes('tools/multisig/src'));
   assert.deepEqual(BUILT_CODE.find(([from]) => from.startsWith('tools/multisig/')), ['tools/multisig/contract/build/multisig.wasm', 'multisig/multisig.wasm']);
   assert.match(read('.gitignore'), /^tools\/multisig\/contract\/build\/$/m);
-  const pages = read('.github/workflows/pages.yml');
-  assert.ok(pages.indexOf('run: npm run build:multisig-contract') > 0);
-  assert.ok(pages.indexOf('run: npm run build:multisig-contract') < pages.indexOf('run: npm run build:site'));
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:multisig/);
+  const pages = publishCommands().join('\n');
+  assert.ok(pages.indexOf('npm run build:multisig-contract') > 0);
+  assert.ok(pages.indexOf('npm run build:multisig-contract') < pages.indexOf('npm run build:site'));
+  assert.ok(fullCheckRunsScript('test:multisig'), 'npm run full-check runs test:multisig');
 });

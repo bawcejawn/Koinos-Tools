@@ -1,6 +1,6 @@
 # Rules for Claude in this repo
 
-This repo (gitlab.com/bawcejawn-group/koinos-tools) is **public** and MIT licensed. It holds free tools
+This repo (github.com/bawcejawn/Koinos-Tools, with a backup copy at gitlab.com/bawcejawn-group/koinos-tools) is **public** and MIT licensed. It holds free tools
 and standards for the whole Koinos community. Its owner is Carl (`bawcejawn`), a beginner on
 Windows.
 
@@ -9,7 +9,8 @@ Windows.
 1. **Branches and merging.** Push only to `claude/*` branches, and change `main` only by merging a
    pull request. Never push directly to `main`, never force-push, never rewrite published history.
    Carl has allowed Claude to merge its own pull requests, but only after:
-   - CI is green on every job,
+   - every test passed in Claude's cloud workspace (`npm test`, plus `npm run full-check` or the `test:*` scripts the
+     change touches), and the pull request says which runs passed,
    - Claude has audited the full diff (see "Audit before every merge" below), and
    - for anything that builds, signs or sends transactions, an **independent review** (a separate
      reviewer that did not write the code) has passed, and its findings are fixed.
@@ -17,17 +18,21 @@ Windows.
    access tokens, including test-chain keys typed by a person. Commit nothing private: the repo
    is public. Test keys must be generated at run time or come from the local chain's published
    dev defaults, and must never be real mainnet keys. `npm test` scans every file for secrets.
-3. **No spending.** Use only free resources (GitHub Actions on a public repo, GitHub Pages, free
-   public data). Ask Carl before anything that costs money: paid services, servers, API plans.
+3. **No spending.** Use only free resources (GitHub for the code, Cloudflare Pages' free plan, Carl's own PC runner,
+   free public data). Ask Carl before anything that costs money: paid services, servers, API plans.
 4. **No mainnet actions.** Never sign, send, upload, deploy or vote on Koinos mainnet. Reading
    public mainnet data is fine. Anything that writes goes to a local test chain only. Carl does
    anything on mainnet himself.
-5. **Every change has tests.** No pull request without tests for what it changes. CI must run them.
-6. **GitHub Actions only test and publish this repo's own code** (GitHub restricted Carl's account on 2026-12-10 for
-   Actions that "interact with 3rd party websites" or do "general computing"). No `schedule:`, no reading Koinos
-   nodes or other websites, no posting anywhere, no alert issues, in any workflow here or in the book's and Pocket
-   Signer's repos. Chain data is refreshed by hand and comes in by pull request: `docs/ops/data-refresh.md`.
-   `tests/workflows.test.js` checks it.
+5. **Every change has tests.** No pull request without tests for what it changes. `npm run full-check` must run them
+   (every e2e file has a `test:*` script; `tests/ci-runs-every-e2e.test.js` checks it).
+6. **No GitHub Actions, no CI anywhere** (Carl, 2026-12-12: "NO ACTIONS! all the testing gets done here first. I dont
+   want any risk of suspension or exile"). GitHub suspended Carl's account on 2026-12-10 over Actions use. Never add
+   `.github/workflows/`, `.github/dependabot.yml` or `.gitlab-ci.yml`, here or in the book's and Pocket Signer's repos,
+   and never ask Carl to turn Actions back on. Tests run in Claude's cloud workspace before a pull request merges, and
+   on Carl's PC runner (site-jobs, `projects/koinos-tools/update.mjs`) before anything is published. Anything that used
+   to be a scheduled job runs on Carl's PC runner and his own nodes, in its own lane when it needs one; chain data is
+   refreshed there or by hand (`docs/ops/data-refresh.md`). `tests/no-ci.test.js` checks it; `scripts/test-plan.js`
+   says where each test runs.
 
 ## How work is done
 
@@ -118,7 +123,7 @@ address on load. The book's CSP allows `connect-src 'self' https://api.koinos.io
 mainnet, signed by the guest key in the browser, Mana paid by the book's sponsor contract. Because every page on one origin can read
 localStorage, the book is published on its own site, https://sams-koinos-book.pages.dev/ (Carl, 2026-12-06; no passcode):
 `tools/book-site` exports it (`npm run book:export`, part of `npm run build:pages`) and the export is uploaded to
-Cloudflare Pages from GitLab `main` (Carl's PC jobs runner, or by hand): no timer, no GitHub workflow (2026-12-10). The Koinos Tools Pages build turns the old `book/`
+Cloudflare Pages from `main` on GitHub (Carl's PC jobs runner, or by hand): no GitHub workflow (2026-12-12). The Koinos Tools Pages build turns the old `book/`
 address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
 it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
 on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
@@ -157,7 +162,7 @@ origin: Koinos Tools `https://koinos-tools.pages.dev`, the book `https://sams-ko
 `https://pocket-signer.pages.dev`. Only `https://koinos-tools.pages.dev` is allowed for Koinos Tools (never the old
 `https://bawcejawn.github.io`, never a `<hash>.` preview copy). Keys saved on phones at the old address stay there:
 the new site says "Moved here. Open your key again with your backup." A linked page may ask only for contract calls, never
-a contract upload. The key page is exported from GitLab `main` (`npm run pocket-signer:export`, part of
+a contract upload. The key page is exported from `main` (`npm run pocket-signer:export`, part of
 `npm run build:pages`) but never published automatically: Carl's PC runner holds each new copy until he approves its
 fingerprint (`approve-pocket-signer.bat`), so a merge here changes nothing live until he does; its export checks the
 koilib and long builds against `LIB_SHA256` and writes `version.json` (every file's sha256).
@@ -175,7 +180,7 @@ Every new tool starts from the kit, so it follows the rules above from its first
 2. `npm run new-tool -- <id>` makes a read-only page; `npm run new-tool -- <id> --type app` makes a page where people
    sign (app card, step cards, Connect Kondor, "Check before you sign"). It writes the page in the layout above,
    `site/<id>/app.js`, `tools/<id>/` (README, `src/`, unit test, page safety test, browser e2e with a pretend node),
-   `docs/research/<id>.md`, a book page, the npm script, the CI step, the command line below and `TOOL_SOURCES`, adds app
+   `docs/research/<id>.md`, a book page, the npm script, the command line below and `TOOL_SOURCES`, adds app
    pages to `ACTION_PAGES`, puts the tool in a menu section of `site/assets/topics.js` (`--topic <section id>`, default the
    group's first), runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
    lists the changes; `--chapter <id>` picks the book chapter. It never overwrites a file and refuses `upgrade` items
@@ -203,7 +208,8 @@ in this order:
    network exposure (bind to 127.0.0.1), unpinned downloads, and anything that could reach mainnet.
 3. **Audit**: go through the checklist below, plus an independent review where rule 1 asks for one.
 4. **Fix** every finding, adding a test for each one that was a bug.
-5. **Test again**: the full suite, then CI green on every job, then merge.
+5. **Test again**: the full suite in the cloud workspace (`npm test`, and `npm run full-check` for chain, page or
+   contract changes), then merge. There is no CI: Carl's PC runner tests main again before it publishes.
 
 Carl may also run the repo through his own audit program; treat its findings like any others.
 
@@ -212,7 +218,7 @@ Carl may also run the repo through his own audit program; treat its findings lik
 Check, and fix anything found, before merging:
 
 - The diff contains only what the pull request says, and nothing private.
-- Tests cover the new behaviour, including failure cases, and pass on Windows and Linux in CI.
+- Tests cover the new behaviour, including failure cases, and pass in the cloud workspace (Linux) and on Carl's PC runner (Windows) before publishing.
 - Web pages: never give an ABI or protobuf types read from the chain or typed by a person to koilib's
   `Serializer` or `Contract` in the browser: koilib 10.0.0's browser bundle has a protobufjs open to
   code injection from crafted type names (CVE-2026-41242). Use ABIs built into the repo or checked
@@ -243,7 +249,7 @@ npm run test:tx-explainer # transaction explainer end to end on a real sent tran
 npm run test:sign-preview # preview before signing: a test app sends real transactions on a local chain; Continue sends, Cancel stops (needs Docker)
 npm run test:wallet-scanner # wallet safety scanner end to end, plus its page in a browser (needs Docker)
 npm run test:source-verification # source verification end to end, plus its page (needs Docker and git)
-npm run verify-source -- rebuild-all # rebuild every verification record in Docker (what CI does)
+npm run verify-source -- rebuild-all # rebuild every verification record in Docker (by hand; it downloads other people's sources)
 npm run test:token-list # token list chain reader end to end, plus its page in a browser (needs Docker)
 npm run token-list:recheck # compare site/token-list/mainnet.json with mainnet (read only)
 npm run contract-scan -- --node http://127.0.0.1:8080 # every contract on chain, from your own node (read only, resumable)
@@ -290,7 +296,7 @@ npm run test:chain-memory-refresh # chain memory refresh on a real local chain: 
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run new-tool -- <id> # start a planned roadmap item from the starter kit (plan <id> adds one; see tools/kit)
 npm run test:kit      # starter kit end to end: two new tools on a copy of the repo pass every test, then their pages in a browser (needs Playwright's Chromium)
-npm run build:pages   # publish gate (clean copy of GitLab main + every test), then all three sites (no network); prints the fingerprints to upload
+npm run build:pages   # publish gate (clean copy of main + every test), then all three sites (no network); prints the fingerprints to upload
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
 npm run test:wallet-history # wallet history end to end, plus its page in a browser (needs Docker)
 npm run test:portfolio # portfolio end to end, plus its page in a browser with real mainnet pool data (needs Docker)
@@ -328,7 +334,7 @@ npm run build:htlc-contract # build the Koinos swap lock contract (used by test:
 npm run build:htlc-evm # build the EVM swap lock contract with the pinned Solidity compiler (used by test:cross-chain-swap)
 npm run test:cross-chain-swap # cross-chain swaps end to end: a local Koinos chain and a local EVM chain, swaps both ways, refunds, attacks, plus its page (needs Docker)
 npm run test:evm-fuzz  # EVM swap contract random-action stress test: thousands of random locks, claims, refunds, freezes, every coin checked (FUZZ_SEED, FUZZ_STEPS)
-npm run scan:evm      # Slither static scan of the EVM swap contract (needs Python: pip install slither-analyzer, solc-select; CI runs it)
+npm run scan:evm      # Slither static scan of the EVM swap contract (needs Python: pip install slither-analyzer, solc-select; run it before merging EVM contract changes)
 npm run raffle -- lock --list entries.txt # provably fair raffle: fingerprint and start block to publish, then `draw` (read only)
 npm run test:raffle   # raffle end to end: lock and draw with real blocks of a local chain, plus its page (needs Docker)
 npm run test:secret-santa # Secret Santa draw on the raffle page in a browser with a pretend node: lock, wait for final blocks, one link per person, the check link (needs Playwright's Chromium)
@@ -414,7 +420,7 @@ npm run test:tax-report # Yearly tax report: the page in a browser, with a prete
 npm run test:event-decoder # Event decoder: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run big-holder-moves -- <token> [--min 1] # the token's big recent moves, sells into pools flagged (read only)
 npm run test:big-holder-moves # Big holder moves: the page in a browser, with a pretend node (needs Playwright's Chromium)
-npm run bug-bounty -- check # check site/bug-bounty/bounties.json (bounties are added by hand from GitLab issues; no network)
+npm run bug-bounty -- check # check site/bug-bounty/bounties.json (bounties are added by hand from GitHub issues; no network)
 npm run test:bug-bounty # Bug bounty board: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:contract-playground # Contract playground: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pretend node (needs Playwright's Chromium)
@@ -426,16 +432,13 @@ exact versions. Tests use Node's built-in test runner (`node --test`), so a new 
 needs to end in `.test.js`. Tests that need a running chain go in `tools/<id>/e2e/` and end in `.e2e.js` (so `npm test`
 skips them; note that `node --test` runs every file inside a `test/` folder), use
 `tools/local-chain/src/index.js` with their own project name and ports, and get an `npm run`
-script plus a CI step.
+script (`test:<id>`): `npm run full-check` runs every one.
 
-Keep CI light (2026-12-10: about 100 jobs on every push got Carl's GitHub account suspended). End-to-end tests are
-steps inside a few shared jobs in `.github/workflows/ci.yml` (`pages-N` for browser pages, `chain-N` for the local
-chain), never a job of their own; the starter kit adds a new tool's test as a step of the last one, and
-`tests/ci-size.test.js` keeps the job count small. Pull requests test Node 22 on Linux and Windows; main tests every
-Node version. Nothing is skipped: `tests/ci-runs-every-e2e.test.js` still checks every e2e file runs and no failure
-can pass. Push to a pull request only when it is ready for CI (every push restarts the whole run), and refresh a
-stack of pull requests once, not after every merge. Nothing builds on a timer: the site is published from GitLab
-`main` by Carl's PC jobs runner after every test passes (see SECURITY.md).
+There is no CI (2026-12-12). Where tests run: `scripts/test-plan.js`. Before a pull request merges, run `npm test` in
+the cloud workspace, and `npm run full-check` (every `test:*` script, needs Docker; `--only a,b` for the ones a change
+touches) for chain, page or contract changes; say in the pull request what passed. Carl's PC runner runs every step of
+`scripts/publish-steps.json` (`npm test` among them, on Windows) on each new `main` commit and publishes nothing that
+fails. Nothing builds on a timer anywhere on GitHub (see SECURITY.md).
 
 ## Layout
 
@@ -451,7 +454,7 @@ dotfiles). Everything else goes in a folder:
 - `scripts/` repo helper scripts. `tests/` repo-level tests.
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
-- Publishing runs ONE list, `scripts/publish-steps.json` (AB-144): every contract build, then every test, then the sites. `npm run build:pages` and Carl's PC runner (site-jobs `update.mjs`) both read it; a new contract build goes there (`tests/build-pages.test.js` checks every `build:*-contract` is listed). No GitLab CI: the runner tests every new GitLab `main` before anything is published, and the site job only publishes the exact tested commit. `.github/workflows/` are kept as records only (GitHub is suspended): no job there reads a Koinos node or downloads code from another site.
+- Publishing runs ONE list, `scripts/publish-steps.json` (AB-144): every contract build, then every test, then the sites. `npm run build:pages` and Carl's PC runner (site-jobs `update.mjs`) both read it; a new contract build goes there (`tests/build-pages.test.js` checks every `build:*-contract` is listed). No CI of any kind: the runner tests every new `main` commit (from GitHub) before anything is published, and the site job only publishes the exact tested commit. GitLab keeps a backup copy of `main` (Carl pushes it there too); it runs nothing.
 - Apps load `site/sign-preview/v2/` (older apps `v1/`) from `koinos-tools.pages.dev` with an integrity hash: never
   move Pages to another domain, or change a released `v1/` or `v2/` file (new versions go in `v3/`). Continue must stay
   a button the pinned add-on draws, never a message from the frame (AB-141).

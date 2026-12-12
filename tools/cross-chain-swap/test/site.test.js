@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -133,7 +134,7 @@ test('deploy: the published builds come from this site; the Koinos one is checke
   assert.ok(BUILT_CODE.some(([from, to]) => from === 'tools/cross-chain-swap/contract/build/htlc.wasm' && to === 'cross-chain-swap/htlc.wasm'));
   assert.ok(BUILT_CODE.some(([from, to]) => from === 'tools/cross-chain-swap/evm/build/HtlcSwap.json' && to === 'cross-chain-swap/HtlcSwap.json'));
   assert.match(app, /Pick a NEW account, not your own wallet/);
-  const pages = read('.github/workflows/pages.yml');
+  const pages = publishCommands().join('\n');
   assert.ok(pages.indexOf('npm run build:htlc-contract') < pages.indexOf('npm run build:site'));
   assert.ok(pages.indexOf('npm run build:htlc-evm') < pages.indexOf('npm run build:site'));
 });

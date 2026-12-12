@@ -38,7 +38,7 @@
       "name": "KoinCity token template",
       "kind": "token",
       "project": "KoinCity",
-      "source": { "name": "Koinos Tools: the KoinCity token code, read by hand", "url": "https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/docs/research/koincity-token-template.md" },
+      "source": { "name": "Koinos Tools: the KoinCity token code, read by hand", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/research/koincity-token-template.md" },
       "summary": "The token code UP and 200+ KoinCity-made tokens run. Read by hand: it made its coins once at launch, its name is set once, transfer takes no tax, and it has no authorize function, so nobody can replace its code.",
       "facts": { "mint": "once", "info": "once", "taxes": "none", "upgrade": "never" }
     }

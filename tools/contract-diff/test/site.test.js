@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -29,8 +30,8 @@ test('chain ABIs are only checked as data, never decoded with', () => {
   assert.doesNotMatch(src, /from 'node:|koilib|Serializer|decodeCall|decodeEvent|encodeCall|submit_transaction/);
 });
 
-test('CI runs the end-to-end test', () => {
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:contract-diff/);
+test('npm run full-check runs the end-to-end test', () => {
+  assert.ok(fullCheckRunsScript('test:contract-diff'), 'npm run full-check runs test:contract-diff');
 });
 
 test('the compare details leave out empty lists instead of printing "null" (seen live on mainnet, 2026-12-09)', () => {

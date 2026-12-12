@@ -9,7 +9,7 @@
 export const STANDARD = 'koinos-scam-reports/1';
 export const CONFIRMED = 'scam-confirmed';
 export const REJECTED = 'scam-rejected';
-export const REPO = 'bawcejawn-group/koinos-tools'; // on GitLab since 2026-12-10
+export const REPO = 'bawcejawn/Koinos-Tools'; // back on GitHub since 2026-12-12 (GitLab keeps a backup copy)
 export const KINDS = Object.freeze({ 'A token': 'token', 'A contract': 'contract', 'A wallet address': 'wallet', 'A website': 'site' });
 export const REASONS = Object.freeze({
   'Fake copy of a real token or app': 'fake-copy',
@@ -70,21 +70,22 @@ export function reportOf(issue) {
   return { kind, target, reason, issue: number, reported: String(issue.created_at ?? '').slice(0, 10) || null };
 }
 
-/** GitLab project id of the repo (public; its issues API needs no sign-in). */
-export const GITLAB_PROJECT = 90164035;
-
 /**
- * Every issue labelled scam-confirmed, read from GitLab's public issues API (read only, no token). At most `pages`
- * pages of 100. Only this repo's own issues: no node, no other site.
+ * Every issue labelled scam-confirmed, read from GitHub's public issues API (read only, no token: 60 reads an hour is
+ * plenty for one run). At most `pages` pages of 100. Only this repo's own issues: no node, no other site. Pull
+ * requests (which the API lists as issues too) are skipped by reportOf.
  */
-export async function fetchGitlabIssues({ fetchFn = globalThis.fetch, pages = 10, timeoutMs = 20_000 } = {}) {
+export async function fetchGithubIssues({ fetchFn = globalThis.fetch, pages = 10, timeoutMs = 20_000 } = {}) {
   const all = [];
   for (let page = 1; page <= pages; page += 1) {
-    const url = `https://gitlab.com/api/v4/projects/${GITLAB_PROJECT}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=${page}`;
-    const r = await fetchFn(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
-    if (!r.ok) throw new Error(`GitLab answered ${r.status} for the scam reports`);
+    const url = `https://api.github.com/repos/${REPO}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=${page}`;
+    const r = await fetchFn(url, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'koinos-tools-scam-reports' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!r.ok) throw new Error(`GitHub answered ${r.status} for the scam reports`);
     const list = await r.json();
-    if (!Array.isArray(list)) throw new Error('GitLab did not send a list of issues');
+    if (!Array.isArray(list)) throw new Error('GitHub did not send a list of issues');
     all.push(...list);
     if (list.length < 100) break;
   }
@@ -103,7 +104,7 @@ export function buildReports(issues, { updated = null } = {}) {
     name: 'Koinos Tools scam reports',
     network: 'mainnet',
     updated,
-    about: `Scam tokens, contracts, wallets and websites reported at https://gitlab.com/${REPO}/-/issues and checked by hand. Only confirmed reports are listed.`,
+    about: `Scam tokens, contracts, wallets and websites reported at https://github.com/${REPO}/issues and checked by hand. Only confirmed reports are listed.`,
     reports: [...byTarget.values()].sort((a, b) => a.target.localeCompare(b.target)),
   };
 }
@@ -134,21 +135,19 @@ export function reportLine(r) {
 }
 
 /**
- * A link that opens a new GitLab issue with the report filled in. The body uses the same "### Heading" sections as the
- * old GitHub form (and .gitlab/issue_templates/scam-report.md), so the same reader turns it into a report.
+ * A link that opens the repo's GitHub issue form (.github/ISSUE_TEMPLATE/scam-report.yml) with the report filled in:
+ * the form's fields are filled by their ids (kind, target, reason), and its "### Heading" body is what reportOf reads.
  */
 export function reportUrl({ kind, target, reason }) {
-  const u = new URL(`https://gitlab.com/${REPO}/-/issues/new`);
-  const kindLabel = Object.keys(KINDS).find((k) => KINDS[k] === kind) ?? '';
-  const reasonLabel = Object.keys(REASONS).find((k) => REASONS[k] === reason) ?? '';
+  const u = new URL(`https://github.com/${REPO}/issues/new`);
+  const kindLabel = Object.keys(KINDS).find((k) => KINDS[k] === kind);
+  const reasonLabel = Object.keys(REASONS).find((k) => REASONS[k] === reason);
   const t = String(target ?? '').replace(/[\r\n]+/g, ' ').slice(0, 300);
-  u.searchParams.set('issue[title]', `Scam report: ${t.slice(0, 80)}`);
-  u.searchParams.set('issue[description]', [
-    '### What is it?', kindLabel || '_No response_',
-    '### Address or link', t || '_No response_',
-    '### What kind of scam?', reasonLabel || '_No response_',
-    '### What happened?', '_Tell us what happened, with links. Never share a private key or seed words._',
-  ].join('\n\n'));
+  u.searchParams.set('template', 'scam-report.yml');
+  u.searchParams.set('title', `Scam report: ${t.slice(0, 80)}`);
+  if (kindLabel) u.searchParams.set('kind', kindLabel);
+  if (t) u.searchParams.set('target', t);
+  if (reasonLabel) u.searchParams.set('reason', reasonLabel);
   return u.href;
 }
 

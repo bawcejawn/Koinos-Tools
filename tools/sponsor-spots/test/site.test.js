@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -50,7 +51,7 @@ test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/sponsor-spot.js', '../assets/wallet.js']);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   for (const dir of ['tools/sponsor-spots/src', 'tools/pay-links/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
@@ -61,7 +62,8 @@ test('the booking form asks for nothing private and states the rules; no GitHub 
   assert.match(form, /paying never changes a grade, a warning or a verified mark/);
   assert.doesNotMatch(form, /address|wallet/i, 'no wallet details asked for');
   // GitHub Actions only test and publish our own code (2026-12-10): the spots file is made by hand and comes in by pull request.
-  for (const f of ['.github/workflows/pages.yml', '.github/workflows/ci.yml']) assert.doesNotMatch(read(f), /npm run sponsor-spots/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm run sponsor-spots/, 'a publish step');
   assert.match(read('tools/sponsor-spots/README.md'), /npm run sponsor-spots -- --issues/);
   // The repo holds the published file (empty until the first booking).
   const empty = JSON.parse(read('site/sponsor-spots/spots.json'));

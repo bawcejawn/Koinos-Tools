@@ -78,7 +78,7 @@ const header = (tool, facts) => `  <header>
   </header>`;
 
 const footer = `  <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>
@@ -92,7 +92,7 @@ const details = (tool) => `    <details>
       </ul>
       <h3>What already exists</h3>
       <p>${T}: what the Koinos community already has (see docs/research/${tool.id}.md).
-        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/${tool.id}">the tool's README</a>.</p>
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/${tool.id}">the tool's README</a>.</p>
     </details>`;
 
 const network = `      <details class="advanced">
@@ -491,7 +491,7 @@ test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ${JSON.stringify(scripts).replaceAll('","', "', '").replace('["', "['").replace('"]', "']")});
   for (const m of page.matchAll(/<a\\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   for (const dir of ['tools/${tool.id}/src', 'tools/kit/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
@@ -545,7 +545,7 @@ export function e2eJs(tool, type) {
   });
 
   // ${T}: sign and send on the local test chain (tools/local-chain/src/index.js, own project name and
-  // ports), never mainnet; then change the CI job to start Docker. See tools/escrow/e2e for the pattern.`
+  // ports), never mainnet. See tools/escrow/e2e for the pattern.`
     : `  await t.test('check an address: Mana and latest block, read calls only', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
@@ -656,17 +656,5 @@ export function bookPage(tool) {
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['${tool.id}'],
       },
-`;
-}
-
-// ---- .github/workflows/ci.yml ----
-
-// A new page's browser test is one more step in the last shared end-to-end job, not a job of its own (2026-12-10:
-// one job per test was ~100 jobs per push, too much load on GitHub). A failing step still fails the job.
-export function ciJob(tool) {
-  return `      # The ${tool.name} page in a real browser, with a pretend node. Read only, never mainnet.
-      - name: ${JSON.stringify(`${tool.name} page`)}
-        timeout-minutes: 15
-        run: npm run test:${tool.id}
 `;
 }

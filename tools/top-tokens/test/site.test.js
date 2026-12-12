@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
 import { parseSnapshots, SNAPSHOT_FORMAT } from '../src/top-tokens.js';
+import { ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -40,7 +41,7 @@ test('read only: nothing is signed or sent; the page fetches only this site\'s o
 test('links to other sites open in a new tab, safely', () => {
   assert.match(app, /const outLink = \(href, text\) => el\('a', \{ href, target: '_blank', rel: 'noopener noreferrer', text \}\)/);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 
@@ -61,5 +62,6 @@ test('the published snapshots file is valid; GitHub Actions never makes it (CLAU
   const file = JSON.parse(read('site/top-tokens/snapshots.json'));
   assert.equal(file.format, SNAPSHOT_FORMAT);
   assert.equal(parseSnapshots(file).snapshots.length, file.snapshots.length);
-  for (const wf of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(wf), /npm run top-tokens(?!\S)/, wf);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm run top-tokens(?!\S)/, 'a publish step');
 });

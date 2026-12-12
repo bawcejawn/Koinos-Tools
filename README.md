@@ -93,7 +93,7 @@ already has, and link to it or build on it rather than copy it.
 | 59 | 68 | Contract safety check: for any contract, not only tokens: can someone mint, pause, block wallets or upgrade it, and who. Read before you approve or deposit (read only). (Idea 13.) [Page](https://koinos-tools.pages.dev/contract-safety/), [code](tools/contract-safety/) | Wallet | tool | live |
 | 60 | 69 | Address poisoning alarm: the address check flags wallets in your history that look like your real contacts (same first and last letters), a common trick that empties wallets. Upgrade to Address book and address safety check. (Idea 14.) "Scan my history" on the address check page; the fake and real address side by side, the different middle marked. [Page](https://koinos-tools.pages.dev/address-book/#poisoning), [code](tools/address-book/src/poisoning.js) | Wallet | upgrade | live |
 | 61 | 70 | Official links: one checked list of each Koinos project's real websites and contracts, as an open file other tools use, plus paste any link to see if it is real or a look-alike. Fake sites are the top way people lose coins. (Idea 15.) [Page](https://koinos-tools.pages.dev/official-links/), [code](tools/official-links/) | Network | tool | live |
-| 62 | 71 | Report a scam: a simple GitLab form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check. (Idea 16.) [Page](https://koinos-tools.pages.dev/report-scam/), [code](tools/report-scam/) | Wallet | tool | live |
+| 62 | 71 | Report a scam: a simple GitHub form to report a scam token, contract or site. Checked reports show as red warnings in the wallet scanner and the address check. (Idea 16.) [Page](https://koinos-tools.pages.dev/report-scam/), [code](tools/report-scam/) | Wallet | tool | live |
 | 63 | 72 | Revoke many at once: the allowance checker cancels several approvals in one transaction, signed once in your own wallet: tick every unlimited one in one click, and more than 10 are sent 10 at a time. Upgrade to Allowance checker and revoke. (Idea 20.) [Page](https://koinos-tools.pages.dev/allowances/), [code](tools/allowances/src/allowances.js) | Wallet | upgrade | live |
 | 64 | 73 | Wallet trust check: before a person-to-person deal: the wallet's age, activity, scam reports and @name, in the address check. Escrow itself stays on A Few Pools. Upgrade to Address book and address safety check. (Idea 21.) [Page](https://koinos-tools.pages.dev/address-book/), [code](tools/address-book/src/trust.js) | Wallet | upgrade | live |
 | 65 | 74 | Same code as a known scam: the wallet scanner warns when a contract runs the same code as one already reported as a scam. Needs Report a scam first. Upgrade to Wallet safety scanner. [Page](https://koinos-tools.pages.dev/wallet-scanner/), [code](tools/report-scam/src/report-scam.js) | Wallet | upgrade | live |
@@ -266,8 +266,8 @@ On Windows, step by step:
 
 1. Install Node.js: go to https://nodejs.org, click the **LTS** download button, open the
    downloaded file and click **Next** until it finishes.
-2. On this repo's GitLab page (https://gitlab.com/bawcejawn-group/koinos-tools), click **Code**, then **zip**
-   under "Download source code".
+2. On this repo's GitHub page (https://github.com/bawcejawn/Koinos-Tools), click the green **Code** button, then
+   **Download ZIP**.
    Right-click the ZIP in your Downloads folder and choose **Extract All…**, then **Extract**.
 3. Open the extracted folder, click the address bar at the top of the window, type `cmd`
    and press **Enter**. A black command window opens in that folder.
@@ -276,9 +276,10 @@ On Windows, step by step:
 6. Type `npm run serve` and press **Enter**, then open http://localhost:8080 in your browser
    to see the website. Press **Ctrl+C** in the command window to stop it.
 
-There is no CI server (the code moved to GitLab on 2026-12-10 and CI is off). Every test still runs before anything
-is published: a jobs runner on the owner's PC takes only GitLab `main`, in a fresh copy, runs `npm test`, and
-publishes only when every test passes. `npm run build:pages` does the same by hand (see [SECURITY.md](SECURITY.md)).
+There is no CI server and no GitHub Actions, on purpose (2026-12-12). Every test still runs before anything is merged
+and before anything is published: pull requests are tested in a cloud workspace (`npm test`, and `npm run full-check`
+for chain and page changes), and a jobs runner on the owner's PC takes only `main`, in a fresh copy, runs `npm test`,
+and publishes only when every test passes. `npm run build:pages` does the same by hand (see [SECURITY.md](SECURITY.md)).
 
 ## Contributing
 

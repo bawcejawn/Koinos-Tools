@@ -6,7 +6,7 @@
 //   3. HEAD is not the same commit as origin/main (a local commit nobody merged, or a main that is behind),
 //   4. any test fails (npm test, the whole suite: the first step of scripts/build-pages.js).
 // It never skips a check: there is no switch to turn it off. The site-jobs runner on Carl's PC builds only a fresh
-// clone of GitLab main and runs every test before it publishes (projects/koinos-tools/update.mjs), which is the same
+// clone of main (from GitHub) and runs every test before it publishes (projects/koinos-tools/update.mjs), which is the same
 // rule; this file makes a hand-made build follow it too.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,14 +24,14 @@ export function defaultExec(cmd, args, { cwd, inherit = false } = {}) {
 
 /**
  * The git half of the gate. Returns { ok, commit, problems: [plain sentences] }. Read only: it runs no fetch, so a
- * main that is behind GitLab shows up only after `git fetch` (the message says so).
+ * main that is behind GitHub shows up only after `git fetch` (the message says so).
  */
 export function checkTree({ cwd = process.cwd(), exec = defaultExec } = {}) {
   const git = (...a) => exec('git', a, { cwd });
   const problems = [];
   const inside = git('rev-parse', '--is-inside-work-tree');
   if (inside.status !== 0 || inside.out.trim() !== 'true') {
-    return { ok: false, commit: null, problems: ['This folder is not a git copy of Koinos Tools, so nobody can tell which code it is. Clone GitLab main and build there.'] };
+    return { ok: false, commit: null, problems: ['This folder is not a git copy of Koinos Tools, so nobody can tell which code it is. Clone main and build there.'] };
   }
   const commit = git('rev-parse', 'HEAD').out.trim();
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD').out.trim();
@@ -47,10 +47,10 @@ export function checkTree({ cwd = process.cwd(), exec = defaultExec } = {}) {
     const files = all.slice(0, 5);
     // A finished build leaves exactly one change: book:forward turned site/book into the forwarding page.
     if (all.every((f) => f.startsWith('site/book/'))) problems.push('An earlier build left the book\'s forwarding page in site/book. Put it back with: git checkout -- site/book ; git clean -fd site/book');
-    else problems.push(`This copy has changes that are not on GitLab main (${files.join(', ')}${all.length > 5 ? ', ...' : ''}). Only the exact code of main is ever published: undo them (git stash) or merge them first.`);
+    else problems.push(`This copy has changes that are not on main (${files.join(', ')}${all.length > 5 ? ', ...' : ''}). Only the exact code of main is ever published: undo them (git stash) or merge them first.`);
   }
-  if (!mainSha) problems.push('This copy does not know GitLab main (no origin/main). Clone https://gitlab.com/bawcejawn-group/koinos-tools and build there.');
-  else if (commit !== mainSha) problems.push(`This copy (commit ${commit.slice(0, 8)}) is not GitLab main (${mainSha.slice(0, 8)}). Run git pull (git fetch first if main just changed).`);
+  if (!mainSha) problems.push('This copy does not know main (no origin/main). Clone https://github.com/bawcejawn/Koinos-Tools and build there.');
+  else if (commit !== mainSha) problems.push(`This copy (commit ${commit.slice(0, 8)}) is not main (${mainSha.slice(0, 8)}). Run git pull (git fetch first if main just changed).`);
   return { ok: problems.length === 0, commit, problems };
 }
 

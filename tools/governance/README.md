@@ -6,7 +6,7 @@ its votes so far, whether it can still pass, and when each stage ends. Also show
 are voting yes in the newest blocks.
 
 - **Page:** https://koinos-tools.pages.dev/governance/
-- **Alerts:** one [GitHub issue per proposal](https://gitlab.com/bawcejawn-group/koinos-tools/-/issues?q=label%3Agovernance-proposal),
+- **Alerts:** one [GitHub issue per proposal](https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal),
   opened when it appears, updated at each stage and closed when it ends (`.github/workflows/governance.yml`,
   every 6 hours, free). Watch the repo's issues to get an email. The closed issues are the history: the
   contract itself forgets finished proposals.

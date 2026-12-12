@@ -156,12 +156,12 @@ const { files, notes } = await loadSiteFiles(); // the token list, source record
 const report = await scanWallet({ url: 'https://api.koinos.io', owner: '1...', files, notes });
 console.log(report.verdict.text);
 for (const f of report.findings) console.log(f.level, f.title);</pre></div>
-      <p>Code, tests and the full list of checks: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/wallet-scanner">the tool's README</a>.
+      <p>Code, tests and the full list of checks: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-scanner">the tool's README</a>.
         It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

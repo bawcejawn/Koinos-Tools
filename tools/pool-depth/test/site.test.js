@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
 import { DEFAULTS } from '../../local-chain/src/local-chain.js';
+import { ciFilesPresent, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -34,8 +35,8 @@ test('scripts come from this site only, with no inline script', () => {
 
 test('links: A Few Pools first with a Swap on A Few Pools button, KoinDX second; all open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
-  for (const m of links) assert.ok(['gitlab.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
-  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  for (const m of links) assert.ok(['github.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
+  for (const m of links) if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   const results = page.slice(page.indexOf('<section id="results"'), page.indexOf('</section>', page.indexOf('<section id="results"')));
   assert.match(results, /class="button"[^>]*>Swap on A Few Pools</);
   assert.ok(results.indexOf('afewpools.com') < results.indexOf('koindx-pools'), 'A Few Pools before KoinDX');
@@ -64,9 +65,10 @@ test('the site build copies the library and everything it imports', () => {
   }
 });
 
-test('no timer in GitHub Actions: the check runs by hand, as docs/ops/data-refresh.md says', () => {
+test('no CI and no publish step runs it: the check runs by hand, as docs/ops/data-refresh.md says', () => {
   // GitHub's terms (2026-12-10): Actions here only test and publish this repo's own code, so nothing reads mainnet on a timer.
-  for (const f of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) assert.doesNotMatch(read(f), /npm\ run\ pool\-depth/, f);
+  assert.deepEqual(ciFilesPresent(), [], 'no CI file');
+  assert.doesNotMatch(publishCommands().join('\n'), /npm\ run\ pool\-depth/, 'a publish step');
   assert.match(read('docs/ops/data-refresh.md'), /npm\ run\ pool\-depth/);
   assert.doesNotMatch(cli, /submit_transaction|privateKey|signTransaction|kondor/i);
   assert.match(read('.gitignore'), /^site\/pool-depth\/data\/$/m);

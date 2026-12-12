@@ -6,6 +6,7 @@ import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
 import { KOIN } from '../../wallet-history/src/history.js';
 import { FORMAT, MIN_TIP, buildWall, checkWall, safeName, tipsIn, wallFrom } from '../src/supporters.js';
+import { publishCommands } from '../../../scripts/test-plan.js';
 
 const JAR = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
 const ANA = addr('ana');
@@ -87,7 +88,7 @@ test('the page refuses a file for another address or a damaged one, and cleans n
 });
 
 test('the wall is made by hand and comes in by pull request: no GitHub workflow reads the nodes for it', () => {
-  const pages = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  const pages = publishCommands().join('\n');
   assert.doesNotMatch(pages, /supporters-wall/);
   // The repo holds the published wall (empty until the first run).
   const empty = JSON.parse(readFileSync(new URL('../../../site/tip-jar/supporters.json', import.meta.url), 'utf8'));

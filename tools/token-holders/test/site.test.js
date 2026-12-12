@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -38,10 +39,9 @@ test('the reader code only calls read methods', () => {
   }
 });
 
-test('the progress folder is git-ignored, and CI runs the end-to-end test', () => {
+test('the progress folder is git-ignored, and full-check runs the end-to-end test', () => {
   assert.match(read('.gitignore'), /^tools\/token-holders\/holders-data\/$/m);
-  const ci = read('.github/workflows/ci.yml');
-  assert.match(ci, /run: npm run test:token-holders/);
+  assert.ok(fullCheckRunsScript('test:token-holders'), 'npm run full-check runs it');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['test:token-holders'], 'node --test tools/token-holders/e2e/token-holders.e2e.js');
   assert.equal(pkg.scripts['token-holders'], 'node tools/token-holders/src/cli.js');

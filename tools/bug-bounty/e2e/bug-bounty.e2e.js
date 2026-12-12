@@ -60,7 +60,7 @@ test('bug bounty page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('[data-bounty="short-one"] h3'), /<img src=x/);
     assert.match(await page.textContent('[data-bounty="funded-one"] details summary'), /1 payout: 10 KOIN in all/);
     assert.equal(await page.getAttribute('[data-bounty="funded-one"] a:has-text("Report privately")', 'href'), 'https://example.com/security');
-    assert.match(await page.getAttribute('#post', 'href'), /^https:\/\/gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/issues\/new\?/);
+    assert.match(await page.getAttribute('#post', 'href'), /^https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/issues\/new\?/);
     await page.selectOption('#show', 'all');
     assert.equal(await page.locator('.bounty-card').count(), 3);
     assert.match(await page.textContent('[data-bounty="closed-one"]'), /Closed: no new reports/);

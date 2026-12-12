@@ -19,7 +19,7 @@ import { readOnlyRpc, scan } from '../src/chain-scan.js';
 const PROJECT = 'koinos-tools-token-list-test';
 const RPC_PORT = 8320;
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const SRC = [{ name: 'Local test chain', url: 'https://gitlab.com/bawcejawn-group/koinos-tools' }];
+const SRC = [{ name: 'Local test chain', url: 'https://github.com/bawcejawn/Koinos-Tools' }];
 
 test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   const runDir = mkdtempSync(join(tmpdir(), 'token-list-test-'));

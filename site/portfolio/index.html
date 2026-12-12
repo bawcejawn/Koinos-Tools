@@ -125,7 +125,7 @@
     </section>
 
     <h2>Code example</h2>
-    <p>Read a portfolio from your own code (Node.js 22 or a browser, no dependencies). Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/portfolio">the tool's README</a>.</p>
+    <p>Read a portfolio from your own code (Node.js 22 or a browser, no dependencies). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/portfolio">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readPortfolio, MAINNET_CHAIN_ID } from 'koinos-tools/tools/portfolio/src/portfolio.js';
 import { loadSiteFiles } from 'koinos-tools/tools/wallet-scanner/src/scanner.js';
 
@@ -162,12 +162,12 @@ import { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
 const { files, notes } = await loadSiteFiles();
 const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_CHAIN_ID, owners: ['1...'], files, notes });
 console.log(p.totals.usd, p.rows.map((r) => [r.symbol, r.total, r.usd]));</pre></div>
-      <p>Code, tests and notes: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/portfolio">the tool's README</a>.
+      <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/portfolio">the tool's README</a>.
         It is tested with real mainnet pool data and end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

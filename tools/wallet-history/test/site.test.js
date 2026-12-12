@@ -35,7 +35,7 @@ test('scripts come from this site only, with no inline script, no eval and no ko
 
 test('links: only this project on the page; the explorer link is fixed and encoded', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
+  for (const host of hosts) assert.equal(host, 'github.com', host);
   assert.deepEqual(EXPLORERS.map((x) => x.name), ['KoinosScan']);
   assert.equal(EXPLORERS[0].tx('0x1220ab'), 'https://koinosscan.com/tx/0x1220ab');
   assert.equal(EXPLORERS[0].tx('a/../b?c'), 'https://koinosscan.com/tx/a%2F..%2Fb%3Fc');

@@ -35,7 +35,7 @@ test('scripts: this site only; nodes: mainnet is the official node', () => {
   assert.match(page, /script-src 'self';/, 'no inline or eval scripts');
   assert.match(app, /mainnet: 'https:\/\/api\.koinos\.io'/);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 

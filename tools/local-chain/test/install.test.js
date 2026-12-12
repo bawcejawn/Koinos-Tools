@@ -43,11 +43,11 @@ test('it downloads only this repo, installs only the two known apps, runs no doc
   const urls = [...text.matchAll(/https?:\/\/[^\s'")]+/g)].map((m) => m[0]);
   for (const url of urls) {
     // This repo, plus the official download pages named in help messages (never downloaded by the script).
-    assert.match(url, /^https:\/\/(gitlab\.com\/bawcejawn-group\/koinos-tools\/|gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit$|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
+    assert.match(url, /^https:\/\/(github\.com\/bawcejawn\/Koinos-Tools\/|gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit$|www\.docker\.com\/products\/docker-desktop\/$|nodejs\.org$|git-scm\.com\/download\/win$)/, url);
   }
   // The only thing it downloads is this repo's ZIP.
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
-  assert.doesNotMatch(text, /\birm\b(?! https:\/\/gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/raw\/main\/)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
+  assert.doesNotMatch(text, /\birm\b(?! https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/raw\/main\/)|Invoke-RestMethod|Start-BitsTransfer|DownloadFile/);
   const ids = [...text.matchAll(/Winget-Install '([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(ids, ['Docker.DockerDesktop', 'Git.Git', 'OpenJS.NodeJS.LTS']);
   // git is installed only for the full check, and the full check runs the repo's own test runner.

@@ -33,8 +33,8 @@ test('scripts from this site only; links to A Few Pools open safely; build copie
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
-  for (const m of links) assert.ok(['gitlab.com', 'afewpools.com'].includes(new URL(m[1]).hostname), m[1]);
-  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  for (const m of links) assert.ok(['github.com', 'afewpools.com'].includes(new URL(m[1]).hostname), m[1]);
+  for (const m of links) if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   assert.match(page, /id="open" class="button"[^>]*>Swap on A Few Pools</);
   assert.ok(TOOL_SOURCES.includes('tools/swap-links/src'));
 });
