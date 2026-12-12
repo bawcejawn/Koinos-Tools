@@ -80,16 +80,15 @@ export function untar(buf) {
 /** Every file at commit exactly as GitHub's archive ZIP unpacks it (git archive: line endings from .gitattributes). */
 export const archiveAt = (commit, repo = ROOT) => untar(git(['archive', '--format=tar', commit], repo));
 
-/** Files under prefix at commit as GitHub's raw links serve them (the stored bytes). */
+/** Files under prefix at commit as GitHub's archive serves them (get.mjs reads the .tar.gz), paths relative to prefix. */
 export function blobsAt(commit, prefix, repo = ROOT) {
-  const paths = String(git(['ls-tree', '-r', '-z', '--name-only', commit, '--', prefix], repo)).split('\0').filter(Boolean);
-  return paths.map((p) => ({ path: p.slice(prefix.length + 1), bytes: git(['show', `${commit}:${p}`], repo) }));
+  return archiveAt(commit, repo).filter((e) => e.path.startsWith(`${prefix}/`)).map((e) => ({ path: e.path.slice(prefix.length + 1), bytes: e.bytes }));
 }
 
 /** Fingerprint of the whole repo at commit, exactly as GitHub's archive ZIP unpacks it. */
 export const archiveTreeSha256 = (commit, repo = ROOT) => treeSha256(archiveAt(commit, repo));
 
-/** Fingerprint of one folder at commit, as GitHub's raw files serve it. */
+/** Fingerprint of one folder at commit, as GitHub's archive serves it. */
 export const blobTreeSha256 = (commit, prefix, repo = ROOT) => treeSha256(blobsAt(commit, prefix, repo));
 
 export const fileSha256 = (commit, path, repo = ROOT) => sha256(git(['show', `${commit}:${path}`], repo));
