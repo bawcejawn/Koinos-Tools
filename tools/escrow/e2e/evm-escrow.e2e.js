@@ -303,7 +303,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     const approve = (tok, who, amt) => evm.send(who, { to: tok, data: `${selector('approve(address,uint256)')}${addrWord(E2)}${word(amt)}` });
     await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(M)}${word(10n ** 9n)}` });
     await approve(USDC, M, 10n ** 9n);
-    const mk = buildEvmMake(E2, { sellToken: USDC, sellAmount: 10n ** 9n, wantToken: NATIVE, wantAmount: 10n ** 17n, deadlineMs: nowMs + 86_400_000, nowMs });
+    const mk = buildEvmMake(E2, { sellToken: USDC, sellAmount: 10n ** 9n, wantToken: NATIVE, wantAmount: 10n ** 17n, deadlineMs: nowMs + 86_400_000, nowMs, template: 'afp-escrow-fee/3' });
     const mkR = await evm.send(M, mk);
     const id = dealIdFromReceipt(mkR, E2);
     const roomy = (r, limit) => assert.ok(BigInt(r.gasUsed) * 10n <= BigInt(limit) * 7n, `gas used ${BigInt(r.gasUsed)} is under 70% of ${BigInt(limit)}`);
@@ -320,7 +320,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     assert.equal(await bal(NATIVE, FEE) - feeEth, fees.payFee);
     assert.equal(await bal(USDC, FEE) - feeUsdc, fees.getFee);
     // make with a coin and cancel, with the library's gas limits
-    const mk2 = buildEvmMake(E2, { sellToken: NATIVE, sellAmount: 10n ** 15n, wantToken: USDC, wantAmount: 5n, taker: K, deadlineMs: nowMs + 86_400_000, nowMs });
+    const mk2 = buildEvmMake(E2, { sellToken: NATIVE, sellAmount: 10n ** 15n, wantToken: USDC, wantAmount: 5n, taker: K, deadlineMs: nowMs + 86_400_000, nowMs, template: 'afp-escrow-fee/3' });
     const id2 = dealIdFromReceipt(await evm.send(M, mk2), E2);
     assert.equal((await readEvmDeal(evm.url, E2, id2)).taker.toLowerCase(), K);
     roomy(await evm.send(M, buildEvmCancel(E2, id2)), ESCROW_GAS.cancel);

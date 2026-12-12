@@ -121,7 +121,7 @@ test('AB-110: call numbers must be whole numbers of the expected kind, never tur
   // [5] and true used to become deal 5 and deal 1
   assert.equal(buildEvmCancel(C, 5n).data.slice(-2), '05');
   const dl = Date.now() + 86_400_000;
-  assert.throws(() => buildEvmMake(C, { sellToken: NATIVE, sellAmount: true, wantToken: C, wantAmount: 1n, deadlineMs: dl }), /did not expect|amount/i);
+  assert.throws(() => buildEvmMake(C, { sellToken: NATIVE, sellAmount: true, wantToken: C, wantAmount: 1n, deadlineMs: dl, template: 'afp-escrow-fee/3' }), /did not expect|amount/i);
 });
 
 test('AB-150: the page must say which chain it is on; a node answering a test chain id never turns the mainnet pin off', async (t) => {

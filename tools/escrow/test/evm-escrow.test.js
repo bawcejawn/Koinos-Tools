@@ -33,24 +33,24 @@ test('selectors and event topic match the contract', () => {
 
 test('make: words in order, the coin goes as the value, the taker is optional, checks in plain words', () => {
   const dl = NOW + 7 * 86_400_000;
-  const tx = buildEvmMake(C, { sellToken: NATIVE, sellAmount: 10n ** 18n, wantToken: USDC, wantAmount: 3000n * 10n ** 6n, deadlineMs: dl, nowMs: NOW });
+  const tx = buildEvmMake(C, { sellToken: NATIVE, sellAmount: 10n ** 18n, wantToken: USDC, wantAmount: 3000n * 10n ** 6n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' });
   assert.equal(tx.to, C);
   assert.equal(tx.value, '0xde0b6b3a7640000');
   assert.equal(tx.gas, ESCROW_GAS.make);
   assert.equal(tx.data, `${ESCROW_SEL.make}${A(NATIVE)}${W(10n ** 18n)}${A(USDC)}${W(3000n * 10n ** 6n)}${A(NATIVE)}${W(dl / 1000)}`);
-  const only = buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: FEE, deadlineMs: dl, nowMs: NOW });
+  const only = buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: FEE, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' });
   assert.equal(only.value, '0x0');
   assert.ok(only.data.includes(A(FEE)));
-  const bad = (p) => assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, ...p }), /Nothing was sent/);
+  const bad = (p) => assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3', ...p }), /Nothing was sent/);
   bad({ sellAmount: 0n });
   bad({ wantAmount: 0n });
   bad({ wantToken: WETH.toLowerCase() });
   bad({ deadlineMs: NOW });
   bad({ deadlineMs: NOW + 367 * 86_400_000 });
-  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: '0x123', deadlineMs: dl, nowMs: NOW }), /taker address/);
-  assert.throws(() => buildEvmMake(C, { sellToken: '0x4200', sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /token you put in/, 'a short typo is not zero-padded');
-  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: `${USDC}00`, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /token you want/);
-  assert.throws(() => buildEvmMake('0xabc', { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW }), /escrow address/);
+  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, taker: '0x123', deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /taker address/);
+  assert.throws(() => buildEvmMake(C, { sellToken: '0x4200', sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /token you put in/, 'a short typo is not zero-padded');
+  assert.throws(() => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: `${USDC}00`, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /token you want/);
+  assert.throws(() => buildEvmMake('0xabc', { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template: 'afp-escrow-fee/3' }), /escrow address/);
 });
 
 test('take: fees at most 0.15% of each side; the coin side sends price plus fee', () => {
@@ -60,9 +60,8 @@ test('take: fees at most 0.15% of each side; the coin side sends price plus fee'
   const tx = buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount), getFee: maxEscrowFee(deal.sellAmount), template: V3 });
   // AB-124: version 3 names the terms the taker was shown, so a lying node's deal is refused by the contract
   assert.equal(tx.data, `${ESCROW_SEL.take}${W(5)}${A(WETH)}${W(10n ** 18n)}${A(NATIVE)}${W(10n ** 16n)}${W(15n * 10n ** 12n)}${W(15n * 10n ** 14n)}`);
-  // the live version 1 escrow keeps its old take
-  const v1 = buildEvmTake(C, deal, { payFee: 1n, getFee: 2n, template: 'afp-escrow-fee/1' });
-  assert.equal(v1.data, `${ESCROW_SEL.takeV1}${W(5)}${W(1)}${W(2)}`);
+  // AB-124: the version 1 escrow (its take names only the number) is retired: no take is built for it
+  assert.throws(() => buildEvmTake(C, deal, { payFee: 1n, getFee: 2n, template: 'afp-escrow-fee/1' }), /old escrow \(version 1\)[\s\S]*Nothing was sent\./);
   for (const template of [undefined, 'afp-escrow-fee/2', 'x']) assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n, template }), /Check the escrow first/);
   assert.equal(BigInt(tx.value), 10n ** 16n + 15n * 10n ** 12n);
   assert.throws(() => buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount) + 1n, getFee: 0n, template: V3 }), /0.15%/);
@@ -200,4 +199,15 @@ test('AB-101: the creation check wants exactly the published creation code + fee
   assert.match((await check({ ...ok, receipt: { status: '0x0', contractAddress: C } })).reason, /did not create this address/);
   assert.match((await check({ tx: null, receipt: null })).reason, /does not know that transaction/);
   assert.match((await checkEvmEscrowCreation('http://n', C, 'nope', { bytecode: BYTECODE, feeTo: FEE })).reason, /not a transaction hash/);
+});
+
+test('AB-124: no new deal on the retired version 1 escrow, nor on an escrow whose version was not checked', () => {
+  const dl = NOW + 7 * 86_400_000;
+  const make = (template) => buildEvmMake(C, { sellToken: WETH, sellAmount: 1n, wantToken: USDC, wantAmount: 1n, deadlineMs: dl, nowMs: NOW, template });
+  assert.throws(() => make('afp-escrow-fee/1'), /old escrow \(version 1\)/);
+  for (const t of [undefined, 'afp-escrow-fee/2', '']) assert.throws(() => make(t), /Check the escrow first/);
+  assert.ok(make('afp-escrow-fee/3').data.startsWith(ESCROW_SEL.make));
+  // cancelling and returning a version 1 deal still work (the maker's own coins)
+  assert.equal(buildEvmCancel(C, 3n).data, `${ESCROW_SEL.cancel}${W(3)}`);
+  assert.equal(buildEvmReturn(C, 3n).data, `${ESCROW_SEL.returnExpired}${W(3)}`);
 });
