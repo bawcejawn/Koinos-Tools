@@ -62,7 +62,9 @@ test('package.json and CI: the commands, the end-to-end test and the rebuild of 
   assert.equal(pkg.scripts['test:source-verification'], 'node --test tools/source-verification/e2e/source-verification.e2e.js');
   const ci = read('.github/workflows/ci.yml');
   assert.match(ci, /npm run test:source-verification/);
-  assert.match(ci, /npm run verify-source -- rebuild-all/);
+  // AB-144: rebuilding downloads other people's sources, so it is never a CI job; it is a by-hand command (README).
+  assert.doesNotMatch(ci, /rebuild-all/);
+  assert.match(read('tools/source-verification/README.md'), /npm run verify-source -- rebuild-all/);
 });
 
 test('the README documents every export', async () => {

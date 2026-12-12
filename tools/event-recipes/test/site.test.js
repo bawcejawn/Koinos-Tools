@@ -36,8 +36,8 @@ test('scripts and CI', () => {
   assert.equal(pkg.scripts['test:event-recipes'], 'node --test tools/event-recipes/e2e/event-recipes.e2e.js');
   const ci = read('.github/workflows/ci.yml');
   assert.match(ci, /run: npm run test:event-recipes/);
-  // The real action, run by GitHub against mainnet, read only, printing only.
-  assert.match(ci, /uses: \.\/tools\/event-recipes\n\s+with:\n(\s+[a-z-]+: .+\n)*\s+alert: print/);
+  // AB-144: no CI job runs the action against mainnet any more (no workflow reads a Koinos node or another site).
+  assert.doesNotMatch(ci, /uses: \.\/tools\/event-recipes/);
 });
 
 // These alerts run on a timer in the person's own GitHub account. GitHub does not allow that kind of job (Carl's
