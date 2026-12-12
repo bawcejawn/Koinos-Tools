@@ -360,3 +360,27 @@ test('AB-133: a refund wallet in mixed case whose capitals do not match its chec
   assert.ok(buildEvmRefundTo(HTLC, 3, good));
   assert.throws(() => buildEvmRefundTo(HTLC, 3, bad), /typo|checksum/);
 });
+
+test('AB-117: an EVM token\'s symbol is cut like a Koinos one: 12 safe characters, no spaces or brackets', async () => {
+  const { readEvmToken, safeSymbol, SEL: S } = await import('../src/evm.js');
+  const escrow = await import('../../escrow/src/escrow.js');
+  const { EVM } = await import('../src/chains.js');
+  const LOCAL = EVM['evm-31337'];
+  const TOKEN = '0x5555555555555555555555555555555555555555';
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const abiString = (s) => { const h = Buffer.from(s).toString('hex'); return `0x${word(32)}${word(h.length / 2)}${h.padEnd(Math.ceil(h.length / 64) * 64 || 64, '0')}`; };
+  const read = (symbol) => readEvmToken('http://n', LOCAL, TOKEN, { fetchFn: async (_u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    const result = method === 'eth_getCode' ? '0x6000' : params[0].data === S.decimals ? `0x${word(6)}` : params[0].data === S.symbol ? symbol : '0x';
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  } });
+  const cases = {
+    'USDC (verified)': 'USDCverified', 'USDC': 'USDC', 'wETH.e_v-2': 'wETH.e_v-2', 'US\u200bDC': 'USDC', '\u202eCDSU': 'CDSU',
+    'U\u0405DC': 'UDC', ' ': '?', '': '?', ['A'.repeat(5000)]: 'A'.repeat(12), '<b>USDC</b>': 'bUSDCb',
+  };
+  for (const [input, want] of Object.entries(cases)) {
+    assert.equal((await read(abiString(input))).symbol, want, JSON.stringify(input));
+    assert.equal(safeSymbol(input), escrow.safeSymbol(input), 'same rule as the Koinos escrow');
+  }
+  assert.equal((await read('0x')).symbol, '?', 'a token with no symbol');
+});
