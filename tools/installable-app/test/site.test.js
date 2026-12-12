@@ -93,3 +93,13 @@ test('the page: text only, no node, no wallet, strict CSP', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
 });
+
+test('"Get the app" in the top bar of every page: the install box where there is one, else the taps; text only', () => {
+  const shell = read('site/assets/shell.js');
+  assert.match(shell, /appButton\(href\('installable-app\/'\)\),\n\s+make\('div', \{ class: 'site-wallet', id: 'site-wallet' \}\)/);
+  const fn = code(install).slice(code(install).indexOf('export function appButton'));
+  assert.doesNotMatch(fn, /innerHTML|outerHTML|insertAdjacentHTML|fetch\(|localStorage/);
+  assert.match(fn, /if \(installed\(\)\) \{ box\.hidden = true; return box; \}/, 'gone inside the app');
+  assert.match(fn, /if \(canPrompt\(\)\) \{\s+const outcome = await installNow\(\);/);
+  assert.match(fn, /installSteps\(apple\)/);
+});
