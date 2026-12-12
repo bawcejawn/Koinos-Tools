@@ -78,7 +78,7 @@ const header = (tool, facts) => `  <header>
   </header>`;
 
 const footer = `  <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>
@@ -92,7 +92,7 @@ const details = (tool) => `    <details>
       </ul>
       <h3>What already exists</h3>
       <p>${T}: what the Koinos community already has (see docs/research/${tool.id}.md).
-        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/${tool.id}">the tool's README</a>.</p>
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/${tool.id}">the tool's README</a>.</p>
     </details>`;
 
 const network = `      <details class="advanced">
@@ -491,7 +491,7 @@ test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ${JSON.stringify(scripts).replaceAll('","', "', '").replace('["', "['").replace('"]', "']")});
   for (const m of page.matchAll(/<a\\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   for (const dir of ['tools/${tool.id}/src', 'tools/kit/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });

@@ -1,0 +1,22 @@
+# List a signed token profile (site/token-profile/). Carl checks it and lists it with npm run token-profile -- add.
+name: List my token's profile
+description: Ask for your token's signed profile to be listed on Koinos Tools. Never write a private key or seed phrase here.
+title: "Token profile: "
+labels: ["token-profile"]
+body:
+  - type: textarea
+    id: link
+    attributes:
+      label: Profile link
+      description: Paste the whole link from "Make your token's profile" (it is long; it holds the profile and its logo).
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The rules
+      options:
+        - label: The links are the token's real sites, and the profile promises no profit.
+          required: true
+        - label: "I understand a profile is not a grade: the token's report card and warnings stay as they are."
+          required: true

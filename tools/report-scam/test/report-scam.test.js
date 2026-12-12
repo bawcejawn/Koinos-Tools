@@ -86,17 +86,19 @@ test('indexReports and reportLine', () => {
   assert.equal(indexReports(null).size, 0);
 });
 
-test('reportUrl opens a new GitLab issue with the report filled in, readable by the same reader', () => {
+test('reportUrl opens the GitHub issue form with the report filled in, by the form\'s field ids', () => {
   const u = new URL(reportUrl({ kind: 'site', target: 'k0indx.com', reason: 'fake-site' }));
-  assert.equal(u.origin + u.pathname, 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new');
-  assert.equal(u.searchParams.get('issue[title]'), 'Scam report: k0indx.com');
-  const d = u.searchParams.get('issue[description]');
-  assert.match(d, /### What is it\?\n\nA website\n\n### Address or link\n\nk0indx\.com\n\n### What kind of scam\?\n\nFake website/);
-  const file = buildReports([issue(9, [CONFIRMED], d)]);
-  assert.equal(file.reports[0]?.target, 'k0indx.com');
+  assert.equal(u.origin + u.pathname, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
+  assert.equal(u.searchParams.get('template'), 'scam-report.yml');
+  assert.equal(u.searchParams.get('title'), 'Scam report: k0indx.com');
+  assert.equal(u.searchParams.get('kind'), 'A website');
+  assert.equal(u.searchParams.get('target'), 'k0indx.com');
+  assert.equal(u.searchParams.get('reason'), 'Fake website');
+  const form = readFileSync(new URL('../../../.github/ISSUE_TEMPLATE/scam-report.yml', import.meta.url), 'utf8');
+  for (const id of ['kind', 'target', 'reason']) assert.match(form, new RegExp(`id: ${id}\\n`), id);
   const blank = new URL(reportUrl({ target: 'x\ny' }));
-  assert.match(blank.searchParams.get('issue[description]'), /### What is it\?\n\n_No response_/);
-  assert.match(blank.searchParams.get('issue[description]'), /x y/);
+  assert.equal(blank.searchParams.get('target'), 'x y');
+  assert.equal(blank.searchParams.get('kind'), null);
 });
 
 test('issue form: its kinds and reasons are the ones the code reads', () => {
@@ -123,44 +125,53 @@ test('npm run scam-reports: builds the file from saved issues', async () => {
   assert.equal(file.reports.length, 1);
   assert.equal(JSON.parse(readFileSync(join(dir, 'out.json'), 'utf8')).updated, '2026-12-08');
   assert.match(lines[0], /1 confirmed scam report/);
-  await assert.rejects(main([]), /--gitlab/);
+  await assert.rejects(main([]), /--github/);
   await assert.rejects(main(['--what']), /Unknown option/);
   writeFileSync(join(dir, 'bad.json'), '{}');
   await assert.rejects(main(['--issues', join(dir, 'bad.json'), '--out', join(dir, 'x.json')]), /not a list/);
 });
 
-test('AB-143: a confirmed report filed through the page\'s own GitLab link is read from GitLab and published', async () => {
-  const { reportUrl, reportOf, fetchGitlabIssues, GITLAB_PROJECT } = await import('../src/report-scam.js');
+test('AB-143: a confirmed report filed through the page\'s own GitHub link is read from GitHub and published', async () => {
+  const { reportUrl, reportOf, fetchGithubIssues, REPO } = await import('../src/report-scam.js');
   const SCAM = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
-  const description = new URL(reportUrl({ kind: 'token', target: SCAM, reason: 'fake-copy' })).searchParams.get('issue[description]');
-  const gl = { iid: 7, id: 123456, description, labels: [CONFIRMED], created_at: '2026-12-10T10:00:00Z', state: 'opened' };
-  assert.deepEqual(reportOf(gl), { kind: 'token', target: SCAM, reason: 'fake-copy', issue: 7, reported: '2026-12-10' });
-  assert.equal(reportOf({ ...gl, labels: [CONFIRMED, 'scam-rejected'] }), null);
-  assert.equal(reportOf({ ...gl, iid: 0 }), null);
-  // read only, this project only, only the confirmed label, paged
+  const u = new URL(reportUrl({ kind: 'token', target: SCAM, reason: 'fake-copy' }));
+  assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
+  assert.equal(u.searchParams.get('template'), 'scam-report.yml');
+  assert.equal(u.searchParams.get('kind'), 'A token');
+  assert.equal(u.searchParams.get('target'), SCAM);
+  assert.equal(u.searchParams.get('reason'), 'Fake copy of a real token or app');
+  // What GitHub's form makes of those fields: "### Label" sections in the body.
+  const body = ['### What is it?', 'A token', '### Address or link', SCAM, '### What kind of scam?', 'Fake copy of a real token or app', '### What happened?', 'x'].join('\n\n');
+  const gh = { number: 7, body, labels: [{ name: CONFIRMED }], created_at: '2026-12-10T10:00:00Z', state: 'open' };
+  assert.deepEqual(reportOf(gh), { kind: 'token', target: SCAM, reason: 'fake-copy', issue: 7, reported: '2026-12-10' });
+  assert.equal(reportOf({ ...gh, labels: [{ name: CONFIRMED }, { name: 'scam-rejected' }] }), null);
+  assert.equal(reportOf({ ...gh, pull_request: {} }), null, 'a pull request is never a report');
+  assert.equal(reportOf({ ...gh, number: 0 }), null);
+  // read only, this repo only, only the confirmed label, paged
   const urls = [];
-  const pages = [Array.from({ length: 100 }, (_, i) => ({ ...gl, iid: 100 + i })), [gl]];
-  const fetchFn = async (url, init) => { urls.push([url, init?.method]); return { ok: true, json: async () => pages[urls.length - 1] }; };
-  assert.equal((await fetchGitlabIssues({ fetchFn })).length, 101);
+  const pages = [Array.from({ length: 100 }, (_, i) => ({ ...gh, number: 100 + i })), [gh]];
+  const fetchFn = async (url, init) => { urls.push([url, init?.method, init?.headers?.authorization]); return { ok: true, json: async () => pages[urls.length - 1] }; };
+  assert.equal((await fetchGithubIssues({ fetchFn })).length, 101);
   assert.equal(urls.length, 2);
-  for (const [u, m] of urls) {
-    assert.ok(u.startsWith(`https://gitlab.com/api/v4/projects/${GITLAB_PROJECT}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=`), u);
+  for (const [url, m, auth] of urls) {
+    assert.ok(url.startsWith(`https://api.github.com/repos/${REPO}/issues?labels=${CONFIRMED}&state=all&per_page=100&page=`), url);
     assert.equal(m, undefined, 'GET only');
+    assert.equal(auth, undefined, 'no token');
   }
-  const dir = mkdtempSync(join(tmpdir(), 'scam-gl-'));
+  const dir = mkdtempSync(join(tmpdir(), 'scam-gh-'));
   const out = join(dir, 'out.json');
-  const file = await main(['--gitlab', '--out', out], { log: () => {}, fetchFn: async () => ({ ok: true, json: async () => [gl] }) });
+  const file = await main(['--github', '--out', out], { log: () => {}, fetchFn: async () => ({ ok: true, json: async () => [gh] }) });
   assert.equal(file.reports[0].target, SCAM);
-  // GitLab down: --keep-on-fail keeps the file and does not fail; without it, it fails
+  // GitHub down: --keep-on-fail keeps the file and does not fail; without it, it fails
   writeFileSync(out, 'kept');
   const down = async () => ({ ok: false, status: 503 });
-  assert.equal(await main(['--gitlab', '--keep-on-fail', '--out', out], { log: () => {}, fetchFn: down }), null);
+  assert.equal(await main(['--github', '--keep-on-fail', '--out', out], { log: () => {}, fetchFn: down }), null);
   assert.equal(readFileSync(out, 'utf8'), 'kept');
-  await assert.rejects(main(['--gitlab', '--out', out], { log: () => {}, fetchFn: down }), /503/);
+  await assert.rejects(main(['--github', '--out', out], { log: () => {}, fetchFn: down }), /503/);
 });
 
 test('a publish reads only confirmed reports, read only, with the CLI, and keeps going if it cannot', () => {
   const steps = publishCommands().filter((c) => /scam-reports/.test(c));
-  assert.deepEqual(steps, ['npm run scam-reports --gitlab --keep-on-fail']);
+  assert.deepEqual(steps, ['npm run scam-reports --github --keep-on-fail']);
   assert.doesNotMatch(steps[0], /gh api|-X|--method|POST|PATCH|TOKEN/);
 });

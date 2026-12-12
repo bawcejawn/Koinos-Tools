@@ -72,7 +72,7 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
   const mainnetList = read('site/token-list/mainnet.json');
   const tokenList = {
     ...mainnetList, network: 'local', chainId: info.chainId, codeTemplates: [], lookalikes: [],
-    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://gitlab.com/bawcejawn-group/koinos-tools' }], checked: '2026-12-05' }],
+    tokens: [{ address: TKN, symbol: 'TKN', name: 'My Token', decimals: 8, sources: [{ name: 'Local chain kit', url: 'https://github.com/bawcejawn/Koinos-Tools' }], checked: '2026-12-05' }],
   };
   assert.deepEqual(validateList(tokenList), []);
   const files = { tokenList, sourceIndex: read('site/source-verification/records/index.json') };

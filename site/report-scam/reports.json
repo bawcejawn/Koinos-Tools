@@ -3,6 +3,6 @@
   "name": "Koinos Tools scam reports",
   "network": "mainnet",
   "updated": null,
-  "about": "Scam tokens, contracts, wallets and websites reported at https://gitlab.com/bawcejawn-group/koinos-tools/-/issues and checked by hand. Only confirmed reports are listed.",
+  "about": "Scam tokens, contracts, wallets and websites reported at https://github.com/bawcejawn/Koinos-Tools/issues and checked by hand. Only confirmed reports are listed.",
   "reports": []
 }

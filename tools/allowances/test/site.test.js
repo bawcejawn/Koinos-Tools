@@ -47,7 +47,7 @@ test('every script comes from this site, in the right order, and the CSP allows 
 
 test('the page links only to the real Kondor extension and to this project', () => {
   const links = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of links) assert.ok(['chromewebstore.google.com', 'gitlab.com', 'github.com'].includes(host), host);
+  for (const host of links) assert.ok(['chromewebstore.google.com', 'github.com'].includes(host), host);
   for (const m of page.matchAll(/chromewebstore\.google\.com\/detail\/([^"]+)"/g)) {
     assert.equal(m[1], 'kondor/ghipkefkpgkladckmlmdnadmcchefhjl');
   }

@@ -76,7 +76,7 @@
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="list" class="cards"></div>
     <p><a href="code-audit.json" download>Download the code audit of every contract (code-audit.json)</a>, format koinos-code-audit/1.</p>
-    <p><a href="mainnet.json" download>Download the list (mainnet.json)</a>. The format: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/known-contracts">koinos-known-contracts/1</a>.</p>
+    <p><a href="mainnet.json" download>Download the list (mainnet.json)</a>. The format: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/known-contracts">koinos-known-contracts/1</a>.</p>
 
     <h2>Code example</h2>
     <p>Label an address in your own app (Node.js 22 or a browser, no dependencies).</p>
@@ -103,14 +103,14 @@ console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name); // A F
         <li>"What its code can do" comes from <code>code-audit.json</code>: a GitHub workflow reads the code of every contract
           ever uploaded to Koinos (read only), finds every function the code answers (the 4-byte numbers it compares),
           and matches each code to public builds. Names marked "likely" come from the functions, not from the project.
-          Tools: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/contract-audit">tools/contract-audit</a>.</li>
+          Tools: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-audit">tools/contract-audit</a>.</li>
         <li>Tokens have their own list: the <a href="../token-list/">verified token list</a>. Upgrades are watched by
           <a href="../upgrade-transparency/">upgrade transparency</a>.</li>
       </ul>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

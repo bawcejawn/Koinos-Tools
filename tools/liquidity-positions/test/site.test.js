@@ -33,8 +33,8 @@ test('scripts come from this site only, with no inline script', () => {
 
 test('links: A Few Pools first, KoinDX second; all open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
-  for (const m of links) assert.ok(['gitlab.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
-  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  for (const m of links) assert.ok(['github.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
+  for (const m of links) if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   const results = page.slice(page.indexOf('<section id="results"'), page.indexOf('</section>', page.indexOf('<section id="results"')));
   assert.match(results, /class="button"[^>]*>Swap on A Few Pools</);
   assert.ok(results.indexOf('afewpools.com/pools.html') < results.indexOf('koindx.com'), 'A Few Pools before KoinDX');

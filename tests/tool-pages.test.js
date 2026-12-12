@@ -58,7 +58,7 @@ for (const tool of pages) {
 
   test(`${tool.page}: ends with the shared footer (source link and license)`, () => {
     const html = read(`site/${tool.page}/index.html`);
-    assert.match(html, /<\/main>\s*<footer>[\s\S]*gitlab\.com\/bawcejawn-group\/koinos-tools[\s\S]*MIT[\s\S]*<\/footer>/);
+    assert.match(html, /<\/main>\s*<footer>[\s\S]*github\.com\/bawcejawn\/Koinos-Tools[\s\S]*MIT[\s\S]*<\/footer>/);
   });
 }
 

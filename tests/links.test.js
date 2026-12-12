@@ -75,8 +75,9 @@ test('every relative link points to something that exists', () => {
   assert.deepEqual(dead, []);
 });
 
-test('AB-129: no page or list sends people to a retired address (old github.io sites, the suspended GitHub account)', () => {
-  const RETIRED_TEXT = /https?:\/\/(?:bawcejawn|sams-koinos-book|pocket-signer)\.github\.io|https?:\/\/github\.com\/bawcejawn(?:\/(?:Koinos-Tools|A-Few-Pools|KnodeGames2|WinFairly))?\/?(?:["'\s)<]|$|\/(?:commits|tree|blob)\/main)/i;
+test('AB-129: no page or list sends people to a retired address (the old github.io sites)', () => {
+  // The GitHub account is ours again (2026-12-12), so github.com/bawcejawn links are fine; the github.io sites are not.
+  const RETIRED_TEXT = /https?:\/\/(?:bawcejawn|sams-koinos-book|pocket-signer)\.github\.io/i;
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     if (e.isDirectory()) return ['lib', 'node_modules'].includes(e.name) ? [] : walk(p);

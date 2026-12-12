@@ -100,7 +100,7 @@
     <p><button type="button" id="refresh" class="secondary">Read the chain again</button></p>
 
     <h2>Code example</h2>
-    <p>The same numbers from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/burn-rewards">the tool's README</a>.</p>
+    <p>The same numbers from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/burn-rewards">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">npm run burn-rewards -- --vhp 10000</pre></div>
 
     <details>
@@ -125,11 +125,11 @@ const data = await readNetwork('https://api.koinos.io');
 const net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
 const mine = estimate(net, { burn: 1_000_000_000_000n }); // 10,000 KOIN in satoshi
 console.log(mine.rewardPerYear, mine.blocksPerDay, mine.msBetweenBlocks);</pre></div>
-      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/burn-rewards">Code and tests</a></p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/burn-rewards">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -24,7 +24,7 @@ export function defaultExec(cmd, args, { cwd, inherit = false } = {}) {
 
 /**
  * The git half of the gate. Returns { ok, commit, problems: [plain sentences] }. Read only: it runs no fetch, so a
- * main that is behind GitLab shows up only after `git fetch` (the message says so).
+ * main that is behind GitHub shows up only after `git fetch` (the message says so).
  */
 export function checkTree({ cwd = process.cwd(), exec = defaultExec } = {}) {
   const git = (...a) => exec('git', a, { cwd });

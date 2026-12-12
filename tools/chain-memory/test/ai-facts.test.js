@@ -41,7 +41,7 @@ test('the old genesis KOIN is named only as the one to avoid', () => {
 
 test('every lesson has a known topic and a source file that is really in the repo', () => {
   assert.equal(facts.lessons.length, gotchas.facts.length);
-  for (const l of facts.lessons) assert.match(l.source, /^https:\/\/gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/blob\/main\/[\w./-]+$/);
+  for (const l of facts.lessons) assert.match(l.source, /^https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/blob\/main\/[\w./-]+$/);
   const one = gotchas.facts[0];
   assert.throws(() => checkGotchas({ facts: [{ ...one, source: 'tools/not-here.md' }] }), /not in the repo/);
   assert.throws(() => checkGotchas({ facts: [{ ...one, source: '../etc/passwd' }] }), /bad source/);

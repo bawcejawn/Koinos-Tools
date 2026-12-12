@@ -1,5 +1,6 @@
 // Bug bounty board: the list's rules, funding checks, payouts, the post link, and the site's own file.
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createReader } from '../../kit/src/chain-read.js';
 import { bytesToBase64url } from '../../upgrade-transparency/src/upgrades.js';
@@ -56,11 +57,17 @@ test('reading the reward money: one balance_of on the token, read only', async (
   assert.deepEqual(calls.map((c) => [c.method, c.params.contract_id]), [['chain.read_contract', KOIN]]);
 });
 
-test('the post link opens a GitLab issue with the template headings; loading checks the file', async () => {
+test('the post link opens the GitHub issue form with the fields filled in; loading checks the file', async () => {
   const u = new URL(postUrl({ project: 'My <b>pool</b>', contracts: POOL, fundsAt: SAFE, contact: 'https://x.org' }));
-  assert.equal(u.origin + u.pathname, 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new');
-  assert.equal(u.searchParams.get('issue[title]'), 'Bug bounty: My <b>pool</b>');
-  for (const h of ['### Project', '### Contracts in scope', '### Address holding the reward money', '### Private security contact']) assert.ok(u.searchParams.get('issue[description]').includes(h), h);
+  assert.equal(u.origin + u.pathname, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
+  assert.equal(u.searchParams.get('template'), 'bug-bounty.yml');
+  assert.equal(u.searchParams.get('title'), 'Bug bounty: My <b>pool</b>');
+  assert.equal(u.searchParams.get('funds'), SAFE);
+  const form = readFileSync(new URL('../../../.github/ISSUE_TEMPLATE/bug-bounty.yml', import.meta.url), 'utf8');
+  for (const id of ['project', 'contracts', 'funds', 'contact']) {
+    assert.match(form, new RegExp(`id: ${id}\\n`), id);
+    assert.ok(u.searchParams.has(id), id);
+  }
   const ok = await loadBounties('https://site.test/', { fetchFn: async () => new Response(JSON.stringify(file(bounty()))) });
   assert.equal(ok.bounties.length, 1);
   const damaged = await loadBounties('https://site.test/', { fetchFn: async () => new Response(JSON.stringify(file(bounty({ contact: 'nope' })))) });

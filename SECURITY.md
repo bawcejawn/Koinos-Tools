@@ -1,7 +1,7 @@
 # Security
 
-If you find a security problem, please **do not** open a public issue. Open a **confidential** issue on GitLab
-instead: https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new, tick "This issue is confidential" (only the
+If you find a security problem, please **do not** open a public issue. Report it privately with GitHub's private
+vulnerability reporting instead: https://github.com/bawcejawn/Koinos-Tools/security/advisories/new (only the
 project's owners can read it).
 
 No page should ever ask for the private key or seed phrase of your own wallet. Three places hold a key on purpose,

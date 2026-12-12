@@ -420,7 +420,7 @@ npm run test:tax-report # Yearly tax report: the page in a browser, with a prete
 npm run test:event-decoder # Event decoder: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run big-holder-moves -- <token> [--min 1] # the token's big recent moves, sells into pools flagged (read only)
 npm run test:big-holder-moves # Big holder moves: the page in a browser, with a pretend node (needs Playwright's Chromium)
-npm run bug-bounty -- check # check site/bug-bounty/bounties.json (bounties are added by hand from GitLab issues; no network)
+npm run bug-bounty -- check # check site/bug-bounty/bounties.json (bounties are added by hand from GitHub issues; no network)
 npm run test:bug-bounty # Bug bounty board: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:contract-playground # Contract playground: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pretend node (needs Playwright's Chromium)

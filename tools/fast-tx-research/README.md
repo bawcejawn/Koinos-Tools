@@ -42,7 +42,7 @@ browser wallet each send asks twice (dry run and real), unless you pass `rcLimit
 ## Install
 
 Same package as the koilib fixes. Pin a commit of `main` that includes this folder:
-`npm install gitlab:bawcejawn-group/koinos-tools#<commit>`, then
+`npm install github:bawcejawn/Koinos-Tools#<commit>`, then
 `import { BackToBackSender } from 'koinos-tools/tools/fast-tx-research/src/index.js'`.
 
 ## Tests

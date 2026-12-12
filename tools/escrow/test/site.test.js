@@ -63,7 +63,7 @@ test('the site build copies the library and everything it imports', () => {
 
 test('links on the page go only to Kondor\'s store page, this project, and A Few Pools (Carl\'s site)', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['gitlab.com', 'chromewebstore.google.com', 'afewpools.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com', 'afewpools.com'].includes(host), host);
 });
 
 test('the page works like an app: wallet on top, Browse deals and Make a deal tabs, a filterable list', () => {

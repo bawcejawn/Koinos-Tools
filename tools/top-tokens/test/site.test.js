@@ -41,7 +41,7 @@ test('read only: nothing is signed or sent; the page fetches only this site\'s o
 test('links to other sites open in a new tab, safely', () => {
   assert.match(app, /const outLink = \(href, text\) => el\('a', \{ href, target: '_blank', rel: 'noopener noreferrer', text \}\)/);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 

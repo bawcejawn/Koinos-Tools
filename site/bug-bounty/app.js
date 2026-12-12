@@ -79,7 +79,7 @@ function card(b) {
   }
   const actions = el('p', '', 'row');
   if (b.status === 'open') actions.append(link('Report privately', b.contact));
-  actions.append(link('The bounty on GitLab', `https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/${b.issue}`));
+  actions.append(link('The bounty on GitHub', `https://github.com/bawcejawn/Koinos-Tools/issues/${b.issue}`));
   box.append(actions);
   return box;
 }

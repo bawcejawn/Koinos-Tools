@@ -28,7 +28,7 @@ RC they really used is taken from the account. But `get_reserved_account_rc` sti
 (`insufficient pending account resources`). It drops to 0 once that block is irreversible.
 So for about 3 minutes an account has less RC to spend than it really has, by the full limits of
 transactions that are already on chain. Reproduced on a local chain with an automated test:
-https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/fast-tx-research/e2e/fast-tx.e2e.js
+https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/fast-tx-research/e2e/fast-tx.e2e.js
 
 **What we think happens (from reading the code, please correct us):** `handle_block` makes a new
 writable node per block and removes the block's transactions only there. The writable nodes of
@@ -60,7 +60,7 @@ the 2nd to 10th waiting transaction they have to dry-run with a different nonce 
 
 **Proposal:** fetch the pending nonce (and only that, not the RC check or the pending count) for
 dry runs too, so a dry run accepts the same nonce the real send will use. Would you take that?
-Test that shows it: https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/fast-tx-research/e2e/fast-tx.e2e.js
+Test that shows it: https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/fast-tx-research/e2e/fast-tx.e2e.js
 (Prepared with help from Claude, an AI assistant; I have read it and stand behind it.)
 ```
 

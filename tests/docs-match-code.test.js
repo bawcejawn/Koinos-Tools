@@ -19,7 +19,9 @@ test('README and SECURITY.md name the three places that hold a key on purpose, a
 });
 
 test('no doc says GitHub publishes or tests the site, or that anything runs on a timer', () => {
-  assert.doesNotMatch(read('SECURITY.md'), /GitHub's private\s+reporting|published by `\.github\/workflows\/pages\.yml`/);
+  assert.doesNotMatch(read('SECURITY.md'), /published by `\.github\/workflows\/pages\.yml`/);
+  // Security reports go to GitHub's private vulnerability reporting (back on GitHub, 2026-12-12), never a public issue.
+  assert.match(read('SECURITY.md'), /https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/security\/advisories\/new/);
   if (!existsSync(new URL('../.gitlab-ci.yml', import.meta.url))) {
     assert.doesNotMatch(read('README.md'), /Each merge to `main` republishes the website|Every pull request runs the same tests/);
   }
