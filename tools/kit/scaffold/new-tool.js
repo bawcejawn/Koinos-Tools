@@ -94,15 +94,25 @@ export function writeBuildOrderList(readme, registry) {
   const lines = readme.split('\n');
   const heading = lines.indexOf('### Build order');
   if (heading < 0) return readme; // an older README without the list
-  const start = lines.findIndex((l, i) => i > heading && /^1\. /.test(l));
-  if (start < 0) throw new KitError('README.md: no numbered list under "### Build order"');
-  let end = start;
-  while (end < lines.length && /^\d+\. /.test(lines[end])) end += 1;
+  const next = lines.findIndex((l, i) => i > heading && /^#{2,3} /.test(l));
+  const sectionEnd = next < 0 ? lines.length : next;
   const byId = new Map(registry.tools.map((t) => [t.id, t]));
   const list = (registry.buildOrder ?? []).map((id, i) => {
     const t = byId.get(id);
     return `${i + 1}. ${t.icon} ${t.name} (#${t.number})${t.parked ? ' (parked)' : ''}`;
   });
+  const start = lines.findIndex((l, i) => i > heading && i < sectionEnd && /^1\. /.test(l));
+  if (start < 0) {
+    // An empty build order (Carl scrapped every unbuilt item, 2026-12-12): the list goes before "The same list drives ...".
+    if (!list.length) return readme;
+    const at = lines.findIndex((l, i) => i > heading && i < sectionEnd && /^The same list drives/.test(l));
+    if (at < 0) throw new KitError('README.md: no place for the list under "### Build order"');
+    lines.splice(at, 0, ...list, '');
+    return lines.join('\n');
+  }
+  let end = start;
+  while (end < lines.length && /^\d+\. /.test(lines[end])) end += 1;
+  if (!list.length && lines[end] === '' && lines[start - 1] === '') end += 1; // no double blank line left behind
   lines.splice(start, end - start, ...list);
   return lines.join('\n');
 }

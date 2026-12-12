@@ -14,7 +14,6 @@ const MAX_DESCRIPTION = 200;
 export const EXTRA_PAGES = Object.freeze({
   '': { title: SITE_NAME, description: 'Free, open tools and standards for the whole Koinos community. Nothing to install, no sign-up, never asks for your keys.' },
   contents: { title: `All tools · ${SITE_NAME}`, description: 'Every Koinos Tools page in one list, sorted into groups: wallet, trading, network, developer, create and play.' },
-  roadmap: { title: `Roadmap · ${SITE_NAME}`, description: 'Everything built and planned for Koinos Tools, in order, with what comes next.' },
 });
 
 // Characters XML 1.0 forbids (most controls, U+FFFE/U+FFFF) and lone surrogate halves: one of them makes the whole

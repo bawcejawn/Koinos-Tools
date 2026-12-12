@@ -20,7 +20,7 @@ test('shorten keeps short text and cuts long text at a word', () => {
 test('every live page with its own folder is listed once; upgrades and planned items are not', () => {
   const pages = pagesOf(registry);
   const paths = pages.map((p) => p.path);
-  assert.deepEqual(paths.slice(0, 3), ['', 'contents', 'roadmap']);
+  assert.deepEqual(paths.slice(0, 2), ['', 'contents']);
   assert.equal(new Set(paths).size, paths.length);
   for (const t of registry.tools) {
     if (t.status === 'live' && t.page && t.kind !== 'upgrade') assert.ok(paths.includes(t.page), t.id);

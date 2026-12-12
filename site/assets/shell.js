@@ -245,7 +245,6 @@ function topBar(tool) {
     ...GUIDES.map((g) => make('a', { class: 'site-menu-link guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
       make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.name)),
     make('a', { class: 'site-menu-link', href: href('contents/') }, make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Table of contents'),
-    make('a', { class: 'site-menu-link', href: href('roadmap/') }, make('span', { 'aria-hidden': 'true', text: '🗺️ ' }), 'Roadmap'),
     ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
       make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)));
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
@@ -341,7 +340,6 @@ function siteFooter() {
       make('li', {}, make('a', { href: href('./'), text: 'Home' })),
       ...GUIDES.map((g) => make('li', {}, make('a', { href: guideHref(g), text: g.name, ...guideAttrs(g) }))),
       make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
-      make('li', {}, make('a', { href: href('roadmap/'), text: 'Roadmap' })),
       ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
       make('li', {}, make('a', { href: 'https://gitlab.com/bawcejawn-group/koinos-tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
     make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));

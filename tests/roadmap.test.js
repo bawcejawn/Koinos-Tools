@@ -94,24 +94,11 @@ test('roadmap escapes text so tool data cannot inject HTML', () => {
   assert.ok(!step.includes('"x"') && !step.includes('<b>') && !step.includes('a"b'));
 });
 
-test('roadmap page loads its script with a strict content policy', () => {
-  const html = read('site/roadmap/index.html');
-  assert.match(html, /<script type="module" src="\.\.\/assets\/roadmap\.js"><\/script>/);
-  assert.match(html, /id="roadmap"/);
-  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.match(csp, /default-src 'none'/);
-  assert.match(csp, /script-src 'self';/);
-  assert.ok(!csp.includes('unsafe'), 'no unsafe-inline or unsafe-eval');
-  assert.ok(!/<input/i.test(html), 'no input fields');
-  const js = read('site/assets/roadmap.js');
-  assert.match(js, /fetch\('\.\.\/tools\.json'/);
-  assert.match(js, /validateRegistry\(registry\)/);
-  assert.match(js, /renderRoadmap\(registry\)/);
-});
-
-test('hub and README link to the roadmap page', () => {
-  assert.match(read('site/index.html'), /href="\.\/roadmap\/"/);
-  assert.ok(read('README.md').includes('https://koinos-tools.pages.dev/roadmap/'));
+test('2026-12-12: the roadmap page is gone (Carl scrapped what was planned); nothing links to it', () => {
+  assert.equal(existsSync(new URL('../site/roadmap', import.meta.url)), false);
+  for (const f of ['site/index.html', 'site/assets/shell.js', 'site/assets/contents.js', 'site/book/book.js', 'README.md']) {
+    assert.doesNotMatch(read(f), /roadmap\//, `${f} still links to the roadmap page`);
+  }
 });
 
 // ---- Keeping the roadmap current (Carl, 2026-12-05) ----
@@ -219,23 +206,29 @@ test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code w
   }
 });
 
-test('2026-12-11 build order: Carl\'s 16 picks first, in his order; the rest saved for later; the web address last', () => {
-  const order = registry.buildOrder;
-  const of = (id) => registry.tools.find((t) => t.id === id);
-  for (const id of order) assert.notEqual(of(id).status, 'live', `${id} is live, so it leaves the build order`);
-  const picks = ['proof-of-when', 'top-tokens', 'producer-cards', 'token-profile', 'tax-report', 'token-logos', 'holder-snapshot',
-    'event-decoder', 'journeys', 'big-holder-moves', 'spam-filter', 'bug-bounty', 'contract-playground', 'invoice-tracker', 'receipts',
-    'mana-sponsor'];
-  const notLive = picks.filter((id) => of(id).status !== 'live');
-  assert.deepEqual(order.slice(0, notLive.length), notLive, 'Carl\'s picks that are not live yet come first, in his order');
-  for (const id of notLive) assert.equal(of(id).parked, undefined, `${id} is one of Carl's picks, never parked`);
-  for (const id of order.slice(notLive.length)) assert.ok(of(id).parked, `${id} is saved for later (parked)`);
-  assert.equal(order.at(-1), 'own-domain');
+test('2026-12-12: Carl scrapped every unbuilt item: nothing planned or parked, the build order is empty', () => {
+  assert.deepEqual(registry.buildOrder, []);
+  assert.deepEqual(registry.tools.filter((t) => t.status === 'planned').map((t) => t.id), []);
+  assert.deepEqual(registry.tools.filter((t) => t.parked).map((t) => t.id), []);
+  for (const id of ['certificates', 'price-alerts', 'own-domain', 'shop-checkout']) assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
 });
 
 test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
-  const html = renderUpNext(registry);
-  assert.match(html, /data-next="price-alerts">[^<]*<span class="tag">#83<\/span> <span class="part-of">part of Event alert recipes/);
+  const base = tool('alerts', 'live', 'developer', { name: 'Event alert recipes', page: 'alerts' });
+  const up = tool('price-alerts', 'planned', 'developer', { kind: 'upgrade', upgrades: 'alerts', number: 83 });
+  const later = tool('own-domain', 'planned', 'developer', { parked: 'later' });
+  const html = renderUpNext({ buildOrder: ['price-alerts', 'own-domain'], tools: [base, up, later] });
+  assert.match(html, /data-next="price-alerts">.*?<span class="part-of">part of Event alert recipes/);
   assert.match(html, /data-next="own-domain">.*?<span class="pill pill-parked">Parked<\/span>/);
-  assert.doesNotMatch(html, /data-next="(starter-app|code-cookbook)"/);
+  assert.doesNotMatch(html, /data-next="alerts"/);
+});
+
+test('an item with its own site (Pocket Signer) is never counted or shown as coming soon on the hub', async () => {
+  const { toolTotals, totalsText } = await import('../site/assets/registry.js');
+  assert.equal(totalsText(toolTotals(registry)), `🧰 ${registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length} tools live`);
+  const ps = registry.tools.find((t) => t.id === 'pocket-signer');
+  assert.equal(ps.site, 'https://pocket-signer.pages.dev/');
+  assert.match(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'http://x.example/' })] }).join(), /site must be/);
+  assert.match(validateRegistry({ tools: [tool('a', 'removed', 'wallet', { site: 'https://x.example/' })] }).join(), /site must be/);
+  assert.deepEqual(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'https://x.example/' })] }), []);
 });
