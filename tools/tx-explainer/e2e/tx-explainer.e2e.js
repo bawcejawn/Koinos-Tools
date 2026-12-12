@@ -144,6 +144,7 @@ test('transaction explainer on a local chain', { timeout: 25 * 60_000 }, async (
     assert.match(ops, new RegExp(`Send 2 TKN from ${A} to ${B}`));
     assert.match(ops, /unlimited amount of TKN/);
     assert.match(await page.textContent('#findings'), /plain wallet, not an app/);
+    assert.equal(await page.locator('#verdict button[data-copy-text]').count(), 0, 'no share link for a pasted transaction or another node');
 
     // Junk is refused before anything is read.
     const before = nodeCalls.length;

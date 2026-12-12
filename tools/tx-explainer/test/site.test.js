@@ -60,3 +60,14 @@ test('example buttons explain offline once and put the network setting back (UX 
   assert.match(click, /finally \{\s*ui\.network\.value = before;/);
   assert.doesNotMatch(click.slice(click.indexOf('finally')), /ui\.network\.value = 'offline'/);
 });
+
+test('share link: only for a sent transaction id on mainnet or the local kit', () => {
+  const src = readFileSync(new URL('../../../site/tx-explainer/app.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function shareLinkFor'), src.indexOf('function render('));
+  const shareLinkFor = new Function(`${body.replace('export ', '')}; return shareLinkFor;`)();
+  const id = `0x1220${'ab'.repeat(32)}`;
+  assert.equal(shareLinkFor(id, 'mainnet', 'https://x.example/tx-explainer/?id=old#a'), `https://x.example/tx-explainer/?id=${id}`);
+  assert.equal(shareLinkFor(` ${id} `, 'local', 'https://x.example/tx-explainer/'), `https://x.example/tx-explainer/?id=${id}&network=local`);
+  assert.equal(shareLinkFor(id, 'custom', 'https://x.example/'), null);
+  assert.equal(shareLinkFor('{"header":{}}', 'mainnet', 'https://x.example/'), null);
+});
