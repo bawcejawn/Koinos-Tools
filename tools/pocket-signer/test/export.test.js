@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256 } from '../src/export.js';
+import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256, sourceCommit } from '../src/export.js';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -45,7 +46,7 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
     assert.ok(!existsSync(join(out, 'sw.js')), 'no service worker yet');
     // version.json: the source commit and the sha256 of every other file, so anyone can check what is live.
     const version = JSON.parse(readFileSync(join(out, 'version.json'), 'utf8'));
-    assert.match(version.commit, /^([0-9a-f]{40}(-dirty)?|unknown)$/);
+    assert.match(version.commit, /^([0-9a-f]{40}|unknown)$/);
     assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json' && f !== '_headers').sort());
     for (const [f, hash] of Object.entries(version.files)) assert.equal(hash, sha256(readFileSync(join(out, f))), f);
     assert.equal(version.files['lib/koilib/koinos.min.js'], LIB_SHA256['koilib/koinos.min.js']);
@@ -140,4 +141,31 @@ test('the page runs only at its own address (not a Cloudflare <hash>. copy), bef
   assert.ok(at > 0, 'origin check present');
   assert.ok(at < app.indexOf("if (!LINKED) $('page').hidden = false;"), 'before the page is shown');
   assert.match(app.slice(at, at + 400), /throw new Error/);
+});
+
+test('AB-144: Pocket Signer is exported only from committed code: a changed file of its own stops the export', { skip: spawnSync('git', ['--version']).status !== 0 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pocket-git-'));
+  const git = (...a) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  try {
+    git('init', '-q');
+    cpSync(new URL('../app/index.html', import.meta.url), join(dir, 'tools', 'pocket-signer', 'app', 'index.html'), { recursive: true });
+    writeFileSync(join(dir, 'other.txt'), 'a\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'x');
+    const sha = git('rev-parse', 'HEAD');
+    assert.equal(sourceCommit(dir), sha);
+    writeFileSync(join(dir, 'other.txt'), 'changed\n'); // not Pocket Signer's: still exported, with the commit
+    assert.equal(sourceCommit(dir), sha);
+    writeFileSync(join(dir, 'tools', 'pocket-signer', 'app', 'index.html'), '<p>changed</p>\n');
+    assert.throws(() => sourceCommit(dir), /differ from commit .*Nothing was exported/);
+    writeFileSync(join(dir, 'tools', 'pocket-signer', 'app', 'new.js'), 'x\n');
+    git('checkout', '-q', '--', '.');
+    assert.throws(() => sourceCommit(dir), /differ from commit/, 'a new, uncommitted file counts too');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

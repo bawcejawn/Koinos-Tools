@@ -76,17 +76,23 @@ export function importMapHash(html) {
   return createHash('sha256').update(m[1]).digest('base64');
 }
 
-/** The Koinos-Tools commit being exported, or 'unknown' outside a git checkout. */
-function sourceCommit(root) {
+/**
+ * The Koinos-Tools commit being exported, or 'unknown' outside a git checkout. Refuses (throws) when Pocket Signer's
+ * own files differ from that commit (audit AB-144): a key-handling site is only ever made from committed code. (Its
+ * libraries are checked separately, by their pinned SHA-256.)
+ */
+export function sourceCommit(root) {
+  let sha;
+  let dirty;
   try {
-    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (!/^[0-9a-f]{40}$/.test(sha)) return 'unknown';
-    // Changed files in the working copy: the commit alone would not describe the site.
-    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return dirty ? `${sha}-dirty` : sha;
+    dirty = execFileSync('git', ['status', '--porcelain', '--', 'tools/pocket-signer', ':!tools/pocket-signer/out'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return 'unknown';
   }
+  if (dirty) throw new Error(`Pocket Signer's files differ from commit ${sha.slice(0, 12)} (${dirty.split('\n').length} changed). Export only from committed code. Nothing was exported.`);
+  return sha;
 }
 
 export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), commit = sourceCommit(root) } = {}) {

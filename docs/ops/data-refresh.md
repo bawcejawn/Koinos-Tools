@@ -7,6 +7,9 @@ this repo's own code**:
 - `ci.yml` runs the tests on pull requests and on `main` (against a local test chain and pretend nodes, never mainnet).
 - `pages.yml` builds the site from `main` and publishes it, on a merge or by hand. No timer.
 
+Since the move to GitLab neither workflow runs (GitHub is suspended): Carl's PC runner tests every new GitLab `main`
+and publishes from `scripts/publish-steps.json`, the same list `npm run build:pages` uses (audit AB-144).
+
 Nothing in GitHub Actions reads a Koinos node, reads another website, or opens alert issues.
 `tests/workflows.test.js` fails if a workflow gets a `schedule:`, a command that reads nodes, another website's
 address or an issue write.

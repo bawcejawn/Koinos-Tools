@@ -36,7 +36,7 @@ jobs:
       - run: npm test
   installer-windows:
     # The one-paste setup (tools/local-chain/install.ps1), run the way Carl runs it: Windows
-    # PowerShell 5.1, as a script block, downloading the real ZIP of main from GitHub.
+    # PowerShell 5.1, as a script block, from this checkout.
     # GitHub's runners already have Node.js, and their Docker only runs Windows containers, so the
     # winget installs and the chain start itself cannot run here (they are covered by -CheckOnly,
     # by the unit tests and by the Linux end-to-end job).
@@ -58,13 +58,13 @@ jobs:
           if (Test-Path $dir) { throw 'CheckOnly created the folder' }
           # A failed docker check inside must not leak out as a failed exit code.
           if ($LASTEXITCODE -ne 0) { throw "exit code leaked: $LASTEXITCODE" }
-      # Note: this downloads and tests the code on main (what a user gets today), with this pull
-      # request's install.ps1. It checks the download path works; the PR's own code is tested above.
-      - name: Full setup from the real GitHub download (no prerequisites, no start)
+      # AB-144: no download from another site in CI: the code comes from this checkout (-SourceDir .). The pinned
+      # download path is checked by the installer-pin tests and by the copy-paste line on a fresh PC.
+      - name: Full setup from this checkout (no prerequisites, no start)
         shell: powershell
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'Koinos Tools'
-          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -SourceDir . -InstallDir $dir
           foreach ($f in @('.koinos-tools-install', 'package.json', 'node_modules\koilib\package.json')) {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
           }
@@ -77,13 +77,13 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'Koinos Tools'
           Set-Content (Join-Path $dir 'old.txt') 'old'
-          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -SourceDir . -InstallDir $dir
           if (Test-Path (Join-Path $dir 'old.txt')) { throw 'old copy was not replaced' }
       - name: Same with PowerShell 7
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'kt-pwsh'
-          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -InstallDir $dir
+          & ([scriptblock]::Create((Get-Content -Raw tools/local-chain/install.ps1))) -SkipPrereqs -NoStart -SourceDir . -InstallDir $dir
           if (-not (Test-Path (Join-Path $dir 'node_modules/koilib/package.json'))) { throw 'not installed' }
       # The one-paste contract scan (tools/token-list/scan.ps1), against a stand-in mainnet node.
       - run: npm ci --no-audit --no-fund
@@ -115,69 +115,6 @@ jobs:
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
-  source-rebuild:
-    # Rebuilds every published verification record from its public source, from scratch, in
-    # Docker (site/source-verification/records/). Fails if any fingerprint differs.
-    # The builds run other people's code, so they run only inside containers, and this job has
-    # no secrets and a read-only token.
-    name: Rebuild verified contracts (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm run verify-source -- rebuild-all
-  evm-scan:
-    # Slither (free static analysis by Trail of Bits) on the EVM swap contract, pinned versions. Fails on any
-    # finding not explained in tools/cross-chain-swap/README.md ("Slither's notes that are left out on purpose").
-    name: EVM swap contract Slither scan (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Slither and the pinned solc 0.8.28
-        run: |
-          python3 -m venv "$RUNNER_TEMP/slither"
-          "$RUNNER_TEMP/slither/bin/pip" install --disable-pip-version-check slither-analyzer==0.11.6 solc-select==1.2.0 crytic-compile==0.4.2
-          echo "$RUNNER_TEMP/slither/bin" >> "$GITHUB_PATH"
-      - run: |
-          solc-select install 0.8.28
-          solc-select use 0.8.28
-          solc --version
-      - run: npm run scan:evm
-  event-action:
-    # The alert as people use it: this repo's GitHub Action, on GitHub's own Node.js (no setup),
-    # reading real mainnet data. Read only, and "alert: print" only prints: no issue, no failure.
-    name: Event alert action, real run (mainnet, read only)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Mana of the KOIN contract (prints only)
-        uses: ./tools/event-recipes
-        with:
-          recipe: mana-below
-          address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
-          below: '1'
-          alert: print
-      - name: A balance check (prints only)
-        uses: ./tools/event-recipes
-        with:
-          recipe: balance-below
-          address: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK
-          below: '1'
-          alert: print
   starter-app:
     # The Starter app page in a real browser (no node), then the template app itself on a real local chain in
     # Docker: connect, balances, a send through the preview box and a stand-in Kondor, Cancel, refusals. Linux only.
