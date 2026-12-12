@@ -255,6 +255,13 @@ function decodeString(data) {
   return new TextDecoder().decode(hexToBytes(hex));
 }
 
+/**
+ * A token's own symbol as the pages show it (audit AB-117): only A-Z a-z 0-9 . _ - kept, at most 12, '?' when nothing
+ * is left. The same rule as the Koinos escrow's safeSymbol, so a symbol can't carry spaces, brackets or words like
+ * "USDC (verified)" into a review sentence. The token is always named by its address next to it.
+ */
+export const safeSymbol = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12) || '?';
+
 /** symbol and decimals of a token (the chain's own coin for NATIVE). */
 export async function readEvmToken(url, chain, token, opts) {
   if (sameAddress(token, NATIVE)) return { address: NATIVE, symbol: chain.symbol, decimals: 18, native: true };
@@ -267,8 +274,7 @@ export async function readEvmToken(url, chain, token, opts) {
     throw new Error('This token reports strange decimals.');
   }
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error('This token reports strange decimals.');
-  // printable ASCII only, and no characters that mean something in HTML
-  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]|[<>"'&`]/g, '').trim().slice(0, 12) || '?';
+  const symbol = safeSymbol(decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')));
   return { address: toChecksum(token), symbol, decimals, native: false };
 }
 
