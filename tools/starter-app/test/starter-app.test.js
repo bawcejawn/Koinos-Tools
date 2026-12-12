@@ -18,9 +18,9 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 test('the command copies the template, installs and starts, with a checked folder name', () => {
   const pin = readPin();
   assert.deepEqual({ ...PIN }, { commit: pin.commit, getSha256: pin.scripts['tools/starter-app/get.mjs'], treeSha256: pin.starterTreeSha256 });
-  assert.equal(getCommand(), `$c='${pin.commit}'; irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref='+$c) -OutFile get-starter.mjs; ` +
+  assert.equal(getCommand(), `$c='${pin.commit}'; irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/starter-app/get.mjs') -OutFile get-starter.mjs; ` +
     `if ((Get-FileHash get-starter.mjs).Hash -ne '${PIN.getSha256}') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; node get-starter.mjs $c ${PIN.treeSha256} ${DEFAULT_FOLDER}`);
-  assert.equal(getCommand('x', { windows: false }), `c=${pin.commit}; curl -fsSL -o get-starter.mjs "https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Fstarter-app%2Fget.mjs/raw?ref=$c" && ` +
+  assert.equal(getCommand('x', { windows: false }), `c=${pin.commit}; curl -fsSL -o get-starter.mjs "https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/$c/tools/starter-app/get.mjs" && ` +
     `echo "${PIN.getSha256}  get-starter.mjs" | shasum -a 256 -c - && node get-starter.mjs "$c" ${PIN.treeSha256} x`);
   assert.match(getCommand('shop_2'), / shop_2$/);
   assert.doesNotMatch(getCommand() + getCommand('x', { windows: false }), /\/-\/raw\/main\/|degit/);

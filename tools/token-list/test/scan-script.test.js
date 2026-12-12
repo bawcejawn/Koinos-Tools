@@ -17,7 +17,7 @@ test('scan.ps1 is plain ASCII (Windows PowerShell 5.1 misreads other characters)
 
 test('scan.ps1 only reads from the node, downloads only this repo and never changes policy', () => {
   for (const url of [...text.matchAll(/https?:\/\/[^\s'")`]+/g)].map((m) => m[0])) {
-    assert.match(url, /^(https:\/\/(github\.com\/bawcejawn\/Koinos-Tools\/|gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit$|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
+    assert.match(url, /^(https:\/\/(github\.com\/bawcejawn\/Koinos-Tools\/|codeload\.github\.com\/bawcejawn\/Koinos-Tools\/zip\/\$Commit$|nodejs\.org$)|http:\/\/(127\.0\.0\.1:|192\.168\.1\.20:|<address>:<port>$))/, url);
   }
   assert.deepEqual([...text.matchAll(/Invoke-WebRequest -Uri (\S+)/g)].map((m) => m[1]), ['$ZipUrl']);
   // The only node calls this script makes itself: two read methods, through one guarded function.

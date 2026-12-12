@@ -19,10 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const PIN_FILE = 'scripts/installer-pin.json';
-// GitLab's API (project 90164035 = bawcejawn-group/koinos-tools). Its links answer scripts; the web /-/raw/ and
-// /-/archive/ links may answer PowerShell with a browser check page instead of the file.
-export const API = 'https://gitlab.com/api/v4/projects/90164035/repository/';
-export const fileUrl = (path) => `${API}files/${encodeURIComponent(path)}/raw?ref=`;
+// GitHub (github.com/bawcejawn/Koinos-Tools, 2026-12-12). raw.githubusercontent.com serves a file's stored bytes at a
+// commit; codeload.github.com serves the archive ZIP (git archive, same bytes as archiveAt below). Both answer scripts.
+export const REPO = 'bawcejawn/Koinos-Tools';
+export const RAW = `https://raw.githubusercontent.com/${REPO}/`;
+export const ZIP = `https://codeload.github.com/${REPO}/zip/`;
+/** PowerShell expression for a file's raw link at the commit in $c. */
+export const fileUrlPs = (path) => `('${RAW}'+$c+'/${path}')`;
 export const STARTER_TEMPLATE = 'tools/starter-app/template';
 export const SCRIPTS = Object.freeze({ localChain: 'tools/local-chain/install.ps1', scan: 'tools/token-list/scan.ps1', starter: 'tools/starter-app/get.mjs' });
 
@@ -74,19 +77,18 @@ export function untar(buf) {
   return entries;
 }
 
-/** Every file at commit exactly as GitLab's archive ZIP unpacks it (git archive: line endings from .gitattributes). */
+/** Every file at commit exactly as GitHub's archive ZIP unpacks it (git archive: line endings from .gitattributes). */
 export const archiveAt = (commit, repo = ROOT) => untar(git(['archive', '--format=tar', commit], repo));
 
-/** Files under prefix at commit as GitLab's raw links serve them (the stored bytes). */
+/** Files under prefix at commit as GitHub's archive serves them (get.mjs reads the .tar.gz), paths relative to prefix. */
 export function blobsAt(commit, prefix, repo = ROOT) {
-  const paths = String(git(['ls-tree', '-r', '-z', '--name-only', commit, '--', prefix], repo)).split('\0').filter(Boolean);
-  return paths.map((p) => ({ path: p.slice(prefix.length + 1), bytes: git(['show', `${commit}:${p}`], repo) }));
+  return archiveAt(commit, repo).filter((e) => e.path.startsWith(`${prefix}/`)).map((e) => ({ path: e.path.slice(prefix.length + 1), bytes: e.bytes }));
 }
 
-/** Fingerprint of the whole repo at commit, exactly as GitLab's archive ZIP unpacks it. */
+/** Fingerprint of the whole repo at commit, exactly as GitHub's archive ZIP unpacks it. */
 export const archiveTreeSha256 = (commit, repo = ROOT) => treeSha256(archiveAt(commit, repo));
 
-/** Fingerprint of one folder at commit, as GitLab's raw files serve it. */
+/** Fingerprint of one folder at commit, as GitHub's archive serves it. */
 export const blobTreeSha256 = (commit, prefix, repo = ROOT) => treeSha256(blobsAt(commit, prefix, repo));
 
 export const fileSha256 = (commit, path, repo = ROOT) => sha256(git(['show', `${commit}:${path}`], repo));
@@ -106,7 +108,7 @@ export const readPin = (root = ROOT) => JSON.parse(readFileSync(join(root, PIN_F
 
 /** A PowerShell line that downloads one pinned .ps1, refuses it unless its SHA-256 matches, then runs it. */
 function psLine(pin, script, name, extra = '') {
-  return `$c='${pin.commit}'; $s=irm ('${fileUrl(script)}'+$c); ` +
+  return `$c='${pin.commit}'; $s=irm ${fileUrlPs(script)}; ` +
     `if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '${pin.scripts[script]}') { throw 'This is not the pinned ${name}. Nothing was run.' }; ` +
     `& ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '${pin.treeSha256}'${extra}`;
 }
@@ -117,7 +119,7 @@ export function lines(pin = readPin()) {
   return {
     localChain,
     localChainFull: `${localChain} -FullCheck`,
-    // In a .cmd file % starts a variable, so the %2F in the link is written %%2F.
+    // In a .cmd file % starts a variable: any % in the line is written %%.
     localChainCmd: `powershell.exe -NoProfile -Command "${localChain.replaceAll('%', '%%')}"`,
     scan: psLine(pin, SCRIPTS.scan, 'scan.ps1', ' -Port 8080'),
   };

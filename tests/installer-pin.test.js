@@ -56,7 +56,8 @@ test('the lines check the script before running it, and pass the code fingerprin
     const check = line.indexOf(`-ne '${pin.scripts[script]}') { throw`);
     assert.ok(check > 0 && check < line.indexOf('[scriptblock]::Create($s)'), 'checks before it runs');
     assert.ok(line.includes(`-Commit $c -TreeSha256 '${pin.treeSha256}'`));
-    assert.ok(line.includes(`irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/${encodeURIComponent(script)}/raw?ref='+$c)`));
+    assert.ok(line.includes(`irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/${script}')`));
+    assert.doesNotMatch(line, /gitlab|%/, 'GitHub raw link, nothing a .cmd file would mangle');
   }
 });
 
@@ -78,7 +79,7 @@ test('the scripts refuse to download without a pinned version, and only fetch th
     const t = read(p);
     assert.doesNotMatch(t, /[^\x00-\x7F]/, `${p} is ASCII (the line hashes its text as UTF-8)`);
     assert.match(t, /\[string\]\$Commit = '',\n  \[string\]\$TreeSha256 = ''/);
-    assert.match(t, /\$ZipUrl = "https:\/\/gitlab\.com\/api\/v4\/projects\/90164035\/repository\/archive\.zip\?sha=\$Commit"/);
+    assert.match(t, /\$ZipUrl = "https:\/\/codeload\.github\.com\/bawcejawn\/Koinos-Tools\/zip\/\$Commit"/);
     assert.match(t, /if \(\$Commit -notmatch '\^\[0-9a-f\]\{40\}\$' -or \$TreeSha256 -notmatch '\^\[0-9a-f\]\{64\}\$'\)/);
     const dl = t.indexOf('Invoke-WebRequest -Uri $ZipUrl');
     const check = t.indexOf('if ($got -ne $TreeSha256) { Fail');

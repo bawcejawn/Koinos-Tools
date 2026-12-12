@@ -87,8 +87,8 @@ if (-not $SourceDir -and -not $CheckOnly) {
     Fail 'Please paste the whole line from the guide page: it names the exact version to install and its fingerprint. Nothing was changed.'
   }
 }
-# GitLab's API (project 90164035): its archive link answers scripts; the web /-/archive/ link may ask for a browser check.
-$ZipUrl = "https://gitlab.com/api/v4/projects/90164035/repository/archive.zip?sha=$Commit"
+# GitHub's archive link for that one commit (codeload.github.com answers scripts with the ZIP itself).
+$ZipUrl = "https://codeload.github.com/bawcejawn/Koinos-Tools/zip/$Commit"
 
 $Npm = 'npm'
 if ($OnWindows) { $Npm = 'npm.cmd' }
