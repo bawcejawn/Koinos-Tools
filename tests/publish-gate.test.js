@@ -30,7 +30,10 @@ function makeCopy({ testPasses = true } = {}) {
   for (const f of ['build-pages.js', 'publish-gate.js']) copyFileSync(new URL(f, SCRIPTS), join(work, 'scripts', f));
   writeFileSync(join(work, 'site', 'index.html'), '<p>hi</p>\n');
   writeFileSync(join(work, 'a.test.js'), `import { test } from 'node:test'; import assert from 'node:assert';\ntest('planted', () => assert.equal(1, ${testPasses ? 1 : 2}));\n`);
-  writeFileSync(join(work, 'package.json'), JSON.stringify({ name: 'gate', private: true, type: 'module', scripts: { test: 'node --test a.test.js' } }));
+  // its own one-build list (AB-144: build-pages.js reads scripts/publish-steps.json): a contract build, the tests, the site
+  writeFileSync(join(work, 'scripts', 'publish-steps.json'), JSON.stringify({ builds: ['build:x-contract'], site: ['build:site'] }));
+  const say = (w) => `node -e "console.log('${w}')"`;
+  writeFileSync(join(work, 'package.json'), JSON.stringify({ name: 'gate', private: true, type: 'module', scripts: { test: 'node --test a.test.js', 'build:x-contract': say('contract built'), 'build:site': say('SITE BUILT') } }));
   git(work, 'add', '-A');
   git(work, 'commit', '-q', '-m', 'main');
   git(work, 'remote', 'add', 'origin', origin);
@@ -49,17 +52,18 @@ test('gate: a clean copy of main with passing tests gets past the gate (then run
   assert.deepEqual(checkTree({ cwd: c.work }).problems, []);
   const r = build(c.work);
   assert.match(r.out, /Publish gate: clean copy of GitLab main [0-9a-f]{40}/);
-  assert.match(r.out, /== npm run test ==/);
-  assert.match(r.out, /== npm run build:escrow-contract ==/, 'tests passed, so the build started (this tiny copy has no contracts)');
+  assert.match(r.out, /== npm run build:x-contract ==[\s\S]*== npm run test ==[\s\S]*== npm run build:site ==/);
+  assert.match(r.out, /SITE BUILT/, 'tests passed, so the site was built');
+  assert.equal(r.status, 0);
 });
 
-test('gate: a failing test stops the build before anything is built', { skip: !hasGit }, (t) => {
+test('gate: a failing test stops the build before anything to upload is built', { skip: !hasGit }, (t) => {
   const c = makeCopy({ testPasses: false });
   t.after(c.done);
   const r = build(c.work);
   assert.notEqual(r.status, 0);
   assert.match(r.out, /Stopped: npm run test failed\. Nothing to upload yet\./);
-  assert.doesNotMatch(r.out, /build:escrow-contract/);
+  assert.doesNotMatch(r.out, /build:site|SITE BUILT/);
   assert.doesNotMatch(r.out, /Done, from GitLab main/);
 });
 
@@ -76,7 +80,7 @@ test('gate: an edited, a new or a deleted file is refused, and nothing runs', { 
     assert.equal(r.status, 1);
     assert.match(r.out, /Stopped by the publish gate/);
     assert.match(r.out, /changes that are not on GitLab main/);
-    assert.doesNotMatch(r.out, /npm run test/);
+    assert.doesNotMatch(r.out, /npm run (test|build)/);
     c.git('reset', '-q', '--hard');
     c.git('clean', '-qfd');
   }

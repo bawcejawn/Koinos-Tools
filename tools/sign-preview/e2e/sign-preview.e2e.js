@@ -157,17 +157,21 @@ test('preview before signing, with real transactions on a local chain', { timeou
     await new Promise((r) => appServer.listen(0, '127.0.0.1', r));
     page.on('close', () => appServer.close());
     const APP = `http://localhost:${appServer.address().port}`;
-    // GitHub Pages answers with Access-Control-Allow-Origin: *, which the integrity check needs.
-    await page.route(`${base}/sign-preview/v1/preview.js`, async (route) => {
+    // Cloudflare Pages answers with Access-Control-Allow-Origin: *, which the integrity check needs.
+    await page.route(`${base}/sign-preview/v2/preview.js`, async (route) => {
       const res = await route.fetch();
       await route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': '*' } });
+    });
+    // TEST ONLY, in every frame: remember the id the add-on sends the box (to forge the box's own answer, AB-141)
+    await page.addInitScript(() => {
+      window.addEventListener('message', (e) => { if (e.data && e.data.kind === 'explain') window.__explainId = e.data.id; });
     });
     await page.goto(`${APP}/`);
     return page;
   }
   const frameOf = async (page) => {
     for (let i = 0; i < 150; i += 1) {
-      const f = page.frames().find((fr) => fr.url().includes('/sign-preview/v1/frame.html'));
+      const f = page.frames().find((fr) => fr.url().includes('/sign-preview/v2/frame.html'));
       if (f) return f;
       await page.waitForTimeout(100);
     }
@@ -183,8 +187,8 @@ test('preview before signing, with real transactions on a local chain', { timeou
     assert.match(await frame.textContent('#app'), /^http:\/\/localhost:\d+$/, 'the box says which site asked');
     assert.match(await frame.textContent('#operations'), new RegExp(`Send 2 TKN from ${A} to ${B}`));
     assert.equal(walletCalls, 0, 'the wallet is not asked while the box is open');
-    await frame.waitForSelector('#go:not([disabled])');
-    await frame.click('#go');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+    await page.click('[data-preview=continue]');
     assert.match(await result, /^sent 0x1220/);
     assert.equal(walletCalls, 1);
     assert.equal(await balanceB(), '200000000');
@@ -200,14 +204,28 @@ test('preview before signing, with real transactions on a local chain', { timeou
     assert.match(await frame.textContent('#verdict'), /Do not sign/);
     assert.match(await frame.textContent('#operations'), /unlimited amount of TKN/);
     assert.match(await frame.textContent('#operations'), /plain wallet, not an app/);
-    assert.equal(await frame.textContent('#go'), 'Continue anyway');
+    assert.equal(await page.textContent('[data-preview=continue]'), 'Continue anyway');
     // The app's own page cannot answer for the person: fake answers are ignored.
     await page.evaluate(() => {
       for (const id of ['', 'x', '0'.repeat(32)]) window.postMessage({ type: 'koinos-tx-preview', kind: 'answer', id, confirm: true }, '*');
     });
+    // AB-141: nor can the frame (it can't be pinned): its own "Continue" message, with the right id, is ignored
+    const forged = await frame.evaluate(() => {
+      if (!window.__explainId) return false;
+      window.parent.postMessage({ type: 'koinos-tx-preview', kind: 'answer', id: window.__explainId, confirm: true }, '*');
+      return true;
+    });
+    assert.equal(forged, true, 'the test sent the frame\'s own Continue message, with the right id');
     await page.waitForTimeout(500);
     assert.ok(await page.$('[data-koinos-tx-preview]'), 'the box is still open');
-    await frame.click('#cancel');
+    // a red verdict: Continue stays off until the person ticks "I read the warning"
+    await page.waitForTimeout(1200);
+    assert.equal(await page.getAttribute('[data-preview=continue]', 'disabled'), '', 'off before the tick');
+    await page.check('[data-preview=tick]');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])');
+    await page.uncheck('[data-preview=tick]');
+    assert.equal(await page.getAttribute('[data-preview=continue]', 'disabled'), '');
+    await page.click('[data-preview=cancel]');
     assert.match(await result, /^cancelled: You cancelled this transaction/);
     assert.equal(await page.$('[data-koinos-tx-preview]'), null, 'the box is gone');
     assert.equal(walletCalls, 1, 'the wallet was never asked');
@@ -245,8 +263,8 @@ test('preview before signing, with real transactions on a local chain', { timeou
     const page = await openApp();
     const result = page.evaluate(([a, x]) => window.signThenSend(a, x), [A, tx]);
     const frame = await frameOf(page);
-    await frame.waitForSelector('#go:not([disabled])', { timeout: 60_000 });
-    await frame.click('#go');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+    await page.click('[data-preview=continue]');
     assert.match(await result, /^sent 0x1220/);
     assert.equal(walletCalls, 3, 'signed once, sent once, and only one box');
     assert.equal(await balanceB(), '300000000');
@@ -260,7 +278,7 @@ test('preview before signing, with real transactions on a local chain', { timeou
     const result = page.evaluate(([a, x]) => window.send(a, x), [A, tx]);
     const frame = await frameOf(page);
     await frame.waitForSelector('#verdict:not([hidden])', { timeout: 60_000 });
-    await frame.click('#cancel', { timeout: 10_000 });
+    await page.click('[data-preview=cancel]', { timeout: 10_000 });
     assert.match(await result, /^cancelled/);
     assert.equal(walletCalls, 3);
     await page.close();
@@ -277,9 +295,9 @@ test('preview before signing, with real transactions on a local chain', { timeou
     assert.match(await frame.textContent('#verdict'), /Do not sign/);
     assert.match(await frame.textContent('#top-warnings'), /not the ones this transaction would sign/);
     await page.waitForTimeout(1500);
-    assert.equal(await frame.getAttribute('#go', 'disabled'), '', 'Continue stays off');
-    assert.equal(await frame.textContent('#go'), 'Cannot continue');
-    await frame.click('#cancel');
+    assert.equal(await page.getAttribute('[data-preview=continue]', 'disabled'), '', 'Continue stays off');
+    assert.equal(await page.textContent('[data-preview=continue]'), 'Cannot continue');
+    await page.click('[data-preview=cancel]');
     assert.match(await result, /^cancelled/);
     assert.equal(walletCalls, 3);
     await page.close();
@@ -306,7 +324,7 @@ test('preview before signing, with real transactions on a local chain', { timeou
     const frame = await frameOf(page);
     await frame.waitForSelector('#verdict:not([hidden])');
     assert.match(await frame.textContent('#operations'), /program code/);
-    await frame.click('#cancel');
+    await page.click('[data-preview=cancel]');
     await page.waitForFunction(() => /You pressed Cancel/.test(document.querySelector('#status')?.textContent ?? ''));
     await page.close();
   });

@@ -125,7 +125,7 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
   }
   const frameOf = async (page) => {
     for (let i = 0; i < 150; i += 1) {
-      const f = page.frames().find((fr) => fr.url().includes('/sign-preview/v1/frame.html'));
+      const f = page.frames().find((fr) => fr.url().includes('/sign-preview/v2/frame.html'));
       if (f) return f;
       await page.waitForTimeout(100);
     }
@@ -164,8 +164,8 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     // read; on mainnet it says "Send 2.5 KOIN ..." (the sign preview's own tests check that).
     assert.match(await frame.textContent('#operations'), new RegExp(info.koin.address));
     assert.equal(walletCalls, 0, 'the wallet waits for the box');
-    await frame.waitForSelector('#go:not([disabled])');
-    await frame.click('#go');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+    await page.click('[data-preview=continue]');
     await status(page, /^Done: sent 2\.5 /);
     assert.equal(walletCalls, 1);
     assert.equal(await balance(B), '250000000');
@@ -184,7 +184,7 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     await page.click('#send');
     const frame = await frameOf(page);
     await frame.waitForSelector('#verdict:not([hidden])', { timeout: 60_000 });
-    await frame.click('#cancel');
+    await page.click('[data-preview=cancel]');
     await status(page, /^Cancelled\. Nothing was signed or sent\.$/);
     assert.equal(walletCalls, before);
     assert.equal(await balance(B), '250000000');
@@ -199,8 +199,8 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     await page.fill('#amount', '1');
     await page.click('#send');
     const frame = await frameOf(page);
-    await frame.waitForSelector('#go:not([disabled])', { timeout: 60_000 });
-    await frame.click('#go');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+    await page.click('[data-preview=continue]');
     await status(page, /wallet said no/);
     assert.equal(await balance(B), '250000000');
     await page.close();
@@ -214,8 +214,8 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
     await page.fill('#amount', '1');
     await page.click('#send');
     const frame = await frameOf(page);
-    await frame.waitForSelector('#go:not([disabled])', { timeout: 60_000 });
-    await frame.click('#go');
+    await page.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+    await page.click('[data-preview=continue]');
     await status(page, /^The wallet changed the transaction or did not sign it\. Nothing was sent\.$/);
     assert.equal(nodeCalls.filter((m) => m === 'chain.submit_transaction').length, sends);
     assert.equal(await balance(B), '250000000');

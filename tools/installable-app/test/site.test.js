@@ -65,7 +65,7 @@ test('offline copy: only this site\'s own GET requests, never the preview add-on
 
 test('every page of the hub allows its manifest and the offline copy in its CSP; frozen and book pages untouched', () => {
   const files = readdirSync(new URL('site/', root), { recursive: true }).map(String).map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => f.endsWith('.html') && !/^(lib|book|sign-preview\/v1)\//.test(f));
+    .filter((f) => f.endsWith('.html') && !/^(lib|book|sign-preview\/v[12])\//.test(f));
   let n = 0;
   for (const f of files) {
     const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(read(`site/${f}`))?.[1];
@@ -75,7 +75,7 @@ test('every page of the hub allows its manifest and the offline copy in its CSP;
     if (f !== 'offline.html') assert.match(csp, /worker-src 'self'/, f);
   }
   assert.ok(n > 60, `${n} pages`);
-  assert.doesNotMatch(read('site/sign-preview/v1/frame.html'), /manifest-src/);
+  for (const v of ['v1', 'v2']) assert.doesNotMatch(read(`site/sign-preview/${v}/frame.html`), /manifest-src/);
   assert.match(read('tools/kit/scaffold/templates.js'), /manifest-src 'self'; worker-src 'self'/);
 });
 

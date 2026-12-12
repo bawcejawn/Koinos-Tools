@@ -13,3 +13,11 @@
 /sign-preview/v1/frame.html
   ! Content-Security-Policy
   ! X-Frame-Options
+
+/sign-preview/v2/frame
+  ! Content-Security-Policy
+  ! X-Frame-Options
+
+/sign-preview/v2/frame.html
+  ! Content-Security-Policy
+  ! X-Frame-Options
