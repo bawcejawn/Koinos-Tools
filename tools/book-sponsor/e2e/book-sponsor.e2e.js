@@ -159,7 +159,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await raw(unsealed, [upload(unsealed.getAddress(), readFileSync(PROXY), false)]);
     await assert.rejects(raw(sKey, [upload(SPONSOR, bytecode), await init({ ...good, tokens: [unsealed.getAddress()] })]), /a sealed contract/);
     // This code also refuses a sealed contract that is not a proven reward token (another sponsor, say).
-    await assert.rejects(setupSponsor({ provider, nodeUrl, signer: sKey, bytecode, settings: { ...settings, tokens: [BUN, plain] }, network: 'test' }), /not a proven Koinos Tools reward token/);
+    await assert.rejects(setupSponsor({ provider, nodeUrl, signer: sKey, bytecode, settings: { ...settings, tokens: [BUN, plain] }, network: 'test' }), /not a checked Koinos Tools reward token/);
 
     const done = await setupSponsor({ provider, nodeUrl, signer: sKey, bytecode, settings, network: 'test' });
     assert.equal(done.read.proven, true);
@@ -437,7 +437,7 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     await page.fill('#koin-address', KOIN);
     await page.fill('#bun-address', OWNER);
     await page.click('#sponsor-setup');
-    await statusIs('sponsor-status', /not a proven Koinos Tools reward token|reward tokens only/);
+    await statusIs('sponsor-status', /not a checked Koinos Tools reward token|reward tokens only/);
 
     await page.selectOption('#bun-account', bunAcc.getAddress());
     await page.click('#bun-setup');
@@ -584,10 +584,10 @@ test('book Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) =
     // Check: each address, and one that is neither.
     await page.fill('#check-address', bunAcc.getAddress());
     await page.click('#check');
-    await statusIs('check-status', /Bun Coin \(BUN\): a proven Koinos Tools reward token/);
+    await statusIs('check-status', /Bun Coin \(BUN\): a checked Koinos Tools reward token/);
     await page.fill('#check-address', sponsorAcc.getAddress());
     await page.click('#check');
-    await statusIs('check-status', /A proven book sponsor.*KOIN contract: .*read from/);
+    await statusIs('check-status', /A checked book sponsor.*KOIN contract: .*read from/);
     await page.fill('#check-address', OWNER);
     await page.click('#check');
     await page.waitForFunction(() => document.getElementById('check-status').className.includes('bad'));

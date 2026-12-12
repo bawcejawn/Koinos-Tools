@@ -164,7 +164,7 @@ test('FLOUR taxed reward token on a local chain', { timeout: 40 * 60_000 }, asyn
     assert.throws(() => checkFlourSettings({ ...TEST_FLOUR, pair: POOL }), /different/);
     assert.throws(() => checkFlourSettings({ ...TEST_FLOUR, owner: FLOUR }, { wallet: FLOUR }), /not be the new token account/);
     await assert.rejects(setupFlour({ provider, nodeUrl, signer: flourKey, bytecode, settings: TEST_FLOUR, network: 'mainnet' }), /not Koinos mainnet/);
-    await assert.rejects(setupFlour({ provider, nodeUrl, signer: flourKey, bytecode, settings: { ...TEST_FLOUR, pair: ALICE }, network: 'test' }), /proven Koinos Tools reward token/);
+    await assert.rejects(setupFlour({ provider, nodeUrl, signer: flourKey, bytecode, settings: { ...TEST_FLOUR, pair: ALICE }, network: 'test' }), /checked Koinos Tools reward token/);
     await assert.rejects(setupFlour({ provider, nodeUrl, signer: flourKey, bytecode, settings: TEST_FLOUR, network: 'mainnet' }), /not Koinos mainnet|pairs only with BUN/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
