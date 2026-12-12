@@ -749,8 +749,9 @@ $('link').addEventListener('input', disarm);
 
 // ---------- put the contract on a chain ----------
 
-// The published builds, from this site. Koinos: checked against the pinned fingerprint before use. EVM: the new
-// contract's code is checked against RUNTIME_CODE once it is on the chain (deployEvmHtlc).
+// The published builds, from this site. Koinos: checked against the pinned fingerprint before use. EVM: the creation
+// code is checked against CREATION_CODE before the wallet is asked, and the new contract's code against RUNTIME_CODE
+// once it is on the chain (deployEvmHtlc, AB-151).
 async function loadBuild(chain) {
   if (chain.kind === 'koinos') {
     const res = await fetch('../lib/cross-chain-swap/htlc.wasm');
@@ -795,7 +796,7 @@ $('deploy').addEventListener('click', async () => {
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. ${fillContract(chain.key, r.htlc)}`, 'ok');
     } else {
       if (!state.evm || !window.ethereum) throw new Error('Connect MetaMask first (section 1).');
-      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), onStep });
+      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), network: chain.network, onStep });
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.address}. ${fillContract(chain.key, r.address)}`, 'ok');
     }
   } catch (e) {

@@ -19,6 +19,11 @@ export const RUNTIME_CODE = Object.freeze({
   '1697ec78a6573cdaa758ebeff3266c69414ed3083c2903cf4ca7a4674df43072': 'afp-htlc-fee/3',
 });
 export const FEE_TEMPLATE = 'afp-htlc-fee/3';
+// AB-151: SHA-256 of the creation code deployEvmHtlc may send (= evm/creation.sha256, a test checks it): the build
+// file the page loads is checked before the wallet is asked, so a changed HtlcSwap.json can't deploy other code.
+export const CREATION_CODE = Object.freeze({
+  b6fe3d6417abab756a7f1c3a7ba9e2b972b03192e067c35d117c46a621ab3085: 'koinos-tools-htlc/4',
+});
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
 export const maxEvmFee = (amount) => (BigInt(amount) * FEE_BPS) / 10000n;
 export const NATIVE = '0x0000000000000000000000000000000000000000';
@@ -417,11 +422,17 @@ export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_
 }
 
 /**
- * Puts the swap contract on a TEST network (mainnets are refused): the wallet sends the published build, then
- * the new contract's code is checked against RUNTIME_CODE. bytecode: the creation code from evm/build/HtlcSwap.json.
+ * Puts the swap contract on a chain: the wallet sends the published build, then the new contract's code is checked
+ * against RUNTIME_CODE. bytecode: the creation code from evm/build/HtlcSwap.json; it must match CREATION_CODE before
+ * the wallet is asked (AB-151). A chain that is not on the test list (EVM_TEST_IDS) is a mainnet: refused unless the
+ * caller says network 'mainnet' for a mainnet chain (Carl's own ticked step on the page; Claude never runs it).
  */
-export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, network = 'test', waitMs = 180_000, sleep = pause, onStep = () => {} }) {
   if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
+  if (!CREATION_CODE[await sha256Hex(hexToBytes(bytecode))]) throw new Error('This is not the swap contract build published by Koinos Tools. Nothing was sent.');
+  if (!isEvmTestChainId(chain?.chainId) && !(network === 'mainnet' && chain?.network === 'mainnet')) {
+    throw new Error('This is a mainnet: the swap contract is put there only as the mainnet step. Nothing was sent.');
+  }
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, data: bytecode, value: '0x0', chainId: hexChain(chain) }] });

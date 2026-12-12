@@ -1,6 +1,7 @@
 // The EVM side: keccak, selectors, addresses, the transactions built, reads only, and the wallet checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { keccak_256 as nobleKeccak } from '@noble/hashes/sha3';
 import { keccak256 } from '../src/keccak.js';
 import { CHAINS } from '../src/chains.js';
@@ -176,22 +177,38 @@ test('a failed or redirected transaction is reported, never shown as done', asyn
   });
 });
 
-test('deploy: refused on a mainnet before the wallet is asked; a contract with other code is reported', async () => {
+test('deploy: refused on a mainnet before the wallet is asked; a contract with other code is reported', async (t) => {
   const { deployEvmHtlc } = await import('../src/evm.js');
+  await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode: '' }), /did not load/);
+  // AB-151: creation code that is not the published build is refused before the wallet is asked, on every chain
+  for (const chain of [SEPOLIA, CHAINS['evm-8453']]) {
+    const w = fakeWallet({ chainId: `0x${chain.chainId.toString(16)}` });
+    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain, from: A, bytecode: '0x6000', network: chain.network }), /not the swap contract build published/);
+    assert.deepEqual(w.asked, []);
+  }
+  const build = new URL('../evm/build/HtlcSwap.json', import.meta.url);
+  if (!existsSync(build)) { t.skip('build the EVM contract first (npm run build:htlc-evm)'); return; }
+  const { bytecode } = JSON.parse(readFileSync(build, 'utf8'));
+  // AB-151: a mainnet chain (not on the test list) only as the mainnet step, even with the published build
+  for (const chain of [CHAINS['evm-8453'], { ...SEPOLIA, chainId: 8453 }, { ...SEPOLIA, chainId: 999999 }]) {
+    const w = fakeWallet({ chainId: `0x${chain.chainId.toString(16)}` });
+    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain, from: A, bytecode }), /This is a mainnet/);
+    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain, from: A, bytecode, network: 'test' }), /This is a mainnet/);
+    assert.deepEqual(w.asked, []);
+  }
   await withNode({ eth_chainId: '0x1' }, async () => {
     const w = fakeWallet({ chainId: '0x1' });
-    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000' }), /MAINNET/);
+    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, bytecode }), /MAINNET/);
     assert.deepEqual(w.asked, []);
   });
-  await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode: '' }), /did not load/);
   const made = { status: '0x1', to: null, contractAddress: HTLC.toLowerCase(), logs: [] };
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: made, eth_getCode: '0x6001' }, async () => {
     const w = fakeWallet();
-    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000', sleep: async () => {} }), /not a swap contract published by Koinos Tools/);
-    assert.deepEqual(w.asked.at(-1), { from: A, data: '0x6000', value: '0x0', chainId: '0xaa36a7' }); // a create: no `to`
+    await assert.rejects(deployEvmHtlc({ wallet: w, url: 'http://x', chain: SEPOLIA, from: A, bytecode, sleep: async () => {} }), /not a swap contract published by Koinos Tools/);
+    assert.deepEqual(w.asked.at(-1), { from: A, data: bytecode, value: '0x0', chainId: '0xaa36a7' }); // a create: no `to`
   });
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { ...made, to: B, contractAddress: null } }, async () => {
-    await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode: '0x6000', sleep: async () => {} }), /did not create a contract/);
+    await assert.rejects(deployEvmHtlc({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, bytecode, sleep: async () => {} }), /did not create a contract/);
   });
 });
 
