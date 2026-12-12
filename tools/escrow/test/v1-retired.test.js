@@ -91,7 +91,11 @@ test('AB-114: on mainnet every take is confirmed on the second node after the de
   const confirm = sendBody.indexOf("if (network === 'mainnet' || secondProvider) await confirmOnSecondNode({ provider: secondProvider, network, escrow, deal });");
   assert.ok(confirm > 0);
   assert.ok(confirm > sendBody.indexOf('buildTakeOperations') && confirm < sendBody.indexOf('await signAndSend('));
-  assert.match(app, /const second = secondNodeFor\(net\.rpc, net\.network\);[\s\S]{0,400}secondProvider: second \? new TimeoutProvider\(\[second\]\) : null,/);
+  assert.match(app, /function secondNode\(net\) \{\s*const url = secondNodeFor\(net\.rpc, net\.network\);\s*return url \? \{ secondProvider: new TimeoutProvider\(\[url\]\), secondNodeUrl: url \} : \{\};/);
+  // the take and the new deal both pass the second node and what the page showed for each token (AB-114 page half)
+  assert.match(app, /action, id: deal\.id, expect: deal,[\s\S]{0,120}\.\.\.secondNode\(net\), shown: shownTokens\(ctx\.metas\),/);
+  assert.match(app, /action: 'create', form, expect: state\.reviewedArgs,[\s\S]{0,120}\.\.\.secondNode\(net\), shown: shownTokens\(metas\),/);
+  assert.match(app, /actionButton\('Take', 'take', deal, [^\n]*\{ \.\.\.ctx, metas \}/);
   // the second node is allowed by the page's Content-Security-Policy
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   for (const u of SECOND_NODES.mainnet) assert.ok(csp.includes(u), u);
