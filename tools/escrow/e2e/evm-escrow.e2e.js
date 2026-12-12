@@ -493,3 +493,42 @@ contract RefusingMaker {
     for (const k of Object.keys(seen)) assert.ok(seen[k] > 0, `the run covered ${k}`);
   });
 });
+
+// Audit AB-124 (2026-12-11): no lying node needed. A dropped block (here evm_snapshot / evm_revert, like an unsafe L2
+// head that is replaced) gives deal number 1 to ANOTHER deal of the maker's. The take the taker already signed for the
+// deal they reviewed must then fail, because version 3's take names both tokens and amounts.
+test('AB-124: a take signed for one deal never buys a different deal that later gets the same number', { timeout: 5 * 60_000 }, async (t) => {
+  const evm = await startEvmChain({ port: 18951 });
+  t.after(() => evm.stop());
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const aw = (a) => a.slice(2).toLowerCase().padStart(64, '0');
+  const enc = (s, d) => `${'40'.padStart(64, '0')}${word(d)}${word(s.length)}${Buffer.from(s).toString('hex').padEnd(64, '0')}`;
+  const MAKE = selector('make(address,uint256,address,uint256,address,uint64)');
+  const [D, FEE, M, K] = evm.accounts.map((a) => a.toLowerCase());
+  const E = (await evm.deploy(D, compile('EscrowFee', ESCROW_SOL).bytecode + aw(FEE))).toLowerCase();
+  const T = buildEvmTestContracts();
+  const WETH = (await evm.deploy(D, `${T.TestToken}${enc('WETH', 18)}`)).toLowerCase();
+  const JUNK = (await evm.deploy(D, `${T.TestToken}${enc('WETH', 18)}`)).toLowerCase();
+  for (const tk of [WETH, JUNK]) {
+    await evm.send(D, { to: tk, data: selector('mint(address,uint256)') + aw(M) + word(10n ** 24n) });
+    await evm.send(M, { to: tk, data: selector('approve(address,uint256)') + aw(E) + word(10n ** 24n) });
+  }
+  const now = Number(BigInt((await evm.raw('eth_getBlockByNumber', ['latest', false])).timestamp));
+  const snap = await evm.raw('evm_snapshot');
+  // what the taker reviews: deal 1 sells 1 WETH for 1 coin
+  assert.equal(await reverted(evm.send(M, { to: E, data: MAKE + aw(WETH) + word(10n ** 18n) + aw(NATIVE) + word(10n ** 18n) + aw(NATIVE) + word(now + 86400) })), 'ok');
+  const reviewed = await readEvmDeal(evm.url, E, 1n);
+  const tx = buildEvmTake(E, reviewed, { payFee: maxEscrowFee(reviewed.wantAmount), getFee: maxEscrowFee(reviewed.sellAmount), template: 'afp-escrow-fee/3', nowMs: now * 1000 });
+  // that block is dropped; the maker's other deal (10^24 units of a same-named token) lands first and gets number 1
+  await evm.raw('evm_revert', [snap]);
+  assert.equal(await reverted(evm.send(M, { to: E, data: MAKE + aw(JUNK) + word(10n ** 24n) + aw(NATIVE) + word(10n ** 18n) + aw(NATIVE) + word(now + 86400) })), 'ok');
+  const r = await reverted(evm.send(K, { to: tx.to, data: tx.data, value: tx.value, gas: tx.gas }));
+  assert.notEqual(r, 'ok', 'the taker paid for a deal they never reviewed');
+  assert.equal(await readEvmBalance(evm.url, JUNK, K), 0n);
+  assert.equal((await readEvmDeal(evm.url, E, 1n)).state, 'open', 'the other deal is untouched');
+  // legitimate use: a take built for the deal that is really there goes through
+  const real = await readEvmDeal(evm.url, E, 1n);
+  const ok = buildEvmTake(E, real, { payFee: maxEscrowFee(real.wantAmount), getFee: maxEscrowFee(real.sellAmount), template: 'afp-escrow-fee/3', nowMs: now * 1000 });
+  assert.equal(await reverted(evm.send(K, { to: ok.to, data: ok.data, value: ok.value, gas: ok.gas })), 'ok');
+  assert.equal(await readEvmBalance(evm.url, JUNK, K), 10n ** 24n - maxEscrowFee(10n ** 24n), "the deal, less the 0.15% fee");
+});
