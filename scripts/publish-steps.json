@@ -1,5 +1,5 @@
 {
-  "about": "What a publish runs, in order (audit AB-144): the one list for npm run build:pages and for the PC runner (site-jobs update.mjs reads it from the commit it tests). builds: every contract build (they publish nothing; built first so no test skips for a missing build). Then every test. Then site: the Koinos Tools site, the book and Pocket Signer exports (before book:forward), the lists made from the repo's own chain memory. No step reads a Koinos node; scam-reports reads this repo's own GitLab issues and never stops the build.",
+  "about": "What a publish runs, in order (audit AB-144): the one list for npm run build:pages and for the PC runner (site-jobs update.mjs reads it from the commit it tests). builds: every contract build (they publish nothing; built first so no test skips for a missing build). Then every test. Then site: the Koinos Tools site, the book and Pocket Signer exports (before book:forward), the lists made from the repo's own chain memory. No step reads a Koinos node; scam-reports reads this repo's own GitHub issues and never stops the build.",
   "builds": [
     "build:twap-contract",
     "build:escrow-contract",
@@ -45,7 +45,7 @@
     ],
     [
       "scam-reports",
-      "--gitlab",
+      "--github",
       "--keep-on-fail"
     ],
     [

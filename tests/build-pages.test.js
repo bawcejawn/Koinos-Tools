@@ -25,9 +25,9 @@ test('build:pages runs the repo\'s own list: every contract build, then every te
   for (const n of ['book:export', 'pocket-signer:export']) assert.ok(names.indexOf(n) < names.indexOf('book:forward'), n);
 });
 
-test('no publish step reads a Koinos node (only scam-reports reads this repo\'s own GitLab issues, and keeps going if it can\'t)', () => {
+test('no publish step reads a Koinos node (only scam-reports reads this repo\'s own GitHub issues, and keeps going if it can\'t)', () => {
   const nodeReaders = ['health-board', 'mana-costs', 'pool-depth', 'chain-memory:refresh', 'token-grades', 'this-week', 'egg-hunt:eggs'];
   for (const n of nodeReaders) assert.ok(!names.includes(n), n);
   const scam = STEPS.find((s) => Array.isArray(s) && s[0] === 'scam-reports');
-  assert.deepEqual(scam, ['scam-reports', '--gitlab', '--keep-on-fail']);
+  assert.deepEqual(scam, ['scam-reports', '--github', '--keep-on-fail']);
 });

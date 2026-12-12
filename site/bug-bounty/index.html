@@ -62,7 +62,7 @@
           <option value="open">Open bounties</option>
           <option value="all">All, with closed ones</option>
         </select>
-        <a class="button" id="post" href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new">Post a bounty</a>
+        <a class="button" id="post" href="https://github.com/bawcejawn/Koinos-Tools/issues/new">Post a bounty</a>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -74,7 +74,7 @@
       </details>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="bounties" class="bounties"></div>
-      <p class="notice warn"><strong>Never post a bug in public</strong>, not on GitLab, Telegram or Discord: someone could
+      <p class="notice warn"><strong>Never post a bug in public</strong>, not on GitHub, Telegram or Discord: someone could
         use it before it is fixed. Use the project's private contact.</p>
     </section>
 
@@ -92,7 +92,7 @@ for (const b of listBounties(file)) console.log(b.project, fundingStatus(b, awai
       <h3>How it works</h3>
       <ul>
         <li>Bounties are in <code>site/bug-bounty/bounties.json</code> (<code>koinos-bug-bounties/1</code>), added by hand
-          from GitLab issues after a format check. A damaged list shows nothing.</li>
+          from GitHub issues after a format check. A damaged list shows nothing.</li>
         <li>The page reads the balance of each bounty's reward address (<code>balance_of</code>, read only) and compares it with
           the top reward. We hold no money and run no escrow: best practice is a 2-of-3
           <a href="../multisig/">multisig</a> with someone outside the project.</li>
@@ -101,11 +101,11 @@ for (const b of listBounties(file)) console.log(b.project, fundingStatus(b, awai
       <h3>What already exists</h3>
       <p>Immunefi and HackerOne run bounty programs for big chains, with paid triage. Koinos has none: projects post
         rewards in their own chats, with no way to check the money is there.
-        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/bug-bounty">the tool's README</a>.</p>
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/bug-bounty">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -9,7 +9,7 @@ Page: https://koinos-tools.pages.dev/token-profile/
   checking (the signer must be the token's own address; uses `tools/wallet-proof`'s signer check), share links and the
   listed file. No network: nothing is read from the chain, nothing is sent.
 - `src/cli.js` (`npm run token-profile -- add "<link>"`, `check`): lists a checked profile in `site/token-profile/profiles.json`.
-- Owners ask for a listing with the GitLab issue template `.gitlab/issue_templates/token-profile.md`.
+- Owners ask for a listing with the GitHub issue form `.github/ISSUE_TEMPLATE/token-profile.yml`.
 
 ## Tests
 

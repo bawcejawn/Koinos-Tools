@@ -32,7 +32,7 @@ test('every Copy button points at a block on the page', () => {
 
 test('the install line pins an exact commit, and the import path in the snippets exists', async () => {
   const page = read('site/koilib-fixes/index.html');
-  assert.match(page, /npm install gitlab:bawcejawn-group\/koinos-tools#[0-9a-f]{40}</);
+  assert.match(page, /npm install github:bawcejawn\/Koinos-Tools#[0-9a-f]{40}</);
   const paths = [...page.matchAll(/from 'koinos-tools\/([^']+)'/g)].map((m) => m[1]);
   assert.ok(paths.length >= 2);
   const api = await import('../src/index.js');

@@ -11,4 +11,4 @@ post rewards in chats. We build on our multisig (item 38) for holding reward mon
 **How it is built.** The roadmap said "held in escrow", but we run no escrow and hold no money (A Few Pools owns
 escrow, and a contract of ours would need its own audit). Instead each bounty names the address that holds its reward
 money and the board reads that balance live: a bounty that is not funded says so. A list file on this site, added
-by hand from GitLab issues, keeps junk out. Payouts carry their transaction id, so anyone can check them.
+by hand from GitHub issues, keeps junk out. Payouts carry their transaction id, so anyone can check them.

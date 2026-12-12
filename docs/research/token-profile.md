@@ -20,7 +20,7 @@ We build on our own wallet proof (item 57): the same "sign message" in Kondor, t
   from the checked bytes (`createImageBitmap`), so the site's strict CSP needs no `data:` or `blob:` pictures. Never SVG (it can carry scripts) and never a link to another site (that would
   tell the other site who looks).
 - Sharing: the whole profile goes after the # of a link, which browsers never send to a server. Listing: the owner
-  opens a GitLab issue (template `token-profile`) with the link; `npm run token-profile -- add "<link>"` checks it and
+  opens a GitHub issue (form `token-profile.yml`) with the link; `npm run token-profile -- add "<link>"` checks it and
   adds it to `site/token-profile/profiles.json`. The page checks every listed profile again in the browser on load.
 - A profile is not a grade: the page links the token's report card, holders, contract safety and pools next to it.
 - Item 87 (token logos) can reuse these signed logos for the token list.

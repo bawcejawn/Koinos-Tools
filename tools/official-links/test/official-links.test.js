@@ -98,14 +98,14 @@ test('the old github.io addresses are retired: danger, with the new address', ()
   for (const u of ['https://www.pocket-signer.pages.dev', 'https://abc123.pocket-signer.pages.dev']) assert.equal(level(u), 'warning', u + ': a Cloudflare preview copy, not the site');
 });
 
-test('AB-129: the suspended GitHub account and the old github.io sites are never official, the GitLab repo is', () => {
-  for (const u of ['https://github.com/bawcejawn/Koinos-Tools', 'https://github.com/BAWCEJAWN/koinos-tools/tree/main', 'https://github.com/bawcejawn',
-    'https://bawcejawn.github.io/Koinos-Tools/', 'https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']) {
+test('AB-129: the old github.io sites are never official; the GitHub repo and its GitLab backup are', () => {
+  for (const u of ['https://bawcejawn.github.io/Koinos-Tools/', 'https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']) {
     assert.equal(level(u), 'danger', u);
     assert.match(checkLink(u, dir).text, /no longer ours/);
   }
+  assert.equal(level('https://github.com/bawcejawn/Koinos-Tools'), 'official');
+  assert.equal(level('https://github.com/bawcejawn/Koinos-Tools/tree/main/tools'), 'official');
   assert.equal(level('https://gitlab.com/bawcejawn-group/koinos-tools'), 'official');
-  assert.equal(level('https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools'), 'official');
   // no site in the list is on a retired host or account
   for (const p of dir.projects) for (const site of p.sites) assert.notEqual(level(site), 'danger', site);
 });

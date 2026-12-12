@@ -45,7 +45,7 @@ test('scripts come from this site only, with no inline script and no eval', () =
 
 test('the page links only to this project and to KoinosScan for addresses', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
+  for (const host of hosts) assert.equal(host, 'github.com', host);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);
   // Links to other tools go to a fixed set of this site's own pages.
   assert.match(app, /TOOL_PAGES = new Set\(\['allowances', 'token-list', 'source-verification', 'upgrade-transparency', 'token-launch', 'report-scam'\]\)/);

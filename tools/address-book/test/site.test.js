@@ -38,7 +38,7 @@ test('scripts come from this site only, with no inline script and no koilib', ()
 
 test('links go only to this project and to its own tool pages', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.equal(host, 'gitlab.com', host);
+  for (const host of hosts) assert.equal(host, 'github.com', host);
   for (const folder of [...app.matchAll(/pageLink\('([a-z-]+)'/g)].map((m) => m[1])) {
     assert.ok(read(`site/${folder}/app.js`).includes("params.get('address')"), `${folder} reads ?address=`);
   }

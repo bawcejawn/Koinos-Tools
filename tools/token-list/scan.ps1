@@ -54,7 +54,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # makes downloads much faster in Windows PowerShell 5.1
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 
-$IssueUrl = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issue[title]=Contract%20scan%20result'
+$IssueUrl = 'https://github.com/bawcejawn/Koinos-Tools/issues/new?title=Contract%20scan%20result'
 $Mainnet = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA=='
 $Marker = '.koinos-tools-scan'
 $MinNode = 22

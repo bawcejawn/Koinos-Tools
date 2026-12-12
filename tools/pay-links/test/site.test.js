@@ -39,7 +39,7 @@ test('nodes: mainnet is the official node, local is the kit; links outside open 
   assert.match(pay, /rpc: 'https:\/\/api\.koinos\.io'/);
   assert.match(pay, new RegExp(`rpc: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
   assert.match(app, /onMainnet|network === 'mainnet'\) box\.append\(el\('a'/, 'explorer link on mainnet only');
 });

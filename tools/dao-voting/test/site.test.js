@@ -71,7 +71,7 @@ test('the site build copies the library and everything it imports', () => {
 
 test('links on the page go only to Kondor\'s store page, Koinos docs and this project', () => {
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of hosts) assert.ok(['gitlab.com', 'chromewebstore.google.com'].includes(host), host);
+  for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
 });
 
 test('a shared link can\'t swap in another DAO contract on mainnet, and the make-a-DAO review shows the token address', () => {

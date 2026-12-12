@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The whole Koinos Tools site in one command, the steps in scripts/publish-steps.json (no node reads; the only
-// network read is this repo's own confirmed scam reports on GitLab, which never stops the build):
+// network read is this repo's own confirmed scam reports on GitHub, which never stops the build):
 // contract builds, every test, site/lib, the book forwarding page, then the lists made from the repo's own chain memory.
 // Output: site/ (Koinos Tools), tools/book-site/out/ (the book), tools/pocket-signer/out/ (Pocket Signer). Used on Carl's PC (site-jobs) and by anyone checking a clean copy.
 //   npm ci && npm run build:pages

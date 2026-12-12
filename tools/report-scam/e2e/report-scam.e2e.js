@@ -59,7 +59,7 @@ test('report-scam page', { timeout: 5 * 60_000 }, async (t) => {
     const text = await page.textContent('#reports');
     assert.match(text, /fake airdrop or giveaway/);
     assert.match(text, /Report #3/);
-    assert.equal(await page.getAttribute('#reports a', 'href'), 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/3');
+    assert.equal(await page.getAttribute('#reports a', 'href'), 'https://github.com/bawcejawn/Koinos-Tools/issues/3');
     assert.equal(await page.getAttribute('#reports a', 'rel'), 'noopener noreferrer');
     await page.fill('#q', 'https://www.K0INDX.com/anything');
     assert.match(await page.textContent('#status'), /Reported as a scam/);
@@ -80,11 +80,14 @@ test('report-scam page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(opened.length, 1);
     const [href, target, features] = opened[0];
     const u = new URL(href);
-    assert.equal(u.origin + u.pathname, 'https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new');
-    assert.match(u.searchParams.get('issue[description]'), /A website\n\n### Address or link\n\nclaim-free-koin\.xyz\n\n### What kind of scam\?\n\nFake website/);
+    assert.equal(u.origin + u.pathname, 'https://github.com/bawcejawn/Koinos-Tools/issues/new');
+    assert.equal(u.searchParams.get('template'), 'scam-report.yml');
+    assert.equal(u.searchParams.get('kind'), 'A website');
+    assert.equal(u.searchParams.get('target'), 'claim-free-koin.xyz');
+    assert.equal(u.searchParams.get('reason'), 'Fake website');
     assert.equal(target, '_blank');
     assert.equal(features, 'noopener,noreferrer');
-    assert.match(await page.textContent('#report-status'), /GitLab opened in a new tab/);
+    assert.match(await page.textContent('#report-status'), /GitHub opened in a new tab/);
     assert.deepEqual(seen.errors, []);
     await page.close();
   });

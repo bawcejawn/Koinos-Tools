@@ -3,14 +3,14 @@
 //
 // No new contract and no escrow run by us: each bounty names the address that holds its reward money (best a 2-of-3
 // multisig with someone outside the project) and the board reads that balance live, so anyone can see a bounty is
-// really funded. Bounties are listed by hand in site/bug-bounty/bounties.json from GitLab issues, after a check.
+// really funded. Bounties are listed by hand in site/bug-bounty/bounties.json from GitHub issues, after a check.
 // Payouts are listed with their transaction, which anyone can open in the transaction explainer.
 // Bugs are NEVER posted publicly: the board sends researchers to the project's own private contact.
 
 import { addressBytes, formatUnits } from '../../kit/src/chain-read.js';
 
 export const FORMAT = 'koinos-bug-bounties/1';
-export const REPO = 'bawcejawn-group/koinos-tools';
+export const REPO = 'bawcejawn/Koinos-Tools';
 export const SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low']);
 export const SEVERITY_WORDS = Object.freeze({
   critical: 'Critical: coins can be stolen or locked forever',
@@ -53,7 +53,7 @@ export function bountyProblems(b) {
   }
   if (!['open', 'closed'].includes(b?.status)) p.push(`${where}: status must be open or closed`);
   if (!DATE.test(String(b?.posted ?? ''))) p.push(`${where}: posted must be YYYY-MM-DD`);
-  if (!Number.isInteger(b?.issue) || b.issue < 1) p.push(`${where}: issue must be the GitLab issue number`);
+  if (!Number.isInteger(b?.issue) || b.issue < 1) p.push(`${where}: issue must be the GitHub issue number`);
   for (const x of (Array.isArray(b?.paid) ? b.paid : []).slice(0, LIMITS.paid + 1)) {
     if (!DATE.test(String(x?.date ?? '')) || !AMOUNT.test(String(x?.amount ?? '')) || !TX.test(String(x?.tx ?? '')) || !SEVERITIES.includes(x?.severity)) p.push(`${where}: each payout needs date, amount, severity and its transaction id`);
   }
@@ -103,18 +103,13 @@ export function fundingStatus(b, balance) {
   return { state: 'funded', text: `Funded: ${amount(balance)} held, enough for the top reward of ${amount(top)}.` };
 }
 
-/** A link that opens a GitLab issue to post a bounty, with the template's headings filled in. */
+/** A link that opens the GitHub issue form (.github/ISSUE_TEMPLATE/bug-bounty.yml) with what is known filled in. */
 export function postUrl({ project = '', contracts = '', fundsAt = '', contact = '' } = {}) {
-  const u = new URL(`https://gitlab.com/${REPO}/-/issues/new`);
-  u.searchParams.set('issue[title]', `Bug bounty: ${plain(project, 60) || 'my project'}`);
-  u.searchParams.set('issue[description]', [
-    '### Project', plain(project, 60) || '_No response_',
-    '### Contracts in scope', plain(contracts, 500) || '_No response_',
-    '### Rewards (critical, high, medium, low)', '_For example: 5000 KOIN, 1000 KOIN, 250 KOIN, 50 KOIN_',
-    '### Address holding the reward money', plain(fundsAt, 40) || '_No response_',
-    '### Private security contact (https link)', plain(contact, 200) || '_No response_',
-    '### The rules', '- [ ] The reward money stays at that address while the bounty is open.\n- [ ] I will pay valid reports and post each payout transaction here.',
-  ].join('\n\n'));
+  const u = new URL(`https://github.com/${REPO}/issues/new`);
+  u.searchParams.set('template', 'bug-bounty.yml');
+  u.searchParams.set('title', `Bug bounty: ${plain(project, 60) || 'my project'}`);
+  const fill = { project: plain(project, 60), contracts: plain(contracts, 500), funds: plain(fundsAt, 40), contact: plain(contact, 200) };
+  for (const [id, v] of Object.entries(fill)) if (v) u.searchParams.set(id, v);
   return u.href;
 }
 

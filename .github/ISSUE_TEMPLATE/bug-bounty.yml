@@ -1,0 +1,55 @@
+# Post a bug bounty (site/bug-bounty/). Carl checks every bounty before it is added to site/bug-bounty/bounties.json
+# by hand (npm run bug-bounty -- check). A bug itself never goes here: bugs go to the project's private contact.
+name: Post a bug bounty
+description: List your project's bug bounty on Koinos Tools. Never post a bug itself here, and never a private key or seed phrase.
+title: "Bug bounty: "
+labels: ["bug-bounty"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never post a bug itself here**: bugs go to your project's private contact. **Never write a private key,
+        seed phrase or password here**: this page is public.
+  - type: input
+    id: project
+    attributes:
+      label: Project
+    validations:
+      required: true
+  - type: textarea
+    id: contracts
+    attributes:
+      label: Contracts in scope
+      description: One Koinos address per line, at most 10.
+    validations:
+      required: true
+  - type: input
+    id: rewards
+    attributes:
+      label: Rewards (critical, high, medium, low)
+      description: "For example: 5000 KOIN, 1000 KOIN, 250 KOIN, 50 KOIN. Leave out a level you don't pay for."
+    validations:
+      required: true
+  - type: input
+    id: funds
+    attributes:
+      label: Address holding the reward money
+      description: Best a 2-of-3 multisig with someone outside your project. The board shows its balance live.
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Private security contact (https link)
+      placeholder: "https://"
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The rules
+      options:
+        - label: The reward money stays at that address while the bounty is open.
+          required: true
+        - label: I will pay valid reports and post each payout transaction here.
+          required: true

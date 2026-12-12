@@ -28,7 +28,7 @@ test('source links open only on github.com; app links only plain https, with the
   assert.match(app, /`\$\{text\} \(\$\{url\.hostname\}\)`/);
   assert.equal([...app.matchAll(/rel: 'noopener noreferrer'/g)].length, 2);
   const links = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of links) assert.equal(host, 'gitlab.com');
+  for (const host of links) assert.equal(host, 'github.com');
 });
 
 test('only scripts from this site; the CSP allows nothing else, and records come from this site', () => {

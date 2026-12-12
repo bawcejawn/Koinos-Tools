@@ -129,10 +129,9 @@ export const RETIRED = Object.freeze([
   { host: 'sams-koinos-book.github.io', now: 'https://sams-koinos-book.pages.dev' },
   { host: 'pocket-signer.github.io', now: 'https://pocket-signer.pages.dev' },
 ]);
-// Accounts on a shared host that GitHub suspended (2026-12-10): every page under them is retired too (audit AB-129).
-export const RETIRED_ACCOUNTS = Object.freeze([
-  { host: 'github.com', account: 'bawcejawn', now: 'https://gitlab.com/bawcejawn-group/koinos-tools' },
-]);
+// Accounts on a shared host that are no longer ours: every page under them is retired too (audit AB-129). Empty since
+// 2026-12-12: GitHub gave the bawcejawn account back, and the repo lives there again (GitLab keeps a backup copy).
+export const RETIRED_ACCOUNTS = Object.freeze([]);
 
 // The account or listing name on a shared host: github.com/<owner>, x.com/<handle>, a Chrome Web Store
 // listing's name (/detail/<name>/<id>), <owner>.github.io, <project>.pages.dev.

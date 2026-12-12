@@ -151,14 +151,14 @@ const provider = new TimeoutProvider(urls);</pre></div></li>
     </form>
     <p id="add-note" class="result" aria-live="polite"></p>
     <div id="add-result" hidden>
-      <p>It works. Send these lines in: open <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/edit/main/site/health-board/nodes.json">the
-        node list on GitLab</a> (free account), add them inside <code>"nodes": [ ... ]</code> after the last node (with a
+      <p>It works. Send these lines in: open <a href="https://github.com/bawcejawn/Koinos-Tools/edit/main/site/health-board/nodes.json">the
+        node list on GitHub</a> (free account), add them inside <code>"nodes": [ ... ]</code> after the last node (with a
         comma before), then click <strong>Commit changes</strong> and <strong>Propose changes</strong>.</p>
       <div class="code"><button type="button" class="copy" data-copy="entry">Copy</button><pre id="entry"></pre></div>
     </div>
 
     <h2>Code example</h2>
-    <p>Use the public node list in your app, so it moves to a working node when one fails. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/rpc-nodes">the tool's README</a>.</p>
+    <p>Use the public node list in your app, so it moves to a working node when one fails. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { TimeoutProvider } from 'koinos-tools/tools/koilib-fixes/src/index.js';
 import { loadNodes } from 'koinos-tools/tools/rpc-nodes/src/rpc-nodes.js';
 
@@ -197,13 +197,13 @@ const client = createReadClient(urls);
 const head = await client.call('chain.get_head_info');</pre></div>
       <p>See the public node order from the command line:</p>
       <div class="code"><button type="button" class="copy" data-copy="run-order">Copy</button><pre id="run-order">npm run rpc-nodes</pre></div>
-      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/health-board">Health check code and tests</a>,
-        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
+      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/health-board">Health check code and tests</a>,
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">public node list code and tests</a></p>
       <p class="egg"><a href="https://sams-koinos-book.pages.dev/?egg=night-owl" target="_blank" rel="noopener" aria-label="Who is up all night?" title="Who is up all night?">🦉</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>
