@@ -105,7 +105,7 @@ test('deploy data and the settings check', async () => {
   assert.equal(boardDeployData('0xab', { feeTo: LISTER, feeToken: ESC, minFee: USD }), `0xab${A(LISTER)}${A(ESC)}${W(USD)}`);
   assert.throws(() => boardDeployData('0xab', { feeTo: LISTER, feeToken: ESC, minFee: 0n }), /more than 0/);
   assert.throws(() => boardDeployData('', { feeTo: LISTER, feeToken: ESC, minFee: USD }), /did not load/);
-  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
   const noCode = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x') });
   assert.equal(noCode.ok, false);
   const other = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x6000') });
@@ -118,10 +118,10 @@ test('deploy data and the settings check', async () => {
 });
 
 test('AB-119: on a mainnet, or any chain not known as a test network, only a pinned board is used (none is pinned yet)', async () => {
-  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
   const onChain = (id) => { const f = (m) => (m === 'eth_chainId' ? id : '0x6000'); f.chainId = true; return fakeRpc(f); };
   for (const id of ['0x2105', '0x1', '0x13e31' /* Blast: in no list */, '0xa4ec' /* Celo */]) {
-    const r = await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain(id) });
+    const r = await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: Number(BigInt(id)) }, { fetchFn: onChain(id) });
     assert.equal(r.ok, false, id);
     assert.match(r.reason, /not on this chain yet/, id);
   }
@@ -180,7 +180,7 @@ test('AB-109: an escrow-deal listing counts only when its escrow checks out and 
   // an escrow that is not the published one is refused before its deal is read
   const noCode = fakeRpc(() => '0x');
   const l = { kind: 1, refContract: ESC, refId: 1n, lister: LISTER };
-  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER, nowMs: 1 }, { fetchFn: noCode })).reason, /does not check out/);
+  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER, expectChainId: 31337, nowMs: 1 }, { fetchFn: noCode })).reason, /does not check out/);
   await assert.rejects(checkEvmListing('http://x', l, { feeTo: LISTER }, { fetchFn: noCode }), /chain time/, 'the time is needed (an expired deal is not shown)');
   // maker, open state and deadline against the real escrow: e2e/evm-board.e2e.js
 });
@@ -222,7 +222,7 @@ test('paged reads use one block for every page, and say when the list was not re
 });
 
 test('settings are read strictly: an odd answer is refused cleanly', async () => {
-  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
   const sha = Object.keys(BOARD_RUNTIME)[0];
   assert.ok(sha);
   // code that is not ours never gets as far as the settings; the strict reader itself:
@@ -290,4 +290,20 @@ test('AB-104: a flood of free messages can\'t bury a reply for good: read on fro
   // only the wallets you are talking to: LISTER wrote these; another wallet's filter shows none
   assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: [LISTER] }, { fetchFn })).length, 130);
   assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: ESC }, { fetchFn })).length, 0);
+});
+
+test('AB-150: checkEvmBoard checks the node against the chain the page is on, and refuses when the page says none', async () => {
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  let asked = 0;
+  const node = (id) => fakeRpc(Object.assign((m) => { if (m === 'eth_getCode') asked += 1; return m === 'eth_chainId' ? id : '0x6000'; }, { chainId: true }));
+  for (const expectChainId of [undefined, null, 0, '', 'base', -1, 2.5]) {
+    const r = await checkEvmBoard('http://x', BOARD, { ...want, expectChainId }, { fetchFn: node('0x7a69') });
+    assert.match(r.reason, /did not say which chain it is on/, String(expectChainId));
+  }
+  // a node that says 31337 (a test chain) to a Base page: refused before any code is read
+  assert.match((await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: 8453 }, { fetchFn: node('0x7a69') })).reason, /different chain than the one picked/);
+  assert.equal(asked, 0);
+  // the page and the node agree on a test chain: it goes on to the code check
+  assert.match((await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: 31337 }, { fetchFn: node('0x7a69') })).reason, /not the A Few Pools offer board/);
+  assert.equal(asked, 1);
 });

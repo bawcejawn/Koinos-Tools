@@ -290,13 +290,13 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
 
   await t.test('the page library end to end: check, make, read, take and cancel, each using under 70% of its gas limit (room for a token proxy like USDC)', async () => {
     const E2 = (await evm.deploy(D, escrowDeployData(built.bytecode, FEE))).toLowerCase();
-    const c = await checkEvmEscrow(evm.url, E2, { feeTo: FEE });
+    const c = await checkEvmEscrow(evm.url, E2, { expectChainId: 31337, feeTo: FEE });
     assert.deepEqual([c.ok, c.template], [true, 'afp-escrow-fee/3']);
-    assert.match((await checkEvmEscrow(evm.url, E2, { feeTo: X })).reason, /different wallet/);
-    assert.match((await checkEvmEscrow(evm.url, USDC, { anyFeeWallet: true })).reason, /not the A Few Pools escrow/);
+    assert.match((await checkEvmEscrow(evm.url, E2, { expectChainId: 31337, feeTo: X })).reason, /different wallet/);
+    assert.match((await checkEvmEscrow(evm.url, USDC, { expectChainId: 31337, anyFeeWallet: true })).reason, /not the A Few Pools escrow/);
     // AB-102: a copy of the same code paying a thief is refused, also when the page forgets the fee wallet
     const clone = (await evm.deploy(X, escrowDeployData(built.bytecode, X))).toLowerCase();
-    assert.equal((await checkEvmEscrow(evm.url, clone, { feeTo: FEE })).ok, false);
+    assert.equal((await checkEvmEscrow(evm.url, clone, { expectChainId: 31337, feeTo: FEE })).ok, false);
     assert.equal((await checkEvmEscrow(evm.url, clone, {})).ok, false);
     assert.equal((await checkEvmEscrow(evm.url, clone)).ok, false);
     const nowMs = (await nowTs()) * 1000;
@@ -345,7 +345,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     // a hidden deal far above dealCount: version 2 never touches it
     const hidden = (await evm.send(X, { data: planter({ runtime: built.runtime, feeTo: FEE, maker: X, amount: 5n * ETH, deadline, id: 2n ** 200n }), gas: hex(5_000_000) }));
     const EV = hidden.contractAddress.toLowerCase();
-    assert.equal((await checkEvmEscrow(evm.url, EV, { feeTo: FEE })).ok, true, 'the runtime code check alone passes it');
+    assert.equal((await checkEvmEscrow(evm.url, EV, { expectChainId: 31337, feeTo: FEE })).ok, true, 'the runtime code check alone passes it');
     await evm.send(M, { to: EV, data: `${MAKE}${addrWord(NATIVE)}${word(5n * ETH)}${addrWord(USDC)}${word(1n)}${addrWord(NATIVE)}${word(deadline)}`, value: hex(5n * ETH), gas: hex(500_000) });
     const xBefore = await bal(NATIVE, X);
     assert.match(await reverted(evm.send(X, { ...buildEvmCancel(EV, 2n ** 200n) })), /no deal with that number/);
