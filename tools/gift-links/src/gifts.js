@@ -28,12 +28,16 @@ import { ENTRY, GIFTS_ABI } from './abi.js';
 import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 
 export const TEMPLATE = 'koinos-tools-gifts/1';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  'c3f6b7e9c06cc438466a3b3a8c3a4a48220722574a8927c5a829934b9946aa9f': TEMPLATE,
+  // Audit 2026-12-10: initialize refuses an address holding data and records a set-up proof the page checks
+  // (AB-125), and the KOIN contract must call itself KOIN with 8 decimals on every network (AB-017). Never
+  // deployed, so the name stays and the old build (c3f6b7e9…) is dropped.
+  '4deee5770e3638980d1137a9d09060d46b9f70e0f1b114f11528bbbcb6ad9fd2': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -51,7 +55,7 @@ export const MIN_RC = 10_000_000n;
 export const MAX_RC = 50_000_000n;
 export const MIN_MANA_KOIN = 20_000_000n;
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/gift-links/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/gift-links/';
 export const STATE = Object.freeze({ 1: 'open', 2: 'claimed', 3: 'returned' });
 export const MAX_DAYS = 366;
 export const MAX_NOTE = 100;
@@ -205,6 +209,10 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   const chainId = await provider.getChainId().catch(() => '');
   if (!chainId) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'The node did not say which chain it is on. Try again.' };
   if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ok: false, codeSha256: state.codeSha256, template, info, reason: 'This gift contract was set up with the wrong KOIN address. Don\'t use it.' };
+  // AB-125: its set-up transaction uploaded this code and called initialize, which refuses an address that held
+  // data, so a copy can't start with gifts or keys planted by other code
+  const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, info, reason: `This gift contract can't prove it started empty: ${proof.reason} Don't use it.` };
   return { ok: true, codeSha256: state.codeSha256, template, info };
 }
 
@@ -240,22 +248,29 @@ export async function listAccountGifts({ provider, contract, account, limit = 50
 /**
  * Gifts a wallet gave, newest first: pages through its whole list (gifts others claimed TO this wallet sit in the
  * same list, so junk can't push the wallet's own gifts out of view: AB-015's sibling). Stops at `want` gifts or
- * after `maxReads` reads; `more` says older entries were not read.
+ * after `maxReads` reads; `more` says older entries were not read, and then `next` is where to go on from (pass it
+ * back as `start`): however many junk entries sit on top, the page can always read on to the wallet's own gifts
+ * (audit AB-139).
  */
-export async function listGiverGifts({ provider, contract, giver, want = 20, maxReads = 20 }) {
+export async function listGiverGifts({ provider, contract, giver, want = 20, maxReads = 20, start = '0' }) {
   const fns = giftsContract(contract, provider).functions;
   const out = [];
-  let start = '0';
+  let from = /^\d{1,20}$/.test(String(start)) ? String(start) : '0';
   for (let read = 0; read < maxReads; read += 1) {
-    const { result } = await fns.get_account_gifts({ account: giver, start, limit: 50, descending: true });
+    const { result } = await fns.get_account_gifts({ account: giver, start: from, limit: 50, descending: true });
     const page = (result?.gifts ?? []).map(normalizeGift);
-    for (const g of page) if (g.giver === giver && out.length < want) out.push(g);
-    if (out.length >= want || page.length < 50) return { gifts: out, more: out.length >= want && page.length === 50 };
+    for (const g of page) {
+      if (g.giver !== giver) continue;
+      out.push(g);
+      // full: go on later from just below the last gift shown (start itself is included)
+      if (out.length >= want) return BigInt(g.id) > 1n ? { gifts: out, more: true, next: String(BigInt(g.id) - 1n) } : { gifts: out, more: false, next: null };
+    }
+    if (page.length < 50) return { gifts: out, more: false, next: null };
     const last = BigInt(page[page.length - 1].id);
-    if (last <= 1n) return { gifts: out, more: false };
-    start = String(last - 1n); // start itself is included
+    if (last <= 1n) return { gifts: out, more: false, next: null };
+    from = String(last - 1n);
   }
-  return { gifts: out, more: true };
+  return { gifts: out, more: true, next: from };
 }
 
 /**
@@ -427,6 +442,8 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ADDRESS.test(String(to))) throw new Error('Pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
+  // Audit AB-146: the gift key's private key is in the shared link, so anyone with the link could take it again.
+  if (to === link?.address) throw new Error('That is the gift link\'s own one-time address: anyone with the link could empty it. Pick your own wallet. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });
@@ -461,6 +478,8 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   if (!ADDRESS.test(String(to))) throw new Error('Type or pick the wallet the gift goes to. Nothing was sent.');
   if (!validAddress(to)) throw new Error('That wallet address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   if (to === link.contract) throw new Error('The gift contract can\'t receive a gift. Nothing was sent.');
+  // Audit AB-146: the gift key's private key is in the shared link, so anyone with the link could take it again.
+  if (to === link?.address) throw new Error('That is the gift link\'s own one-time address: anyone with the link could empty it. Pick your own wallet. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   await checkedContract({ nodeUrl, provider, contract: link.contract });

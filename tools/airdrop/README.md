@@ -4,7 +4,7 @@ Send one Koinos token to many wallets: a list of addresses and amounts, or every
 Transfers go in batches (40 per transaction), each signed in the sender's own Kondor wallet. Only
 tokens that pass the **audit gate** can be sent. Nothing here ever sees a private key.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/airdrop/ ([`site/airdrop/`](../../site/airdrop/))
+- **Page:** https://koinos-tools.pages.dev/airdrop/ ([`site/airdrop/`](../../site/airdrop/))
 - **Research and measurements:** [docs/research/airdrop-sources.md](../../docs/research/airdrop-sources.md)
 
 ## The audit gate

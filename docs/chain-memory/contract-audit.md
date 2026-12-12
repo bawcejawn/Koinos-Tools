@@ -24,9 +24,11 @@ codes to public builds, and wrote what each one can do in plain words:
   uploaded with it: only one smart wallet answers two (approve, execute_user) that its ABI leaves out. Ten codes
   also answer function numbers nobody can name; they are marked "watch". Five codes could not be read this way
   at all, and are marked "unknown", never "fine".
-- **282 of the 307 tokens we could read (pool shares left out) can still mint more coins.** On the
-  KoinCity template (204 tokens) the owner can mint and replace the code. A fixed supply is rare on Koinos:
-  the report card now says so per token.
+- **79 of the 307 tokens we could read (pool shares left out) can still mint more coins.** The KoinCity
+  template (204 contracts) has a `mint`, but it works only while the supply is 0, and its code has no
+  `authorize`, so nobody can replace it (read by hand on 2026-12-10:
+  [koincity-token-template.md](../research/koincity-token-template.md); our first count, 282, wrongly
+  counted those 203 tokens as mintable). The report card says so per token.
 - **Pause and block lists are rare:** 20 contracts (12 codes) can be paused: 14 KOIN staking pools, Knode
   Games' own vault and swap desk, and a few others. None has a block list; 4 keep an allow list (mostly NFT
   mint lists). 3 take a fee or tax.

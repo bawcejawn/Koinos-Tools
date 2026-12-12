@@ -45,13 +45,15 @@ function show(state, d) {
   const g = d.gauge;
   report(ui.result, {
     items: [
-      { value: String(d.waiting), label: d.waiting === 1 ? 'send waiting for a block' : 'sends waiting for a block', tone: d.waiting ? 'warn' : 'good' },
+      state.mempool
+        ? { value: String(d.waiting), label: d.waiting === 1 ? 'send waiting for a block' : 'sends waiting for a block', tone: d.waiting ? 'warn' : 'good' }
+        : { value: '?', label: 'sends waiting: the node did not say', tone: 'warn' },
       { value: koinText(g.available), label: 'KOIN of Mana free now', tone: g.available >= d.sendCost ? 'good' : 'bad' },
       { value: koinText(g.reserved), label: 'KOIN of Mana held for waiting sends', tone: g.reserved > 0n ? 'warn' : 'good' },
       { value: koinText(d.canSend), label: 'KOIN you can send now' },
     ],
     says: d.title,
-    mood: d.verdict === 'ok' ? 'good' : d.verdict === 'waiting' ? 'warn' : 'bad',
+    mood: d.verdict === 'ok' ? 'good' : d.verdict === 'waiting' || d.verdict === 'unknown' ? 'warn' : 'bad',
     next: [{ label: 'See Mana in the Mana calculator', href: `../mana-calculator/?address=${encodeURIComponent(state.address)}` }],
   });
   ui.result.hidden = false;

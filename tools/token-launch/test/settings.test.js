@@ -41,6 +41,10 @@ test('percent and amounts', () => {
   assert.throws(() => parseAmount('0,001', 8), /Use a dot for decimals/, 'a group never starts with 0: this is 0.001');
   assert.throws(() => parseAmount('00,000', 8), /Use a dot for decimals/);
   assert.equal(parseAmount('1,000,000', 0), 1000000n);
+  // AB-037: one group and no dot could be 1500 or 1.5, so it is refused; more groups or a dot can only mean thousands.
+  for (const t of ['1,500', '12,500', '999,999']) assert.throws(() => parseAmount(t, 8), /could mean/);
+  assert.equal(parseAmount('1,500.0', 8), 150_000_000_000n);
+  assert.equal(parseAmount('1,500,000', 0), 1_500_000n);
   assert.equal(parseAmount('1 000 000', 0), 1000000n);
   assert.equal(formatAmount(100050n, 2), '1,000.5');
   assert.equal(formatAmount(7n, 0), '7');

@@ -72,6 +72,11 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(validateQuote(q), []);
     assert.equal(q.network, 'demo');
     assert.equal(q.slippageBps, 100);
+    // Upgrade pass: Swap sides flips the pair and quotes again.
+    await page.click('#flip');
+    await page.waitForFunction(() => /for 100,000 USDT/.test(document.querySelector('#headline').textContent));
+    await page.click('#flip');
+    await page.waitForFunction(() => /USDT for 100,000 KOIN/.test(document.querySelector('#headline').textContent));
     // order books only when asked, and then the quote says it is an estimate
     assert.equal(q.routes.flatMap((r) => r.legs).some((l) => l.kind === 'orderbook'), false);
     await page.click('#try summary');

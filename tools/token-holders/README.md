@@ -3,7 +3,7 @@
 Who holds a Koinos token, how much is there, and how spread out is it? Reads the chain itself, with no
 indexer or paid service.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/token-holders/ (any token; link to one with `?token=<address>`)
+- **Page:** https://koinos-tools.pages.dev/token-holders/ (any token; link to one with `?token=<address>`)
 - **Code:** [`src/holders.js`](src/holders.js) (reader and math, no dependencies, browser and Node.js),
   [`src/cli.js`](src/cli.js) (command line, saves files and carries on where it stopped).
 
@@ -38,6 +38,21 @@ npm run token-holders -- <token address> [--node https://api.koinos.io] [--minut
 Writes `<folder>/<token>.json` (default folder `tools/token-holders/holders-data/`, git-ignored) and saves
 its progress next to it. Run the same line again to carry on. Ctrl+C stops and keeps what was read. With
 your own node (`--node http://127.0.0.1:8080`) a big token is read much faster.
+
+## Holder snapshot at a past block (item 88)
+
+```sh
+npm run token-holders -- <token address> --at-block <height> [--node http://127.0.0.1:8080] [--minutes 60]
+```
+
+Who held the token at the end of that block, for fair airdrops and votes. A node only gives balances for now, so
+[`src/snapshot.js`](src/snapshot.js) replays the token's own transfer, mint and burn events from its first history
+entry up to the block (found by a binary search, about 25 reads); reverted transactions are skipped. Writes
+`<token>-at-<height>.json` (this format, with `atBlock`, every holder) and `.csv`; progress is kept, so run the same
+line again to carry on. When the block is after the token's newest entry, the 20 largest balances are checked
+against `balance_of` (`checked` in the file): a token that moves coins without events is flagged, and an event this
+code can't read stops the snapshot with a plain error. The page does the same for tokens with up to 20,000 history
+entries. `npm run test:holder-snapshot` tests the page.
 
 ## File format: `koinos-token-holders/1`
 

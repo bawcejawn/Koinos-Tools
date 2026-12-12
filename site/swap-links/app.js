@@ -2,11 +2,13 @@
 // set with textContent or as a link href built by links.js (always on https://afewpools.com).
 
 import { SITE, TOKENS, embedSnippet, embedUrl, linkSnippet, swapLink } from '../lib/tools/swap-links/src/links.js';
+import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
+import { utf8Binary } from '../lib/tools/pay-links/src/qr-text.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
   from: $('from'), to: $('to'), amount: $('amount'), theme: $('theme'), status: $('status'),
-  link: $('link'), open: $('open'), embed: $('embed'), linkHtml: $('link-html'), preview: $('preview'), previewBox: $('preview-box'),
+  link: $('link'), open: $('open'), qr: $('swap-qr'), qrDownload: $('swap-qr-download'), embed: $('embed'), linkHtml: $('link-html'), preview: $('preview'), previewBox: $('preview-box'),
 };
 
 for (const select of [ui.from, ui.to]) {
@@ -26,6 +28,22 @@ ui.to.value = pick(params.get('to'), TOKENS[1].address);
 if (/^\d{1,15}(\.\d{1,8})?$/.test(params.get('amount') ?? '')) ui.amount.value = params.get('amount');
 if (params.get('theme') === 'light') ui.theme.value = 'light';
 
+// The link as a QR code, drawn on the canvas from the library's module grid (no HTML from the library).
+function drawQr(canvas, text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(utf8Binary(text), 'Byte');
+  qr.make();
+  const n = qr.getModuleCount();
+  const cell = Math.max(1, Math.floor(canvas.width / (n + 8)));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000000';
+  const offset = Math.floor((canvas.width - cell * n) / 2);
+  for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (qr.isDark(r, c)) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+  return canvas.toDataURL('image/png');
+}
+
 function update() {
   ui.previewBox.replaceChildren();
   const options = { from: ui.from.value, to: ui.to.value, amount: ui.amount.value, theme: ui.theme.value };
@@ -33,6 +51,9 @@ function update() {
     const href = swapLink(options);
     ui.link.textContent = href;
     ui.open.href = href;
+    ui.qrDownload.href = drawQr(ui.qr, href);
+    ui.qr.hidden = false;
+    ui.qrDownload.hidden = false;
     ui.embed.textContent = embedSnippet(options);
     ui.linkHtml.textContent = linkSnippet(options);
     ui.status.replaceChildren();
@@ -41,6 +62,8 @@ function update() {
     ui.link.textContent = '';
     ui.embed.textContent = '';
     ui.linkHtml.textContent = '';
+    ui.qr.hidden = true;
+    ui.qrDownload.hidden = true;
     ui.open.href = new URL('swap.html', SITE).href;
     ui.preview.disabled = true;
     const span = document.createElement('span');

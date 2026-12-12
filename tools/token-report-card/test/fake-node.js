@@ -53,6 +53,20 @@ export function makeAnswer(state) {
         : all.filter((e) => seq === null || Number(e.seq_num) <= seq).reverse();
       return { values: list.slice(0, params.limit) };
     }
+    // The transaction and block stores, for the times of history entries (dead or alive, item 67).
+    // state.usedAt: { [seq]: ms } for a token's entries; any other entry is dated a day ago.
+    if (method === 'transaction_store.get_transactions_by_id') {
+      return { transactions: params.transaction_ids.map((id) => ({ transaction: { id }, containing_blocks: [`0x1220f${id.slice(-63)}`] })) };
+    }
+    if (method === 'block_store.get_blocks_by_id') {
+      return {
+        block_items: params.block_ids.map((id) => {
+          const seq = Number(id.slice(-63));
+          const time = state.usedAt?.[seq] ?? Date.now() - 86_400_000;
+          return { block_id: id, block_height: String(1000 + seq), block: { header: { timestamp: String(time), height: String(1000 + seq) } } };
+        }),
+      };
+    }
     if (method !== 'chain.read_contract') throw new Error(`unexpected method ${method}`);
     const { contract_id: id, entry_point: entry } = params;
     const f = decodeFields(base64ToBytes(params.args ?? ''));

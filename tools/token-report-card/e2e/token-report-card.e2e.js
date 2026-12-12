@@ -10,10 +10,11 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { makeAnswer } from '../test/fake-node.js';
 import { knownLabels } from '../../chain-memory/src/summary.js';
-import { AFP, KOIN, LOCKER, NEW_TOKEN, UP, mainnetState } from '../test/fixtures.js';
+import { AFP, KOIN, LOCKER, NEW_TOKEN, STAKING, UP, WALLETS, mainnetState, pairsFile } from '../test/fixtures.js';
+import { transfer } from '../test/fake-node.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'];
+const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'];
 
 test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -49,6 +50,8 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
         return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
       });
     }
+    // The pretend chain's KoinDX pairs (the real list names real pairs this pretend node does not have).
+    await page.route('**/known-contracts/koindx-pairs.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pairsFile()) }));
     if (uploads) await page.route('**/lib/chain-memory/mainnet/uploads.jsonl', (route) => route.fulfill({ contentType: 'application/x-ndjson', body: uploads }));
     await page.goto(base + query);
     return { page, errors, dialogs };
@@ -58,12 +61,16 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     const state = await mainnetState({ evil: true });
     const { page, errors, dialogs } = await open(`?token=${UP}`, state);
     await page.waitForSelector('#results:not([hidden])');
-    assert.equal(await page.textContent('.grade-letter'), 'B'); // fair grading: taxes we can't read cost nothing
+    assert.equal(await page.textContent('.grade-letter'), 'B');
+    // Pick as you type: the verified token list fills the box's suggestions (symbol and name; the value is the address).
+    await page.waitForFunction(() => document.querySelectorAll('#known-tokens option').length > 10);
+    assert.match(await page.getAttribute(`#known-tokens option[value="${UP}"]`, 'label'), /^UP · /); // fair grading: taxes we can't read cost nothing
     // Fair ways up, with links that stay on this site
     assert.equal(await page.isVisible('#improve'), true);
     assert.match(await page.textContent('#improve-promise'), /No one can pay for a better grade/);
     const tips = await page.locator('#improve-list li').allTextContents();
-    assert.deepEqual(tips.map((x) => x.split(':')[0]), ['Code', 'Changes', 'Powers']);
+    // Its code (the KoinCity template, read by hand) mints once and takes no tax: no fix needed for powers or taxes.
+    assert.deepEqual(tips.map((x) => x.split(':')[0]), ['Code', 'Changes']);
     assert.match(tips[0], /^Code: .*Source verification →$/);
     assert.equal(await page.getAttribute('#improve-list li:first-child a', 'href'), '../source-verification/');
     const head = await page.textContent('#head');
@@ -72,7 +79,9 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     const reasons = await page.locator('#reasons li').allTextContents();
     assert.match(reasons[0], /^Good: Name: the real UP/);
     assert.ok(reasons.some((r) => /^Good: Locks: 10% of the supply is in a token lock/.test(r)));
-    assert.ok(reasons.some((r) => /^Good: Pools: deep.*A Few Pools: about 60,000 KOIN.*KoinDX: about 5,000 KOIN/s.test(r)));
+    assert.ok(reasons.some((r) => /^Good: Pools: deep.*A Few Pools: about 60,000 KOIN.*KoinDX: about 5,000 KOIN on the other side, plus 2 pools against other tokens\..*40% of the supply is in these pools/s.test(r)));
+    assert.ok(reasons.some((r) => /^Good: Powers: no more coins can ever be made/.test(r)));
+    assert.ok(reasons.some((r) => /^Good: Taxes: none/.test(r)));
     assert.equal(await page.getAttribute('#swap', 'href'), `https://afewpools.com/?from=${KOIN}&to=${UP}#trade`);
     assert.equal(await page.isVisible('#swap-row'), true);
     const rows = await page.locator('#holder-rows tr').allTextContents();
@@ -85,6 +94,32 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.getAttribute('#maker-more a', 'href'), new RegExp(`chain-memory/\\?address=${UP}$`));
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('a long history: read every holder right here, with progress, then holders are graded', async () => {
+    const state = await mainnetState();
+    // 3,600 entries: more than the quick read (3,000), and 12% of UP in the real KoinCity staking contract.
+    const owners = [...WALLETS.slice(0, 25), LOCKER, AFP, STAKING];
+    state.tokens[UP].history = Array.from({ length: 3600 }, (_, i) => transfer(i, UP, owners[i % owners.length]));
+    state.tokens[UP].balances[STAKING] = 12_000_000n * 100000000n;
+    state.code[STAKING] = { sha: '093f8e27ce12674eacb778ec4db69e18415ebe8f1587b0b94fb05e26e4471850' };
+    const { page, errors } = await open(`?token=${UP}`, state);
+    await page.waitForSelector('#results:not([hidden])');
+    const first = await page.locator('#reasons li').allTextContents();
+    assert.ok(first.some((r) => /^Not checked: Holders: a long history \(3,000 of 3,600 entries read\)/.test(r)));
+    assert.ok(first.some((r) => /12% of the supply sits in staking and lock contracts \(KoinCity staking pools\)/.test(r)), 'read straight from the chain');
+    assert.match(await page.textContent('#read-all'), /Read every holder here \(600 entries left/);
+    assert.match(await page.getAttribute('#reasons a[target="_blank"]', 'href'), new RegExp(`^https://afewpools\\.com/holders\\.html\\?token=${UP}`));
+    await page.click('#read-all');
+    await page.waitForFunction(() => /Every holder read/.test(document.getElementById('status').textContent));
+    const after = await page.locator('#reasons li').allTextContents();
+    assert.ok(after.some((r) => /^Good: Holders: spread out/.test(r)), after.join('\n'));
+    assert.equal(await page.locator('#read-all').count(), 0);
+    const rows = await page.locator('#holder-rows tr').allTextContents();
+    assert.ok(rows.some((r) => r.includes('A staking or lock contract')));
+    assert.ok(state.calls.every((c) => READS.includes(c.method)), 'read calls only');
+    assert.deepEqual(errors, []);
     await page.close();
   });
 

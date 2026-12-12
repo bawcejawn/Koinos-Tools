@@ -1,9 +1,9 @@
-// The picture book's own site (Carl, 2026-12-06): the book is published at https://sams-koinos-book.github.io/,
+// The picture book's own site (Carl, 2026-12-06): the book is published at https://sams-koinos-book.pages.dev/,
 // its own origin, so no other page can read the guest wallet kept in the browser's storage. Its source stays in
 // this repo (site/book/, with all its tests); this script makes the site's files:
 //
 //   node tools/book-site/src/export.js --out tools/book-site/out   the book's site, ready to copy into the
-//                                                                  sams-koinos-book.github.io repository
+//                                                                  sams-koinos-book.pages.dev repository
 //   node tools/book-site/src/export.js --forward site/book          (Pages build only) replaces the book on the
 //                                                                  Koinos Tools site with a page that forwards
 //
@@ -16,8 +16,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-export const BOOK_ORIGIN = 'https://sams-koinos-book.github.io/';
-export const TOOLS_SITE = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const BOOK_ORIGIN = 'https://sams-koinos-book.pages.dev/';
+export const TOOLS_SITE = 'https://koinos-tools.pages.dev/';
 
 // [from (under site/), to (under the book's site)]. The pinned bundles come from site/lib (npm run build:site).
 export const SHARED = [
@@ -26,10 +26,15 @@ export const SHARED = [
   // wallet.js imports the site shell; it skips the book's page, but the import must resolve
   ['assets/shell.js', 'assets/shell.js'],
   ['assets/why-off.js', 'assets/why-off.js'],
+  // wallet.js also imports the hidden-egg spots; they skip the book's page too
+  ['assets/egg-spots.js', 'assets/egg-spots.js'],
   ['assets/pocket-link.js', 'assets/pocket-link.js'],
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
   ['assets/families.js', 'assets/families.js'],
+  ['assets/ref-links.js', 'assets/ref-links.js'],
+  // shell.js imports the hub's app set-up (manifest, offline copy); it never runs on the book's pages
+  ['assets/install.js', 'assets/install.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [
@@ -43,7 +48,7 @@ const README = `# Sam's Big Koinos Day
 The picture book from [Koinos Tools](${TOOLS_SITE}), on its own site: ${BOOK_ORIGIN}
 
 Do not edit these files here. They are made from the book's source in
-https://github.com/bawcejawn/Koinos-Tools (site/book/, tested there) by \`npm run book:export\`.
+https://gitlab.com/bawcejawn-group/koinos-tools (site/book/, tested there) by \`npm run book:export\`.
 
 MIT licensed. Bundled: koilib, kondor-js and long (pinned builds, their own MIT/Apache licenses).
 `;
@@ -51,6 +56,12 @@ MIT licensed. Bundled: koilib, kondor-js and long (pinned builds, their own MIT/
 export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') } = {}) {
   if (!out) throw new TypeError('out is required');
   const site = join(root, 'site');
+  // After `npm run book:forward` (the Pages build), site/book is only a forwarding page: exporting that would make the
+  // book's own site forward to itself forever. Export from a clean checkout, before book:forward.
+  const index = join(site, 'book', 'index.html');
+  if (!existsSync(index) || isForwardPage(readFileSync(index, 'utf8')) || !existsSync(join(site, 'book', 'chapters.js'))) {
+    throw new Error('site/book is the forwarding page, not the book (book:forward ran here). Export the book from a clean checkout, before book:forward.');
+  }
   for (const f of LIB) {
     if (!existsSync(join(lib, f))) throw new Error(`lib/${f} is missing: run "npm run build:site" first`);
   }
@@ -84,14 +95,31 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   writeFileSync(join(out, 'README.md'), README);
   writeFileSync(join(out, 'LICENSE'), readFileSync(join(root, 'LICENSE'), 'utf8'));
   writeFileSync(join(out, '.nojekyll'), '');
-  written.push('README.md', 'LICENSE', '.nojekyll');
+  // Cloudflare Pages reads _headers (never served as a file): no other site may show the book in a frame, so the
+  // guest wallet's key reveal and the signing steps can't be clickjacked (audit AB-128).
+  writeFileSync(join(out, '_headers'), HEADERS);
+  written.push('README.md', 'LICENSE', '.nojekyll', '_headers');
+  if (isForwardPage(readFileSync(join(out, 'index.html'), 'utf8'))) throw new Error('the exported book index.html forwards elsewhere: refusing');
   return written.sort();
 }
+
+/** Cloudflare Pages headers for every file of the book's site. */
+export const HEADERS = `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+`;
 
 // The offline copy (the book as an app). Its name carries a fingerprint of every file, so each new version of
 // the book makes a new copy and the old one is deleted. Pages are fetched fresh first and the copy is used
 // only without internet, so readers always get the newest book when online. Only this site's own files are
 // kept: nothing from other sites, and never the guest wallet (it lives in localStorage, not in requests).
+/** True for a page that sends the reader elsewhere (the forwarding page). */
+export function isForwardPage(html) {
+  return /<meta[^>]+http-equiv=["']?refresh/i.test(String(html));
+}
+
 export function serviceWorker(out, files) {
   const keep = files.filter((f) => !f.startsWith('.') && f !== 'sw.js').sort();
   const hash = createHash('sha256');

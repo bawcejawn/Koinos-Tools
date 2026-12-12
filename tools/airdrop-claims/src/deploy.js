@@ -10,7 +10,7 @@ import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
 import { CLAIMS_ABI } from './abi.js';
-import { CLAIMS_SHA256, checkClaimsContract, deployOperation } from './claims.js';
+import { CLAIMS_SHA256, checkClaimsContract, deployOperations } from './claims.js';
 
 /**
  * What an upload uses, measured on mainnet: the disk cost is charged on the code's bytes, the network cost on the
@@ -54,7 +54,7 @@ export async function deployClaims({ provider, nodeUrl, signer, bytecode, networ
   const contract = signer.getAddress();
   if ((await d.readContractState(nodeUrl, contract)).exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the claims contract. Nothing was sent.');
   await d.checkSetupAccount(provider, contract, { network });
-  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: [deployOperation(contract, bytecode)], waitMs, onStep });
+  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: deployOperations(contract, bytecode), waitMs, onStep });
   onStep('confirm');
   try {
     await d.checkClaimsContract(nodeUrl, contract, provider, { network });

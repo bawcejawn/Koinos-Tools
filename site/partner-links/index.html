@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Partner links · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Partner links · Koinos Tools">
+  <meta property="og:description" content="A short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/partner-links/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="A short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🤝</span><h1>Partner links</h1></div>
+    <p class="tagline">Trusted services we recommend, clearly marked.</p>
+    <ul class="facts" aria-label="At a glance"><li>5 services</li><li>Every link labelled</li><li>Never changes a grade</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A short page of outside services that really help, like Koinly for taxes on other chains, each clearly marked as a partner link that may pay Koinos Tools. Tools link here only where it helps the person.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Koinos Tools stays free. Some services we point to may pay a small thank-you when someone signs up through our link, and you should always know which ones.</p>
+        <p class="example"><strong>Example:</strong> you need a tax report for coins you also hold on an exchange. The Koinly card says what it does and whether the link pays us, so you choose knowing everything.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Read what each service does and when it helps.</li>
+      <li>Check its label: made by us, partner link, or recommended and paying nothing.</li>
+      <li>Open the one you need. It opens in a new tab.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. Paying us never changes a grade, warning or verified mark anywhere on this site.</p>
+
+    <section aria-label="Services we recommend">
+      <ul id="partners" class="partners"><li>Loading the list…</li></ul>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The list is built into the site (<code>tools/partner-links/src/partner-links.js</code>); the page reads nothing else.</li>
+        <li>A service joins only because it helps. A partner program code turns its link into a partner link and its label changes to say so; without one it shows as recommended, paying nothing.</li>
+        <li>Tools link here only where a service really helps the person at that step.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinly and many other services run partner programs. Koinos sites rarely say which links pay them; this page always does.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/partner-links">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

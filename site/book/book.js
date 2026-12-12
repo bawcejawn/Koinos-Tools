@@ -169,10 +169,10 @@ function drawWalletBar() {
   // Real BUN and FLOUR on Koinos (what "Get the real …" buttons claimed), read from the chain.
   const real = make('span', 'ws-coins ws-real');
   if (realBal && realFor === wallet.address) {
-    real.append(make('span', 'ws-label', '⛓️ Real on Koinos:'));
+    real.append(make('span', 'ws-label', '⛓️ Real on Koinos (demo coins):'));
     for (const [symbol, amount] of Object.entries(realBal)) {
       const coin = make('span', 'ws-coin real', `${symbol} ${realCoins(amount)}`);
-      coin.title = `Real ${symbol} in this wallet on Koinos mainnet`;
+      coin.title = `Real ${symbol} in this wallet on Koinos mainnet: an educational demo coin with no promised value`;
       real.append(coin);
     }
   }
@@ -368,8 +368,8 @@ const SOON_GROUP = Object.freeze({
 
 function soonWords(words) {
   words.append(make('h2', 'page-title', '🔮 Coming soon'));
-  const next = [...registry.values()].filter((t) => t.status === 'planned' || t.status === 'building');
-  words.append(make('p', 'story', 'Sam\'s story is not finished! New tools are being built. The ones for everyday use will join the story.'));
+  const next = [...registry.values()].filter((t) => (t.status === 'planned' || t.status === 'building') && typeof t.site !== 'string');
+  words.append(make('p', 'story', 'Sam\'s story is not finished! More everyday tools will join the story.'));
   if (next.length > 0) {
     // A few short cards, one per group, instead of a long wall of every planned tool.
     const groups = new Map();
@@ -389,10 +389,10 @@ function soonWords(words) {
     words.append(ul);
   }
   const more = make('a', 'real-tool');
-  more.href = `${TOOLS_BASE}roadmap/`;
+  more.href = `${TOOLS_BASE}contents/`;
   more.target = '_blank';
   more.rel = 'noopener';
-  more.append(make('span', 'try-icon', '🗺️'), make('span', null, 'What comes next: the roadmap'));
+  more.append(make('span', 'try-icon', '🗺️'), make('span', null, 'Every tool, in one list'));
   words.append(more);
 }
 

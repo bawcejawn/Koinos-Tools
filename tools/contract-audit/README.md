@@ -2,7 +2,7 @@
 
 What every code on Koinos mainnet is and can do, in one open file:
 [`site/known-contracts/code-audit.json`](../../site/known-contracts/code-audit.json) (`koinos-code-audit/1`), served at
-<https://bawcejawn.github.io/Koinos-Tools/known-contracts/code-audit.json>. One entry per code fingerprint (a "code
+<https://koinos-tools.pages.dev/known-contracts/code-audit.json>. One entry per code fingerprint (a "code
 family": every contract running the same wasm), with:
 
 - `name`, `kind` and `confidence`: `known` (from a public source, linked in `source`), `likely` (from the functions
@@ -37,7 +37,7 @@ npm run contract-audit -- check
 
 ```js
 import { describeFamily, familyOf, indexAudit, loadAudit } from './src/lookup.js'; // Node 22+ or a browser
-const index = indexAudit(await loadAudit('https://bawcejawn.github.io/Koinos-Tools/'));
+const index = indexAudit(await loadAudit('https://koinos-tools.pages.dev/'));
 console.log(describeFamily(familyOf(index, { address: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz' })).lines);
 ```
 

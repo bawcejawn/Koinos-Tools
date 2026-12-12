@@ -7,10 +7,10 @@ was last checked** (its code fingerprint). Wallets, explorers and tools can read
 plain name, and to notice when a contract's code changes.
 
 - The list this project keeps: [`site/known-contracts/mainnet.json`](../../site/known-contracts/mainnet.json),
-  served at **https://bawcejawn.github.io/Koinos-Tools/known-contracts/mainnet.json** (any website can read it).
+  served at **https://koinos-tools.pages.dev/known-contracts/mainnet.json** (any website can read it).
 - Code that checks a list and compares it with the chain, with no dependencies:
   [`tools/known-contracts/src/known.js`](../../tools/known-contracts/src/known.js).
-- A page for people: https://bawcejawn.github.io/Koinos-Tools/known-contracts/
+- A page for people: https://koinos-tools.pages.dev/known-contracts/
 
 ## Why
 

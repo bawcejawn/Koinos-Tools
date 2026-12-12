@@ -1,0 +1,52 @@
+# Book a sponsor spot (roadmap item 151: site/sponsor-spots/). Carl reads every booking and adds the label
+# "sponsor-approved" before anything shows. Only the project name, the one line, the link and the weeks are
+# published (site/sponsor-spots/spots.json). Paying never changes a grade, warning or verified mark.
+name: Book a sponsor spot
+description: A labelled "Featured project" spot on Koinos Tools, paid in KOIN. Never write a private key or seed phrase here.
+title: "Sponsor spot: "
+labels: ["sponsor-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! **Never write a private key, seed phrase or password here**: this page is public.
+        We read every booking first. Once it is approved, its Pay me link shows on the Sponsor spots page; the spot
+        starts the Monday after it is paid in full, or when the booking before it ends.
+  - type: input
+    id: project
+    attributes:
+      label: Project name
+      description: At most 40 characters.
+    validations:
+      required: true
+  - type: input
+    id: line
+    attributes:
+      label: One line about it
+      description: At most 90 characters, plain words. No price talk or promises of profit.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: Your website, starting with https://
+      placeholder: "https://"
+    validations:
+      required: true
+  - type: dropdown
+    id: weeks
+    attributes:
+      label: How many weeks?
+      options: ["1", "2", "3", "4", "5", "6", "7", "8"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The rules
+      options:
+        - label: No promises of profit, no gambling, nothing illegal, and no copy of another project. Koinos Tools may say no to any booking (an unpaid one costs nothing).
+          required: true
+        - label: I understand that paying never changes a grade, a warning or a verified mark on Koinos Tools.
+          required: true

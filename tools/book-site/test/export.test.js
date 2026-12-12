@@ -2,13 +2,14 @@
 // rule (nothing else on the book's origin), and the page that forwards the old address.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, exportBook, forwardBook } from '../src/export.js';
+import { BOOK_ORIGIN, FORGET_JS, FORWARD_HTML, TOOLS_SITE, HEADERS, exportBook, forwardBook, isForwardPage } from '../src/export.js';
 import { BOOK_URL } from '../../../site/book/where.js';
+import { publishCommands } from '../../../scripts/test-plan.js';
 
 const parseCsp = (text) => new Map(text.split(';').map((p) => p.trim().split(/\s+/)).filter(([n]) => n).map(([n, ...v]) => [n, v]));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -26,8 +27,11 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   assert.ok(files.includes('lib/koilib/LICENSE') && files.includes('LICENSE') && files.includes('.nojekyll'));
   // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
   assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
-  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/families.js', 'assets/pocket-link.js', 'assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js', 'assets/why-off.js']);
-  assert.equal(files.length, bookFiles.length + 9 + 8 + 3 + 1); // + sw.js (9 shared files, with pocket-link.js)
+  assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/egg-spots.js', 'assets/families.js', 'assets/install.js', 'assets/pocket-link.js', 'assets/ref-links.js', 'assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js', 'assets/why-off.js']);
+  assert.equal(files.length, bookFiles.length + 12 + 8 + 3 + 1 + 1); // + sw.js + _headers (12 shared files, with pocket-link.js, egg-spots.js, ref-links.js and install.js)
+  // AB-128: Cloudflare Pages reads _headers: no other site may frame the book (its key reveal and signing steps)
+  assert.equal(readFileSync(join(out, '_headers'), 'utf8'), HEADERS);
+  assert.match(HEADERS, /^\/\*\n {2}Content-Security-Policy: frame-ancestors 'none'\n {2}X-Frame-Options: DENY\n/);
 
   // Tool links go to the Koinos Tools site; everything the book loads stays on its own site.
   assert.equal(readFileSync(join(out, 'where.js'), 'utf8').match(/TOOLS_BASE = '([^']+)'/)[1], TOOLS_SITE);
@@ -75,11 +79,11 @@ test('the old address forwards to the book\'s own site', (t) => {
   assert.deepEqual([...store.keys()], ['other']);
 });
 
-test('the Pages build forwards the old book address after the tests and the site build', () => {
-  const pages = readFileSync(join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
+test('a publish forwards the old book address after the tests and the site build', () => {
+  const pages = publishCommands().join('\n');
   assert.match(pages, /npm run book:forward/);
   assert.ok(pages.indexOf('npm run build:site') < pages.indexOf('npm run book:forward'));
-  assert.ok(pages.indexOf('npm run book:forward') < pages.indexOf('upload-pages-artifact'));
+  assert.ok(pages.indexOf('npm run book:forward') < pages.length);
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['book:forward'], 'node tools/book-site/src/export.js --forward site/book');
   assert.equal(pkg.scripts['book:export'], 'npm run build:site && node tools/book-site/src/export.js --out tools/book-site/out');
@@ -157,7 +161,7 @@ test('the offline copy: only on the book\'s own site, lists every file, changes 
   const listed = JSON.parse(sw.match(/const FILES = (\[[\s\S]*?\]);/)[1]);
   assert.equal(listed[0], './');
   for (const f of listed.slice(1)) assert.ok(existsSync(join(out, f.slice(2))), f);
-  for (const f of files.filter((x) => !x.startsWith('.') && !['sw.js', 'README.md', 'LICENSE'].includes(x))) assert.ok(listed.includes(`./${f}`), `${f} is kept for offline`);
+  for (const f of files.filter((x) => !x.startsWith('.') && !['sw.js', 'README.md', 'LICENSE', '_headers'].includes(x))) assert.ok(listed.includes(`./${f}`), `${f} is kept for offline`);
   assert.doesNotMatch(sw, /localStorage|https?:\/\//, 'no other site, no wallet storage');
   assert.match(sw, /origin !== self\.location\.origin\) return/, 'requests to other sites are left alone');
   const version = sw.match(/sams-book-([0-9a-f]{16})/)[1];
@@ -171,4 +175,21 @@ test('the offline copy: only on the book\'s own site, lists every file, changes 
     appendFileSync(join(libCopy, 'long', 'LICENSE'), '\n');
   exportBook({ out: changed, lib: libCopy });
   assert.notEqual(readFileSync(join(changed, 'sw.js'), 'utf8').match(/sams-book-([0-9a-f]{16})/)[1], version);
+});
+
+test('the export refuses a forwarded site/book (book:forward ran), so the book site never forwards to itself', (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'book-site-fwd-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const lib = join(tmp, 'lib');
+  buildSite({ out: lib });
+  const copy = join(tmp, 'root');
+  cpSync(join(root, 'site', 'book'), join(copy, 'site', 'book'), { recursive: true });
+  cpSync(join(root, 'LICENSE'), join(copy, 'LICENSE'));
+  forwardBook(join(copy, 'site', 'book'));
+  assert.throws(() => exportBook({ out: join(tmp, 'out'), root: copy, lib }), /forwarding page/);
+  assert.equal(isForwardPage(FORWARD_HTML), true);
+  // A real export's front page never forwards.
+  const out = join(tmp, 'real');
+  exportBook({ out, lib });
+  assert.equal(isForwardPage(readFileSync(join(out, 'index.html'), 'utf8')), false);
 });

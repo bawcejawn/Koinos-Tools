@@ -28,7 +28,7 @@ test('every verified token with a website is on the list, under its own project 
 
 test('real sites, with paths, www and subdomains', () => {
   for (const u of ['https://afewpools.com', 'afewpools.com/pools.html', 'https://www.koindx.com', 'https://docs.koinos.io/x', 'https://github.com/koinos/koinos-sdk',
-    'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl', 'https://bawcejawn.github.io/Koinos-Tools/escrow/', 'https://x.com/KoinOgas']) {
+    'https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl', 'https://koinos-tools.pages.dev/escrow/', 'https://x.com/KoinOgas']) {
     assert.equal(level(u), 'official', u);
   }
   assert.match(checkLink('https://afewpools.com', dir).text, /A Few Pools' real site/);
@@ -38,7 +38,7 @@ test('fakes: other domain, swapped letters, one letter off, other alphabets, a r
   for (const u of ['koindx.net', 'https://k0indx.com', 'https://afewpool.com', 'https://afevvpools.com', 'https://kolnos.io', 'https://kоindx.com',
     'https://koinos.io.claim-now.xyz', 'https://afewpools.com@evil.com', 'https://user@afewpools.com@evil.com', 'javascript:alert(1)', 'data:text/html,hi',
     'https://github.com/k0inos', 'https://chromewebstore.google.com/detail/kondor/abcdef', 'https://chromewebstore.google.com/detail/kondor-wallet/abc',
-    'https://bawcejawm.github.io/Koinos-Tools', 'https://twitter.com/K0inOgas']) {
+    'https://koinos-tooIs.pages.dev', 'https://koinos-tools1.pages.dev', 'https://pocket-signer.github.io', 'https://bawcejawn.github.io/Koinos-Tools/', 'https://sams-koinos-book.github.io/', 'https://p0cket-signer.github.io', 'https://twitter.com/K0inOgas']) {
     assert.equal(level(u), 'danger', u);
   }
   assert.match(checkLink('https://k0indx.com', dir).text, /NOT KoinDX/);
@@ -46,7 +46,7 @@ test('fakes: other domain, swapped letters, one letter off, other alphabets, a r
 });
 
 test('careful: a project name with extra words, http, the same account on another page', () => {
-  for (const u of ['https://koindx-airdrop.com', 'http://afewpools.com', 'https://github.com/koinos-airdrop', 'https://github.com/bawcejawn/other']) assert.equal(level(u), 'warning', u);
+  for (const u of ['https://koindx-airdrop.com', 'http://afewpools.com', 'https://github.com/koinos-airdrop', 'https://gitlab.com/bawcejawn-group/other']) assert.equal(level(u), 'warning', u);
   assert.match(checkLink('http://afewpools.com', dir).text, /not secure/);
 });
 
@@ -86,4 +86,26 @@ test('the build refuses bad input', () => {
   assert.equal(built.projects[1].name, 'Ex (Xb)');
   assert.deepEqual(validateDirectory({ standard: 'nope' }), ['wrong standard', 'no projects']);
   assert.ok(validateDirectory({ standard: built.standard, projects: [{ id: 'aa', kind: 'tools', sites: ['javascript:x'], contracts: [] }] }).some((p) => /bad site/.test(p)));
+});
+
+test('the old github.io addresses are retired: danger, with the new address', () => {
+  const r = checkLink('https://pocket-signer.github.io/', dir);
+  assert.equal(r.level, 'danger');
+  assert.match(r.text, /moved to https:\/\/pocket-signer\.pages\.dev/);
+  assert.equal(level('https://pocket-signer.pages.dev/'), 'official');
+  assert.equal(level('https://koinos-tools.pages.dev/escrow/'), 'official');
+  assert.equal(level('https://sams-koinos-book.pages.dev/'), 'official');
+  for (const u of ['https://www.pocket-signer.pages.dev', 'https://abc123.pocket-signer.pages.dev']) assert.equal(level(u), 'warning', u + ': a Cloudflare preview copy, not the site');
+});
+
+test('AB-129: the suspended GitHub account and the old github.io sites are never official, the GitLab repo is', () => {
+  for (const u of ['https://github.com/bawcejawn/Koinos-Tools', 'https://github.com/BAWCEJAWN/koinos-tools/tree/main', 'https://github.com/bawcejawn',
+    'https://bawcejawn.github.io/Koinos-Tools/', 'https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']) {
+    assert.equal(level(u), 'danger', u);
+    assert.match(checkLink(u, dir).text, /no longer ours/);
+  }
+  assert.equal(level('https://gitlab.com/bawcejawn-group/koinos-tools'), 'official');
+  assert.equal(level('https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools'), 'official');
+  // no site in the list is on a retired host or account
+  for (const p of dir.projects) for (const site of p.sites) assert.notEqual(level(site), 'danger', site);
 });

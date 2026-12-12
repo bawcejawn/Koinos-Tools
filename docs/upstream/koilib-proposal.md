@@ -75,10 +75,10 @@ a failed submit is thrown without `onError`, and node failures are `NodeError`s.
 
 I have it ready with tests in your Jest style (all existing unit tests still pass, tsc, prettier
 and eslint clean):
-https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/upstream/koilib/provider-timeout.patch
+https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/docs/upstream/koilib/provider-timeout.patch
 
 Measurements from a local chain (koinos chain v1.5.2, mempool v1.5.0) are in
-https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes
+https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/koilib-fixes
 
 Would you like a pull request? Happy to change anything (names, defaults, splitting it up).
 (Prepared with help from Claude, an AI assistant; I have read it and stand behind it.)

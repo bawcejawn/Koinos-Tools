@@ -19,6 +19,7 @@
 
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
 import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
+import './egg-spots.js'; // a hidden 🥚 on pages where this site's egg basket has an egg (egg-hunt/eggs.json)
 import { POCKET_URL, openPocket, pocketAccounts, pocketSigner } from './pocket-link.js';
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;

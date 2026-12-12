@@ -20,6 +20,27 @@ export namespace htlc {
     }
   }
 
+  export class busy_lock {
+    static encode(message: busy_lock, writer: Writer): void {
+      if (message.transaction.length != 0) { writer.uint32(10); writer.bytes(message.transaction); }
+    }
+
+    static decode(reader: Reader, length: i32): busy_lock {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new busy_lock();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.transaction = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    transaction: Uint8Array = new Uint8Array(0);
+  }
+
   export class uint64 {
     static encode(message: uint64, writer: Writer): void {
       if (message.value != 0) { writer.uint32(8); writer.uint64(message.value); }
@@ -141,6 +162,9 @@ export namespace htlc {
       if (message.created_at != 0) { writer.uint32(72); writer.uint64(message.created_at); }
       if (message.closed_at != 0) { writer.uint32(80); writer.uint64(message.closed_at); }
       if (message.secret.length != 0) { writer.uint32(90); writer.bytes(message.secret); }
+      if (message.received != 0) { writer.uint32(96); writer.uint64(message.received); }
+      if (message.refunded_to.length != 0) { writer.uint32(106); writer.bytes(message.refunded_to); }
+      if (message.claimed_to.length != 0) { writer.uint32(114); writer.bytes(message.claimed_to); }
     }
 
     static decode(reader: Reader, length: i32): lock {
@@ -160,6 +184,9 @@ export namespace htlc {
           case 9: message.created_at = reader.uint64(); break;
           case 10: message.closed_at = reader.uint64(); break;
           case 11: message.secret = reader.bytes(); break;
+          case 12: message.received = reader.uint64(); break;
+          case 13: message.refunded_to = reader.bytes(); break;
+          case 14: message.claimed_to = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -177,6 +204,9 @@ export namespace htlc {
     created_at: u64 = 0;
     closed_at: u64 = 0;
     secret: Uint8Array = new Uint8Array(0);
+    received: u64 = 0;
+    refunded_to: Uint8Array = new Uint8Array(0);
+    claimed_to: Uint8Array = new Uint8Array(0);
   }
 
   export class claim_args {
@@ -222,6 +252,57 @@ export namespace htlc {
     }
 
     id: u64 = 0;
+  }
+
+  export class refund_to_args {
+    static encode(message: refund_to_args, writer: Writer): void {
+      if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
+      if (message.to.length != 0) { writer.uint32(18); writer.bytes(message.to); }
+    }
+
+    static decode(reader: Reader, length: i32): refund_to_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new refund_to_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.id = reader.uint64(); break;
+          case 2: message.to = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    id: u64 = 0;
+    to: Uint8Array = new Uint8Array(0);
+  }
+
+  export class claim_to_args {
+    static encode(message: claim_to_args, writer: Writer): void {
+      if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
+      if (message.secret.length != 0) { writer.uint32(18); writer.bytes(message.secret); }
+      if (message.to.length != 0) { writer.uint32(26); writer.bytes(message.to); }
+    }
+
+    static decode(reader: Reader, length: i32): claim_to_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new claim_to_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.id = reader.uint64(); break;
+          case 2: message.secret = reader.bytes(); break;
+          case 3: message.to = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    id: u64 = 0;
+    secret: Uint8Array = new Uint8Array(0);
+    to: Uint8Array = new Uint8Array(0);
   }
 
   export class info {

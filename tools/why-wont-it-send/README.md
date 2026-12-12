@@ -2,7 +2,7 @@
 
 One page that checks the usual reasons a send fails or hangs: a send still waiting for a block, Mana held for it, not
 enough Mana, KOIN busy as Mana, and the wallet itself.
-Page: https://bawcejawn.github.io/Koinos-Tools/why-wont-it-send/
+Page: https://koinos-tools.pages.dev/why-wont-it-send/
 
 ## How it works
 

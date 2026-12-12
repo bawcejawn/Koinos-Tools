@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Name lookup and @names · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Name lookup and nicknames · Koinos Tools">
+  <meta property="og:description" content="Look up a Koinos @name or address, get a warning when a name looks like another one, and create your own free @name, signed in your own wallet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/names/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Look up a Koinos @name or address, get a warning when a name looks like another one, and create your own free @name, signed in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -106,11 +118,11 @@ if (agree &amp;&amp; result.address) console.log(result.address, nameWarnings(re
 console.log(await namesOf('https://api.koinos.io', '1YourAddress...')); // { main, names }</pre></div>
       <p>Check that the mainnet contract still answers the way this page expects (read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="recheck">Copy</button><pre id="recheck">npm run names:recheck</pre></div>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/names">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/names">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

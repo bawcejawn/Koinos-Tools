@@ -433,6 +433,14 @@ export const TOOLS = [
   "category": "developer"
  },
  {
+  "id": "tax-report",
+  "page": "tax-report",
+  "name": "Yearly tax report",
+  "icon": "📊",
+  "tagline": "A year of buys, sells, swaps and payments as a spreadsheet",
+  "category": "wallet"
+ },
+ {
   "id": "koinos-card",
   "page": "koinos-card",
   "name": "My Koinos card",
@@ -447,6 +455,46 @@ export const TOOLS = [
   "icon": "👛",
   "tagline": "Koinos wallets compared in plain words",
   "category": "wallet"
+ },
+ {
+  "id": "token-profile",
+  "page": "token-profile",
+  "name": "Token profile page",
+  "icon": "🪧",
+  "tagline": "One trusted page per token, proven by its owner",
+  "category": "network"
+ },
+ {
+  "id": "top-tokens",
+  "page": "top-tokens",
+  "name": "Top tokens this week",
+  "icon": "🏆",
+  "tagline": "Every token with a KOIN pool, live and sortable",
+  "category": "trading"
+ },
+ {
+  "id": "starter-app",
+  "page": "starter-app",
+  "name": "Starter app",
+  "icon": "🚀",
+  "tagline": "A small ready Koinos app to build on",
+  "category": "developer"
+ },
+ {
+  "id": "code-cookbook",
+  "page": "code-cookbook",
+  "name": "Code cookbook",
+  "icon": "📖",
+  "tagline": "Tiny copy-paste recipes for everyday Koinos code",
+  "category": "developer"
+ },
+ {
+  "id": "event-decoder",
+  "page": "event-decoder",
+  "name": "Event decoder",
+  "icon": "🧩",
+  "tagline": "Read any contract's events in plain words",
+  "category": "developer"
  },
  {
   "id": "glossary",
@@ -513,6 +561,22 @@ export const TOOLS = [
   "category": "wallet"
  },
  {
+  "id": "got-hacked",
+  "page": "got-hacked",
+  "name": "I think I got hacked",
+  "icon": "🚨",
+  "tagline": "A calm plan for the worst moment",
+  "category": "wallet"
+ },
+ {
+  "id": "weekly-challenge",
+  "page": "weekly-challenge",
+  "name": "Weekly challenge",
+  "icon": "🏁",
+  "tagline": "One shared goal a week for everyone",
+  "category": "play"
+ },
+ {
   "id": "spot-the-fake",
   "page": "spot-the-fake",
   "name": "Spot the fake",
@@ -545,11 +609,147 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "boss-raid",
+  "page": "boss-raid",
+  "name": "Boss raid",
+  "icon": "🐉",
+  "tagline": "Everyone hits the giant monster once a day",
+  "category": "play"
+ },
+ {
+  "id": "word-of-the-block",
+  "page": "word-of-the-block",
+  "name": "Word of the block",
+  "icon": "🔤",
+  "tagline": "A daily five-letter word, locked on chain",
+  "category": "play"
+ },
+ {
+  "id": "scavenger-hunt",
+  "page": "scavenger-hunt",
+  "name": "Chain scavenger hunt",
+  "icon": "🗺️",
+  "tagline": "Ten clues to real things on Koinos",
+  "category": "play"
+ },
+ {
   "id": "site-tour",
   "page": "site-tour",
   "name": "Guided tour",
   "icon": "🧭",
   "tagline": "A 4-minute tour of what you can do here",
+  "category": "wallet"
+ },
+ {
+  "id": "egg-hunt",
+  "page": "egg-hunt",
+  "name": "Easter egg hunt",
+  "icon": "🥚",
+  "tagline": "Find hidden eggs, win real tokens",
+  "category": "play"
+ },
+ {
+  "id": "installable-app",
+  "page": "installable-app",
+  "name": "Install the hub as an app",
+  "icon": "📱",
+  "tagline": "Keep Koinos Tools one tap away on your phone",
+  "category": "wallet"
+ },
+ {
+  "id": "mana-sponsor",
+  "page": "mana-sponsor",
+  "name": "Mana sponsor for any app",
+  "icon": "⛽",
+  "tagline": "A Mana Station: pay the Mana for your users, up to a daily limit",
+  "category": "developer"
+ },
+ {
+  "id": "big-holder-moves",
+  "page": "big-holder-moves",
+  "name": "Big holder moves",
+  "icon": "🐋",
+  "tagline": "See when big holders of a token move",
+  "category": "network"
+ },
+ {
+  "id": "bug-bounty",
+  "page": "bug-bounty",
+  "name": "Bug bounty board",
+  "icon": "🐞",
+  "tagline": "Rewards for people who find and fix bugs",
+  "category": "network"
+ },
+ {
+  "id": "contract-playground",
+  "page": "contract-playground",
+  "name": "Contract playground",
+  "icon": "🧪",
+  "tagline": "Call any contract's read functions, no code",
+  "category": "developer"
+ },
+ {
+  "id": "invoice-tracker",
+  "page": "invoice-tracker",
+  "name": "Invoice tracker",
+  "icon": "🧾",
+  "tagline": "Invoices to print or send, and which ones are paid",
+  "category": "wallet"
+ },
+ {
+  "id": "sponsor-spots",
+  "page": "sponsor-spots",
+  "name": "Sponsor spots",
+  "icon": "📣",
+  "tagline": "Projects book a labelled spot, paid in KOIN",
+  "category": "network"
+ },
+ {
+  "id": "partner-links",
+  "page": "partner-links",
+  "name": "Partner links",
+  "icon": "🤝",
+  "tagline": "Trusted services we recommend, clearly marked",
+  "category": "wallet"
+ },
+ {
+  "id": "search-previews",
+  "page": "search-previews",
+  "name": "Found in search, nice when shared",
+  "icon": "🔎",
+  "tagline": "Search engines find every page; links show a picture",
+  "category": "developer"
+ },
+ {
+  "id": "proof-of-when",
+  "page": "proof-of-when",
+  "name": "Proof of when",
+  "icon": "⏱️",
+  "tagline": "Prove you had a file on a date, without sharing it",
+  "category": "wallet"
+ },
+ {
+  "id": "classroom-pack",
+  "page": "classroom-pack",
+  "name": "Classroom pack",
+  "icon": "🍎",
+  "tagline": "Teach online money and scams with the picture book",
+  "category": "wallet"
+ },
+ {
+  "id": "vortex-exploit",
+  "page": "vortex-exploit",
+  "name": "Vortex bridge exploit replay",
+  "icon": "🌀",
+  "tagline": "Watch how 4.9 million KOIN left the Vortex bridge, and where it went",
+  "category": "network"
+ },
+ {
+  "id": "wallet-profile",
+  "page": "wallet-profile",
+  "name": "Wallet profile",
+  "icon": "🪪",
+  "tagline": "One wallet at a glance: balance, pools, @names, contracts it runs",
   "category": "wallet"
  }
 ];

@@ -156,4 +156,8 @@ $('calc').addEventListener('submit', (e) => {
   work();
 });
 $('refresh').addEventListener('click', () => load());
+// Quick amounts: fill the box and work it out at once.
+for (const b of document.querySelectorAll('[data-burn]')) {
+  b.addEventListener('click', () => { $('burn').value = b.dataset.burn; work(); });
+}
 load();

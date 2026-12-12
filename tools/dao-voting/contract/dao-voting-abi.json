@@ -54,6 +54,15 @@
       "entry-point": "0xf3aae03c",
       "read-only": true
     },
+    "initialize": {
+      "argument": "dao.empty_object",
+      "return": "dao.empty_object",
+      "description": "Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    },
     "create_dao": {
       "argument": "dao.create_args",
       "return": "dao.dao_record",
@@ -178,6 +187,32 @@
                 "id": 1
               },
               "dao_count": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 3
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "setup_info": {
+            "fields": {
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 1
+              },
+              "setup_height": {
                 "type": "uint64",
                 "id": 2,
                 "options": {

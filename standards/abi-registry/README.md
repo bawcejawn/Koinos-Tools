@@ -3,9 +3,9 @@
 An open, machine-readable list of Koinos contract ABIs, so any wallet, explorer or tool can turn a
 contract call (`entry_point` + `args` bytes) into a function name and readable arguments.
 
-- Page: <https://bawcejawn.github.io/Koinos-Tools/abi-registry/>
+- Page: <https://koinos-tools.pages.dev/abi-registry/>
 - Registry file: [`site/abi-registry/registry.json`](../../site/abi-registry/registry.json), served at
-  `https://bawcejawn.github.io/Koinos-Tools/abi-registry/registry.json`
+  `https://koinos-tools.pages.dev/abi-registry/registry.json`
 - ABI files: [`site/abi-registry/abis/`](../../site/abi-registry/abis/), one per ABI
 - Code: [`tools/abi-registry/`](../../tools/abi-registry/)
 

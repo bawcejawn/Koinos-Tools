@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>KoinCity stakes viewer · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="KoinCity stakes viewer · Koinos Tools">
+  <meta property="og:description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/koincity-stakes/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -89,7 +101,7 @@
       <h3>Token locks</h3>
       <div id="locks-out" class="cards"></div>
       <p class="actions">
-        <a id="swap" class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+        <a id="swap" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
       </p>
       <p class="hint">KoinCity's own site is closed; your stakes and locks are still on chain, and you can claim them right here.
         Check a token you were paid in on <a href="https://knodegames.com/trust.html" target="_blank" rel="noopener noreferrer">Knode Games</a>
@@ -103,7 +115,7 @@
     <p>Read an address's KoinCity stakes and locks from your own code (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { readKoinCity } from 'koinos-tools/tools/koincity-stakes/src/stakes.js';
 
-const tokenList = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const tokenList = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const v = await readKoinCity({ url: 'https://api.koinos.io', owner: '1...', tokenList });
 for (const s of v.stakes) console.log(s.words.title, s.words.lines, s.words.flag.text);
 for (const l of v.locks) console.log(l.words.title, l.words.state);</pre></div>
@@ -129,11 +141,11 @@ for (const l of v.locks) console.log(l.words.title, l.words.state);</pre></div>
       <h3>For developers</h3>
       <p>One file, no dependencies. The message layouts are written in by hand from the contracts' ABIs, so no ABI from the
         chain is ever turned into code. Code, tests and notes:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koincity-stakes">the tool's README</a>.</p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/koincity-stakes">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

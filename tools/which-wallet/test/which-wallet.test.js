@@ -51,7 +51,7 @@ test('the picker: the main cases', () => {
 
 test('the guest wallet card points to the picture book\'s own site and says it lives in one browser', () => {
   const guest = WALLETS.find((w) => w.id === 'guest');
-  assert.equal(guest.site, 'https://sams-koinos-book.github.io/');
+  assert.equal(guest.site, 'https://sams-koinos-book.pages.dev/');
   assert.match(guest.catch, /one browser/);
   assert.match(guest.catch, /backup file/);
 });

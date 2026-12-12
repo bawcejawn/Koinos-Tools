@@ -9,11 +9,11 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { KOINOS_ADDRESS, look, tierOf, validateList } from './token-list.js';
+import { KOINOS_ADDRESS, look, sameLook, tierOf, validateList } from './token-list.js';
 
 const SOURCE_LINKS = {
   'koindx-pools': (f) => ({ name: `KoinDX pool${f.pools === 1 ? '' : 's'} (${f.pools})`, url: 'https://koindx.com' }),
-  'koincity-stakes': (f) => ({ name: `KoinCity stake pool${f.stakePools === 1 ? '' : 's'} (${f.stakePools})`, url: 'https://bawcejawn.github.io/Koinos-Tools/koincity-stakes/' }),
+  'koincity-stakes': (f) => ({ name: `KoinCity stake pool${f.stakePools === 1 ? '' : 's'} (${f.stakePools})`, url: 'https://koinos-tools.pages.dev/koincity-stakes/' }),
 };
 const CONTROL = /\p{C}/gu;
 
@@ -42,7 +42,7 @@ export function mergeFound(list, report, { date = String(report.readAt ?? '').sl
     if (!Number.isInteger(found.decimals) || found.decimals < 0 || found.decimals > 18) { skipped.push(`${address}: decimals ${found.decimals}`); continue; }
     const sources = (found.foundIn ?? []).map((f) => SOURCE_LINKS[f.source]?.(f)).filter(Boolean);
     if (!sources.length) { skipped.push(`${address}: no known source`); continue; }
-    const real = verified.find((t) => look(t.symbol) === look(symbol));
+    const real = verified.find((t) => sameLook(look(t.symbol), look(symbol)));
     if (look(symbol) && real) {
       out.lookalikes.push({
         chain: 'koinos', address, symbol, looksLike: real.address,

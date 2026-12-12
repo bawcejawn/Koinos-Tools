@@ -3,9 +3,9 @@
 The real addresses of Koinos tokens and known copies, as one open JSON file, plus code that reads
 and checks it.
 
-- **Page for people:** https://bawcejawn.github.io/Koinos-Tools/token-list/ (check any token, with try-it examples)
+- **Page for people:** https://koinos-tools.pages.dev/token-list/ (check any token, with try-it examples)
 - **The list:** [`site/token-list/mainnet.json`](../../site/token-list/mainnet.json), served at
-  https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json
+  https://koinos-tools.pages.dev/token-list/mainnet.json
 - **The standard (file format and rules for apps):** [`standards/token-list/`](../../standards/token-list/)
 - **Code:** [`src/token-list.js`](src/token-list.js), one ES module with no dependencies, for Node and browsers.
 
@@ -13,7 +13,7 @@ and checks it.
 
 ```js
 import { checkToken, search, readTokenInfo } from './token-list.js';
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 
 // A token your app is about to show or trade: match by address, warn on copied names.
 const info = await readTokenInfo('https://api.koinos.io', address); // { symbol, name, decimals }, read only
@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/token-list/scan.ps1))) -Port 8080
+$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Ftoken-list%2Fscan.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '2952c82f2c4b613ddbc63e616e547bf63c69235638396f1a5bda341f54fdc837') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c' -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
@@ -73,7 +73,18 @@ share, and every token named after a famous coin from another chain, built from
 [chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
 `checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
 look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
-rebuilds it every 30 minutes from the refreshed chain memory.
+rebuilds it every hour from the refreshed chain memory.
+
+## Token logos (item 87)
+
+- [`site/token-list/logos.json`](../../site/token-list/logos.json), served at
+  https://koinos-tools.pages.dev/token-list/logos.json, lists every token with a logo: its address, file
+  (`logos/<address>.png|jpg|webp`), type, size and SHA-256. Read it with [`src/logo-list.js`](src/logo-list.js)
+  (`logoMap(list).get(address)`), no dependencies.
+- A logo gets in only from a [token profile](../token-profile/) signed by the token's own address.
+  `npm run token-profile -- add "<link>"` adds the profile and rewrites the logo list; `npm run token-logos` rewrites
+  it by hand, and `npm run token-logos -- --check` (run by `npm test`) fails when the files don't match the profiles.
+- `npm run test:token-logos`: the token list page in a browser shows a logo only on its own token.
 
 ## Keeping the list right
 

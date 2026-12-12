@@ -5,6 +5,7 @@
 import { explainTransaction, fetchTransaction, loadAbiRegistry, makeContext, parseInput, MAINNET_CHAIN_ID } from '../lib/tools/tx-explainer/src/explain.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
+import { copyButton } from '../assets/copy.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
@@ -116,9 +117,23 @@ function finding(f) {
   return li;
 }
 
+/** Upgrade pass: a link that opens this explanation again, for a sent transaction id on mainnet or the kit. */
+export function shareLinkFor(input, network, href) {
+  const id = String(input).trim();
+  if (!/^0x1220[0-9a-f]{64}$/.test(id) || !['mainnet', 'local'].includes(network)) return null;
+  const url = new URL(href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('id', id);
+  if (network === 'local') url.searchParams.set('network', 'local');
+  return url.href;
+}
+
 function render(r) {
   ui.verdict.className = `answer ${VERDICT_CLASS[r.verdict.level]}`;
   ui.verdict.replaceChildren(el('p', {}, el('strong', { text: r.verdict.text })));
+  const share = shareLinkFor(ui.input.value, ui.network.value, location.href);
+  if (share) ui.verdict.append(el('p', {}, copyButton(share, 'Copy a link to this explanation')));
 
   ui.operations.replaceChildren();
   for (const op of r.operations) {

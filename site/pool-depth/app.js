@@ -3,7 +3,7 @@
 
 import {
   KOIN, MAINNET_CHAIN_ID, VENUE, candidates, changes, describeDrop, findDrops, formatKoin, parseHistory, parseLatest,
-  poolName, readChainId, readDepth, short, wholeKoin,
+  poolName, readChainId, readDepth, short, wholeKoin, sellBeforeDrop, arrangePools,
 } from '../lib/tools/pool-depth/src/depth.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
@@ -14,15 +14,16 @@ const NODES = {
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
 };
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
-const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}`;
+const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}&ref=tools`;
 
 const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), poolsRow: $('pools-row'),
   koin: $('koin-token'), afp: $('afp-contract'), afpTokens: $('afp-tokens'), pairs: $('koindx-pairs'),
   check: $('check'), status: $('status'), results: $('results'), drops: $('drops'), summary: $('summary'),
-  afpPools: $('afp-pools'), koindxPools: $('koindx-pools'), notes: $('notes'),
+  afpPools: $('afp-pools'), koindxPools: $('koindx-pools'), notes: $('notes'), filter: $('pool-filter'), order: $('pool-order'),
 };
+let lastShown = null; // the newest render's data, so sorting and filtering redraw without reading again
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -148,7 +149,14 @@ async function checkNow() {
   }
 }
 
-function card(p, change, dropped, onMainnet) {
+// A size bar (width set through the style object: the page's CSP allows no style attributes).
+function bar(koin, biggest, bad) {
+  const fill = el('span');
+  fill.style.width = `${Math.max(2, Math.round((koin / Math.max(1, biggest)) * 100))}%`;
+  return el('div', { class: `depth-bar${bad ? ' depth-bar-bad' : ''}`, 'aria-hidden': 'true' }, fill);
+}
+
+function card(p, change, dropped, onMainnet, biggest = p.koin) {
   const name = poolName(p);
   const where = onMainnet
     ? el('a', { href: EXPLORER(p.contract), target: '_blank', rel: 'noopener noreferrer', text: short(p.contract) })
@@ -161,13 +169,20 @@ function card(p, change, dropped, onMainnet) {
   return el('div', { class: 'card' },
     el('h3', { text: name }),
     el('p', {}, el('strong', { text: `${formatKoin(p.koin)} in the pool` })),
+    bar(p.koin, biggest, Boolean(dropped)),
+    p.koin > 0 ? el('p', { class: 'hint', text: `Selling about ${formatKoin(sellBeforeDrop(p.koin, 5))} worth moves its price down 5%.` }) : null,
     el('p', { class: 'hint', text: changeText }),
     el('p', { class: 'hint' }, p.venue === 'afp' ? 'Pool contract ' : 'Pair contract ', where),
     dropped ? el('p', {}, el('span', { class: 'pill pill-danger', text: `Lost ${dropped.pct}% in a day` })) : null,
     p.venue === 'afp' && onMainnet ? el('p', {}, el('a', { href: SWAP(p.token), target: '_blank', rel: 'noopener noreferrer', text: 'Swap on A Few Pools' })) : null);
 }
 
-function render({ pools, drops, checkedAt, changes: ch, source, onMainnet, problems = [] }) {
+function render(data) {
+  lastShown = data;
+  const { pools: all, drops, checkedAt, changes: ch, source, onMainnet, problems = [] } = data;
+  const pools = all;
+  const shown = arrangePools(all, { filter: ui.filter?.value ?? '', order: ui.order?.value ?? 'koin' });
+  const biggest = Math.max(1, ...all.map((p) => p.koin));
   const byId = Object.fromEntries(pools.map((p) => [p.id, p]));
   ui.drops.replaceChildren();
   if (drops.length) {
@@ -185,10 +200,13 @@ function render({ pools, drops, checkedAt, changes: ch, source, onMainnet, probl
     el('p', { text: `${VENUE.afp}: ${afp.length} pool${afp.length === 1 ? '' : 's'}, ${formatKoin(afp.reduce((s, p) => s + p.koin, 0))}. ${VENUE.koindx}: ${kdx.length}, ${formatKoin(kdx.reduce((s, p) => s + p.koin, 0))}.` }),
     el('p', { class: 'hint', text: `Checked ${ago(checkedAt)}.` }));
   const dropOf = (id) => drops.find((d) => d.id === id);
-  ui.afpPools.replaceChildren(...(afp.length ? afp.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet)) : [el('p', { class: 'hint', text: 'No KOIN pools found.' })]));
-  ui.koindxPools.replaceChildren(...(kdx.length ? kdx.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet)) : [el('p', { class: 'hint', text: 'No KOIN pools found.' })]));
+  const afpShown = shown.filter((p) => p.venue === 'afp');
+  const kdxShown = shown.filter((p) => p.venue === 'koindx');
+  const none = el('p', { class: 'hint', text: (ui.filter?.value ?? '').trim() ? 'No pool matches.' : 'No KOIN pools found.' });
+  ui.afpPools.replaceChildren(...(afpShown.length ? afpShown.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet, biggest)) : [none]));
+  ui.koindxPools.replaceChildren(...(kdxShown.length ? kdxShown.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet, biggest)) : [none.cloneNode(true)]));
   ui.notes.replaceChildren(
-    el('li', { text: source === 'published' ? 'From the check published with this site (every 30 minutes). Check now reads the chain directly.' : `Node: ${source === 'custom' ? 'your node' : NODES[source].label}.` }),
+    el('li', { text: source === 'published' ? 'From the check published with this site. Check now reads the chain directly.' : `Node: ${source === 'custom' ? 'your node' : NODES[source].label}.` }),
     problems.length ? el('li', { text: `${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` }) : null,
     el('li', { text: 'A warning needs a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last 24 hours.' }));
   ui.results.hidden = false;
@@ -198,5 +216,7 @@ if (new URLSearchParams(location.search).get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+ui.filter?.addEventListener('input', () => { if (lastShown) render(lastShown); });
+ui.order?.addEventListener('change', () => { if (lastShown) render(lastShown); });
 showRows();
 if (ui.network.value === 'mainnet') showPublished();

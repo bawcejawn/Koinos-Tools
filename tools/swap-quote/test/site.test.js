@@ -27,10 +27,10 @@ test('the page only reads: no wallet, no keys, text only, and a strict CSP', () 
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   assert.doesNotMatch(page, /<script(?![^>]*src=)[^>]*>/, 'no inline scripts');
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'");
+  assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'");
   for (const node of MAINNET.nodes) assert.ok(csp.includes(node), node);
   const links = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  for (const host of links) assert.equal(host, 'github.com');
+  for (const host of links) assert.equal(host, 'gitlab.com');
   assert.ok(TOOL_SOURCES.includes('tools/swap-quote/src'), 'the page\'s library is copied into site/lib');
   // the page imports only names the library exports
   const imported = app.match(/import \{([^}]+)\} from '\.\.\/lib\/tools\/swap-quote\/src\/index\.js'/)[1].split(',').map((s) => s.trim()).filter(Boolean);
@@ -83,8 +83,9 @@ test('UX fix 11: live mode names what it leaves out, a big price loss is red, an
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../../../site/swap-quote/app.js', import.meta.url), 'utf8');
   assert.match(app, /Left out: A Few Pools/);
-  assert.match(app, /const BIG_IMPACT_BPS = 500;/);
-  assert.match(app, /big \? 'bad' : undefined/);
+  // Item 94: the line comes from priceWarning (5% or more = 'stop', shown red).
+  assert.match(app, /const w = priceWarning\(bps\);/);
+  assert.match(app, /w\.level === 'stop' \? 'bad'/);
   assert.match(app, /afpUrl\('swap\.html', \{ from: best\.tokenIn, to: best\.tokenOut/);
   assert.doesNotMatch(app, /innerHTML/);
 });

@@ -9,7 +9,8 @@ import { checkAddress, checkContract, changeAnswer, verdictLine, QUESTIONS } fro
 const auditFile = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
 const audit = indexAudit(auditFile);
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
-const EGG = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC';
+const EGG = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC'; // a KoinCity token: minted once at launch, sealed
+const VUSDT = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'; // its bridge can mint more
 const POOL = '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis';
 const shaOf = (address) => audit.byAddress.get(address).codeSha256;
 const live = (codeSha256, switches = {}, system = false) => ({ exists: true, codeSha256, system, switches: { authorizesCallContract: false, authorizesTransactionApplication: false, authorizesUploadContract: false, ...switches } });
@@ -37,15 +38,32 @@ function fakeFetch(answers, calls = []) {
 }
 
 test('a token whose code can mint: a red Yes, and the code-change answer from the live switches', () => {
-  const r = checkContract({ address: EGG, live: live(shaOf(EGG), { authorizesUploadContract: true }), memory: { codeSha256: shaOf(EGG), uploads: 1 }, audit });
+  const r = checkContract({ address: VUSDT, live: live(shaOf(VUSDT)), memory: { codeSha256: shaOf(VUSDT), uploads: 2 }, audit });
   assert.equal(r.kind, 'contract');
   assert.equal(answer(r, 'mint').answer, 'yes');
   assert.deepEqual(answer(r, 'mint').functions.length > 0, true);
   assert.equal(answer(r, 'pause').answer, 'no');
-  assert.equal(answer(r, 'change').answer, 'contract');
+  assert.equal(answer(r, 'change').answer, 'key');
   assert.equal(r.level, 'watch');
   assert.match(verdictLine(r), /Careful: someone can make more coins/);
   assert.deepEqual(r.questions.map((q) => q.id), QUESTIONS.map((q) => q.id));
+});
+
+test('a sealed KoinCity token: made its coins once, and nobody can replace its code', () => {
+  const r = checkContract({ address: EGG, live: live(shaOf(EGG), { authorizesUploadContract: true }), memory: { codeSha256: shaOf(EGG), uploads: 1 }, audit });
+  assert.equal(answer(r, 'mint').answer, 'once');
+  assert.match(answer(r, 'mint').words, /once, at launch/);
+  assert.equal(answer(r, 'change').answer, 'never');
+  assert.match(answer(r, 'change').words, /Nobody can replace it/);
+  assert.equal(r.level, 'ok');
+  assert.match(verdictLine(r), /nobody can replace its code/);
+  // Without the switch the key holder can still upload: the hand-read code no longer decides.
+  const keyed = checkContract({ address: EGG, live: live(shaOf(EGG)), audit });
+  assert.equal(answer(keyed, 'change').answer, 'key');
+  assert.match(verdictLine(keyed), /can still be changed/);
+  // A switch on, but code with an authorize function: its own rules.
+  assert.equal(changeAnswer({ switches: { authorizesUploadContract: true } }, { codeRead: true, powers: [{ id: 'self-upgrade' }] }).answer, 'contract');
+  assert.equal(changeAnswer({ switches: { authorizesUploadContract: true } }).answer, 'contract');
 });
 
 test('a staking pool that can be paused', () => {
@@ -117,7 +135,7 @@ test('checkAddress: one read-only system call, the address sent padded', async (
   const reader = createReader({ fetch: fakeFetch({ 'chain.invoke_system_call': { value: bytesToBase64url(metadataBytes(shaOf(EGG))) } }, calls) });
   const r = await checkAddress(reader, ` ${EGG} `, { audit, memoryIndex: new Map([[EGG, { codeSha256: shaOf(EGG), uploads: 1 }]]) });
   assert.equal(r.address, EGG);
-  assert.equal(answer(r, 'mint').answer, 'yes');
+  assert.equal(answer(r, 'mint').answer, 'once');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, 'chain.invoke_system_call');
   assert.equal(calls[0].params.id, 112);

@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { templateOf } from '../../contract-diff/src/templates.js';
 
 const site = (p) => fileURLToPath(new URL(`../../../site/${p}`, import.meta.url));
-const SITE_BASE = 'https://bawcejawn.github.io/Koinos-Tools/';
-const REPO = 'https://github.com/bawcejawn/Koinos-Tools/blob/main/';
+const SITE_BASE = 'https://koinos-tools.pages.dev/';
+const REPO = 'https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/';
 
 const KNOWN_KIND = { pools: 'dex', baskets: 'dex', router: 'dex', 'order-book': 'dex', staking: 'staking', locks: 'lock' };
 

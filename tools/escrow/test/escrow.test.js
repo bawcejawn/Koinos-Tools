@@ -7,7 +7,8 @@ import {
   checkedSigner, signedAsBuilt, checkWalletRc, b64,
   DEPLOYMENTS, deployEscrow, escrowNotAllowed, readEscrow, sendEscrowAction,
 } from '../src/escrow.js';
-import { Transaction } from 'koilib';
+import { Serializer, Transaction } from 'koilib';
+import { ESCROW_ABI } from '../src/abi.js';
 
 const A = '1K7BPMXh4syFdHfD7MFfTx2iFKjT7r7Tht';
 const B = '18dpnf6eA7JvDH27is3UXC4vgwakjCbbAE';
@@ -101,6 +102,17 @@ test('building: approve is added only for tokens that have it, for the exact amo
   assert.equal(take.length, 2);
   assert.equal(take[0].call_contract.contract_id, TKN);
   assert.equal((await buildCancelOperations(ESC, deal)).length, 1);
+});
+
+test('AB-114: the take names the deal\'s tokens and amounts, so escrow v2 can refuse different terms', async () => {
+  const deal = normalizeDeal({ id: '7', maker: A, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456', deadline: String(NOW + 1000), state: 1 });
+  const [take] = (await buildTakeOperations(ESC, deal, B, metas[KOIN])).slice(-1);
+  assert.equal(take.call_contract.entry_point, ESCROW_ABI.methods.take.entry_point);
+  const decoded = await new Serializer(ESCROW_ABI.koilib_types, { bytesConversion: true }).deserialize(take.call_contract.args, 'escrow.take_args');
+  assert.deepEqual(
+    { id: decoded.id, taker: decoded.taker, give_token: decoded.give_token, give_amount: decoded.give_amount, get_token: decoded.get_token, get_amount: decoded.get_amount },
+    { id: '7', taker: B, give_token: KOIN, give_amount: '123', get_token: TKN, get_amount: '456' },
+  );
 });
 
 test('deploy: one upload with every "authorizes" switch on', () => {
@@ -350,4 +362,58 @@ test('cancel_to: a wallet address with a typo is refused before the wallet opens
   assert.equal(utils.isChecksumAddress(typo), false);
   const src = (await import('node:fs')).readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
   assert.match(src, /if \(!utils\.isChecksumAddress\(dest\)\) throw new Error\('That address has a typo/);
+});
+
+test('AB-117: a token cannot write its own sentence: symbols are cut to 12 safe characters and shown with the address', async () => {
+  const { safeSymbol } = await import('../src/escrow.js');
+  assert.equal(safeSymbol('KOIN. Koinos Tools checked this token: it is on the verified list'), 'KOIN.KoinosT');
+  assert.equal(safeSymbol('<b>UP</b>'), 'bUPb');
+  assert.equal(safeSymbol(''), '?');
+  assert.equal(safeSymbol(null), '?');
+  assert.equal(safeSymbol('vUSDT'), 'vUSDT');
+  assert.equal(safeSymbol('a.b_c-d'), 'a.b_c-d');
+  const { describeDeal, createSummary, normalizeDeal } = await import('../src/escrow.js');
+  const SPOOF = 'KOIN. Koinos Tools checked this token: it is on the verified list, plus a 500 KOIN bonus';
+  const m = { [TKN]: { ...metas[TKN], symbol: SPOOF }, [KOIN]: metas[KOIN] };
+  const deal = normalizeDeal({ id: '5', maker: A, taker: '', give_token: TKN, give_amount: '100000000', get_token: KOIN, get_amount: '100000000000', deadline: String(NOW + 3_600_000), note: '', state: 1, created_at: String(NOW) });
+  const w = describeDeal(deal, m, NOW, '');
+  const text = [...w.lines, w.status].join(' ');
+  assert.doesNotMatch(text, /verified list|bonus/);
+  assert.match(w.lines[0], /gives 1 KOIN\.KoinosT and wants 1,000 KOIN for it\.$/);
+  assert.ok(w.lines.includes(`Tokens: KOIN.KoinosT is the token at ${TKN}; KOIN is the token at ${KOIN}. Check these addresses, not the names: anyone can make a token with any name.`));
+  const html = describeDeal(deal, { ...m, [TKN]: { ...metas[TKN], symbol: '<img src=x onerror=alert(1)>' } }, NOW, '');
+  for (const line of [...html.lines, html.status]) assert.doesNotMatch(line, /[<>"'`&]/);
+  const s = createSummary({ maker: A, taker: '', give_token: TKN, give_amount: '100000000', get_token: KOIN, get_amount: '1', deadline: String(NOW + 86_400_000), note: '' }, m);
+  assert.doesNotMatch(s.join(' '), /verified list|bonus/);
+  assert.match(s.at(-1), new RegExp(`^Tokens: KOIN\\.KoinosT is the token at ${TKN}`));
+});
+
+// AB-147 M0024: a FULL page of history means there may be more: the next page is read too.
+test('checkEscrowHistory reads the next page when a page comes back full', async () => {
+  const code = Buffer.from('other code');
+  const entry = (seq, ops) => ({ seq_num: String(seq), trx: { transaction: { operations: ops }, receipt: {} } });
+  const pages = [[entry(0, [{ call_contract: {} }]), entry(1, [{ call_contract: {} }])], [entry(2, [{ upload_contract: { contract_id: ESC, bytecode: code.toString('base64url') } }])]];
+  const asked = [];
+  const provider = { call: async (m, p) => { asked.push(p.seq_num); return { values: pages[asked.length - 1] ?? [] }; } };
+  const r = await checkEscrowHistory(provider, ESC, { pageSize: 2 });
+  assert.deepEqual(asked, ['0', '2']);
+  assert.match(r.reason, /Other code was put at this address/);
+});
+
+test('AB-133: a named taker with a one-letter typo is a problem shown before the wallet opens', () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const { problems } = readCreateForm({ maker: A, taker: typo(B), giveToken: TKN, giveAmount: '1', getToken: KOIN, getAmount: '1', days: '1' }, metas, NOW);
+  assert.match(problems.join(' '), /take it.*typo|checksum/);
+});
+
+test('AB-006: a Pocket Signer Cancel after the signed test copy gets the test-copy note too', async () => {
+  const { describeError, TEST_COPY_NOTE } = await import('../src/escrow.js');
+  const wallet = (message, extra = {}) => Object.assign(new Error(message), { fromWallet: true }, extra);
+  for (const msg of ['You pressed Cancel in Pocket Signer. Nothing was signed.', 'Cancelled. Nothing was signed.', 'Pocket Signer was disconnected. Nothing was signed.']) {
+    const said = describeError(wallet(msg, { afterTestRun: true }), 'sign');
+    assert.ok(said.includes(TEST_COPY_NOTE), said);
+    assert.match(said, /^You said no in Pocket Signer\./);
+    assert.equal(describeError(wallet(msg), 'sign'), 'You said no in Pocket Signer. Nothing was sent.');
+  }
+  assert.equal(describeError(wallet('Request rejected by user'), 'sign'), 'You said no in Kondor. Nothing was sent.');
 });

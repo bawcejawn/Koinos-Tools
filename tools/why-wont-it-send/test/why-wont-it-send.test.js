@@ -117,3 +117,15 @@ test('msUntil and koinText', () => {
   assert.equal(koinText(100_000_000n), '1');
   assert.equal(koinText(0n), '0');
 });
+
+test('AB-131: without an answer about waiting sends there is no "clear", only a warning to check first', () => {
+  const KOIN = 10_00000000n;
+  const d = diagnose({ koin: KOIN, mana: KOIN, reserved: 0n, chainNonce: 5n, pendingNonce: null, mempool: false });
+  assert.equal(d.verdict, 'unknown');
+  assert.match(d.title, /could not be checked/);
+  assert.ok(!d.findings.some((f) => f.id === 'clear'));
+  assert.equal(d.findings.find((f) => f.id === 'no-mempool').level, 'warn');
+  // still blocked when there is no Mana, whatever the mempool says
+  assert.equal(diagnose({ koin: 0n, mana: 0n, reserved: 0n, chainNonce: 0n, pendingNonce: null, mempool: false }).verdict, 'blocked');
+  assert.equal(diagnose({ koin: KOIN, mana: KOIN, reserved: 0n, chainNonce: 5n, pendingNonce: 5n, mempool: true }).verdict, 'ok');
+});

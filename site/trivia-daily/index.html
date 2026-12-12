@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Koinos trivia daily · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Koinos trivia daily · Koinos Tools">
+  <meta property="og:description" content="Five quick questions about Koinos each day, the same five for everyone, each with a one-line why and its source.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/trivia-daily/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Five quick questions about Koinos each day, the same five for everyone, each with a one-line why and its source.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -57,7 +69,7 @@
         <div id="answer" class="fake-answer" hidden>
           <p id="verdict" class="fake-verdict"></p>
           <p id="why"></p>
-          <p class="trivia-source"><a id="source" href="https://github.com/bawcejawn/Koinos-Tools" target="_blank" rel="noopener noreferrer">Where this fact comes from</a></p>
+          <p class="trivia-source"><a id="source" href="https://gitlab.com/bawcejawn-group/koinos-tools" target="_blank" rel="noopener noreferrer">Where this fact comes from</a></p>
           <button id="next" type="button">Next</button>
         </div>
       </div>
@@ -87,11 +99,11 @@ for (const q of dayQuestions(daySeed())) {
       </ul>
       <h3>What already exists</h3>
       <p>General crypto quizzes exist, but none about Koinos itself, its Mana, VHP and safety habits.
-        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/trivia-daily">the tool's README</a>.</p>
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/trivia-daily">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

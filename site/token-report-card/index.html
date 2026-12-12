@@ -3,13 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Token report card · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Token report card · Koinos Tools">
+  <meta property="og:description" content="Paste any Koinos token and get one grade, A to F, with plain reasons: real or a copy, code, who can change it, taxes, holders, locks and pools. Read only.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/token-report-card/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Paste any Koinos token and get one grade, A to F, with plain reasons: real or a copy, code, who can change it, taxes, holders, locks and pools. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -65,9 +78,10 @@
         </details>
         <label for="token">Token address</label>
         <div class="row">
-          <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <input id="token" type="text" list="known-tokens" placeholder="1... or type a name like UP" autocomplete="off" spellcheck="false" maxlength="40" data-example="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh" data-example-run="grade" data-example-label="Try vUSDT">
           <button id="grade" type="button">Grade it</button>
         </div>
+        <datalist id="known-tokens"></datalist>
         <p class="hint">Try it: <a href="?token=17t977jJZ7DYKPQsjqtStbpvmde1DditXW">UP</a> · <a href="?token=1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX</a> · <a href="?token=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</a></p>
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
@@ -76,7 +90,7 @@
         <div id="head" class="report-head answer"></div>
         <p id="low-grade" class="finding level-danger" hidden></p>
         <p id="swap-row" class="actions">
-          <a id="swap" class="button" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+          <a id="swap" class="button" href="https://afewpools.com/?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
           <a href="https://koindx.com/swap" target="_blank" rel="noopener noreferrer">or on KoinDX</a>
         </p>
         <h2>Why this grade</h2>
@@ -106,6 +120,8 @@
       </section>
     </section>
 
+    <div data-sponsor-spot hidden></div>
+
     <h2>Code example</h2>
     <p>Grade a token from your own app or bot (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { loadSiteFiles, reportCard } from './tools/token-report-card/src/report.js';
@@ -127,15 +143,17 @@ for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
         <li><strong>Taxes</strong>: read from the launch template's settings. Other tokens can't say theirs in a way anyone can check.</li>
         <li><strong>Holders and locks</strong>: from the token's own history, like <a href="../token-holders/">token holders</a>. Pools and
           <a href="../token-lock/">token locks</a> are not counted as people. Very long histories are not graded here.</li>
+        <li><strong>Activity</strong>: when the token was last used and how often in the last 30 days, from its newest history. Over a year
+          with no use: it looks abandoned.</li>
         <li><strong>Pools</strong>: A Few Pools first, then KoinDX, against KOIN and the stablecoins.</li>
       </ul>
       <h3>What already exists</h3>
       <p>Other chains have token checkers (Token Sniffer, RugCheck, the DEXTools and GeckoTerminal scores). We found none for Koinos, so this
-        page puts together the checks this site already makes. Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-report-card">the tool's README</a>.</p>
+        page puts together the checks this site already makes. Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/token-report-card">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

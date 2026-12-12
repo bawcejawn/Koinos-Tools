@@ -45,7 +45,7 @@ test('predeploy-check page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(text, /Checks a signature but never who called/);
     assert.match(text, /Do not upload yet/);
     const link = await page.getAttribute('#source-result .predeploy-learned a', 'href');
-    assert.match(link, /^https:\/\/github\.com\/bawcejawn\/Koinos-Tools\/blob\/main\//);
+    assert.match(link, /^https:\/\/gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/blob\/main\//);
     assert.equal(node.calls.length, 0);
     // Not a contract: one plain line, no list.
     await page.fill('#source', 'milk, eggs, bread');

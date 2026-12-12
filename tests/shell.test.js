@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
 import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -105,7 +105,7 @@ test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks 
 });
 
 test('the guides come first: the book and the tour together at the top of Home, the menu and the footer', () => {
-  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.github.io/', 'https://pocket-signer.github.io/']);
+  assert.deepEqual(OWN_SITES.map((x) => x.href), ['https://sams-koinos-book.pages.dev/', 'https://pocket-signer.pages.dev/']);
   assert.deepEqual(GUIDES.map((g) => g.id), ['book', 'site-tour']);
   assert.ok(TOOLS.some((t) => t.id === 'site-tour'), 'the tour is live');
   const home = read('site/index.html');
@@ -115,15 +115,18 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.ok(home.indexOf('tour-banner') < home.indexOf('What do you want to do?'), 'the guides sit above the task tiles');
   // Pocket Signer is still one click away from Home, but as a plain line, like any other wallet (Carl, 2026-12-09).
   assert.doesNotMatch(home, /pocket-banner/);
-  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.github\.io\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.pages\.dev\/" target="_blank" rel="noopener"/);
   const shell = read('site/assets/shell.js');
-  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu, guides\)/, 'the guides sit next to All tools in the top bar');
+  // Carl, 2026-12-09: the guides at the top of Home are enough; the top bar on other pages stays slim.
+  assert.match(shell, /make\('div', \{ class: 'site-menus' \}, menu\)/, 'only All tools in the top bar');
+  assert.doesNotMatch(shell, /site-guides/);
+  assert.match(shell, /text: 'Start here'/, 'the guides still open the All tools menu');
   assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
 });
 
 test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
   const home = read('site/index.html');
-  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);
   assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
   for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
     assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));
@@ -136,4 +139,19 @@ test('a group page is the contents with ?group=<id>; anything else shows the who
   assert.equal(pickedGroup('?group=nope'), null);
   assert.equal(pickedGroup(''), null);
   for (const g of GROUPS) assert.ok(g.blurb, `${g.id} has a one-line blurb for its page`);
+});
+
+test('search box: an address opens its profile card; a transaction id and an @name open their pages', () => {
+  const a = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+  assert.deepEqual(searchKind(` ${a} `), { kind: 'address', value: a });
+  const s = searchShortcut(a);
+  assert.match(s.href, /\/wallet-profile\/\?address=199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB$/);
+  assert.equal(s.name, 'Profile of 199cBB…D8bB');
+  assert.match(myProfileShortcut(a).href, /\/wallet-profile\/\?address=199cBB/);
+  assert.equal(myProfileShortcut('not an address'), null);
+  assert.equal(myProfileShortcut(''), null);
+  const tx = `0x1220${'AB'.repeat(32)}`;
+  assert.match(searchShortcut(tx).href, new RegExp(`/tx-explainer/\\?id=0x1220${'ab'.repeat(32)}$`));
+  assert.match(searchShortcut('@Carl').href, /\/names\/\?q=carl$/);
+  for (const q of ['swap', 'mana calculator', '1short', '0x1234', '@', 'I0lO1abcdefghijklmnopqrstuvwxyz']) assert.equal(searchShortcut(q), null, q);
 });

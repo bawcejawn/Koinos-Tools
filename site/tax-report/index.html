@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Yearly tax report · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Yearly tax report · Koinos Tools">
+  <meta property="og:description" content="Every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/tax-report/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📊</span><h1>Yearly tax report</h1></div>
+    <p class="tagline">A year of buys, sells, swaps and payments as a spreadsheet.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Koinly-ready file</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Every swap, payment, airdrop and block reward of one Koinos wallet in one year, as two spreadsheets: a plain one
+          for you or your accountant, and one a tax app like Koinly can import.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>Tax time means listing every trade. Koinos wallets don't export that, and tax apps often can't read Koinos by
+          themselves.</p>
+        <p class="example"><strong>Example:</strong> you swapped on A Few Pools all year. You pick 2026, press Make report,
+          and import the Koinly file instead of typing 200 trades by hand.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Connect wallet</strong>, or paste a Koinos wallet address.</li>
+      <li>Pick the year and press <strong>Make report</strong>. A busy wallet takes a minute.</li>
+      <li>Check the totals, then save <strong>Koinly file</strong> or <strong>Spreadsheet</strong>.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain. It is not tax advice.</p>
+
+    <section aria-label="Yearly tax report">
+      <div class="form">
+        <label for="address">Koinos wallet address</label>
+        <input id="address" data-wallet-cta data-wallet-run="make" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="year">Year</label>
+        <select id="year"></select>
+        <button id="make" type="button">Make report</button>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="result" hidden>
+        <div id="summary"></div>
+        <p class="save-row">
+          <button id="save-koinly" type="button">Koinly file</button>
+          <button id="save-plain" type="button" class="secondary">Spreadsheet</button>
+        </p>
+        <p class="hint">Koinly: Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file.
+          Prices in dollars are filled in by the tax app. Trades against KOIN carry their value in KOIN from the trade itself.</p>
+        <div class="table-wrap"><table id="rows-table" class="ticker">
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Value in KOIN</th><th scope="col">What happened</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Make the same files from your own script (Node.js 22).</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { loadHistory, makeContext } from './tools/wallet-history/src/history.js';
+import { collectYear, koinlyCsv, taxRows } from './tools/tax-report/src/tax-report.js';
+
+const ctx = makeContext({ chain: { url: 'https://api.koinos.io' } });
+const { items } = await collectYear((before) => loadHistory('https://api.koinos.io', '1...your wallet', ctx, { before, limit: 100 }), 2026);
+console.log(koinlyCsv(taxRows(items)));</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>It reads the wallet's public history from a Koinos node, newest first, until it reaches the year before
+          (at most 5,000 entries), and dates each entry by its block. The words are the wallet history tool's.</li>
+        <li>Swaps (and burning KOIN for VHP) become trades; sends and receipts become withdrawals and deposits; tokens that
+          appear with no sender become airdrops; block rewards are "mining". Failed transactions and approvals move nothing,
+          so they are left out.</li>
+        <li>Koinos fees are paid in Mana, not coins, so the fee columns stay empty.</li>
+        <li>Koinos only: other chains are left to tax apps that already cover them. Read only, and not tax advice.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinly, CoinTracker and others import files and price KOIN, but do not read Koinos wallets by themselves. Our
+        wallet history saves a full CSV, but not in a tax app's format or by year.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/tax-report">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

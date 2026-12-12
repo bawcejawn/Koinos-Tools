@@ -16,8 +16,9 @@ transaction taxes like a buy and sell tax.
   part (balances, allowances, events, authority rule) so wallets and pools read it the same way.
 - **KoinDX token example** ([koindx/token-example](https://github.com/koindx/token-example)): a code
   starting point, no taxes, no launch page.
-- **KoinCity token template** (already in our token list's `codeTemplates`): owner can mint more and
-  upload new code.
+- **KoinCity token template** (already in our token list's `codeTemplates`): coins made once at launch,
+  no tax, and nobody can upload new code (read by hand on 2026-12-10, see
+  [koincity-token-template.md](koincity-token-template.md)). No launch page any more: KoinCity is closed.
 - No Koinos tool found that launches a token without code, and none with buy and sell taxes.
 
 ### Design decisions

@@ -8,7 +8,7 @@
 // every family on mainnet; the chain memory says how often the address was uploaded. Nothing is signed.
 
 import { addressBytes } from '../../kit/src/chain-read.js';
-import { familyOf, trustedName } from '../../contract-audit/src/lookup.js';
+import { familyOf, mintsOnce, neverUpgrades, trustedName } from '../../contract-audit/src/lookup.js';
 
 const WHO = { owner: 'its owner', governance: 'a governance vote', community: 'a community vote', admin: 'an admin' };
 
@@ -21,10 +21,17 @@ export const QUESTIONS = Object.freeze([
   { id: 'change', power: null, ask: 'Can its code be changed?' },
 ]);
 
-/** Who may replace the code, from the switches read from the chain now. */
-export function changeAnswer(live) {
+/**
+ * Who may replace the code, from the switches read from the chain now. family: the audit's family for the
+ * live code, or null. When the switch hands the choice to the code and the code was read and has no
+ * authorize function, nobody can ever replace it.
+ */
+export function changeAnswer(live, family = null) {
   if (live.system) {
     return { answer: 'governance', words: 'Only a governance vote of the block producers can replace it (a Koinos system contract).' };
+  }
+  if (live.switches?.authorizesUploadContract && family && neverUpgrades(family)) {
+    return { answer: 'never', words: 'No: the chain asks its own code before any new upload, and its code has no way to say yes. Nobody can replace it.' };
   }
   if (live.switches?.authorizesUploadContract) {
     return { answer: 'contract', words: 'The contract itself decides who may replace its code. Read its rules, or ask the project who that is.' };
@@ -38,7 +45,7 @@ export function changeAnswer(live) {
  * the address ({ codeSha256, uploads }) or null. audit: indexAudit(code-audit.json) or null when it did not
  * load. Returns { address, kind: 'wallet' | 'contract', name, codeSha256, family, questions, notes, level,
  * changedSinceAudit, uploads }.
- *   questions: [{ id, ask, answer: 'yes' | 'normal' | 'no' | 'unknown' | 'key' | 'contract' | 'governance', words, functions }]
+ *   questions: [{ id, ask, answer: 'yes' | 'normal' | 'once' | 'no' | 'unknown' | 'key' | 'contract' | 'never' | 'governance', words, functions }]
  *   level: 'watch' (a yes to make, pause or block, or hidden functions), 'ok' (none found), 'unknown' (code not read).
  */
 export function checkContract({ address, live, memory = null, audit = null }) {
@@ -53,12 +60,15 @@ export function checkContract({ address, live, memory = null, audit = null }) {
   const whoWords = who.length ? ` Its own error messages say this needs ${who.join(' or ')}.` : '';
 
   const questions = QUESTIONS.map((q) => {
-    if (q.id === 'change') return { id: q.id, ask: q.ask, ...changeAnswer(live), functions: [] };
+    if (q.id === 'change') return { id: q.id, ask: q.ask, ...changeAnswer(live, readable ? family : null), functions: [] };
     if (!readable) {
       return { id: q.id, ask: q.ask, answer: 'unknown', words: audit ? 'We have not read this code yet, so we cannot say.' : 'Our code audit did not load, so we cannot say. Try again.', functions: [] };
     }
     const p = powers.get(q.power);
     if (!p) return { id: q.id, ask: q.ask, answer: 'no', words: 'None of the usual functions for this were found in its code.', functions: [] };
+    if (q.id === 'mint' && p.level !== 'watch' && mintsOnce(family)) {
+      return { id: q.id, ask: q.ask, answer: 'once', words: p.words, functions: [...p.functions] };
+    }
     const answer = p.level === 'watch' ? 'yes' : 'normal';
     return { id: q.id, ask: q.ask, answer, words: `${p.words}${answer === 'yes' ? whoWords : ''}`, functions: [...p.functions] };
   });
@@ -87,6 +97,8 @@ export function verdictLine(result) {
   const yes = result.questions.filter((q) => q.answer === 'yes').map((q) => ({ mint: 'make more coins', pause: 'pause it', block: 'block wallets' }[q.id] ?? q.id));
   if (yes.length) return `Careful: someone can ${yes.join(', ')}. Find out who before you approve or deposit.`;
   if (result.level === 'watch') return 'Careful: its code has functions that wallets and apps do not show.';
+  const change = result.questions.find((q) => q.id === 'change')?.answer;
+  if (change === 'never') return 'No way to make more coins, pause it or block wallets was found in its code, and nobody can replace its code.';
   return 'No way to make more coins, pause it or block wallets was found in its code. Its code can still be changed: see below.';
 }
 

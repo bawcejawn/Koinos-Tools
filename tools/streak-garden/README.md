@@ -1,7 +1,7 @@
 # Streak garden
 
 Water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day.
-Page: https://bawcejawn.github.io/Koinos-Tools/streak-garden/
+Page: https://koinos-tools.pages.dev/streak-garden/
 
 ## How it works
 

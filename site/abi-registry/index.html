@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract ABI registry · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Contract ABI registry · Koinos Tools">
+  <meta property="og:description" content="Look up what any Koinos contract's functions are called and what they take, from an open, checked list or from the chain.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/abi-registry/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Look up what any Koinos contract's functions are called and what they take, from an open, checked list or from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -73,10 +85,10 @@
     <details>
       <summary>For developers: files and commands</summary>
       <p>The registry (free to read from any site or app; format in the
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/abi-registry">ABI registry standard</a>):</p>
-      <div class="code"><button type="button" class="copy" data-copy="registry-url">Copy</button><pre id="registry-url">https://bawcejawn.github.io/Koinos-Tools/abi-registry/registry.json</pre></div>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/abi-registry">ABI registry standard</a>):</p>
+      <div class="code"><button type="button" class="copy" data-copy="registry-url">Copy</button><pre id="registry-url">https://koinos-tools.pages.dev/abi-registry/registry.json</pre></div>
       <p>One ABI file, ready for koilib (<code>new Contract({ id, abi, provider })</code>):</p>
-      <div class="code"><button type="button" class="copy" data-copy="abi-url">Copy</button><pre id="abi-url">https://bawcejawn.github.io/Koinos-Tools/abi-registry/abis/koin.json</pre></div>
+      <div class="code"><button type="button" class="copy" data-copy="abi-url">Copy</button><pre id="abi-url">https://koinos-tools.pages.dev/abi-registry/abis/koin.json</pre></div>
       <p>In the repo folder: the ABI for one contract, from the list and from the chain (read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="show-cmd">Copy</button><pre id="show-cmd">npm run abi-registry -- show 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK</pre></div>
       <p>Every ABI on the chain, for every contract in a whole-chain scan, from your own node (read only, resumable):</p>
@@ -85,21 +97,21 @@
       <div class="code"><button type="button" class="copy" data-copy="recheck-cmd">Copy</button><pre id="recheck-cmd">npm run abi-registry:recheck</pre></div>
       <p>Clean up an ABI file before adding it to the list:</p>
       <div class="code"><button type="button" class="copy" data-copy="normalize-cmd">Copy</button><pre id="normalize-cmd">npm run abi-registry -- normalize path/to/contract.abi</pre></div>
-      <p>To add a contract, open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with a
+      <p>To add a contract, open an issue on <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/issues">GitLab</a> with a
         link to its ABI in public source code, at a fixed commit.</p>
     </details>
     <p class="hint" id="updated"></p>
       <h2>Code example</h2>
-    <p>Turn a contract call into plain names and values in your own app. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/abi-registry">the tool's README</a>.</p>
+    <p>Turn a contract call into plain names and values in your own app. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/abi-registry">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { decodeCall } from 'koinos-tools/tools/abi-registry/src/decode.js';
 
-const abi = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/abi-registry/abis/koin.json')).json();
+const abi = await (await fetch('https://koinos-tools.pages.dev/abi-registry/abis/koin.json')).json();
 await decodeCall(abi, operation.call_contract);
 // { method: 'transfer', readOnly: false, args: { from: '1...', to: '1...', value: '100000000' } }</pre></div>
 
 </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

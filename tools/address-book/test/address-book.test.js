@@ -259,3 +259,10 @@ test('check: an address planted in the book never turns a contract nobody lists 
   assert.equal(r.verdict.level, 'warning', 'nobody ever used it: still amber, even though it is "Mom" in the book');
   assert.ok(r.findings.every((f) => f.level !== 'ok'));
 });
+
+test('AB-145: labels lose every bidi and invisible character (isolates, U+061C, U+180E, fillers too)', async () => {
+  const { cleanText } = await import('../src/address-book.js');
+  for (const ch of ['‮', '​', '⁦', '⁧', '⁨', '⁩', '؜', '᠎', '﻿', 'ㅤ']) {
+    assert.equal(cleanText(`Mom${ch}evil`, 60), 'Mom evil', `U+${ch.codePointAt(0).toString(16)}`);
+  }
+});

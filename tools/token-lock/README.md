@@ -2,7 +2,7 @@
 
 Lock tokens until a date, release them bit by bit (vesting), lock pool shares so liquidity can not be
 pulled, and run staking pools that pay rewards. One open contract with no owner, whose code is locked
-forever. Page: <https://bawcejawn.github.io/Koinos-Tools/token-lock/>
+forever. Page: <https://koinos-tools.pages.dev/token-lock/>
 
 ## The rules (all in `contract/assembly/TokenLock.ts`)
 

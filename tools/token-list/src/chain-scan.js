@@ -264,7 +264,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const args = parseArgs(process.argv.slice(2));
     const { packedFile } = await scan(args);
-    console.log('\nTo hand it back: open https://github.com/bawcejawn/Koinos-Tools/issues/new?title=Contract%20scan%20result');
+    console.log('\nTo hand it back: open https://gitlab.com/bawcejawn-group/koinos-tools/-/issues/new?issue[title]=Contract%20scan%20result');
     console.log(`and drag this file into the comment box: ${packedFile}`);
   } catch (e) {
     console.error(`\nError: ${e.message}`);

@@ -4,7 +4,7 @@ One fair KOIN price in dollars from the KOIN/vUSDT and KOIN/vUSDC pools on A Few
 weighted by the money in each pool, skipping thin or drained pools and pools far from the others. It says
 which pools fed the price and why any were left out. Read only.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/koin-usd-price/>
+Page: <https://koinos-tools.pages.dev/koin-usd-price/>
 
 ## Use it from code
 

@@ -225,7 +225,7 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
       assert.match(end, new RegExp(`You did ${actionPages.length - 1} of ${actionPages.length} steps and got 0 of`)); // Kondor skipped
       const strip = await page.textContent('#wallet-strip');
       for (const s of ['@reader', 'FLOUR', 'BUN', 'Story steps are practice']) assert.ok(strip.includes(s), `wallet strip shows ${s}: ${strip}`);
-      await page.waitForFunction(() => /Real on Koinos:\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
+      await page.waitForFunction(() => /Real on Koinos \(demo coins\):\s*BUN 0\s*FLOUR 0/.test(document.getElementById('wallet-strip').textContent));
       assert.match(await page.textContent('.ws-warn'), /Kondor/, 'the guest warning stays until Kondor is connected');
       // every chapter is done: each chapter bonus waits in the list, and one claim works once
       await page.click('#contents summary');
@@ -533,11 +533,12 @@ test('the real-tool links go to live tool pages; tools not live are listed as co
     await page.goto(`${base}book/#coming-soon`);
     await page.waitForSelector('.spread');
     // Coming soon is a few short cards, one per group; their counts add up to every tool not live yet.
-    const soon = tools.filter((x) => x.status === 'planned' || x.status === 'building');
+    const soon = tools.filter((x) => (x.status === 'planned' || x.status === 'building') && typeof x.site !== 'string');
     const counts = await page.$$eval('.soon-cards li strong', (els) => els.map((e) => Number(/\((\d+)\)/.exec(e.textContent)?.[1] ?? 0)));
     assert.equal(counts.reduce((a, b) => a + b, 0), soon.length);
     assert.ok(counts.length <= 6, 'a few cards, not a wall');
-    assert.ok((await page.textContent('.words')).includes(soon[0].name), soon[0].id);
+    if (soon.length) assert.ok((await page.textContent('.words')).includes(soon[0].name), soon[0].id);
+    else assert.equal(counts.length, 0, 'nothing planned (Carl scrapped it, 2026-12-12): no cards');
   } finally {
     await context.close();
   }

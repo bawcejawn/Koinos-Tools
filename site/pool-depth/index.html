@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Pool depth board · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Pool depth board · Koinos Tools">
+  <meta property="og:description" content="How much KOIN is in every KOIN pool on A Few Pools and KoinDX, with a warning when a pool suddenly loses a big part of it. Read only.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/pool-depth/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="How much KOIN is in every KOIN pool on A Few Pools and KoinDX, with a warning when a pool suddenly loses a big part of it. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -17,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🌊</span><h1>Pool depth board</h1></div>
     <p class="tagline">How much is in every KOIN pool, with drain warnings.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked every 30 minutes</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Check now, any time</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -74,11 +86,17 @@
     <section id="results" hidden>
       <div id="drops"></div>
       <div id="summary" class="answer"></div>
+      <div class="form pool-tools">
+        <label for="pool-filter">Find a pool</label>
+        <input id="pool-filter" type="search" placeholder="Symbol or address" autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="pool-order">Order</label>
+        <select id="pool-order"><option value="koin">Most KOIN first</option><option value="name">By name</option></select>
+      </div>
       <h3>A Few Pools</h3>
       <div id="afp-pools" class="cards"></div>
       <p class="actions">
-        <a class="button" href="https://afewpools.com/swap.html" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
-        <a href="https://afewpools.com/pools.html" target="_blank" rel="noopener noreferrer">Add liquidity on A Few Pools</a>
+        <a class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
+        <a href="https://afewpools.com/pools.html?ref=tools" target="_blank" rel="noopener noreferrer">Add liquidity on A Few Pools</a>
       </p>
       <h3>KoinDX</h3>
       <div id="koindx-pools" class="cards"></div>
@@ -89,7 +107,7 @@
     <p>Read the same pools from your own code (Node.js 22 or a browser, no dependencies).</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { candidates, readDepth } from 'koinos-tools/tools/pool-depth/src/depth.js';
 
-const list = await (await fetch('https://bawcejawn.github.io/Koinos-Tools/token-list/mainnet.json')).json();
+const list = await (await fetch('https://koinos-tools.pages.dev/token-list/mainnet.json')).json();
 const c = candidates(list);
 const { pools } = await readDepth({ url: 'https://api.koinos.io', afpTokens: c.afpTokens, koindxPairs: c.koindxPairs });
 for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN');</pre></div>
@@ -100,8 +118,8 @@ for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN
       <ul>
         <li><strong>Which pools:</strong> on A Few Pools, KOIN with every token on our <a href="../token-list/">verified token list</a>.
           On KoinDX, its main KOIN pairs plus every KoinDX pool token on that list.</li>
-        <li><strong>History:</strong> a free scheduled job reads every pool every 30 minutes and publishes the numbers with this
-          site, keeping two weeks. No server, no database.</li>
+        <li><strong>History:</strong> when the site's data is refreshed, every pool is read and the numbers are published with
+          this site, keeping two weeks. No server, no database.</li>
         <li><strong>Warning:</strong> a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last
           24 hours. Smaller pools move a lot on one trade, so they get no warning.</li>
         <li>Pools of tokens that are not on the verified list are not read: they may be fakes.</li>
@@ -112,12 +130,12 @@ for (const p of pools) console.log(p.venue, p.token, Number(p.koin) / 1e8, 'KOIN
           pool is drained.</li>
       </ul>
       <h3>For developers</h3>
-      <p>Data files: <a href="data/latest.json">latest.json</a> and <a href="data/history.json">history.json</a> (refreshed every 30 minutes).
-        Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/pool-depth">the tool's README</a>.</p>
+      <p>Data files: <a href="data/latest.json">latest.json</a> and <a href="data/history.json">history.json</a> (refreshed when the site's data is).
+        Code, tests and notes: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/pool-depth">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

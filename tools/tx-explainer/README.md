@@ -4,7 +4,7 @@ Paste a Koinos transaction (or a transaction id) and read, in plain words, what 
 what, who may spend what, which contract is called and how much Mana it may use, with warnings for
 the risky kinds. Read only: nothing here signs or sends anything, and no key is ever used.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/tx-explainer/ ([`site/tx-explainer/`](../../site/tx-explainer/))
+- **Page:** https://koinos-tools.pages.dev/tx-explainer/ ([`site/tx-explainer/`](../../site/tx-explainer/))
 
 ## What it says, and when it warns
 

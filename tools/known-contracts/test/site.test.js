@@ -23,7 +23,7 @@ test('links from the list open safely; the list is checked before it is shown', 
   assert.match(app, /validateKnown\(got\)\.length/);
   assert.match(app, /target: '_blank', rel: 'noopener noreferrer'/);
   assert.match(app, /encodeURIComponent\(address\)/);
-  for (const m of page.matchAll(/href="(https?:[^"]+)"/g)) assert.equal(new URL(m[1]).hostname, 'github.com', m[1]);
+  for (const m of page.matchAll(/href="(https?:[^"]+)"/g)) assert.equal(new URL(m[1]).hostname, 'gitlab.com', m[1]);
 });
 
 test('the site build copies the library', () => {

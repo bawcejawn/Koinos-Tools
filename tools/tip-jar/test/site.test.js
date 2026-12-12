@@ -32,16 +32,25 @@ test('the address book is only read, in one place', () => {
 
 test('scripts: this site only; nodes: mainnet is the official node; links outside open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', 'supporters.js', '../assets/wallet.js']);
   assert.match(page, /script-src 'self';/);
   assert.match(app, /mainnet: 'https:\/\/api\.koinos\.io'/);
   assert.match(app, /from '\.\.\/lib\/qrcode-generator\/qrcode\.mjs'/);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 
 test('the site build copies the library and everything it imports', () => {
   const imports = [...tip.matchAll(/from '\.\.\/\.\.\/([^/]+)\/src\/[^']+'/g)].map((m) => `tools/${m[1]}/src`);
   for (const dir of ['tools/tip-jar/src', 'tools/address-book/src', ...imports]) assert.ok(TOOL_SOURCES.includes(dir), dir);
+});
+
+test('the supporters wall reads only this site\'s own files and shows them as text', () => {
+  const wall = read('site/tip-jar/supporters.js');
+  const lib = read('tools/tip-jar/src/supporters.js');
+  for (const c of [wall, lib]) assert.doesNotMatch(code(c), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|kondor|signTransaction/);
+  assert.deepEqual([...code(wall).matchAll(/getJson\('([^']+)'\)/g)].map((m) => m[1]), ['../tools.json', 'supporters.json']);
+  assert.doesNotMatch(code(wall), /api\.koinos|rpc|createReader/, 'the page never reads a node for the wall');
+  assert.match(wall, /checkWall\(/);
 });

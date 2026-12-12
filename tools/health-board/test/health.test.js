@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LIMITS, MAINNET_CHAIN_ID, READ_METHODS, RpcError, assess, checkNode, isAddress, normalizeNodeUrl, pickReadNode,
-  producerStats, rateNodes, readRecentBlocks, rpcCall, validateNodeList,
+  STATUSES, STATUS_TEXT, isUp, producerStats, rateNodes, readRecentBlocks, rpcCall, validateNodeList,
 } from '../src/health.js';
 
 const A = '1MNMXmhfqnXMrC7gBcMLKQjUJw3kaJha1F';
@@ -221,4 +221,23 @@ test('validateNodeList catches every kind of mistake', () => {
     assert.match(validateNodeList(l).join('\n'), expected);
   }
   assert.deepEqual(validateNodeList(null), ['the node list is not a JSON object']);
+});
+
+test('AB-132: one lying node (a huge height, or a head time in the future) is untrusted; honest nodes stay ok', () => {
+  const now = 1_765_000_000_000;
+  const node = (url, height, headTime = now - 3000) => ({ url, ok: true, latencyMs: 100, chainId: MAINNET_CHAIN_ID, height, headId: '0xab', headTime });
+  const rated = rateNodes([node('https://a', 30_000_000), node('https://b', 30_000_001), node('https://liar', 1e12, now + 86_400_000)], { now });
+  assert.deepEqual(rated.map((r) => r.status), ['ok', 'ok', 'untrusted']);
+  assert.deepEqual(rated.map((r) => r.behind), [1, 0, null]);
+  assert.equal(pickReadNode(rated).url, 'https://b');
+  // a huge height with an honest-looking time, or an honest height with a time in the future: each is untrusted alone
+  const two = rateNodes([node('https://a', 30_000_000), node('https://tall', 30_000_000 + 101), node('https://early', 30_000_000, now + 61_000)], { now });
+  assert.deepEqual(two.map((r) => r.status), ['ok', 'untrusted', 'untrusted']);
+  // within the limits it is just the best node: a little ahead, or a clock a little fast
+  const fine = rateNodes([node('https://a', 30_000_000), node('https://b', 30_000_100, now + 59_000)], { now });
+  assert.deepEqual(fine.map((r) => r.status), ['behind', 'ok']);
+  // alerts: the liar is reported, the honest nodes are not
+  const alerts = assess({ nodes: rated });
+  assert.deepEqual(alerts.map((a) => a.key), ['node-untrusted:https://liar']);
+  assert.ok(STATUSES.includes('untrusted') && STATUS_TEXT.untrusted && !isUp('untrusted'));
 });

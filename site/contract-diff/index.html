@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract diff · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Contract diff · Koinos Tools">
+  <meta property="og:description" content="Compare two versions of a Koinos contract, or two contracts: same code or not, rights, size, and functions added or removed.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/contract-diff/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Compare two versions of a Koinos contract, or two contracts: same code or not, rights, size, and functions added or removed.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -71,6 +83,7 @@
 
     <section id="result-box" hidden>
       <h3 id="result-title">What changed</h3>
+      <p id="share-row"></p>
       <div id="summary"></div>
       <div id="details"></div>
       <h3>What you can do next</h3>
@@ -82,13 +95,13 @@
         <li><strong>Check your wallet.</strong> If a contract gained rights and you gave it an allowance, the
           <a href="../wallet-scanner/">wallet safety scanner</a> and <a href="../allowances/">allowance checker</a>
           show it and let you cancel.</li>
-        <li><strong>Get an email next time.</strong> The <a href="../event-recipes/">alert recipes</a> can tell you when
+        <li><strong>Check again later.</strong> The <a href="../upgrade-transparency/">upgrade watcher</a> shows when
           a contract's code changes.</li>
       </ol>
     </section>
 
     <h2>Code example</h2>
-    <p>Compare versions from your own code. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">the tool's README</a>.</p>
+    <p>Compare versions from your own code. Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/contract-diff">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { compareVersions, readVersions } from 'koinos-tools/tools/contract-diff/src/diff.js';
 
 const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
@@ -108,11 +121,11 @@ if (before) console.log(compareVersions(before, newest).notes); // plain-words l
 const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
 const [newest, before] = versions;
 console.log(compareVersions(before, newest).notes);</pre></div>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/contract-diff">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

@@ -4,9 +4,12 @@ One line an app adds so its users see, in plain words, what a transaction will d
 wallet signs it**, with **Continue to my wallet** and **Cancel**. Cancel stops the transaction: the
 app's call fails with `TX_PREVIEW_CANCELLED` and the wallet is never asked. It never touches keys.
 
-- **Page (with "Try it"):** https://bawcejawn.github.io/Koinos-Tools/sign-preview/ ([`site/sign-preview/`](../../site/sign-preview/))
-- **The add-on:** [`site/sign-preview/v1/preview.js`](../../site/sign-preview/v1/preview.js) (frozen; fixes go to `v2/`)
-- **The box:** [`site/sign-preview/v1/frame.html`](../../site/sign-preview/v1/frame.html) and `frame.js`, which use the
+- **Page (with "Try it"):** https://koinos-tools.pages.dev/sign-preview/ ([`site/sign-preview/`](../../site/sign-preview/))
+- **The add-on:** [`site/sign-preview/v2/preview.js`](../../site/sign-preview/v2/preview.js) (frozen; fixes go to `v3/`).
+  It draws **Continue** and **Cancel** itself, in the app's page (audit AB-141). `v1/` stays, byte for byte, for apps
+  that pinned it, but in v1 the box (which can't be pinned) sends Continue: move to v2.
+- **The box:** [`site/sign-preview/v2/frame.html`](../../site/sign-preview/v2/frame.html) and `frame.js` (explains only,
+  sends a verdict, no buttons), which use the
   [transaction explainer](../tx-explainer/) and the [wallet safety scanner](../wallet-scanner/) checks.
 
 ## Add it to an app
@@ -15,7 +18,7 @@ Apps that load Kondor with its script tag: add this after it. Copy the exact lin
 `integrity` hash, from the page.
 
 ```html
-<script src="https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/preview.js" integrity="sha384-…" crossorigin="anonymous" data-wrap="kondor"></script>
+<script src="https://koinos-tools.pages.dev/sign-preview/v2/preview.js" integrity="sha384-…" crossorigin="anonymous" data-wrap="kondor"></script>
 ```
 
 Any other signer (Kondor from npm, other wallets, a koilib `Signer`): load the same script without
@@ -40,7 +43,8 @@ transactions, `none` for lists only), `data-frame` (where the box is, for a self
 | The wallet signs something other than what was shown | The wallet gets a fresh plain copy of exactly what the box showed, never the app's object (so later changes, `toJSON` or getters cannot swap it). The box also recomputes the transaction id and the fingerprint of its operations (koilib's built-in protocol types): if they do not match, it says so and Continue stays off. |
 | One Continue reused | Only a transaction this same signer just signed after a Continue, unchanged (same id, header and operations), may then be sent without a second box, once. |
 | Raw signatures | `signHash` signs data nobody can read (it could be a transaction): a plain warning box asks first. |
-| The app's page fakes a Continue | Answers count only from the box's own frame (checked by window and origin) with a random id for that one transaction. Tested. Code in the app's own page could still bypass the add-on entirely, or press the plain fallback box's button: this protects people from mistakes and bad transactions, not from an app that cheats on purpose. |
+| The box (not pinned) decides | v2: Continue is a button the pinned add-on draws in the app's page. The frame only sends a verdict (its first one counts; a red one needs a tick in "I read the warning", "not what gets signed" keeps Continue off) and may cancel; its "Continue" message is ignored. Tested, with a forged message from the frame itself. |
+| The app's page fakes a Continue | Messages count only from the box's own frame (checked by window and origin) with a random id for that one transaction. Tested. Code in the app's own page could still bypass the add-on entirely, or press the plain fallback box's button: this protects people from mistakes and bad transactions, not from an app that cheats on purpose. |
 | The box hides behind the app's pop-up | It is a modal `<dialog>` in the browser's top layer, above the app's own dialogs, with keyboard focus kept inside. |
 | Code from this site runs in the app | The explanation runs in a sandboxed frame on this site's origin (scripts only: no pop-ups, no top-level navigation, no forms). The add-on in the app is small, has no imports, and is pinned by its integrity hash. |
 | Untrusted ABIs (CVE-2026-41242) | The frame decodes only with the ABI registry and the standard token ABI, never an ABI from the app or the chain (as the explainer). |
@@ -50,13 +54,13 @@ transactions, `none` for lists only), `data-frame` (where the box is, for a self
 
 It cannot stop an app that leaves it out or gets around it on purpose: the wallet stays the last word.
 
-**Keep the address working.** Apps pin `v1/preview.js`, which loads the box from
-`https://bawcejawn.github.io/Koinos-Tools/sign-preview/v1/frame.html`. Never rename the repository,
-move the site to a custom domain, or move `v1/`: pinned apps would fall back to the plain box. The
-add-on sends its version (`v: 1`) with each request, so a later box can warn about old copies.
+**Keep the address working.** Apps pin `v2/preview.js` (older ones `v1/`), which loads the box from
+`https://koinos-tools.pages.dev/sign-preview/v2/frame.html` (`v1/frame.html`). Never move the site to another domain
+or move `v1/` or `v2/`: pinned apps would fall back to the plain box. Released files never change (the tests pin
+`v1/` and `v2/` by hash). The add-on sends its version (`v: 2`) with each request.
 
-Apps with a Content-Security-Policy need `script-src https://bawcejawn.github.io` and
-`frame-src https://bawcejawn.github.io`.
+Apps with a Content-Security-Policy need `script-src https://koinos-tools.pages.dev` and
+`frame-src https://koinos-tools.pages.dev`.
 
 ## Tests
 

@@ -3,18 +3,20 @@
 // No dependencies: Node 22+ and the browser.
 
 import { keccak256 } from './keccak.js';
-import { EVM_MAINNET_IDS, assertCanLock } from './chains.js';
+import { EVM_MAINNET_IDS, assertCanLock, isEvmTestChainId } from './chains.js';
 
 // SHA-256 of the deployed (runtime) code of every HtlcSwap build the pages accept -> template. The newest equals
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
   // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
-  '627e951e1e29ba0d053c860297fe8f29143de32bc8ada3626439ba57e193eb59': 'koinos-tools-htlc/3',
+  // Audit 2026-12-09 (AB-115; version 3 keeps its name and its old build 627e951e… is dropped, as was never deployed either): refundTo, and a short payment is recorded (PaidShort).
+  '826b3c6051225694046f770e33fae6fd4b03d5d0fc1ab5ca7a9114d2171fad7d': 'koinos-tools-htlc/3',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
   // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
-  'c3388ebc8482d4d14c0aba44190ee804ac71a088df54c156269f932d77546435': 'afp-htlc-fee/2',
+  // Audit 2026-12-09 (AB-115; never deployed, so the name stays and the old build c3388ebc… is dropped): refundTo, and a short payment is recorded (PaidShort).
+  'c8bfa90574b673ffd1414f61e46f321aa29f24b38c0a3b59763f376a7a1eab54': 'afp-htlc-fee/2',
 });
 export const FEE_TEMPLATE = 'afp-htlc-fee/2';
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
@@ -40,6 +42,7 @@ export const SEL = Object.freeze({
   feeTo: selector('feeTo()'),
   claim: selector('claim(uint256,bytes32)'),
   refund: selector('refund(uint256)'),
+  refundTo: selector('refundTo(uint256,address)'),
   payOut: selector('payOut(uint256)'),
   transfer: selector('transfer(address,uint256)'),
   getLock: selector('getLock(uint256)'),
@@ -80,11 +83,20 @@ export const sameAddress = (a, b) => String(a).toLowerCase() === String(b).toLow
 
 // ---------- ABI words ----------
 
-const word = (n) => {
-  const v = BigInt(n);
+/**
+ * A whole number for a contract call: a BigInt, a safe whole Number, or decimal digits. Anything else (true, '0x10',
+ * ' 12', 1.5, null, an object) is refused rather than turned into some number (audit AB-110). Returns a BigInt.
+ */
+export function strictUint(n) {
+  let v;
+  if (typeof n === 'bigint') v = n;
+  else if (typeof n === 'number' && Number.isSafeInteger(n)) v = BigInt(n);
+  else if (typeof n === 'string' && /^[0-9]{1,78}$/.test(n)) v = BigInt(n);
+  else throw new Error('A number this page did not expect. Nothing was sent.');
   if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+  return v;
+}
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => String(a).toLowerCase().replace(/^0x/, '').padStart(64, '0');
 const b32Word = (h) => {
   const x = String(h).toLowerCase().replace(/^0x/, '');
@@ -144,7 +156,7 @@ export async function readChainId(url, opts) {
 export async function checkEvmChain(url, chain, opts) {
   if (chain?.network !== 'test' && chain?.network !== 'mainnet') throw new Error('Unknown network. Nothing was sent.');
   const id = await readChainId(url, opts);
-  if (chain.network === 'test' && EVM_MAINNET_IDS.includes(id)) throw new Error('This node is an EVM MAINNET, but a test network was picked. Nothing was sent.');
+  if (chain.network === 'test' && (EVM_MAINNET_IDS.includes(id) || !isEvmTestChainId(id))) throw new Error('This node is an EVM MAINNET (or a chain this page does not know as a test network), but a test network was picked. Nothing was sent.');
   if (id !== chain.chainId) throw new Error(`This node is chain ${id}, not ${chain.label} (${chain.chainId}). Nothing was sent.`);
   return id;
 }
@@ -243,6 +255,13 @@ function decodeString(data) {
   return new TextDecoder().decode(hexToBytes(hex));
 }
 
+/**
+ * A token's own symbol as the pages show it (audit AB-117): only A-Z a-z 0-9 . _ - kept, at most 12, '?' when nothing
+ * is left. The same rule as the Koinos escrow's safeSymbol, so a symbol can't carry spaces, brackets or words like
+ * "USDC (verified)" into a review sentence. The token is always named by its address next to it.
+ */
+export const safeSymbol = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12) || '?';
+
 /** symbol and decimals of a token (the chain's own coin for NATIVE). */
 export async function readEvmToken(url, chain, token, opts) {
   if (sameAddress(token, NATIVE)) return { address: NATIVE, symbol: chain.symbol, decimals: 18, native: true };
@@ -255,8 +274,7 @@ export async function readEvmToken(url, chain, token, opts) {
     throw new Error('This token reports strange decimals.');
   }
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error('This token reports strange decimals.');
-  // printable ASCII only, and no characters that mean something in HTML
-  const symbol = decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')).replace(/[^\x20-\x7e]|[<>"'&`]/g, '').trim().slice(0, 12) || '?';
+  const symbol = safeSymbol(decodeString(await call(url, token, SEL.symbol, opts).catch(() => '0x')));
   return { address: toChecksum(token), symbol, decimals, native: false };
 }
 
@@ -300,7 +318,9 @@ export function buildEvmApprove(token, spender, amount) {
 // A claim carries its own gas limit (enough for a USDC proxy and a waiting payment), so the wallet need not ask a
 // node to estimate it: that would show the secret to the wallet's node before the person confirms. Unused gas is
 // not paid. Arbitrum counts the cost of posting to Ethereum inside the gas limit, so it gets much more.
-export const CLAIM_GAS = '0x927c0'; // 600000: the claim, plus the contract's fixed PAY_GAS for the payment
+// 700000: the claim, plus the contract's fixed PAY_GAS and four balance reads for the payment (lowest passing claim
+// about 551,000 since AB-115; e2e/swap.e2e.js keeps this 15% above it)
+export const CLAIM_GAS = '0xaae60';
 // The contract gives a payment PAY_GAS (HtlcSwap.sol). Before a first claim, the payment must work as a read
 // (eth_call) with half of it, plus the 21,000 every transaction costs. A read, not eth_estimateGas: on Arbitrum an
 // estimate also counts the cost of posting to Ethereum, which a payment inside the contract never pays.
@@ -308,13 +328,20 @@ export const PAY_GAS = 200_000n;
 export const PAY_CHECK_GAS = PAY_GAS / 2n + 21_000n;
 export const CLAIM_GAS_BY_CHAIN = Object.freeze({ 42161: '0x7a1200', 421614: '0x7a1200' }); // 8000000
 // The fee contract makes two payments in a claim and reserves gas for both up front (its lowest passing claim is
-// about 842,000 gas): 1,100,000 (e2e/evm-fee-gas.e2e.js checks this limit).
-export const CLAIM_GAS_FEE = '0x10c8e0';
+// about 1,047,000 gas since AB-115 added the payee's balance reads): 1,300,000 (e2e/evm-fee-gas.e2e.js checks this
+// limit, and that it is at least 15% above the lowest).
+export const CLAIM_GAS_FEE = '0x13d620';
 export const buildEvmClaim = (contract, id, secret, chain, { fee = false } = {}) => ({
   to: contract, data: `${SEL.claim}${word(id)}${b32Word(secret)}`, value: '0x0', gas: CLAIM_GAS_BY_CHAIN[chain?.chainId] ?? (fee ? CLAIM_GAS_FEE : CLAIM_GAS),
 });
 export const buildEvmPayOutFee = (contract, id) => ({ to: contract, data: `${SEL.payOutFee}${word(id)}`, value: '0x0' });
 export const buildEvmRefund = (contract, id) => ({ to: contract, data: `${SEL.refund}${word(id)}`, value: '0x0' });
+/** The lock's sender only, from the deadline on (AB-115): the refund goes to `to`, another wallet of theirs. */
+export function buildEvmRefundTo(contract, id, to) {
+  if (!HEX_ADDRESS.test(String(to)) || /^0x0{40}$/.test(to) || String(to).toLowerCase() === String(contract).toLowerCase()) throw new Error('Enter the wallet the refund should go to (not the swap contract). Nothing was sent.');
+  to = checkEvmAddress(to, 'refund wallet'); // AB-133: a mixed-case address with a wrong checksum is a typo
+  return { to: contract, data: `${SEL.refundTo}${word(id)}${addrWord(to)}`, value: '0x0' };
+}
 export const buildEvmPayOut = (contract, id) => ({ to: contract, data: `${SEL.payOut}${word(id)}`, value: '0x0' });
 
 // the spender an approve call names (null when its address word has anything in the upper 12 bytes)

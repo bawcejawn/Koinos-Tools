@@ -9,8 +9,9 @@
 //  - show the board with rankBoard (highest paid first, equal ones oldest first) and treat every note as text.
 //  - show an escrow-deal listing (kind 1) only after checkEvmListing: the escrow is the checked one and the lister is
 //    the deal's maker (anyone can list any deal number).
-import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum } from '../../cross-chain-swap/src/evm.js';
-import { checkEvmEscrow, readEvmDeal } from './evm-escrow.js';
+import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, toChecksum, strictUint } from '../../cross-chain-swap/src/evm.js';
+import { checkEvmEscrow, readEvmDeal, validChainId } from './evm-escrow.js';
+import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-board.sha256 (a test checks it).
 export const BOARD_RUNTIME = Object.freeze({
@@ -47,12 +48,8 @@ export const BOARD_SEL = Object.freeze({
 // ~32 storage slots.
 export const BOARD_GAS = Object.freeze({ post: '0x2625a0', cancel: '0xc3500', prune: '0x2625a0' }); // 2.5M, 800k, 2.5M
 
-const U256 = 2n ** 256n - 1n;
-const word = (n) => {
-  const v = BigInt(n);
-  if (v < 0n || v > U256) throw new Error('Number out of range.');
-  return v.toString(16).padStart(64, '0');
-};
+// strict: a BigInt, safe whole Number or decimal digits only (AB-110)
+const word = (n) => strictUint(n).toString(16).padStart(64, '0');
 const addrWord = (a) => {
   const h = String(a).toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]{40}$/.test(h)) throw new Error('An address must be 0x followed by 40 characters 0-9 and a-f. Nothing was sent.');
@@ -67,15 +64,35 @@ async function latestBlock(url, opts) {
 }
 const clean = (data) => String(data ?? '').replace(/^0x/, '').toLowerCase();
 
+// AB-119: the offer board on each mainnet, once deployed: chain id -> address (a reviewed PR adds it, like
+// ESCROW_DEPLOYMENTS). On every chain that is not a known test network only this address is used: a copy made by
+// other creation code could hold planted listings. Empty: no board is deployed yet.
+export const BOARD_DEPLOYMENTS = Object.freeze({});
+
 /** Checks the address runs exactly the published board with this site's fee settings. All three settings are
  *  required: a board that pays someone else is refused. { ok, reason?, ... } */
-export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = {}, opts) {
+export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee, expectChainId } = {}, opts) {
   if (!feeTo || !feeToken || minFee === undefined || minFee === null) return { ok: false, reason: 'This page does not know the offer board\'s fee settings, so it can\'t check the board.' };
+  // AB-150: like checkEvmEscrow, the page says which chain it is on; the node's own answer never decides it alone
+  if (!validChainId(expectChainId)) return { ok: false, reason: 'The page did not say which chain it is on, so the offer board was not checked.' };
   let a;
   try {
     a = checkEvmAddress(address, 'offer board address');
   } catch (e) {
     return { ok: false, reason: e.message };
+  }
+  // AB-119: on a mainnet (any chain not known as a test network) only the pinned board is used
+  let chainId = null;
+  try {
+    const id = await rpc(url, 'eth_chainId', [], opts);
+    if (typeof id === 'string' && /^0x[0-9a-f]{1,16}$/i.test(id)) chainId = Number(BigInt(id));
+  } catch { /* stays null: refused below */ }
+  if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
+  if (chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
+  if (!isEvmTestChainId(chainId)) {
+    const pinned = BOARD_DEPLOYMENTS[chainId];
+    if (!pinned) return { ok: false, reason: 'The offer board is not on this chain yet.' };
+    if (!sameAddress(a, pinned)) return { ok: false, reason: `On this chain only the offer board ${pinned} is used, never another address.` };
   }
   const code = await rpc(url, 'eth_getCode', [a, 'latest'], opts);
   if (!code || code === '0x') return { ok: false, reason: 'No contract at this address on this chain.' };
@@ -92,14 +109,14 @@ export async function checkEvmBoard(url, address, { feeTo, feeToken, minFee } = 
   if (!sameAddress(settings.feeTo, feeTo)) return { ok: false, reason: 'This offer board pays its fees to a different wallet than this site\'s.' };
   if (!sameAddress(settings.feeToken, feeToken)) return { ok: false, reason: 'This offer board takes its fee in a different token than this site expects.' };
   if (settings.minFee !== BigInt(minFee)) return { ok: false, reason: 'This offer board has a different listing fee than this site expects.' };
-  return { ok: true, address: a, template, ...settings };
+  return { ok: true, address: a, template, chainId, ...settings };
 }
 
 /** What a post makes the lister pay, as the board works it out: 0 for a message (which must send 0); otherwise
  *  the fee (0 = the minimum), from the minimum to 1000 times it. Throws plain words. */
 export function boardFeeToPay(kind, fee, minFee) {
   let f;
-  try { f = BigInt(fee ?? 0); } catch { throw new Error('The listing fee is not a number. Nothing was sent.'); }
+  try { f = strictUint(fee ?? 0n); } catch { throw new Error('The listing fee is not a number. Nothing was sent.'); }
   if (Number(kind) === BOARD_KIND.message) {
     if (f !== 0n) throw new Error('A message is free. Nothing was sent.');
     return 0n;
@@ -127,7 +144,7 @@ export function buildEvmPost(board, { kind, refContract = NATIVE, refId = 0n, no
   const text = String(note ?? '');
   const noteBytes = new TextEncoder().encode(text).length;
   if (noteBytes > BOARD_MAX_NOTE_BYTES) throw new Error('The note is too long (at most 1000 bytes). Nothing was sent.');
-  const id = BigInt(refId);
+  const id = strictUint(refId);
   let ref = NATIVE;
   if (k === BOARD_KIND.escrow) {
     ref = checkEvmAddress(refContract, 'escrow address');
@@ -149,7 +166,7 @@ export const buildEvmBoardCancel = (board, id) => ({ to: checkEvmAddress(board, 
 
 /** Anyone: take closed (cancelled or expired) entries out of the open lists (up to 50 ids). */
 export function buildEvmBoardPrune(board, ids) {
-  const list = [...ids].map((x) => BigInt(x));
+  const list = [...ids].map((x) => strictUint(x));
   if (!list.length || list.length > BOARD_MAX_READ) throw new Error('Give 1 to 50 listing numbers. Nothing was sent.');
   return { to: checkEvmAddress(board, 'offer board address'), data: `${BOARD_SEL.prune}${word(32)}${word(list.length)}${list.map(word).join('')}`, value: '0x0', gas: BOARD_GAS.prune };
 }
@@ -201,9 +218,13 @@ function readListingArray(data) {
   const count = small(wordAt(h, 32), BOARD_MAX_READ);
   const heads = 64;
   const out = [];
+  let last = -1;
   for (let i = 0; i < count; i++) {
     const off = small(wordAt(h, heads, i), h.length);
     if (off % 32 !== 0 || off < 32 * count) bad(); // each entry starts on a word, after the list of offsets
+    // entries follow one another: two offsets pointing at one entry would show it twice (AB-110)
+    if (off <= last) bad();
+    last = off;
     out.push(readListing(h, heads + off));
   }
   return out;
@@ -225,27 +246,33 @@ export const boardIsOpen = (l, nowMs) => Boolean(l) && l.id > 0n && !l.cancelled
 // block, once more at 'latest'); entries are de-duplicated either way.
 // `complete` says whether every page was read. Returns { list, complete, stale } (stale: ids seen there that are
 // closed now, for prune).
-async function readOpenList(url, board, countData, pageData, { nowMs, pages }, opts) {
+async function readOpenList(url, board, countData, pageData, { nowMs, pages, startPage = 0 }, opts) {
   if (!Number.isFinite(nowMs)) throw new Error('The chain time is needed to read the board.');
   const block = await latestBlock(url, opts);
   try {
-    return await readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block);
+    return await readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage }, opts, block);
   } catch {
     // a public node spread over several machines may send the read to one a block behind ("header not found"):
     // read once more at 'latest' (entries are still de-duplicated; a bad answer is refused again)
-    return readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, 'latest');
+    return readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage }, opts, 'latest');
   }
 }
 
-async function readOpenListAt(url, board, countData, pageData, { nowMs, pages }, opts, block) {
+// The plain array, still saying whether every page was read (AB-104): free messages can flood past what a page
+// reads, so a page must say "there are more than shown" whenever list.complete is false.
+const withComplete = (r) => Object.assign(r.list, { complete: r.complete });
+
+async function readOpenListAt(url, board, countData, pageData, { nowMs, pages, startPage = 0 }, opts, block) {
   const h = hexAnswer(await call(url, board, countData, opts, block));
   if (h.length !== 64) bad();
   const count = wordAt(h, 0);
   const out = [];
   const stale = [];
   const seen = new Set();
-  let read = 0n;
-  for (let p = 0; p < pages && read < count; p++) {
+  const first = Number.isSafeInteger(startPage) && startPage > 0 ? startPage : 0;
+  let read = BigInt(first * BOARD_MAX_READ);
+  let p = first;
+  for (; p < first + pages && read < count; p++) {
     const list = readListingArray(await call(url, board, pageData(BigInt(p * BOARD_MAX_READ)), opts, block));
     for (const l of list) {
       if (seen.has(l.id)) continue;
@@ -254,9 +281,10 @@ async function readOpenListAt(url, board, countData, pageData, { nowMs, pages },
       else stale.push(l.id);
     }
     read += BigInt(list.length);
-    if (list.length < BOARD_MAX_READ) break;
+    if (list.length < BOARD_MAX_READ) { p += 1; break; }
   }
-  return { list: out, complete: read >= count, stale };
+  // nextPage: where to read on (pass it back as startPage) when this read stopped before the end (AB-104)
+  return { list: out, complete: read >= count, stale, nextPage: read >= count ? null : p };
 }
 
 /** Open paid listings (kinds 1 and 2; `kind` 0 = both), up to `pages` pages of 50. Messages are not here
@@ -265,16 +293,20 @@ async function readOpenListAt(url, board, countData, pageData, { nowMs, pages },
 export async function readEvmOpenListings(url, board, { kind = 0, nowMs, pages = 40, details = false } = {}, opts) {
   const r = await readOpenList(url, board, BOARD_SEL.openCount, (skip) => `${BOARD_SEL.getOpenListings}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
   r.list = r.list.filter((l) => (l.kind === BOARD_KIND.escrow || l.kind === BOARD_KIND.crossChain) && (!kind || l.kind === kind));
-  return details ? r : r.list;
+  return details ? r : withComplete(r);
 }
 
 /** The open messages that answer listing (or message) `id` (up to `pages` pages of 50). Newest first. Messages are
- *  free, so many wallets can flood one listing: with { details: true } it returns { list, complete, stale }, and a
- *  page must say "more messages than shown" when complete is false. */
-export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false } = {}, opts) {
-  const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages }, opts);
-  r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id)).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  return details ? r : r.list;
+ *  free, so many wallets can flood one listing: with { details: true } it returns { list, complete, stale, nextPage },
+ *  and a page must say "more messages than shown" when complete is false. AB-104: flooding can't bury a reply for
+ *  good: `startPage: nextPage` reads on from where the last read stopped, and `from` keeps only the replies of the
+ *  wallets you are talking to (e.g. the deal's maker and taker). */
+export async function readEvmReplies(url, board, id, { nowMs, pages = 4, details = false, startPage = 0, from = [] } = {}, opts) {
+  const only = (Array.isArray(from) ? from : [from]).filter(Boolean).map((w) => checkEvmAddress(w, 'wallet'));
+  const r = await readOpenList(url, board, `${BOARD_SEL.openReplyCount}${word(id)}`, (skip) => `${BOARD_SEL.getOpenReplies}${word(id)}${word(skip)}${word(BOARD_MAX_READ)}`, { nowMs, pages, startPage }, opts);
+  r.list = r.list.filter((l) => l.kind === BOARD_KIND.message && l.refId === BigInt(id) && (!only.length || only.some((w) => sameAddress(w, l.lister))))
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  return details ? r : withComplete(r);
 }
 
 /**
@@ -299,8 +331,13 @@ export async function checkEvmListing(url, listing, { feeTo, expectChainId, anyF
   return { ok: true, deal, escrow: e.address };
 }
 
+/** A wallet's own open listings and messages. Only entries by that wallet, each once (AB-110: a node that repeats or
+ *  slips in someone else's entry is not believed). */
 export async function readEvmMyListings(url, board, lister, opts) {
-  return readListingArray(await call(url, board, `${BOARD_SEL.getOpenByLister}${addrWord(checkEvmAddress(lister, 'wallet'))}`, opts));
+  const who = checkEvmAddress(lister, 'wallet');
+  const seen = new Set();
+  return readListingArray(await call(url, board, `${BOARD_SEL.getOpenByLister}${addrWord(who)}`, opts))
+    .filter((l) => sameAddress(l.lister, who) && !seen.has(l.id) && seen.add(l.id));
 }
 
 /** Board order: the highest fee paid first; equal ones oldest first. Returns a new array. */

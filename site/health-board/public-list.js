@@ -109,6 +109,10 @@ $('add-form').addEventListener('submit', async (event) => {
     note.textContent = 'It answers, but it is not on Koinos mainnet.';
     return;
   }
+  if (r.status === 'untrusted') {
+    note.textContent = 'It answers, but its newest block is not believable (far ahead of the chain, or in the future).';
+    return;
+  }
   if (r.status === 'stale') {
     note.textContent = 'It answers, but its newest block is old: it is not keeping up with the chain.';
     return;

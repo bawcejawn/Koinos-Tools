@@ -1,7 +1,7 @@
 # Which wallet should I use?
 
 Kondor, Koin Vault and other Koinos wallets compared in plain words: what each does, phone or computer, and how to stay safe.
-Page: https://bawcejawn.github.io/Koinos-Tools/which-wallet/
+Page: https://koinos-tools.pages.dev/which-wallet/
 
 ## How it works
 

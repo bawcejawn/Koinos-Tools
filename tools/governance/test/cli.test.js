@@ -9,7 +9,7 @@ import { fromHex } from '../src/proto.js';
 
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const id = (n) => `0x1220${n.toString(16).padStart(2, '0').repeat(32)}`;
-const PAGE = 'https://bawcejawn.github.io/Koinos-Tools/governance/';
+const PAGE = 'https://koinos-tools.pages.dev/governance/';
 const head = { height: 1_000_000, headTime: Date.UTC(2026, 11, 5) };
 const proposal = (n, extra = {}) => ({
   id: id(n),

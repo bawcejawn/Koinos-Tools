@@ -31,6 +31,13 @@ message transfer_args {
 message info {
   string template = 1;
   uint64 dao_count = 2 [jstype = JS_STRING];
+  bytes setup_transaction = 3;
+  uint64 setup_height = 4 [jstype = JS_STRING];
+}
+
+message setup_info {
+  bytes setup_transaction = 1;
+  uint64 setup_height = 2 [jstype = JS_STRING];
 }
 
 message create_args {

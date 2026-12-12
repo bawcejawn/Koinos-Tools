@@ -80,6 +80,13 @@ function pickNetwork() {
 }
 
 const provider = (net) => new TimeoutProvider([net.rpc]);
+// the second, independent node for this network (another site than net.rpc), or none on a test network
+function secondNode(net) {
+  const url = secondNodeFor(net.rpc, net.network);
+  return url ? { secondProvider: new TimeoutProvider([url]), secondNodeUrl: url } : {};
+}
+// what a card or a review showed for each token: its decimals and symbol (the take is refused if a node now says else)
+const shownTokens = (metas = {}) => Object.fromEntries(Object.entries(metas).filter(([, m]) => m).map(([t, m]) => [t, { decimals: m.decimals, symbol: m.symbol }]));
 
 function escrowAddress() {
   // mainnet: only the pinned escrow (DEPLOYMENTS), never a pasted or linked one (a look-alike copy can hide planted deals)
@@ -357,6 +364,7 @@ $('create').addEventListener('click', async () => {
     const r = await sendEscrowAction({
       provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(maker, escrow), escrow, network: net.network,
       action: 'create', form, expect: state.reviewedArgs, verified: verifiedList(), allowUnverified: $('unverified-ok').checked,
+      ...secondNode(net), shown: shownTokens(metas),
       onStep: (s) => { step = s; say('create-status', STEPS[s] ?? s); },
     });
     unreviewCreate();
@@ -430,7 +438,7 @@ async function dealCard(deal, now, viewer, ctx) {
   if (w.canTake) {
     const pay = metas[deal.getToken] ? `${formatAmount(deal.getAmount, metas[deal.getToken].decimals)} ${metas[deal.getToken].symbol}` : `${deal.getAmount} base units`;
     const getBack = metas[deal.giveToken] ? `${formatAmount(deal.giveAmount, metas[deal.giveToken].decimals)} ${metas[deal.giveToken].symbol}` : `${deal.giveAmount} base units`;
-    row.append(actionButton('Take', 'take', deal, `You pay ${pay} to the maker and get ${getBack}, in one step.`, ctx, risky.length ? card : null));
+    row.append(actionButton('Take', 'take', deal, `You pay ${pay} to the maker and get ${getBack}, in one step.`, { ...ctx, metas }, risky.length ? card : null));
   }
   // a third party gains nothing from cancelling, so with an unverified token only the maker sees Cancel
   if (w.canCancel && (isMaker || !risky.length)) {
@@ -469,12 +477,12 @@ function actionButton(label, action, deal, words, ctx, riskCard) {
       const { net, escrow } = ctx;
       const me = wallet();
       if (me !== ctx.viewer) throw new Error('The wallet changed since this deal was shown. Read it again.');
-      // a take on mainnet is checked on a second, independent node too (AB-114)
-      const second = secondNodeFor(net.rpc, net.network);
+      // a take on mainnet is checked on a second, independent node too: the deal, and the decimals and symbols this
+      // card showed (AB-114)
       const r = await sendEscrowAction({
         provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(me, escrow), escrow, network: net.network,
         action, id: deal.id, expect: deal, verified: verifiedList(), allowUnverified: riskOk,
-        secondProvider: second ? new TimeoutProvider([second]) : null,
+        ...secondNode(net), shown: shownTokens(ctx.metas),
         onStep: (s) => { step = s; say('deal-status', STEPS[s] ?? s); },
       });
       say('deal-status', action === 'take' ? `Done: you took deal ${deal.id} (block ${r.blockNumber}). Both sides have their tokens.` : `Done: deal ${deal.id} is cancelled and the tokens went back to the maker (block ${r.blockNumber}).`, 'ok');

@@ -2,9 +2,9 @@
 
 Is Koinos running well right now? Checks the public Koinos mainnet nodes and shows who has been
 producing blocks, in plain words. No paid server: your browser does the checks, and a scheduled
-GitHub Actions job checks every 30 minutes, keeps two weeks of history and opens an alert issue.
+GitHub Actions job checks every hour, keeps two weeks of history and opens an alert issue.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/health-board/ (also shows the public node list from [tools/rpc-nodes](../rpc-nodes/))
+- **Page:** https://koinos-tools.pages.dev/health-board/ (also shows the public node list from [tools/rpc-nodes](../rpc-nodes/))
 - **Nodes checked:** [`site/health-board/nodes.json`](../../site/health-board/nodes.json). Add a public
   node by pull request (https only, with a link where its operator says it is public).
 - **Code:** [`src/health.js`](src/health.js) (checks, no dependencies, browser and Node.js),
@@ -29,7 +29,7 @@ producer address: you are warned when it made none of the recent blocks.
 
 ## The scheduled check (free, on GitHub)
 
-`.github/workflows/pages.yml` runs every 30 minutes (GitHub may run it late or skip a run; the page
+`.github/workflows/pages.yml` runs every hour (GitHub may run it late or skip a run; the page
 shows the data's age). It:
 
 1. reads the history the site published last time (`data/history.json`),

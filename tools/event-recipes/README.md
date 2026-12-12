@@ -1,10 +1,14 @@
 # Event alert recipes
 
+> **Paused (2026-12-10).** These recipes run on a timer in the person's own GitHub account, which GitHub does not
+> allow (it closed Carl's account for that kind of job). The page now says they are not available and hides the
+> alert maker. Don't point anyone at them until alerts have a home that needs no GitHub timer.
+
 Get an email when something happens on Koinos, for free, with GitHub. Each alert is a small
 scheduled workflow in **your own** GitHub repository that runs this repo's GitHub Action every hour.
 When it finds something, it opens an issue in that repository, and GitHub emails you.
 
-- **Page (makes the workflow for you):** https://bawcejawn.github.io/Koinos-Tools/event-recipes/
+- **Page (makes the workflow for you):** https://koinos-tools.pages.dev/event-recipes/
 - **Action:** [`action.yml`](action.yml), used as `bawcejawn/Koinos-Tools/tools/event-recipes@<commit>`
 - **Code:** [`src/recipes.js`](src/recipes.js) (the checks, read only),
   [`src/github.js`](src/github.js) (alert issues), [`src/run.js`](src/run.js) (runs one check),

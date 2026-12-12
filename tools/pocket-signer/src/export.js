@@ -34,7 +34,7 @@ const README = `# Pocket Signer
 Open your own Koinos key on your phone, sign with a check before every signature, then disconnect.
 An extra way in for phone users, next to wallets such as Kondor and Koin Vault. Nothing is kept on any server.
 
-Do not edit these files here. They are made from the source in https://github.com/bawcejawn/Koinos-Tools
+Do not edit these files here. They are made from the source in https://gitlab.com/bawcejawn-group/koinos-tools
 (tools/pocket-signer/, tested there) by \`npm run pocket-signer:export\`.
 
 MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache licenses).
@@ -42,11 +42,10 @@ MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache lice
 
 ## Rules for this site
 
-- This organization has exactly ONE repo with GitHub Pages turned on: this one. Every Pages site of an organization
-  shares one web origin, and a page on the same origin could reach into an open key tab.
-- One owner, 2FA required, no other members or outside collaborators, and no GitHub App that can write here.
-- The site is built from a pinned Koinos-Tools commit (\`.github/workflows/publish.yml\`); moving the pin is a pull
-  request here, merged by the owner.
+- Served by Cloudflare Pages (since 2026-12-10) at exactly https://pocket-signer.pages.dev, its own web origin.
+  The page refuses to run anywhere else, including Cloudflare's per-upload <hash>.pocket-signer.pages.dev copies.
+- Uploaded by the owner only (Cloudflare account with 2FA), from \`npm run pocket-signer:export\` of a reviewed
+  Koinos-Tools commit. \`_headers\` keeps it out of other sites' frames.
 `;
 
 /** Every file of this repo that `entry` imports, following relative imports (bare names like 'koilib' are left). */
@@ -77,17 +76,23 @@ export function importMapHash(html) {
   return createHash('sha256').update(m[1]).digest('base64');
 }
 
-/** The Koinos-Tools commit being exported, or 'unknown' outside a git checkout. */
-function sourceCommit(root) {
+/**
+ * The Koinos-Tools commit being exported, or 'unknown' outside a git checkout. Refuses (throws) when Pocket Signer's
+ * own files differ from that commit (audit AB-144): a key-handling site is only ever made from committed code. (Its
+ * libraries are checked separately, by their pinned SHA-256.)
+ */
+export function sourceCommit(root) {
+  let sha;
+  let dirty;
   try {
-    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (!/^[0-9a-f]{40}$/.test(sha)) return 'unknown';
-    // Changed files in the working copy: the commit alone would not describe the site.
-    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return dirty ? `${sha}-dirty` : sha;
+    dirty = execFileSync('git', ['status', '--porcelain', '--', 'tools/pocket-signer', ':!tools/pocket-signer/out'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return 'unknown';
   }
+  if (dirty) throw new Error(`Pocket Signer's files differ from commit ${sha.slice(0, 12)} (${dirty.split('\n').length} changed). Export only from committed code. Nothing was exported.`);
+  return sha;
 }
 
 export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), commit = sourceCommit(root) } = {}) {
@@ -131,12 +136,25 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   for (const a of registry.abis) put(`data/abi-registry/${a.file}`, readFileSync(join(root, 'site', 'abi-registry', a.file)));
   put('README.md', README);
   put('LICENSE', readFileSync(join(root, 'LICENSE')));
-  put('.nojekyll', '');
-  // What is live, so anyone can check it: the source commit and every file's sha256.
+  // Cloudflare Pages (the site's home since 2026-12-10) reads _headers: real HTTP headers, which a <meta> tag cannot
+  // give. No page may show the key page in a frame (clickjacking), even before app.js runs. No
+  // Cross-Origin-Opener-Policy: the Connect wallet link needs window.opener between the two tabs.
+  // What is live, so anyone can check it: the source commit and every file's sha256 (not _headers: Cloudflare reads
+  // it and never serves it as a file).
   const hashes = Object.fromEntries(written.slice().sort().map((f) => [f, sha256(readFileSync(join(out, f)))]));
-  put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://github.com/bawcejawn/Koinos-Tools', commit, files: hashes }, null, 2)}\n`);
+  put('version.json', `${JSON.stringify({ name: 'Pocket Signer', source: 'https://gitlab.com/bawcejawn-group/koinos-tools', commit, files: hashes }, null, 2)}\n`);
+  put('_headers', HEADERS);
   return written.sort();
 }
+
+/** Cloudflare Pages headers for every file of the key page's site. */
+export const HEADERS = `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+`;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const at = process.argv.indexOf('--out');

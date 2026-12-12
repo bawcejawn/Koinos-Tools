@@ -52,9 +52,9 @@ test('fingerprint: save, then one touch opens the same wallet; storage holds onl
   const nav = phone();
   const storage = memoryStorage();
   const wif = s.backupText().match(/WIF[^:]*: (\S+)/)[1];
-  assert.deepEqual(await saveWithFingerprint(s, { nav, storage, rpId: 'pocket-signer.github.io' }), { address: s.address });
+  assert.deepEqual(await saveWithFingerprint(s, { nav, storage, rpId: 'pocket-signer.pages.dev' }), { address: s.address });
   const create = nav.calls[0][1];
-  assert.equal(create.rp.id, 'pocket-signer.github.io');
+  assert.equal(create.rp.id, 'pocket-signer.pages.dev');
   assert.equal(create.authenticatorSelection.userVerification, 'required');
   assert.equal(create.extensions.prf.eval.first.length, 32);
   const stored = storage.map.get(STORE_KEY);
@@ -65,7 +65,7 @@ test('fingerprint: save, then one touch opens the same wallet; storage holds onl
   assert.equal(JSON.parse(stored).address, s.address);
   assert.deepEqual(savedKey(storage), { address: s.address, made: JSON.parse(stored).made });
 
-  const again = await openWithFingerprint({ nav, storage, rpId: 'pocket-signer.github.io' });
+  const again = await openWithFingerprint({ nav, storage, rpId: 'pocket-signer.pages.dev' });
   assert.equal(again.address, s.address);
   const get = nav.calls.at(-1)[1];
   assert.equal(get.userVerification, 'required');

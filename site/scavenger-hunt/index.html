@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Chain scavenger hunt · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Chain scavenger hunt · Koinos Tools">
+  <meta property="og:description" content="Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/scavenger-hunt/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Ten clues lead to real things on Koinos, like an @name, a contract or a block. Solve all ten for the week's badge.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🗺️</span><h1>Chain scavenger hunt</h1></div>
+    <p class="tagline">Ten clues to real things on Koinos.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>10 clues a week</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Ten clues a week lead to real things on Koinos: blocks, tokens, contracts and the words everyone uses. Find
+          each answer with the tools on this site or any block explorer, type it in, and solve all ten for the week's badge.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>The best way to learn a chain is to look things up on it yourself. Each clue sends you to a real block, token
+          or contract, and the page checks your answer against the chain, so nothing is made up.</p>
+        <p class="example"><strong>Example:</strong> you open the hunt on Monday, find who made a block from 2022 and
+          which project runs a contract, and by Sunday all ten squares are green and the week's badge is yours.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Read a clue. The <strong>Where to look</strong> link opens the tool that has the answer.</li>
+      <li>Type your answer and press <strong>Check</strong>. A green clue is found.</li>
+      <li>Find all ten before Monday (UTC) for the week's badge, then copy your squares to share.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.
+      Your answers and badges stay only in this browser.</p>
+
+    <section id="hunt" class="hunt" aria-label="Chain scavenger hunt">
+      <p id="week" class="hunt-week"></p>
+      <p id="status" class="result" role="status" aria-live="polite">Reading the clues…</p>
+      <div class="hunt-bar" aria-hidden="true"><span id="bar"></span></div>
+      <ol id="clues" class="hunt-clues" aria-label="This week's clues"></ol>
+      <div id="end" hidden>
+        <p id="final" class="hunt-final"></p>
+        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+      </div>
+      <p id="badges" class="hunt-badges"></p>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Look up a block clue yourself (Node.js 22 or a browser): read the block, then its answer.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
+import { blockFacts } from './tools/scavenger-hunt/src/scavenger-hunt.js';
+
+const reader = createReader({ network: 'mainnet' });
+const head = await reader.headInfo();
+console.log(await blockFacts(reader, head.id, 1000000)); // { height, id, txs, day, signer }</pre></div>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The week number (weeks start Monday 00:00 UTC) seeds the pick, so everyone gets the same ten clues: four
+          blocks, three tokens, one contract and two Koinos words.</li>
+        <li>Block clues name heights up to block 41,649,700 and are checked by reading that block from a public node
+          through the site's read-only client. Token and contract clues come from this site's checked
+          <a href="../token-list/">token list</a> and <a href="../known-contracts/">known contracts</a>.</li>
+        <li>Answers are compared without case or spaces. Nothing is signed or sent. Found clues and badges are kept only
+          in this browser, under <code>koinos-tools.scavenger-hunt.v1</code>; the share line shows squares, never answers.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Koinos has block explorers and docs, but no hunt that sends people to look things up on chain. It uses the same
+        seeded pick as Spot the fake and the trivia game.
+        Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/scavenger-hunt">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

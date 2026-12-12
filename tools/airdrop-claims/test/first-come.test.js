@@ -196,8 +196,9 @@ test('a first-come claim carries the least amount the person accepted', async ()
   assert.equal(list.min_amount ?? '0', '0');
 });
 
-test('builds: the current one; builds 0 to 2 (they counted tokens already there as a deposit, AB-012) refused', () => {
-  assert.equal(buildOf(CLAIMS_SHA256).build, 3);
+test('builds: the current one; builds 0 to 2 (they counted tokens already there as a deposit, AB-012) and 3 (no set-up proof, AB-125) refused', () => {
+  assert.equal(buildOf(CLAIMS_SHA256).build, 4);
+  assert.deepEqual(buildOf('97dda127b1b46c1913b07512519d8388c24bdf13b0859b5e6f0c51a674d1ee98'), { build: 3, template: 'koinos-tools-airdrop-claims/3', usable: false, firstCome: true });
   assert.equal(buildOf(CLAIMS_SHA256).firstCome, true);
   assert.equal(buildOf('e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d').usable, false);
   const one = buildOf('cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90');

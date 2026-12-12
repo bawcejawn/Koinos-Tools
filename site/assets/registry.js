@@ -9,7 +9,9 @@ const SOON = (t) => t.status === 'planned' || t.status === 'building';
 // Every tool the hub shows: live ones in their groups, the rest under Coming soon. Removed ones are left out.
 // A live upgrade lives on the page of the tool it upgrades, so the hub shows no card of its own for it.
 export const isLiveUpgrade = (t) => t.kind === 'upgrade' && t.status === 'live';
-const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t));
+// An item with its own site (Pocket Signer) is in use there, so the hub never lists it as coming soon (2026-12-12).
+export const ownSite = (t) => typeof t.site === 'string';
+const onSite = (registry) => registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t) && !ownSite(t));
 // upgrade: a numbered change to a tool we already have (names that tool in `upgrades`), so the hub
 // never gets a second tool for the same job. guide: a plain-words how-to page.
 export const KINDS = ['tool', 'standard', 'research', 'guide', 'upgrade'];
@@ -38,6 +40,21 @@ export function validateRegistry(registry) {
   }
   const seenIds = new Set();
   const seenNumbers = new Set();
+  // buildOrder (Carl, 2026-12-09): what to build next, in his order, without moving any number.
+  if (registry.buildOrder !== undefined) {
+    if (!Array.isArray(registry.buildOrder)) {
+      problems.push('buildOrder must be a list of tool ids');
+    } else {
+      const seen = new Set();
+      for (const id of registry.buildOrder) {
+        const t = registry.tools.find((x) => x?.id === id);
+        if (!t) problems.push(`buildOrder names "${id}", which is not on the list`);
+        else if (t.status === 'removed') problems.push(`buildOrder names "${id}", which was removed`);
+        if (seen.has(id)) problems.push(`buildOrder names "${id}" twice`);
+        seen.add(id);
+      }
+    }
+  }
   registry.tools.forEach((tool, index) => {
     const where = `tools[${index}]`;
     if (!tool || typeof tool !== 'object') {
@@ -86,6 +103,12 @@ export function validateRegistry(registry) {
     }
     if (tool.status === 'live' && !tool.page) {
       problems.push(`${where} is live, so it needs a page`);
+    }
+    if (tool.site !== undefined && (typeof tool.site !== 'string' || !/^https:\/\/[a-z0-9.-]+\/$/.test(tool.site) || tool.status === 'removed' || tool.page !== null)) {
+      problems.push(`${where}.site must be the https:// address of its own site (ending in /), on an item with no page here`);
+    }
+    if (tool.parked !== undefined && (typeof tool.parked !== 'string' || tool.parked.trim() === '' || tool.status === 'live')) {
+      problems.push(`${where}.parked must be a short reason, and only on an item that is not live`);
     }
     if ((tool.kind === 'upgrade') !== (tool.upgrades !== undefined)) {
       problems.push(`${where}: an upgrade names the tool it upgrades in "upgrades", and only an upgrade has that field`);
@@ -201,7 +224,7 @@ export function renderGroups(registry) {
       '</section>',
     ].join('');
   });
-  const soon = hubOrder(registry.tools.filter(SOON));
+  const soon = hubOrder(registry.tools.filter((t) => SOON(t) && !ownSite(t)));
   if (soon.length > 0) {
     groups.push([
       '<section class="group soon" id="group-soon" data-group="soon">',
@@ -232,14 +255,21 @@ export function renderToolbar(registry) {
   ].join('');
 }
 
-// The hub's headline count (UX fix 29): tools you can use now, and roadmap items still coming.
+// The hub's headline count (UX fix 29): tools you can use now, what is being built next, and what is saved for later.
+// Carl, 2026-12-10: "make sure tools live and # coming are most accurate". Carl, 2026-12-11: he picked 16 items to
+// build next and saved the rest for later, so "coming next" counts only items that are not parked, and parked items
+// are counted on their own. Live upgrades are changes to a tool we have, never counted as a tool.
 export function toolTotals(registry) {
   const tools = onSite(registry);
   const live = tools.filter((t) => t.status === 'live').length;
-  return { live, coming: tools.length - live };
+  const notLive = tools.filter((t) => t.status !== 'live');
+  const coming = notLive.filter((t) => !t.parked).length;
+  const later = notLive.filter((t) => t.parked).length;
+  return { live, coming, later };
 }
-export function totalsText({ live, coming }) {
-  return coming > 0 ? `🧰 ${live} tools live, ${coming} coming` : `🧰 ${live} tools live`;
+export function totalsText({ live, coming, later = 0 }) {
+  const parts = [coming > 0 ? `${coming} coming next` : '', later > 0 ? `${later} saved for later` : ''].filter(Boolean);
+  return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
 }
 
 export function hubCountText(shown, total) {
@@ -268,14 +298,21 @@ export function filterHub(registry, query) {
   return { ids, groups, text: hubCountText(cards.filter((t) => ids.has(t.id)).length, cards.length) };
 }
 
-// ---- Roadmap page (site/roadmap/) ----
+// ---- Roadmap rendering (kept for the README checks and tests; the page was removed 2026-12-12) ----
 
-// Counts by status, and the next item to build: the first one being built, or else the
-// first planned one, in build order. next is null once everything is live.
+// The items of buildOrder that are not live yet, in that order (empty without a buildOrder).
+export function upNext(registry) {
+  return (registry.buildOrder ?? [])
+    .map((id) => registry.tools.find((t) => t.id === id))
+    .filter((t) => t && SOON(t));
+}
+
+// Counts by status, and the next item to build: the first of buildOrder not live yet; without
+// one, the first item being built, or else the first planned one. next is null once everything is live.
 export function roadmapSummary(registry) {
   const tools = registry.tools;
   const count = (status) => tools.filter((t) => t.status === status).length;
-  const next = tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
+  const next = upNext(registry)[0] ?? tools.find((t) => t.status === 'building') ?? tools.find((t) => t.status === 'planned') ?? null;
   return { total: tools.length - count('removed'), live: count('live'), building: count('building'), planned: count('planned'), removed: count('removed'), next };
 }
 
@@ -330,9 +367,31 @@ export function renderRoadmap(registry) {
     `<p class="counts"><span class="pill pill-live">Live ${s.live}</span>${s.building ? ` <span class="pill pill-building">Being built ${s.building}</span>` : ''} <span class="pill pill-planned">Planned ${s.planned}</span>${s.removed ? ` <span class="pill pill-removed">Removed ${s.removed}</span>` : ''}</p>`,
     nextLine,
     '</section>',
+    renderUpNext(registry),
     filters,
     `<ol class="timeline">${registry.tools.map((t, i) => renderRoadmapStep(t, i + 1)).join('\n')}</ol>`,
   ].join('\n');
+}
+
+// What gets built next, in Carl's order, folded so the page stays short. Numbers are the roadmap numbers.
+export function renderUpNext(registry) {
+  const list = upNext(registry);
+  if (!list.length) return '';
+  return [
+    '<details class="up-next">',
+    `<summary>Build order: the next ${list.length}</summary>`,
+    '<ol>',
+    ...list.map((t) => {
+      // An upgrade says which tool it becomes part of, so nobody reads it as one more separate tool.
+      const base = t.kind === 'upgrade' ? registry.tools.find((x) => x.id === t.upgrades) : null;
+      const part = base ? ` <span class="part-of">part of ${escapeHtml(base.name)}</span>` : '';
+      const pill = t.status === 'building' ? ' <span class="pill pill-building">Being built</span>'
+        : t.parked ? ' <span class="pill pill-parked">Parked</span>' : '';
+      return `<li data-next="${escapeHtml(t.id)}">${escapeHtml(t.icon)} ${escapeHtml(t.name)} <span class="tag">#${escapeHtml(t.number)}</span>${part}${pill}</li>`;
+    }),
+    '</ol>',
+    '</details>',
+  ].join('');
 }
 
 // Which steps stay visible when one group is picked ('all' shows every step).

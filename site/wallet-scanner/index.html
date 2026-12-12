@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Wallet safety scanner · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Wallet safety scanner · Koinos Tools">
+  <meta property="og:description" content="Check any Koinos address for risky allowances, look-alike tokens and contracts nobody has checked. Read only.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/wallet-scanner/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Check any Koinos address for risky allowances, look-alike tokens and contracts nobody has checked. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -144,12 +156,12 @@ const { files, notes } = await loadSiteFiles(); // the token list, source record
 const report = await scanWallet({ url: 'https://api.koinos.io', owner: '1...', files, notes });
 console.log(report.verdict.text);
 for (const f of report.findings) console.log(f.level, f.title);</pre></div>
-      <p>Code, tests and the full list of checks: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-scanner">the tool's README</a>.
+      <p>Code, tests and the full list of checks: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/wallet-scanner">the tool's README</a>.
         It is tested end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

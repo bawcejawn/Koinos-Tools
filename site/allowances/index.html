@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Allowance checker and revoke · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Allowance checker and revoke · Koinos Tools">
+  <meta property="og:description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/allowances/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -104,12 +116,12 @@
         <span class="hint" id="batch-hint">Up to 10 go in one transaction. More are sent 10 at a time, and Kondor asks for each batch.</span>
       </p>
       <ul id="notes" class="notes"></ul>
-      <p class="hint">Want an email the next time this wallet gives an approval? <a id="approval-alert" href="../event-recipes/?recipe=approvals">Set up a free approval alert</a>.</p>
+      <p class="hint">Email alerts for new approvals are paused for now. Check this page again from time to time.</p>
     </section>
     </section>
 
     <h2>Code example</h2>
-    <p>List a wallet's allowances from your own app (Node.js 22 or a browser). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/allowances">the tool's README</a>.</p>
+    <p>List a wallet's allowances from your own app (Node.js 22 or a browser). Full guide: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/allowances">the tool's README</a>.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { TimeoutProvider } from 'koinos-tools/tools/koilib-fixes/src/index.js';
 import { checkWallet, NETWORKS } from 'koinos-tools/tools/allowances/src/allowances.js';
 
@@ -141,13 +153,13 @@ for (const row of result.rows) console.log(row.token.symbol, row.spender, row.va
 
     <h3>For developers</h3>
     <p>The code, its tests and how to use it from your own app are in the
-      <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/allowances">tool's README</a>.
+      <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/allowances">tool's README</a>.
       It is tested end to end on the <a href="../local-chain/">local test chain kit</a>, whose test token TKN has
       allowances. Mana limits come from the <a href="../koilib-fixes/">koilib fixes</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

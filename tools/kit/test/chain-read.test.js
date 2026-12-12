@@ -210,3 +210,8 @@ test('amounts: exact both ways, no floating point', () => {
   assert.throws(() => parseUnits('1.000000001', 8), /At most 8/);
   for (const bad of ['', '1,5', '-1', '1e5', '.5', 'abc']) assert.throws(() => parseUnits(bad, 8), /Type an amount/, bad);
 });
+
+test('AB-146: parseUnits refuses an amount above u64 (it would wrap when written)', () => {
+  assert.equal(parseUnits('184467440737.09551615', 8), 2n ** 64n - 1n);
+  for (const t of ['184467440737.09551616', '99999999999999999999']) assert.throws(() => parseUnits(t, 8), /more than a Koinos token can hold/);
+});

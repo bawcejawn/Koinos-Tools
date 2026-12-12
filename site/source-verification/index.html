@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract source verification · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Contract source verification · Koinos Tools">
+  <meta property="og:description" content="See whether the code a Koinos contract runs was built from public source code, and check a .wasm file against it.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/source-verification/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="See whether the code a Koinos contract runs was built from public source code, and check a .wasm file against it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -90,7 +102,7 @@
         <li>Write a record: the commit, a Docker image pinned by its digest, the install and build commands, and the
           path of the <code>.wasm</code> they make. Add your app's address, your live website, and a demo link if it has a demo mode,
           so people can see what it does. The format is in the
-          <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/source-verification">open standard</a>.</li>
+          <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/standards/source-verification">open standard</a>.</li>
         <li>Open a pull request that adds it. Our CI rebuilds your contract from scratch; the record is added only if the
           fingerprint is exactly the same.</li>
       </ol>
@@ -108,12 +120,12 @@
         <li>The fingerprint comes from the chain itself (system call <code>get_contract_metadata</code>).</li>
         <li>What exists: Etherscan and Sourcify do this for Ethereum. On Koinos, Koinos Box has scripts that print a
           build's fingerprint, but we found no shared list of verified contracts and no page like this.</li>
-        <li>Code and tests: the <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/source-verification">tool's README</a>.</li>
+        <li>Code and tests: the <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/source-verification">tool's README</a>.</li>
       </ul>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

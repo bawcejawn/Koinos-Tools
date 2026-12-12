@@ -15,14 +15,14 @@ const SOON = new Date('2026-12-06T10:30:00Z');
 
 async function made(opts = {}) {
   const signer = opts.signer ?? newSigner();
-  const message = proofMessage({ address: signer.getAddress(), note: 'Giveaway on Discord', challenge: 'Ab3dEf7h', date: WHEN, ...opts.fields });
+  const message = proofMessage({ address: signer.getAddress(), asker: 'Bob', note: 'Giveaway on Discord', challenge: 'Ab3dEf7h', date: WHEN, ...opts.fields });
   return { signer, message, signature: await signProof(signer, message) };
 }
 
 test('the message is plain lines a person can read in the wallet', () => {
   const m = proofMessage({ address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', note: ' for\nthe  raffle‮ ', challenge: 'Ab3dEf7h', date: WHEN });
   assert.equal(m, `${HEADER}\nWallet: 1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nNote: for the raffle\nChallenge: Ab3dEf7h\nSigned: 2026-12-06T10:00:00Z\n${FOOTER}`);
-  assert.deepEqual(readProofMessage(m), { address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', note: 'for the raffle', challenge: 'Ab3dEf7h', signed: new Date('2026-12-06T10:00:00Z') });
+  assert.deepEqual(readProofMessage(m), { address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', asker: '', note: 'for the raffle', challenge: 'Ab3dEf7h', signed: new Date('2026-12-06T10:00:00Z') });
   const bare = proofMessage({ address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', date: WHEN });
   assert.equal(bare.split('\n').length, 4, 'no note, no challenge: those lines are left out');
   assert.throws(() => proofMessage({ address: 'nope' }), /Connect the wallet/);
@@ -116,7 +116,7 @@ test('signProof asks the wallet to sign proof messages only, and checks what com
 test('proof and challenge links round-trip and refuse damage', async () => {
   const { message, signature } = await made();
   const link = proofLink({ message, signature });
-  assert.ok(link.startsWith('https://bawcejawn.github.io/Koinos-Tools/wallet-proof/?m='));
+  assert.ok(link.startsWith('https://koinos-tools.pages.dev/wallet-proof/?m='));
   assert.deepEqual(readProofLink(new URL(link).search), { message, signature });
   assert.throws(() => readProofLink(`${new URL(link).search}&sig=x`), /appears twice/);
   assert.throws(() => readProofLink(`?m=${encodeURIComponent(message)}`), /cut short/);
@@ -124,9 +124,40 @@ test('proof and challenge links round-trip and refuse damage', async () => {
   const code = newChallenge();
   assert.match(code, /^[1-9A-HJ-NP-Za-km-z]{8}$/);
   assert.notEqual(code, newChallenge());
-  const c = challengeLink({ challenge: code, wallet: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
-  assert.deepEqual(readChallengeLink(new URL(c).search), { challenge: code, wallet: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
+  const c = challengeLink({ challenge: code, wallet: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', asker: ' Bob\u202e (OTC desk) ' });
+  assert.deepEqual(readChallengeLink(new URL(c).search), { challenge: code, wallet: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', asker: 'Bob (OTC desk)' });
+  assert.throws(() => challengeLink({ challenge: code }), /Type your name first/);
+  assert.throws(() => readChallengeLink(`${new URL(c).search}&for=Eve`), /appears twice/);
   assert.throws(() => readChallengeLink('?challenge=bad'), /damaged/);
   assert.throws(() => readChallengeLink('?challenge=Ab3dEf7h&wallet=x'), /not a Koinos address/);
   assert.throws(() => challengeLink({ challenge: 'nope' }), /not a challenge/);
+});
+
+test('AB-140: a proof says whom it was made for, so a relayed request is seen by both sides', async () => {
+  // Bob asks; Mallory forwards Bob's link to the real owner. The owner sees "for Bob", and the proof says so.
+  const asked = readChallengeLink(new URL(challengeLink({ challenge: 'Ab3dEf7h', asker: 'Bob (OTC desk)' })).search);
+  const { message, signature } = await made({ fields: { asker: asked.asker } });
+  assert.match(message, /^For: Bob \(OTC desk\)$/m);
+  assert.equal(readProofMessage(message).asker, 'Bob (OTC desk)');
+  let r = await verifyProof({ message, signature }, { expectChallenge: 'Ab3dEf7h', expectAsker: 'Bob (OTC desk)', now: SOON });
+  assert.equal(r.fresh, true);
+  assert.match(r.findings.find((f) => /challenge code/.test(f.text)).text, /made for "Bob \(OTC desk\)"/);
+  // Made for someone else: Bob's page says so in red.
+  r = await verifyProof({ message, signature }, { expectChallenge: 'Ab3dEf7h', expectAsker: 'Carol', now: SOON });
+  assert.equal(r.ok, false);
+  // A proof that holds the code but names nobody is never "made for you".
+  const anon = await made({ fields: { asker: '' } });
+  r = await verifyProof(anon, { expectChallenge: 'Ab3dEf7h', now: SOON });
+  assert.equal(r.ok, true);
+  assert.equal(r.fresh, false);
+  assert.match(r.findings.at(-1).text, /does not say who it was made for/);
+  // The name can't be edited after signing.
+  r = await verifyProof({ message: message.replace('Bob (OTC desk)', 'Carol'), signature }, { now: SOON });
+  assert.equal(r.ok, false);
+});
+
+test('a note cut at 140 characters right after a space still makes a proof that reads back', () => {
+  const note = `${'x'.repeat(139)} tail`;
+  const m = proofMessage({ address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', note, date: WHEN });
+  assert.equal(readProofMessage(m).note, 'x'.repeat(139));
 });

@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Mana calculator · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Mana calculator · Koinos Tools">
+  <meta property="og:description" content="How much Mana a Koinos wallet has, what common actions cost, and when it will be full again.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/mana-calculator/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="How much Mana a Koinos wallet has, what common actions cost, and when it will be full again.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -87,7 +99,7 @@
         <code>mempool.get_reserved_account_rc</code> gives Mana held for pending transactions (held up to 60 blocks,
         about 3 minutes). Amounts are in rc: 100,000,000 rc = 1 Mana.</p>
       <p>The costs come from the receipts of the newest mainnet blocks (<code>rc_used</code>). GitHub measures them every
-        30 minutes and publishes <a href="data/costs.json">data/costs.json</a> (format <code>koinos-mana-costs/1</code>,
+        hour and publishes <a href="data/costs.json">data/costs.json</a> (format <code>koinos-mana-costs/1</code>,
         30 days of samples). "Typical" is the middle value, "Up to" is the 90th percentile.
         Costs move with the network's resource prices.</p>
       <p>Measure on your own computer (Node.js 22 or newer, in the Koinos Tools folder; read only):</p>
@@ -101,12 +113,12 @@ const g = gauge(account); // { max, now, available, perHour, msToFull, percent, 
 console.log(formatWait(g.msToFull), formatWait(waitFor(g, 30000000n)));</pre></div>
       <p>To size a transaction's Mana limit before sending it, use <a href="../koilib-fixes/">koilib fixes</a>
         (<code>estimateMana</code>).</p>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/mana-calculator">Code and tests</a></p>
-      <p class="egg"><a href="https://sams-koinos-book.github.io/?egg=warm-oven" target="_blank" rel="noopener" aria-label="A warm little bun" title="A warm little bun">🥐</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/mana-calculator">Code and tests</a></p>
+      <p class="egg"><a href="https://sams-koinos-book.pages.dev/?egg=warm-oven" target="_blank" rel="noopener" aria-label="A warm little bun" title="A warm little bun">🥐</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

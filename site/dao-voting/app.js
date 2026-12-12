@@ -102,6 +102,8 @@ function forgetDao() {
   $('rules').replaceChildren();
   $('proposals').replaceChildren();
   $('dao-list').replaceChildren();
+  $('older-daos').hidden = true;
+  state.daosFrom = null;
   $('risk-row').hidden = true;
   $('share-box').hidden = true;
   $('older').hidden = true;
@@ -372,7 +374,20 @@ $('list-daos').addEventListener('click', () => run('setup-status', async () => {
   const address = contractAddress();
   const c = await readDaoContract({ nodeUrl: net.rpc, provider: provider(net), address });
   if (!c.ok) throw new Error(c.reason);
-  const list = await listDaos({ provider: provider(net), address, limit: 50 });
+  await showDaos(net, address, false);
+}));
+
+// AB-139: 50 junk DAOs made in one go can't hide the real ones: "Older DAOs" reads on from the last one shown.
+$('older-daos').addEventListener('click', () => run('setup-status', async () => {
+  if (!state.daosFrom) throw new Error('Press All DAOs first.');
+  await showDaos(state.daosFrom.net, state.daosFrom.address, true);
+}));
+
+async function showDaos(net, address, older) {
+  const list = await listDaos({ provider: provider(net), address, start: older ? state.daosFrom.from : 0n, limit: 50 });
+  state.daosFrom = list.length === 50 && list.at(-1).id > 1n ? { net, address, from: list.at(-1).id - 1n } : null;
+  $('older-daos').hidden = !state.daosFrom;
+  const mine = new Set(state.accounts.map((a) => a.address));
   // Anyone can make a DAO with any name, so each one shows its token address, whether that token is on the
   // verified list, and who made it: a look-alike DAO's token would run its own code in a voter's transaction.
   const rows = list.map((d) => {
@@ -387,10 +402,16 @@ $('list-daos').addEventListener('click', () => run('setup-status', async () => {
       el('strong', { text: `${d.id}. ${plain(d.name)} ` }), b,
       el('br'), el('span', { class: 'hint', text: `Token: ${d.token}${known ? ` (${known}, verified)` : ''}` }),
       risky ? el('span', { class: 'bad', text: ' ⚠️ Not on the verified token list.' }) : null,
-      el('br'), el('span', { class: 'hint', text: `Made by: ${d.creator}` }));
+      el('br'), el('span', { class: 'hint', text: `Made by: ${d.creator}${mine.has(d.creator) ? ' (one of your wallets)' : ''}` }));
   });
+  if (older) {
+    const ul = $('dao-list').querySelector('ul.dao-list');
+    if (ul) ul.append(...rows);
+    else $('dao-list').replaceChildren(el('ul', { class: 'dao-list' }, ...rows));
+    return;
+  }
   $('dao-list').replaceChildren(rows.length ? el('ul', { class: 'dao-list' }, ...rows) : el('p', { class: 'hint', text: 'No DAOs yet. Make the first one at the bottom of the page.' }));
-}));
+}
 
 $('recent').addEventListener('click', () => run('vote-status', async () => {
   const dao = await currentDao();

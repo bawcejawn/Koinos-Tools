@@ -7,13 +7,17 @@
 //      three "authorizes" switches on, so the contract decides everything done in that address's name;
 //   2. initialize: a name and the 3 owners. From then on the contract refuses everything in its own name
 //      except the calls of a proposal that 2 owners approved, so that account's key is useless.
-// Every action is one transaction from an owner's wallet, with one call to the multisig: propose,
-// approve (the second approval runs the proposal's calls at once), revoke or cancel.
+// Every owner action is one transaction from an owner's wallet, with one call to the multisig: propose,
+// approve (it carries the sha256 of the exact calls the owner saw, audit AB-121), revoke or cancel.
+// A proposal with 2 approvals is RUN separately (runProposal): a transaction the multisig pays for itself, signed
+// only by a throwaway key made for that one run and then forgotten (it holds nothing), so no owner's signature is
+// ever in the transaction the proposal's calls run in (audit AB-032).
 // Safety steps, the same as the token lock page: the network is the one picked; a free dry run sizes the
 // Mana; what the wallet signed is compared, field by field, with what was built; then it is sent and the
 // block is checked for a revert.
 
-import { Contract, Transaction, utils } from 'koilib';
+import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
+import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
@@ -21,12 +25,18 @@ import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
 import { ENTRY, MULTISIG_ABI } from './abi.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-multisig/1';
+export const TEMPLATE = 'koinos-tools-multisig/2';
 // SHA-256 of every multisig build this repo published -> template. Keep old ones once used on mainnet.
+// Version 1 (8696d393...) was never uploaded to mainnet ("do not upload" until AB-032/AB-121 were fixed): dropped.
 export const TEMPLATE_CODE = Object.freeze({
-  '8696d393086ec9675400a89c002b25dbd4aba0ac0b2423839c519062cf1d260e': TEMPLATE, // never on mainnet before this build: older test builds dropped
+  '6b1eac376a11a56eeb739cfdf3b5614a658a58a9ba50a8fc016b6c5b71efaf0d': TEMPLATE,
 });
+// The most the wallet pays for one run (10 KOIN of Mana), and how often it pays for a run of the same proposal:
+// the contract's RUN_RC_LIMIT and RETRY_MS.
+export const RUN_RC_LIMIT = 1_000_000_000n;
+export const RETRY_MS = 120_000;
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const LIMITS = Object.freeze({ owners: 3, threshold: 2, minLifeMs: 60_000, maxLifeMs: 30 * 86_400_000, maxCalls: 5, maxArgsBytes: 4096, maxTotalArgsBytes: 4096, list: 20 });
@@ -52,7 +62,7 @@ export function normalizeProposal(p = {}) {
     id: big(p.id), proposer: p.proposer ?? '', title: p.title ?? '',
     calls: (p.calls ?? []).map((c) => ({ contract_id: c.contract_id ?? '', entry_point: Number(c.entry_point ?? 0), args: c.args ?? '' })),
     approvals: [...(p.approvals ?? [])], status: Number(p.status ?? 0), createdMs: big(p.created_ms), expiresMs: big(p.expires_ms),
-    doneMs: big(p.done_ms), doneBy: p.done_by ?? '', ownersVersion: big(p.owners_version),
+    doneMs: big(p.done_ms), doneBy: p.done_by ?? '', ownersVersion: big(p.owners_version), lastTryMs: big(p.last_try_ms),
   };
 }
 
@@ -77,7 +87,17 @@ export function proposalState(proposal, info, nowMs) {
   if (proposal.ownersVersion !== BigInt(info.ownersVersion ?? 0n)) return { state: 'stale', text: 'The owners changed since it was proposed, so it can not run. Propose it again if needed.' };
   if (BigInt(nowMs) > proposal.expiresMs) return { state: 'expired', text: 'Ran out of time without a second approval. It can not run: propose it again if needed.' };
   const n = countApprovals(proposal, info.owners);
-  return { state: 'waiting', text: `Waiting: ${n} of ${LIMITS.threshold} approvals, until ${new Date(Number(proposal.expiresMs)).toLocaleString()}.` };
+  const until = new Date(Number(proposal.expiresMs)).toLocaleString();
+  if (n >= LIMITS.threshold) return { state: 'ready', text: `Ready: approved by ${n} owners. Press Run before ${until}; the multisig pays the Mana.` };
+  return { state: 'waiting', text: `Waiting: ${n} of ${LIMITS.threshold} approvals, until ${until}.` };
+}
+
+const serializer = new Serializer(MULTISIG_ABI.koilib_types);
+
+/** sha256 (hex) of a proposal's calls, exactly as the contract hashes them for approve (a call_list message). */
+export async function callsHash(calls) {
+  const bytes = await serializer.serialize({ calls: calls.map((c) => ({ contract_id: c.contract_id, entry_point: c.entry_point, args: c.args })) }, 'multisig.call_list');
+  return sha256Hex(bytes);
 }
 
 /**
@@ -228,16 +248,6 @@ function tokenAmount(value, token, tokens) {
   return { text: `${formatAmount(value, meta.decimals)} ${meta.symbol} (${flag}${token})`, warn: meta.verified === false };
 }
 
-// A call whose contract can't move the approver's coins on its own: the wallet itself, or a token call (send,
-// allowance) to a token we know and that is not flagged unverified (on mainnet: on the verified token list).
-// Anything else gets the DANGER line, a fake token's "transfer" included (independent review, AB-032).
-function trustedTarget(call, described, wallet, tokens) {
-  if (call.contract_id === wallet) return true;
-  if (!['transfer', 'allowance', 'revoke'].includes(described.kind)) return false;
-  const meta = tokens[call.contract_id];
-  return Boolean(meta) && meta.verified !== false;
-}
-
 // ---------- building actions ----------
 
 /** A typed hex entry point ("0x27f576ca" or "27f576ca") -> number. */
@@ -273,7 +283,8 @@ export async function buildAction(kind, params, ctx) {
   const now = BigInt(ctx.nowMs ?? Date.now());
   const address = (v, label) => {
     const a = String(v ?? '').trim();
-    if (!ADDRESS.test(a)) throw new Error(`${label}: paste a Koinos address.`);
+    if (isAddressTypo(a)) throw new Error(`${label}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(a)) throw new Error(`${label}: paste a Koinos address.`);
     return a;
   };
   const title = (v, fallback) => {
@@ -286,7 +297,7 @@ export async function buildAction(kind, params, ctx) {
     const days = Number(life) / 86_400_000;
     return {
       operations: [await op('propose', { proposer: me, title: t, calls, life_ms: String(life) })],
-      lines: [...lines, `Your proposal counts as your approval. It runs as soon as one other owner approves it, within ${days >= 1 ? `${+days.toFixed(2)} day(s)` : `${Math.round(days * 1440)} minute(s)`}.`],
+      lines: [...lines, `Your proposal counts as your approval. Once one other owner approves it, anyone can press Run within ${days >= 1 ? `${+days.toFixed(2)} day(s)` : `${Math.round(days * 1440)} minute(s)`}; the multisig pays the Mana.`],
     };
   };
   const waiting = () => {
@@ -335,13 +346,6 @@ export async function buildAction(kind, params, ctx) {
         throw new Error('Arguments: base64 bytes (from the app or developer that gave you this call).');
       }
       if (bytes.length > LIMITS.maxArgsBytes) throw new Error('Arguments: too long (at most 4096 bytes).');
-      // The wallet refuses a call naming an owner (AB-032): say so before the wallet opens.
-      for (const o of info.owners ?? []) {
-        const ob = utils.decodeBase58(o);
-        for (let at = 0; at + ob.length <= bytes.length; at += 1) {
-          if (ob.every((b, k) => bytes[at + k] === b)) throw new Error(`Arguments: they name owner ${o}. The multisig refuses that, because the call would run in an owner's own signed transaction and could move that owner's own coins.`);
-        }
-      }
       const call = { contract_id: contract, entry_point: entry, args: utils.encodeBase64url(bytes) };
       return {
         ...(await propose([call], title(params.title, 'Custom call'), [`Propose a call to contract ${contract} (entry point 0x${entry.toString(16).padStart(8, '0')}, ${bytes.length} bytes).`, 'The other owners will see it as an unknown call. Only use this when you know exactly what it does.'])),
@@ -352,29 +356,22 @@ export async function buildAction(kind, params, ctx) {
       const p = waiting();
       if (now > p.expiresMs) throw new Error('This proposal ran out of time. Propose it again.');
       if (p.approvals.includes(me)) throw new Error('You already approved this proposal.');
-      const runs = countApprovals(p, info.owners) + 1 >= LIMITS.threshold;
+      const ready = countApprovals(p, info.owners) + 1 >= LIMITS.threshold;
       // What the calls really do, read from the calls themselves: the title is only the proposer's words.
       const calls = [];
       for (const c of p.calls) calls.push(await describeCall(c, { wallet, tokens: ctx.tokens ?? {} }));
+      // The hash of exactly these calls: if the node showed other calls than the stored ones, the wallet refuses.
+      const hash = await callsHash(p.calls);
       return {
-        operations: [await op('approve', { id: String(p.id), owner: me })],
+        operations: [await op('approve', { id: String(p.id), owner: me, calls_hash: utils.encodeBase64url(utils.toUint8Array(hash)) })],
         lines: [
-          runs
-            ? `Approve proposal ${p.id}. This is the second approval: what it does runs NOW, in this transaction, and can not be undone.`
-            : `Approve proposal ${p.id}. It runs when one more owner approves.`,
+          ready
+            ? `Approve proposal ${p.id}. This is the second approval: it is then ready, and anyone can press Run. Your approval covers exactly the calls below.`
+            : `Approve proposal ${p.id}. It can run once one more owner approves. Your approval covers exactly the calls below.`,
           ...calls.map((d, i) => `What it does${p.calls.length > 1 ? ` (${i + 1} of ${p.calls.length})` : ''}: ${d.warn ? 'WARNING: ' : ''}${d.text}`),
-          // AB-032: the calls run inside the approver's own signed transaction, so an unknown contract could move
-          // the approver's OWN coins (a signature counts for every contract in the transaction).
-          ...(runs && p.calls.some((c, i) => !trustedTarget(c, calls[i], wallet, ctx.tokens ?? {}))
-            ? ['DANGER: these calls run in a transaction YOU sign, so the contract they call can also move YOUR OWN coins and tokens, not only the multisig\'s. Approve only if you fully trust that contract.']
-            : []),
           `The proposer's own words (not checked): "${p.title}"`,
         ],
-        oneWay: runs,
         warn: calls.some((d) => d.warn),
-        // Token sends that must show up as transfer events once it runs (some old tokens answer "false"
-        // instead of failing, which looks like success to the wallet contract).
-        expectTransfers: runs ? p.calls.filter((c) => c.entry_point === TRANSFER_ENTRY).map((c) => c.contract_id) : [],
       };
     }
     case 'propose_revoke_allowances': {
@@ -446,7 +443,8 @@ export async function buildSetupOperations({ wallet, bytecode, name, owners }) {
   const list = (owners ?? []).map((o) => String(o ?? '').trim());
   if (list.length !== 3) throw new Error('Owners: paste exactly 3 wallet addresses.');
   list.forEach((o, i) => {
-    if (!ADDRESS.test(o)) throw new Error(`Owner ${i + 1}: paste a Koinos address.`);
+    if (isAddressTypo(o)) throw new Error(`Owner ${i + 1}: that address has a typo (its checksum does not match). Copy it again.`);
+    if (!isKoinosAddress(o)) throw new Error(`Owner ${i + 1}: paste a Koinos address.`);
     if (o === wallet) throw new Error(`Owner ${i + 1}: the multisig can not own itself. Use 3 normal wallets.`);
   });
   if (new Set(list).size !== 3) throw new Error('Owners: the 3 owners must be 3 different wallets.');
@@ -514,22 +512,77 @@ export async function sendAction({ provider, nodeUrl, signer, wallet, built, net
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: me } });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  // Balances before, for the token sends this approval runs (an old token may answer "no" instead of failing).
-  const expect = [...new Set(built.expectTransfers ?? [])];
-  const before = new Map();
-  for (const tk of expect) before.set(tk, await readBalance(provider, tk, wallet).catch(() => null));
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
   onStep('confirm');
-  const noEvent = missingTransfers(expect, sent.receipt);
+  return sent;
+}
+
+/** A one-time key for running a proposal: made in memory, holds nothing, forgotten after the run. */
+function throwawaySigner() {
+  const key = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(key);
+  return new Signer({ privateKey: utils.toHexString(key) });
+}
+
+/** Throws unless tx is exactly a run of proposal id: one execute call, paid by the multisig, signed by no owner. */
+export function verifyRunTransaction(tx, { wallet, id, owners }, expect = {}) {
+  checkHeader(tx?.header ?? {}, wallet, expect, refuser);
+  if (tx.header.payee) refuser('a run must not name a payee');
+  const ops = tx?.operations;
+  if (!Array.isArray(ops) || ops.length !== 1) refuser('a run has exactly one operation');
+  const call = ops[0]?.call_contract;
+  if (!call || Object.keys(ops[0]).length !== 1 || call.contract_id !== wallet || call.entry_point !== ENTRY.execute) refuser('the operation is not this multisig\'s execute');
+  if (BigInt(tx.header.rc_limit ?? 0) > RUN_RC_LIMIT) refuser('its Mana limit is over what the multisig pays for a run');
+  const signers = expect.signers ?? [];
+  if (signers.some((s) => owners.includes(s) || s === wallet)) refuser('an owner (or the multisig\'s own key) signed it');
+  if (expect.idArgs && call.args !== expect.idArgs) refuser('it runs another proposal');
+}
+
+/**
+ * Runs a proposal that 2 owners approved (anyone may press Run). The multisig pays the Mana; the only signature
+ * is a throwaway key made here, so no owner signs the transaction the calls run in (audit AB-032). Checks the
+ * receipt and that expected token sends really happened. Returns { transactionId, blockNumber, rcUsed, receipt }.
+ */
+export async function runProposal({ provider, nodeUrl, wallet, id, network, tokens = {}, waitMs = 90_000, onStep = () => {}, makeSigner = throwawaySigner }) {
+  if (!provider || !nodeUrl) throw new TypeError('provider and nodeUrl are required');
+  onStep('check');
+  const chainId = await checkNetwork(provider, network);
+  const read = await readMultisig({ provider, nodeUrl }, wallet);
+  if (!read.isMultisig || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a multisig wallet.'} Nothing was sent.`);
+  const p = await readProposal(provider, wallet, id);
+  const st = proposalState(p, read.info, Number(BigInt((await provider.getHeadInfo()).head_block_time)));
+  if (st.state !== 'ready') throw new Error(`${st.text} Nothing was sent.`);
+  const mana = BigInt((await getMana(provider, wallet)).available ?? 0n);
+  const rcLimit = mana < RUN_RC_LIMIT ? mana : RUN_RC_LIMIT;
+  if (rcLimit < 10_000_000n) throw new Error('The multisig has almost no Mana to pay for the run: send it a little KOIN (its Mana refills by itself), then press Run again. Nothing was sent.');
+  const signer = makeSigner();
+  signer.provider = provider;
+  const { operation } = await walletContract(wallet).functions.execute({ id: String(id) }, { onlyOperation: true });
+  const tx = new Transaction({ signer, provider, options: { chainId, payer: wallet, rcLimit: String(rcLimit) } });
+  await tx.pushOperation(operation);
+  await tx.prepare();
+  const idArgs = operation.call_contract.args;
+  verifyRunTransaction(tx.transaction, { wallet, id, owners: read.info.owners }, { chainId, network, idArgs, signers: [signer.getAddress()] });
+  const expectTokens = [...new Set(p.calls.filter((c) => c.entry_point === TRANSFER_ENTRY).map((c) => c.contract_id))];
+  const before = new Map();
+  for (const tk of expectTokens) before.set(tk, await readBalance(provider, tk, wallet).catch(() => null));
+  onStep('send');
+  const receipt = await tx.send({ broadcast: true });
+  if (receipt?.reverted) throw new Error(`The multisig refused to run it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
+  onStep('wait');
+  const { blockNumber } = await tx.wait('byBlock', waitMs);
+  await assertNotRevertedInBlock(provider, tx.transaction.id, blockNumber);
+  onStep('confirm');
   const stuck = [];
-  for (const tk of noEvent) {
+  for (const tk of missingTransfers(expectTokens, receipt)) {
     const after = await readBalance(provider, tk, wallet).catch(() => null);
     if (before.get(tk) !== null && after !== null && after === before.get(tk)) stuck.push(tk);
   }
   if (stuck.length) {
     throw new Error(`The proposal ran and is marked done, but the wallet's balance of ${stuck.join(', ')} did not change: that token answered "no" instead of sending. Nothing of it moved. You can propose the send again.`);
   }
-  return sent;
+  void tokens;
+  return { transactionId: tx.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0), receipt };
 }
 
 /** Token contracts that were expected to send but emitted no transfer event in the receipt. */

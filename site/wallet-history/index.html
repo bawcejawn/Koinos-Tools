@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Wallet history in plain words · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Wallet history in plain words · Koinos Tools">
+  <meta property="og:description" content="What happened to a Koinos wallet, newest first, in plain words: sent, received, swapped, allowed, failed. Read only.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/wallet-history/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="What happened to a Koinos wallet, newest first, in plain words: sent, received, swapped, allowed, failed. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -80,7 +92,9 @@
           <option value="failed">Failed transactions</option>
           <option value="block">Blocks made (block producers)</option>
         </select>
+        <label class="inline"><input id="show-spam" type="checkbox"> Show junk tokens sent to this wallet</label>
       </div>
+      <p id="spam-line" class="hint" hidden></p>
       <ul id="items" class="findings"></ul>
       <p class="row">
         <button id="older" type="button" class="secondary">Show older</button>
@@ -122,12 +136,12 @@ const ctx = makeContext({ files, notes, chain: { url: 'https://api.koinos.io' } 
 const page = await loadHistory('https://api.koinos.io', '1...', ctx);
 for (const item of page.items) console.log(item.words.title);
 // page.next: pass it as { before } to read older entries</pre></div>
-      <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/wallet-history">the tool's README</a>.
+      <p>Code, tests and notes: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/wallet-history">the tool's README</a>.
         It is tested on real mainnet history and end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

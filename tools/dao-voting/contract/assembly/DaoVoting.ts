@@ -51,6 +51,7 @@ const DAOS_SPACE_ID = 1;      // dao (8 bytes, big endian) -> dao
 const PROPOSALS_SPACE_ID = 2; // dao + id -> proposal
 const BALLOTS_SPACE_ID = 3;   // dao + id + voter -> ballot
 const LOCK_SPACE_ID = 4;
+const SETUP_SPACE_ID = 5;     // the set-up proof (AB-125)
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -115,6 +116,9 @@ export class DaoVoting {
   lock: Storage.Obj<dao.busy_lock> = new Storage.Obj(
     this.contractId, LOCK_SPACE_ID, dao.busy_lock.decode, dao.busy_lock.encode, () => new dao.busy_lock()
   );
+  setup: Storage.Obj<dao.setup_info> = new Storage.Obj(
+    this.contractId, SETUP_SPACE_ID, dao.setup_info.decode, dao.setup_info.encode, () => new dao.setup_info()
+  );
 
   // ---------- helpers ----------
 
@@ -123,6 +127,8 @@ export class DaoVoting {
   }
 
   _enter(): void {
+    // nothing runs before initialize proved the address started empty (AB-125)
+    System.require(this.setup.get()!.setup_transaction.length > 0, "this DAO contract was never set up: don't use it");
     const id = txId();
     System.require(!Arrays.equal(this.lock.get()!.transaction, id), "busy: try again");
     const l = new dao.busy_lock();
@@ -230,7 +236,34 @@ export class DaoVoting {
   get_info(): dao.info {
     const i = this.info.get()!;
     i.template = TEMPLATE;
+    const s = this.setup.get()!;
+    i.setup_transaction = s.setup_transaction;
+    i.setup_height = s.setup_height;
     return i;
+  }
+
+  // ---------- set up ----------
+
+  // Once, in the same transaction as the upload (the pages check that: AB-125). Refuses an address whose storage
+  // holds anything, so a copy can never start with records planted by other code before this code was uploaded.
+  initialize(): dao.empty_object {
+    const empty = new Uint8Array(0);
+    System.require(
+      this.setup.get()!.setup_transaction.length == 0 && this.info.get()!.dao_count == 0 &&
+      this.daos.getNext(empty) == null && this.proposals.getNext(empty) == null && this.ballots.getNext(empty) == null &&
+      this.lock.get()!.transaction.length == 0,
+      "this address already holds data from other code: put the DAO contract on a NEW, empty account"
+    );
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the DAO contract with all three 'authorizes' options on, so its key can never act for it"
+    );
+    const n = new dao.setup_info();
+    n.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    n.setup_height = System.getHeadInfo().head_topology!.height;
+    this.setup.put(n);
+    return new dao.empty_object();
   }
 
   get_dao(args: dao.dao_args): dao.dao_record {

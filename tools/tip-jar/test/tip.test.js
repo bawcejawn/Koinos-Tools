@@ -25,10 +25,10 @@ test('readAmounts: plain numbers, default 1 5 10, no doubles, at most 4', () => 
 test('a jar link round-trips and keeps only what differs from the defaults', async () => {
   const jar = await checkJar({ to: SAM, name: 'sam-bakery', title: 'Buy Sam a coffee', amounts: '2,5,10' });
   const link = jarLink(jar);
-  assert.ok(link.startsWith('https://bawcejawn.github.io/Koinos-Tools/tip-jar/?'));
+  assert.ok(link.startsWith('https://koinos-tools.pages.dev/tip-jar/?'));
   assert.deepEqual(await readJarLink(new URL(link).search), jar);
   const plain = await checkJar({ to: SAM });
-  assert.equal(jarLink(plain), `https://bawcejawn.github.io/Koinos-Tools/tip-jar/?to=${SAM}`);
+  assert.equal(jarLink(plain), `https://koinos-tools.pages.dev/tip-jar/?to=${SAM}`);
   assert.deepEqual(plain.amounts, ['1', '5', '10']);
   const other = await checkJar({ to: SAM, token: TOKEN });
   assert.equal(new URL(jarLink(other)).searchParams.get('token'), TOKEN);
@@ -53,7 +53,7 @@ test('each tip is a fresh Pay me request to the jar, with the title as its note'
   assert.deepEqual({ ...a, id: '' }, { to: SAM, name: 'sam-bakery', token: KOIN, amount: '5', note: 'Tip: Buy Sam a coffee', id: '' });
   const back = await readRequestLink(new URL(tipPayLink(a)).search);
   assert.deepEqual(back, a);
-  assert.ok(tipPayLink(a).startsWith('https://bawcejawn.github.io/Koinos-Tools/pay-links/?'));
+  assert.ok(tipPayLink(a).startsWith('https://koinos-tools.pages.dev/pay-links/?'));
   assert.equal((await tipRequest(await checkJar({ to: SAM }), '1')).note, 'Tip from the tip jar');
   await assert.rejects(tipRequest(jar, '0'), /Type the tip/);
   await assert.rejects(tipRequest(jar, 'lots'), /Type the tip/);
@@ -64,11 +64,11 @@ test('the snippet is one line, a plain link with no script, and everything in it
   const html = buttonSnippet(jar);
   assert.doesNotMatch(html, /\n/);
   assert.doesNotMatch(html, /<script/i);
-  assert.match(html, /^<a href="https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/tip-jar\/\?to=[^"]+" target="_blank" rel="noopener noreferrer" style="[^"<>]+">🫙 &quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/a>$/);
+  assert.match(html, /^<a href="https:\/\/koinos-tools\.pages\.dev\/tip-jar\/\?to=[^"]+" target="_blank" rel="noopener noreferrer" style="[^"<>]+">🫙 &quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/a>$/);
   assert.equal([...html.matchAll(/<a /g)].length, 1);
   const md = markdownSnippet(jar);
   assert.doesNotMatch(md, /[<>]script/);
-  assert.match(md, /^\[🫙 [^\]]+\]\(https:\/\/bawcejawn\.github\.io\/Koinos-Tools\/tip-jar\/\?to=\S+\)$/);
+  assert.match(md, /^\[🫙 [^\]]+\]\(https:\/\/koinos-tools\.pages\.dev\/tip-jar\/\?to=\S+\)$/);
   assert.equal(buttonText(await checkJar({ to: SAM, name: 'sam-bakery' })), 'Tip @sam-bakery in KOIN');
   assert.equal(buttonText(await checkJar({ to: SAM })), 'Tip me in KOIN');
   const amp = buttonSnippet(await checkJar({ to: SAM, name: 'sam-bakery', title: 'Tea & cake' }));

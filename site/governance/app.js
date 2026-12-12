@@ -38,13 +38,32 @@ async function loadJson(path) {
   return res.json();
 }
 
+/** The card's own anchor: proposal-<id>, letters and digits only (ids are hex). Null for an odd id. */
+export function proposalAnchor(id) {
+  const clean = String(id).replace(/^0x/i, '');
+  return /^[0-9A-Za-z_-]{1,100}$/.test(clean) ? `proposal-${clean}` : null;
+}
+// After the list is drawn: a #proposal-... link scrolls to its card and lights it up.
+export function openLinkedProposal() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!/^proposal-[0-9A-Za-z_-]{1,100}$/.test(id)) return;
+  const card = document.getElementById(id);
+  if (!card) return;
+  card.classList.add('proposal-here');
+  card.scrollIntoView({ block: 'start' });
+}
+
 const sourceLink = (s) => el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label });
 
 function proposalCard(p, e, { names, known, codeHashes, votes, launched, currentMethods, twins, notes, sources }) {
   const card = el('article', { class: 'card proposal' });
   const note = p.id ? noteFor(notes, p.id) : null;
+  // Upgrade pass: each proposal has its own link (#proposal-<id>) to share; opening it scrolls to the card.
+  const anchor = p.id ? proposalAnchor(p.id) : null;
+  if (anchor) card.id = anchor;
+  const share = anchor ? copyButton(`${location.origin}${location.pathname}#${anchor}`, 'Copy link', 'copy') : null;
   card.append(
-    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id, 'Copy', 'copy') : null),
+    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id, 'Copy', 'copy') : null, share ? ' ' : null, share),
     el('p', { class: 'lead', text: note ? note.title : e.summary }),
   );
 
@@ -203,6 +222,7 @@ async function check() {
       for (const [j, op] of p.operations.entries()) if (op.type === 'upload_contract') codeHashes[j] = await fingerprint(op.bytecode);
       box.append(proposalCard(p, explained[i], { names, known, codeHashes, votes: r.votes, launched: r.launched ?? {}, currentMethods, twins, notes, sources }));
     }
+    openLinkedProposal();
   } catch (err) {
     $('status').className = 'result bad';
     $('status').textContent = plainError(err);

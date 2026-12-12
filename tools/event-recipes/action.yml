@@ -1,7 +1,7 @@
 # Koinos event alert: a free GitHub Action that reads public Koinos chain data and tells you when
 # something happens (an address gets tokens, a contract's code changes, a producer goes quiet, a
 # balance or Mana gets low). Read only: it never signs or sends a transaction and needs no keys.
-# Make a ready-to-paste workflow at https://bawcejawn.github.io/Koinos-Tools/event-recipes/
+# Make a ready-to-paste workflow at https://koinos-tools.pages.dev/event-recipes/
 name: Koinos event alert
 description: Read-only alerts for Koinos addresses and contracts, as GitHub issues (GitHub emails you).
 author: Koinos Tools

@@ -23,8 +23,8 @@ import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
-import { indexReports, reportLine, validateReports } from '../../report-scam/src/report-scam.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 
@@ -360,7 +360,7 @@ function approvedBy(data, ownerBytes) {
 
 // ---- what we know about addresses (from this site's public lists) ----
 
-export const SITE_URL = 'https://bawcejawn.github.io/Koinos-Tools/';
+export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_FILES = Object.freeze({
   tokenList: 'token-list/mainnet.json',
   sourceIndex: 'source-verification/records/index.json',
@@ -418,13 +418,13 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
  * apps: [{ address, name }].
  */
 export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, watchlist = null, knownContracts = null, codeAudit = null, sameNames = null, scamReports = null, apps = [], notes = [] } = {}) {
-  const forThisChain = (file) => file && (file.chainId === undefined || file.chainId === chainId);
+  const forThisChain = (file) => file && (file.chainId === undefined || sameChainId(file.chainId, chainId));
   const onMainnet = isMainnetChainId(chainId);
   const list = forThisChain(tokenList) ? tokenList : null;
   const k = {
     chainId,
     // checkToken() reads list.sameNames: every token on chain that shares a name.
-    tokenList: list && sameNames && sameNames.chainId === chainId ? { ...list, sameNames } : list,
+    tokenList: list && sameNames && sameChainId(sameNames.chainId, chainId) ? { ...list, sameNames } : list,
     watch: new Map(),
     names: new Map(),
     // Source records name code, not addresses: a record is valid on any chain.
@@ -432,10 +432,12 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
     verifiedAt: new Map(), // mainnet address -> record (it was verified there before)
     notes: [...notes],
     // What each code on mainnet can do (tools/contract-audit), by fingerprint and by address.
-    audit: forThisChain(codeAudit) && codeAudit.chainId === chainId ? indexAudit(codeAudit) : null,
+    audit: forThisChain(codeAudit) && sameChainId(codeAudit.chainId, chainId) ? indexAudit(codeAudit) : null,
     // Checked scam reports (site/report-scam/reports.json): Koinos mainnet addresses only.
     reports: onMainnet && scamReports ? indexReports(scamReports) : new Map(),
   };
+  // Code fingerprints of reported scams (item 74), for "runs the same code as a reported scam".
+  k.scamCodes = scamCodeIndex(k.reports, k.audit);
   if (tokenList && !k.tokenList) k.notes.push('The token list is for Koinos mainnet, and this node is on another chain, so tokens were not compared with it.');
   if (forThisChain(watchlist)) {
     for (const c of watchlist.contracts ?? []) {
@@ -552,6 +554,14 @@ export function buildFindings(report) {
     const r = reported(owner);
     f.push({ level: 'danger', kind: 'reported', address: owner, title: 'This address itself was reported as a scam.', detail: reportLine(r), action: reportAction(r) });
   }
+  // Same code as a reported scam (item 74): a rare code (not a known project, not a common template) that a
+  // checked report named. Never for the reported address itself (that one has its own, clearer line).
+  const scamCodes = report.knowledge?.scamCodes ?? new Map();
+  const sameCode = (family, address) => (reported(address) ? null : sameCodeReport(scamCodes, family, address));
+  if (sameCode(report.self?.audit, owner)) {
+    const r = sameCode(report.self.audit, owner);
+    f.push({ level: 'warning', kind: 'same-code', address: owner, title: 'This address runs the same code as a reported scam.', detail: sameCodeLine(r), action: reportAction(r) });
+  }
 
   // Allowances.
   for (const row of report.allowanceRows) {
@@ -560,6 +570,8 @@ export function buildFindings(report) {
     const base = { kind: 'allowance', address: row.spender, token: row.token.address, action: revoke };
     if (reported(row.spender)) {
       f.push({ ...base, level: 'danger', title: `A reported scam may spend your ${tokenLabel(row.token)} (${amount}). Cancel it now.`, detail: `${row.spender}: ${reportLine(reported(row.spender))}` });
+    } else if (c && !c.error && !isKnown(c) && sameCode(c.audit, row.spender)) {
+      f.push({ ...base, kind: 'same-code', level: 'danger', title: `A contract with the same code as a reported scam may spend your ${tokenLabel(row.token)} (${amount}). Cancel it now.`, detail: `${row.spender}: ${sameCodeLine(sameCode(c.audit, row.spender))}` });
     } else if (!c || c.error) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An allowance on ${tokenLabel(row.token)} (${amount}) to an address we could not check.`, detail: `We could not read what ${row.spender} is${c?.error ? ` (${c.error})` : ''}. If you do not know it, cancel the allowance.` });
     } else if (!c.isContract) {
@@ -581,6 +593,9 @@ export function buildFindings(report) {
     const base = { kind: 'token', address: t.address, token: t.address, action: { text: 'Look it up in the token list', tool: 'token-list', params: { q: t.address } } };
     if (reported(t.address)) {
       f.push({ ...base, level: 'danger', title: `You hold ${held}, a token reported as a scam.`, detail: `${reportLine(reported(t.address))} Do not buy more, and never approve it to spend your other coins.`, action: reportAction(reported(t.address)) });
+    } else if (check?.status !== 'verified' && sameCode(t.audit, t.address)) {
+      const r = sameCode(t.audit, t.address);
+      f.push({ ...base, kind: 'same-code', level: 'warning', title: `You hold ${held}, a token with the same code as a reported scam.`, detail: `${sameCodeLine(r)} Do not buy more, and never approve it to spend your other coins.`, action: reportAction(r) });
     } else if (!check) {
       f.push({ ...base, level: 'info', title: `You hold ${held}.`, detail: 'There is no token list for this chain, so it was not compared with one.' });
     } else if (check.status === 'known-lookalike') {
@@ -632,6 +647,9 @@ export function buildFindings(report) {
     const base = { kind: 'contract', address, action: { text: 'Check its source', tool: 'source-verification', params: { address } } };
     if (reported(address)) {
       if (!spenders.has(address) && !tokenAddresses.has(address)) f.push({ ...base, level: 'warning', title: `You used ${contractLabel(c) ?? 'a contract'} that was reported as a scam.`, detail: `${address}: ${reportLine(reported(address))} Stop using it.`, action: reportAction(reported(address)) });
+    } else if (!isKnown(c) && sameCode(c.audit, address)) {
+      const r = sameCode(c.audit, address);
+      if (!spenders.has(address) && !tokenAddresses.has(address)) f.push({ ...base, kind: 'same-code', level: 'warning', title: `You used ${contractLabel(c) ?? 'a contract'} that runs the same code as a reported scam.`, detail: `${address}: ${sameCodeLine(r)}`, action: reportAction(r) });
     } else if (c.changedSinceVerified) {
       f.push({ ...base, level: 'warning', title: `${contractLabel(c) ?? 'A contract you used'} runs different code now than the code that was verified.`, detail: 'It was upgraded after its source was checked. The new code is not verified.' });
     } else if (c.changedSinceChecked) {

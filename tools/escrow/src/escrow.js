@@ -13,13 +13,14 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { TEST_COPY_NOTE, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 
 export { TEST_COPY_NOTE };
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, ESCROW_ABI } from './abi.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export const TEMPLATE = 'koinos-tools-escrow/2';
 export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
@@ -28,9 +29,10 @@ export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
 // Version 1 is the live mainnet escrow (DEPLOYMENTS.mainnet): kept so its deals can still be taken, cancelled and
 // returned. Version 2 (audit 2026-12-08): only deal numbers it handed out (AB-101), the taker gets exactly the amount on a take
 // (AB-105), cancel_to (AB-106), a named taker no longer fills that wallet's deal list (AB-111).
+// Audit 2026-12-09: busy lock keyed by the transaction id (AB-113) and a take bound to the reviewed terms (AB-114).
 export const TEMPLATE_CODE = Object.freeze({
   '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE_V1,
-  '0e8c85648af1f9cb1ceea127afb15c1d15813001bc6e8b73a5bfb719e9e793e6': TEMPLATE,
+  '9e0bc1f9a226b27d3851423900bc54562953ea23240c101eca1df85c040ee717': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -87,6 +89,41 @@ export async function confirmOnSecondNode({ provider, network, escrow, deal, rea
   }
   const differs = DEAL_FIELDS.filter((k) => String(again?.[k]) !== String(deal[k]));
   if (differs.length) throw new Error(`Two nodes disagree about this deal (${differs.join(', ')}). Don't take it. Nothing was sent.`);
+}
+
+/**
+ * Audit AB-114 (page half): the amounts a person reads are raw amounts turned into tokens with each token's decimals,
+ * and the token is named by its symbol. So on mainnet decimals and symbol come from the second node too, and must
+ * equal what the page showed (`shown`, token -> { decimals, symbol }) and what the first node says now (`metas`).
+ * Throws a plain sentence ending "Nothing was sent." on any difference.
+ */
+export async function confirmTokensOnSecondNode({ provider, nodeUrl, tokens, metas = {}, shown = {}, read = readTokenMeta }) {
+  if (!provider || !nodeUrl) throw new Error('No second node to check the tokens with. Nothing was sent.');
+  for (const token of [...new Set(tokens)]) {
+    let again;
+    try {
+      again = await read(nodeUrl, provider, token);
+    } catch (e) {
+      const why = String(e?.message ?? e).replace(/ Nothing was sent\.$/, '');
+      throw new Error(`The second node could not confirm the token ${token} (${why}). Try again in a minute. Nothing was sent.`);
+    }
+    for (const [what, seen] of [['the page showed', shown?.[token]], ['the first node says', metas?.[token]]]) {
+      if (!seen) continue;
+      const differs = [];
+      if (Number(seen.decimals) !== again.decimals) differs.push('decimals');
+      if (safeSymbol(seen.symbol) !== again.symbol) differs.push('symbol');
+      if (differs.length) throw new Error(`Two nodes disagree about the token ${token} (${differs.join(', ')}: ${what} something else than the second node). Don't go on. Nothing was sent.`);
+    }
+  }
+}
+
+/** On mainnet the second node must be another node than the first (another site), or it checks nothing. */
+export function secondNodeProblem(nodeUrl, secondNodeUrl) {
+  let a;
+  let b;
+  try { a = new URL(String(nodeUrl)).origin; b = new URL(String(secondNodeUrl)).origin; } catch { return 'The second node\'s address is not a web address.'; }
+  if (a === b) return 'The second node is the same as the first, so it can\'t check anything.';
+  return '';
 }
 
 /** On mainnet only the pinned escrow is allowed; test networks take any address. Returns a reason, or '' when allowed. */
@@ -337,7 +374,7 @@ export async function readTokenMeta(nodeUrl, provider, token) {
   const decimals = Number(info.decimals ?? 0);
   // A token can say anything: a huge number of decimals would freeze the page in 10n ** decimals.
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error(`This token says it has ${String(info.decimals).slice(0, 12)} decimals, which no real token has.`);
-  return { address: token, symbol: String(info.symbol ?? ''), name: String(info.name ?? ''), decimals, approve };
+  return { address: token, symbol: safeSymbol(info.symbol), name: plain(info.name).slice(0, 40), decimals, approve };
 }
 
 // The price of 1 "give" token in "get" tokens, for showing a deal like an order. BigInt math, cut (not
@@ -358,7 +395,15 @@ export function unitPrice(giveAmount, giveDecimals, getAmount, getDecimals) {
 // ---------- plain words ----------
 
 const plain = (s) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?');
-const tokenLabel = (meta, address) => (meta ? `${plain(meta.symbol) || '?'}` : address);
+/** A token's own symbol, made safe to put in a sentence (AB-117): at most 12 characters, only A-Z a-z 0-9 . _ -
+ *  (a token can name itself anything, even a whole "this token is verified" sentence). */
+export const safeSymbol = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12) || '?';
+const tokenLabel = (meta, address) => (meta ? safeSymbol(meta.symbol) : address);
+// the symbol is only what a token calls itself: this line says which token each one really is (AB-117)
+const tokensLine = (pairs) => {
+  const named = pairs.filter(([meta]) => meta).map(([meta, address]) => `${safeSymbol(meta.symbol)} is the token at ${address}`);
+  return named.length ? `Tokens: ${named.join('; ')}. Check these addresses, not the names: anyone can make a token with any name.` : '';
+};
 const amountText = (value, meta, address) => (meta ? `${formatAmount(value, meta.decimals)} ${tokenLabel(meta, address)}` : `${value} base units of ${address}`);
 
 export function timeLeft(ms) {
@@ -380,6 +425,8 @@ export function describeDeal(deal, metas = {}, now = Date.now(), viewer = '') {
   const get = amountText(deal.getAmount, metas[deal.getToken], deal.getToken);
   const lines = [`Deal ${deal.id}: ${deal.maker} gives ${give} and wants ${get} for it.`];
   lines.push(deal.taker ? `Only ${deal.taker} can take it.` : 'Anyone can take it.');
+  const tokens = tokensLine([[metas[deal.giveToken], deal.giveToken], [metas[deal.getToken], deal.getToken]]);
+  if (tokens) lines.push(tokens);
   if (deal.note) lines.push(`Note from the maker: "${plain(deal.note)}"`);
   const expired = now >= deal.deadline;
   let status;
@@ -411,7 +458,8 @@ export function readCreateForm(form, metas = {}, now = Date.now()) {
   const getToken = String(form.getToken ?? '').trim();
   const note = String(form.note ?? '').trim();
   if (!ADDRESS.test(maker)) problems.push('Your wallet: connect Kondor and pick the wallet that gives the tokens.');
-  if (taker && !ADDRESS.test(taker)) problems.push('Who can take it: paste one wallet address, or leave it empty for anyone.');
+  if (taker && isAddressTypo(taker)) problems.push('Who can take it: that address has a typo (its checksum does not match). Copy it again.');
+  else if (taker && !isKoinosAddress(taker)) problems.push('Who can take it: paste one wallet address, or leave it empty for anyone.');
   if (taker && taker === maker) problems.push('Who can take it: that is your own wallet. Paste the other person\'s wallet.');
   if (!ADDRESS.test(giveToken)) problems.push('You give: pick a token.');
   if (!ADDRESS.test(getToken)) problems.push('You get: pick a token.');
@@ -452,7 +500,8 @@ export function createSummary(args, metas = {}) {
     `You put ${give} into the escrow now.`,
     `${args.taker ? `Only ${args.taker}` : 'Anyone'} can take the deal by paying ${get}. You get that at the same moment they get your tokens.`,
     `Open until ${new Date(Number(args.deadline)).toISOString().replace('T', ' ').slice(0, 16)} UTC. Until it is taken you can cancel and get your tokens back at any time; after that time anyone can send them back to you.`,
-  ];
+    tokensLine([[metas[args.give_token], args.give_token], [metas[args.get_token], args.get_token]]),
+  ].filter(Boolean);
 }
 
 // ---------- building ----------
@@ -472,11 +521,14 @@ export async function buildCreateOperations(escrow, args, giveMeta) {
   return clone(ops);
 }
 
-/** [approve?, take]. */
+/** [approve?, take]. The take names the tokens and amounts the taker reviewed (AB-114): escrow version 2 refuses it
+ * unless they are the deal's terms on chain, so a lying node can't change what the taker pays or gets. (Version 1
+ * ignores the extra fields; the second-node check covers it.) */
 export async function buildTakeOperations(escrow, deal, taker, getMeta) {
   const ops = [];
   if (getMeta?.approve) ops.push(await approveOperation(deal.getToken, taker, escrow, deal.getAmount));
-  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker }, { onlyOperation: true })).operation);
+  const terms = { give_token: deal.giveToken, give_amount: String(deal.giveAmount), get_token: deal.getToken, get_amount: String(deal.getAmount) };
+  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker, ...terms }, { onlyOperation: true })).operation);
   return clone(ops);
 }
 
@@ -704,14 +756,22 @@ export function checkBeforeSigning({ action, me, network, verified = [], allowUn
  *   is read there too and the take is refused on any difference (AB-114).
  * Returns { transactionId, blockNumber, rcUsed, deal }.
  */
-export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, to = '', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {}, secondProvider = null }) {
+export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, network, action, form = {}, id, to = '', expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {}, secondProvider = null, secondNodeUrl = '', shown = null }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action.');
   onStep('check');
   const pin = escrowNotAllowed(network, escrow);
   if (pin) throw new Error(`${pin} Nothing was sent.`);
-  // a take on mainnet needs the second node (AB-114): refused before any node is asked anything
-  if (action === 'take' && network === 'mainnet' && !secondProvider) throw new Error('No second node to check this deal with. Nothing was sent.');
+  // a take or a new deal on mainnet needs a second, different node (AB-114): refused before any node is asked anything
+  const needsSecond = network === 'mainnet' && (action === 'take' || action === 'create');
+  if (needsSecond && (!secondProvider || !secondNodeUrl)) throw new Error('No second node to check this deal with. Nothing was sent.');
+  if (needsSecond) {
+    const problem = secondNodeProblem(nodeUrl, secondNodeUrl);
+    if (problem) throw new Error(`${problem} Nothing was sent.`);
+  }
+  // a take on mainnet names what the page showed for each token (decimals and symbol), so a node that lied then is caught
+  if (network === 'mainnet' && action === 'take' && (!shown || typeof shown !== 'object')) throw new Error('The page did not say how it showed this deal\'s tokens. Read the deal again. Nothing was sent.');
+  const checkTokens = (secondProvider && secondNodeUrl) || needsSecond;
   const chainId = await checkNetwork(provider, network);
   const e = await readEscrow({ nodeUrl, provider, address: escrow, network });
   if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
@@ -727,6 +787,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
     for (const t of tokens) {
       if (ADDRESS.test(t) && !metas[t]) metas[t] = await readTokenMeta(nodeUrl, provider, t).catch(() => undefined);
     }
+    // the amounts typed are turned into base units with these decimals: confirmed on the second node (AB-114)
+    if (checkTokens) await confirmTokensOnSecondNode({ provider: secondProvider, nodeUrl: secondNodeUrl, tokens: tokens.filter((t) => metas[t]), metas, shown: shown ?? {} });
     const { args, problems } = readCreateForm({ ...form, maker: me }, metas, now);
     if (problems.length) throw new Error(problems.join(' '));
     checkBeforeSigning({ action, me, network, verified, allowUnverified, args, expect });
@@ -744,6 +806,8 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       operations = await buildTakeOperations(escrow, deal, me, meta);
       // mainnet: the same deal on a second, independent node (AB-114); test networks only when one is given
       if (network === 'mainnet' || secondProvider) await confirmOnSecondNode({ provider: secondProvider, network, escrow, deal });
+      // and the same decimals and symbols as the page showed and the first node says (AB-114, page half)
+      if (checkTokens) await confirmTokensOnSecondNode({ provider: secondProvider, nodeUrl: secondNodeUrl, tokens: [deal.giveToken, deal.getToken], metas: { [deal.getToken]: meta }, shown: shown ?? {} });
     } else if (action === 'cancel_to') {
       if (e.template === TEMPLATE_V1) throw new Error('This escrow is version 1: it can only cancel back to the maker. Nothing was sent.');
       if (deal.maker !== me || deal.state !== 'open') throw new Error(`Only the maker can do this, while the deal is open. ${words.status} Nothing was sent.`);
@@ -812,8 +876,8 @@ export function describeError(error, step) {
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
     return 'It was sent, but the node did not confirm it in time. Look the deal up in a minute before trying again.';
   }
-  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return explainError(error)?.message ?? message;
 }

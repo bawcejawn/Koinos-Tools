@@ -12,7 +12,7 @@
 //   - after the block, the settings are read back from the chain and must match.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
 import { AFP_POOL, KOINDX_PAIR_CODES } from './liquidity.js';
@@ -21,6 +21,7 @@ import {
   percentToBps, readLaunchToken, sharePercentToBps,
 } from './settings.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -83,7 +84,8 @@ export function readLaunchForm(form, nowMs = Date.now()) {
     problems.push(`Sell tax: ${e.message}`);
   }
   const taxTo = form.burnTax ? '' : String(form.taxTo ?? '').trim();
-  if ((buy > 0 || sell > 0) && !form.burnTax && !ADDRESS.test(taxTo)) problems.push('Tax wallet: paste the wallet that receives the tax, or tick "burn the tax".');
+  if ((buy > 0 || sell > 0) && !form.burnTax && isAddressTypo(taxTo)) problems.push('Tax wallet: that address has a typo (its checksum does not match). Copy it again.');
+  else if ((buy > 0 || sell > 0) && !form.burnTax && !isKoinosAddress(taxTo)) problems.push('Tax wallet: paste the wallet that receives the tax, or tick "burn the tax".');
   if (form.token && owner === form.token) problems.push('The owner must be another wallet, not the new token address.');
   if (form.token && taxTo && taxTo === form.token) problems.push('The tax wallet must be another wallet, not the new token address.');
   const dec = Number.isInteger(decimals) ? decimals : 0;
@@ -105,7 +107,8 @@ export function readLaunchForm(form, nowMs = Date.now()) {
     team = amountOf('teamAmount', 'Team share');
     if (team === 0n) problems.push('Team share: type how many tokens the team gets, or untick the team share.');
     teamWallet = String(form.teamWallet ?? '').trim();
-    if (!ADDRESS.test(teamWallet)) problems.push('Team wallet: paste the wallet that receives the team share as it unlocks.');
+    if (isAddressTypo(teamWallet)) problems.push('Team wallet: that address has a typo (its checksum does not match). Copy it again.');
+    else if (!isKoinosAddress(teamWallet)) problems.push('Team wallet: paste the wallet that receives the team share as it unlocks.');
     if (form.token && teamWallet === form.token) problems.push('The team wallet must be another wallet, not the new token address.');
     const days = wholeNumber(form.teamDays, MIN_TEAM_VEST_DAYS, MAX_FUTURE_DAYS);
     const cliffDays = wholeNumber(form.teamCliffDays || '0', 0, MAX_FUTURE_DAYS);
@@ -488,7 +491,8 @@ export async function buildOwnerAction(token, action, params, settings) {
       break;
     }
     case 'set_tax_to': {
-      if (address && !ADDRESS.test(address)) throw new Error('Paste a wallet address, or leave it empty to burn the tax.');
+      if (address && isAddressTypo(address)) throw new Error('That address has a typo (its checksum does not match). Copy it again.');
+      if (address && !isKoinosAddress(address)) throw new Error('Paste a wallet address, or leave it empty to burn the tax.');
       if (address === token) throw new Error('The tax wallet must be another wallet, not the token address.');
       args = { address };
       words = address ? `Send the tax to ${address} from now on.` : 'Burn the tax from now on (it is destroyed and the supply shrinks).';
@@ -500,7 +504,8 @@ export async function buildOwnerAction(token, action, params, settings) {
       break;
     }
     case 'transfer_ownership': {
-      if (address && !ADDRESS.test(address)) throw new Error('Paste the new owner\'s address, or leave it empty to give up ownership.');
+      if (address && isAddressTypo(address)) throw new Error('That address has a typo (its checksum does not match). Copy it again.');
+      if (address && !isKoinosAddress(address)) throw new Error('Paste the new owner\'s address, or leave it empty to give up ownership.');
       if (address === token) throw new Error('The owner must be another wallet, not the token address.');
       if (!address && settings && !settings.code_locked) throw new Error('Lock the code first: without an owner, nobody could ever lock it.');
       args = { address };
@@ -512,7 +517,8 @@ export async function buildOwnerAction(token, action, params, settings) {
     case 'mint': {
       if (!settings || BigInt(settings.mint_cap ?? 0) === 0n) throw new Error('This token has a fixed supply: no new tokens can ever be made.');
       if (nowMs >= settings.mint_end_ms) throw new Error('Minting has ended for good.');
-      if (!ADDRESS.test(address)) throw new Error('Paste the wallet that receives the new tokens.');
+      if (isAddressTypo(address)) throw new Error('That address has a typo (its checksum does not match). Copy it again.');
+      if (!isKoinosAddress(address)) throw new Error('Paste the wallet that receives the new tokens.');
       if (address === token) throw new Error('Tokens can\'t be made for the token\'s own address.');
       const value = parseAmount(params.amount, settings.decimals);
       if (value === 0n) throw new Error('Type an amount more than 0.');
@@ -620,8 +626,8 @@ export function describeError(error, step) {
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
     return 'It was sent, but the node did not confirm it in time. Look the token up below in a minute before trying again.';
   }
-  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if (error?.fromWallet && ['connect', 'estimate', 'sign'].includes(step) && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return explainError(error)?.message ?? message;
 }

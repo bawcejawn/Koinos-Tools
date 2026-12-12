@@ -71,7 +71,7 @@ test('nodes: mainnet is the official node, local is the kit; outside links open 
   assert.equal(NETWORKS.mainnet.rpc, 'https://api.koinos.io');
   assert.equal(NETWORKS.local.rpc, `http://127.0.0.1:${DEFAULTS.rpcPort}`);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
-    if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+    if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
 });
 

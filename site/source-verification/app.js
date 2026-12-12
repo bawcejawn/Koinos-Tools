@@ -98,6 +98,7 @@ function showResult(result) {
     const links = sourceLinks(r);
     if (result.knownDeployment) {
       say(el.verdict, `Verified: ${r.name}`, 'ok');
+      el.verdict.prepend(node('span', '✓ VERIFIED', { class: 'verified-stamp', 'aria-label': 'Verified source' }), ' ');
     } else {
       say(el.verdict, `Verified code: the same code as "${r.name}"`, 'ok');
       el.details.append(node('p', r.deployments?.length
@@ -200,7 +201,16 @@ async function showVerifiedList() {
       const li = node('li');
       li.append(node('strong', r.name));
       if (r.app) li.append(' · ', appLinks(r.app));
-      for (const d of r.deployments) li.append(node('br'), node('code', d.address));
+      for (const d of r.deployments) {
+        li.append(node('br'), node('code', d.address));
+        if (d.network !== 'mainnet' || !isAddress(String(d.address))) continue;
+        const pick = node('button', 'Check it', { type: 'button', class: 'secondary pick-verified' });
+        pick.addEventListener('click', () => { // one tap fills the box and checks it on mainnet
+          el.network.value = 'mainnet'; el.customRow.hidden = true; el.address.value = d.address;
+          el.address.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.check.click();
+        });
+        li.append(' ', pick);
+      }
       li.append(node('br'), node('span', `Fingerprint ${r.codeSha256.slice(0, 16)}…`, { class: 'hint' }));
       list.append(li);
     }

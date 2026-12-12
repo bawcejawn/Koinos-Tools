@@ -1,4 +1,4 @@
-// The scheduled "This week on Koinos" update (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
+// The scheduled "This week on Koinos" update (run by .github/workflows/pages.yml every hour, and by anyone):
 //   npm run this-week -- [--out site/this-week/data] [--previous <week.json URL or file>] [--budget 150] [--no-koindx]
 // The Pages build first downloads the published week.json into --out and passes it as --previous, so when this step
 // fails or is stopped the earlier file is published again (nothing is lost).

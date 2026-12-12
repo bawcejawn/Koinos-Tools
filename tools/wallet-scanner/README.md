@@ -4,7 +4,7 @@ One check for any Koinos address: risky allowances, look-alike tokens, and contr
 checked or that can be changed at any time. Each finding says, in plain words, what it means and
 what to do. Read only: nothing here signs or sends anything, and no key is ever used.
 
-- **Page:** https://bawcejawn.github.io/Koinos-Tools/wallet-scanner/ ([`site/wallet-scanner/`](../../site/wallet-scanner/))
+- **Page:** https://koinos-tools.pages.dev/wallet-scanner/ ([`site/wallet-scanner/`](../../site/wallet-scanner/))
 
 ## What it checks
 
@@ -15,6 +15,7 @@ what to do. Read only: nothing here signs or sends anything, and no key is ever 
 | Tokens held | `balance_of`, matched **by address** with the [verified token list](../token-list/) | A known copy, or a symbol that reads like a verified one (`KOlN`, Cyrillic letters…) | | Unreviewed tokens (info), verified tokens (green) |
 | Contracts used | Contracts called in transactions the wallet sent | | Upgraded after its source was verified; a watched contract changed with no notice | Unknown contracts, summed up in one line |
 | The address itself | `get_contract_metadata` | | | Says if it is a contract, and who may change it |
+| Same code as a reported scam (item 74) | The code fingerprint of each spender, token and contract used, from the [code audit](../../site/known-contracts/code-audit.json), matched with the code of [checked scam reports](../../site/report-scam/) | A spender running it | A token held or contract used running it | Never for a known project's code or a common template (more than 25 contracts run it) |
 | What could not be checked | | | A failed read, or a node with no wallet history | Only the newest 1,000 history entries were read |
 
 A failed read is never shown as "fine": the answer then says what could not be checked.

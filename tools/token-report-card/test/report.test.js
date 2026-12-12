@@ -31,7 +31,10 @@ test('fair grading: a check we could not make costs nothing, but too many keep a
   assert.equal(two.score, 100);
   assert.equal(two.letter, 'B', 'too little known to call it solid');
   assert.match(two.words, /2 checks could not be made here/);
-  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'B', 'the cap only lowers an A');
+  // AB-131: too little known plus a warning is at most a C (unread code and one-key upgrades, powers and taxes unchecked)
+  assert.equal(grade([{ level: 'warn' }, { level: 'warn' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'C');
+  assert.equal(grade([{ level: 'warn' }, { level: 'unknown' }]).letter, 'A', 'one check missing does not cap');
+  assert.equal(grade([{ level: 'info' }, { level: 'unknown' }, { level: 'unknown' }]).letter, 'B', 'nothing to warn about: only the A cap');
 });
 
 test('grade boundaries follow GRADING exactly', () => {
@@ -137,7 +140,9 @@ test('holders: pools, locks and the token itself are not people', () => {
   assert.equal(r[1].id, 'locks');
   assert.equal(r[1].level, 'good');
   assert.match(r[1].title, /30% of the supply is in a token lock/);
-  assert.match(r[1].detail, /60% of the supply is in pools/);
+  // Staking and lock contracts read straight from the chain (shared by many people) are named in the locks line.
+  r = holderReasons(summary([[a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), {}, { decimals: 0, symbol: 'T' }, { pools: 0n, shared: [{ address: LOCKER, name: 'Big staking pools', amount: 120n }, { address: AFP, name: 'Empty', amount: 0n }] });
+  assert.match(r[1].detail, /12% of the supply sits in staking and lock contracts \(Big staking pools\)\.$/);
   r = holderReasons(summary([[a, 600n], [b, 400n]]), {}, { decimals: 0 });
   assert.equal(r[0].level, 'bad');
   assert.match(r[0].title, /one account holds 60%/);
@@ -181,7 +186,7 @@ test('typed addresses are checked before any read', async () => {
   assert.equal(await checkTokenAddress(`  ${UP} `), UP);
 });
 
-test('report card: a verified token with deep pools and a lock: each reason, and B for code nobody checked that one key can change', async () => {
+test('report card: a verified token with deep pools and a lock: each reason, and C for code nobody checked that one key can change', async () => {
   const state = await mainnetState();
   const card = await run(UP, state);
   assert.equal(card.info.symbol, 'UP');
@@ -195,7 +200,7 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(byId(card, 'pools').level, 'good');
   assert.match(byId(card, 'pools').detail, /^A Few Pools: about 60,000 KOIN on the other side\. KoinDX: about 5,000 KOIN/);
   assert.deepEqual(card.pools.map((p) => p.venue), ['afp', 'koindx'], 'A Few Pools first');
-  assert.equal(card.grade.letter, 'B'); // 100 - 10 - 10 = 80; taxes we can't read cost nothing
+  assert.equal(card.grade.letter, 'C'); // 100 - 10 - 10 = 80, but two checks could not be made and two are warnings (AB-131)
   // Fair ways up: verify the source, take away the single key. Nothing for the taxes we could not read.
   assert.deepEqual(card.improve.map((x) => x.id), ['code', 'changes']);
   assert.match(card.improve[0].href, /\/source-verification\/$/);
@@ -205,7 +210,9 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(kinds[AFP], 'pool');
   assert.equal(kinds[LOCKER], 'lock');
   assert.ok(card.holders.some((h) => WALLETS.includes(h.address) && h.kind === 'wallet'));
-  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history'].includes(c.method)), 'read calls only');
+  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'].includes(c.method)), 'read calls only');
+  assert.equal(byId(card, 'activity').level, 'good', 'used a day ago');
+  assert.match(byId(card, 'activity').title, /^Activity: alive \(last used 1 day ago/);
 });
 
 test('report card: one wallet holding 90%, unknown code and no pools is an F', async () => {
@@ -302,7 +309,7 @@ test('fair ways to raise a grade: one per reason that is not green, real links o
   for (const [id, byLevel] of Object.entries(IMPROVE)) {
     for (const [level, tip] of Object.entries(byLevel)) {
       assert.ok(['info', 'ok', 'warn', 'bad'].includes(level), `${id}.${level}`);
-      assert.match(tip.href, /^https:\/\/(bawcejawn\.github\.io\/Koinos-Tools\/|github\.com\/bawcejawn\/Koinos-Tools\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
+      assert.match(tip.href, /^https:\/\/(koinos-tools\.pages\.dev\/|gitlab\.com\/bawcejawn-group\/koinos-tools\/-\/issues\/new$|koindx\.com\/)/, `${id}.${level}`);
       assert.ok(tip.text.length < 200 && tip.label, `${id}.${level}`);
       assert.doesNotMatch(tip.text, /\b(pay|buy a|fee|boost|sponsor)\b/i, 'no paid way up');
     }

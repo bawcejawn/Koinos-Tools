@@ -24,3 +24,18 @@ place, and a blocklist can't keep up with new fakes, so this is an allowlist wit
   punycode (other alphabets), a real host used as the start of another one, or an address hidden before an @.
   Warning for a project's name with extra words, or http. Anything else is unknown, never "fake".
 - The page never opens a pasted link and reads only its own file. KoinCity is not listed (it no longer exists).
+
+## Item 160: Is this message a scam?
+
+**Real-world use.** Carl (2026-12-09): the scam check should work for any scam, not only crypto, as a mode of
+Official links. People get texts about parcels, banks and "Hi Mum, new number" far more often than fake airdrops.
+
+**What exists (checked 2026-12-09).** Phone carriers and some banks filter scam texts; consumer guides (FTC, Action
+Fraud) list the same warning signs in prose. Paste-a-message checkers exist but send the text to a server or an AI.
+
+**What we built.** A "Is this message a scam?" box on the Official links page (`site/official-links/message.js`,
+`tools/official-links/src/message-check.js`): nine plain signs (asks for a seed phrase, key or password; pretends to
+be support; screen sharing; pay first; rushes you; a prize you did not enter; everyday scam stories; moves you to a
+private chat; short links), each with a one-line reason, and every link in the message checked against the official
+list. Nothing leaves the page, and no link is opened. A message with no signs says it can still be a scam. English
+only for now.

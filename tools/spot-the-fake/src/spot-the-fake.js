@@ -184,5 +184,5 @@ export function result(answers, { seed } = {}) {
         : 'Scammers count on this. Read the tips, then try again.';
   const grid = answers.map((a) => (a ? '🟩' : '🟥')).join('');
   const day = seed && seed > 20000000 ? ` (${String(seed).slice(0, 4)}-${String(seed).slice(4, 6)}-${String(seed).slice(6, 8)})` : '';
-  return { right, total, words, share: `Spot the fake${day}: ${right}/${total}\n${grid}\nhttps://bawcejawn.github.io/Koinos-Tools/spot-the-fake/` };
+  return { right, total, words, share: `Spot the fake${day}: ${right}/${total}\n${grid}\nhttps://koinos-tools.pages.dev/spot-the-fake/` };
 }

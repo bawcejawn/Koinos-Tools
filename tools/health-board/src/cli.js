@@ -1,4 +1,4 @@
-// The scheduled health check (run by .github/workflows/pages.yml every 30 minutes, and by anyone):
+// The scheduled health check (run by .github/workflows/pages.yml every hour, and by anyone):
 //   npm run health-board -- --out site/health-board/data [--previous <history.json URL or file>]
 //                           [--plan issue-plan.json] [--issue-open] [--blocks 1000] [--page-url <url>]
 //                           [--rpc-out site/rpc-nodes/data/rpc-nodes.json]
@@ -16,7 +16,7 @@ import { LATEST_FORMAT, appendHistory, confirmAlerts, emptyHistory, historyEntry
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const DEFAULT_NODES = join(ROOT, 'site', 'health-board', 'nodes.json');
-export const DEFAULT_PAGE = 'https://bawcejawn.github.io/Koinos-Tools/health-board/';
+export const DEFAULT_PAGE = 'https://koinos-tools.pages.dev/health-board/';
 
 // The previous history: from the published site (https only) or a file. A missing file (404) starts
 // a new history; any other failure is retried, then also starts a new one, with a warning.
@@ -60,7 +60,7 @@ export async function runCheck({ list, previous, blocks = LIMITS.maxBlocks, issu
   const alerts = assess({ nodes, producers });
   const confirmed = confirmAlerts(alerts, previous);
   const plan = planIssue({ alerts, confirmed, history: previous, issueOpen, now: t, pageUrl });
-  const history = appendHistory(previous, historyEntry({ t, nodes, alerts, confirmed: confirmed.map((a) => a.key), opened: plan.action === 'open' }));
+  const history = appendHistory(previous, historyEntry({ t, nodes, alerts, confirmed: confirmed.map((a) => a.key), opened: plan.action === 'open', producers }));
   const latest = { format: LATEST_FORMAT, checkedAt: t, chainId: list.chainId, nodes, producers, producerError, alerts, confirmed: confirmed.map((a) => a.key) };
   return { latest, history, plan };
 }

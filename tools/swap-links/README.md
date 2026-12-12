@@ -3,7 +3,7 @@
 Make a link that opens a ready-made swap on A Few Pools, or copy the snippet that puts the A Few Pools swap box
 on your own website. Links only: nothing reads a chain or signs here; the swap happens on afewpools.com.
 
-Page: <https://bawcejawn.github.io/Koinos-Tools/swap-links/>
+Page: <https://koinos-tools.pages.dev/swap-links/>
 
 ## Use it from code
 

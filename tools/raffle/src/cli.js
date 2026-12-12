@@ -39,7 +39,7 @@ export async function run(argv, { read = (f) => readFileSync(f, 'utf8'), fetchFn
     const { hashHex } = await hashEntries(ids);
     const head = await readHead(o.node, { fetchFn });
     const start = startHeight(head.height);
-    const link = `https://bawcejawn.github.io/Koinos-Tools/raffle/?hash=${hashHex}&start=${start}&winners=${o.winners}${o.node === NETWORKS.mainnet.rpc ? '' : '&network=other'}`;
+    const link = `https://koinos-tools.pages.dev/raffle/?hash=${hashHex}&start=${start}&winners=${o.winners}${o.node === NETWORKS.mainnet.rpc ? '' : '&network=other'}`;
     return [
       'Publish this now, before the start block is made (about 10 minutes), and publish the entry list file too:',
       '',

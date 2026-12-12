@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Event alerts · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Event alert recipes · Koinos Tools">
+  <meta property="og:description" content="Get an email when something happens on Koinos: tokens arrive, a contract changes, a producer stops, a balance or Mana gets low. Free, with GitHub.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/event-recipes/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Get an email when something happens on Koinos: tokens arrive, a contract changes, a producer stops, a balance or Mana gets low. Free, with GitHub.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -17,13 +29,13 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📬</span><h1>Event alerts</h1></div>
     <p class="tagline">Get an email when something happens on chain.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Runs in your own GitHub</li><li>Read only</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Not available right now</li><li>Read only</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Ready-made alerts you set up once in your own free GitHub account. Every hour GitHub reads the chain for you and emails you when something happens.</p>
+        <p>Ready-made alerts that emailed you when something happened on chain. They ran in your own GitHub account, so they are paused for now (see below).</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -32,6 +44,12 @@
       </section>
     </div>
 
+    <p class="notice"><strong>Not available right now.</strong> These alerts ran on a timer in your own GitHub account,
+      and GitHub doesn't allow that kind of job: it can close the account. We took them down to keep your account safe.
+      If you already set one up, delete its file in your repository (<code>.github/workflows/koinos-alert.yml</code>).
+      A new way to get alerts is coming.</p>
+
+    <div id="paused-recipes" hidden>
     <p class="notice safe">Read only. The alert never asks for a wallet, a key or a seed phrase, and sends nothing to the chain.</p>
 
     <h2>How to use it</h2>
@@ -113,11 +131,12 @@
       <p>Notes: GitHub may run a scheduled job late, so event recipes look back 2 hours and the issue remembers what was
         already reported. GitHub pauses scheduled jobs in a repository with no activity for 60 days and emails you
         first; click <strong>Enable workflow</strong> in the Actions tab to carry on.</p>
-      <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/event-recipes">Code and tests</a></p>
+      <p><a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/event-recipes">Code and tests</a></p>
     </details>
+    </div>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

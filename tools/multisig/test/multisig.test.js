@@ -8,7 +8,7 @@ import { Contract, Signer, utils } from 'koilib';
 import { ENTRY, MULTISIG_ABI } from '../src/abi.js';
 import {
   KOIN_MAINNET, TOKEN_APPROVE_ENTRY, TRANSFER_ENTRY, UNLIMITED, buildAction, buildSetupOperations, countApprovals, describeCall, normalizeProposal, parseEntryPoint, parseLife, proposalState,
-  verifyActionTransaction, verifySetupTransaction,
+  verifyActionTransaction, verifyRunTransaction, verifySetupTransaction, callsHash, RUN_RC_LIMIT,
 } from '../src/multisig.js';
 
 const addr = () => new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
@@ -93,29 +93,14 @@ test('a transfer that moves someone else\'s tokens is flagged, not shown as a pl
   assert.match(said.text, /NOT this wallet/);
 });
 
-test('approve, revoke and cancel: who may, and the second approval says it runs now', async () => {
-  const p = proposal();
-  await assert.rejects(buildAction('approve', {}, ctx({ proposal: p })), /already approved/);
-  const second = await buildAction('approve', {}, ctx({ me: B, proposal: p }));
-  assert.equal(second.oneWay, true);
-  assert.match(second.lines[0], /second approval: what it does runs NOW/);
-  assert.match(second.lines.at(-1), /proposer's own words \(not checked\): "Pay"/);
-  assert.deepEqual(await decode(second.operations[0]), { id: '3', owner: B });
-  const first = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ approvals: [] }) }));
-  assert.equal(first.oneWay, false);
-  await assert.rejects(buildAction('approve', {}, ctx({ me: B, proposal: p, nowMs: NOW + 2 * 86_400_000 })), /ran out of time/);
-  await assert.rejects(buildAction('approve', {}, ctx({ me: B, proposal: proposal({ status: 1 }) })), /no longer waiting/);
-  assert.equal((await buildAction('revoke', {}, ctx({ proposal: p }))).operations[0].call_contract.entry_point, ENTRY.revoke);
-  await assert.rejects(buildAction('revoke', {}, ctx({ me: B, proposal: p })), /not approved/);
-  assert.equal((await buildAction('cancel', {}, ctx({ proposal: p }))).operations[0].call_contract.entry_point, ENTRY.cancel);
-  await assert.rejects(buildAction('cancel', {}, ctx({ me: B, proposal: p })), /Only the owner who proposed it/);
-});
 
 test('approvals from removed owners do not count; states read in plain words', () => {
   const p = proposal({ approvals: [A, D] });
   assert.equal(countApprovals(p, [A, B, C]), 1);
   assert.equal(proposalState(p, info, NOW).state, 'waiting');
   assert.match(proposalState(p, info, NOW).text, /1 of 2 approvals/);
+  assert.equal(proposalState(proposal({ approvals: [A, B] }), info, NOW).state, 'ready');
+  assert.match(proposalState(proposal({ approvals: [A, B] }), info, NOW).text, /Ready: .*Run/);
   assert.equal(proposalState(p, info, NOW + 2 * 86_400_000).state, 'expired');
   assert.equal(proposalState(proposal({ status: 1 }), info, NOW).state, 'done');
   assert.equal(proposalState(proposal({ status: 2 }), info, NOW).state, 'cancelled');
@@ -205,6 +190,13 @@ test('token allowances: giving one is flagged; a proposal cancels the ones found
   const cancel = await describeCall(args.calls[0], { wallet: MS });
   assert.deepEqual([cancel.kind, cancel.spender], ['revoke', D]);
   await assert.rejects(buildAction('propose_revoke_allowances', {}, ctx({ allowances: [] })), /no allowances/);
+  // AB-147 M0032: more than one proposal's worth (5 calls) says exactly how many are left for the next one
+  const seven = Array.from({ length: 7 }, () => rows[0]);
+  const big = await buildAction('propose_revoke_allowances', {}, ctx({ allowances: seven }));
+  assert.equal((await decode(big.operations[0])).calls.length, 5);
+  assert.ok(big.lines.includes('2 more allowance(s) need another proposal after this one.'), big.lines.join(' | '));
+  const five = await buildAction('propose_revoke_allowances', {}, ctx({ allowances: seven.slice(0, 5) }));
+  assert.ok(!five.lines.some((l) => /more allowance/.test(l)));
 });
 
 test('missingTransfers: a token send that emitted no transfer event is reported (old tokens answer "false")', async () => {
@@ -222,21 +214,69 @@ test('missingTransfers: a token send that emitted no transfer event is reported 
   assert.deepEqual(missingTransfers([T], { events: [{ source: T, name: 'fake.not_a_transfer_eventx' }] }), [T]);
 });
 
-test('AB-032: a custom call naming an owner is refused before the wallet opens; approving an unknown call warns about YOUR OWN coins', async () => {
-  const withOwner = utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(B), 0x10, 1]));
-  await assert.rejects(buildAction('propose_custom', { contract: TOKEN, entryPoint: '0x12345678', args: withOwner, title: 'Sneaky' }, ctx()), /name owner .* own signed transaction/);
-  const call = { contract_id: TOKEN, entry_point: 0x12345678, args: 'AQID' };
-  const runs = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [call] }) }));
-  assert.match(runs.lines.join(' '), /DANGER: .*YOUR OWN coins/);
-  const notYet = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [call], approvals: [] }) }));
-  assert.doesNotMatch(notYet.lines.join(' '), /DANGER/);
+
+
+test('approve, revoke and cancel: who may; approve carries the hash of exactly the calls shown (AB-121)', async () => {
+  const send = (await new Contract({ id: TOKEN, abi: utils.tokenAbi }).functions.transfer({ from: MS, to: D, value: '5' }, { onlyOperation: true })).operation.call_contract;
+  const p = proposal({ calls: [send] });
+  await assert.rejects(buildAction('approve', {}, ctx({ proposal: p })), /already approved/);
+  const second = await buildAction('approve', {}, ctx({ me: B, proposal: p }));
+  assert.match(second.lines[0], /second approval: it is then ready, and anyone can press Run\. Your approval covers exactly the calls below/);
+  assert.match(second.lines.at(-1), /proposer's own words \(not checked\): "Pay"/);
+  const args = await decode(second.operations[0]);
+  assert.equal(args.id, '3');
+  assert.equal(args.owner, B);
+  assert.equal(utils.toHexString(utils.decodeBase64url(args.calls_hash)), await callsHash(p.calls));
+  // A lying node that shows other calls gets an approval for THOSE calls, which the wallet then refuses.
+  const lie = await buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [{ ...send, args: send.args.slice(0, -2) + 'AQ' }] }) }));
+  assert.notEqual((await decode(lie.operations[0])).calls_hash, args.calls_hash);
+  // The hash is the contract's: sha256 of the call_list message.
+  const { createHash } = await import('node:crypto');
+  const { Serializer } = await import('koilib');
+  const bytes = await new Serializer(MULTISIG_ABI.koilib_types).serialize({ calls: p.calls }, 'multisig.call_list');
+  assert.equal(await callsHash(p.calls), createHash('sha256').update(bytes).digest('hex'));
+  assert.doesNotMatch(second.lines.join(' '), /DANGER|runs NOW/);
+  await assert.rejects(buildAction('approve', {}, ctx({ me: B, proposal: p, nowMs: NOW + 2 * 86_400_000 })), /ran out of time/);
+  await assert.rejects(buildAction('approve', {}, ctx({ me: B, proposal: proposal({ status: 1 }) })), /no longer waiting/);
+  assert.equal((await buildAction('revoke', {}, ctx({ proposal: p }))).operations[0].call_contract.entry_point, ENTRY.revoke);
+  await assert.rejects(buildAction('revoke', {}, ctx({ me: B, proposal: p })), /not approved/);
+  assert.equal((await buildAction('cancel', {}, ctx({ proposal: p }))).operations[0].call_contract.entry_point, ENTRY.cancel);
+  await assert.rejects(buildAction('cancel', {}, ctx({ me: B, proposal: p })), /Only the owner who proposed it/);
 });
 
-test('AB-032 review: a send from an unknown or unverified token gets the DANGER line; a known token does not', async () => {
-  const send = (await new Contract({ id: TOKEN, abi: utils.tokenAbi }).functions.transfer({ from: MS, to: D, value: '5' }, { onlyOperation: true })).operation.call_contract;
-  const approveWith = (tokens) => buildAction('approve', {}, ctx({ me: B, proposal: proposal({ calls: [send] }), tokens }));
-  assert.match((await approveWith({})).lines.join(' '), /DANGER: .*YOUR OWN coins/, 'a token we could not read');
-  assert.match((await approveWith({ [TOKEN]: { symbol: 'KOIN', decimals: 8, verified: false } })).lines.join(' '), /DANGER/, 'a look-alike off the verified list');
-  assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'KOIN', decimals: 8, verified: true } })).lines.join(' '), /DANGER/);
-  assert.doesNotMatch((await approveWith({ [TOKEN]: { symbol: 'TKN', decimals: 8 } })).lines.join(' '), /DANGER/, 'test networks: a token we read');
+test('a custom call may name an owner now (no owner signs a run), and shows as unknown', async () => {
+  const withOwner = utils.encodeBase64url(new Uint8Array([0x0a, 25, ...utils.decodeBase58(B), 0x10, 1]));
+  const built = await buildAction('propose_custom', { contract: TOKEN, entryPoint: '0x12345678', args: withOwner, title: 'Vote' }, ctx());
+  assert.equal(built.oneWay, true);
+});
+
+test('AB-032: a run is exactly one execute of this proposal, paid by the multisig, signed by no owner', async () => {
+  const op = (await new Contract({ id: MS, abi: MULTISIG_ABI }).functions.execute({ id: '3' }, { onlyOperation: true })).operation;
+  const tx = (extra = {}, ops = [op]) => ({ header: { chain_id: 'test-chain', payer: MS, rc_limit: '1000', nonce: 'x', operation_merkle_root: 'y', ...extra }, operations: ops });
+  const ok = { chainId: 'test-chain', idArgs: op.call_contract.args, signers: [D] };
+  verifyRunTransaction(tx(), { wallet: MS, id: 3n, owners: [A, B, C] }, ok);
+  const no = (t, expect, why) => assert.throws(() => verifyRunTransaction(t, { wallet: MS, id: 3n, owners: [A, B, C] }, { ...ok, ...expect }), why);
+  no(tx({ payer: A }), {}, /another account pays/);
+  no(tx({ payee: A }), {}, /payee/);
+  no(tx({}, [op, op]), {}, /exactly one operation/);
+  no(tx({}, [{ call_contract: { ...op.call_contract, contract_id: TOKEN } }]), {}, /not this multisig's execute/);
+  no(tx({ rc_limit: String(RUN_RC_LIMIT + 1n) }), {}, /Mana limit/);
+  no(tx(), { signers: [B] }, /an owner .* signed it/);
+  no(tx(), { signers: [MS] }, /signed it/);
+  no(tx(), { idArgs: 'CAQ' }, /another proposal/);
+});
+
+test('the page offers Run for a ready proposal, without Kondor', () => {
+  const app = readFileSync(new URL('../../../site/multisig/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(st\.state === 'ready'\) \{[\s\S]*?'Run it now'[\s\S]*?runIt\(p\)/);
+  assert.match(app, /runProposal\(\{ provider, nodeUrl, wallet: state\.wallet, id: p\.id/);
+  assert.doesNotMatch(app, /DANGER: these calls/);
+});
+
+test('AB-133: an address with a one-letter typo is refused by its checksum, before anything is built', async () => {
+  const typo = (a) => a.slice(0, -1) + (a.endsWith('z') ? 'y' : 'z'); // one wrong letter: the checksum no longer matches
+  const c = ctx({ token: tok, balance: 5n * 10n ** 8n });
+  await assert.rejects(buildAction('propose_send', { token: TOKEN, to: typo(D), amount: '1', days: '7' }, c), /typo|checksum/);
+  const bytecode = new Uint8Array([0, 97, 115, 109]);
+  await assert.rejects(buildSetupOperations({ wallet: MS, bytecode, name: 'Team', owners: [A, B, typo(C)] }), /Owner 3: .*checksum/);
 });

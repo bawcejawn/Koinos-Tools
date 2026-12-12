@@ -337,7 +337,7 @@ async function approvals(s, ctx) {
           `Spender ${a.spender} may now move ${amount} from ${s.address} without asking again.`,
           `Token contract ${plain(e.source)}`,
           `At ${when(tx.time)}`,
-          `Not you, or no longer needed? Cancel it: https://bawcejawn.github.io/Koinos-Tools/allowances/?address=${s.address}`,
+          `Not you, or no longer needed? Cancel it: https://koinos-tools.pages.dev/allowances/?address=${s.address}`,
         ],
         link: `https://koinosscan.com/tx/${tx.id}`,
       });
@@ -358,7 +358,7 @@ async function codeChanged(s, ctx) {
       key: `code:${state.codeSha256}`,
       title: 'The contract runs different code',
       lines: [`Expected fingerprint: ${s.codeSha256}`, `Now: ${state.codeSha256}`, 'Check what changed before you use it again. When you are happy with the new code, put the new fingerprint in your workflow.'],
-      link: 'https://bawcejawn.github.io/Koinos-Tools/upgrade-transparency/',
+      link: 'https://koinos-tools.pages.dev/upgrade-transparency/',
     }],
     summary: 'Code changed.',
   };

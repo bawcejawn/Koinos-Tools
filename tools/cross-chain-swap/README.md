@@ -1,7 +1,7 @@
 # Cross-chain swaps
 
 Swap coins between two chains without trusting the other person: Koinos and an EVM chain (Ethereum, BNB Chain,
-Base, Arbitrum, OP, Polygon, Avalanche), or two EVM chains with no Koinos side at all (Base and Ethereum, say). Page: https://bawcejawn.github.io/Koinos-Tools/cross-chain-swap/
+Base, Arbitrum, OP, Polygon, Avalanche), or two EVM chains with no Koinos side at all (Base and Ethereum, say). Page: https://koinos-tools.pages.dev/cross-chain-swap/
 
 **Test networks for now.** Mainnets are listed but behind a switch that is **off** (`MAINNET.swaps` in
 `src/chains.js`): no new lock on a mainnet, in the library or on the page. People use these swaps with real coins on
@@ -23,7 +23,9 @@ Hash time locks (HTLC) on both chains, behind the same secret:
 4. The taker's page reads the secret from chain B and claims the maker's lock on chain A.
 
 If anyone stops, each lock goes back to its sender after its deadline (anyone can press refund, also someone with
-no backup). If the maker loses the backup, nobody can claim: both sides just get refunds. Links carry the offer only, never a node:
+no backup). A sender whose own address can no longer receive the coins (a token froze it) can instead send the
+refund to another wallet of theirs with `refund_to` / `refundTo` (the sender only, from the deadline on; audit
+AB-115; the library has it, the page does not show it yet). If the maker loses the backup, nobody can claim: both sides just get refunds. Links carry the offer only, never a node:
 a node chosen by someone else could show a lock that does not exist.
 
 ## Files
@@ -62,10 +64,10 @@ The fuzz test keeps a simple model of the rules and checks after every step that
 (succeeded or refused), and that it holds exactly the coins of its open locks and waiting payments, per token.
 `FUZZ_SEED` and `FUZZ_STEPS` replay or lengthen a run.
 
-Slither's notes that are left out on purpose (`evm/slither.config.json`), so that any NEW finding fails CI:
+Slither's notes that are left out on purpose (`evm/slither.config.json`), so that any NEW finding fails `npm run scan:evm` (run by hand; no longer a CI job, audit AB-144):
 - `reentrancy-balance`, `reentrancy-benign`, `reentrancy-events`: `lock` reads the balance, calls the token,
   then writes the lock. Every changing function takes the same `once` lock first, so a token can't call back
-  into `lock`, `claim`, `refund` or `payOut` during that call (the end-to-end test has a reentering token).
+  into `lock`, `claim`, `refund`, `refundTo` or `payOut` during that call (the end-to-end test has a reentering token).
   The balance is read before and after on purpose: it is how fee-on-transfer tokens are refused.
 - `incorrect-equality`: the exact `==` amount checks are the point (a token must move exactly the amount).
 - `timestamp`: deadlines are block times by design; minutes of miner drift don't matter for 1-hour+ locks.

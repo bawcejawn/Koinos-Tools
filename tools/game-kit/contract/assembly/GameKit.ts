@@ -38,6 +38,7 @@ const PLAYERS_SPACE_ID = 1; // player -> player
 const BADGES_SPACE_ID = 2;  // badge id (1 byte) -> badge (owner badges only)
 const SCORES_SPACE_ID = 3;  // board (8 bytes, big endian) + player -> entry
 const BOARDS_SPACE_ID = 4;  // board (8 bytes, big endian) -> board (top 10)
+const RANKS_SPACE_ID = 5;   // board + (u64 max - score) + at + player -> nothing: every best score in board order (AB-138)
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -53,6 +54,16 @@ function scoreKey(board: u64, player: Uint8Array): Uint8Array {
   const k = new Uint8Array(33);
   k.set(boardKey(board), 0);
   k.set(player, 8);
+  return k;
+}
+
+// Sorts best score first, then the earlier score, so a clear can refill the top 10 from the next ones in order.
+function rankKey(board: u64, e: gamekit.entry): Uint8Array {
+  const k = new Uint8Array(49);
+  k.set(boardKey(board), 0);
+  k.set(boardKey(u64.MAX_VALUE - e.score), 8);
+  k.set(boardKey(e.at), 16);
+  k.set(e.player, 24);
   return k;
 }
 
@@ -111,6 +122,9 @@ export class GameKit {
   );
   boards: Storage.Map<Uint8Array, gamekit.board> = new Storage.Map(
     this.contractId, BOARDS_SPACE_ID, gamekit.board.decode, gamekit.board.encode, () => new gamekit.board()
+  );
+  ranks: Storage.Map<Uint8Array, gamekit.empty_object> = new Storage.Map(
+    this.contractId, RANKS_SPACE_ID, gamekit.empty_object.decode, gamekit.empty_object.encode, () => new gamekit.empty_object()
   );
 
   // ---------- helpers ----------
@@ -274,6 +288,8 @@ export class GameKit {
     if (pos < BOARD_SIZE) rank = u32(pos + 1);
     b.board = args.board;
     b.entries = top;
+    if (best.score > 0) this.ranks.remove(rankKey(args.board, best));
+    this.ranks.put(rankKey(args.board, entry), new gamekit.empty_object());
     this.scores.put(key, entry);
     this.boards.put(bk, b);
     const e = new gamekit.score_event();
@@ -291,16 +307,23 @@ export class GameKit {
     this._requirePlayer(args.player);
     this._requireOwner();
     const key = scoreKey(args.board, args.player);
-    System.require(this.scores.get(key)!.score > 0, "this wallet has no score on this board");
-    const bk = boardKey(args.board);
-    const b = this.boards.get(bk)!;
-    const kept = new Array<gamekit.entry>();
-    for (let i = 0; i < b.entries.length; i++) {
-      if (!Arrays.equal(b.entries[i].player, args.player)) kept.push(b.entries[i]);
-    }
-    b.board = args.board;
-    b.entries = kept;
+    const old = this.scores.get(key)!;
+    System.require(old.score > 0, "this wallet has no score on this board");
     this.scores.remove(key);
+    this.ranks.remove(rankKey(args.board, old));
+    // Refill the top 10 from every remaining best score, in order (AB-138: a clear left a hole that later scores
+    // filled out of order). The ranks index is sorted, so this reads at most 10 records.
+    const bk = boardKey(args.board);
+    const b = new gamekit.board();
+    b.board = args.board;
+    let at = bk;
+    while (b.entries.length < BOARD_SIZE) {
+      const next = this.ranks.getNext(at);
+      if (next == null || !Arrays.equal(next.key!.subarray(0, 8), bk)) break;
+      const k = next.key!;
+      b.entries.push(this.scores.get(scoreKey(args.board, k.subarray(24, 49)))!);
+      at = k;
+    }
     this.boards.put(bk, b);
     System.event("gamekit.clear_event", Protobuf.encode(args, gamekit.board_player_args.encode), [args.player]);
     return b;

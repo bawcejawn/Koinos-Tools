@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factsFromRepo, writeFacts } from '../tools/chain-memory/src/ai-facts.js';
+import { build as buildStarterApp } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -105,7 +106,31 @@ export const TOOL_SOURCES = [
   'tools/trivia-daily/src',
   'tools/koin-clicker/src',
   'tools/streak-garden/src',
+  'tools/egg-hunt/src',
   'tools/report-scam/src',
+  'tools/starter-app/src',
+  'tools/code-cookbook/src',
+  'tools/boss-raid/src',
+  'tools/word-of-the-block/src',
+  'tools/scavenger-hunt/src',
+  'tools/search-previews/src',
+  'tools/partner-links/src',
+  'tools/weekly-challenge/src',
+  'tools/classroom-pack/src',
+  'tools/sponsor-spots/src',
+  'tools/got-hacked/src',
+  'tools/proof-of-when/src',
+  'tools/vortex-exploit/src',
+  'tools/top-tokens/src',
+  'tools/token-profile/src',
+  'tools/tax-report/src',
+  'tools/event-decoder/src',
+  'tools/big-holder-moves/src',
+  'tools/bug-bounty/src',
+  'tools/contract-playground/src',
+  'tools/invoice-tracker/src',
+  'tools/mana-sponsor/src',
+  'tools/wallet-profile/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
@@ -115,7 +140,7 @@ export const DATA_FOLDERS = [
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
@@ -131,6 +156,8 @@ export const BUILT_CODE = [
   ['tools/book-rewards/contract/build/reward-token.wasm', 'book-rewards/reward-token.wasm'],
   ['tools/book-sponsor/contract/build/book-sponsor.wasm', 'book-sponsor/book-sponsor.wasm'],
   ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
+  ['tools/egg-hunt/contract/build/egg-hunt.wasm', 'egg-hunt/egg-hunt.wasm'],
+  ['tools/mana-sponsor/contract/build/mana-sponsor.wasm', 'mana-sponsor/mana-sponsor.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {
@@ -182,6 +209,9 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
       copied.push(`${to}/${file}`);
     }
   }
+  // The starter app (item 101), runnable as a demo at lib/starter-app/: the template's files plus the
+  // same pinned bundles, exactly as `npm run build` in a builder's copy makes them.
+  for (const name of buildStarterApp(join(out, 'starter-app'), join(root, 'tools', 'starter-app', 'template'), root)) copied.push(`starter-app/${name}`);
   // Koinos facts for AI helpers (item 66), made from the chain memory just copied and this site's lists.
   writeFacts(join(out, 'chain-memory/mainnet'), factsFromRepo({ root, memoryDir: join(out, 'chain-memory/mainnet') }));
   copied.push('chain-memory/mainnet/koinos-facts.json', 'chain-memory/mainnet/koinos-facts.md');

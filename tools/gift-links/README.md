@@ -5,7 +5,7 @@ or an @name) and arrives in the next block: nothing to claim, and the friend nee
 "Gifts and tips shouldn't need to be claimed. They should just arrive with an informative note").
 Friend has no wallet yet? Send a gift link instead: whoever has the link claims it later; until then the giver
 can take it back, and after it expires anyone can send it back to the giver.
-Page: https://bawcejawn.github.io/Koinos-Tools/gift-links/
+Page: https://koinos-tools.pages.dev/gift-links/
 
 ## Gifts that just arrive (the default)
 
@@ -61,7 +61,7 @@ it holds for Mana stays there) and, in the same transaction, sets it up with the
 upload needs (`giftsUploadKoin()`, the same rule as the claims contract's `uploadCost()`; about 57.4 KOIN at
 Dec 8 2026 prices): send the new account exactly that, since whatever is left stays there for good. The steps
 are the same as the claims contract's (see `tools/airdrop-claims/README.md`, "Uploading it on mainnet"), on
-https://bawcejawn.github.io/Koinos-Tools/gift-links/, with Kondor opening twice (a free test run, then the upload).
+https://koinos-tools.pages.dev/gift-links/, with Kondor opening twice (a free test run, then the upload).
 
 ## Use it in code
 

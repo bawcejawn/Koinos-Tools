@@ -187,3 +187,90 @@ the tokens. Support staff want proof before helping with an account.
   also shows the proof's age, and the note should name who asked, so a proof can't be passed on.
 - The checker refuses messages with extra, repeated, reordered or hidden-character lines, so what is
   shown is exactly what was signed.
+
+## Item 131: Fairer report cards
+
+**Real-world use.** A project owner sees a C for their token and wants to know why, and what they can
+honestly do about it. A holder wants to trust that the grade is fair.
+
+**What exists.** Token Sniffer and similar checkers on other chains list the reasons for a score, but
+rarely what a project can do to fix each one, and some sell "audits" that raise a score. Koinos had no
+token grade before item 52.
+
+**What we did.** Built in PR 241 (2026-12-09, after Carl said some cards felt unfair): a check this
+site cannot make no longer costs points (two or more missing checks only cap the grade at B), a
+contract holding most of the supply is amber instead of red (it is often a staking pool), and every
+card lists the real, fair fixes for each reason that isn't green: verify the source, put upgrades
+behind a multisig, lock tokens or pool shares, add a pool, get on the token list. Nobody can pay for a
+better grade. Put on the roadmap in PR 239.
+
+## Item 159: QR codes for anything
+
+**Real-world use.** Carl (2026-12-09): everyday tools are modes of existing tools, never duplicates. A market stall,
+a club or a teacher wants a QR code for a menu, a website or a note; Pay me links already draws QR codes, so it does
+this too, with "get paid in KOIN" one click away.
+
+**What exists (checked 2026-12-09).** Many free QR makers exist, most with ads, sign-ups or tracking short links. Ours
+puts the text straight into the code (no short link, nothing stored), using the same pinned qrcode-generator 2.0.4.
+
+**What we built.** A "QR code for any link or text" card on the Pay me links page (`site/pay-links/qr-any.js`,
+`tools/pay-links/src/qr-text.js`): up to 1,000 characters, UTF-8 so any language works, saved as a PNG. Links must be
+web links; a link with a name hidden before the host (`https://afewpools.com@evil.example/`) and hidden
+right-to-left characters are refused, and an http link is flagged. Nothing is signed or sent, and it never touches the
+payment code.
+
+## Item 152: Supporters wall
+
+**Real-world use.** People who tip Koinos Tools get a thank-you anyone can see: their @name (or address) on the tip
+jar page for 30 days. No sign-up, nothing to send us but the tip itself.
+
+**What exists (checked 2026-12-10).** Supporter walls on Ko-fi, Buy Me a Coffee and GitHub Sponsors need an account
+and show what the platform records. On Koinos nothing like it exists; the chain already records every tip.
+
+**What we built.** `tools/tip-jar/src/supporters.js`, run by hand (`npm run supporters-wall`, read only; GitHub Actions only test and publish our own code):
+it pages back through the donate address's account history on the public nodes until it passes 30 days, keeps KOIN
+transfer events INTO the address (reverted transactions never count, sends out never count), and keeps wallets that
+gave at least 1 KOIN in total in the window. Amounts are left out of the file on purpose: the wall thanks people, it
+does not rank them. A wallet's main @name is shown only when it is clean and has no look-alike warning (a copy of
+"koinos" shows as the address). The page (`site/tip-jar/supporters.js`) reads only `supporters.json` and
+`tools.json`, checks the file, drops lines past their 30 days, and shows text only. If an update fails, the
+published file is put back, so the wall never empties by accident. Honest limits: a tip counts only once a node
+has its time; at most 100 supporters and 40 history pages per run.
+
+## Item 67: Dead or alive (part of the token report card)
+
+The report card now says when a token was last used, how often in the last 30 days, and how many accounts still hold it.
+
+- **Prior art:** on other chains, token pages show "last transfer" and holder counts (explorers, DEXTools); Koinos explorers
+  list transfers but don't date the last one in plain words. Nothing to reuse.
+- **How:** one `account_history.get_account_history` read of the token's newest 50 entries, dated through the transaction and
+  block stores (the wallet history's `addTimes`). System tokens (KOIN, VHP) need no read.
+- **Grading (fair):** used in the last 90 days: green; 90 days to a year: quiet, no points; over a year: "looks abandoned",
+  amber (10 points), with a fair way back (an airdrop claim anyone can take). A read that fails costs nothing and says so.
+## Item 166: Split the bill, plain calculator
+
+**Real-world use.** Carl (2026-12-09) picked the split bill calculator from the outsider (non-crypto) list, as a mode
+of Split the bill rather than a new tool. Most people splitting a dinner just need the sums, with a tip.
+
+**What exists (checked 2026-12-09).** Plenty of tip and split calculators exist, many with ads. Ours has none, works in
+any money, and turns into a KOIN bill with one optional button.
+
+**What we built.** A "Just work out the shares" card on the Split the bill page (`site/split-bill/calculator.js`,
+`tools/split-bill/src/calculator.js`): total, tip in %, a head count or names (with "Ana: 30" for someone who had
+more). Sums are whole cents, the same rule as the KOIN bill: leftover cents go to the first people, so shares always
+add up to the total exactly. It reads nothing from a node. "Get paid back in KOIN" only copies the shares into the
+bill form below; the person still adds their address and presses Split it.
+
+## Item 78: Receipts (part of Pay me links)
+
+**Real-world use.** A seller or a payer needs proof a payment happened: for a shop's books, a refund question or a
+tax helper. A screenshot of a wallet proves little; a receipt that anyone can check again is better.
+
+**What exists (checked 2026-12-11).** Kondor and KoinosScan show a transaction, but not as a receipt tied to what
+was bought. Nothing in the Koinos community makes receipts from payment requests.
+
+**How it is built.** `tools/pay-links/src/receipt.js` arranges what `findPayment` already found (no new chain
+reads, no new signing code): who was paid, the note, every payer with the amount that arrived and its transaction
+(linked to the transaction explainer), the date it was checked, and the request's own link, which shows Paid from
+the chain to anyone who opens it. The page shows it once a request is paid, with Print (the shared `.paper` sheet,
+also used by the invoice tracker) and Copy receipt.

@@ -103,7 +103,9 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       // nothing on the internet: the page must only talk to the local chain
       await page.route('**/*', (route) => (route.request().url().startsWith('http://127.0.0.1') ? route.continue() : route.abort('internetdisconnected')));
-      await page.goto(url + (url.includes('?') ? '&' : '?') + 'steps=all');
+      const u = new URL(url); // the list rides after "#", so steps=all goes in the query
+      u.searchParams.set('steps', 'all');
+      await page.goto(u.href);
       return { page, errors };
     };
     const waitFor = (page, id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
@@ -155,6 +157,17 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await checker.page.selectOption('#network', 'custom');
     assert.equal(await checker.page.inputValue('#hash'), hashHex);
     assert.equal(await checker.page.inputValue('#winners'), '2');
+    // item 157: the link carries the list (after "#"), so the checker needs no file
+    assert.match(link, /#list=[A-Za-z0-9_-]+$/);
+    assert.match(await host.page.textContent('#link-note'), /The link has the list inside/);
+    await waitFor(checker.page, 'entries-status', /40 entries/);
+    await checker.page.click('#draw');
+    await waitFor(checker.page, 'draw-status', /Done/);
+    assert.deepEqual(await checker.page.$$eval('#picks tr', (trs) => trs.map((tr) => tr.children[1].textContent)), want.picks);
+    // a damaged list in a link says so in plain words
+    const damaged = await open(link.replace(/#list=.*$/, '#list=AAAA'));
+    await waitFor(damaged.page, 'draw-status', /The list in this link is damaged/);
+    await damaged.page.close();
     await checker.page.setInputFiles('#entries-file', listPath);
     await waitFor(checker.page, 'entries-status', /40 entries/);
     await checker.page.click('#draw');

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BUILT_CODE, TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -28,12 +29,12 @@ test('the page shows data only as text, imports only this repo\'s code, and chec
   assert.match(app, /state\.built\.oneWay && !\$\('confirm'\)\.checked/);
 });
 
-test('the site build copies the tool code and the built template; CI and Pages build it', () => {
+test('the site build copies the tool code and the built template; a publish builds it', () => {
   assert.ok(TOOL_SOURCES.includes('tools/token-lock/src'));
   assert.deepEqual(BUILT_CODE.find(([from]) => from.startsWith('tools/token-lock/')), ['tools/token-lock/contract/build/token-lock.wasm', 'token-lock/token-lock.wasm']);
   assert.match(read('.gitignore'), /^tools\/token-lock\/contract\/build\/$/m);
-  const pages = read('.github/workflows/pages.yml');
-  assert.ok(pages.indexOf('run: npm run build:token-lock-contract') > 0);
-  assert.ok(pages.indexOf('run: npm run build:token-lock-contract') < pages.indexOf('run: npm run build:site'));
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:token-lock/);
+  const pages = publishCommands().join('\n');
+  assert.ok(pages.indexOf('npm run build:token-lock-contract') > 0);
+  assert.ok(pages.indexOf('npm run build:token-lock-contract') < pages.indexOf('npm run build:site'));
+  assert.ok(fullCheckRunsScript('test:token-lock'), 'npm run full-check runs test:token-lock');
 });

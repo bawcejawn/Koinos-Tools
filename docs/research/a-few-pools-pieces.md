@@ -162,10 +162,26 @@ tests: A Few Pools had five KOIN pools that day.
 - Which pools: A Few Pools keeps every pool in one contract and has no list call, so KOIN is tried against every
   token on the verified token list. KoinDX: its main KOIN pairs, plus every KoinDX pool token on that list (each
   is a pair). Tokens off the verified list are not read, since they may be fakes.
-- History: the website's scheduled job reads the pools every 30 minutes, adds one entry (whole KOIN per pool) to
+- History: the website's scheduled job reads the pools every hour, adds one entry (whole KOIN per pool) to
   the history it published last time, and keeps two weeks. No server, no database, free.
 - Warning: a pool that held at least 1,000 KOIN and now holds at least 30% less than its highest in the last
   24 hours. The line is checked exactly (no rounding). Small pools swing on one trade, so they get no warning;
   a pool that could not be read is never called drained.
 - A Few Pools first in the list, with a "Swap on A Few Pools" link on each of its pools. A test chain takes
   pasted test copies of both kinds of pool (live read only, no history).
+
+## Item 153: A Few Pools links everywhere, counted
+
+**Real-world use.** Carl (2026-12-09) approved every money idea that needs no ad network. A Few Pools is his own site
+and earns on swaps, so the best free earner for Koinos Tools is sending people there, and knowing how many it sends.
+
+**What exists (checked 2026-12-09).** A Few Pools' links already take `ref=` (the picture book sends `ref=book`, the
+starter app `ref=starter-app`), and `site/assets/viewer.js` already tagged its own links `ref=tools`. About a dozen
+buttons written straight into pages had no tag, and links that pages build after loading (report cards, pool depth,
+portfolio) depended on each page remembering.
+
+**What we built.** Every A Few Pools link written in a page now carries `ref=tools`, and `site/assets/ref-links.js`
+(started by the site shell on every page) tags any link a page makes later, just before it is followed. A link that
+already names a `ref` keeps it, so the book and swap links a person makes for their own site are never changed.
+`tests/ref-links.test.js` fails if a page or page script adds an untagged link. Nothing is counted or stored on Koinos
+Tools: the monthly count is A Few Pools' own visit log, grouped by `ref`, on Carl's side.

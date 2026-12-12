@@ -25,7 +25,7 @@ test('the page and the library show chain data as text only, and have no key or 
 
 test('scripts come from this site only, with no inline script', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/sponsor-spot.js', '../assets/wallet.js']);
   assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.doesNotMatch(csp, /unsafe/);
@@ -33,9 +33,9 @@ test('scripts come from this site only, with no inline script', () => {
 
 test('links: A Few Pools first and the big button, KoinDX second, never KoinCity; outside links open safely', () => {
   const links = [...page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)];
-  for (const m of links) assert.ok(['github.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
-  for (const m of links) if (!m[1].startsWith('https://github.com/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
-  assert.match(page, /<a id="swap" class="button" href="https:\/\/afewpools\.com\/"[^>]*>Swap on A Few Pools</);
+  for (const m of links) assert.ok(['gitlab.com', 'afewpools.com', 'koindx.com'].includes(new URL(m[1]).hostname), m[1]);
+  for (const m of links) if (!m[1].startsWith('https://gitlab.com/bawcejawn-group/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
+  assert.match(page, /<a id="swap" class="button" href="https:\/\/afewpools\.com\/\?ref=tools"[^>]*>Swap on A Few Pools</);
   assert.ok(page.indexOf('afewpools.com') < page.indexOf('koindx.com'), 'A Few Pools before KoinDX');
   for (const code of [page, app, lib]) assert.doesNotMatch(code, /koincity/i);
   assert.match(app, /https:\/\/koinosscan\.com\/address\/\$\{encodeURIComponent\(address\)\}/);

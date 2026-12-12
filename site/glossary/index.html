@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Plain-word glossary · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Plain-word glossary · Koinos Tools">
+  <meta property="og:description" content="Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/glossary/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -45,6 +57,7 @@
         <input id="q" type="search" placeholder="Mana, VHP, allowance..." autocomplete="off" spellcheck="false" maxlength="40">
       </div>
       <div class="glossary-topics" id="topics" role="group" aria-label="Topics"></div>
+      <nav class="glossary-az" id="az" aria-label="Jump to a letter"></nav>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="words" class="glossary-grid"></div>
     </section>
@@ -68,11 +81,11 @@ console.log(`${mana.pic} ${mana.word}: ${mana.says}`);</pre></div>
       <h3>What already exists</h3>
       <p>The <a href="https://docs.koinos.io" target="_blank" rel="noopener noreferrer">Koinos docs</a> explain these ideas in depth for
         builders. This page is the short, beginner version, linked to tools you can try. Code and tests:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/glossary">the tool's README</a>.</p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/glossary">the tool's README</a>.</p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

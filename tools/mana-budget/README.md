@@ -1,7 +1,7 @@
 # Mana budget helper
 
 One function an app calls to tell a player how many actions their Mana allows now, and when more come.
-Page: https://bawcejawn.github.io/Koinos-Tools/mana-budget/
+Page: https://koinos-tools.pages.dev/mana-budget/
 
 ## How it works
 

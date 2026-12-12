@@ -8,7 +8,7 @@ next to the picture book.
 
 **What exists (checked 2026-12-09).** Wallets onboard their own users (Kondor's set-up screens, KOIN Vault's passkey
 sign-up), and docs.koinos.io has a developer quick start. Nothing in the Koinos community walks a newcomer through the
-tools around the wallet. Our own picture book (sams-koinos-book.github.io) teaches the same ideas as a story on a
+tools around the wallet. Our own picture book (sams-koinos-book.pages.dev) teaches the same ideas as a story on a
 practice chain; the tour is the short version for the real site and links to the book rather than repeating it.
 
 **How it is built.** Fixed text in `tools/site-tour/src/site-tour.js` (8 stops), so a test can check every link goes to a

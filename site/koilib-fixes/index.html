@@ -2,9 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>koilib fixes · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="koilib fixes · Koinos Tools">
+  <meta property="og:description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/koilib-fixes/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -60,7 +72,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Add it to your project (Node.js 22 or newer). This pins the exact tested version:
-        <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#a8c0cd1d97c37cb5d9491f6906a325602944b35c</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install gitlab:bawcejawn-group/koinos-tools#a8c0cd1d97c37cb5d9491f6906a325602944b35c</pre></div>
       </li>
       <li>Use <code>TimeoutProvider</code> wherever you used koilib's <code>Provider</code>, and send with
         <code>sendWithManaEstimate</code>:
@@ -92,14 +104,14 @@ console.log(`Free Mana now: ${formatMana(available)}`);</pre></div>
     <h2>More</h2>
     <ul>
       <li>Every function, what we measured, and the tests:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/koilib-fixes">the tool's README</a>.</li>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/koilib-fixes">the tool's README</a>.</li>
       <li>We are offering these fixes to koilib itself:
-        <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/upstream/koilib-proposal.md">the proposal</a>.</li>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/docs/upstream/koilib-proposal.md">the proposal</a>.</li>
       <li>Tested end to end on the <a href="../local-chain/">local test chain</a>, never on mainnet.</li>
     </ul>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

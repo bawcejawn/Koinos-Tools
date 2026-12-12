@@ -56,7 +56,7 @@
       </div>
       <p class="fingerprint-tip" id="fingerprint-tip" hidden>👆 <strong>One-touch sign-in:</strong> open your key once below, then press "Save with fingerprint". Next time, your fingerprint opens it.</p>
       <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
-      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.github.io</strong>. If it says anything else, close the tab.</p>
+      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.pages.dev</strong>. If it says anything else, close the tab.</p>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>
@@ -152,6 +152,8 @@
     <section class="app-card" id="proof-card" aria-labelledby="proof-title" hidden>
       <h2 id="proof-title">Prove this wallet is yours</h2>
       <p>Signs a short message. It moves no coins and costs nothing. Share the link it makes.</p>
+      <label for="proof-for">Who asked (their name, as in their challenge link)</label>
+      <input id="proof-for" type="text" maxlength="40" autocomplete="off" placeholder="Bob">
       <label for="proof-note">What it is for (optional)</label>
       <input id="proof-note" type="text" maxlength="140" autocomplete="off" placeholder="for the Discord giveaway">
       <label for="proof-challenge">Challenge code from the person asking (optional)</label>
@@ -171,7 +173,7 @@
         <li>Nothing is signed until you press Sign in the "Check before you sign" box.</li>
         <li>For big savings, use a hardware wallet. Pocket Signer is for everyday amounts.</li>
       </ul>
-      <p>Pocket Signer is an extra way in for phone users, next to wallets such as Kondor and Koin Vault. It is free and open source (MIT), made by <a href="https://bawcejawn.github.io/Koinos-Tools/" target="_blank" rel="noopener noreferrer">Koinos Tools</a>.</p>
+      <p>Pocket Signer is an extra way in for phone users, next to wallets such as Kondor and Koin Vault. It is free and open source (MIT), made by <a href="https://koinos-tools.pages.dev/" target="_blank" rel="noopener noreferrer">Koinos Tools</a>.</p>
     </details>
   </main>
   </div>

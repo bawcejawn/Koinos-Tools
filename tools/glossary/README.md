@@ -1,7 +1,7 @@
 # Plain-word glossary
 
 Every Koinos word a beginner meets (Mana, VHP, burn, authority...), one sentence each with a picture.
-Page: https://bawcejawn.github.io/Koinos-Tools/glossary/
+Page: https://koinos-tools.pages.dev/glossary/
 
 ## How it works
 

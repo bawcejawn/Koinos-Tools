@@ -53,6 +53,7 @@ function show() {
       el('p', { class: 'hint', text: `Fingerprint ${c.codeSha256 ? `${c.codeSha256.slice(0, 16)}…` : 'not checked yet'} (checked ${c.checked})` }),
       c.note ? el('p', { text: c.note }) : null,
       c.site ? el('p', {}, el('a', { href: c.site, target: '_blank', rel: 'noopener noreferrer', text: 'Open its site' })) : null,
+      el('p', {}, el('a', { href: `../contract-playground/?address=${encodeURIComponent(c.address)}`, text: 'Try it in the playground' })),
       audit ? auditBlock(familyOf(audit, { address: c.address })) : null,
       r ? el('p', {}, el('span', { class: `pill ${{ same: 'pill-ok', changed: c.updatesOften ? 'pill-warning' : 'pill-danger', gone: 'pill-danger' }[r.status] ?? ''}`, text: { same: 'Same code', changed: 'Code changed', gone: 'Not on this chain', unchecked: 'No fingerprint', error: 'Could not read' }[r.status] }), ' ', el('span', { text: r.text })) : null);
   }));

@@ -174,7 +174,7 @@ function updatedWords(iso) {
 function showUpdated(iso) {
   const when = updatedWords(iso);
   $('updated').textContent = when
-    ? `Data last updated ${when}. New contracts are added about every 30 minutes.`
+    ? `Data last updated ${when}. New contracts are added when the chain memory is refreshed.`
     : 'The file did not say when it was last updated. The lists below are still safe to read.';
 }
 

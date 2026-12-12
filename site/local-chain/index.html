@@ -2,9 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://127.0.0.1:8280; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://127.0.0.1:8280; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local test chain · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Local test chain kit · Koinos Tools">
+  <meta property="og:description" content="A free, private Koinos test chain on your own computer. Try everything safely before mainnet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/local-chain/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="A free, private Koinos test chain on your own computer. Try everything safely before mainnet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -48,24 +60,24 @@
         <ol class="clicks">
           <li>Open <strong>Docker Desktop</strong>. Wait for <strong>Engine running</strong>.</li>
           <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
-          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
+          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
           <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
-        <div class="code"><button type="button" class="copy" data-copy="one-line-have">Copy</button><pre id="one-line-have">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-have">Copy</button><pre id="one-line-have">$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Flocal-chain%2Finstall.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c'</pre></div>
       </section>
 
       <section class="panel" role="tabpanel" id="panel-need" aria-labelledby="tab-need">
         <h3>Don't have Docker? The installer gets it.</h3>
         <ol class="clicks">
           <li><a class="button" href="./install-koinos-test-chain.cmd" download>Download the installer</a></li>
-          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>, then <strong>Yes</strong> when asked. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
+          <li>Open <strong>install-koinos-test-chain.cmd</strong> in your Downloads folder. Click <strong>More info</strong>, then <strong>Run anyway</strong>, then <strong>Yes</strong> when asked. Windows shows <strong>Windows protected your PC</strong> because the file is new and not signed by a company, not because anything is wrong with it. It is a short text file you can <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/site/local-chain/install-koinos-test-chain.cmd">read first</a>.</li>
           <li>Restart your PC when it tells you to.</li>
           <li>Open <strong>Docker Desktop</strong>. Click <strong>Accept</strong>, skip the sign-in, wait for <strong>Engine running</strong>.</li>
           <li>Open <strong>install-koinos-test-chain.cmd</strong> again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>. Then follow the same steps (restart, open Docker Desktop, paste it again).</p>
-        <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/main/tools/local-chain/install.ps1)))</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Flocal-chain%2Finstall.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c'</pre></div>
         <p>Or get Docker yourself: <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free).</p>
       </section>
 
@@ -93,7 +105,7 @@ copy /y machine.config.default machine.config</pre></div></li>
     <p>Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the chain window. Closed the window instead? Paste this into PowerShell to clean up:</p>
     <div class="code"><button type="button" class="copy" data-copy="stop-command">Copy</button><pre id="stop-command">node $HOME\Koinos-Tools\tools\local-chain\src\cli.js stop</pre></div>
     <p>Want to see what the one-line installer does first? Add <code> -CheckOnly</code> at the end.
-      <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/local-chain/install.ps1">Read the script</a>.</p>
+      <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/blob/main/tools/local-chain/install.ps1">Read the script</a>.</p>
 
 
     <h2>Is it running?</h2>
@@ -128,14 +140,14 @@ copy /y machine.config.default machine.config</pre></div></li>
         <li>Node: <code>http://127.0.0.1:8280</code>. Faucet: <code>http://127.0.0.1:8281</code>. Token addresses change every start.</li>
         <li>Official Koinos node v1.5.2 in Docker. A block per transaction, plus one every 3 seconds.</li>
         <li>Keys are made fresh each start, kept in memory only, never shown or saved.</li>
-        <li>More: the <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/local-chain">tool's README</a>.
+        <li>More: the <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/local-chain">tool's README</a>.
           Built on <a href="https://www.npmjs.com/package/@roamin/local-koinos">local-koinos</a> by Roamin and
           <a href="https://github.com/koinos/koinos">koinos/koinos</a>.</li>
       </ul>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

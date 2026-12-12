@@ -58,7 +58,7 @@ for (const tool of pages) {
 
   test(`${tool.page}: ends with the shared footer (source link and license)`, () => {
     const html = read(`site/${tool.page}/index.html`);
-    assert.match(html, /<\/main>\s*<footer>[\s\S]*github\.com\/bawcejawn\/Koinos-Tools[\s\S]*MIT[\s\S]*<\/footer>/);
+    assert.match(html, /<\/main>\s*<footer>[\s\S]*gitlab\.com\/bawcejawn-group\/koinos-tools[\s\S]*MIT[\s\S]*<\/footer>/);
   });
 }
 
@@ -120,7 +120,7 @@ for (const tool of pages) {
 
 // Pages where people act (send, sign, make, draw) are an app: one app card, one card per step, and a
 // line saying where it runs (Carl, 2026-12-06: "a real functional UI ... all of them need this").
-const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'community-polls', 'raffle', 'cross-chain-swap'];
+const ACTION_PAGES = ['escrow', 'airdrop', 'airdrop-claims', 'token-launch', 'token-lock', 'multisig', 'dao-voting', 'community-polls', 'raffle', 'cross-chain-swap', 'egg-hunt', 'boss-raid', 'proof-of-when', 'mana-sponsor'];
 for (const page of ACTION_PAGES) {
   test(`${page}: the tool is one app card that says where it runs`, () => {
     const html = read(`site/${page}/index.html`);

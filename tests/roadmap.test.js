@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { CATEGORIES, renderRoadmap, renderRoadmapStep, roadmapSummary, visibleIds } from '../site/assets/registry.js';
+import { CATEGORIES, renderRoadmap, renderRoadmapStep, renderUpNext, roadmapSummary, upNext, validateRegistry, visibleIds } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -94,24 +94,11 @@ test('roadmap escapes text so tool data cannot inject HTML', () => {
   assert.ok(!step.includes('"x"') && !step.includes('<b>') && !step.includes('a"b'));
 });
 
-test('roadmap page loads its script with a strict content policy', () => {
-  const html = read('site/roadmap/index.html');
-  assert.match(html, /<script type="module" src="\.\.\/assets\/roadmap\.js"><\/script>/);
-  assert.match(html, /id="roadmap"/);
-  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.match(csp, /default-src 'none'/);
-  assert.match(csp, /script-src 'self';/);
-  assert.ok(!csp.includes('unsafe'), 'no unsafe-inline or unsafe-eval');
-  assert.ok(!/<input/i.test(html), 'no input fields');
-  const js = read('site/assets/roadmap.js');
-  assert.match(js, /fetch\('\.\.\/tools\.json'/);
-  assert.match(js, /validateRegistry\(registry\)/);
-  assert.match(js, /renderRoadmap\(registry\)/);
-});
-
-test('hub and README link to the roadmap page', () => {
-  assert.match(read('site/index.html'), /href="\.\/roadmap\/"/);
-  assert.ok(read('README.md').includes('https://bawcejawn.github.io/Koinos-Tools/roadmap/'));
+test('2026-12-12: the roadmap page is gone (Carl scrapped what was planned); nothing links to it', () => {
+  assert.equal(existsSync(new URL('../site/roadmap', import.meta.url)), false);
+  for (const f of ['site/index.html', 'site/assets/shell.js', 'site/assets/contents.js', 'site/book/book.js', 'README.md']) {
+    assert.doesNotMatch(read(f), /roadmap\//, `${f} still links to the roadmap page`);
+  }
 });
 
 // ---- Keeping the roadmap current (Carl, 2026-12-05) ----
@@ -170,4 +157,78 @@ test('every item a research note plans is on the roadmap', () => {
       assert.ok(numbers.has(Number(n)), `docs/research/${file} plans item ${n}, which is missing from site/tools.json`);
     }
   }
+});
+
+// ---- Build order (Carl, 2026-12-09) ----
+// Numbers never move, so what to build next is its own list: buildOrder in site/tools.json.
+
+test('buildOrder picks Next up and is shown on the roadmap, in its order, escaped', () => {
+  const r = { buildOrder: ['dddd', 'a', 'bb'], tools: [tool('a', 'live'), tool('bb', 'planned'), tool('ccc', 'building'), tool('dddd', 'planned', 'wallet', { name: '<b>x' })] };
+  assert.deepEqual(validateRegistry(r), []);
+  assert.deepEqual(upNext(r).map((t) => t.id), ['dddd', 'bb'], 'live items drop out of the list');
+  assert.equal(roadmapSummary(r).next.id, 'dddd', 'the build order wins over list order');
+  const html = renderRoadmap(r);
+  assert.match(html, /<summary>Build order: the next 2<\/summary>/);
+  assert.ok(html.indexOf('data-next="dddd"') < html.indexOf('data-next="bb"'));
+  assert.ok(!html.includes('<b>x') && html.includes('&lt;b&gt;x'));
+  assert.ok(!renderRoadmap({ tools: [tool('a', 'planned')] }).includes('up-next'), 'no list without a buildOrder');
+});
+
+test('buildOrder names only items on the list, once each, never removed ones', () => {
+  const tools = [tool('a', 'planned'), tool('bb', 'removed')];
+  assert.match(validateRegistry({ buildOrder: ['zz'], tools }).join(), /not on the list/);
+  assert.match(validateRegistry({ buildOrder: ['bb'], tools }).join(), /was removed/);
+  assert.match(validateRegistry({ buildOrder: ['a', 'a'], tools }).join(), /twice/);
+  assert.match(validateRegistry({ buildOrder: 'a', tools }).join(), /must be a list/);
+});
+
+test('every planned item is in the build order, and the README lists the same order', () => {
+  const order = registry.buildOrder;
+  assert.deepEqual(validateRegistry(registry), []);
+  for (const t of registry.tools.filter((x) => x.status === 'planned')) {
+    assert.ok(order.includes(t.id), `"${t.name}" is planned, so it needs a place in buildOrder`);
+  }
+  const section = read('README.md').split('### Build order')[1]?.split('\n## ')[0] ?? '';
+  const listed = [...section.matchAll(/^\d+\. .*?#(\d+)\b/gm)].map((m) => Number(m[1]));
+  assert.deepEqual(listed, order.map((id) => registry.tools.find((t) => t.id === id).number),
+    'README "Build order" lists the same items as buildOrder, in the same order');
+});
+
+test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code warnings, dropped ideas removed', () => {
+  const order = registry.buildOrder;
+  // The builders went first and are live; report a scam went live before its same-code warning.
+  for (const id of ['starter-app', 'code-cookbook', 'installable-app', 'report-scam']) {
+    assert.equal(registry.tools.find((t) => t.id === id).status, 'live', id);
+  }
+  assert.equal(registry.tools.find((t) => t.id === 'known-scam-code').status, 'live', 'same-code warnings built after report a scam');
+  for (const id of ['tidy-balances', 'qr-camera', 'nft-viewer', 'every-pool', 'price-embed', 'burn-pools', 'mana-cost-report', 'batch-reads', 'koinos-wrapped']) {
+    assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
+  }
+});
+
+test('2026-12-12: Carl scrapped every unbuilt item: nothing planned or parked, the build order is empty', () => {
+  assert.deepEqual(registry.buildOrder, []);
+  assert.deepEqual(registry.tools.filter((t) => t.status === 'planned').map((t) => t.id), []);
+  assert.deepEqual(registry.tools.filter((t) => t.parked).map((t) => t.id), []);
+  for (const id of ['certificates', 'price-alerts', 'own-domain', 'shop-checkout']) assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
+});
+
+test('the build order says which tool an upgrade becomes part of, and shows parked items', () => {
+  const base = tool('alerts', 'live', 'developer', { name: 'Event alert recipes', page: 'alerts' });
+  const up = tool('price-alerts', 'planned', 'developer', { kind: 'upgrade', upgrades: 'alerts', number: 83 });
+  const later = tool('own-domain', 'planned', 'developer', { parked: 'later' });
+  const html = renderUpNext({ buildOrder: ['price-alerts', 'own-domain'], tools: [base, up, later] });
+  assert.match(html, /data-next="price-alerts">.*?<span class="part-of">part of Event alert recipes/);
+  assert.match(html, /data-next="own-domain">.*?<span class="pill pill-parked">Parked<\/span>/);
+  assert.doesNotMatch(html, /data-next="alerts"/);
+});
+
+test('an item with its own site (Pocket Signer) is never counted or shown as coming soon on the hub', async () => {
+  const { toolTotals, totalsText } = await import('../site/assets/registry.js');
+  assert.equal(totalsText(toolTotals(registry)), `🧰 ${registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length} tools live`);
+  const ps = registry.tools.find((t) => t.id === 'pocket-signer');
+  assert.equal(ps.site, 'https://pocket-signer.pages.dev/');
+  assert.match(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'http://x.example/' })] }).join(), /site must be/);
+  assert.match(validateRegistry({ tools: [tool('a', 'removed', 'wallet', { site: 'https://x.example/' })] }).join(), /site must be/);
+  assert.deepEqual(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'https://x.example/' })] }), []);
 });

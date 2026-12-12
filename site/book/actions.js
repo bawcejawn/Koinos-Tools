@@ -206,7 +206,7 @@ function realBox(ctx, a) {
         .finally(() => { realBusy = false; });
     }, { stay: true, real: true });
   }, 'act-btn secondary');
-  box.append(make('p', 'real-kind', '⛓️ REAL on Koinos mainnet'), make('p', 'act-hint', `Real ${a.token} on the Koinos chain. Free: the book's sponsor pays the Mana.`), go, said);
+  box.append(make('p', 'real-kind', '⛓️ REAL on Koinos mainnet'), make('p', 'act-hint', `Real ${a.token} on the Koinos chain: an educational demo coin with no promised value. Free: the book's sponsor pays the Mana. Only sign in apps you trust: like KOIN, a transaction you sign can send your BUN and FLOUR.`), go, said);
   return box;
 }
 

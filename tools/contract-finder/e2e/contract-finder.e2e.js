@@ -79,6 +79,7 @@ test('contract finder page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('a link opens with its search; a result opens Chain memory; typed HTML stays text', async () => {
     const { page, errors } = await open(`?q=${LIVE_KOIN}`);
     assert.match(await page.textContent('#count'), /1 contract matches/);
+    assert.equal(await page.getAttribute('#results li a:text("Try it in the playground")', 'href'), `../contract-playground/?address=${LIVE_KOIN}`);
     await page.click('#results li h3 a');
     await page.waitForURL(/chain-memory\/\?address=/);
     await page.waitForSelector('#result .card');

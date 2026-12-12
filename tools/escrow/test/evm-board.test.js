@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmOpenListings, readEvmReplies,
+  BOARD_DEPLOYMENTS, BOARD_RUNTIME, BOARD_SEL, boardDeployData, boardFeeToPay, boardIsOpen, buildEvmBoardCancel, buildEvmBoardPrune, buildEvmPost, checkEvmBoard, rankBoard, readEvmListing, readEvmMyListings, readEvmOpenListings, readEvmReplies,
 } from '../src/evm-board.js';
 import { selector } from '../../cross-chain-swap/src/evm.js';
 
@@ -56,7 +56,7 @@ function tuple({ id, kind = 2, ref = '0x0000000000000000000000000000000000000000
 }
 const fakeRpc = (answer) => async (url, opts) => {
   const body = JSON.parse(opts.body);
-  const result = body.method === 'eth_getBlockByNumber' ? { number: '0x1234' } : answer(body.params?.[0]?.data ?? body.method);
+  const result = body.method === 'eth_getBlockByNumber' ? { number: '0x1234' } : body.method === 'eth_chainId' && !answer.chainId ? '0x7a69' : answer(body.params?.[0]?.data ?? body.method);
   return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
 };
 
@@ -105,7 +105,7 @@ test('deploy data and the settings check', async () => {
   assert.equal(boardDeployData('0xab', { feeTo: LISTER, feeToken: ESC, minFee: USD }), `0xab${A(LISTER)}${A(ESC)}${W(USD)}`);
   assert.throws(() => boardDeployData('0xab', { feeTo: LISTER, feeToken: ESC, minFee: 0n }), /more than 0/);
   assert.throws(() => boardDeployData('', { feeTo: LISTER, feeToken: ESC, minFee: USD }), /did not load/);
-  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
   const noCode = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x') });
   assert.equal(noCode.ok, false);
   const other = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x6000') });
@@ -115,6 +115,21 @@ test('deploy data and the settings check', async () => {
     assert.match((await checkEvmBoard('http://x', BOARD, missing, { fetchFn: fakeRpc(() => '0x6000') })).reason, /fee settings/);
   }
   assert.throws(() => buildEvmPost(BOARD, { kind: 2, note: null, days: 1, minFee: USD }), /needs its offer/, 'a null note is empty, not the word null');
+});
+
+test('AB-119: on a mainnet, or any chain not known as a test network, only a pinned board is used (none is pinned yet)', async () => {
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
+  const onChain = (id) => { const f = (m) => (m === 'eth_chainId' ? id : '0x6000'); f.chainId = true; return fakeRpc(f); };
+  for (const id of ['0x2105', '0x1', '0x13e31' /* Blast: in no list */, '0xa4ec' /* Celo */]) {
+    const r = await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: Number(BigInt(id)) }, { fetchFn: onChain(id) });
+    assert.equal(r.ok, false, id);
+    assert.match(r.reason, /not on this chain yet/, id);
+  }
+  const silent = await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain(null) });
+  assert.match(silent.reason, /did not say which chain/);
+  // a known test chain goes on to the code check
+  assert.match((await checkEvmBoard('http://x', BOARD, want, { fetchFn: onChain('0x7a69') })).reason, /not the A Few Pools offer board/);
+  assert.deepEqual(Object.keys(BOARD_DEPLOYMENTS), [], 'no board is deployed yet: pin it in a reviewed PR first');
 });
 
 test('reading the open list (AB-103): every page up to the count, closed ones left out and reported for prune, never twice', async () => {
@@ -165,7 +180,7 @@ test('AB-109: an escrow-deal listing counts only when its escrow checks out and 
   // an escrow that is not the published one is refused before its deal is read
   const noCode = fakeRpc(() => '0x');
   const l = { kind: 1, refContract: ESC, refId: 1n, lister: LISTER };
-  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER, nowMs: 1 }, { fetchFn: noCode })).reason, /does not check out/);
+  assert.match((await checkEvmListing('http://x', l, { feeTo: LISTER, expectChainId: 31337, nowMs: 1 }, { fetchFn: noCode })).reason, /does not check out/);
   await assert.rejects(checkEvmListing('http://x', l, { feeTo: LISTER }, { fetchFn: noCode }), /chain time/, 'the time is needed (an expired deal is not shown)');
   // maker, open state and deadline against the real escrow: e2e/evm-board.e2e.js
 });
@@ -207,10 +222,88 @@ test('paged reads use one block for every page, and say when the list was not re
 });
 
 test('settings are read strictly: an odd answer is refused cleanly', async () => {
-  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD, expectChainId: 31337 };
   const sha = Object.keys(BOARD_RUNTIME)[0];
   assert.ok(sha);
   // code that is not ours never gets as far as the settings; the strict reader itself:
   const odd = await checkEvmBoard('http://x', BOARD, want, { fetchFn: fakeRpc(() => '0x01') });
   assert.equal(odd.ok, false);
+});
+
+test('AB-104: the plain lists still say when they were not read to the end (free messages can flood past 4 pages)', async () => {
+  const msg = (id) => tuple({ id: BigInt(id), kind: 3n, refId: 7n, note: 'm', expires: 10_000n });
+  const many = Array.from({ length: 50 }, (_, i) => msg(i + 1));
+  let at = 32 * 50;
+  const heads = many.map((m) => { const h = W(at); at += m.length / 2; return h; }).join('');
+  const page = `0x${W(32)}${W(50)}${heads}${many.join('')}`;
+  const node = (count) => fakeRpc((data) => (data.startsWith(BOARD_SEL.openReplyCount) ? `0x${W(count)}` : page));
+  const flooded = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: node(250) });
+  assert.ok(Array.isArray(flooded));
+  assert.equal(flooded.complete, false, '250 messages, 4 pages of 50: the page must say there are more');
+  const all = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1 }, { fetchFn: node(50) });
+  assert.equal(all.complete, true);
+});
+
+test('AB-110: my listings show each listing once and only my own, even when a node repeats one', async () => {
+  const t = tuple({ id: 1n, expires: 10_000n });
+  const repeated = `0x${W(32)}${W(2)}${W(64)}${W(64)}${t}`;
+  await assert.rejects(readEvmMyListings('http://x', BOARD, LISTER, { fetchFn: fakeRpc(() => repeated) }), /can't read/);
+  const t2 = tuple({ id: 1n, expires: 10_000n });
+  const twice = `0x${W(32)}${W(2)}${W(64)}${W(64 + t.length / 2)}${t}${t2}`;
+  const mine = await readEvmMyListings('http://x', BOARD, LISTER, { fetchFn: fakeRpc(() => twice) });
+  assert.deepEqual(mine.map((l) => l.id), [1n]);
+  const other = await readEvmMyListings('http://x', BOARD, '0x4444444444444444444444444444444444444444', { fetchFn: fakeRpc(() => twice) });
+  assert.deepEqual(other, [], 'entries by another wallet are not shown as mine');
+});
+
+test('AB-104: a flood of free messages can\'t bury a reply for good: read on from nextPage, or keep only chosen wallets', async () => {
+  // 130 open messages on listing 7: read 50 per page; page k holds ids k*50+1 ..
+  const pageAt = (skip) => {
+    const n = Math.max(0, Math.min(50, 130 - skip));
+    const items = Array.from({ length: n }, (_, i) => tuple({ id: BigInt(skip + i + 1), kind: 3n, refId: 7n, note: 'm', expires: 10_000n }));
+    let at = 32 * n;
+    const heads = items.map((m) => { const h = W(at); at += m.length / 2; return h; }).join('');
+    return `0x${W(32)}${W(n)}${heads}${items.join('')}`;
+  };
+  const skips = [];
+  const fetchFn = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    const data = body.params?.[0]?.data ?? '';
+    let result;
+    if (body.method === 'eth_getBlockByNumber') result = { number: '0x99' };
+    else if (data.startsWith(BOARD_SEL.openReplyCount)) result = `0x${W(130)}`;
+    else {
+      const skip = Number(BigInt(`0x${data.slice(74, 138)}`));
+      skips.push(skip);
+      result = pageAt(skip);
+    }
+    return { ok: true, json: async () => ({ jsonrpc: '2.0', id: body.id, result }) };
+  };
+  const first = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 1, details: true }, { fetchFn });
+  assert.equal(first.complete, false);
+  assert.equal(first.nextPage, 1);
+  const rest = await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 4, startPage: first.nextPage, details: true }, { fetchFn });
+  assert.deepEqual(skips, [0, 50, 100]);
+  assert.equal(rest.list.length, 80);
+  assert.equal(rest.complete, true);
+  assert.equal(rest.nextPage, null);
+  // only the wallets you are talking to: LISTER wrote these; another wallet's filter shows none
+  assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: [LISTER] }, { fetchFn })).length, 130);
+  assert.equal((await readEvmReplies('http://x', BOARD, 7n, { nowMs: 1, pages: 3, from: ESC }, { fetchFn })).length, 0);
+});
+
+test('AB-150: checkEvmBoard checks the node against the chain the page is on, and refuses when the page says none', async () => {
+  const want = { feeTo: LISTER, feeToken: ESC, minFee: USD };
+  let asked = 0;
+  const node = (id) => fakeRpc(Object.assign((m) => { if (m === 'eth_getCode') asked += 1; return m === 'eth_chainId' ? id : '0x6000'; }, { chainId: true }));
+  for (const expectChainId of [undefined, null, 0, '', 'base', -1, 2.5]) {
+    const r = await checkEvmBoard('http://x', BOARD, { ...want, expectChainId }, { fetchFn: node('0x7a69') });
+    assert.match(r.reason, /did not say which chain it is on/, String(expectChainId));
+  }
+  // a node that says 31337 (a test chain) to a Base page: refused before any code is read
+  assert.match((await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: 8453 }, { fetchFn: node('0x7a69') })).reason, /different chain than the one picked/);
+  assert.equal(asked, 0);
+  // the page and the node agree on a test chain: it goes on to the code check
+  assert.match((await checkEvmBoard('http://x', BOARD, { ...want, expectChainId: 31337 }, { fetchFn: node('0x7a69') })).reason, /not the A Few Pools offer board/);
+  assert.equal(asked, 1);
 });

@@ -51,10 +51,12 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
   const count = async () => BigInt(await evm.raw('eth_call', [{ to: BOARD, data: selector('listingCount()') }, 'latest']));
 
   await t.test('settings are fixed at deploy and checked by the library; bad deploys are refused', async () => {
-    const c = await checkEvmBoard(evm.url, BOARD, { feeTo: FEE, feeToken: USDC, minFee: USD });
+    const c = await checkEvmBoard(evm.url, BOARD, { feeTo: FEE, feeToken: USDC, minFee: USD, expectChainId: 31337 });
     assert.equal(c.ok, true, c.reason);
     assert.equal(c.template, 'afp-board/1');
-    const want = { feeTo: FEE, feeToken: USDC, minFee: USD };
+    const want = { feeTo: FEE, feeToken: USDC, minFee: USD, expectChainId: 31337 };
+    assert.equal((await checkEvmBoard(evm.url, BOARD, { ...want, expectChainId: undefined })).ok, false, 'the page did not say its chain (AB-150)');
+    assert.equal((await checkEvmBoard(evm.url, BOARD, { ...want, expectChainId: 8453 })).ok, false, 'a Base page on a node of another chain (AB-150)');
     assert.equal((await checkEvmBoard(evm.url, BOARD, { ...want, feeTo: A })).ok, false, 'another fee wallet');
     assert.equal((await checkEvmBoard(evm.url, BOARD, { ...want, feeToken: USDT })).ok, false, 'another fee token');
     assert.equal((await checkEvmBoard(evm.url, BOARD, { ...want, minFee: 2n * USD })).ok, false, 'another minimum');
@@ -323,7 +325,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
       await evm.send(D, { to: USDC, data: `${selector('mint(address,uint256)')}${addrWord(B)}${word(5n * USD)}` });
       await evm.send(B, { to: USDC, data: `${selector('approve(address,uint256)')}${addrWord(E)}${word(5n * USD)}` });
       const t0 = await now();
-      await evm.send(B, buildEvmMake(E, { sellToken: USDC, sellAmount: 5n * USD, wantToken: NATIVE, wantAmount: 10n ** 15n, taker: null, deadlineMs: t0 + days * 86400_000, nowMs: t0 }));
+      await evm.send(B, buildEvmMake(E, { sellToken: USDC, sellAmount: 5n * USD, wantToken: NATIVE, wantAmount: 10n ** 15n, taker: null, deadlineMs: t0 + days * 86400_000, nowMs: t0, template: 'afp-escrow-fee/3' }));
       return BigInt(await evm.raw('eth_call', [{ to: E, data: selector('dealCount()') }, 'latest']));
     };
     const id = await deal(3);
@@ -331,7 +333,7 @@ test('EVM offer board (afp-board/1) on a local chain', { timeout: 10 * 60_000 },
     const byMaker = await readEvmListing(evm.url, BOARD, await count());
     await post(C, { kind: 1, refContract: E, refId: id });
     const byOther = await readEvmListing(evm.url, BOARD, await count());
-    const opts = { feeTo: FEE, nowMs: await now() };
+    const opts = { feeTo: FEE, expectChainId: 31337, nowMs: await now() };
     const good = await checkEvmListing(evm.url, byMaker, opts);
     assert.equal(good.ok, true, good.reason);
     assert.match((await checkEvmListing(evm.url, byOther, opts)).reason, /not posted by the deal's maker/);

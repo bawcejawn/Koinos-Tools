@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BUILT_CODE, TOOL_SOURCES } from '../../../scripts/build-site.js';
+import { fullCheckRunsScript, publishCommands } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -65,11 +66,11 @@ test('the site build copies the tool code and the built template', () => {
   assert.match(read('.gitignore'), /^tools\/token-launch\/contract\/build\/$/m);
 });
 
-test('the Pages workflow builds the template before the site, and CI runs the end-to-end test', () => {
-  const pages = read('.github/workflows/pages.yml');
-  assert.ok(pages.indexOf('run: npm run build:token-contract') > 0);
-  assert.ok(pages.indexOf('run: npm run build:token-contract') < pages.indexOf('run: npm run build:site'));
-  assert.match(read('.github/workflows/ci.yml'), /run: npm run test:token-launch/);
+test('a publish builds the template before the site, and full-check runs the end-to-end test', () => {
+  const pages = publishCommands().join('\n');
+  assert.ok(pages.indexOf('npm run build:token-contract') > 0);
+  assert.ok(pages.indexOf('npm run build:token-contract') < pages.indexOf('npm run build:site'));
+  assert.ok(fullCheckRunsScript('test:token-launch'), 'npm run full-check runs test:token-launch');
 });
 
 test('UX fix 7: bad values are caught as the person types, and the KOIN needed is shown at the top', async () => {

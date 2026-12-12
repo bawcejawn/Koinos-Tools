@@ -53,3 +53,25 @@ swap, running out of time, a pre-loaded fake wallet, and the page in a browser w
 ### Review
 
 Independent review before merge (rule 1): see the pull request.
+
+## Version 2 (audit AB-032, AB-121)
+
+The Dec 10 audit found two holes in version 1, which was never uploaded to mainnet:
+
+- **AB-032**: the second approval ran the calls in the approving owner's own transaction, so their signature was
+  in it. A proposal could then move that owner's own coins. Version 1 tried to refuse calls that name an owner,
+  which is a list that can never be complete.
+- **AB-121**: an approval named only a proposal number, so a lying node could show an owner other calls than the
+  ones stored.
+
+Version 2 (`koinos-tools-multisig/2`):
+
+- `approve` carries the SHA-256 of the encoded `call_list` the owner reviewed; the wallet refuses a mismatch.
+  Approving never runs anything.
+- A proposal with 2 approvals runs through `execute`, in a transaction whose payer is the multisig itself and whose
+  only signature is a throwaway key the page makes. The chain needs at least one signature; the multisig's
+  `authorize(transaction_application)` pays only for exactly one `execute` call to itself, with no owner (and not its
+  own old key) among the signers, Mana limit at most 10 KOIN, for a proposal that is ready, at most one paid try per
+  proposal every 2 minutes (the try is written in `authorize`, which keeps its writes even if the run reverts).
+- So no owner's signature is ever in the transaction where a proposal's calls run, and a call that tries to move an
+  owner's coins is refused by the token itself. Tested on a real local chain in `tools/multisig/e2e`.

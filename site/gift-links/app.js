@@ -253,9 +253,15 @@ $('make-gift').addEventListener('click', async () => {
 
 // ---- my gifts ----
 
-async function showMine() {
+$('older-gifts').addEventListener('click', () => showMine({ older: true }));
+
+async function showMine({ older = false } = {}) {
   const list = $('mine');
-  list.replaceChildren();
+  if (!older) {
+    list.replaceChildren();
+    state.mineNext = null;
+  }
+  $('older-gifts').hidden = true;
   if (!state.connected || !ADDRESS.test(contract())) return;
   try {
     const { rpc: url } = net();
@@ -263,7 +269,10 @@ async function showMine() {
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
     if (!c.ok) return;
     const now = await chainNow(p);
-    const { gifts: mine, more } = await listGiverGifts({ provider: p, contract: contract(), giver: state.connected });
+    const { gifts: mine, more, next } = await listGiverGifts({ provider: p, contract: contract(), giver: state.connected, start: older ? state.mineNext : '0' });
+    // AB-139: junk entries can't bury your own gifts: "Show older" reads on from where this stopped.
+    state.mineNext = more ? next : null;
+    $('older-gifts').hidden = !state.mineNext;
     const metas = {};
     for (const g of mine) if (!metas[g.token]) metas[g.token] = await readTokenMeta(url, p, g.token).catch(() => null);
     for (const g of mine) {
@@ -276,7 +285,8 @@ async function showMine() {
       }
       list.append(item);
     }
-    say('mine-status', mine.length ? (more ? 'Showing your 20 newest gifts.' : '') : 'No gifts made from this wallet yet.');
+    const shown = list.children.length;
+    say('mine-status', shown ? (more ? `Showing ${shown} of your gifts, newest first. Press Show older gifts for more.` : '') : (more ? 'None of your gifts in the newest entries. Press Show older gifts to read on.' : 'No gifts made from this wallet yet.'));
   } catch (e) {
     say('mine-status', plainError(e), 'bad');
   }

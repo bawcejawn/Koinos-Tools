@@ -448,6 +448,11 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // Zero-amount fake records: a contract can't send or burn 0 "from" someone else.
     await assert.rejects(sendOps(relayKey, [await viaRelay('transfer', { from: W2, to: RP, value: '0' })]), /not authorized|authoriz/i);
     await assert.rejects(sendOps(relayKey, [await viaRelay('burn', { from: W2, value: '0' })]), /not authorized|authoriz/i);
+    // AB-025: W2's OWN signature does not let a contract move W2's tokens (no allowance: refused, nothing moves).
+    await assert.rejects(sendOps(w2, [await viaRelay('transfer', { from: W2, to: RP, value: '5' })]), /not authorized/);
+    await assert.rejects(sendOps(w2, [await viaRelay('burn', { from: W2, value: '5' })]), /not authorized/);
+    await assert.rejects(sendOps(w2, [await viaRelay('approve', { owner: W2, spender: RP, value: '5' })]), /not authorized/);
+    await checkChain('after the signed-through-a-contract attempts');
     // The wallet itself may still send 0 (KCS-4 behaviour).
     await sendOps(w2, [(await t3(w2).transfer({ from: W2, to: W3, value: '0' }, { onlyOperation: true })).operation]);
     // Tiny sells pay the tax (rounded up): 1 unit to the pool costs 2.
@@ -658,6 +663,14 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       await assert.rejects(sendOps(relayKey, [await viaRelay(T4, 'transfer', { from: RP, to: W2, value: '1' })]), /more than the launch limit of 22000/);
       await sendOps(w1, [await op(T4, w1, 'transfer', { from: W1, to: W2, value: '1' })]); // the owner is tax-free: skips the limits
       await sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: W3, value: '1' })]); // to a tax-free address: skips them too
+      // AB-135: a shared contract (escrow, lock, gift, airdrop: here a stand-in contract, not a pool) holds many
+      // people's tokens. Filled past the wallet limit, it still takes everyone's deposits: the limit counts plain wallets.
+      const sharedKey = await chain.newAccount({ koin: '100', token: '0' });
+      const SC = sharedKey.getAddress();
+      await chain.send([{ upload_contract: { contract_id: SC, bytecode: utils.encodeBase64url(readFileSync(RELAY)), abi: '' } }], [sharedKey]);
+      await sendOps(w1, [await op(T4, w1, 'transfer', { from: W1, to: SC, value: '22000' })]);
+      await sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: SC, value: '1' })]);
+      assert.equal(await balance(SC, T4), 22_001n, 'the shared contract is over the wallet limit and still takes deposits');
       // A sell over the trade limit is refused (W2 pays the 10% sell tax on top when it goes through).
       await assert.rejects(sendOps(w2, [await op(T4, w2, 'transfer', { from: W2, to: RP, value: '11001' })]), /over the launch limit/);
       // Tighter is refused; looser and removing work.

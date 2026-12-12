@@ -84,7 +84,7 @@ test('links round-trip, and damaged links are refused in plain words', async () 
   assert.equal(req.token, KOIN);
   assert.equal(req.name, 'sam-bakery');
   const link = requestLink(req);
-  assert.equal(link, `https://bawcejawn.github.io/Koinos-Tools/pay-links/?to=${SAM}&name=sam-bakery&amount=50&note=Bread+for+Friday&id=${ID}`);
+  assert.equal(link, `https://koinos-tools.pages.dev/pay-links/?to=${SAM}&name=sam-bakery&amount=50&note=Bread+for+Friday&id=${ID}`);
   assert.deepEqual(await readRequestLink(new URL(link).search), req);
   const other = await checkRequest({ to: SAM, token: OTHER_TOKEN, amount: '1.5', id: ID });
   assert.match(requestLink(other, 'http://127.0.0.1:8080/pay-links/#x'), new RegExp(`^http://127\\.0\\.0\\.1:8080/pay-links/\\?to=${SAM}&token=${OTHER_TOKEN}&amount=1\\.5&id=${ID}$`));
@@ -196,4 +196,24 @@ test('review fixes: token names are one short plain line; a token calling itself
   assert.equal(t.fakeKoin, true);
   const real = await readRequestToken('https://api.koinos.io', await checkRequest({ to: SAM, amount: '1', id: ID }), { fetchFn: historyNode({}).fetchFn });
   assert.equal(real.fakeKoin, false);
+});
+
+test('receipts: only for a paid request; amounts, payers, transactions and the check link', async () => {
+  const { receiptFor, receiptText } = await import('../src/receipt.js');
+  const req = { id: 'AbCdEfGh1234', to: '1Payee', name: 'sam', note: 'Two loaves' };
+  const token = { symbol: 'KOIN', decimals: 8 };
+  const result = { status: 'paid', paid: 5n * 10n ** 8n, payments: [{ from: '1Jo', arrived: 3n * 10n ** 8n, txId: '0x1220aa' }, { from: '1Jo', arrived: 2n * 10n ** 8n, txId: '0x1220bb' }] };
+  assert.throws(() => receiptFor({ req, token, result: { ...result, status: 'part' }, link: 'x' }), /only made once the request is paid/);
+  const r = receiptFor({ req, token, result, link: 'https://koinos-tools.pages.dev/pay-links/?to=1Payee', now: new Date('2026-12-11T10:00:00Z') });
+  assert.equal(r.amount, '5');
+  assert.deepEqual(r.payments.map((p) => [p.amount, p.txId]), [['3', '0x1220aa'], ['2', '0x1220bb']]);
+  const text = receiptText(r);
+  assert.match(text, /^Receipt AbCdEfGh1234\nPaid: 5 KOIN\nTo: 1Payee \(@sam\)\nFor: Two loaves\n/);
+  assert.match(text, /From 1Jo: 3 KOIN, transaction 0x1220aa/);
+  assert.match(text, /Checked on chain: 2026-12-11\nAnyone can check it again: https:\/\/koinos-tools\.pages\.dev\/pay-links\/\?to=1Payee$/);
+});
+
+test('AB-145: a pay link note loses bidi isolates and blank letters', async () => {
+  const { cleanNote } = await import('../src/request.js');
+  assert.equal(cleanNote('Rent⁦ forㅤ May⁩­'), 'Rent for May');
 });

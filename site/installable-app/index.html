@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Install the hub as an app · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Install the hub as an app · Koinos Tools">
+  <meta property="og:description" content="Add Koinos Tools to your phone's home screen. It opens like an app, and pages you opened still open without internet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/installable-app/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Add Koinos Tools to your phone's home screen. It opens like an app, and pages you opened still open without internet.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">📱</span><h1>Install the hub as an app</h1></div>
+    <p class="tagline">Keep Koinos Tools one tap away on your phone.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>No app store</li><li>Phones and computers</li><li>Opened pages work offline</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Koinos Tools on your home screen, with its own icon. It opens full screen like an app, with no app store and nothing to download.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>The tools you use every day are one tap away. Pages you opened before still open without internet, and online you always get the newest version.</p>
+        <p class="example"><strong>Example:</strong> you check your Mana every morning. You tap the Koinos Tools icon on your phone and you are there.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open this page on your phone (or computer).</li>
+      <li>Press <strong>Install Koinos Tools</strong>. If your browser has no install box, follow the 3 taps shown.</li>
+      <li>Find the Koinos Tools icon on your home screen and tap it.</li>
+    </ol>
+    <p class="notice safe">The app is this same website. It never asks for a private key or seed phrase, and the saved copy holds only the site's own pages.</p>
+
+    <section class="app-card" aria-label="Install Koinos Tools">
+      <p id="state" class="result" role="status" aria-live="polite">Checking this browser…</p>
+      <p><button id="install" type="button">📲 Install Koinos Tools</button></p>
+      <div id="steps-box" hidden>
+        <p id="steps-title"></p>
+        <ol id="steps" class="steps"></ol>
+      </div>
+      <h3>Offline copy</h3>
+      <p id="saved" class="note">…</p>
+      <p><button id="clear" type="button" class="secondary">Clear the saved copy</button></p>
+      <h3>Share it</h3>
+      <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link">https://koinos-tools.pages.dev/</pre></div>
+    </section>
+
+    <details>
+      <summary>More details: how it works, what already exists</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>A web app manifest (<code>app.webmanifest</code>) gives the name, icon and colors; every page links it, so you can install from any page.</li>
+        <li>A small service worker (<code>sw.js</code>) fetches every page fresh when you are online and keeps a copy for when you are not. It touches only this site's own files: never nodes, wallets, other sites, or the preview add-on other apps load.</li>
+        <li>Tools that read the chain or send still need internet. Your wallet connection stays as before (public addresses only).</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Phones can install any website that has a manifest (a "progressive web app"). Sam's picture book already works this way. Code and tests: <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/installable-app">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

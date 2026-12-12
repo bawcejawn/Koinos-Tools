@@ -7,6 +7,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, depositStyle, tokenHasApprove, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
+  UNVERIFIED_RISK, unverifiedActionTokens,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
@@ -192,6 +193,14 @@ async function verifiedTokens() {
   return state.verified;
 }
 
+// AB-122: on mainnet, tokens that are not on the verified token list (their code runs in your transaction).
+async function riskyTokens(tokens) {
+  const network = conn().net.network;
+  return unverifiedActionTokens(tokens.filter((t) => ADDRESS.test(String(t))), network, network === 'mainnet' ? await verifiedTokens() : []);
+}
+const riskNote = (tokens) => el('p', { class: 'warn' }, el('strong', { text: 'Not on the verified token list: ' }),
+  `${tokens.join(', ')}. ${UNVERIFIED_RISK} Anyone can make a lock or pool in any token, for any wallet. Only use it if you know who made it.`);
+
 // Allowances the token lock's address gave (only possible before it was set up): nothing can cancel them,
 // and their spenders can take the tokens held here. Only its history up to the proven set-up is read.
 let allowanceCheck = 0;
@@ -245,18 +254,25 @@ async function lockItem(lock) {
   }));
   li.append(el('p', { text: `Claimed ${await show(lock.claimed, lock.token)}; can be claimed now: ${await show(lock.claimable, lock.token)}.` }));
   li.append(el('p', {}, 'Token ', el('code', { class: 'addr', text: lock.token }), '. Pays ', el('code', { class: 'addr', text: lock.beneficiary }), '.'));
+  const risky = await riskyTokens([lock.token]);
+  if (risky.length) {
+    li.className = 'finding level-danger';
+    li.append(riskNote(risky));
+  }
   const actions = el('div', { class: 'entry-actions' });
   const button = (text, fn) => {
     const b = el('button', { type: 'button', class: 'secondary', text });
     b.addEventListener('click', fn);
     actions.append(b);
   };
-  if (lock.claimable > 0n) button('Claim', () => prepare('claim_lock', { lock }));
+  // An unverified token is never offered as a plain Claim: the label says so and the review asks for the risk tick.
+  if (lock.claimable > 0n) button(risky.length ? 'Claim (unverified token)' : 'Claim', () => prepare('claim_lock', { lock }));
   const mine = state.accounts.some((a) => a.address === lock.beneficiary);
   if (mine && d.left > 0n) {
     button('Hand over', () => prepare('set_beneficiary', { lock }));
     if (d.kind === 'all at once') button('Lock longer', () => prepare('extend_lock', { lock }));
   }
+  if (risky.length) button('Hide', () => li.remove());
   li.append(actions);
   return li;
 }
@@ -338,6 +354,11 @@ async function poolItem(pool) {
       li.append(el('p', { text: `Your wallet: staked ${await show(stake.staked, pool.stakeToken)}, rewards to collect ${await show(stake.earned, pool.rewardToken)}${pool.bonusToken ? `, bonus to collect ${await show(stake.bonusEarned, pool.bonusToken)}` : ''}.${stake.unlockMs > BigInt(Date.now()) ? ` Locked until ${when(stake.unlockMs)}.` : ''}` }));
     } catch { /* shown without the wallet's part */ }
   }
+  const poolRisky = await riskyTokens([pool.stakeToken, pool.rewardToken, pool.bonusToken].filter(Boolean));
+  if (poolRisky.length) {
+    li.className = 'finding level-danger';
+    li.append(riskNote(poolRisky));
+  }
   const actions = el('div', { class: 'entry-actions' });
   const button = (text, fn) => {
     const b = el('button', { type: 'button', class: 'secondary', text });
@@ -354,6 +375,7 @@ async function poolItem(pool) {
     button('Loosen limits', () => prepare('loosen_pool_limits', { pool }));
     button('Hand over admin', () => prepare('set_pool_admin', { pool }));
   }
+  if (poolRisky.length) button('Hide', () => li.remove());
   li.append(actions);
   return li;
 }
@@ -395,6 +417,8 @@ function clearReview() {
   $('review').className = '';
   $('confirm-row').hidden = true;
   $('confirm').checked = false;
+  $('risk-row').hidden = true;
+  $('risk-ok').checked = false;
   $('send').disabled = true;
 }
 
@@ -450,11 +474,14 @@ async function review() {
         }
       } catch { /* not a launch token, or not readable: nothing to add */ }
     }
-    state.built = { ...built, kind, wallet };
+    const risky = await riskyTokens(built.tokens);
+    if (risky.length) built.lines.push(`Warning: ${risky.join(', ')} is not on the verified token list. ${UNVERIFIED_RISK}`);
+    state.built = { ...built, kind, wallet, risky };
     const box = $('review');
-    box.className = `answer ${built.oneWay ? 'unsure' : 'good'}`;
+    box.className = `answer ${built.oneWay || risky.length ? 'unsure' : 'good'}`;
     box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to:' })), el('ul', {}, ...built.lines.map((l) => el('li', { text: l }))));
     $('confirm-row').hidden = !built.oneWay;
+    $('risk-row').hidden = !risky.length;
     $('send').disabled = state.busy;
     say('status', 'Read what will happen, then press Send. Kondor opens twice: a free test run, then the real one.', 'ok');
   } catch (e) {
@@ -519,6 +546,10 @@ $('send').addEventListener('click', async () => {
     say('status', 'Tick "I understand this can never be undone" first.', 'bad');
     return;
   }
+  if (state.built.risky?.length && !$('risk-ok').checked) {
+    say('status', `Tick "I understand the risk" first. ${UNVERIFIED_RISK}`, 'bad');
+    return;
+  }
   const built = state.built;
   let step = 'start';
   setBusy(true);
@@ -533,7 +564,8 @@ $('send').addEventListener('click', async () => {
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Done. Reading again…',
     };
-    const sent = await sendAction({ provider, nodeUrl, signer: kondorSigner(built.wallet), locker: state.locker, built, network: net.network, onStep: (s) => { step = s; say('status', steps[s] ?? s); } });
+    const sent = await sendAction({ provider, nodeUrl, signer: kondorSigner(built.wallet), locker: state.locker, built, network: net.network,
+      verified: net.network === 'mainnet' ? await verifiedTokens() : [], allowUnverified: $('risk-ok').checked, onStep: (s) => { step = s; say('status', steps[s] ?? s); } });
     clearReview();
     $('act-fields').hidden = true;
     say('status', `Done (block ${sent.blockNumber}).`, 'ok');

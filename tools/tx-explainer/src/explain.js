@@ -23,7 +23,7 @@ import {
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
 
@@ -132,7 +132,7 @@ export function showValue(value) {
 export function makeContext({ chainId = MAINNET_CHAIN_ID, files = {}, notes = [], registry = null, abis = {}, chain = null } = {}) {
   const checked = checkFiles(files);
   const knowledge = buildKnowledge({ chainId, ...checked.files, apps: KNOWN_APPS, notes: [...notes, ...checked.notes] });
-  const onThisChain = registry && registry.chainId === chainId;
+  const onThisChain = registry && sameChainId(registry.chainId, chainId);
   const cleanAbis = {};
   for (const [id, abi] of Object.entries(abis ?? {})) {
     try {
@@ -155,7 +155,7 @@ export function makeContext({ chainId = MAINNET_CHAIN_ID, files = {}, notes = []
  * Reads the ABI registry and its ABI files from this site (or a copy of it). A damaged registry is
  * not used; an ABI file that cannot be read is left out. Returns { registry, abis, notes }.
  */
-export async function loadAbiRegistry(base = 'https://bawcejawn.github.io/Koinos-Tools/', { fetchFn = globalThis.fetch } = {}) {
+export async function loadAbiRegistry(base = 'https://koinos-tools.pages.dev/', { fetchFn = globalThis.fetch } = {}) {
   const notes = [];
   const get = async (path) => {
     const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });
@@ -406,7 +406,11 @@ function explainSystem(op) {
 
 // ---- events (from a receipt, when the transaction was already sent) ----
 
-async function explainEvent(ctx, event) {
+/**
+ * One event in plain words: { source, name, text, args? } (args only when a checked ABI decoded it).
+ * Used by the transaction explainer and the event decoder (item 103). Never decodes with an ABI from the chain.
+ */
+export async function explainEvent(ctx, event) {
   const source = String(event?.source ?? '');
   const name = String(event?.name ?? '');
   const base = { source, name };
@@ -428,6 +432,7 @@ async function explainEvent(ctx, event) {
   }
   if (!decoded) return { ...base, text: `${showValue(name)} from ${source} (no description to read it).` };
   const a = decoded.args ?? {};
+  base.args = a;
   if (/transfer_event$/.test(name) || /mint_event$/.test(name) || /burn_event$/.test(name) || /approve_event$/.test(name)) {
     const token = await tokenFor(ctx, source);
     if (/transfer_event$/.test(name)) return { ...base, text: `${amountText(a.value, token)} moved from ${a.from} to ${a.to}.` };

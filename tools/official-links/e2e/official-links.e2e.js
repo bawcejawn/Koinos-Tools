@@ -44,6 +44,36 @@ test('official-links page', { timeout: 3 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('a whole message: scam signs, its links checked, shown as text, nothing opened', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site });
+    const outside = [];
+    page.on('request', (r) => { if (!r.url().startsWith(site)) outside.push(r.url()); });
+    page.on('popup', () => outside.push('a new window'));
+    await page.goto(base);
+    await page.waitForSelector('.project-card');
+    await page.fill('#message', 'URGENT <b>support team</b> here: claim your airdrop at https://k0indx.com/airdrop and type your seed phrase.');
+    await page.click('#msg-check');
+    await page.waitForSelector('#msg-verdict:not([hidden])');
+    const text = await page.textContent('#msg-verdict');
+    assert.match(text, /This looks like a scam/);
+    assert.match(text, /Asks for your seed phrase, key or password/);
+    assert.match(text, /Rushes you/);
+    assert.match(text, /k0indx\.com\/airdrop[\s\S]*NOT KoinDX/);
+    assert.equal(await page.locator('#msg-verdict b').count(), 0, 'the message is shown as text');
+    await page.fill('#message', 'See you at 7 for pizza');
+    await page.click('#msg-check');
+    await page.waitForFunction(() => /No common scam signs found/.test(document.querySelector('#msg-verdict').textContent));
+    await page.fill('#message', '');
+    await page.click('#msg-check');
+    await page.waitForFunction(() => /Paste the message first/.test(document.querySelector('#msg-status').textContent));
+    assert.deepEqual(node.calls, []);
+    assert.deepEqual(outside, []);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('project cards: A Few Pools first among apps, a filter, links open in a new tab, contracts link to the safety check', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site });

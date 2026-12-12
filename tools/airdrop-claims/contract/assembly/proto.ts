@@ -72,6 +72,8 @@ export namespace claims {
       if (message.max_expiry_ms != 0) { writer.uint32(48); writer.uint64(message.max_expiry_ms); }
       if (message.max_claims != 0) { writer.uint32(56); writer.uint32(message.max_claims); }
       if (message.max_rate_ppm != 0) { writer.uint32(64); writer.uint32(message.max_rate_ppm); }
+      if (message.setup_transaction.length != 0) { writer.uint32(74); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(80); writer.uint64(message.setup_height); }
     }
 
     static decode(reader: Reader, length: i32): contract_info {
@@ -88,6 +90,8 @@ export namespace claims {
           case 6: message.max_expiry_ms = reader.uint64(); break;
           case 7: message.max_claims = reader.uint32(); break;
           case 8: message.max_rate_ppm = reader.uint32(); break;
+          case 9: message.setup_transaction = reader.bytes(); break;
+          case 10: message.setup_height = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -102,6 +106,32 @@ export namespace claims {
     max_expiry_ms: u64 = 0;
     max_claims: u32 = 0;
     max_rate_ppm: u32 = 0;
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
+  }
+
+  export class setup_info {
+    static encode(message: setup_info, writer: Writer): void {
+      if (message.setup_transaction.length != 0) { writer.uint32(10); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(16); writer.uint64(message.setup_height); }
+    }
+
+    static decode(reader: Reader, length: i32): setup_info {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new setup_info();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.setup_transaction = reader.bytes(); break;
+          case 2: message.setup_height = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
   }
 
   export class campaign {

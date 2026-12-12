@@ -13,7 +13,7 @@
 //    textContent, never as HTML.
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
-import { NodeError, TEST_COPY_NOTE, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { NodeError, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // A uint64 allowance of 2^64 - 1 means "no limit": the spender can take everything.
@@ -618,8 +618,8 @@ export function describeError(error, step) {
   if ((step === 'wait' || step === 'confirm') && !/reverted|refused/i.test(message)) {
     return 'The cancel was sent, but the node did not confirm it in time. Click "Check allowances" again before cancelling again.';
   }
-  if (error?.fromWallet && (step === 'connect' || step === 'estimate' || step === 'sign') && /\b(reject(ed)?|denied|declined|cancell?ed by (the )?user|user (closed|cancell?ed))\b/i.test(message)) {
-    return error?.afterTestRun ? `You said no in Kondor. ${TEST_COPY_NOTE}` : 'You said no in Kondor. Nothing was sent.';
+  if (error?.fromWallet && (step === 'connect' || step === 'estimate' || step === 'sign') && WALLET_SAID_NO.test(message)) {
+    return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;
   }
   return explainError(error)?.message ?? message;
 }

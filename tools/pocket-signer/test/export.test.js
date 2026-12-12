@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
-import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256 } from '../src/export.js';
+import { LIB, LIB_SHA256, exportSite, importClosure, importMapHash, sha256, sourceCommit } from '../src/export.js';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -26,11 +27,12 @@ function libDir() {
 test('the export holds the page, its code and nothing that loads from elsewhere', () => {
   const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
   try {
-    const files = exportSite({ out, lib: libDir() });
+    const files = exportSite({ out, lib: libDir(), commit: 'unknown' });
     for (const f of ['index.html', 'app.js', 'pocket.css', 'lib/koilib/koinos.min.js', 'lib/long/index.js', 'lib/tools/pocket-signer/src/pocket.js',
-      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '.nojekyll']) {
+      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '_headers', 'version.json']) {
       assert.ok(files.includes(f), `${f} is exported`);
     }
+    assert.ok(!JSON.parse(readFileSync(join(out, 'version.json'), 'utf8')).files._headers, '_headers is read by Cloudflare, never served');
     assert.ok(!files.some((f) => f.includes('kondor')), 'no Kondor bundle: this page never talks to a wallet extension');
     assert.ok(!files.some((f) => /(^|\/)(test|e2e)\//.test(f)), 'no tests on the site');
     const html = readFileSync(join(out, 'index.html'), 'utf8');
@@ -44,8 +46,8 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
     assert.ok(!existsSync(join(out, 'sw.js')), 'no service worker yet');
     // version.json: the source commit and the sha256 of every other file, so anyone can check what is live.
     const version = JSON.parse(readFileSync(join(out, 'version.json'), 'utf8'));
-    assert.match(version.commit, /^([0-9a-f]{40}(-dirty)?|unknown)$/);
-    assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json').sort());
+    assert.match(version.commit, /^([0-9a-f]{40}|unknown)$/);
+    assert.deepEqual(Object.keys(version.files).sort(), files.filter((f) => f !== 'version.json' && f !== '_headers').sort());
     for (const [f, hash] of Object.entries(version.files)) assert.equal(hash, sha256(readFileSync(join(out, f))), f);
     assert.equal(version.files['lib/koilib/koinos.min.js'], LIB_SHA256['koilib/koinos.min.js']);
   } finally {
@@ -61,7 +63,7 @@ test('the export refuses a koilib or long that is not the pinned build', () => {
     for (const f of Object.keys(LIB_SHA256)) {
       const good = readFileSync(join(lib, f));
       writeFileSync(join(lib, f), Buffer.concat([good, Buffer.from('\n;globalThis.stolen = 1;\n')]));
-      assert.throws(() => exportSite({ out, lib }), /not the pinned build/, f);
+      assert.throws(() => exportSite({ out, lib, commit: 'unknown' }), /not the pinned build/, f);
       writeFileSync(join(lib, f), good);
     }
     assert.ok(exportSite({ out, lib, commit: 'a'.repeat(40) }).includes('version.json'));
@@ -119,6 +121,51 @@ test('the ?koin= link for test chains only works when the page runs on this comp
 
 test('the address-bar check sits right above the key box, every time', () => {
   const html = readFileSync(join(ROOT, 'tools/pocket-signer/app/index.html'), 'utf8');
-  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.github\.io<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
+  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.pages\.dev<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
   assert.equal(html.match(/address-check/g).length, 1);
+});
+
+test('Cloudflare headers: never in a frame, no opener cut (the Connect wallet link needs it)', async () => {
+  const { HEADERS } = await import('../src/export.js');
+  assert.match(HEADERS, /^\/\*\n/);
+  assert.match(HEADERS, /Content-Security-Policy: frame-ancestors 'none'/);
+  assert.match(HEADERS, /X-Frame-Options: DENY/);
+  assert.match(HEADERS, /X-Content-Type-Options: nosniff/);
+  assert.match(HEADERS, /Referrer-Policy: no-referrer/);
+  assert.doesNotMatch(HEADERS, /Cross-Origin-Opener-Policy/);
+});
+
+test('the page runs only at its own address (not a Cloudflare <hash>. copy), before anything shows', () => {
+  const app = readFileSync(join(ROOT, 'tools/pocket-signer/app/app.js'), 'utf8');
+  const at = app.indexOf("if (location.origin !== POCKET_ORIGIN && !['127.0.0.1', 'localhost'].includes(location.hostname)) {");
+  assert.ok(at > 0, 'origin check present');
+  assert.ok(at < app.indexOf("if (!LINKED) $('page').hidden = false;"), 'before the page is shown');
+  assert.match(app.slice(at, at + 400), /throw new Error/);
+});
+
+test('AB-144: Pocket Signer is exported only from committed code: a changed file of its own stops the export', { skip: spawnSync('git', ['--version']).status !== 0 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pocket-git-'));
+  const git = (...a) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  try {
+    git('init', '-q');
+    cpSync(new URL('../app/index.html', import.meta.url), join(dir, 'tools', 'pocket-signer', 'app', 'index.html'), { recursive: true });
+    writeFileSync(join(dir, 'other.txt'), 'a\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'x');
+    const sha = git('rev-parse', 'HEAD');
+    assert.equal(sourceCommit(dir), sha);
+    writeFileSync(join(dir, 'other.txt'), 'changed\n'); // not Pocket Signer's: still exported, with the commit
+    assert.equal(sourceCommit(dir), sha);
+    writeFileSync(join(dir, 'tools', 'pocket-signer', 'app', 'index.html'), '<p>changed</p>\n');
+    assert.throws(() => sourceCommit(dir), /differ from commit .*Nothing was exported/);
+    writeFileSync(join(dir, 'tools', 'pocket-signer', 'app', 'new.js'), 'x\n');
+    git('checkout', '-q', '--', '.');
+    assert.throws(() => sourceCommit(dir), /differ from commit/, 'a new, uncommitted file counts too');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -10,6 +10,9 @@ pragma solidity 0.8.28;
 ///  - feeTo is set once when the contract is put on a chain and can never change. Fees pile up in that wallet; nothing
 ///    is kept for the fee in this contract. There is still no owner and no upgrade: nobody can move a lock's coins
 ///    anywhere but its receiver (and the fee) or its sender.
+///  - From the deadline on, the sender can also send a refund to another wallet of theirs (refundTo, AB-115), for
+///    when their own address can't receive the coins any more. A payment that arrives short (a token that taxes
+///    transfers) is recorded with PaidShort; it never stops a claim, because a refused claim still shows the secret.
 ///  - A fee payment that is refused (a frozen fee wallet, paused transfers) never stops a claim: it waits, like the
 ///    receiver's payment, and anyone can retry it with payOutFee. It can only ever go to feeTo.
 /// Built on the ideas of Koinos Atomic Swaps by fbslo (github.com/fbslo/koinos-atomic-swaps, MIT).
@@ -64,6 +67,8 @@ contract HtlcSwapFee {
     event Locked(uint256 indexed id, address indexed sender, address indexed receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline, uint256 fee);
     event Claimed(uint256 indexed id, bytes32 secret);
     event Refunded(uint256 indexed id);
+    event RefundedTo(uint256 indexed id, address to); // the sender sent their refund to another wallet (AB-115)
+    event PaidShort(uint256 indexed id, address indexed to, uint256 received); // `to` got less than was sent (AB-115)
     event PayoutWaiting(uint256 indexed id);
     event PaidOut(uint256 indexed id);
     event FeeWaiting(uint256 indexed id);
@@ -127,14 +132,14 @@ contract HtlcSwapFee {
         l.secret = secret;
         l.closedAt = uint64(block.timestamp);
         emit Claimed(id, secret);
-        if (_tryPay(l.token, l.receiver, l.amount - l.fee)) {
+        if (_tryPay(id, l.token, l.receiver, l.amount - l.fee)) {
             l.payout = PAID;
         } else {
             l.payout = WAITING;
             emit PayoutWaiting(id);
         }
         if (l.fee > 0) {
-            if (_tryPay(l.token, feeTo, l.fee)) {
+            if (_tryPay(id, l.token, feeTo, l.fee)) {
                 l.feePayout = PAID;
             } else {
                 l.feePayout = WAITING;
@@ -149,7 +154,7 @@ contract HtlcSwapFee {
         require(l.state == CLAIMED && l.payout == WAITING, "no waiting payment for that lock");
         l.payout = PAID;
         emit PaidOut(id);
-        _pay(l.token, l.receiver, l.amount - l.fee);
+        _pay(id, l.token, l.receiver, l.amount - l.fee);
     }
 
     /// @notice Anyone: retry a claimed lock's waiting fee payment. It can only go to feeTo.
@@ -158,7 +163,7 @@ contract HtlcSwapFee {
         require(l.state == CLAIMED && l.feePayout == WAITING, "no waiting fee for that lock");
         l.feePayout = PAID;
         emit FeePaidOut(id);
-        _pay(l.token, feeTo, l.fee);
+        _pay(id, l.token, feeTo, l.fee);
     }
 
     /// @notice Anyone, from the deadline on: the sender gets the coins back.
@@ -169,7 +174,22 @@ contract HtlcSwapFee {
         l.state = REFUNDED;
         l.closedAt = uint64(block.timestamp);
         emit Refunded(id);
-        _pay(l.token, l.sender, l.amount);
+        _pay(id, l.token, l.sender, l.amount);
+    }
+
+    /// @notice The sender only, from the deadline on: the coins go back to `to`, another wallet of theirs, for when
+    /// the sender's own address can't receive them any more (a token like USDC froze it) (AB-115). No fee.
+    function refundTo(uint256 id, address to) external once {
+        Lock storage l = locks[_id(id)];
+        require(msg.sender == l.sender, "only the sender can send the refund to another wallet");
+        require(l.state == LOCKED, "no open lock with that number");
+        require(block.timestamp >= l.deadline, "not yet: refunds open at the deadline");
+        require(to != address(0) && to != address(this), "bad wallet");
+        l.state = REFUNDED;
+        l.closedAt = uint64(block.timestamp);
+        emit Refunded(id);
+        emit RefundedTo(id, to);
+        _pay(id, l.token, to, l.amount);
     }
 
     // Gas the payment gets inside a claim: fixed, so a caller can't tune the gas limit to make a payment fail on
@@ -177,9 +197,9 @@ contract HtlcSwapFee {
     // this much. A plain USDC transfer uses well under half of it; the page checks the token first (eth_call of the
     // transfer with half of PAY_GAS).
     uint256 public constant PAY_GAS = 200000;
-    uint256 public constant BALANCE_GAS = 50000; // each balanceOf read around it
-    // gas one payment needs when it starts: its fixed gas and two balance reads (63/64 rule), plus room for the rest
-    uint256 internal constant PAY_RESERVE = ((PAY_GAS + 2 * BALANCE_GAS) * 64) / 63 + 60000;
+    uint256 public constant BALANCE_GAS = 50000; // each balanceOf read around it (this contract's and the payee's)
+    // gas one payment needs when it starts: its fixed gas and four balance reads (63/64 rule), plus room for the rest
+    uint256 internal constant PAY_RESERVE = ((PAY_GAS + 4 * BALANCE_GAS) * 64) / 63 + 60000;
 
     // A call that copies at most 32 bytes of the answer, so a token or receiver can't run the claim out of gas with
     // a huge answer (Solidity would copy all of it into memory). word: the first 32 bytes, when there are that many.
@@ -196,7 +216,12 @@ contract HtlcSwapFee {
 
     // A token's balance of this contract, or ok=false if the token won't say (it reverted or answered garbage).
     function _balance(address token) private view returns (bool ok, uint256 value) {
-        bytes memory data = abi.encodeWithSelector(0x70a08231, address(this)); // balanceOf
+        return _balanceAt(token, address(this));
+    }
+
+    // A token's balance of `who`, or ok=false if the token won't say. Bounded gas and answer size.
+    function _balanceAt(address token, address who) private view returns (bool ok, uint256 value) {
+        bytes memory data = abi.encodeWithSelector(0x70a08231, who); // balanceOf
         uint256 size;
         assembly {
             ok := staticcall(BALANCE_GAS, token, add(data, 32), mload(data), 0, 0)
@@ -217,7 +242,7 @@ contract HtlcSwapFee {
     //  - a token whose balance read fails AFTER the transfer, or whose balance went up or moved a DIFFERENT amount
     //    than asked: not knowing what moved, marking it paid or waiting could pay twice from other locks' coins.
     // A token off the mainnet list can always make a claim revert this way; that is why mainnet lists its tokens.
-    function _tryPay(address token, address to, uint256 amount) private returns (bool) {
+    function _tryPay(uint256 id, address token, address to, uint256 amount) private returns (bool) {
         if (amount == 0) return true; // nothing to move (a lock whose whole amount is its fee can't happen: fee <= 0.15%)
         require(gasleft() > PAY_RESERVE, "not enough gas: send the claim again with more gas");
         if (token == address(0)) {
@@ -226,25 +251,47 @@ contract HtlcSwapFee {
         }
         (bool okBefore, uint256 before) = _balance(token);
         if (!okBefore) return false;
+        (bool okTo, uint256 toBefore) = _balanceAt(token, to);
         _boundedCall(token, PAY_GAS, 0, abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
         (bool okAfter, uint256 afterPay) = _balance(token);
         require(okAfter && afterPay <= before, "the token moved a different amount");
         uint256 moved = before - afterPay;
         // the balance decides, not the answer: a token that paid but answered oddly still paid; one that "succeeded"
         // but moved nothing refused
-        if (moved == amount) return true;
+        if (moved == amount) {
+            // AB-115: record when `to` got less than was sent (a token that taxes transfers out). The claim is never
+            // refused for it: a refused claim still shows the secret, and the receiver would lose everything.
+            (bool okToAfter, uint256 toAfter) = _balanceAt(token, to);
+            if (okTo && okToAfter) {
+                uint256 received = toAfter > toBefore ? toAfter - toBefore : 0;
+                if (received < amount) emit PaidShort(id, to, received);
+            }
+            return true;
+        }
         require(moved == 0, "the token moved a different amount");
         return false;
     }
 
-    function _pay(address token, address to, uint256 amount) private {
+    // Pays outside a claim (payOut, refunds): any refusal reverts, nothing is secret here. A payment that arrives
+    // short (a token that taxes transfers) is recorded with PaidShort, like in a claim (AB-115).
+    function _pay(uint256 id, address token, address to, uint256 amount) private {
         if (token == address(0)) {
+            // `to` is the lock's sender, its receiver, or a wallet the sender named in refundTo (AB-115): never anyone else
+            // slither-disable-next-line arbitrary-send-eth
             (bool ok, ) = to.call{value: amount}("");
             require(ok, "sending the coins failed");
         } else {
             uint256 before = IERC20(token).balanceOf(address(this));
+            (bool okTo, uint256 toBefore) = _balanceAt(token, to);
             _call(token, abi.encodeWithSelector(0xa9059cbb, to, amount)); // transfer
             require(before - IERC20(token).balanceOf(address(this)) == amount, "the token moved a different amount");
+            // enough gas left for the record, so a tight gas limit can't skip it (nothing secret here: retry with more)
+            require(gasleft() > (BALANCE_GAS * 64) / 63 + 10000, "not enough gas: send it again with more gas");
+            (bool okToAfter, uint256 toAfter) = _balanceAt(token, to);
+            if (okTo && okToAfter) {
+                uint256 received = toAfter > toBefore ? toAfter - toBefore : 0;
+                if (received < amount) emit PaidShort(id, to, received);
+            }
         }
     }
 

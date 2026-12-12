@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Community polls · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Community polls · Koinos Tools">
+  <meta property="og:description" content="Free one-wallet, one-vote polls for your community on Koinos: a thumbs up or down per question, free except Mana, no tokens locked. Signed in your own Kondor wallet.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/community-polls/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
   <meta name="description" content="Free one-wallet, one-vote polls for your community on Koinos: a thumbs up or down per question, free except Mana, no tokens locked. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
@@ -46,13 +58,15 @@
       <li><strong>Poll owner:</strong> ask a question in step 3. No poll yet? Open <em>Make a new poll</em> at the bottom.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <details class="compare-fold">
+    <summary>Free poll or binding token vote?</summary>
     <table>
-      <caption>Free poll or binding token vote?</caption>
       <tr><th></th><th>Community polls (this page)</th><th><a href="../dao-voting/">DAO voting</a></th></tr>
       <tr><td>Who votes</td><td>Any wallet, one vote each (or advisory, weighted by a token)</td><td>Holders of one token</td></tr>
       <tr><td>Cost</td><td>A little Mana, no tokens locked</td><td>Tokens locked until the vote ends</td></tr>
       <tr><td>Result</td><td>A signal: what people prefer</td><td>Binding: passes or fails by fixed rules</td></tr>
     </table>
+    </details>
     <p class="notice safe">This page never asks for a private key or seed phrase. A poll only records opinions: it never moves any money.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -210,11 +224,11 @@ console.log(q.question, q.up, q.down, q.voters);</pre></div>
       <p>Build the contract yourself and compare the fingerprint:</p>
       <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:polls-contract</pre></div>
       <p>Rebuilt for Koinos Tools from the design of the A Few Pools Roadmap votes contract by Carl.
-        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/community-polls">Code and tests</a></p>
+        <a href="https://gitlab.com/bawcejawn-group/koinos-tools/-/tree/main/tools/community-polls">Code and tests</a></p>
     </details>
   </main>
   <footer>
-    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+    <p>Source: <a href="https://gitlab.com/bawcejawn-group/koinos-tools">gitlab.com/bawcejawn-group/koinos-tools</a> · MIT licensed.</p>
   </footer>
 </body>
 </html>

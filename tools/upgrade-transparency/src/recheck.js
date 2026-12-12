@@ -151,7 +151,7 @@ export async function recheck({ list, notices = null, nodes = DEFAULT_NODES, opt
     }
     const status = noticeStatus(n, state, now);
     notes.push(`notice ${n.id}: ${status.text}`);
-    if (status.key === 'unexpected') problems.push(`notice ${n.id}: ${status.text}`);
+    if (status.key === 'unexpected' || status.key === 'early') problems.push(`notice ${n.id}: ${status.text}`);
   }
   return { ok: problems.length === 0, problems, notes, updates, node: url };
 }
