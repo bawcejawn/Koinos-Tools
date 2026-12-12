@@ -62,7 +62,7 @@ Paste this one line into PowerShell. It installs Node.js, Docker Desktop, git an
 they are missing, downloads the newest Koinos Tools, and runs every test, one after another:
 
 ```powershell
-$c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c' -FullCheck
+$c='8f0cba5bb0f9fa91befeeb85374d2ef78c2f5b45'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '9b130347741ccae6857aaf8db3e61ec17b46cfc17f4127802dbee9bc756d69f8') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '7cd2a7713c325faba1b74b46d2dba48d8b252100802b1219f5659f523384c069' -FullCheck
 ```
 
 It takes about 1 to 2 hours. At the end it prints `EVERYTHING PASSED` or the names of the tests that
