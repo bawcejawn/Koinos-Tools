@@ -44,6 +44,10 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers: {} });
     await page.goto(`${base}?seed=4242`);
+    // The play bar (upgrade pass): a streak for this browser and a Next game link round the games.
+    await page.waitForSelector('nav.play-bar');
+    assert.match(await page.textContent('.play-streak'), /Day 1 of your play streak/);
+    assert.match(await page.getAttribute('a.play-next', 'href'), /^\.\.\/[a-z-]+\/$/);
     await playAll(page, dayQuestions(4242));
     await page.waitForSelector('#end:not([hidden])');
     assert.equal(await page.textContent('#final'), '5 of 5');
