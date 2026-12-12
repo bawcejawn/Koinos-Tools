@@ -128,6 +128,9 @@ test('AB-128: Cloudflare Pages headers keep every Koinos Tools page out of other
   }
   assert.deepEqual(rules.get('/*').slice(0, 2), ["Content-Security-Policy: frame-ancestors 'self'", 'X-Frame-Options: SAMEORIGIN']);
   // the box apps put in a frame (site/sign-preview/v1/frame.html), by both of the addresses Cloudflare serves it at
-  for (const p of ['/sign-preview/v1/frame', '/sign-preview/v1/frame.html']) assert.deepEqual(rules.get(p), ['! Content-Security-Policy', '! X-Frame-Options'], p);
-  assert.equal(rules.size, 3, 'no other page is left frameable');
+  // (v2 since AB-141: its frame has no buttons at all; Continue is drawn by the app's pinned preview.js)
+  for (const p of ['/sign-preview/v1/frame', '/sign-preview/v1/frame.html', '/sign-preview/v2/frame', '/sign-preview/v2/frame.html']) {
+    assert.deepEqual(rules.get(p), ['! Content-Security-Policy', '! X-Frame-Options'], p);
+  }
+  assert.equal(rules.size, 5, 'no other page is left frameable');
 });

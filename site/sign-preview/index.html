@@ -20,7 +20,7 @@
   <meta name="description" content="One line for Koinos apps: show people what a transaction does, in plain words, before their wallet signs it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
-  <script src="v1/preview.js"></script>
+  <script src="v2/preview.js"></script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -50,7 +50,7 @@
     <p>For app builders. It takes one line, and it never touches keys.</p>
     <ol class="steps">
       <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
-        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://koinos-tools.pages.dev/sign-preview/v1/preview.js" integrity="sha384-2TGKJiMh6GZBFawgR6NtcmG6EyrodAuYpWWBRxyM4hbkw74mppt8wZRJpwPf1Cku" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://koinos-tools.pages.dev/sign-preview/v2/preview.js" integrity="sha384-e63gMSwqGHjJSsP+p+Zsr+KN0I0W1t6JPJNkxAf4i7Uwl7IXSJG5iHAZZ0qlimDD" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
         That is all for apps that use Kondor that way: every transaction from <code>kondor.getSigner()</code> or
         <code>new kondor.KondorSigner()</code> now shows the box first.</li>
       <li>Other wallets, or Kondor from npm: add the same line without <code>data-wrap="kondor"</code>, then wrap
@@ -91,9 +91,13 @@
       <ul>
         <li>The explanation runs in a sandboxed frame from this site, separate from your page. Nothing it loads runs
           in your page, and it cannot touch your page, your wallet or keys.</li>
-        <li><code>integrity="sha384-…"</code> pins the exact file: if it ever changed, browsers would refuse it. The
-          <code>v1</code> file never changes; fixes come as <code>v2</code>. You can also copy
-          <a href="v1/preview.js">preview.js</a> into your app (MIT).</li>
+        <li><code>integrity="sha384-…"</code> pins the exact file: if it ever changed, browsers would refuse it. Released
+          files never change; fixes come as a new version folder. You can also copy
+          <a href="v2/preview.js">preview.js</a> into your app (MIT).</li>
+        <li>Continue and Cancel are drawn by that pinned file, in your own page. The box above them only explains:
+          nothing it sends can press Continue. A red warning needs a tick in "I read the warning" first.</li>
+        <li>Using <code>v1</code>? It keeps working, unchanged, but in v1 the box itself sends Continue. Move to the
+          <code>v2</code> line above.</li>
         <li>If the box cannot load (no connection, or your site's Content-Security-Policy blocks it), a plain box says so
           and lets the person cancel or go on. If your site has a policy, add
           <code>frame-src https://koinos-tools.pages.dev</code> and <code>script-src https://koinos-tools.pages.dev</code>.</li>

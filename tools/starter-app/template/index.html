@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- What this page may load. koilib needs 'unsafe-eval'. koinos-tools.pages.dev is the preview box. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://koinos-tools.pages.dev/sign-preview/v1/; style-src 'self'; connect-src https://api.koinos.io; frame-src https://koinos-tools.pages.dev/sign-preview/v1/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://koinos-tools.pages.dev/sign-preview/v2/; style-src 'self'; connect-src https://api.koinos.io; frame-src https://koinos-tools.pages.dev/sign-preview/v2/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>My Koinos app</title>
   <link rel="stylesheet" href="style.css">
   <!-- Wallet and chain code, served from your own app (npm install puts them in node_modules). -->
@@ -12,7 +12,7 @@
   <script src="lib/koinos.min.js"></script>
   <script src="lib/kondor.min.js"></script>
   <!-- Preview before signing: shows what a transaction does, in plain words, before Kondor signs it. -->
-  <script src="https://koinos-tools.pages.dev/sign-preview/v1/preview.js" integrity="sha384-2TGKJiMh6GZBFawgR6NtcmG6EyrodAuYpWWBRxyM4hbkw74mppt8wZRJpwPf1Cku" crossorigin="anonymous" data-wrap="kondor"></script>
+  <script src="https://koinos-tools.pages.dev/sign-preview/v2/preview.js" integrity="sha384-e63gMSwqGHjJSsP+p+Zsr+KN0I0W1t6JPJNkxAf4i7Uwl7IXSJG5iHAZZ0qlimDD" crossorigin="anonymous" data-wrap="kondor"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>

@@ -452,5 +452,6 @@ dotfiles). Everything else goes in a folder:
 - Generated or downloaded files go in a git-ignored folder inside the tool (e.g.
   `tools/local-chain/local-chain-data/`), never in the repo.
 - `.github/workflows/ci.yml` and `pages.yml` are kept as the list of test and build steps (GitHub is suspended and nothing runs them; `tests/build-pages.test.js` keeps `npm run build:pages` in step with `pages.yml`). Publishing is Carl's PC runner or `npm run build:pages` from GitLab `main`.
-- Apps load `site/sign-preview/v1/` from `koinos-tools.pages.dev` with an integrity hash: never
-  rename the repo, move Pages to another domain, or change a frozen `v1/` file (new versions go in `v2/`).
+- Apps load `site/sign-preview/v2/` (older apps `v1/`) from `koinos-tools.pages.dev` with an integrity hash: never
+  move Pages to another domain, or change a released `v1/` or `v2/` file (new versions go in `v3/`). Continue must stay
+  a button the pinned add-on draws, never a message from the frame (AB-141).
