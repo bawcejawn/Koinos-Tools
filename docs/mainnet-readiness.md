@@ -274,7 +274,9 @@ mainnet) and stop on any difference; AB-149, a taker who reopens an offer is sho
 note kept when it was sent) and is never offered a second one; AB-151, the EVM deploy checks the creation code against
 `evm/creation.sha256` before the wallet is asked and refuses a mainnet unless it is the mainnet step; AB-120, the test
 key lives in `testing/` (never shipped) and registers only in Node. Cross-chain mainnet stays off until the follow-up
-audit passes, and the second nodes are checked live before the switch goes on.
+audit passes, and the second nodes are checked live (answers, CORS, rate limits) before the switch goes on. An EVM
+claim can still revert with the secret in it when a token's balance can't be read after the transfer or more than the
+amount moved: only listed tokens (each chain's own coin, Circle's USDC) are allowed on mainnet, which is the guard.
 
 ### Book reward tokens BUN and FLOUR (reviewed on 2026-12-06: `3083ff7b…`; current build in the table at the top)
 

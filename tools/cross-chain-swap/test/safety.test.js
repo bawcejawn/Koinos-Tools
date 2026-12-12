@@ -106,6 +106,16 @@ test('fix 2: every open lock past its deadline can be refunded, by its sender or
   assert.match(plan({ makerLock: lockOf(), takerLock: theirs(), role: 'viewer' }).next, /load your swap backup/);
 });
 
+test('review of AB-148: a node that only SAYS the maker\'s lock was claimed does not make the secret public', async () => {
+  const { secretMayBePublic } = await import('../src/swap.js');
+  const base = { offer: { hashlock: 'ab'.repeat(32) }, secret: 'cd'.repeat(32), claimTried: false };
+  const claimed = { state: 2, hashlock: 'ab'.repeat(32) };
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: '' } }), false, 'no secret shown');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: 'ee'.repeat(32) } }), false, 'another secret');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: `0x${'CD'.repeat(32)}` } }), true, 'the maker\'s own secret');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { state: 1, hashlock: 'ab'.repeat(32) }, claimTried: true }), true);
+});
+
 test('AB-149: a taker who already sent a lock for this hashlock is never offered a second one', () => {
   for (const sent of [true, 'sent 12/12/2026, transaction 0xab', 'the swap contract says so']) {
     const p = plan({ role: 'taker', takerLockSent: sent });

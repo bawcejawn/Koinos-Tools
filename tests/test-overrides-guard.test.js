@@ -33,8 +33,8 @@ test('no page and no tool src file names the test-only key or registers one', ()
   const bad = [];
   for (const r of pageRoots()) for (const f of files(r)) {
     if (ALLOWED.has(f)) continue;
-    const KEY = /overrides|registerTestKey|TEST_ONLY/i;
-    if (/overrides|registerTestKey|TEST_ONLY/i.test(readFileSync(join(ROOT, f), 'utf8')) || KEY.test(unescape(readFileSync(join(ROOT, f), 'utf8')))) bad.push(f);
+    const text = readFileSync(join(ROOT, f), 'utf8');
+    if (/overrides|registerTestKey|TEST_ONLY/i.test(text) || /overrides|registerTestKey|TEST_ONLY/i.test(unescape(text))) bad.push(f);
   }
   assert.deepEqual(bad, []);
 });

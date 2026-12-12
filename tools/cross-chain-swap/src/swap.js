@@ -271,7 +271,9 @@ export const backupFileName = (hashlock) => `koinos-swap-backup-${String(hashloc
  * number, so the hashlock must match: another claimed lock proves nothing.
  */
 export const secretMayBePublic = (s) => s.claimTried === true
-  || (s.makerLock?.state === 2 && String(s.makerLock.hashlock).toLowerCase() === String(s.offer?.hashlock).toLowerCase());
+  || (s.makerLock?.state === 2 && String(s.makerLock.hashlock).toLowerCase() === String(s.offer?.hashlock).toLowerCase()
+    // the maker's page knows the secret: a node that only SAYS the lock was claimed can't show it (review of AB-148)
+    && (!s.secret || String(s.makerLock.secret ?? '').toLowerCase().replace(/^0x/, '') === String(s.secret).toLowerCase().replace(/^0x/, '')));
 
 export function planActions(s) {
   const actions = [];

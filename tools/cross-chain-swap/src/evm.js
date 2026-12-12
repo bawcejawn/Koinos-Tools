@@ -408,6 +408,11 @@ async function waitForReceipt(url, hash, waitMs, sleep) {
 }
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
+/** A transaction's receipt, or null while it is not mined (or unknown to this node). Read only. */
+export async function evmReceipt(url, hash) {
+  if (!HASH.test(String(hash))) throw new Error('Not a transaction hash.');
+  return (await rpc(url, 'eth_getTransactionReceipt', [hash])) ?? null;
+}
 // Sent along with every transaction: a wallet that moved to another chain since the check refuses to sign.
 const hexChain = (chain) => `0x${chain.chainId.toString(16)}`;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -102,3 +102,22 @@ test('claimSwap (Koinos): a first claim stops when the second node disagrees, an
   await claimSwap({ ...args, ...s, offer: undefined, secretPublic: true, secondNodeUrl: undefined, secondProvider: undefined });
   assert.equal(s.calls.sent, 1);
 });
+
+test('review of AB-148: the maker\'s claim (offer passed) checks the second node and the terms even when the secret may be public', async () => {
+  const secret = randomBytes(32).toString('hex');
+  const hashlock = createHash('sha256').update(Buffer.from(secret, 'hex')).digest('hex');
+  const lock = { id: 2n, sender: '1Sender', receiver: '1Maker', token: '1Token', amount: 100n, hashlock, deadline: 100 * 3600_000, state: 1 };
+  const offer = { want: { chain: 'koinos-local', contract: '1Htlc', token: '1Token', amount: '100' }, makerReceive: '1Maker', hashlock };
+  const args = { chain: KOINOS_TEST, contract: '1Htlc', id: 2n, secret, offer, secretPublic: true, nodeUrl: 'http://127.0.0.1:8280', secondNodeUrl: 'http://127.0.0.1:8281', signer: {} };
+  // a faked "your lock was claimed" (secretPublic) and a second node that disagrees: stopped
+  let s = koinosStandIn({ first: lock, second: { ...lock, amount: 1n } });
+  await assert.rejects(claimSwap({ ...args, ...s }), /reads this lock differently \(amount\)/);
+  assert.equal(s.calls.sent, 0);
+  // both nodes lie the same way about a 1-unit lock: the offer's terms still stop it
+  const tiny = { ...lock, amount: 1n };
+  s = koinosStandIn({ first: tiny, second: { ...tiny } });
+  await assert.rejects(claimSwap({ ...args, ...s }), /another amount/);
+  assert.equal(s.calls.sent, 0);
+  // on a mainnet the maker's retry also needs the second node
+  await assert.rejects(claimSwap({ ...args, chain: KOINOS_MAIN, nodeUrl: KOINOS_MAIN.rpc, secondNodeUrl: undefined, ...koinosStandIn({ first: lock, second: lock }) }), /second node .* is needed/);
+});

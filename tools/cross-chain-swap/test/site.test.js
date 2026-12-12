@@ -171,7 +171,7 @@ test('UX fix 13: practice-only notice at the top, under Advanced in the menus, a
 test('AB-148, AB-149: the page reads the other lock on a second node before a first claim or a lock, and never locks twice', () => {
   // the taker's lock: the maker's lock is confirmed on the second node, then the existing-lock search, then the lock
   const take = app.slice(app.indexOf('    take: async () => {'), app.indexOf("    'claim-want': async () => {"));
-  const order = ['readLock(s.give', 'confirmOnSecondNode(s.give', 'takerProblems(s, fresh, giveNow)', 'findMyLock(s.want', 'lockSentNote(offer.hashlock)', 'noteLockSent(offer.hashlock', 'lockOn(s.want'];
+  const order = ['readLock(s.give', 'confirmOnSecondNode(s.give', 'takerProblems(s, fresh, giveNow)', 'findMyLock(s.want', 'lockSentNote(offer.hashlock, s.want)', 'lockOn(s.want', 'noteLockSent(offer.hashlock'];
   let at = -1;
   for (const o of order) {
     const i = take.indexOf(o);
@@ -183,7 +183,16 @@ test('AB-148, AB-149: the page reads the other lock on a second node before a fi
   assert.match(app, /secondUrl: second/);
   assert.match(app, /const secondRpc = \(chain\) => SECOND_RPC\[chain\.key\] \?\? '';/);
   // a reopened offer link shows the taker's own lock found on the chain
-  assert.match(app, /if \(role === 'taker' && !takerLockRead\) \{\n    const mine = await findMyLock\(want, offer\.want\.contract, offer\.hashlock\);/);
+  assert.match(app, /const mine = await findMyLock\(want, offer\.want\.contract, offer\.hashlock\)\.catch\(\(\) => \(\{ unknown: true \}\)\);/);
+  // review: the "lock sent" note is written only for the lock itself, once the node took it, never for the approval
+  const lockOnFn = app.slice(app.indexOf('async function lockOn('), app.indexOf('// The claim step is one function'));
+  assert.match(lockOnFn, /buildEvmApprove\(token, contract, amount\), onStep \}\)/, 'the approval gets the plain step');
+  assert.match(lockOnFn, /buildEvmLock\([^)]+\), onStep: \(x, info\) => \{ if \(x === 'wait'\) onLockSent\(info\?\.hash\);/);
+  assert.match(lockOnFn, /onStep: \(x\) => \{ if \(x === 'wait'\) onLockSent\(\);/);
+  // review: a note whose lock failed or never showed up is dropped
+  assert.match(app, /failed = r\?\.status === '0x0' \|\| \(r === null && Date\.now\(\) - Number\(n\.at\) > NOTE_STALE_MS\);/);
+  // review: the deploy says "mainnet" only from the ticked real-money box
+  assert.match(app, /network: isMainnet\(chain\) && \$\('deploy-mainnet-ok'\)\.checked \? 'mainnet' : 'test'/);
 });
 
 test('AB-148: the page may reach every mainnet second node (CSP)', async () => {
