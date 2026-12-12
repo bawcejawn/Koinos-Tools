@@ -30,11 +30,15 @@ export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
 // returned. Version 2 (audit 2026-12-08): only deal numbers it handed out (AB-101), the taker gets exactly the amount on a take
 // (AB-105), cancel_to (AB-106), a named taker no longer fills that wallet's deal list (AB-111).
 // Audit 2026-12-09: busy lock keyed by the transaction id (AB-113) and a take bound to the reviewed terms (AB-114).
+// Audit 2026-12-11, folded in before any deploy of version 2 (AB-154): the take also names the maker, and a cancelled
+// deal records (and its event shows) where the tokens went (cancelled_to).
 export const TEMPLATE_CODE = Object.freeze({
   '00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3': TEMPLATE_V1,
-  '9e0bc1f9a226b27d3851423900bc54562953ea23240c101eca1df85c040ee717': TEMPLATE,
+  '63e46048d61e2b4760acac0bc758f070706003f86477a777ea2a3d1925d56acd': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// AB-154: only the newest build is ever put on a chain (version 1 stays known only to finish its old deals).
+export const isDeployableBuild = (sha) => sha === TEMPLATE_SHA256;
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -206,13 +210,13 @@ export async function readEscrow({ nodeUrl, provider, address, network }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   const pin = escrowNotAllowed(network, address);
   if (pin) return { ok: false, reason: pin };
-  // a test pick on a node that is really mainnet (e.g. ?rpc=https://api.koinos.io): the mainnet pin applies too
+  // a test pick on a node that is really mainnet (e.g. ?rpc=https://api.koinos.io): nothing is read there, not even
+  // the pinned mainnet escrow (AB-154: a test pick never shows real deals as if they were test ones)
   if (network !== 'mainnet' && typeof provider?.getChainId === 'function') {
     let chainId = null;
     try { chainId = await provider.getChainId(); } catch { /* refused below */ }
     if (typeof chainId !== 'string' || !chainId) return { ok: false, reason: 'The node did not give its chain id.' };
-    const onMainnet = isMainnetChainId(chainId) ? escrowNotAllowed('mainnet', address) : '';
-    if (onMainnet) return { ok: false, reason: `This node is Koinos mainnet. ${onMainnet}` };
+    if (isMainnetChainId(chainId)) return { ok: false, reason: 'This node is Koinos mainnet, but a test network was picked. Pick Koinos mainnet to use the real escrow.' };
   }
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
@@ -292,6 +296,7 @@ export function normalizeDeal(d = {}) {
     createdAt: Number(d.created_at ?? 0),
     closedAt: Number(d.closed_at ?? 0),
     takenBy: d.taken_by ?? '',
+    cancelledTo: d.cancelled_to ?? '', // version 2: where a cancelled deal's tokens went ('' on version 1)
   };
 }
 
@@ -431,7 +436,8 @@ export function describeDeal(deal, metas = {}, now = Date.now(), viewer = '') {
   const expired = now >= deal.deadline;
   let status;
   if (deal.state === 'done') status = `Done: ${deal.takenBy} took it, and both sides got their tokens.`;
-  else if (deal.state === 'cancelled') status = `Cancelled: the maker's ${give} went back to the maker.`;
+  else if (deal.state === 'cancelled') status = deal.cancelledTo && deal.cancelledTo !== deal.maker
+    ? `Cancelled: the maker sent their ${give} to ${deal.cancelledTo}.` : `Cancelled: the maker's ${give} went back to the maker.`;
   else if (expired) status = 'Expired: it can no longer be taken. Anyone can send the maker\'s tokens back.';
   else status = `Open for ${timeLeft(deal.deadline - now)} more (until ${new Date(deal.deadline).toISOString().replace('T', ' ').slice(0, 16)} UTC).`;
   const open = deal.state === 'open';
@@ -528,7 +534,7 @@ export async function buildTakeOperations(escrow, deal, taker, getMeta) {
   const ops = [];
   if (getMeta?.approve) ops.push(await approveOperation(deal.getToken, taker, escrow, deal.getAmount));
   const terms = { give_token: deal.giveToken, give_amount: String(deal.giveAmount), get_token: deal.getToken, get_amount: String(deal.getAmount) };
-  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker, ...terms }, { onlyOperation: true })).operation);
+  ops.push((await escrowContract(escrow).functions.take({ id: String(deal.id), taker, maker: deal.maker, ...terms }, { onlyOperation: true })).operation);
   return clone(ops);
 }
 
@@ -850,6 +856,8 @@ export async function deployEscrow({ provider, nodeUrl, signer, bytecode, networ
   if (network === 'mainnet') throw new Error('On Koinos mainnet only the shared escrow is used, so this page does not put a new one there. Nothing was sent.');
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The escrow code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  // only the newest build is ever put on a chain: version 1 is kept only to finish its old deals (AB-154)
+  if (!isDeployableBuild(sha)) throw new Error('This is an old escrow build that takes no new deals: only the newest version is put on a chain. Nothing was sent.');
   const escrow = signer.getAddress();
   const state = await readContractState(nodeUrl, escrow);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the escrow. Nothing was sent.');

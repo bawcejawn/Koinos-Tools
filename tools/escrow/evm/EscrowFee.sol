@@ -18,7 +18,7 @@ pragma solidity 0.8.28;
 /// Version 2 (audit 2026-12-08): only deal numbers 1..dealCount can be used (AB-101; pages still pin the address); on a take every
 /// receiver must get exactly its amount (AB-105); the maker can send a cancelled deal to another wallet of theirs
 /// (AB-106, e.g. when a token issuer froze the maker's address); amounts are capped so the fee math can't overflow
-/// (AB-107). Version 3 (audit 2026-12-10, AB-124): take() names the deal's terms the taker reviewed (both tokens and
+/// (AB-107). Version 3 (audit 2026-12-10, AB-124; AB-154 folded in before any deploy: take() names the maker, Cancelled names where the tokens went): take() names the deal's terms the taker reviewed (both tokens and
 /// both amounts) and is refused unless they are the stored ones, so a node that lies about a deal can't make a taker
 /// pay for a token they never saw (the Koinos escrow does the same since AB-114). Version 2 was never put on a chain.
 /// Version 1 (afp-escrow-fee/1) stays live for its existing deals; its source is at Koinos Tools commit 40696fb.
@@ -62,7 +62,7 @@ contract EscrowFee {
 
     event Made(uint256 indexed id, address indexed maker, address indexed taker, address sellToken, uint256 sellAmount, address wantToken, uint256 wantAmount, uint64 deadline);
     event Taken(uint256 indexed id, address indexed taker, uint256 payFee, uint256 getFee);
-    event Cancelled(uint256 indexed id);
+    event Cancelled(uint256 indexed id, address indexed to); // where the maker's tokens went (AB-154)
 
     constructor(address feeWallet) {
         require(feeWallet != address(0), "a fee wallet is needed");
@@ -113,11 +113,11 @@ contract EscrowFee {
 
     /// @notice Take deal `id`: pay wantAmount + payFee, get sellAmount - getFee. The maker gets wantAmount, feeTo gets
     /// both fees. Each fee is at most 0.15% of its side. sellToken, sellAmount, wantToken and wantAmount are the terms
-    /// the taker reviewed: the take is refused unless they are the deal's (audit AB-124).
-    function take(uint256 id, address sellToken, uint256 sellAmount, address wantToken, uint256 wantAmount, uint256 payFee, uint256 getFee) external payable once {
+    /// the taker reviewed, with the maker (AB-154): the take is refused unless they are the deal's (audit AB-124).
+    function take(uint256 id, address maker, address sellToken, uint256 sellAmount, address wantToken, uint256 wantAmount, uint256 payFee, uint256 getFee) external payable once {
         Deal storage d = deals[_id(id)];
         require(d.state == OPEN, "no open deal with that number");
-        require(d.sellToken == sellToken && d.sellAmount == sellAmount && d.wantToken == wantToken && d.wantAmount == wantAmount,
+        require(d.maker == maker && d.sellToken == sellToken && d.sellAmount == sellAmount && d.wantToken == wantToken && d.wantAmount == wantAmount,
             "the deal's terms are not the ones you reviewed: nothing was taken");
         require(block.timestamp < d.deadline, "the deadline has passed");
         require(msg.sender != d.maker, "the maker can't take their own deal");
@@ -166,7 +166,7 @@ contract EscrowFee {
     function _close(uint256 id, Deal storage d, address to) private {
         d.state = CANCELLED;
         d.closedAt = uint64(block.timestamp);
-        emit Cancelled(id);
+        emit Cancelled(id, to);
         _pay(d.sellToken, to, d.sellAmount, true);
     }
 

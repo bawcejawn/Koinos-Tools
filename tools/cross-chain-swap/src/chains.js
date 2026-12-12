@@ -1,4 +1,3 @@
-import { TEST_ONLY } from './test-overrides.js';
 // The chains a cross-chain swap can use: public test networks and chains on this computer, and the mainnets
 // (real money) behind the MAINNET switch below, which is OFF.
 // Each chain needs the swap contract deployed on it once: DEPLOYMENTS holds the address after Carl deploys it.
@@ -65,10 +64,23 @@ export const CHAINS = Object.freeze({ ...KOINOS, ...EVM, ...KOINOS_MAINNET, ...E
 
 export const isMainnet = (chain) => chain?.network === 'mainnet';
 
-// AB-120: the switch and the listed contracts can be changed only by tests, with TEST_ONLY from test-overrides.js.
-// Any other options are ignored, so a page passing { swaps: true } or its own deployments changes nothing.
+// AB-120: the switch and the listed contracts can be changed only by tests, with the key that
+// tools/cross-chain-swap/testing/test-overrides.js registers (that folder is never shipped to the site). Any other
+// options are ignored, so a page passing { swaps: true }, its own deployments or a look-alike key changes nothing.
+const TEST_KEYS = new WeakSet();
+// Only a Node process registers a key: a browser page always has window and document, a worker its WorkerGlobalScope.
+const inNode = () => typeof globalThis.window === 'undefined' && typeof globalThis.document === 'undefined'
+  && typeof globalThis.WorkerGlobalScope === 'undefined' && typeof globalThis.importScripts !== 'function'
+  && typeof globalThis.process?.versions?.node === 'string';
+export function registerTestKey(key) {
+  if (!inNode()) throw new Error('A test key works only in Node tests, never on a page.');
+  if (!key || typeof key !== 'object' || !Object.isFrozen(key)) throw new Error('A test key must be a frozen object.');
+  TEST_KEYS.add(key);
+  return key;
+}
+
 export function lockRulesOf(o = {}) {
-  const t = o && o.testOnly === TEST_ONLY;
+  const t = Boolean(o) && typeof o.testOnly === 'object' && o.testOnly !== null && TEST_KEYS.has(o.testOnly);
   return { swaps: t && o.swaps !== undefined ? o.swaps : MAINNET.swaps, deployments: t && o.deployments ? o.deployments : DEPLOYMENTS };
 }
 
@@ -76,7 +88,7 @@ export function lockRulesOf(o = {}) {
  * On a mainnet, the swap contract must be the one listed for that chain (DEPLOYMENTS), never another address, even one
  * running the same code: a copy put there by other creation code can hold planted locks (audit AFP-O01). An offer link
  * names its contracts, so every page check and every new lock goes through this. Test networks take any address
- * whose code checks out. The deployments option works only for tests (TEST_ONLY, AB-120).
+ * whose code checks out. The deployments option works only for tests (the test key, AB-120).
  */
 export function assertListedContract(chain, address, opts = {}) {
   if (!chain || chain.network !== 'mainnet') return;
@@ -90,7 +102,7 @@ export function assertListedContract(chain, address, opts = {}) {
 /**
  * Refuses a NEW lock on a mainnet while the switch is off, or into any contract but the listed one (contract: the
  * address the lock goes to). Claims, refunds and payOut are never refused here, so coins already locked can always
- * be finished or sent back. The swaps and deployments options work only for tests (TEST_ONLY, AB-120).
+ * be finished or sent back. The swaps and deployments options work only for tests (the test key, AB-120).
  */
 export function assertCanLock(chain, opts = {}) {
   const { swaps, deployments } = lockRulesOf(opts), { contract } = opts;
@@ -107,8 +119,11 @@ export function chainsFor(network, opts = {}) {
   return Object.values(CHAINS).filter((c) => c.network === network && (network === 'test' || deployments[c.key]));
 }
 
+// AB-154: a chain by its key, own keys only: a link naming 'constructor' or '__proto__' is an unknown chain.
+export const chainByKey = (key) => (typeof key === 'string' && Object.hasOwn(CHAINS, key) ? CHAINS[key] : undefined);
+
 export function chainOf(key) {
-  const c = CHAINS[key];
+  const c = chainByKey(key);
   if (!c) throw new Error('Unknown chain.');
   return c;
 }

@@ -9,9 +9,10 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError, formatAmount } from '../lib/tools/escrow/src/escrow.js';
 import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
 import {
-  NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
-  readEvmLock, readEvmToken, sameAddress, sendEvmTx,
+  NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, evmReceipt, findEvmLock, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
+  readEvmLock, readEvmToken, readHashlockUsed, sameAddress, sendEvmTx,
 } from '../lib/tools/cross-chain-swap/src/evm.js';
+import { SECOND_RPC, confirmLockOnSecondNode } from '../lib/tools/cross-chain-swap/src/second-node.js';
 import * as koinos from '../lib/tools/cross-chain-swap/src/koinos.js';
 import { claimSwap, payOutSwap } from '../lib/tools/cross-chain-swap/src/claim.js';
 import {
@@ -20,7 +21,7 @@ import {
 } from '../lib/tools/cross-chain-swap/src/swap.js';
 import { evmAccounts, kondorAccounts, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 
-const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
+const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, findKoinosLock, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
 // backups: hashlock -> { secret, offer }, in this page's memory only (gone when the tab closes, by design).
 // claimsSent: hashlocks whose claim this page's wallet sent (or the person ticked that one was sent), in memory only.
@@ -153,6 +154,65 @@ async function readLock(chain, contract, id) {
   return chain.kind === 'koinos' ? readKoinosLock({ provider: kProvider(chain.rpc), address: contract, id }) : readEvmLock(chain.rpc, contract, id);
 }
 
+// AB-148: the second node of a chain (another operator; required on a mainnet, none on test networks).
+const secondRpc = (chain) => SECOND_RPC[chain.key] ?? '';
+
+// AB-148: reads `lock` again on the chain's second node and stops on any difference, before a step that gives value
+// away. Returns the later of the two nodes' times.
+async function confirmOnSecondNode(chain, contract, id, lock, now) {
+  const second = secondRpc(chain);
+  if (second) {
+    if (chain.kind === 'evm') await checkEvmChain(second, chain);
+    else if (String(await kProvider(second).getChainId()) !== String(await kProvider(chain.rpc).getChainId())) throw new Error('The second node is on another chain. Nothing was sent.');
+  }
+  const other = { ...chain, rpc: second };
+  return confirmLockOnSecondNode({ chain, firstUrl: chain.rpc, secondUrl: second, lock, now, readSecond: () => readLock(other, contract, id), nowSecond: () => nowOn(other) });
+}
+
+// AB-149: a note that this browser sent a taker lock for a hashlock (no secret in it), kept BEFORE waiting for the
+// chain, so a failed wait or a reopened link never offers a second lock.
+const SENT_PREFIX = 'koinos-tools:cross-chain-swap:taker-sent:';
+const SENT_DAYS = 3;
+function noteLockSent(hashlock, hash = '') {
+  const sent = { at: Date.now(), hash: /^0x[0-9a-f]{64}$/i.test(hash) ? hash : '' };
+  try { localStorage.setItem(`${SENT_PREFIX}${hashlock}`, JSON.stringify(sent)); } catch {}
+}
+// The note, or null. A note whose EVM lock failed on chain, or that is older than NOTE_STALE_MS while no lock showed up
+// (the caller looked first), is dropped, so a refused or never-mined lock never blocks the taker for days.
+const NOTE_STALE_MS = 15 * 60_000;
+async function lockSentNote(hashlock, chain) {
+  const key = `${SENT_PREFIX}${hashlock}`;
+  let n;
+  try { n = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { n = null; }
+  if (!n || !(Date.now() - Number(n.at) < SENT_DAYS * 86_400_000)) return null;
+  const hash = /^0x[0-9a-f]{64}$/i.test(String(n.hash)) ? n.hash : '';
+  let failed = false;
+  if (hash && chain?.kind === 'evm') {
+    const r = await evmReceipt(chain.rpc, hash).catch(() => undefined);
+    failed = r?.status === '0x0' || (r === null && Date.now() - Number(n.at) > NOTE_STALE_MS);
+  } else failed = Date.now() - Number(n.at) > NOTE_STALE_MS;
+  if (failed) {
+    try { localStorage.removeItem(key); } catch {}
+    return null;
+  }
+  return `sent ${new Date(Number(n.at)).toLocaleString()}${hash ? `, transaction ${hash}` : ''}`;
+}
+
+// AB-149: this taker's own lock for the offer, if one is on the chain already: { lock } or { used: true } (the EVM
+// contract says the hashlock was used, but the lock is not among the newest) or {} (none). Sender: the connected
+// wallet on the want side; none connected: {}.
+async function findMyLock(chain, contract, hashlock) {
+  let sender;
+  try { sender = walletOn(chain); } catch { return {}; }
+  if (chain.kind === 'koinos') {
+    const lock = await findKoinosLock({ provider: kProvider(chain.rpc), address: contract, sender, hashlock, depth: 60 });
+    return lock ? { lock } : {};
+  }
+  const lock = await findEvmLock({ url: chain.rpc, contract, sender, hashlock, depth: 60 });
+  if (lock) return { lock };
+  return (await readHashlockUsed(chain.rpc, contract, sender, hashlock)) ? { used: true } : {};
+}
+
 // "2.5" with `decimals` -> base units (Koinos tokens: at most 2^64 - 1).
 // A comma only groups thousands, and only before a dot (1,000.5). "0,5", "12,50" or "1.000,5" (the comma as the
 // decimal mark, as on many phone keyboards) would read as a very different number, and "1,500" could mean 1500 or
@@ -239,11 +299,12 @@ function evmWallet() {
 const walletOn = (chain) => (chain.kind === 'koinos' ? koinosWallet() : evmWallet());
 
 // Locks `amount` of `token` on `chain`. Returns the lock as read back.
-async function lockOn(chain, contract, { sender, receiver, token, amount, hashlock, deadline }, onStep) {
+// onLockSent(hash?): called once the LOCK itself (never the approval before it) was accepted by the node (AB-149).
+async function lockOn(chain, contract, { sender, receiver, token, amount, hashlock, deadline }, onStep, onLockSent = () => {}) {
   if (chain.kind === 'koinos') {
     const r = await sendKoinosAction({
       provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(sender), htlc: contract, action: 'lock',
-      args: { sender, receiver, token, amount, hashlock, deadline }, chain, onStep,
+      args: { sender, receiver, token, amount, hashlock, deadline }, chain, onStep: (x) => { if (x === 'wait') onLockSent(); onStep(x); },
     });
     if (!r.lock) throw new Error('Locked, but the lock could not be read back yet. Reload in a minute.');
     return r.lock;
@@ -253,19 +314,24 @@ async function lockOn(chain, contract, { sender, receiver, token, amount, hashlo
     const allowed = await readEvmAllowance(chain.rpc, token, sender, contract);
     if (allowed < amount) await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: sender, tx: buildEvmApprove(token, contract, amount), onStep });
   }
-  const r = await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: sender, tx: buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs: deadline }), onStep });
+  const r = await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: sender, tx: buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs: deadline }), onStep: (x, info) => { if (x === 'wait') onLockSent(info?.hash); onStep(x); } });
   return readEvmLock(chain.rpc, contract, lockIdFromReceipt(r.receipt, contract));
 }
 
 // The claim step is one function in tools/cross-chain-swap/src/claim.js (easy for another app to wrap).
 // secretPublic: the secret is already on a chain (the taker's claim, or the maker's retry). offer: the terms from
 // the maker's swap backup (a first claim must pay exactly these).
+// AB-148: a first claim reads the lock again on the chain's second node (required on a mainnet).
 function claim(chain, contract, id, secret, secretPublic, onStep, offer) {
+  const second = secondRpc(chain);
   if (chain.kind === 'koinos') {
     const payer = koinosWallet();
-    return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(payer), koinos });
+    return claimSwap({
+      chain, contract, id, secret, secretPublic, offer, onStep, provider: kProvider(chain.rpc), nodeUrl: chain.rpc, signer: walletSigner(payer), koinos,
+      ...(second ? { secondNodeUrl: second, secondProvider: kProvider(second) } : {}),
+    });
   }
-  return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, url: chain.rpc, wallet: window.ethereum, from: evmWallet() });
+  return claimSwap({ chain, contract, id, secret, secretPublic, offer, onStep, url: chain.rpc, wallet: window.ethereum, from: evmWallet(), ...(second ? { secondUrl: second } : {}) });
 }
 // The maker's offer for a first claim: the backup's own terms, never the link's.
 const backupOffer = (offer) => {
@@ -543,8 +609,20 @@ async function openSwap(text) {
       + 'person may be trying to get your secret without paying. Open your own offer from "Your offers in this browser" instead.');
   }
   const role = isMaker ? 'maker' : isMine(give, offer.takerReceive) ? 'taker' : 'viewer';
+  // AB-149: the plain offer link reopened by a taker who locked already: show that lock, never "Lock my side" again
+  let takerLockFound = takerLockRead;
+  let takerLockSent = null;
+  if (role === 'taker' && !takerLockRead) {
+    // a busy node must not stop the offer from opening: "Lock my side" checks again (and the contract refuses anyway)
+    const mine = await findMyLock(want, offer.want.contract, offer.hashlock).catch(() => ({ unknown: true }));
+    if (mine.lock) {
+      takerLockFound = mine.lock;
+      $('link').value = linkFor(offer, mine.lock.id);
+    } else if (mine.used) takerLockSent = 'the swap contract says so';
+    else takerLockSent = await lockSentNote(offer.hashlock, mine.unknown ? null : want);
+  }
   state.swap = {
-    offer, give, want, makerLock, takerLock: takerLockRead, role, secret: isMaker ? made.secret : '', claimTried: isMaker && state.claimsSent.has(offer.hashlock), canLock: !mainnet || mainnetReady(),
+    offer, give, want, makerLock, takerLock: takerLockFound, takerLockSent, role, secret: isMaker ? made.secret : '', claimTried: isMaker && state.claimsSent.has(offer.hashlock), canLock: !mainnet || mainnetReady(),
     giveMeta: await tokenMeta(give, offer.give.token), wantMeta: await tokenMeta(want, offer.want.token),
     giveNow: await nowOn(give), wantNow: await nowOn(want),
   };
@@ -659,8 +737,13 @@ function runAction(id) {
     take: async () => {
       riskAccepted();
       const fresh = await readLock(s.give, offer.give.contract, offer.makerLock);
-      const p = takerProblems(s, fresh, await nowOn(s.give));
+      // AB-148: the maker's lock must read the same on a second node before real coins are locked for it
+      const giveNow = await confirmOnSecondNode(s.give, offer.give.contract, offer.makerLock, fresh, await nowOn(s.give));
+      const p = takerProblems(s, fresh, giveNow);
       if (p.length) throw new Error(`${p.join(' ')} Nothing was sent.`);
+      // AB-149: never a second lock for one offer (one secret would open both)
+      const mine = await findMyLock(s.want, offer.want.contract, offer.hashlock);
+      if (mine.lock || mine.used || await lockSentNote(offer.hashlock, s.want)) throw new Error('You already sent your lock for this offer. Don\'t lock again: open the link again in a minute to see it. Nothing was sent.');
       const pay = await payableProblems([
         { chain: s.give, contract: offer.give.contract, token: offer.give.token, to: offer.takerReceive, amount: BigInt(offer.give.amount) },
         { chain: s.want, contract: offer.want.contract, token: offer.want.token, to: offer.makerReceive, amount: 0n },
@@ -668,7 +751,8 @@ function runAction(id) {
       if (pay.length) throw new Error(`${pay.join(' ')} Don't lock this swap now. Nothing was sent.`);
       const deadline = takerDeadline(fresh.deadline, await nowOn(s.want));
       const sender = walletOn(s.want);
-      const lock = await lockOn(s.want, offer.want.contract, { sender, receiver: offer.makerReceive, token: offer.want.token, amount: BigInt(offer.want.amount), hashlock: offer.hashlock, deadline }, step);
+      // AB-149: the note is kept as soon as the node took the lock (EVM: with its hash), before waiting for the chain
+      const lock = await lockOn(s.want, offer.want.contract, { sender, receiver: offer.makerReceive, token: offer.want.token, amount: BigInt(offer.want.amount), hashlock: offer.hashlock, deadline }, step, (hash) => noteLockSent(offer.hashlock, hash));
       const reply = linkFor(offer, lock.id);
       $('link').value = reply;
       share('Send this reply link back to the maker. Then come back here: once the maker claims, press Claim.', reply);
@@ -749,8 +833,9 @@ $('link').addEventListener('input', disarm);
 
 // ---------- put the contract on a chain ----------
 
-// The published builds, from this site. Koinos: checked against the pinned fingerprint before use. EVM: the new
-// contract's code is checked against RUNTIME_CODE once it is on the chain (deployEvmHtlc).
+// The published builds, from this site. Koinos: checked against the pinned fingerprint before use. EVM: the creation
+// code is checked against CREATION_CODE before the wallet is asked, and the new contract's code against RUNTIME_CODE
+// once it is on the chain (deployEvmHtlc, AB-151).
 async function loadBuild(chain) {
   if (chain.kind === 'koinos') {
     const res = await fetch('../lib/cross-chain-swap/htlc.wasm');
@@ -795,7 +880,7 @@ $('deploy').addEventListener('click', async () => {
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.htlc}. ${fillContract(chain.key, r.htlc)}`, 'ok');
     } else {
       if (!state.evm || !window.ethereum) throw new Error('Connect MetaMask first (section 1).');
-      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), onStep });
+      const r = await deployEvmHtlc({ wallet: window.ethereum, url: chain.rpc, chain, from: state.evm, bytecode: await loadBuild(chain), network: isMainnet(chain) && $('deploy-mainnet-ok').checked ? 'mainnet' : 'test', onStep });
       say('deploy-status', `Done: the swap contract on ${chain.label} is ${r.address}. ${fillContract(chain.key, r.address)}`, 'ok');
     }
   } catch (e) {

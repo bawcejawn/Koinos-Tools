@@ -9,16 +9,21 @@ import { EVM_MAINNET_IDS, assertCanLock, isEvmTestChainId } from './chains.js';
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
 // a claim whose payment failed (a frozen USDC address) reverted, showing the secret (fix 3); it was never listed.
 export const RUNTIME_CODE = Object.freeze({
-  // version 3 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 2 was never deployed.
-  // Audit 2026-12-09 (AB-115; version 3 keeps its name and its old build 627e951e… is dropped, as was never deployed either): refundTo, and a short payment is recorded (PaidShort).
-  '826b3c6051225694046f770e33fae6fd4b03d5d0fc1ab5ca7a9114d2171fad7d': 'koinos-tools-htlc/3',
+  // version 4 (audit 2026-12-11): a sender locks with a hashlock only once (AB-149), and a claim whose token moves
+  // only part of the amount counts as paid with PaidShort instead of reverting with the secret in it (AB-152).
+  // Versions 1 to 3 were never deployed and are not accepted.
+  '5c01cd3fbf6645296c53c90d707a186708a7a385c70e05191dfe67fafa2f1fd3': 'koinos-tools-htlc/4',
   // A Few Pools' fee version (evm/HtlcSwapFee.sol, = evm/runtime-fee.sha256): a claim pays amount - fee to the
   // receiver and the fee to the contract's fixed feeTo wallet. Same code on every deployment: check feeTo() too.
-  // Version 2 (audit 2026-12-08): lock numbers bounded (AB-101); version 1 was never deployed.
-  // Audit 2026-12-09 (AB-115; never deployed, so the name stays and the old build c3388ebc… is dropped): refundTo, and a short payment is recorded (PaidShort).
-  'c8bfa90574b673ffd1414f61e46f321aa29f24b38c0a3b59763f376a7a1eab54': 'afp-htlc-fee/2',
+  // Version 3 (audit 2026-12-11): AB-149 and AB-152 as above. Versions 1 and 2 were never deployed.
+  '1697ec78a6573cdaa758ebeff3266c69414ed3083c2903cf4ca7a4674df43072': 'afp-htlc-fee/3',
 });
-export const FEE_TEMPLATE = 'afp-htlc-fee/2';
+export const FEE_TEMPLATE = 'afp-htlc-fee/3';
+// AB-151: SHA-256 of the creation code deployEvmHtlc may send (= evm/creation.sha256, a test checks it): the build
+// file the page loads is checked before the wallet is asked, so a changed HtlcSwap.json can't deploy other code.
+export const CREATION_CODE = Object.freeze({
+  b6fe3d6417abab756a7f1c3a7ba9e2b972b03192e067c35d117c46a621ab3085: 'koinos-tools-htlc/4',
+});
 export const FEE_BPS = 15n; // the fee contract's limit: at most 0.15% of a lock's amount
 export const maxEvmFee = (amount) => (BigInt(amount) * FEE_BPS) / 10000n;
 export const NATIVE = '0x0000000000000000000000000000000000000000';
@@ -47,6 +52,7 @@ export const SEL = Object.freeze({
   transfer: selector('transfer(address,uint256)'),
   getLock: selector('getLock(uint256)'),
   lockCount: selector('lockCount()'),
+  hashlockUsed: selector('hashlockUsed(address,bytes32)'),
   template: selector('TEMPLATE()'),
   balanceOf: selector('balanceOf(address)'),
   allowance: selector('allowance(address,address)'),
@@ -223,6 +229,24 @@ export async function readEvmLock(url, contract, id, opts) {
   };
 }
 
+/** AB-149: has `sender` locked with this hashlock on this contract before (version 4 and the fee version 3)? */
+export async function readHashlockUsed(url, contract, sender, hashlock, opts) {
+  const w = strictWords(await call(url, contract, `${SEL.hashlockUsed}${addrWord(sender)}${b32Word(hashlock)}`, opts), 1, 'answer')[0];
+  if (!/^0{63}[01]$/.test(w)) throw new Error('The swap contract gave a broken answer.');
+  return w.endsWith('1');
+}
+
+/** AB-149: the newest lock by `sender` with this hashlock, searching the newest `depth` locks (null: none there). */
+export async function findEvmLock({ url, contract, sender, hashlock, depth = 30 }, opts) {
+  const count = BigInt(`0x${strictWords(await call(url, contract, SEL.lockCount, opts), 1, 'lock count')[0]}`);
+  const want = String(hashlock).toLowerCase().replace(/^0x/, '');
+  for (let id = count; id >= 1n && id > count - BigInt(depth); id -= 1n) {
+    const l = await readEvmLock(url, contract, id, opts);
+    if (sameAddress(l.sender, sender) && l.hashlock === want) return l;
+  }
+  return null;
+}
+
 /**
  * Fix 3: would the token (or the chain's own coin) pay `to` from the swap contract right now? Asks the node to run
  * the payment as the swap contract (eth_call: nothing is sent, and the secret is never shown). USDC refuses a
@@ -299,7 +323,7 @@ export async function evmNow(url, opts) {
 
 // ---------- transactions (built here, signed and sent by the wallet) ----------
 
-// fee: only for the fee contract (afp-htlc-fee/2), and then always given (0n for none); at most maxEvmFee(amount).
+// fee: only for the fee contract (afp-htlc-fee/3), and then always given (0n for none); at most maxEvmFee(amount).
 export function buildEvmLock(contract, { receiver, token, amount, hashlock, deadlineMs, fee }) {
   const seconds = BigInt(Math.floor(deadlineMs / 1000));
   if (fee !== undefined && (BigInt(fee) < 0n || BigInt(fee) > maxEvmFee(amount))) throw new Error('The fee can be at most 0.15% of the amount. Nothing was sent.');
@@ -384,6 +408,11 @@ async function waitForReceipt(url, hash, waitMs, sleep) {
 }
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
+/** A transaction's receipt, or null while it is not mined (or unknown to this node). Read only. */
+export async function evmReceipt(url, hash) {
+  if (!HASH.test(String(hash))) throw new Error('Not a transaction hash.');
+  return (await rpc(url, 'eth_getTransactionReceipt', [hash])) ?? null;
+}
 // Sent along with every transaction: a wallet that moved to another chain since the check refuses to sign.
 const hexChain = (chain) => `0x${chain.chainId.toString(16)}`;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -410,18 +439,24 @@ export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
-  onStep('wait');
+  onStep('wait', { hash }); // AB-149: the page keeps the hash before waiting, so a failed wait never invites a second lock
   const r = await waitForReceipt(url, hash, waitMs, sleep);
   if (tx.to === undefined ? (r.to || !r.contractAddress) : !sameAddress(r.to, tx.to)) throw new Error(tx.to === undefined ? 'The wallet did not create a contract with it.' : 'The wallet sent it to another address.');
   return { hash, receipt: r };
 }
 
 /**
- * Puts the swap contract on a TEST network (mainnets are refused): the wallet sends the published build, then
- * the new contract's code is checked against RUNTIME_CODE. bytecode: the creation code from evm/build/HtlcSwap.json.
+ * Puts the swap contract on a chain: the wallet sends the published build, then the new contract's code is checked
+ * against RUNTIME_CODE. bytecode: the creation code from evm/build/HtlcSwap.json; it must match CREATION_CODE before
+ * the wallet is asked (AB-151). A chain that is not on the test list (EVM_TEST_IDS) is a mainnet: refused unless the
+ * caller says network 'mainnet' for a mainnet chain (Carl's own ticked step on the page; Claude never runs it).
  */
-export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, waitMs = 180_000, sleep = pause, onStep = () => {} }) {
+export async function deployEvmHtlc({ wallet, url, chain, from, bytecode, network = 'test', waitMs = 180_000, sleep = pause, onStep = () => {} }) {
   if (!/^0x([0-9a-fA-F]{2})+$/.test(String(bytecode))) throw new Error('The contract build did not load. Nothing was sent.');
+  if (!CREATION_CODE[await sha256Hex(hexToBytes(bytecode))]) throw new Error('This is not the swap contract build published by Koinos Tools. Nothing was sent.');
+  if (!isEvmTestChainId(chain?.chainId) && !(network === 'mainnet' && chain?.network === 'mainnet')) {
+    throw new Error('This is a mainnet: the swap contract is put there only as the mainnet step. Nothing was sent.');
+  }
   await readyWallet({ wallet, url, chain, from, onStep });
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, data: bytecode, value: '0x0', chainId: hexChain(chain) }] });

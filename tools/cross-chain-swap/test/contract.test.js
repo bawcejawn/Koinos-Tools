@@ -7,7 +7,7 @@ import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, HTLC_ABI } from '../src/abi.js';
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256 } from '../src/koinos.js';
-import { RUNTIME_CODE } from '../src/evm.js';
+import { CREATION_CODE, RUNTIME_CODE } from '../src/evm.js';
 import { DEPLOYMENTS } from '../src/chains.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -40,13 +40,15 @@ test('the pages accept exactly the builds CI makes (Koinos wasm and EVM runtime 
   assert.equal(TEMPLATE_CODE[TEMPLATE_SHA256], TEMPLATE);
   assert.match(as, new RegExp(`export const TEMPLATE = "${TEMPLATE}";`));
   const runtime = read('evm/runtime.sha256').trim();
-  assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/3');
+  assert.equal(RUNTIME_CODE[runtime], 'koinos-tools-htlc/4');
   assert.match(sol, new RegExp(`TEMPLATE = "${RUNTIME_CODE[runtime]}";`));
   // A Few Pools' fee version (evm/HtlcSwapFee.sol): its own fingerprint file
   const feeRuntime = read('evm/runtime-fee.sha256').trim();
-  assert.equal(RUNTIME_CODE[feeRuntime], 'afp-htlc-fee/2');
+  assert.equal(RUNTIME_CODE[feeRuntime], 'afp-htlc-fee/3');
   assert.match(read('evm/HtlcSwapFee.sol'), new RegExp(`TEMPLATE = "${RUNTIME_CODE[feeRuntime]}";`));
   assert.deepEqual(Object.keys(RUNTIME_CODE).sort(), [runtime, feeRuntime].sort(), 'no other build accepted');
+  // AB-151: the creation code a page may deploy is pinned too (evm/creation.sha256, checked by the build)
+  assert.deepEqual(CREATION_CODE, { [read('evm/creation.sha256').trim()]: RUNTIME_CODE[runtime] });
 });
 
 test('read-only methods are marked so', () => {
