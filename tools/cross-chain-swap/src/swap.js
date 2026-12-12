@@ -256,7 +256,8 @@ export const backupFileName = (hashlock) => `koinos-swap-backup-${String(hashloc
  * What the page offers now, decided from the chains alone. s: { role: 'maker' (the backup is loaded) | 'taker' |
  * 'viewer', offer, makerLock, takerLock (null: none yet), giveNow, wantNow (each chain's time, ms), claimTried (this
  * page's wallet sent a claim, or the person ticked that one was sent), takerProblems (the taker's checks before
- * locking, from the page), canLock (false: no new lock, the mainnet switch is off) }.
+ * locking, from the page), canLock (false: no new lock, the mainnet switch is off), takerLockSent (true or a note:
+ * this taker already sent a lock with this hashlock, AB-149) }.
  * Returns { actions: [{ id, label, secondary? }], warnings: [text], next: text }.
  * - Anyone may refund an open lock once its deadline passed (it can only go back to its sender), so there is
  *   always a way back, even for a maker who lost the backup.
@@ -280,7 +281,10 @@ export function planActions(s) {
   const takerOpen = t?.state === 1;
   const add = (id, label, secondary = false) => actions.push({ id, label, ...(secondary ? { secondary: true } : {}) });
   if (s.role === 'taker' && !t && makerOpen) {
-    if (s.canLock === false) warnings.push('Mainnet swaps are switched off for now: no new lock can be made. Claims and refunds still work.');
+    // AB-149: this taker's lock for this hashlock was sent before (the page found it on the chain, or kept a note
+    // when it sent one): never offer a second lock, the maker could claim both with one secret
+    if (s.takerLockSent) warnings.push(`You already sent your lock for this offer${typeof s.takerLockSent === 'string' ? ` (${s.takerLockSent})` : ''}. Don't lock again: wait a minute and open the link again to see it, then send the reply link to the maker.`);
+    else if (s.canLock === false) warnings.push('Mainnet swaps are switched off for now: no new lock can be made. Claims and refunds still work.');
     else if (s.takerProblems?.length) warnings.push(`Don't lock: ${s.takerProblems.join(' ')}`);
     else add('take', 'Lock my side');
   }

@@ -27,7 +27,9 @@ test('fix 1: the swap secret is never put in the browser\'s storage; the maker s
   // localStorage keeps only the offer notes (no secret), and removes the old secret entries of version 1
   assert.deepEqual([...new Set([...app.matchAll(/localStorage\.(\w+)\b/g)].map((m) => m[1]))].sort(), ['getItem', 'key', 'length', 'removeItem', 'setItem']);
   const sets = [...app.matchAll(/localStorage\.setItem\(([^;]+)\);/g)].map((m) => m[1]);
-  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer })']);
+  // AB-149: plus the note that a taker lock was sent for a hashlock (time and transaction hash only)
+  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer })', '`${SENT_PREFIX}${hashlock}`, JSON.stringify(sent)']);
+  assert.match(app, /const sent = \{ at: Date\.now\(\), hash: .+\? hash : '' \};/);
   assert.doesNotMatch(app, /saveNote\([^)]*secret/);
   assert.doesNotMatch(app, /indexedDB|document\.cookie|caches\.open/);
   assert.match(app, /const OLD_SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';/);
@@ -164,4 +166,29 @@ test('UX fix 13: practice-only notice at the top, under Advanced in the menus, a
   assert.match(app, /if \(isMainnet\(c\) && !withMainnets\) continue;/);
   assert.match(app, /function hideMainnetChoices\(\) \{\s*if \(mainnetReady\(\)\) return;/);
   assert.match(app, /^hideMainnetChoices\(\);$/m);
+});
+
+test('AB-148, AB-149: the page reads the other lock on a second node before a first claim or a lock, and never locks twice', () => {
+  // the taker's lock: the maker's lock is confirmed on the second node, then the existing-lock search, then the lock
+  const take = app.slice(app.indexOf('    take: async () => {'), app.indexOf("    'claim-want': async () => {"));
+  const order = ['readLock(s.give', 'confirmOnSecondNode(s.give', 'takerProblems(s, fresh, giveNow)', 'findMyLock(s.want', 'lockSentNote(offer.hashlock)', 'noteLockSent(offer.hashlock', 'lockOn(s.want'];
+  let at = -1;
+  for (const o of order) {
+    const i = take.indexOf(o);
+    assert.ok(i > at, `${o} out of order in take`);
+    at = i;
+  }
+  // every claim the page makes passes the chain's second node (claimSwap requires one for a first claim on a mainnet)
+  assert.match(app, /secondNodeUrl: second, secondProvider: kProvider\(second\)/);
+  assert.match(app, /secondUrl: second/);
+  assert.match(app, /const secondRpc = \(chain\) => SECOND_RPC\[chain\.key\] \?\? '';/);
+  // a reopened offer link shows the taker's own lock found on the chain
+  assert.match(app, /if \(role === 'taker' && !takerLockRead\) \{\n    const mine = await findMyLock\(want, offer\.want\.contract, offer\.hashlock\);/);
+});
+
+test('AB-148: the page may reach every mainnet second node (CSP)', async () => {
+  const { SECOND_RPC } = await import('../src/second-node.js');
+  const html = readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8');
+  const csp = html.match(/connect-src ([^;]+);/)[1].split(' ');
+  for (const url of Object.values(SECOND_RPC)) assert.ok(csp.includes(new URL(url).origin), url);
 });

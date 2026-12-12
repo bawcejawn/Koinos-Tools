@@ -268,7 +268,13 @@ ones until then.
 Audit 2026-12-11 (none deployed yet): new versions Koinos `koinos-tools-htlc/3`, EVM `koinos-tools-htlc/4` and
 `afp-htlc-fee/3`. AB-149: a sender can lock with a hashlock only once, so one secret can never open two locks of the
 same taker. AB-152: an EVM claim whose token moves only part of the amount counts as paid (`PaidShort`) instead of
-reverting with the secret in it. Cross-chain mainnet stays off until the follow-up audit passes.
+reverting with the secret in it. The pages (same audit): AB-148, a first claim (it shows the secret) and the taker's
+lock read the other lock again on a second node of another operator (`src/second-node.js` SECOND_RPC, required on a
+mainnet) and stop on any difference; AB-149, a taker who reopens an offer is shown the lock they already made (or a
+note kept when it was sent) and is never offered a second one; AB-151, the EVM deploy checks the creation code against
+`evm/creation.sha256` before the wallet is asked and refuses a mainnet unless it is the mainnet step; AB-120, the test
+key lives in `testing/` (never shipped) and registers only in Node. Cross-chain mainnet stays off until the follow-up
+audit passes, and the second nodes are checked live before the switch goes on.
 
 ### Book reward tokens BUN and FLOUR (reviewed on 2026-12-06: `3083ff7b…`; current build in the table at the top)
 

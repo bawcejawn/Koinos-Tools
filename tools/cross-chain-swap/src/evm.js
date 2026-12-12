@@ -52,6 +52,7 @@ export const SEL = Object.freeze({
   transfer: selector('transfer(address,uint256)'),
   getLock: selector('getLock(uint256)'),
   lockCount: selector('lockCount()'),
+  hashlockUsed: selector('hashlockUsed(address,bytes32)'),
   template: selector('TEMPLATE()'),
   balanceOf: selector('balanceOf(address)'),
   allowance: selector('allowance(address,address)'),
@@ -226,6 +227,24 @@ export async function readEvmLock(url, contract, id, opts) {
     fee: w.length === 13 ? BigInt(`0x${w[11]}`) : 0n,
     feePayout: w.length === 13 ? Number(BigInt(`0x${w[12]}`)) : 0,
   };
+}
+
+/** AB-149: has `sender` locked with this hashlock on this contract before (version 4 and the fee version 3)? */
+export async function readHashlockUsed(url, contract, sender, hashlock, opts) {
+  const w = strictWords(await call(url, contract, `${SEL.hashlockUsed}${addrWord(sender)}${b32Word(hashlock)}`, opts), 1, 'answer')[0];
+  if (!/^0{63}[01]$/.test(w)) throw new Error('The swap contract gave a broken answer.');
+  return w.endsWith('1');
+}
+
+/** AB-149: the newest lock by `sender` with this hashlock, searching the newest `depth` locks (null: none there). */
+export async function findEvmLock({ url, contract, sender, hashlock, depth = 30 }, opts) {
+  const count = BigInt(`0x${strictWords(await call(url, contract, SEL.lockCount, opts), 1, 'lock count')[0]}`);
+  const want = String(hashlock).toLowerCase().replace(/^0x/, '');
+  for (let id = count; id >= 1n && id > count - BigInt(depth); id -= 1n) {
+    const l = await readEvmLock(url, contract, id, opts);
+    if (sameAddress(l.sender, sender) && l.hashlock === want) return l;
+  }
+  return null;
 }
 
 /**
@@ -415,7 +434,7 @@ export async function sendWalletTx({ wallet, url, chain, from, tx, waitMs = 180_
   onStep('sign');
   const hash = await wallet.request({ method: 'eth_sendTransaction', params: [{ from, ...(tx.to === undefined ? {} : { to: tx.to }), data: tx.data, value: tx.value, ...(tx.gas ? { gas: tx.gas } : {}), chainId: hexChain(chain) }] });
   if (!HASH.test(String(hash))) throw new Error('The wallet did not send it.');
-  onStep('wait');
+  onStep('wait', { hash }); // AB-149: the page keeps the hash before waiting, so a failed wait never invites a second lock
   const r = await waitForReceipt(url, hash, waitMs, sleep);
   if (tx.to === undefined ? (r.to || !r.contractAddress) : !sameAddress(r.to, tx.to)) throw new Error(tx.to === undefined ? 'The wallet did not create a contract with it.' : 'The wallet sent it to another address.');
   return { hash, receipt: r };

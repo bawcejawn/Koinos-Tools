@@ -4,7 +4,7 @@
 //     path for every open lock once its deadline passed (also for a maker who lost the backup);
 //  3. a frozen or paused token (USDC) can't trap the other side (the page's part; the contract's is in the e2e test);
 //  and mainnet stays off unless switched on in a reviewed pull request.
-import { TEST_ONLY } from '../src/test-overrides.js';
+import { TEST_ONLY } from '../testing/test-overrides.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -104,6 +104,17 @@ test('fix 2: every open lock past its deadline can be refunded, by its sender or
   assert.deepEqual(ids(plan({ makerLock: lockOf({ deadline: NOW + 1 }), role: 'viewer' })), []);
   assert.deepEqual(ids(plan({ makerLock: lockOf({ deadline: NOW, state: 3 }), role: 'viewer' })), []);
   assert.match(plan({ makerLock: lockOf(), takerLock: theirs(), role: 'viewer' }).next, /load your swap backup/);
+});
+
+test('AB-149: a taker who already sent a lock for this hashlock is never offered a second one', () => {
+  for (const sent of [true, 'sent 12/12/2026, transaction 0xab', 'the swap contract says so']) {
+    const p = plan({ role: 'taker', takerLockSent: sent });
+    assert.deepEqual(ids(p), [], String(sent));
+    assert.match(p.warnings.join(' '), /already sent your lock for this offer.*Don't lock again/);
+  }
+  // with the switch off or problems, the same: no lock
+  assert.deepEqual(ids(plan({ role: 'taker', takerLockSent: true, canLock: true })), []);
+  assert.deepEqual(ids(plan({ role: 'taker', takerLockSent: null })), ['take']);
 });
 
 test('fix 2: the taker locks only when the checks pass, and claims once the secret is public', () => {
