@@ -1,5 +1,5 @@
 // The publish gate (audit AB-046, AB-118, AB-010): npm run build:pages refuses to build on another branch, on a copy
-// with any change, on a commit that is not GitLab main, and when any test fails. Each case runs the real
+// with any change, on a commit that is not main, and when any test fails. Each case runs the real
 // scripts/build-pages.js in a throwaway git copy with a real git, so the test fails if a check is removed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,7 +51,7 @@ test('gate: a clean copy of main with passing tests gets past the gate (then run
   t.after(c.done);
   assert.deepEqual(checkTree({ cwd: c.work }).problems, []);
   const r = build(c.work);
-  assert.match(r.out, /Publish gate: clean copy of GitLab main [0-9a-f]{40}/);
+  assert.match(r.out, /Publish gate: clean copy of main [0-9a-f]{40}/);
   assert.match(r.out, /== npm run build:x-contract ==[\s\S]*== npm run test ==[\s\S]*== npm run build:site ==/);
   assert.match(r.out, /SITE BUILT/, 'tests passed, so the site was built');
   assert.equal(r.status, 0);
@@ -64,7 +64,7 @@ test('gate: a failing test stops the build before anything to upload is built', 
   assert.notEqual(r.status, 0);
   assert.match(r.out, /Stopped: npm run test failed\. Nothing to upload yet\./);
   assert.doesNotMatch(r.out, /build:site|SITE BUILT/);
-  assert.doesNotMatch(r.out, /Done, from GitLab main/);
+  assert.doesNotMatch(r.out, /Done, from main/);
 });
 
 test('gate: an edited, a new or a deleted file is refused, and nothing runs', { skip: !hasGit }, (t) => {
@@ -79,7 +79,7 @@ test('gate: an edited, a new or a deleted file is refused, and nothing runs', { 
     const r = build(c.work);
     assert.equal(r.status, 1);
     assert.match(r.out, /Stopped by the publish gate/);
-    assert.match(r.out, /changes that are not on GitLab main/);
+    assert.match(r.out, /changes that are not on main/);
     assert.doesNotMatch(r.out, /npm run (test|build)/);
     c.git('reset', '-q', '--hard');
     c.git('clean', '-qfd');
@@ -96,7 +96,7 @@ test('gate: the forwarding page an earlier build left in site/book is refused, w
   assert.match(r.out, /git checkout -- site\/book ; git clean -fd site\/book/);
 });
 
-test('gate: another branch, or a local commit that is not GitLab main, is refused', { skip: !hasGit }, (t) => {
+test('gate: another branch, or a local commit that is not main, is refused', { skip: !hasGit }, (t) => {
   const c = makeCopy();
   t.after(c.done);
   c.git('checkout', '-q', '-b', 'my-change');
@@ -108,7 +108,7 @@ test('gate: another branch, or a local commit that is not GitLab main, is refuse
   c.git('commit', '-q', '-am', 'local only');
   r = build(c.work);
   assert.equal(r.status, 1);
-  assert.match(r.out, /is not GitLab main/);
+  assert.match(r.out, /is not main/);
   // a detached checkout of exactly origin/main (how the site-jobs runner checks out) is fine
   c.git('reset', '-q', '--hard', 'origin/main');
   c.git('checkout', '-q', '--detach', 'origin/main');

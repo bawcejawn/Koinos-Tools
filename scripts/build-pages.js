@@ -5,7 +5,7 @@
 // Output: site/ (Koinos Tools), tools/book-site/out/ (the book), tools/pocket-signer/out/ (Pocket Signer). Used on Carl's PC (site-jobs) and by anyone checking a clean copy.
 //   npm ci && npm run build:pages
 // Publish gate (audit AB-046 / AB-118 / AB-010, 2026-12-11): before anything is built, scripts/publish-gate.js checks
-// with git (rev-parse, status --porcelain) that this is a clean copy of GitLab main; after the contract builds, every
+// with git (rev-parse, status --porcelain) that this is a clean copy of main; after the contract builds, every
 // test runs. Any failure stops the build, so a failing test, an edited file or another branch can never be uploaded.
 // At the end it prints the commit and a fingerprint (SHA-256) of each folder to upload.
 import { spawnSync } from 'node:child_process';
@@ -40,8 +40,8 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     for (const p of tree.problems) console.error(`  - ${p}`);
     process.exit(1);
   }
-  console.log(`Publish gate: clean copy of GitLab main ${tree.commit}. Next: the contract builds, every test, then the sites.`);
+  console.log(`Publish gate: clean copy of main ${tree.commit}. Next: the contract builds, every test, then the sites.`);
   for (const s of STEPS) run(s);
-  console.log(`\nDone, from GitLab main ${tree.commit} (all tests passed). Upload these folders, and check the fingerprints:`);
+  console.log(`\nDone, from main ${tree.commit} (all tests passed). Upload these folders, and check the fingerprints:`);
   for (const [dir, project] of UPLOADS) console.log(`  ${dir}/  ->  ${project}   sha256 ${buildHash([dir])}`);
 }
