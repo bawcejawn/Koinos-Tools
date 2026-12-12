@@ -197,7 +197,12 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     assert.match(await reverted(evm.send(X, { to: E, data: `${CANCEL}${word(only)}` })), /only the maker/);
     assert.match(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(only)}` })), /not yet/);
     const w = await bal(WETH, M);
-    assert.equal(await reverted(evm.send(M, { to: E, data: `${CANCEL}${word(only)}` })), 'ok');
+    // AB-154: Cancelled(id, to) names the maker for a plain cancel and for a return after the deadline
+    const cancelledTo = (r, id) => {
+      const ev = r.logs.find((l) => l.topics[0] === topic('Cancelled(uint256,address)'));
+      return ev && BigInt(ev.topics[1]) === BigInt(id) ? `0x${ev.topics[2].slice(26)}`.toLowerCase() : null;
+    };
+    assert.equal(cancelledTo(await evm.send(M, { to: E, data: `${CANCEL}${word(only)}` }), only), M.toLowerCase());
     assert.equal(await bal(WETH, M) - w, 10n ** 18n, 'cancel returns everything, no fee');
     assert.match(await reverted(take(only)), /no open deal/);
 
@@ -205,7 +210,7 @@ test('EVM escrow with fee (afp-escrow-fee/3) on a local chain', { timeout: 10 * 
     await evm.later(86400);
     assert.match(await reverted(take(late)), /deadline has passed/);
     const w2 = await bal(WETH, M);
-    assert.equal(await reverted(evm.send(X, { to: E, data: `${RETURN}${word(late)}` })), 'ok', 'anyone can return it');
+    assert.equal(cancelledTo(await evm.send(X, { to: E, data: `${RETURN}${word(late)}` }), late), M.toLowerCase(), 'anyone can return it, to the maker');
     assert.equal(await bal(WETH, M) - w2, 10n ** 18n, 'to the maker only');
   });
 

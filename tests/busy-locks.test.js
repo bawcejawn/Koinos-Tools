@@ -80,3 +80,16 @@ test('the _enter guard check fails on an action without it (it can catch a miss)
   const at = src.search(/\n  take\(args: [a-z_]+\.[a-z_]+\): [a-z_.]+ \{/);
   assert.notEqual(src.slice(at).split('\n')[2].trim(), 'this._enter();');
 });
+
+// AB-154 review: the EVM side of the same rule. Every external function that changes state carries the `once` guard.
+for (const file of ['tools/escrow/evm/EscrowFee.sol', 'tools/cross-chain-swap/evm/HtlcSwap.sol', 'tools/cross-chain-swap/evm/HtlcSwapFee.sol']) {
+  test(`${file}: every external function that changes state carries the once guard`, () => {
+    const src = read(file);
+    const fns = [...src.matchAll(/function (\w+)\(([^)]*)\) external([^{;]*)\{/g)];
+    assert.ok(fns.length >= 3, 'harness: functions found');
+    for (const [, name, , mods] of fns) {
+      if (/\b(view|pure)\b/.test(mods)) continue;
+      assert.match(mods, /\bonce\b/, `${name} must carry once`);
+    }
+  });
+}

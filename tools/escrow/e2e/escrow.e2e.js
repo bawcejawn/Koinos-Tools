@@ -216,6 +216,7 @@ test('escrow on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const before = await balance(TKN, A);
     const r = await action(carol, { action: 'cancel', id });
     assert.equal(r.deal.state, 'cancelled');
+    assert.equal(r.deal.cancelledTo, A, 'AB-154: anyone\'s cancel after the deadline records the maker');
     assert.equal(await balance(TKN, A), before + 5n * E8);
   });
 

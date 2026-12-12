@@ -119,6 +119,11 @@ test('AB-154: only the newest escrow build is deployed; a cancelled deal says wh
   const { isDeployableBuild, TEMPLATE_SHA256: NEWEST, describeDeal } = await import('../src/escrow.js');
   assert.equal(isDeployableBuild(NEWEST), true);
   assert.equal(isDeployableBuild('00792685493a145c3cf2b9362105662f1a64f1a96c417ec0de7599c1f5938ad3'), false, 'version 1 is never put on a chain again');
+  // deployEscrow refuses an old build after the published-build check and before anything is read or sent
+  const src = (await import('node:fs')).readFileSync(new URL('../src/escrow.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export async function deployEscrow('));
+  assert.ok(body.indexOf('if (!isDeployableBuild(sha)) throw') > body.indexOf('if (!TEMPLATE_CODE[sha]) throw'));
+  assert.ok(body.indexOf('if (!isDeployableBuild(sha)) throw') < body.indexOf('readContractState('));
   const d = normalizeDeal({ id: '3', maker: A, give_token: KOIN, give_amount: '1', get_token: TKN, get_amount: '5', deadline: String(NOW + 1000), state: 3, cancelled_to: B });
   assert.equal(d.cancelledTo, B);
   assert.equal(normalizeDeal({ id: '3', maker: A, state: 3 }).cancelledTo, '');
