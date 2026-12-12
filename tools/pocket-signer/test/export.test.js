@@ -27,7 +27,7 @@ function libDir() {
 test('the export holds the page, its code and nothing that loads from elsewhere', () => {
   const out = mkdtempSync(join(tmpdir(), 'pocket-export-'));
   try {
-    const files = exportSite({ out, lib: libDir() });
+    const files = exportSite({ out, lib: libDir(), commit: 'unknown' });
     for (const f of ['index.html', 'app.js', 'pocket.css', 'lib/koilib/koinos.min.js', 'lib/long/index.js', 'lib/tools/pocket-signer/src/pocket.js',
       'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '_headers', 'version.json']) {
       assert.ok(files.includes(f), `${f} is exported`);
@@ -63,7 +63,7 @@ test('the export refuses a koilib or long that is not the pinned build', () => {
     for (const f of Object.keys(LIB_SHA256)) {
       const good = readFileSync(join(lib, f));
       writeFileSync(join(lib, f), Buffer.concat([good, Buffer.from('\n;globalThis.stolen = 1;\n')]));
-      assert.throws(() => exportSite({ out, lib }), /not the pinned build/, f);
+      assert.throws(() => exportSite({ out, lib, commit: 'unknown' }), /not the pinned build/, f);
       writeFileSync(join(lib, f), good);
     }
     assert.ok(exportSite({ out, lib, commit: 'a'.repeat(40) }).includes('version.json'));
