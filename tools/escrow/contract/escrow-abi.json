@@ -304,6 +304,13 @@
                 "options": {
                   "(btype)": "ADDRESS"
                 }
+              },
+              "cancelled_to": {
+                "type": "bytes",
+                "id": 14,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
               }
             }
           },
@@ -349,6 +356,13 @@
                 "id": 6,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              },
+              "maker": {
+                "type": "bytes",
+                "id": 7,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }

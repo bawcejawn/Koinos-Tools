@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title A Few Pools hash time lock with a swap fee (afp-htlc-fee/2), EVM side
-/// @notice HtlcSwap (koinos-tools-htlc/3) with one change: a swap that goes through pays a small fee to a fee wallet.
+/// @title A Few Pools hash time lock with a swap fee (afp-htlc-fee/3), EVM side
+/// @notice HtlcSwap (koinos-tools-htlc/4) with one change: a swap that goes through pays a small fee to a fee wallet.
 ///  - The sender sets the lock's fee when locking: at most 0.15% of the amount (FEE_BPS). The page sets it (A Few
 ///    Pools: 0.15%, less when the $ cap applies). The fee is part of the amount, so the sender locks exactly `amount`.
 ///  - A claim pays the receiver `amount - fee` and pays `fee` to feeTo, in the same transaction. A refund returns the
@@ -22,7 +22,7 @@ interface IERC20 {
 }
 
 contract HtlcSwapFee {
-    string public constant TEMPLATE = "afp-htlc-fee/2";
+    string public constant TEMPLATE = "afp-htlc-fee/3";
     uint256 public constant FEE_BPS = 15; // at most 0.15% of a lock's amount
     // the fee wallet: set once by the constructor, never changed (a plain variable, not immutable, so the deployed code
     // is the same on every chain and every deployment, and the page checks the code and this value separately)
@@ -63,6 +63,9 @@ contract HtlcSwapFee {
     uint256 public lockCount;
     mapping(uint256 => Lock) private locks;
     bool private busy;
+    // AB-149: a sender locks with a hashlock once. One secret could otherwise open two locks of the same sender (a
+    // taker who reopens the offer and locks again), and the other side pays out only once.
+    mapping(address => mapping(bytes32 => bool)) public hashlockUsed;
 
     event Locked(uint256 indexed id, address indexed sender, address indexed receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline, uint256 fee);
     event Claimed(uint256 indexed id, bytes32 secret);
@@ -99,6 +102,8 @@ contract HtlcSwapFee {
         require(receiver != address(0) && receiver != msg.sender && receiver != address(this), "bad receiver");
         require(receiver != feeTo, "bad receiver");
         require(amount > 0, "the amount must be more than 0");
+        require(!hashlockUsed[msg.sender][hashlock], "you locked with this hashlock before: one lock per secret");
+        hashlockUsed[msg.sender][hashlock] = true;
         require(fee <= (amount * FEE_BPS) / 10000, "the fee can be at most 0.15% of the amount");
         require(deadline >= block.timestamp + MIN_LOCK, "the deadline must be at least 1 hour away");
         require(deadline <= block.timestamp + MAX_LOCK, "the deadline can be at most 30 days away");
@@ -268,7 +273,15 @@ contract HtlcSwapFee {
             }
             return true;
         }
-        require(moved == 0, "the token moved a different amount");
+        // AB-152: some, but not all, of the amount left (share rounding, a fee on transfers out). The secret is in this
+        // transaction, so the claim must not revert: it counts as paid with what left, recorded with PaidShort. What
+        // stayed behind is this lock's own and never pays another lock. Only "more than the amount" still reverts.
+        if (moved > 0 && moved < amount) {
+            (bool okToShort, uint256 toShort) = _balanceAt(token, to);
+            emit PaidShort(id, to, okTo && okToShort && toShort > toBefore ? toShort - toBefore : 0);
+            return true;
+        }
+        require(moved == 0, "the token moved more than the amount");
         return false;
     }
 

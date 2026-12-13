@@ -34,6 +34,8 @@ export const ESCROW_SHA = here('../../escrow/evm/runtime-fee.sha256');
 // A Few Pools' EVM offer board (tools/escrow/evm/OfferBoard.sol, afp-board/1) too.
 export const BOARD_SOL = here('../../escrow/evm/OfferBoard.sol');
 export const BOARD_SHA = here('../../escrow/evm/runtime-board.sha256');
+// AB-151: the creation code a page may deploy (HtlcSwap only: it has no constructor arguments) is pinned too.
+const CREATION = { HtlcSwap: 'creation.sha256' };
 const BUILDS = [['HtlcSwap', 'runtime.sha256'], ['HtlcSwapFee', 'runtime-fee.sha256'], ['EscrowFee', ESCROW_SHA, ESCROW_SOL], ['OfferBoard', BOARD_SHA, BOARD_SOL]];
 
 if (process.argv[1] && new URL(`file://${process.argv[1]}`).pathname === here('build.js').pathname) {
@@ -48,6 +50,14 @@ if (process.argv[1] && new URL(`file://${process.argv[1]}`).pathname === here('b
     if (want && want !== sha) {
       console.error(`${shaFile} says ${want}: the build differs`);
       process.exitCode = 1;
+    }
+    if (CREATION[name]) {
+      const csha = createHash('sha256').update(Buffer.from(built.bytecode.slice(2), 'hex')).digest('hex');
+      const cwant = readFileSync(here(CREATION[name]), 'utf8').trim();
+      if (cwant !== csha) {
+        console.error(`${CREATION[name]} says ${cwant}: the creation code differs (${csha})`);
+        process.exitCode = 1;
+      }
     }
   }
 }

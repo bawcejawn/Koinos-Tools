@@ -12,7 +12,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 <!-- current-builds -->
 | Contract | Current build | On mainnet | Before an upload |
 | --- | --- | --- | --- |
-| `tools/escrow` (Escrow) | `9e0bc1f9…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2. | A Few Pools owns escrow: no new upload from here. |
+| `tools/escrow` (Escrow) | `63e46048…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2 (AB-154 folded in on 2026-12-12: the take names the maker, a cancel records where the tokens went). The Base escrow version 3 build is `bafd13f6…` (same two changes). | A Few Pools owns escrow: no new upload from here. |
 | `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | no | **Do not upload** until approve binds the exact calls (AB-032, AB-121); version 2 does that and needs its own audit first. |
 | `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | the page offers only listed builds |
 | `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |
@@ -21,7 +21,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/airdrop-claims` (Airdrop claims) | `91d5389a…` | no | Carl's upload after the follow-up audit |
 | `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
-| `tools/cross-chain-swap` (Cross-chain swap) | `fdc27b58…` | no, mainnet switch off | A Few Pools owns it |
+| `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 <!-- /current-builds -->
 
 ## The short answer
@@ -264,6 +264,19 @@ now reads the payee's balance too, so the page's claim gas went up (fee version 
 the lowest passing claim). Before any deploy, A Few Pools' copy (`kt/`) must be synced from this repo: its pins
 and its claim gas (`CLAIM_GAS`, `CLAIM_GAS_FEE`) still match the old builds of the same names, and it refuses the new
 ones until then.
+
+Audit 2026-12-11 (none deployed yet): new versions Koinos `koinos-tools-htlc/3`, EVM `koinos-tools-htlc/4` and
+`afp-htlc-fee/3`. AB-149: a sender can lock with a hashlock only once, so one secret can never open two locks of the
+same taker. AB-152: an EVM claim whose token moves only part of the amount counts as paid (`PaidShort`) instead of
+reverting with the secret in it. The pages (same audit): AB-148, a first claim (it shows the secret) and the taker's
+lock read the other lock again on a second node of another operator (`src/second-node.js` SECOND_RPC, required on a
+mainnet) and stop on any difference; AB-149, a taker who reopens an offer is shown the lock they already made (or a
+note kept when it was sent) and is never offered a second one; AB-151, the EVM deploy checks the creation code against
+`evm/creation.sha256` before the wallet is asked and refuses a mainnet unless it is the mainnet step; AB-120, the test
+key lives in `testing/` (never shipped) and registers only in Node. Cross-chain mainnet stays off until the follow-up
+audit passes, and the second nodes are checked live (answers, CORS, rate limits) before the switch goes on. An EVM
+claim can still revert with the secret in it when a token's balance can't be read after the transfer or more than the
+amount moved: only listed tokens (each chain's own coin, Circle's USDC) are allowed on mainnet, which is the guard.
 
 ### Book reward tokens BUN and FLOUR (reviewed on 2026-12-06: `3083ff7b…`; current build in the table at the top)
 

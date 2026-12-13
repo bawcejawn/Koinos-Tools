@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/3), EVM side
+/// @title Koinos Tools hash time lock for cross-chain swaps (koinos-tools-htlc/4), EVM side
 /// @notice The other-chain half of a swap with Koinos (an "atomic swap"):
 ///  - The sender locks coins (the chain's own coin, or a token) for one receiver, with a hashlock: the SHA-256
 ///    of a 32-byte secret, and a deadline.
@@ -16,6 +16,8 @@ pragma solidity 0.8.28;
 ///  - No owner, no fee, no upgrade. Tokens that keep a fee on transfers are refused.
 ///  - Version 2: version 1 reverted a claim whose payment failed, which still showed the secret (it is in the
 ///    transaction) and let the other side take both halves of the swap.
+///  - Version 4 (audit 2026-12-11): a sender can lock with a hashlock only once (AB-149), and a claim whose token moves
+///    only part of the amount counts as paid instead of reverting with the secret in it (AB-152).
 /// Built on the ideas of Koinos Atomic Swaps by fbslo (github.com/fbslo/koinos-atomic-swaps, MIT).
 
 interface IERC20 {
@@ -23,7 +25,7 @@ interface IERC20 {
 }
 
 contract HtlcSwap {
-    string public constant TEMPLATE = "koinos-tools-htlc/3";
+    string public constant TEMPLATE = "koinos-tools-htlc/4";
     uint256 public constant MIN_LOCK = 1 hours;
     uint256 public constant MAX_LOCK = 30 days;
 
@@ -52,6 +54,9 @@ contract HtlcSwap {
     uint256 public lockCount;
     mapping(uint256 => Lock) private locks;
     bool private busy;
+    // AB-149: a sender locks with a hashlock once. One secret could otherwise open two locks of the same sender (a
+    // taker who reopens the offer and locks again), and the other side pays out only once.
+    mapping(address => mapping(bytes32 => bool)) public hashlockUsed;
 
     event Locked(uint256 indexed id, address indexed sender, address indexed receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline);
     event Claimed(uint256 indexed id, bytes32 secret);
@@ -84,6 +89,8 @@ contract HtlcSwap {
     function lock(address receiver, address token, uint256 amount, bytes32 hashlock, uint64 deadline) external payable once returns (uint256 id) {
         require(receiver != address(0) && receiver != msg.sender && receiver != address(this), "bad receiver");
         require(amount > 0, "the amount must be more than 0");
+        require(!hashlockUsed[msg.sender][hashlock], "you locked with this hashlock before: one lock per secret");
+        hashlockUsed[msg.sender][hashlock] = true;
         require(deadline >= block.timestamp + MIN_LOCK, "the deadline must be at least 1 hour away");
         require(deadline <= block.timestamp + MAX_LOCK, "the deadline can be at most 30 days away");
         if (token == address(0)) {
@@ -229,7 +236,15 @@ contract HtlcSwap {
             }
             return true;
         }
-        require(moved == 0, "the token moved a different amount");
+        // AB-152: some, but not all, of the amount left (share rounding, a fee on transfers out). The secret is in this
+        // transaction, so the claim must not revert: it counts as paid with what left, recorded with PaidShort. What
+        // stayed behind is this lock's own and never pays another lock. Only "more than the amount" still reverts.
+        if (moved > 0 && moved < amount) {
+            (bool okToShort, uint256 toShort) = _balanceAt(token, to);
+            emit PaidShort(id, to, okTo && okToShort && toShort > toBefore ? toShort - toBefore : 0);
+            return true;
+        }
+        require(moved == 0, "the token moved more than the amount");
         return false;
     }
 

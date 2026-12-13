@@ -17,9 +17,10 @@ export const ESCROW_RUNTIME = Object.freeze({
   // version 1: the live Base escrow (ESCROW_DEPLOYMENTS[8453]), kept so its deals can still be taken and closed
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
   // version 3 (audits 2026-12-08 and 2026-12-10): deal numbers bounded (AB-101), receivers get exactly their amount
-  // on a take (AB-105), cancelTo (AB-106), amounts capped (AB-107), take names the reviewed terms (AB-124).
+  // on a take (AB-105), cancelTo (AB-106), amounts capped (AB-107), take names the reviewed terms (AB-124) and the
+  // maker, and Cancelled names where the tokens went (AB-154, folded in before any deploy).
   // Version 2 was never put on a chain and is not accepted.
-  'b57d7cb45d124e694c1c582d84c2e7ac5a0ca482c0568b09351c4ebcc2550ce1': 'afp-escrow-fee/3',
+  'bafd13f68b2b03d1dcc3c65a1620e0158fcbcb0f62a6b9d653754d5e05391985': 'afp-escrow-fee/3',
 });
 // The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
 // ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
@@ -41,7 +42,7 @@ export const DEAL_STATE = Object.freeze({ 1: 'open', 2: 'taken', 3: 'cancelled' 
 
 export const ESCROW_SEL = Object.freeze({
   make: selector('make(address,uint256,address,uint256,address,uint64)'),
-  take: selector('take(uint256,address,uint256,address,uint256,uint256,uint256)'), // version 3: names the terms (AB-124)
+  take: selector('take(uint256,address,address,uint256,address,uint256,uint256,uint256)'), // version 3: names the maker and the terms (AB-124, AB-154)
   takeV1: selector('take(uint256,uint256,uint256)'), // version 1 (the live Base escrow)
   cancel: selector('cancel(uint256)'),
   cancelTo: selector('cancelTo(uint256,address)'), // version 3 only
@@ -205,8 +206,8 @@ export function buildEvmMake(contract, { sellToken: sellIn, sellAmount, wantToke
 
 /**
  * The take transaction for a deal read from the chain (readEvmDeal). payFee / getFee: at most 0.15% of each side.
- * template: the escrow's version from checkEvmEscrow. Version 3 sends the terms shown to the taker (both tokens and
- * amounts), and the contract refuses the take if the stored deal is different (AB-124).
+ * template: the escrow's version from checkEvmEscrow. Version 3 sends the maker and the terms shown to the taker (both
+ * tokens and amounts), and the contract refuses the take if the stored deal is different (AB-124, AB-154).
  */
 export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs = Date.now() }) {
   checkEvmAddress(contract, 'escrow address');
@@ -221,7 +222,7 @@ export function buildEvmTake(contract, deal, { payFee, getFee, template, nowMs =
   if (pf < 0n || gf < 0n || pf > maxEscrowFee(deal.wantAmount) || gf > maxEscrowFee(deal.sellAmount)) throw new Error('The fee can be at most 0.15% of each side. Nothing was sent.');
   return {
     to: contract,
-    data: `${ESCROW_SEL.take}${word(deal.id)}${addrWord(deal.sellToken)}${word(deal.sellAmount)}${addrWord(deal.wantToken)}${word(deal.wantAmount)}${word(pf)}${word(gf)}`,
+    data: `${ESCROW_SEL.take}${word(deal.id)}${addrWord(checkEvmAddress(deal.maker, 'maker'))}${addrWord(deal.sellToken)}${word(deal.sellAmount)}${addrWord(deal.wantToken)}${word(deal.wantAmount)}${word(pf)}${word(gf)}`,
     value: sameAddress(deal.wantToken, NATIVE) ? hex(deal.wantAmount + pf) : '0x0',
     gas: ESCROW_GAS.take,
   };

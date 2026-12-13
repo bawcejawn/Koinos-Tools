@@ -20,13 +20,13 @@ export const CLAIM_RC_MIN = 8_000_000n; // raised from 5,000,000 when AB-115 add
 
 const TEST_CHAIN = Object.freeze({ network: 'test', key: 'koinos-local', label: 'Koinos test chain', tokens: {} });
 
-export const TEMPLATE = 'koinos-tools-htlc/2';
+export const TEMPLATE = 'koinos-tools-htlc/3';
 // SHA-256 of every Koinos lock contract build this repo published. The newest equals contract/wasm.sha256.
 export const TEMPLATE_CODE = Object.freeze({
-  // version 2 (audit 2026-12-08): only lock numbers it handed out can be used (AB-101). Version 1 was never deployed.
-  // Version 2 was never deployed either, so its fixes keep the name and its old build (4329d51d…) is dropped. Audit 2026-12-09: busy lock keyed by the transaction id (AB-113); refund_to and the recorded received amount (AB-115).
-  // Audit 2026-12-10: claim_to (AB-136); still never deployed, so the name stays and the old build (4d0cd461…) is dropped.
-  'fdc27b580c0f567ed470dbe8484e4356e0c64c6febfd908552bf69876700d4e6': TEMPLATE,
+  // version 3 (audit 2026-12-11): a sender locks with a hashlock only once (AB-149). It keeps every fix of version 2
+  // (lock numbers it handed out, AB-101; busy lock keyed by the transaction, AB-113; refund_to and the received
+  // amount, AB-115; claim_to, AB-136). Versions 1 and 2 were never deployed and are not accepted.
+  '7dbb7614a677e1cfc0512f2e876a3d5f4fbf0bbd8f93358e2cedd8ae415a2ee9': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 

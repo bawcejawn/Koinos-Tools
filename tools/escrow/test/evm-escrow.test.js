@@ -26,7 +26,7 @@ test('the accepted build is exactly the published one', () => {
 });
 
 test('selectors and event topic match the contract', () => {
-  assert.equal(ESCROW_SEL.take, selector('take(uint256,address,uint256,address,uint256,uint256,uint256)'));
+  assert.equal(ESCROW_SEL.take, selector('take(uint256,address,address,uint256,address,uint256,uint256,uint256)')); // AB-154: names the maker
   assert.equal(ESCROW_SEL.takeV1, selector('take(uint256,uint256,uint256)'));
   assert.equal(MADE_TOPIC, topic('Made(uint256,address,address,address,uint256,address,uint256,uint64)'));
 });
@@ -54,12 +54,13 @@ test('make: words in order, the coin goes as the value, the taker is optional, c
 });
 
 test('take: fees at most 0.15% of each side; the coin side sends price plus fee', () => {
-  const deal = { id: 5n, state: 'open', deadlineMs: Date.now() + 86_400_000, sellToken: WETH, sellAmount: 10n ** 18n, wantToken: NATIVE, wantAmount: 10n ** 16n };
+  const deal = { id: 5n, maker: USDC, state: 'open', deadlineMs: Date.now() + 86_400_000, sellToken: WETH, sellAmount: 10n ** 18n, wantToken: NATIVE, wantAmount: 10n ** 16n };
   assert.equal(maxEscrowFee(10n ** 16n), 15n * 10n ** 12n);
   const V3 = 'afp-escrow-fee/3';
   const tx = buildEvmTake(C, deal, { payFee: maxEscrowFee(deal.wantAmount), getFee: maxEscrowFee(deal.sellAmount), template: V3 });
   // AB-124: version 3 names the terms the taker was shown, so a lying node's deal is refused by the contract
-  assert.equal(tx.data, `${ESCROW_SEL.take}${W(5)}${A(WETH)}${W(10n ** 18n)}${A(NATIVE)}${W(10n ** 16n)}${W(15n * 10n ** 12n)}${W(15n * 10n ** 14n)}`);
+  // AB-154: and the maker the taker was shown, so a deal number can't point at another maker's deal
+  assert.equal(tx.data, `${ESCROW_SEL.take}${W(5)}${A(USDC)}${A(WETH)}${W(10n ** 18n)}${A(NATIVE)}${W(10n ** 16n)}${W(15n * 10n ** 12n)}${W(15n * 10n ** 14n)}`);
   // AB-124: the version 1 escrow (its take names only the number) is retired: no take is built for it
   assert.throws(() => buildEvmTake(C, deal, { payFee: 1n, getFee: 2n, template: 'afp-escrow-fee/1' }), /old escrow \(version 1\)[\s\S]*Nothing was sent\./);
   for (const template of [undefined, 'afp-escrow-fee/2', 'x']) assert.throws(() => buildEvmTake(C, deal, { payFee: 0n, getFee: 0n, template }), /Check the escrow first/);
@@ -72,6 +73,7 @@ test('take: fees at most 0.15% of each side; the coin side sends price plus fee'
   assert.throws(() => buildEvmTake(C, { ...deal, state: 'taken' }, { payFee: 0n, getFee: 0n, template: V3 }), /not open/);
   assert.throws(() => buildEvmTake(C, { ...deal, deadlineMs: Date.now() - 1 }, { payFee: 0n, getFee: 0n, template: V3 }), /end date/);
   assert.throws(() => buildEvmTake('0x12', deal, { payFee: 0n, getFee: 0n, template: V3 }), /escrow address/);
+  for (const maker of [undefined, '', '0x12']) assert.throws(() => buildEvmTake(C, { ...deal, maker }, { payFee: 0n, getFee: 0n, template: V3 }), /maker/);
   assert.equal(buildEvmCancel(C, 2n).data, `${ESCROW_SEL.cancel}${W(2)}`);
   assert.equal(buildEvmReturn(C, 2n).data, `${ESCROW_SEL.returnExpired}${W(2)}`);
 });

@@ -32,14 +32,16 @@ a node chosen by someone else could show a lock that does not exist.
 
 | Path | What it is |
 |---|---|
-| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/2`). One shared contract per network; no owner, no fee, code can never change. |
+| `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/3`; a sender locks with a hashlock only once). One shared contract per network; no owner, no fee, code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
 | `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
-| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/3`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
-| `evm/build.js`, `evm/runtime.sha256` | Pinned solc build; fingerprint of the deployed code. Pages accept only contracts whose code matches. |
+| `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/4`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
+| `evm/build.js`, `evm/runtime.sha256`, `evm/creation.sha256` | Pinned solc build; fingerprints of the deployed code (pages accept only contracts whose code matches) and of the creation code the deploy step may send (AB-151). |
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
 | `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |
 | `src/claim.js` | The claim step as one function, `claimSwap` (and `payOutSwap`), easy for another app to wrap. |
+| `src/second-node.js` | The second node of each mainnet chain, and the check that reads a lock again there before a first claim or the taker's lock (AB-148). |
+| `testing/test-overrides.js` | The test-only key that lets tests turn the switch on (AB-120). Never shipped to the site; registers only in Node. |
 | `src/evm.js` | EVM reads (read methods only) and transactions the person's own wallet (MetaMask) signs. |
 | `src/koinos.js` | Koinos reads and transactions signed in Kondor (reuses the escrow's checked send). |
 | `test/` | Fast tests (`npm test`). |
@@ -159,6 +161,10 @@ when the page checks its contracts (`assertListedContract`), and again on every 
 `claimSwap({ chain, contract, id, secret, secretPublic, ...wallet })` in `src/claim.js` does every check, has the
 person's wallet send the claim, and answers `{ lock, hash, payout: 'paid' | 'waiting' }`. An app that adds its own
 fee (A Few Pools plans 0.3% on a successful swap) calls it and acts on that answer; nothing here takes a fee.
+A first claim (`secretPublic` false) also needs a second node on a mainnet: `secondUrl` (EVM) or `secondNodeUrl` and
+`secondProvider` (Koinos), another site than the first node; `SECOND_RPC` in `src/second-node.js` lists one per chain
+(AB-148). Before the taker locks, read the maker's lock on that second node too (`confirmLockOnSecondNode`), and look
+for the taker's own earlier lock with `findEvmLock` / `readHashlockUsed` or `findKoinosLock` (AB-149).
 
 Built on the ideas of fbslo's [Koinos Atomic Swaps](https://github.com/fbslo/koinos-atomic-swaps) (MIT); written
 fresh, no file copied.

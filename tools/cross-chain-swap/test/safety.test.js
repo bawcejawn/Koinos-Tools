@@ -4,7 +4,7 @@
 //     path for every open lock once its deadline passed (also for a maker who lost the backup);
 //  3. a frozen or paused token (USDC) can't trap the other side (the page's part; the contract's is in the e2e test);
 //  and mainnet stays off unless switched on in a reviewed pull request.
-import { TEST_ONLY } from '../src/test-overrides.js';
+import { TEST_ONLY } from '../testing/test-overrides.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -104,6 +104,27 @@ test('fix 2: every open lock past its deadline can be refunded, by its sender or
   assert.deepEqual(ids(plan({ makerLock: lockOf({ deadline: NOW + 1 }), role: 'viewer' })), []);
   assert.deepEqual(ids(plan({ makerLock: lockOf({ deadline: NOW, state: 3 }), role: 'viewer' })), []);
   assert.match(plan({ makerLock: lockOf(), takerLock: theirs(), role: 'viewer' }).next, /load your swap backup/);
+});
+
+test('review of AB-148: a node that only SAYS the maker\'s lock was claimed does not make the secret public', async () => {
+  const { secretMayBePublic } = await import('../src/swap.js');
+  const base = { offer: { hashlock: 'ab'.repeat(32) }, secret: 'cd'.repeat(32), claimTried: false };
+  const claimed = { state: 2, hashlock: 'ab'.repeat(32) };
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: '' } }), false, 'no secret shown');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: 'ee'.repeat(32) } }), false, 'another secret');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { ...claimed, secret: `0x${'CD'.repeat(32)}` } }), true, 'the maker\'s own secret');
+  assert.equal(secretMayBePublic({ ...base, makerLock: { state: 1, hashlock: 'ab'.repeat(32) }, claimTried: true }), true);
+});
+
+test('AB-149: a taker who already sent a lock for this hashlock is never offered a second one', () => {
+  for (const sent of [true, 'sent 12/12/2026, transaction 0xab', 'the swap contract says so']) {
+    const p = plan({ role: 'taker', takerLockSent: sent });
+    assert.deepEqual(ids(p), [], String(sent));
+    assert.match(p.warnings.join(' '), /already sent your lock for this offer.*Don't lock again/);
+  }
+  // with the switch off or problems, the same: no lock
+  assert.deepEqual(ids(plan({ role: 'taker', takerLockSent: true, canLock: true })), []);
+  assert.deepEqual(ids(plan({ role: 'taker', takerLockSent: null })), ['take']);
 });
 
 test('fix 2: the taker locks only when the checks pass, and claims once the secret is public', () => {

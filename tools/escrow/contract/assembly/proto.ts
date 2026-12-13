@@ -191,6 +191,7 @@ export namespace escrow {
       if (message.created_at != 0) { writer.uint32(88); writer.uint64(message.created_at); }
       if (message.closed_at != 0) { writer.uint32(96); writer.uint64(message.closed_at); }
       if (message.taken_by.length != 0) { writer.uint32(106); writer.bytes(message.taken_by); }
+      if (message.cancelled_to.length != 0) { writer.uint32(114); writer.bytes(message.cancelled_to); }
     }
 
     static decode(reader: Reader, length: i32): deal {
@@ -212,6 +213,7 @@ export namespace escrow {
           case 11: message.created_at = reader.uint64(); break;
           case 12: message.closed_at = reader.uint64(); break;
           case 13: message.taken_by = reader.bytes(); break;
+          case 14: message.cancelled_to = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -231,6 +233,7 @@ export namespace escrow {
     created_at: u64 = 0;
     closed_at: u64 = 0;
     taken_by: Uint8Array = new Uint8Array(0);
+    cancelled_to: Uint8Array = new Uint8Array(0);
   }
 
   export class take_args {
@@ -241,6 +244,7 @@ export namespace escrow {
       if (message.give_amount != 0) { writer.uint32(32); writer.uint64(message.give_amount); }
       if (message.get_token.length != 0) { writer.uint32(42); writer.bytes(message.get_token); }
       if (message.get_amount != 0) { writer.uint32(48); writer.uint64(message.get_amount); }
+      if (message.maker.length != 0) { writer.uint32(58); writer.bytes(message.maker); }
     }
 
     static decode(reader: Reader, length: i32): take_args {
@@ -255,6 +259,7 @@ export namespace escrow {
           case 4: message.give_amount = reader.uint64(); break;
           case 5: message.get_token = reader.bytes(); break;
           case 6: message.get_amount = reader.uint64(); break;
+          case 7: message.maker = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -267,6 +272,7 @@ export namespace escrow {
     give_amount: u64 = 0;
     get_token: Uint8Array = new Uint8Array(0);
     get_amount: u64 = 0;
+    maker: Uint8Array = new Uint8Array(0);
   }
 
   export class deal_id_args {
