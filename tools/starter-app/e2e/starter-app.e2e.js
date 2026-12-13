@@ -39,7 +39,7 @@ test('starter-app page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#command'), '', 'no line to copy until the name is fixed');
     assert.equal(await page.textContent('#command-unix'), '');
     await page.fill('#folder', 'coffee-shop');
-    assert.match(await page.textContent('#command'), / coffee-shop; cd coffee-shop;/);
+    assert.match(await page.textContent('#command'), / coffee-shop$/);
     assert.equal(await page.locator('#files li').count(), FILES.length);
     assert.equal(await page.getAttribute('#demo', 'href'), '../lib/starter-app/');
     assert.deepEqual(nodeCalls, [], 'the page reads no node');

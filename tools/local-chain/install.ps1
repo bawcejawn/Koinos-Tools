@@ -3,7 +3,7 @@
 
   Paste the one line from the guide page (site/local-chain, or tools/local-chain/README.md) into
   PowerShell. That line names one exact commit, checks this script's SHA-256 before running it,
-  and passes the code's fingerprint, so nothing newer or changed on GitLab is ever run.
+  and passes the code's fingerprint, so nothing newer or changed on GitHub is ever run.
 
   To preview without changing anything, add -CheckOnly at the end of that line.
 
@@ -83,8 +83,8 @@ if (-not $SourceDir -and -not $CheckOnly) {
     Fail 'Please paste the whole line from the guide page: it names the exact version to install and its fingerprint. Nothing was changed.'
   }
 }
-# GitLab's API (project 90164035): its archive link answers scripts; the web /-/archive/ link may ask for a browser check.
-$ZipUrl = "https://gitlab.com/api/v4/projects/90164035/repository/archive.zip?sha=$Commit"
+# GitHub's archive link for that one commit (codeload.github.com answers scripts with the ZIP itself).
+$ZipUrl = "https://codeload.github.com/bawcejawn/Koinos-Tools/zip/$Commit"
 
 # npm on Windows is npm.cmd; calling it by that name avoids the npm.ps1 shim, which the default
 # execution policy blocks.

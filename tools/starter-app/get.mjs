@@ -1,4 +1,4 @@
-// Starter app: copies tools/starter-app/template from ONE pinned Koinos Tools commit into a new folder, checks every
+// Starter app: copies tools/starter-app/template from ONE pinned Koinos Tools commit (GitHub's .tar.gz of that commit) into a new folder, checks every
 // file against the fingerprint in the command before writing anything, then runs npm install and npm start.
 // The command on the starter-app page downloads this file from that same commit and checks its SHA-256 first.
 // Needs Node.js 22+. No libraries. It never asks for a key.
@@ -6,11 +6,14 @@
 //   node get-starter.mjs <commit> <fingerprint> [folder]
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const API = 'https://gitlab.com/api/v4/projects/90164035/repository'; // bawcejawn-group/koinos-tools
+export const REPO = 'bawcejawn/Koinos-Tools'; // github.com/bawcejawn/Koinos-Tools
+// codeload.github.com serves the repo at one commit as a .tar.gz (no API, so no rate limit for shared networks).
+export const TARBALL = `https://codeload.github.com/${REPO}/tar.gz/`;
 export const TEMPLATE = 'tools/starter-app/template';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -26,24 +29,52 @@ async function fetchOk(fetchFn, url) {
   return res;
 }
 
+/** Entries of a tar (ustar plus pax headers, as git archive writes it) as { path, bytes, type }. */
+export function untar(buf) {
+  const entries = [];
+  const str = (b) => b.toString('utf8').replace(/\0.*$/s, '');
+  let at = 0;
+  let paxPath = null;
+  while (at + 512 <= buf.length) {
+    const h = buf.subarray(at, at + 512);
+    if (h.every((x) => x === 0)) break;
+    const size = parseInt(str(h.subarray(124, 136)).trim() || '0', 8);
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error('The download is damaged. Nothing was written.');
+    const type = String.fromCharCode(h[156] || 48);
+    const prefix = str(h.subarray(345, 500));
+    const name = prefix ? `${prefix}/${str(h.subarray(0, 100))}` : str(h.subarray(0, 100));
+    const body = buf.subarray(at + 512, at + 512 + size);
+    at += 512 + Math.ceil(size / 512) * 512;
+    if (type === 'x') { paxPath = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(body.toString('utf8'))?.[1] ?? null; continue; }
+    if (type === 'g') continue;
+    entries.push({ path: paxPath ?? name, bytes: body, type });
+    paxPath = null;
+  }
+  return entries;
+}
+
+/** The template's files from the repo's tar entries (first folder = "<repo>-<commit>"), paths relative to the template. */
+export function templateFiles(entries) {
+  const out = [];
+  for (const e of entries) {
+    const rest = e.path.split('/').slice(1).join('/');
+    if (!rest.startsWith(`${TEMPLATE}/`)) continue;
+    const p = rest.slice(TEMPLATE.length + 1);
+    if (e.type === '5') continue;
+    if (e.type !== '0' || !p || p.split('/').some((s) => s === '..' || s === '.' || s === '')) throw new Error(`Unexpected file name: ${p}`);
+    out.push({ path: p, bytes: Buffer.from(e.bytes) });
+  }
+  return out;
+}
+
 /** Downloads the template at commit and returns its files, or throws if they do not match the fingerprint. */
 export async function download(commit, fingerprint, { fetchFn = fetch } = {}) {
   if (!/^[0-9a-f]{40}$/.test(commit) || !/^[0-9a-f]{64}$/.test(fingerprint)) {
     throw new Error('Please copy the whole command from the starter-app page: it names the exact version and its fingerprint.');
   }
-  const paths = [];
-  for (let page = 1; page < 50; page++) {
-    const res = await fetchOk(fetchFn, `${API}/tree?path=${encodeURIComponent(TEMPLATE)}&ref=${commit}&recursive=true&per_page=100&page=${page}`);
-    const list = await res.json();
-    for (const item of list) if (item.type === 'blob') paths.push(item.path);
-    if (list.length < 100) break;
-  }
-  const entries = [];
-  for (const p of paths) {
-    if (!p.startsWith(`${TEMPLATE}/`) || p.split('/').some((s) => s === '..' || s === '')) throw new Error(`Unexpected file name: ${p}`);
-    const res = await fetchOk(fetchFn, `${API}/files/${encodeURIComponent(p)}/raw?ref=${commit}`);
-    entries.push({ path: p.slice(TEMPLATE.length + 1), bytes: Buffer.from(await res.arrayBuffer()) });
-  }
+  const res = await fetchOk(fetchFn, `${TARBALL}${commit}`);
+  const entries = templateFiles(untar(gunzipSync(Buffer.from(await res.arrayBuffer()))));
+  if (!entries.length) throw new Error('The download has no starter app in it. Nothing was written.');
   const got = treeSha256(entries);
   if (got !== fingerprint) throw new Error(`The download does not match the pinned fingerprint (got ${got}). Nothing was written.`);
   return entries;

@@ -24,7 +24,7 @@ containers) and [Node.js](https://nodejs.org) 22 or newer.
   ([install.ps1](install.ps1); add ` -CheckOnly` at the end of the line to preview):
 
   ```powershell
-  $c='f677e916a45b2d0bef541ca6536c7a9c2a7beb17'; $s=irm ('https://gitlab.com/api/v4/projects/90164035/repository/files/tools%2Flocal-chain%2Finstall.ps1/raw?ref='+$c); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne 'e2db90839b2d3eae96e7876c2c35454631f6cbcd95dfdb8ff0d8e26ff640626c') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '1edebef36cd0302a471cc10ed633cea98a9a70f4b959155bcfdfcf5b2f07957c'
+  $c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61'
   ```
 - **Windows, start again later / stop:** after the first install, paste one of these into PowerShell
   (Ctrl+C in the chain window also stops it):
