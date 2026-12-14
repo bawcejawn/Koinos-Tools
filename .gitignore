@@ -1,6 +1,8 @@
 node_modules
 .env
 .env.*
+# .env.* ignores every env file. Keep the example (names only, fake values).
+!.env.example
 *.key
 *.pem
 *.wif
@@ -53,3 +55,5 @@ site/new-on-koinos/feed.xml
 site/this-week/feed.xml
 site/weekly-challenge/data/
 tools/mana-sponsor/contract/build/
+# Personal Claude Code overrides. The shared file .claude/settings.json stays in git.
+.claude/settings.local.json

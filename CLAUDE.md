@@ -1,3 +1,15 @@
+# AI engine (added 2026-12-14)
+
+This file is still the rule book for the Koinos Tools code. Every AI tool also follows `AGENTS.md`. The takeover kit (where the project is, what to finish, and copy-paste prompts) is in `ai-engine/`. Start at `ai-engine/START-HERE.md`.
+
+Claude Code extras, which do not replace the rules below:
+
+- Skills: `/handoff` and `/review-pr` (`.claude/skills/`).
+- Reviewer subagent: `.claude/agents/reviewer.md`. Use it before a pull request that changes code.
+- The blocks that actually stop a tool live in `.claude/settings.json` (it refuses reads of `.env` files, and refuses `git push`, `git merge` and force-push) and in `.claude/hooks/protect-files.sh`.
+
+The picture book (`site/book/`) is Carl's. Write about it. Do not change it unless Carl asks in that chat.
+
 # Rules for Claude in this repo
 
 This repo (github.com/bawcejawn/Koinos-Tools, with a backup copy at gitlab.com/bawcejawn-group/koinos-tools) is **public** and MIT licensed. It holds free tools

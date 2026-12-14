@@ -1,0 +1,10 @@
+---
+description: Use when finishing a task, preparing a pull request or ending a session
+alwaysApply: false
+---
+
+- Run npm test. For chain or page changes, also run the matching npm run test:* script or npm run full-check, and name the runs in the pull request.
+- Update ai-engine/CHANGELOG.md, ai-engine/AUDIT-LOG.md, ai-engine/TASKS.md and the session note in ai-engine/HANDOFF.md.
+- Use the reviewer in .claude/agents/reviewer.md before opening a pull request that changes code.
+- Keep the pull request small. Do not merge. Do not push to main.
+- Transaction-building changes need an independent review by someone who did not write the code.

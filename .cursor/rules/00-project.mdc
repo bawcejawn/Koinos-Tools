@@ -1,0 +1,10 @@
+---
+description: Core project context for Koinos Tools
+alwaysApply: true
+---
+
+- Goal: free browser tools for Koinos at https://koinos-tools.pages.dev/ that never ask for a key. About 94 live tools, a practice picture book, and a Play group of 9 games.
+- Follow AGENTS.md and CLAUDE.md. Read ai-engine/PROJECT-BRIEF.md and ai-engine/HANDOFF.md at the start.
+- The picture book (site/book) is Carl's. Do not edit it unless he asks in this chat.
+- Test command: npm test
+- Plan first (max 5 steps), then one step at a time. One task, one branch, one pull request. Carl merges.
