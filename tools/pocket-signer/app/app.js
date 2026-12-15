@@ -9,6 +9,7 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
+import { MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
@@ -73,6 +74,8 @@ function plain(error) {
 // a node that claims another network is refused: it could fake a "sent" there.
 const TEST_ALLOWED = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const TEST_KOIN = TEST_ALLOWED ? new URLSearchParams(location.search).get('koin') : null;
+const TEST_VHP = TEST_ALLOWED ? new URLSearchParams(location.search).get('vhp') : null;
+const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
 
 // The first node that answers, read afresh for every action (never cached). On mainnet KOIN is always the
 // fixed mainnet address; only a test chain is asked where its KOIN is.
@@ -110,28 +113,78 @@ async function readChain() {
   throw lastError;
 }
 
-// A token's decimals: KOIN 8; a token on the verified list, the list's number; any other token, read from
-// both public nodes, which must agree (one node alone could lie, and 1 typed would send 10 billion).
+// The verified token list: this site's own copy, checked the same way the wallet scanner checks it. A list that
+// did not load is asked for again next time, never remembered as empty.
 let tokenList = null;
-const goodDecimals = (d) => Number.isInteger(d) && d >= 0 && d <= 18;
-async function decimalsOf(c, token) {
-  if (token === c.koin) return 8;
-  if (isMainnetChainId(c.chainId)) {
-    if (!tokenList) {
-      // The list is this site's own copy, checked the same way the wallet scanner checks it; a list that
-      // did not load is asked for again next time, never remembered as empty.
-      const list = await fetch(new URL('./data/token-list/mainnet.json', location.href)).then((r) => r.json()).catch(() => null);
-      tokenList = checkFiles({ tokenList: list }).files.tokenList ?? null;
-    }
-    const listed = tokenList?.tokens?.find((t) => t.address === token);
-    if (listed && goodDecimals(listed.decimals)) return listed.decimals;
+async function loadTokenList() {
+  if (!tokenList) {
+    const list = await fetch(new URL('./data/token-list/mainnet.json', location.href)).then((r) => r.json()).catch(() => null);
+    tokenList = checkFiles({ tokenList: list }).files.tokenList ?? null;
   }
-  const answers = await Promise.all(NODES.map((url) => readTokenInfo(url, token).then((i) => Number(i?.decimals)).catch(() => null)));
-  const got = answers.filter((d) => d !== null);
-  if (got.length < NODES.length || new Set(got).size !== 1) throw new SaidHere('Two Koinos nodes could not both confirm how many decimals this token has, so the amount cannot be worked out safely. Nothing was sent. Try again in a minute.');
-  const d = got[0];
-  if (!goodDecimals(d)) throw new SaidHere('That token did not say how many decimals it has, so the amount cannot be worked out. Nothing was sent.');
-  return d;
+  return tokenList;
+}
+
+// Which token the form names: KOIN or VHP from the menu (their real addresses on this network), or a pasted one.
+async function pickedToken(c) {
+  const choice = $('token').value;
+  if (choice === 'koin') return { address: c.koin, expect: MENU_TOKENS.koin, menu: true };
+  if (choice === 'vhp') {
+    const vhp = isMainnetChainId(c.chainId) ? VHP_MAINNET : (TEST_VHP || await readSystemAddress(c.url, 'vhp'));
+    if (!ADDRESS.test(vhp ?? '')) throw new SaidHere('This test chain cannot say where its VHP is.');
+    return { address: vhp, expect: MENU_TOKENS.vhp, menu: true };
+  }
+  const address = $('token-address').value.trim();
+  if (!ADDRESS.test(address)) throw new SaidHere('Paste the token\'s address (starts with 1).');
+  return { address, expect: {}, menu: false };
+}
+
+// The token's symbol, decimals and this wallet's balance, read from BOTH public nodes (src/send-check.js): they
+// must both answer, be on this network and agree, or nothing goes on. On mainnet, a verified token's decimals
+// must also match the token list. Read afresh for every Review, never cached.
+async function readToken(c, picked, owner) {
+  const list = isMainnetChainId(c.chainId) ? await loadTokenList() : null;
+  const listed = list?.tokens?.find((t) => t.address === picked.address && (t.tier ?? 'verified') === 'verified');
+  const expect = { ...picked.expect };
+  if (listed && Number.isInteger(listed.decimals)) expect.decimals ??= listed.decimals;
+  const info = await readTokenTwice({
+    nodes: NODES,
+    chainId: c.chainId,
+    token: picked.address,
+    owner,
+    readChainId,
+    readInfo: readTokenInfo,
+    readBalance,
+    expect,
+  });
+  // On a test chain there is no list: only the hidden-letters check applies.
+  const warnings = tokenWarnings(isMainnetChainId(c.chainId) ? list : { tokens: [], lookalikes: [] }, { address: picked.address, symbol: info.symbol, menu: picked.menu });
+  return { ...info, address: picked.address, warnings, stuck: [c.koin, isMainnetChainId(c.chainId) ? VHP_MAINNET : '', picked.expect === MENU_TOKENS.vhp ? picked.address : ''].filter(Boolean) };
+}
+
+// The token box under the menu: symbol, decimals and balance, checked on both nodes, plus any look-alike warning.
+let infoTurn = 0;
+async function showTokenInfo() {
+  const s = session;
+  const turn = ++infoTurn;
+  $('token-warnings').replaceChildren();
+  if (!s) {
+    $('token-facts').textContent = '';
+    return;
+  }
+  if ($('token').value === 'other' && !ADDRESS.test($('token-address').value.trim())) {
+    $('token-facts').textContent = 'Paste the token\'s address to see its name and your balance.';
+    return;
+  }
+  $('token-facts').textContent = 'Checking the token on two Koinos nodes…';
+  try {
+    const c = await readChain();
+    const t = await readToken(c, await pickedToken(c), s.address);
+    if (session !== s || turn !== infoTurn) return;
+    $('token-facts').textContent = `${t.symbol} · ${t.decimals} decimals · Your balance: ${formatAmount(t.balance, t.decimals)} ${t.symbol} (two nodes agree)`;
+    $('token-warnings').replaceChildren(...t.warnings.map((w) => li(w.text, w.level)));
+  } catch (e) {
+    if (session === s && turn === infoTurn) $('token-facts').textContent = plain(e);
+  }
 }
 
 function show(connected) {
@@ -139,6 +192,25 @@ function show(connected) {
   showSaved();
   for (const id of ['wallet-card', 'send-card', 'proof-card']) $(id).hidden = !connected;
   if (!connected) $('check-card').hidden = true;
+}
+
+// Everything the send form and the check box held: cleared on Disconnect (and by the quiet-time disconnect).
+function clearSendForm() {
+  infoTurn += 1; // a token check still on its way is dropped
+  $('token').value = 'koin';
+  $('token-address').value = '';
+  $('token-address').hidden = true;
+  for (const id of ['to', 'amount', 'memo']) $(id).value = '';
+  $('token-facts').textContent = '';
+  $('token-warnings').replaceChildren();
+  say('send-status', '');
+  say('check-status', '');
+  $('send-done').hidden = true;
+  $('explorer-link').href = '#';
+  for (const id of ['check-summary', 'check-ops', 'check-warnings']) $(id).replaceChildren();
+  $('verdict').textContent = '';
+  $('check-mana').textContent = '';
+  $('risk-ok').checked = false;
 }
 
 function setBusy(busy) {
@@ -161,6 +233,7 @@ function disconnect(why = '') {
   $('balance').textContent = '';
   $('proof-link').textContent = '';
   $('copy-proof').hidden = true;
+  clearSendForm();
   $('backup-ok').checked = false;
   $('save-backup').disabled = true;
   $('backup-password').value = '';
@@ -203,6 +276,7 @@ function connect(newSession, note = '') {
   idle = idleTimer({ ms: IDLE_MS, onIdle: () => disconnect('Disconnected after 5 quiet minutes. Your key is no longer in this tab.') });
   if (note) say('send-status', note);
   showBalance();
+  showTokenInfo();
   showShare();
 }
 
@@ -429,6 +503,12 @@ for (const ev of ['pointerdown', 'keydown']) {
 
 $('token').addEventListener('change', () => {
   $('token-address').hidden = $('token').value !== 'other';
+  showTokenInfo();
+});
+let infoTimer = null;
+$('token-address').addEventListener('input', () => {
+  clearTimeout(infoTimer);
+  infoTimer = setTimeout(showTokenInfo, 600);
 });
 
 // ---- Send: build, show the check box, sign only after Sign ----
@@ -465,24 +545,28 @@ $('review').addEventListener('click', async () => {
   pending = null;
   building = true;
   say('send-status', 'Building the transaction… nothing is signed yet.');
+  $('send-done').hidden = true;
   try {
     const c = await readChain();
-    const token = $('token').value === 'koin' ? c.koin : $('token-address').value.trim();
-    if (!ADDRESS.test(token)) throw new SaidHere('Paste the token\'s address (starts with 1).');
+    const picked = await pickedToken(c);
     const to = $('to').value.trim();
-    const decimals = await decimalsOf(c, token);
-    const raw = toRaw($('amount').value, decimals);
-    const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
+    const t = await readToken(c, picked, s.address);
+    if (session !== s) return;
+    const raw = toRaw($('amount').value, t.decimals);
+    sendProblem({ token: t.address, to, raw, balance: t.balance, symbol: t.symbol, decimals: t.decimals, stuck: t.stuck });
+    const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token: t.address, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
     building = false;
     if (session !== s) return; // disconnected while it was being built
     pending = prepared;
-    prepared.shown = { amount: formatAmount(raw, decimals), coin: token === c.koin ? 'KOIN' : 'units of the token', to };
+    prepared.shown = { amount: formatAmount(raw, t.decimals), symbol: t.symbol, token: t.address, decimals: t.decimals, to, balance: formatAmount(t.balance, t.decimals), after: formatAmount(t.balance - raw, t.decimals) };
+    prepared.tokenWarnings = t.warnings;
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
   } catch (e) {
     building = false;
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
+    building = false;
     $('review').disabled = false;
   }
 });
@@ -500,8 +584,15 @@ async function showCheck(prepared, url) {
   // request, who asks. The explainer below says what the transaction does.
   $('check-summary').replaceChildren(...(prepared.summary
     ? prepared.summary.map((t) => li(t))
-    : [li(`You send ${prepared.shown.amount} ${prepared.shown.coin} to ${prepared.shown.to}.`), li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.')]));
-  $('check-mana').textContent = `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`;
+    : [
+      li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
+      li(`Token: ${prepared.shown.symbol} (${prepared.shown.token}), ${prepared.shown.decimals} decimals.`),
+      li(`Your balance: ${prepared.shown.balance} ${prepared.shown.symbol} now, ${prepared.shown.after} after.`),
+      li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.'),
+    ]));
+  $('check-mana').textContent = prepared.summary
+    ? `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`
+    : `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Fee: no coins, only Mana: at most ${formatAmount(prepared.rcLimit, 8)} Mana (a send uses far less, and Mana refills by itself).`;
   $('check-card').hidden = false;
   $('check-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   let blocked = false;
@@ -515,7 +606,9 @@ async function showCheck(prepared, url) {
     $('verdict').className = `verdict ${r.verdict.level}`;
     $('verdict').textContent = r.verdict.text;
     $('check-ops').replaceChildren(...r.operations.map((op) => li(op.text)));
-    const warnings = [...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
+    const own = prepared.tokenWarnings ?? [];
+    opDanger ||= own.some((w) => w.level === 'danger');
+    const warnings = [...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
     $('check-warnings').replaceChildren(...warnings.map((w) => li(w.text, w.level)));
     blocked ||= r.findings.some((f) => f.where === 'header' && f.level === 'danger');
   } catch (e) {
@@ -582,8 +675,13 @@ $('sign').addEventListener('click', async () => {
     const r = await p.send();
     $('check-card').hidden = true;
     say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
+    if (p.network === 'mainnet') {
+      $('explorer-link').href = EXPLORER_TX(r.transactionId);
+      $('send-done').hidden = false;
+    }
     $('amount').value = '';
     showBalance();
+    showTokenInfo();
   } catch (e) {
     say('check-status', plain(e), 'bad');
   } finally {

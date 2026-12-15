@@ -1,0 +1,142 @@
+// Pocket Signer's "Send tokens" checks (src/send-check.js): the token read from two nodes that must agree,
+// decimals turned into the right raw amount, the refusals, and look-alike warnings from the real token list.
+// Nothing here reaches a network: the "nodes" are stand-in functions.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Signer } from 'koilib';
+import { KOIN_MAINNET, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from '../src/send-check.js';
+import { MAINNET_CHAIN_ID, SaidHere, newKey, prepareSend, toRaw } from '../src/pocket.js';
+
+const A = 'https://node-a.test';
+const B = 'https://node-b.test';
+const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==';
+const addr = () => new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+const TOKEN = addr();
+const OWNER = addr();
+const LIST = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+
+// Two stand-in nodes; `b` overrides what node B says.
+function nodes({ a = {}, b = {}, down = [] } = {}) {
+  const base = { chain: MAINNET_CHAIN_ID, symbol: 'PIE', name: 'Pie', decimals: 2, balance: '12345' };
+  const said = { [A]: { ...base, ...a }, [B]: { ...base, ...b } };
+  const calls = [];
+  const up = (url) => {
+    calls.push(url);
+    if (down.includes(url)) throw new Error('Failed to fetch');
+    return said[url];
+  };
+  return {
+    calls,
+    args: {
+      nodes: [A, B],
+      chainId: MAINNET_CHAIN_ID,
+      token: TOKEN,
+      owner: OWNER,
+      readChainId: async (url) => up(url).chain,
+      readInfo: async (url) => { const s = up(url); return { symbol: s.symbol, name: s.name, decimals: s.decimals }; },
+      readBalance: async (url) => up(url).balance,
+    },
+  };
+}
+
+test('two nodes that agree give the symbol, decimals and balance, asking both', async () => {
+  const n = nodes();
+  const t = await readTokenTwice(n.args);
+  assert.deepEqual(t, { symbol: 'PIE', name: 'Pie', decimals: 2, balance: 12345n });
+  assert.ok(n.calls.includes(A) && n.calls.includes(B), 'both nodes were asked');
+});
+
+test('node disagreement is refused: decimals, symbol, balance, network', async () => {
+  await assert.rejects(readTokenTwice(nodes({ b: { decimals: 8 } }).args), (e) => e instanceof SaidHere && /different number of decimals/.test(e.message) && /Nothing was sent/.test(e.message));
+  await assert.rejects(readTokenTwice(nodes({ b: { symbol: 'PIF' } }).args), /different symbol/);
+  await assert.rejects(readTokenTwice(nodes({ b: { balance: '99999' } }).args), /different balance/);
+  await assert.rejects(readTokenTwice(nodes({ b: { chain: TEST_CHAIN } }).args), /not on the same network/);
+  await assert.rejects(readTokenTwice(nodes({ a: { chain: TEST_CHAIN }, b: { chain: TEST_CHAIN } }).args), /not on the same network/, 'both on the wrong network');
+});
+
+test('one node down, or a contract that is not a token, is refused (one node alone is never trusted)', async () => {
+  await assert.rejects(readTokenTwice(nodes({ down: [B] }).args), /one of them did not answer/);
+  const n = nodes();
+  n.args.readInfo = async () => { throw new Error('no such entry point'); };
+  await assert.rejects(readTokenTwice(n.args), /did not answer \(or this is not a token\)/);
+});
+
+test('it needs two different nodes', async () => {
+  await assert.rejects(readTokenTwice({ ...nodes().args, nodes: [A] }), TypeError);
+  await assert.rejects(readTokenTwice({ ...nodes().args, nodes: [A, A] }), TypeError);
+});
+
+test('impossible answers are refused even when both nodes agree', async () => {
+  for (const decimals of [19, -1, 2.5, 'x', null]) {
+    await assert.rejects(readTokenTwice(nodes({ a: { decimals }, b: { decimals } }).args), /how many decimals/, `decimals ${decimals}`);
+  }
+  for (const symbol of ['', 'x'.repeat(33), 'KO​IN', 7]) {
+    await assert.rejects(readTokenTwice(nodes({ a: { symbol }, b: { symbol } }).args), /usable symbol/, `symbol ${JSON.stringify(symbol)}`);
+  }
+  await assert.rejects(readTokenTwice(nodes({ a: { balance: '-5' }, b: { balance: '-5' } }).args), /balance that makes no sense/);
+});
+
+test('KOIN and VHP must be what they are: 8 decimals and their own symbol', async () => {
+  await assert.rejects(readTokenTwice({ ...nodes({ a: { symbol: 'KOIN', decimals: 6 }, b: { symbol: 'KOIN', decimals: 6 } }).args, expect: MENU_TOKENS.koin }), /should have 8 decimals/);
+  await assert.rejects(readTokenTwice({ ...nodes({ a: { symbol: 'K0IN', decimals: 8 }, b: { symbol: 'K0IN', decimals: 8 } }).args, expect: MENU_TOKENS.koin }), /should be KOIN/);
+  const ok = await readTokenTwice({ ...nodes({ a: { symbol: 'VHP', decimals: 8 }, b: { symbol: 'VHP', decimals: 8 } }).args, expect: MENU_TOKENS.vhp });
+  assert.equal(ok.symbol, 'VHP');
+});
+
+test('decimals: the same typed amount is the right raw number for every decimals count', async () => {
+  for (const [decimals, typed, raw] of [[0, '7', 7n], [2, '1.5', 150n], [2, '0.01', 1n], [8, '1.5', 150_000_000n], [8, '0.00000001', 1n], [18, '1', 10n ** 18n], [6, '12.345678', 12_345_678n]]) {
+    const t = await readTokenTwice(nodes({ a: { decimals }, b: { decimals } }).args);
+    assert.equal(toRaw(typed, t.decimals), raw, `${typed} with ${decimals} decimals`);
+  }
+  assert.throws(() => toRaw('1.5', 0), /only 0 decimal places/);
+  assert.throws(() => toRaw('0.001', 2), /only 2 decimal places/);
+  assert.throws(() => toRaw('1,5', 8), /Use a dot/);
+  assert.throws(() => toRaw('19', 18), /too large/, 'more than a uint64 holds');
+});
+
+test('refusals: the token\'s own address, the KOIN and VHP contracts, more than the balance', () => {
+  const base = { token: TOKEN, to: addr(), raw: 100n, balance: 100n, symbol: 'PIE', decimals: 2, stuck: [KOIN_MAINNET, VHP_MAINNET] };
+  assert.doesNotThrow(() => sendProblem(base), 'the whole balance is fine');
+  assert.throws(() => sendProblem({ ...base, to: TOKEN }), (e) => e instanceof SaidHere && /token's own address/.test(e.message));
+  assert.throws(() => sendProblem({ ...base, to: ` ${TOKEN} ` }), /token's own address/, 'spaces do not hide it');
+  assert.throws(() => sendProblem({ ...base, to: KOIN_MAINNET }), /contract address \(KOIN or VHP\)/);
+  assert.throws(() => sendProblem({ ...base, to: VHP_MAINNET }), /contract address/);
+  assert.throws(() => sendProblem({ ...base, raw: 101n }), /more than you have: your balance is 1 PIE/);
+});
+
+test('prepareSend itself refuses a send to the token\'s own address, before the node is asked anything', async () => {
+  const asked = [];
+  const node = new Proxy({}, { get: (_, k) => async () => { asked.push(k); throw new Error('should not be asked'); } });
+  await assert.rejects(prepareSend({ provider: node, session: newKey(), token: KOIN_MAINNET, to: KOIN_MAINNET, raw: 1n }), /token's own address/);
+  assert.deepEqual(asked, []);
+});
+
+test('look-alikes: a copied symbol, a known copy, hidden letters; the real tokens and menu picks pass', () => {
+  const danger = (ws) => ws.filter((w) => w.level === 'danger');
+  // A token at a new address that calls itself KOIN (or KOlN with a small L) reads like the real KOIN.
+  for (const symbol of ['KOIN', 'KOlN', 'K0IN']) {
+    const ws = tokenWarnings(LIST, { address: addr(), symbol });
+    assert.ok(danger(ws).some((w) => /Look-alike/.test(w.text) && /KOIN/.test(w.text)), `${symbol}: ${JSON.stringify(ws)}`);
+  }
+  // A Cyrillic О in KОIN: hidden letters and a look-alike.
+  const cyr = tokenWarnings(LIST, { address: addr(), symbol: 'KОIN' });
+  assert.ok(danger(cyr).some((w) => /other alphabets/.test(w.text)));
+  // An address the list already names as a copy.
+  const copy = LIST.lookalikes.find((l) => l.chain === 'koinos');
+  assert.ok(danger(tokenWarnings(LIST, { address: copy.address, symbol: copy.symbol })).some((w) => /known COPY/.test(w.text)));
+  // The real tokens: nothing to warn about.
+  assert.deepEqual(tokenWarnings(LIST, { address: KOIN_MAINNET, symbol: 'KOIN' }), []);
+  assert.deepEqual(tokenWarnings(LIST, { address: VHP_MAINNET, symbol: 'VHP' }), []);
+  // The real KOIN's address but a node that calls it something else: danger.
+  assert.equal(danger(tokenWarnings(LIST, { address: KOIN_MAINNET, symbol: 'FREE' })).length, 1);
+  // Picked from the menu: checked by readTokenTwice's expect instead.
+  assert.deepEqual(tokenWarnings(LIST, { address: KOIN_MAINNET, symbol: 'KOIN', menu: true }), []);
+  // An unknown token with its own name: a plain caution, not a "do not sign".
+  const unknown = tokenWarnings(LIST, { address: addr(), symbol: 'ZQXWV' });
+  assert.equal(danger(unknown).length, 0);
+  assert.ok(unknown.some((w) => w.level === 'warning' && /not on the verified token list/.test(w.text)));
+  // No list: say so.
+  assert.ok(tokenWarnings(null, { address: addr(), symbol: 'ZQXWV' }).some((w) => /did not load/.test(w.text)));
+});
