@@ -587,7 +587,7 @@ async function showCheck(prepared, url) {
     : [
       li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
       li(`Token: ${prepared.shown.symbol} (${prepared.shown.token}), ${prepared.shown.decimals} decimals.`),
-      li(`Your balance: ${prepared.shown.balance} ${prepared.shown.symbol} now, ${prepared.shown.after} after.`),
+      li(`Your balance: ${prepared.shown.balance} ${prepared.shown.symbol} now, ${prepared.shown.after} ${prepared.shown.symbol} after.`),
       li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.'),
     ]));
   $('check-mana').textContent = prepared.summary

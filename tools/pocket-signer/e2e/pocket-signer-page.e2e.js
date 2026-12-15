@@ -225,10 +225,12 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#open-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
     await page.waitForFunction(() => /KOIN/.test(document.querySelector('#balance').textContent));
+    await page.waitForFunction(() => /two nodes agree/.test(document.querySelector('#token-facts').textContent));
     await page.fill('#to', to);
     await page.fill('#amount', '1');
-    // The page reads "mainnet" (and picks mainnet KOIN); the node then builds the transaction on "another chain".
-    setChainIds([MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
+    // The page reads "mainnet" (and picks mainnet KOIN), both nodes confirm the token on mainnet; the node then
+    // builds the transaction on "another chain".
+    setChainIds([MAINNET_CHAIN_ID, MAINNET_CHAIN_ID, MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
     await page.click('#review');
     await page.waitForFunction(() => /changed which network/.test(document.querySelector('#send-status').textContent), null, { timeout: 20_000 });
     assert.equal(await page.isHidden('#check-card'), true, 'no box to sign');
