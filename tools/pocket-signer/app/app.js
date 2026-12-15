@@ -127,11 +127,13 @@ async function loadTokenList() {
 // Which token the form names: KOIN or VHP from the menu (their real addresses on this network), or a pasted one.
 async function pickedToken(c) {
   const choice = $('token').value;
-  if (choice === 'koin') return { address: c.koin, expect: MENU_TOKENS.koin, menu: true };
+  // On mainnet KOIN and VHP must say their own symbol; a test chain's own ones may be called tKOIN and so on.
+  const sure = (t) => (isMainnetChainId(c.chainId) ? t : { decimals: t.decimals });
+  if (choice === 'koin') return { address: c.koin, expect: sure(MENU_TOKENS.koin), menu: true };
   if (choice === 'vhp') {
     const vhp = isMainnetChainId(c.chainId) ? VHP_MAINNET : (TEST_VHP || await readSystemAddress(c.url, 'vhp'));
     if (!ADDRESS.test(vhp ?? '')) throw new SaidHere('This test chain cannot say where its VHP is.');
-    return { address: vhp, expect: MENU_TOKENS.vhp, menu: true };
+    return { address: vhp, expect: sure(MENU_TOKENS.vhp), menu: true };
   }
   const address = $('token-address').value.trim();
   if (!ADDRESS.test(address)) throw new SaidHere('Paste the token\'s address (starts with 1).');
