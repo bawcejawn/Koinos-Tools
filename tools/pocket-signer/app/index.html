@@ -117,13 +117,19 @@
     </section>
 
     <section class="app-card" id="send-card" aria-labelledby="send-title" hidden>
-      <h2 id="send-title">Send</h2>
-      <label for="token">Coin</label>
+      <h2 id="send-title">Send tokens</h2>
+      <p class="hint">Send KOIN, VHP or any Koinos token. Nothing is signed until you press Sign in the "Check before you sign" box.</p>
+      <label for="token">Token</label>
       <select id="token">
         <option value="koin">KOIN</option>
+        <option value="vhp">VHP</option>
         <option value="other">Another token (paste its address)</option>
       </select>
-      <input id="token-address" type="text" autocomplete="off" spellcheck="false" placeholder="Token address (starts with 1)" hidden>
+      <input id="token-address" type="text" autocomplete="off" spellcheck="false" placeholder="Token address (starts with 1)" aria-label="Token address" hidden>
+      <div class="token-info" id="token-info" aria-live="polite">
+        <p id="token-facts"></p>
+        <ul id="token-warnings"></ul>
+      </div>
       <label for="to">To</label>
       <input id="to" type="text" autocomplete="off" spellcheck="false" placeholder="Koinos address (starts with 1)">
       <label for="amount">Amount</label>
@@ -132,6 +138,7 @@
       <input id="memo" type="text" maxlength="140" autocomplete="off">
       <button id="review" type="button">Review</button>
       <p class="status" id="send-status" role="status"></p>
+      <p class="status" id="send-done" hidden><a id="explorer-link" href="#" target="_blank" rel="noopener noreferrer">See it on KoinosScan</a></p>
     </section>
 
     <section class="app-card check-box" id="check-card" aria-labelledby="check-title" hidden>

@@ -16,6 +16,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode } from '../../kit/testing/pretend-node.js';
 import { exportSite } from '../src/export.js';
 import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
+import { VHP_MAINNET } from '../src/send-check.js';
 
 const tokenSerializer = new Serializer(utils.tokenAbi.koilib_types ?? utils.tokenAbi.types);
 
@@ -30,6 +31,16 @@ function uint64Message(value) {
   } while (v);
   return utils.encodeBase64(new Uint8Array(bytes));
 }
+
+function stringMessage(text) {
+  const bytes = new TextEncoder().encode(text);
+  return utils.encodeBase64(new Uint8Array([0x0a, bytes.length, ...bytes]));
+}
+const ENTRY = { balanceOf: 0x5c721497, symbol: 0xb76a7ca1, name: 0x82a3537f, decimals: 0xee80fd2f };
+// A pasted token for the tests: an address made at run time, calling itself PIE with 2 decimals.
+const PIE = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+// One that calls itself KOIN (a look-alike of the real KOIN).
+const FAKE_KOIN = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
 
 test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -46,7 +57,14 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
   });
   const site = `http://127.0.0.1:${server.address().port}`;
 
-  async function open({ clock = false, down = [], submitError = null } = {}) {
+  // tokens: what each token answers, per node (`byNode[url]` overrides one node's answer: a node that disagrees).
+  const TOKENS = {
+    [KOIN_MAINNET]: { symbol: 'KOIN', name: 'Koin', decimals: 8, balance: 2_500_000_000n },
+    [VHP_MAINNET]: { symbol: 'VHP', name: 'Virtual Hash Power', decimals: 8, balance: 700_000_000n },
+    [PIE]: { symbol: 'PIE', name: 'Pie', decimals: 2, balance: 12_345n },
+    [FAKE_KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8, balance: 5_000_000_000n },
+  };
+  async function open({ clock = false, down = [], submitError = null, byNode = {} } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     if (clock) await page.clock.install();
@@ -64,8 +82,13 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
         'chain.get_chain_id': () => ({ chain_id: chainIds.length > 1 ? chainIds.shift() : chainIds[0] }),
         'chain.get_account_rc': { rc: '300000000' },
         'chain.get_account_nonce': { nonce: 'KAA=' },
-        'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
-          if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) }; // balance_of
+        'chain.read_contract': ({ contract_id: id, entry_point: entry }, url) => {
+          const t = TOKENS[id] && { ...TOKENS[id], ...(byNode[url]?.[id] ?? {}) };
+          if (!t) throw new Error('pretend node: unknown read');
+          if (entry === ENTRY.balanceOf) return { result: uint64Message(t.balance) };
+          if (entry === ENTRY.symbol) return { result: stringMessage(t.symbol) };
+          if (entry === ENTRY.name) return { result: stringMessage(t.name) };
+          if (entry === ENTRY.decimals) return { result: uint64Message(t.decimals) };
           throw new Error('pretend node: unknown read');
         },
         'chain.submit_transaction': ({ transaction }) => {
@@ -202,10 +225,12 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#open-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
     await page.waitForFunction(() => /KOIN/.test(document.querySelector('#balance').textContent));
+    await page.waitForFunction(() => /two nodes agree/.test(document.querySelector('#token-facts').textContent));
     await page.fill('#to', to);
     await page.fill('#amount', '1');
-    // The page reads "mainnet" (and picks mainnet KOIN); the node then builds the transaction on "another chain".
-    setChainIds([MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
+    // The page reads "mainnet" (and picks mainnet KOIN), both nodes confirm the token on mainnet; the node then
+    // builds the transaction on "another chain".
+    setChainIds([MAINNET_CHAIN_ID, MAINNET_CHAIN_ID, MAINNET_CHAIN_ID, 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ==']);
     await page.click('#review');
     await page.waitForFunction(() => /changed which network/.test(document.querySelector('#send-status').textContent), null, { timeout: 20_000 });
     assert.equal(await page.isHidden('#check-card'), true, 'no box to sign');
@@ -213,7 +238,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
-  await t.test('an unlisted token whose decimals only one node could confirm is refused', async () => {
+  await t.test('a token only one node could read is refused (one node is never trusted alone)', async () => {
     const { page, submitted, context } = await open({ down: ['https://api.koinosblocks.com'] });
     await page.fill('#key-input', wif);
     await page.click('#open-key');
@@ -222,8 +247,150 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#to', KOIN_MAINNET); // any valid address
     await page.fill('#amount', '1');
     await page.click('#review');
-    await page.waitForFunction(() => /could not both confirm/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    await page.waitForFunction(() => /one of them did not answer/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
     assert.equal(await page.isHidden('#check-card'), true);
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  const openWallet = async (opts) => {
+    const o = await open(opts);
+    await o.page.fill('#key-input', wif);
+    await o.page.click('#open-key');
+    await o.page.waitForSelector('#wallet-card:not([hidden])');
+    return o;
+  };
+  const statusIs = (page, re, id = '#send-status') => page.waitForFunction(([sel, src]) => new RegExp(src).test(document.querySelector(sel).textContent), [id, re.source], { timeout: 30_000 });
+
+  await t.test('Send tokens: the token box shows symbol, decimals and balance checked on both nodes; VHP sends', async () => {
+    const { page, problems, submitted, node, context } = await openWallet();
+    await statusIs(page, /KOIN · 8 decimals · Your balance: 25 KOIN \(two nodes agree\)/, '#token-facts');
+    await page.selectOption('#token', 'vhp');
+    await statusIs(page, /VHP · 8 decimals · Your balance: 7 VHP/, '#token-facts');
+    const reads = node.calls.filter((c) => c.method === 'chain.read_contract' && c.params.contract_id === VHP_MAINNET);
+    assert.ok(reads.some((c) => c.url === 'https://api.koinos.io') && reads.some((c) => c.url === 'https://api.koinosblocks.com'), 'both nodes read');
+    await page.fill('#to', to);
+    await page.fill('#amount', '2.5');
+    await page.click('#review');
+    await page.waitForSelector('#sign:not([disabled])');
+    const summary = await page.textContent('#check-summary');
+    assert.match(summary, /You send 2\.5 VHP to /);
+    assert.match(summary, new RegExp(`Token: VHP \\(${VHP_MAINNET}\\), 8 decimals`));
+    assert.match(summary, /Your balance: 7 VHP now, 4\.5 VHP after/);
+    assert.match(await page.textContent('#check-mana'), /Fee: no coins, only Mana: at most 3 Mana/);
+    await page.click('#sign');
+    await statusIs(page, /Sent in block 100/);
+    assert.equal(submitted.length, 1);
+    assert.equal(submitted[0].operations[0].call_contract.contract_id, VHP_MAINNET);
+    const args = await tokenSerializer.deserialize(submitted[0].operations[0].call_contract.args, 'token.transfer_args');
+    assert.equal(String(args.value), '250000000');
+    assert.equal(BigInt(submitted[0].header.rc_limit) <= 1_000_000_000n, true, 'the Mana limit is capped');
+    // The explorer link, for this transaction.
+    assert.equal(await page.isVisible('#explorer-link'), true);
+    assert.equal(await page.getAttribute('#explorer-link', 'href'), `https://koinosscan.com/tx/${encodeURIComponent(submitted[0].id)}`);
+    assert.equal(await page.getAttribute('#explorer-link', 'rel'), 'noopener noreferrer');
+    // Disconnect clears everything the send screen held.
+    await page.fill('#to', to);
+    await page.fill('#memo', 'secret plans');
+    await page.click('#disconnect');
+    for (const id of ['#to', '#amount', '#memo', '#token-address']) assert.equal(await page.inputValue(id), '', `${id} cleared`);
+    assert.equal(await page.inputValue('#token'), 'koin');
+    assert.equal(await page.textContent('#token-facts'), '');
+    assert.equal(await page.textContent('#send-status'), '');
+    assert.equal(await page.isHidden('#send-done'), true);
+    assert.equal(await page.textContent('#check-summary'), '');
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('a pasted token: decimals from the nodes turn 1.25 into 125 units', async () => {
+    const { page, submitted, context } = await openWallet();
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', PIE);
+    await statusIs(page, /PIE · 2 decimals · Your balance: 123\.45 PIE/, '#token-facts');
+    assert.match(await page.textContent('#token-warnings'), /not on the verified token list/);
+    await page.fill('#to', to);
+    await page.fill('#amount', '1.255');
+    await page.click('#review');
+    await statusIs(page, /only 2 decimal places/);
+    await page.fill('#amount', '1.25');
+    await page.click('#review');
+    await page.waitForSelector('#sign:not([disabled])');
+    assert.match(await page.textContent('#check-summary'), /You send 1\.25 PIE to /);
+    await page.click('#sign');
+    await statusIs(page, /Sent in block 100/);
+    const args = await tokenSerializer.deserialize(submitted[0].operations[0].call_contract.args, 'token.transfer_args');
+    assert.equal(String(args.value), '125');
+    await context.close();
+  });
+
+  await t.test('nodes that disagree on decimals, symbol or balance: nothing to sign', async () => {
+    for (const [field, value, words] of [['decimals', 8, /different number of decimals/], ['symbol', 'PIF', /different symbol/], ['balance', 99n, /different balance/]]) {
+      const { page, submitted, context } = await openWallet({ byNode: { 'https://api.koinosblocks.com': { [PIE]: { [field]: value } } } });
+      await page.selectOption('#token', 'other');
+      await page.fill('#token-address', PIE);
+      await statusIs(page, words, '#token-facts');
+      await page.fill('#to', to);
+      await page.fill('#amount', '1');
+      await page.click('#review');
+      await statusIs(page, words);
+      assert.equal(await page.isHidden('#check-card'), true, `${field}: no box to sign`);
+      assert.equal(submitted.length, 0);
+      await context.close();
+    }
+  });
+
+  await t.test('refused: the token\'s own address, the VHP contract, more than the balance', async () => {
+    const { page, submitted, node, context } = await openWallet();
+    for (const [dest, amount, re] of [[KOIN_MAINNET, '1', /token's own address/], [VHP_MAINNET, '1', /contract address \(KOIN or VHP\)/], [to, '25.00000001', /more than you have: your balance is 25 KOIN/]]) {
+      await page.fill('#to', dest);
+      await page.fill('#amount', amount);
+      await page.click('#review');
+      await statusIs(page, re);
+      assert.equal(await page.isHidden('#check-card'), true);
+    }
+    assert.equal(submitted.length, 0);
+    assert.equal(node.calls.filter((c) => c.method === 'chain.submit_transaction').length, 0);
+    await context.close();
+  });
+
+  await t.test('a look-alike "KOIN" token is flagged, and Sign waits for the extra tick', async () => {
+    const { page, submitted, context } = await openWallet();
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', FAKE_KOIN);
+    await statusIs(page, /Look-alike: its symbol "KOIN" reads like KOIN/, '#token-warnings');
+    assert.match(await page.textContent('#token-warnings'), /Do not sign/);
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
+    assert.match(await page.textContent('#check-warnings'), /Look-alike/);
+    await page.waitForTimeout(1000);
+    assert.equal(await page.isDisabled('#sign'), true, 'Sign waits for the tick');
+    await page.check('#risk-ok');
+    assert.equal(await page.isDisabled('#sign'), false);
+    await page.click('#cancel');
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
+  await t.test('no token list: a pasted token is a "Do not sign" until ticked (review finding 1)', async () => {
+    const { page, submitted, context } = await open();
+    await page.route('**/data/token-list/mainnet.json', (route) => route.abort('internetdisconnected'));
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', FAKE_KOIN);
+    await statusIs(page, /did not load/, '#token-warnings');
+    assert.match(await page.textContent('#token-warnings'), /Look-alike: its symbol "KOIN"/, 'KOIN copies are caught without the list');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
+    await page.waitForTimeout(1000);
+    assert.equal(await page.isDisabled('#sign'), true);
+    await page.click('#cancel');
     assert.equal(submitted.length, 0);
     await context.close();
   });

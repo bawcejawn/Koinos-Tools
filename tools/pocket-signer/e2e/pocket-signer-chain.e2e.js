@@ -112,7 +112,7 @@ test('Pocket Signer on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.fill('#to', friend.getAddress());
       await page.fill('#amount', '0.25');
       await page.click('#review');
-      await page.waitForSelector('#sign:not([disabled])', { timeout: 30_000 });
+      await page.waitForSelector('#sign:not([disabled])', { timeout: 30_000 }).catch(async (e) => { throw new Error(`${e.message} send: ${await page.textContent('#send-status')} token: ${await page.textContent('#token-info')}`); });
       await page.click('#sign');
       await page.waitForFunction(() => /Sent in block/.test(document.querySelector('#send-status').textContent), null, { timeout: 120_000 });
       assert.equal(await koin(friend.getAddress()) - before, 25_000_000n);

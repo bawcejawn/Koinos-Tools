@@ -82,6 +82,10 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
       'chain.get_account_nonce': { nonce: 'KAA=' },
       'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
         if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) };
+        // KOIN's symbol and decimals: Pocket Signer's own sends read them from both nodes.
+        if (id === KOIN_MAINNET && entry === 0xb76a7ca1) return { result: utils.encodeBase64(new Uint8Array([0x0a, 4, ...new TextEncoder().encode('KOIN')])) };
+        if (id === KOIN_MAINNET && entry === 0x82a3537f) return { result: utils.encodeBase64(new Uint8Array([0x0a, 4, ...new TextEncoder().encode('Koin')])) };
+        if (id === KOIN_MAINNET && entry === 0xee80fd2f) return { result: uint64Message(8) };
         throw new Error('pretend node: unknown read');
       },
     },

@@ -298,6 +298,8 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
   if (!ADDRESS.test(String(token ?? ''))) throw new SaidHere('Pick a token. Nothing was sent.');
   if (isAddressTypo(to)) throw new SaidHere('That address has a typo (its checksum does not match). Copy it again. Nothing was sent.');
   if (!isKoinosAddress(to)) throw new SaidHere('That is not a Koinos address. Check it and try again. Nothing was sent.');
+  // Coins sent to a token's own contract are stuck there forever (src/send-check.js says the same on the page).
+  if (to === token) throw new SaidHere('That is the token\'s own address. Coins sent to a token\'s contract are stuck there forever. Nothing was sent.');
   if (typeof memo !== 'string' || memo.length > 140) throw new SaidHere('The note can be at most 140 letters. Nothing was sent.');
   const from = session.address;
   const chainId = await provider.getChainId();
