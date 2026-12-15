@@ -167,6 +167,7 @@ async function readToken(c, picked, owner) {
 
 // The token box under the menu: symbol, decimals and balance, checked on both nodes, plus any look-alike warning.
 let infoTurn = 0;
+let buildTurn = 0; // each Review's number: only the newest one unlocks the form
 async function showTokenInfo() {
   const s = session;
   const turn = ++infoTurn;
@@ -541,7 +542,6 @@ function li(text, level) {
   return item;
 }
 
-let buildTurn = 0;
 $('review').addEventListener('click', async () => {
   const s = session;
   if (!s) return;
