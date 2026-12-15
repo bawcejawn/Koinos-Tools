@@ -142,6 +142,9 @@ test('look-alikes: a copied symbol, a known copy, hidden letters; the real token
   for (const symbol of ['KOIN', 'KOlN', 'VHP']) {
     assert.ok(danger(tokenWarnings(null, { address: addr(), symbol })).some((w) => /Look-alike/.test(w.text)), `${symbol} without the list`);
   }
+  // The real KOIN and VHP pasted by address need no tick, list or not.
+  assert.deepEqual(tokenWarnings(null, { address: KOIN_MAINNET, symbol: 'KOIN' }), []);
+  assert.deepEqual(tokenWarnings(null, { address: VHP_MAINNET, symbol: 'VHP' }), []);
   // A test chain (BUILT_IN_LIST): a token there calling itself KOIN is flagged too.
   assert.ok(danger(tokenWarnings(BUILT_IN_LIST, { address: addr(), symbol: 'KOIN' })).some((w) => /Look-alike/.test(w.text)));
 });

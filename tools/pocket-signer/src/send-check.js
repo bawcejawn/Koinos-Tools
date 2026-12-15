@@ -117,6 +117,7 @@ export function tokenWarnings(list, { address, symbol, menu = false }) {
   if (menu) return [];
   const out = [];
   if (hasHiddenLetters(symbol)) out.push({ level: 'danger', text: `Its symbol "${symbol}" uses letters from other alphabets or hidden characters, a common trick to copy a famous coin's name.` });
+  if ((!list || !Array.isArray(list.tokens)) && BUILT_IN_LIST.tokens.some((t) => t.address === address && t.symbol === symbol)) return []; // the real KOIN or VHP
   if (!list || !Array.isArray(list.tokens)) {
     // Without the list a copy cannot be told from the real thing, so this is a "Do not sign" (Sign waits for the
     // extra tick), and KOIN and VHP look-alikes are still caught below with a list of just those two.

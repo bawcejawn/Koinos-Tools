@@ -201,6 +201,7 @@ function show(connected) {
 // Everything the send form and the check box held: cleared on Disconnect (and by the quiet-time disconnect).
 function clearSendForm() {
   infoTurn += 1; // a token check still on its way is dropped
+  buildTurn += 1; // and a Review still being built
   $('token').value = 'koin';
   $('token-address').value = '';
   $('token-address').hidden = true;
@@ -540,6 +541,7 @@ function li(text, level) {
   return item;
 }
 
+let buildTurn = 0;
 $('review').addEventListener('click', async () => {
   const s = session;
   if (!s) return;
@@ -548,8 +550,8 @@ $('review').addEventListener('click', async () => {
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'You started a send in Pocket Signer instead. Nothing was signed.' });
   pending = null;
   building = true;
+  const build = ++buildTurn;
   setBusy(true); // the form stays as it was while the box is built from it
-  $('review').disabled = true;
   say('send-status', 'Building the transaction… nothing is signed yet.');
   $('send-done').hidden = true;
   try {
@@ -572,8 +574,11 @@ $('review').addEventListener('click', async () => {
     building = false;
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
-    building = false;
-    setBusy(false);
+    // Only the newest Review unlocks: an old one that finishes after Disconnect and a new Review leaves it alone.
+    if (build === buildTurn) {
+      building = false;
+      setBusy(false);
+    }
   }
 });
 
