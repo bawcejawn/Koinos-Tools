@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Signer } from 'koilib';
-import { KOIN_MAINNET, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from '../src/send-check.js';
+import { BUILT_IN_LIST, KOIN_MAINNET, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from '../src/send-check.js';
 import { MAINNET_CHAIN_ID, SaidHere, newKey, prepareSend, toRaw } from '../src/pocket.js';
 
 const A = 'https://node-a.test';
@@ -137,6 +137,11 @@ test('look-alikes: a copied symbol, a known copy, hidden letters; the real token
   const unknown = tokenWarnings(LIST, { address: addr(), symbol: 'ZQXWV' });
   assert.equal(danger(unknown).length, 0);
   assert.ok(unknown.some((w) => w.level === 'warning' && /not on the verified token list/.test(w.text)));
-  // No list: say so.
-  assert.ok(tokenWarnings(null, { address: addr(), symbol: 'ZQXWV' }).some((w) => /did not load/.test(w.text)));
+  // No list: a "Do not sign" (Sign waits for the extra tick), and a token calling itself KOIN or VHP is still caught.
+  assert.ok(danger(tokenWarnings(null, { address: addr(), symbol: 'ZQXWV' })).some((w) => /did not load/.test(w.text)));
+  for (const symbol of ['KOIN', 'KOlN', 'VHP']) {
+    assert.ok(danger(tokenWarnings(null, { address: addr(), symbol })).some((w) => /Look-alike/.test(w.text)), `${symbol} without the list`);
+  }
+  // A test chain (BUILT_IN_LIST): a token there calling itself KOIN is flagged too.
+  assert.ok(danger(tokenWarnings(BUILT_IN_LIST, { address: addr(), symbol: 'KOIN' })).some((w) => /Look-alike/.test(w.text)));
 });

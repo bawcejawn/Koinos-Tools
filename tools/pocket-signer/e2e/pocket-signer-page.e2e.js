@@ -374,6 +374,27 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('no token list: a pasted token is a "Do not sign" until ticked (review finding 1)', async () => {
+    const { page, submitted, context } = await open();
+    await page.route('**/data/token-list/mainnet.json', (route) => route.abort('internetdisconnected'));
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+    await page.selectOption('#token', 'other');
+    await page.fill('#token-address', FAKE_KOIN);
+    await statusIs(page, /did not load/, '#token-warnings');
+    assert.match(await page.textContent('#token-warnings'), /Look-alike: its symbol "KOIN"/, 'KOIN copies are caught without the list');
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
+    await page.waitForTimeout(1000);
+    assert.equal(await page.isDisabled('#sign'), true);
+    await page.click('#cancel');
+    assert.equal(submitted.length, 0);
+    await context.close();
+  });
+
   await t.test('5 quiet minutes disconnect by themselves', async () => {
     const { page, context } = await open({ clock: true });
     await page.fill('#key-input', wif);

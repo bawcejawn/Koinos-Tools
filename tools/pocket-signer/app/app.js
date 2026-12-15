@@ -9,7 +9,7 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
-import { MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
+import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
@@ -156,9 +156,11 @@ async function readToken(c, picked, owner) {
     readBalance,
     expect,
   });
-  // On a test chain there is no list: only the hidden-letters check applies.
-  const warnings = tokenWarnings(isMainnetChainId(c.chainId) ? list : { tokens: [], lookalikes: [] }, { address: picked.address, symbol: info.symbol, menu: picked.menu });
-  return { ...info, address: picked.address, warnings, stuck: [c.koin, isMainnetChainId(c.chainId) ? VHP_MAINNET : '', picked.expect === MENU_TOKENS.vhp ? picked.address : ''].filter(Boolean) };
+  // On a test chain the mainnet list does not apply: KOIN and VHP look-alikes and hidden letters are still checked.
+  const warnings = tokenWarnings(isMainnetChainId(c.chainId) ? list : BUILT_IN_LIST, { address: picked.address, symbol: info.symbol, menu: picked.menu });
+  // Coins sent to the KOIN or VHP contract are stuck forever: both are refused as a destination.
+  const vhp = isMainnetChainId(c.chainId) ? VHP_MAINNET : (TEST_VHP || await readSystemAddress(c.url, 'vhp').catch(() => null));
+  return { ...info, address: picked.address, warnings, stuck: [c.koin, vhp].filter((a) => ADDRESS.test(a ?? '')) };
 }
 
 // The token box under the menu: symbol, decimals and balance, checked on both nodes, plus any look-alike warning.
@@ -544,6 +546,8 @@ $('review').addEventListener('click', async () => {
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'You started a send in Pocket Signer instead. Nothing was signed.' });
   pending = null;
   building = true;
+  setBusy(true); // the form stays as it was while the box is built from it
+  $('review').disabled = true;
   say('send-status', 'Building the transaction… nothing is signed yet.');
   $('send-done').hidden = true;
   try {
@@ -567,7 +571,7 @@ $('review').addEventListener('click', async () => {
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
     building = false;
-    $('review').disabled = false;
+    setBusy(false);
   }
 });
 

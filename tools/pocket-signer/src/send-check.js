@@ -23,6 +23,16 @@ export const MENU_TOKENS = Object.freeze({
   vhp: Object.freeze({ symbol: 'VHP', decimals: 8 }),
 });
 
+// KOIN and VHP alone: used when the full list did not load (or on a test chain), so a token calling itself KOIN
+// or VHP is always flagged.
+export const BUILT_IN_LIST = Object.freeze({
+  tokens: Object.freeze([
+    Object.freeze({ address: KOIN_MAINNET, symbol: 'KOIN', name: 'Koin', decimals: 8 }),
+    Object.freeze({ address: VHP_MAINNET, symbol: 'VHP', name: 'Virtual Hash Power', decimals: 8 }),
+  ]),
+  lookalikes: Object.freeze([]),
+});
+
 const goodDecimals = (d) => Number.isInteger(d) && d >= 0 && d <= 18;
 // A symbol as a token gives it: 1 to 32 characters, no control or invisible format characters.
 const goodSymbol = (s) => typeof s === 'string' && /^[^\p{C}]{1,32}$/u.test(s);
@@ -56,7 +66,8 @@ export async function readTokenTwice({ nodes, chainId, token, owner, readChainId
   const read = answers.map(({ info, balance }) => ({
     symbol: info?.symbol,
     name: typeof info?.name === 'string' ? info.name : '',
-    // A missing answer is not 0 decimals (Number(null) would be 0): only a real number counts.
+    // Only a real number counts (Number(null) would be 0). Note: readTokenInfo already reads an empty answer as
+    // 0 decimals (protobuf leaves 0 out), which is safe: 1 typed is then 1 unit, never more.
     decimals: typeof info?.decimals === 'number' || (typeof info?.decimals === 'string' && /^\d{1,2}$/.test(info.decimals)) ? Number(info.decimals) : NaN,
     balance: String(balance ?? '0'),
   }));
@@ -107,8 +118,10 @@ export function tokenWarnings(list, { address, symbol, menu = false }) {
   const out = [];
   if (hasHiddenLetters(symbol)) out.push({ level: 'danger', text: `Its symbol "${symbol}" uses letters from other alphabets or hidden characters, a common trick to copy a famous coin's name.` });
   if (!list || !Array.isArray(list.tokens)) {
-    out.push({ level: 'warning', text: 'The verified token list did not load, so this token could not be checked for copies. Make sure the token address came from someone you trust.' });
-    return out;
+    // Without the list a copy cannot be told from the real thing, so this is a "Do not sign" (Sign waits for the
+    // extra tick), and KOIN and VHP look-alikes are still caught below with a list of just those two.
+    out.push({ level: 'danger', text: 'The verified token list did not load, so this token could not be checked for copies. Only send if the token address came from someone you trust, or try again in a minute.' });
+    list = BUILT_IN_LIST;
   }
   const r = checkToken(list, { address, symbol });
   if (r.status === 'verified') {
