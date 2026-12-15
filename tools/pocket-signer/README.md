@@ -10,6 +10,13 @@ It lives on its own site (its own web address), so no other page can read it. Th
   and password-locked backup files (PBKDF2 + AES-GCM). Only locked copies leave the KeySession (`lockWith`).
 - `src/pocket.js`: the key (KeySession: open, new key, backup text, sign a checked send, a page's checked
   transaction or a wallet proof, disconnect wipes it), the idle timer, `prepareSend`.
+- `src/send-check.js`: the "Send tokens" checks (Carl, 2026-12-15). KOIN, VHP or any KCS-4 token: its symbol,
+  decimals and your balance are read from BOTH public nodes, which must answer, be on the same network and agree
+  (`readTokenTwice`; KOIN and VHP must say 8 decimals and their own symbol, a verified token its list decimals);
+  refusals for the token's own address, the KOIN and VHP contracts, and more than the balance (`sendProblem`);
+  look-alike symbols, known copies and hidden letters from the verified token list (`tokenWarnings`, the token
+  list's `checkToken`). A "Do not sign" warning makes Sign wait for an extra tick. After a send, a KoinosScan link.
+  The Mana limit is capped at `MAX_RC` (`src/pocket.js`), and Disconnect clears the whole send screen.
 - `src/link.js`: the link with Koinos Tools pages (and A Few Pools, Knode Games): who may open Pocket Signer
   (`APP_ORIGINS`), the message protocol, and the checks on a transaction a page asks it to sign. The pages'
   side is `site/assets/pocket-link.js`, used by the "Use Pocket Signer" button in every Connect wallet menu.
