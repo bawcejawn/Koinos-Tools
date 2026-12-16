@@ -19,7 +19,7 @@ import {
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
-import { describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
+import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 
 export const TEMPLATE = 'koinos-tools-mana-sponsor/2';
@@ -446,6 +446,7 @@ export async function setupStation({ provider, nodeUrl, signer, bytecode, settin
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const want = checkSettings(settings, { station: wallet });
+  checkUpgraderChoice(want.upgrader, wallet, { mainnet: isMainnetChainId(chainId) });
   if (isMainnetChainId(chainId) && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The station code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);

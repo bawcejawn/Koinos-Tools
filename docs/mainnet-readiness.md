@@ -414,6 +414,10 @@ different from what is written here.
 2. Check that PR 84 (airdrop claims), PR 85 (cross-chain fixes) and PR 87 (this report) are merged on GitHub
    (Pull requests tab, Closed).
 
+**Gift links, airdrop claims, the site's egg basket and Mana Station** are upgradeable openly (2-day notice, a separate
+upgrade-only Kondor account): follow [ops/upgradeable-contracts.md](ops/upgradeable-contracts.md). Its first step puts the
+upgrade wallet's address in the code; until then every mainnet set-up is sealed for good.
+
 **For each shared contract you upload (airdrop claims first; escrow only if A Few Pools will use it):**
 1. Open Kondor, click your account name at the top, then **Create new account**. Name it after the
    contract (for example "Claims contract"). Never use this account for anything else.

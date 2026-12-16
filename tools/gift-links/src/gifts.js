@@ -576,7 +576,7 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The gift contract code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const contract = signer.getAddress();
-  checkUpgraderChoice(upgrader, contract);
+  checkUpgraderChoice(upgrader, contract, { mainnet: isMainnetChainId(chainId) });
   const state = await readContractState(nodeUrl, contract);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the gift contract. Nothing was sent.');
   await checkSetupAccount(provider, contract, { network });

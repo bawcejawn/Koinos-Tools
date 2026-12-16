@@ -10,6 +10,7 @@ import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
 import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import {
   BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
@@ -214,7 +215,7 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   const name = String(form?.name ?? '').trim();
   const owner = String(form?.owner ?? '').trim();
   const upgrader = String(form?.upgrader ?? '').trim();
-  checkUpgraderChoice(upgrader, basket);
+  checkUpgraderChoice(upgrader, basket, { mainnet: isMainnetChainId(chainId) });
   const problems = [];
   if (!/^[\x20-\x7e]{1,40}$/.test(name)) problems.push('Name: 1 to 40 plain letters, numbers, spaces or signs.');
   if (!ADDRESS.test(owner)) problems.push('Owner: pick the wallet that will run the eggs.');

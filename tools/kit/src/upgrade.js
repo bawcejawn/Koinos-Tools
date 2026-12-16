@@ -24,14 +24,26 @@ const short = (sha) => `${sha.slice(0, 12)}…`;
 
 const contractOf = (address, abi, provider, signer) => new Contract({ id: address, abi, provider, signer });
 
+// Koinos Tools' own upgrade wallet on mainnet (Carl's separate, upgrade-only Kondor account). Carl, 2026-12-16:
+// "any contracts other people deploy should be sealed", so a mainnet set-up accepts no other upgrade wallet. While
+// this is null, every mainnet set-up is sealed for good: fill it in (a pull request) before Carl sets up his own
+// upgradeable contracts.
+export const UPGRADERS = Object.freeze({ mainnet: null });
+
 /**
  * The upgrade wallet picked at set up: '' (sealed for good) or a checked Koinos address that is not the new
- * contract's own (its key must count for nothing after set up). Throws plain words ending "Nothing was sent."
+ * contract's own (its key must count for nothing after set up). On mainnet only UPGRADERS.mainnet is accepted.
+ * Throws plain words ending "Nothing was sent."
  */
-export function checkUpgraderChoice(upgrader, contract) {
+export function checkUpgraderChoice(upgrader, contract, { mainnet = false } = {}) {
   if (upgrader === '') return;
   if (!isKoinosAddress(upgrader)) throw new Error('The upgrade wallet must be a Koinos address (or leave it empty to seal the code for good). Nothing was sent.');
   if (upgrader === contract) throw new Error('The upgrade wallet must be a separate account, not the contract\'s own. Nothing was sent.');
+  if (mainnet && upgrader !== UPGRADERS.mainnet) {
+    throw new Error(UPGRADERS.mainnet
+      ? `On mainnet the only upgrade wallet allowed is Koinos Tools' own (${UPGRADERS.mainnet}). Leave the box empty to seal the code for good. Nothing was sent.`
+      : 'On mainnet, contracts are sealed for good for now: leave the upgrade wallet empty. Nothing was sent.');
+  }
 }
 
 /** Normalizes get_upgrade's answer. */

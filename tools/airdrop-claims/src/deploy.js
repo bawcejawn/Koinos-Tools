@@ -11,6 +11,7 @@ import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
 import { CLAIMS_ABI } from './abi.js';
 import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { CLAIMS_SHA256, checkClaimsContract, deployOperations } from './claims.js';
 
 /**
@@ -54,7 +55,7 @@ export async function deployClaims({ provider, nodeUrl, signer, bytecode, networ
   const sha = await sha256Hex(bytecode);
   if (sha !== CLAIMS_SHA256) throw new Error(`The claims contract code is not the build Koinos Tools publishes (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const contract = signer.getAddress();
-  checkUpgraderChoice(upgrader, contract);
+  checkUpgraderChoice(upgrader, contract, { mainnet: isMainnetChainId(chainId) });
   if ((await d.readContractState(nodeUrl, contract)).exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the claims contract. Nothing was sent.');
   await d.checkSetupAccount(provider, contract, { network });
   const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: await deployOperations(contract, bytecode, upgrader), waitMs, onStep });
