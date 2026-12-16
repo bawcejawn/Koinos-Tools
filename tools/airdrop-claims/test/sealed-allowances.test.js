@@ -37,7 +37,7 @@ function node(history, { cap = 100, fail = false } = {}) {
 const none = async () => ({ supported: true, complete: true, allowances: [] });
 const run = (history, opts = {}, nodeOpts = {}) => {
   const n = node(history, nodeOpts);
-  return checkSealedAllowances('http://node', {}, ME, { list: none, codeSha256: SHA, fetchFn: n.fetchFn, ...opts });
+  return checkSealedAllowances('http://node', {}, ME, { list: none, codes: { [SHA]: 'test' }, fetchFn: n.fetchFn, ...opts });
 };
 
 test('a clean address: approves before the seal are listed and must be 0', async () => {
@@ -68,7 +68,7 @@ test('no history, no seal within maxEntries, or a failing node: refused', async 
 
 test('pages are followed, also when the node gives fewer entries than asked', async () => {
   const n = node([plain(), plain(), plain(), plain(), plain(), upload()], { cap: 2 });
-  await checkSealedAllowances('http://node', {}, ME, { list: none, codeSha256: SHA, fetchFn: n.fetchFn });
+  await checkSealedAllowances('http://node', {}, ME, { list: none, codes: { [SHA]: 'test' }, fetchFn: n.fetchFn });
   assert.deepEqual(n.asked, ['0', '2', '4']);
 });
 

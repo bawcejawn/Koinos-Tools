@@ -19,11 +19,16 @@ import {
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
+import { describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
+import { isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-mana-sponsor/1';
+export const TEMPLATE = 'koinos-tools-mana-sponsor/2';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  'cc59425659672e05cc2888ef121545ce86d62324d0e01c021f5ea0881d8e3e02': TEMPLATE,
+  // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js). Carl's own station gets an upgrade
+  // wallet (2-day notice before new code); every station other people make is sealed for good. /1 (cc594256…) was
+  // never on mainnet, so it is dropped.
+  'dddd549f03cdbb7f581270ea1ab102d5bb4146824af1e07efa8498667974aba4': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -110,13 +115,18 @@ const rulesArgs = (r) => ({
   gift_day_cap: String(r.gift_day_cap),
 });
 
-/** Checks a set-up: the KOIN contract, the owner and the limits. */
-export function checkSettings({ koin, owner, rules } = {}, { station } = {}) {
+/**
+ * Checks a set-up: the KOIN contract, the owner, the limits and the upgrade wallet ('' = sealed for good: every
+ * station other people make; Carl's own station names its separate upgrade wallet).
+ */
+export function checkSettings({ koin, owner, rules, upgrader = '' } = {}, { station } = {}) {
   if (!ADDRESS.test(String(koin ?? ''))) throw new Error('KOIN: the KOIN contract\'s address.');
   if (!ADDRESS.test(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address.');
   if (station && owner === station) throw new Error('Owner: use your own wallet, not the station\'s new account.');
   if (owner === koin) throw new Error('Owner: a wallet, not the KOIN contract.');
-  return { koin, owner, rules: checkRules(rules, { station }) };
+  if (upgrader !== '' && !isKoinosAddress(upgrader)) throw new Error('Upgrade wallet: a Koinos wallet address, or leave it empty to seal the code for good.');
+  if (upgrader !== '' && (upgrader === station || upgrader === koin)) throw new Error('Upgrade wallet: a separate wallet, not the station\'s own account or the KOIN contract.');
+  return { koin, owner, rules: checkRules(rules, { station }), upgrader };
 }
 
 /** The two set-up operations. */
@@ -135,7 +145,7 @@ export async function buildSetupOperations({ wallet, bytecode, settings }) {
     },
   };
   const { operation } = await stationContract(wallet).functions.initialize(
-    { koin: s.koin, owner: s.owner, rules: rulesArgs(s.rules) }, { onlyOperation: true },
+    { koin: s.koin, owner: s.owner, rules: rulesArgs(s.rules), ...(s.upgrader ? { upgrader: s.upgrader } : {}) }, { onlyOperation: true },
   );
   return [upload, operation];
 }
@@ -208,8 +218,10 @@ export function senderStatus(plan, nowMs = Date.now()) {
 }
 
 /**
- * Reads a station: { exists, isStation, knownTemplate, codeSha256, sealed, proven, info, prices, reason }.
- * Use it only when knownTemplate, sealed and proven are all true.
+ * Reads a station: { exists, isStation, knownTemplate, codeSha256, sealed, proven, info, prices, upgrade, upgradeText,
+ * upgradeLevel, reason }. sealed: all three "authorizes" switches are on (its key counts for nothing). The code itself
+ * is sealed for good or upgradeable openly (upgradeLevel; tools/kit/src/upgrade.js); an announced upgrade to code this
+ * site did not publish makes proven false. Use it only when knownTemplate, sealed and proven are all true.
  */
 export async function readStation({ provider, nodeUrl }, address) {
   if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
@@ -230,8 +242,12 @@ export async function readStation({ provider, nodeUrl }, address) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
+  const upgrade = await readUpgrade({ provider, contract: address, abi: MANA_SPONSOR_ABI });
+  const head = await provider.getHeadInfo().catch(() => null);
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: TEMPLATE_CODE });
+  if (said.level === 'danger') return { ...base, info, upgrade, reason: said.text };
   const prices = ((await c.functions.get_prices({})).result?.prices ?? []).map(normalizePrice);
-  return { ...base, proven: true, info, prices };
+  return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level };
 }
 
 export async function readSender(provider, station, sender) {

@@ -10,6 +10,7 @@ import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
 import { CLAIMS_ABI } from './abi.js';
+import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
 import { CLAIMS_SHA256, checkClaimsContract, deployOperations } from './claims.js';
 
 /**
@@ -42,9 +43,10 @@ export async function claimsUploadKoin(url, bytecode, options) {
 
 /**
  * Uploads the shared claims contract from a NEW, empty account (its address becomes the contract's). Only the build
- * this repo publishes is accepted. Returns { contract, transactionId, blockNumber, rcUsed }.
+ * this repo publishes is accepted. upgrader: the separate upgrade wallet (Carl's shared contract), or '' to seal the
+ * code for good. Returns { contract, transactionId, blockNumber, rcUsed }.
  */
-export async function deployClaims({ provider, nodeUrl, signer, bytecode, network, waitMs = 90_000, onStep = () => {}, deps = {} }) {
+export async function deployClaims({ provider, nodeUrl, signer, bytecode, network, upgrader = '', waitMs = 90_000, onStep = () => {}, deps = {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const d = { checkSetupAccount, checkClaimsContract, readContractState, signAndSend, ...deps };
   onStep('check');
@@ -52,9 +54,10 @@ export async function deployClaims({ provider, nodeUrl, signer, bytecode, networ
   const sha = await sha256Hex(bytecode);
   if (sha !== CLAIMS_SHA256) throw new Error(`The claims contract code is not the build Koinos Tools publishes (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const contract = signer.getAddress();
+  checkUpgraderChoice(upgrader, contract);
   if ((await d.readContractState(nodeUrl, contract)).exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the claims contract. Nothing was sent.');
   await d.checkSetupAccount(provider, contract, { network });
-  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: deployOperations(contract, bytecode), waitMs, onStep });
+  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: await deployOperations(contract, bytecode, upgrader), waitMs, onStep });
   onStep('confirm');
   try {
     await d.checkClaimsContract(nodeUrl, contract, provider, { network });

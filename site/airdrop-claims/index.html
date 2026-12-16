@@ -65,6 +65,7 @@
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Reads <strong>Koinos mainnet</strong> through the public nodes: nothing to set up. You only need Kondor to claim.</p>
+    <p id="upgrade-note" class="hint" aria-live="polite"></p>
     <section class="step-card">
     <h2>1. Find and claim</h2>
     <div class="form">
@@ -193,6 +194,8 @@
       <p class="hint">Needed only once for everyone on a network. Make a NEW, empty account in Kondor: its address becomes the
         claims contract. The KOIN it holds pays the upload's Mana; what is left stays there (nobody can take it, nobody can use it), so send it only the amount below.</p>
       <p id="setup-cost" class="mana-line" aria-live="polite">⚡ <strong>Mana:</strong> open this on the network you picked above to see the KOIN the upload needs.</p>
+      <label for="setup-upgrader">Upgrade wallet (only for Koinos Tools' own claims contract; leave empty to seal the code for good)</label>
+      <input id="setup-upgrader" type="text" placeholder="1... (a separate account used only for upgrades)" autocomplete="off" spellcheck="false" maxlength="40">
       <label for="setup-account">New account (becomes the claims contract)</label>
       <div class="row">
         <select id="setup-account"><option value="">Connect Kondor first</option></select>
@@ -201,6 +204,8 @@
       <label><input id="setup-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
       <p class="actions"><button id="setup" type="button" class="secondary">Set up the claims contract</button></p>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+      <h3>Upgrades</h3>
+      <div id="upgrade-panel"></div>
     </details>
 
     <details>

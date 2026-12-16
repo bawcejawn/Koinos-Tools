@@ -10,6 +10,7 @@
 
 import { Contract, utils } from 'koilib';
 import { isKoinosAddress } from './address.js';
+import { base58Encode, readFields } from './chain-read.js';
 import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 
 export const NOTICE_MS = 2 * 24 * 3600 * 1000;
@@ -48,6 +49,32 @@ export function normalizeUpgrade(r = {}) {
     windowMs: big(r.window_ms),
     currentHash: cleanHex(r.current_hash),
   };
+}
+
+// get_upgrade's entry point: the first 4 bytes of sha256('get_upgrade') (tests check it against the ABIs).
+export const GET_UPGRADE_ENTRY = 0xec69cae1;
+
+/** get_upgrade's answer decoded with fixed code (field numbers from scripts/contract-codegen.js UPGRADE_MESSAGES). */
+export function decodeUpgradeInfo(b) {
+  const f = readFields(b);
+  const big1 = (n) => (typeof f[n]?.[0] === 'bigint' ? f[n][0] : 0n);
+  const bytes = (n) => (f[n]?.[0] instanceof Uint8Array ? f[n][0] : new Uint8Array(0));
+  const addr = (n) => {
+    const x = bytes(n);
+    if (x.length === 0) return '';
+    if (x.length !== 25) throw new Error('The node sent back an address this tool cannot read.');
+    return base58Encode(x);
+  };
+  const hexOf = (x) => [...x].map((v) => v.toString(16).padStart(2, '0')).join('');
+  return normalizeUpgrade({
+    upgrader: addr(1), sealed: big1(2) !== 0n, pending_hash: hexOf(bytes(3)), announced_at: big1(4), ready_at: big1(5),
+    expires_at: big1(6), notice_ms: big1(7), window_ms: big1(8), current_hash: hexOf(bytes(9)), offered_upgrader: addr(10),
+  });
+}
+
+/** Reads a contract's upgrade rule through the starter kit's read-only client (tools/kit/src/chain-read.js). */
+export async function readUpgradeWith(reader, contract) {
+  return decodeUpgradeInfo(await reader.readContract(contract, GET_UPGRADE_ENTRY));
 }
 
 /** Reads a contract's upgrade rule with its built-in ABI. */

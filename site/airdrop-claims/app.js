@@ -8,7 +8,7 @@ import { assertSameCode, auditToken, loadSiteFiles } from '../lib/tools/airdrop/
 import { formatAmount, parseAmount } from '../lib/tools/airdrop/src/plan.js';
 import { CLAIMS_ABI } from '../lib/tools/airdrop-claims/src/abi.js';
 import {
-  CLAIMS_CONTRACTS, CLAIMS_SHA256, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
+  CLAIMS_CONTRACTS, CLAIMS_SHA256, UPGRADE_CODES, burnExpiredOperation, cancelOperation, checkClaimsContract, checkExpiry, checkFirstCome, claimOperation, describeClaim, describeExpiry,
   firstComeSchedule, isFirstCome, nextAmount, percentToPpm, planFirstComeTransaction, ppmToPercent, readCampaign, readClaims, readFirstCome, readInfo,
   shrinkingFirstRange, tokenHasApprove,
 } from '../lib/tools/airdrop-claims/src/claims.js';
@@ -19,6 +19,7 @@ import { claimsUploadKoin, deployClaims } from '../lib/tools/airdrop-claims/src/
 import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -73,6 +74,8 @@ async function pickNode() {
     if (!ADDRESS.test(claimsId)) throw new Error('Type the claims contract address for this test chain.');
   }
   const info = await checkClaimsContract(urls[0], claimsId, provider, { network });
+  // who can upgrade the claims contract, for everyone to see (Carl, 2026-12-16)
+  $('upgrade-note').textContent = info.upgradeText ? `🔧 ${info.upgradeText}` : '';
   return { provider, url: urls[0], network, chainId, claimsId, firstCome: info.firstCome === true };
 }
 
@@ -717,6 +720,24 @@ function setupError(e, step) {
   return describeError(e, step === 'confirm' ? 'done' : step);
 }
 
+// The upgrade wallet's box (announce, upload, hand over, seal) for the shared claims contract of the network picked.
+function upgradeProvider() {
+  const choice = $('network').value;
+  const urls = choice === 'custom' ? [parseNodeUrl($('custom-url').value)] : [...(NETWORKS[choice]?.rpc ?? [])];
+  return new TimeoutProvider(urls);
+}
+function upgradeContract() {
+  if ($('network').value === 'mainnet') return CLAIMS_CONTRACTS.mainnet;
+  const c = $('contract').value.trim();
+  return ADDRESS.test(c) ? c : '';
+}
+const upgrades = mountUpgradePanel($('upgrade-panel'), {
+  abi: CLAIMS_ABI, codes: UPGRADE_CODES, codeUrl: '../lib/airdrop-claims/airdrop-claims.wasm', contract: upgradeContract,
+  provider: upgradeProvider, network: () => ($('network').value === 'mainnet' ? 'mainnet' : 'test'),
+  accounts: () => setup.accounts, signerFor: (a) => kondorSigner(a, upgradeContract()),
+});
+$('setup-box').addEventListener('toggle', () => { if ($('setup-box').open) upgrades.refresh(); });
+
 async function setupNode() {
   const choice = $('network').value;
   const urls = choice === 'custom' ? [parseNodeUrl($('custom-url').value)] : [...(NETWORKS[choice]?.rpc ?? [])];
@@ -763,6 +784,7 @@ $('setup-connect').addEventListener('click', async () => {
     const accounts = await kondorAccounts();
     setup.accounts = (Array.isArray(accounts) ? accounts : []).map((x) => x?.address).filter((x) => ADDRESS.test(String(x)));
     $('setup-account').replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }), ...setup.accounts.map((a) => el('option', { value: a, text: a })));
+    upgrades.refresh();
     setupSay(setup.accounts.length ? 'Pick the NEW account.' : 'Kondor did not share an account.');
   } catch (e) {
     setupSay(setupError(e, 'connect'), 'bad');
@@ -780,11 +802,12 @@ $('setup').addEventListener('click', async () => {
     if (!$('setup-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
     const [bytecode, n] = await Promise.all([loadClaimsCode(), setupNode()]);
     const r = await deployClaims({
-      provider: n.provider, nodeUrl: n.url, signer: kondorSigner(account, account), bytecode, network: n.network,
+      provider: n.provider, nodeUrl: n.url, signer: kondorSigner(account, account), bytecode, network: n.network, upgrader: $('setup-upgrader').value.trim(),
       onStep: (s) => { step = s; setupSay(SETUP_STEPS[s] ?? 'Working…'); },
     });
     if (n.network !== 'mainnet') $('contract').value = r.contract;
     reset();
+    upgrades.refresh();
     setupSay(`Done: the claims contract is at ${r.contract} (block ${r.blockNumber}).${n.network === 'mainnet' ? ' Send this address to Koinos Tools so the site can use it.' : ' Its address is filled in above.'}`, 'ok');
   } catch (e) {
     setupSay(setupError(e, step), 'bad');

@@ -11,7 +11,7 @@
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  DEPLOYMENTS, GIFTS_ABI, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
+  DEPLOYMENTS, GIFTS_ABI, TEMPLATE_CODE, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
   findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
@@ -24,6 +24,7 @@ import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -66,6 +67,26 @@ $('network').addEventListener('change', () => {
   showWhere();
 });
 $('contract').addEventListener('input', showWhere);
+
+// Who can upgrade the gift contract (Carl, 2026-12-16: openly, after a 2-day notice), for everyone to see, and the
+// upgrade wallet's buttons.
+const upgrades = mountUpgradePanel($('upgrade-panel'), {
+  abi: GIFTS_ABI, codes: TEMPLATE_CODE, codeUrl: '../lib/gift-links/gifts.wasm',
+  contract: () => (ADDRESS.test(contract()) ? contract() : ''), provider, network: () => ($('network').value === 'mainnet' ? 'mainnet' : 'test'),
+  accounts: () => state.accounts, signerFor: (a) => kondorSigner(a),
+  onNote: (level, text) => {
+    $('upgrade-note').className = `hint${level === 'danger' ? ' bad' : ''}`;
+    $('upgrade-note').textContent = `🔧 ${text}`;
+  },
+});
+let upgradeTimer = 0;
+const refreshUpgrades = () => {
+  clearTimeout(upgradeTimer);
+  $('upgrade-note').textContent = '';
+  upgradeTimer = setTimeout(() => upgrades.refresh(), 400);
+};
+$('contract').addEventListener('input', refreshUpgrades);
+$('network').addEventListener('change', refreshUpgrades);
 $('token-pick').addEventListener('change', () => {
   $('token-row').hidden = $('token-pick').value !== 'other';
 });
@@ -139,6 +160,7 @@ $('connect').addEventListener('click', async () => {
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
     state.accounts = accounts.map((a) => a?.address).filter((a) => ADDRESS.test(String(a)));
+    refreshUpgrades();
     $('deploy-account').replaceChildren(el('option', { value: '', text: 'Pick the NEW account' }), ...state.accounts.map((a) => el('option', { value: a, text: a })));
     $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
     $('wallet').textContent = `Your wallet: ${address}`;
@@ -458,8 +480,9 @@ $('deploy').addEventListener('click', async () => {
     if (!state.bytecode) state.bytecode = await loadCode();
     const { rpc: url, network } = net();
     const koin = network === 'mainnet' ? MAINNET_KOIN : $('deploy-koin').value.trim();
+    const upgrader = $('deploy-upgrader').value.trim();
     const r = await deployGifts({
-      provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test', koin,
+      provider: provider(), nodeUrl: url, signer: kondorSigner(account), bytecode: state.bytecode, network: network === 'mainnet' ? 'mainnet' : 'test', koin, upgrader,
       onStep: (s) => {
         step = s;
         say('deploy-status', {
@@ -471,6 +494,7 @@ $('deploy').addEventListener('click', async () => {
     });
     $('contract').value = r.contract;
     showWhere();
+    refreshUpgrades();
     say('deploy-status', `Done: the gift contract is at ${r.contract} (block ${r.blockNumber}). Its address is filled in above.`, 'ok');
   } catch (e) {
     say('deploy-status', describeError(e, step), 'bad');

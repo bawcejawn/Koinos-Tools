@@ -137,7 +137,7 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.basket, K);
     t.diagnostic(`make a basket used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Koinos Tools eggs', owner: O, pendingOwner: '', template: 'koinos-tools-egg-hunt/1', eggs: 0n, sealed: true });
+    assert.deepEqual(d.settings, { name: 'Koinos Tools eggs', owner: O, pendingOwner: '', template: 'koinos-tools-egg-hunt/2', eggs: 0n, sealed: true });
     await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form }), /already has a contract/);
   });
 

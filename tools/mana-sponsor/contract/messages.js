@@ -11,6 +11,9 @@ export const CLASS = 'ManaSponsor';
 export const DIR = 'tools/mana-sponsor/contract';
 export const NAME = 'mana-sponsor';
 export const ABI_EXPORT = 'MANA_SPONSOR_ABI';
+// The shared upgrade rule (scripts/contract-upgrade/Upgrade.ts.tmpl): an upgrade wallet set at set up may upload
+// new code only after a 2-day public notice; no upgrade wallet = sealed for good (every station other people make).
+export const UPGRADEABLE = true;
 export const TITLE = 'Koinos Tools Mana sponsor (pays the Mana for registered senders, up to a daily limit each)';
 export const BUFFER_SIZE = 16384;
 
@@ -30,7 +33,8 @@ export const MESSAGES = {
     [1, 'max_rc', 'uint64'], [2, 'free_day_cap', 'uint64'], [3, 'keep_mana', 'uint64'], [4, 'sell_cap', 'uint64'],
     [5, 'big_cap', 'uint64'], [6, 'treasury', 'address'], [7, 'min_plan_mana', 'uint64'], [8, 'gift_day_cap', 'uint64'],
   ],
-  initialize_args: [[1, 'koin', 'address'], [2, 'owner', 'address'], [3, 'rules', 'msg:rules']],
+  // upgrader: the separate upgrade wallet (only Carl's own station), or empty to seal the code for good
+  initialize_args: [[1, 'koin', 'address'], [2, 'owner', 'address'], [3, 'rules', 'msg:rules'], [4, 'upgrader', 'address']],
   station_info: [
     [1, 'template', 'string'], [2, 'koin', 'address'], [3, 'owner', 'address'], [4, 'rules', 'msg:rules'],
     [5, 'paused', 'bool'], [6, 'sold', 'uint64'], [7, 'big_open', 'uint64'], [8, 'free_day', 'uint64'],
@@ -126,7 +130,7 @@ export const METHODS = [
   ['set_paused', 'paused_args', 'empty_object', false, 'Owner only: stop (or restart) paying for anything and selling'],
   ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: hand the station to another wallet'],
   ['withdraw', 'withdraw_args', 'empty_object', false, 'Owner only: send KOIN from the station back to a wallet'],
-  ['initialize', 'initialize_args', 'empty_object', false, 'Set up the station once, right after upload (signed by the station address)'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set up the station once, right after upload (signed by the station address); upgrade wallet or none (sealed for good)'],
 ];
 
 // Events the contract emits: [event name]: message.

@@ -3,7 +3,7 @@
     "get_info": {
       "argument": "claims.empty_object",
       "return": "claims.contract_info",
-      "description": "Template name, whether the code is locked forever, and the limits",
+      "description": "Template name, whether the contract key is locked out (all three authorizes on), and the limits",
       "entry_point": 3179243600,
       "read_only": true,
       "entry-point": "0xbd7f6850",
@@ -46,9 +46,9 @@
       "read-only": true
     },
     "initialize": {
-      "argument": "claims.empty_object",
+      "argument": "claims.initialize_args",
       "return": "claims.empty_object",
-      "description": "Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)",
+      "description": "Once, in the upload transaction: refuses an address that holds data from other code, records the set-up (AB-125) and the upgrade wallet (none = sealed for good)",
       "entry_point": 1192148610,
       "read_only": false,
       "entry-point": "0x470ebe82",
@@ -107,6 +107,51 @@
       "read_only": false,
       "entry-point": "0x80f08702",
       "read-only": false
+    },
+    "get_upgrade": {
+      "argument": "claims.empty_object",
+      "return": "claims.upgrade_info",
+      "description": "Who can upgrade the code (or sealed for good), and any upgrade announced: its code fingerprint and when it can land",
+      "entry_point": 3966356193,
+      "read_only": true,
+      "entry-point": "0xec69cae1",
+      "read-only": true
+    },
+    "announce_upgrade": {
+      "argument": "claims.upgrade_hash_args",
+      "return": "claims.upgrade_info",
+      "description": "Upgrade wallet: announce the sha256 of new code; it can be uploaded 2 days later, for 7 days",
+      "entry_point": 2070732242,
+      "read_only": false,
+      "entry-point": "0x7b6cddd2",
+      "read-only": false
+    },
+    "cancel_upgrade": {
+      "argument": "claims.empty_object",
+      "return": "claims.upgrade_info",
+      "description": "Upgrade wallet: cancel the announced upgrade",
+      "entry_point": 187647932,
+      "read_only": false,
+      "entry-point": "0x0b2f47bc",
+      "read-only": false
+    },
+    "set_upgrader": {
+      "argument": "claims.upgrader_args",
+      "return": "claims.upgrade_info",
+      "description": "Upgrade wallet: offer the role to a new wallet (it takes it with accept_upgrader), or no address to seal the code for good",
+      "entry_point": 792188189,
+      "read_only": false,
+      "entry-point": "0x2f37d51d",
+      "read-only": false
+    },
+    "accept_upgrader": {
+      "argument": "claims.empty_object",
+      "return": "claims.upgrade_info",
+      "description": "The offered wallet takes the upgrade role",
+      "entry_point": 3869602365,
+      "read_only": false,
+      "entry-point": "0xe6a5723d",
+      "read-only": false
     }
   },
   "events": {
@@ -133,6 +178,26 @@
     "airdrop_claims.burned": {
       "type": "claims.burned_event",
       "argument": "claims.burned_event"
+    },
+    "upgrade_announced": {
+      "type": "claims.upgrade_info",
+      "argument": "claims.upgrade_info"
+    },
+    "upgrade_cancelled": {
+      "type": "claims.upgrade_info",
+      "argument": "claims.upgrade_info"
+    },
+    "upgrader_offered": {
+      "type": "claims.upgrade_info",
+      "argument": "claims.upgrade_info"
+    },
+    "upgrader_changed": {
+      "type": "claims.upgrade_info",
+      "argument": "claims.upgrade_info"
+    },
+    "upgrade_sealed": {
+      "type": "claims.upgrade_info",
+      "argument": "claims.upgrade_info"
     }
   },
   "koilib_types": {
@@ -659,6 +724,17 @@
               }
             }
           },
+          "initialize_args": {
+            "fields": {
+              "upgrader": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
           "recipients_event": {
             "fields": {
               "id": {
@@ -726,6 +802,99 @@
               "token": {
                 "type": "bytes",
                 "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "upgrade_info": {
+            "fields": {
+              "upgrader": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "sealed": {
+                "type": "bool",
+                "id": 2
+              },
+              "pending_hash": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "announced_at": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "ready_at": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "expires_at": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "notice_ms": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "window_ms": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "current_hash": {
+                "type": "bytes",
+                "id": 9,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "offered_upgrader": {
+                "type": "bytes",
+                "id": 10,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "upgrade_hash_args": {
+            "fields": {
+              "hash": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              }
+            }
+          },
+          "upgrader_args": {
+            "fields": {
+              "upgrader": {
+                "type": "bytes",
+                "id": 1,
                 "options": {
                   "(btype)": "ADDRESS"
                 }
