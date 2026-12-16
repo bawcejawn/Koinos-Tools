@@ -68,6 +68,24 @@ another contract running in a transaction the person signed.
   `test/evm-escrow.test.js` (fast) and `e2e/evm-escrow.e2e.js` (every rule, the attacks and a random run on a local
   Hardhat chain; part of `npm run test:evm-fuzz`). Slither scan: `npm run scan:evm`. No professional audit.
 
+## A Few Pools' upgradeable escrow on Koinos (`afp-escrow/1`)
+
+A Few Pools runs its own Koinos escrow (Carl, 2026-12-15): version 2's deals, plus an owner who may upgrade the code
+after a 24-hour notice, a pause, and a fee taken inside the take (at most 0.15% of each side). Koinos Tools charges no
+fee and lists none of these itself; `src/escrow.js` only knows how to use one safely (A Few Pools audit AB-164, AB-165):
+
+- **Trusted by address and owner, never by a code fingerprint** (the code can change): only an escrow listed in
+  `UPGRADEABLE_ESCROWS` with its owner (on a test network an entry with no address stands for any escrow of that
+  owner), and only while `get_owner` still says that owner. A new entry goes in only by a reviewed pull request.
+- **No new deal and no take while an upgrade is announced** (`get_upgrade`) **or the escrow is paused.** Cancel
+  always works.
+- **Fees:** `readTakeFees` asks the escrow what a take by this taker pays; `takeFeeProblem` refuses more than 0.15%
+  of a side; `takeFeeLines` says it in plain words. The take names the fees (`take_args` fields 8 and 9, which the
+  escrow checks), the approval covers `get_amount + fee_get`, and on mainnet the second node must quote the same
+  fees. A taken deal keeps `feeGive`, `feeGet` and `feeTo` (fields 15 to 17). The page must pass the fees it showed
+  as `expect.feeGive` and `expect.feeGet`.
+- The ABI is `src/upgradeable-abi.js`: this repo's escrow ABI plus those fields, built in (never read from the chain).
+
 ## Versions
 
 **Version 1 is retired (audit AB-113, 2026-12-09).** Its busy flag stays set when a call into it fails and the caller
