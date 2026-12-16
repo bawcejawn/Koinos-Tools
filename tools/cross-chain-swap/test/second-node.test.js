@@ -61,13 +61,15 @@ test('claimSwap: a first claim on a mainnet without a second node stops before a
 });
 
 // The Koinos claim: sendKoinosAction runs `check` just before signing; a stand-in runs it like the real one does.
-function koinosStandIn({ first, second, chainIds = ['a', 'a'] }) {
+function koinosStandIn({ first, second, chainIds = ['a', 'a'], finals = [900, 900] }) {
   const calls = { sent: 0 };
   const provider = { getChainId: async () => chainIds[0] };
   const secondProvider = { getChainId: async () => chainIds[1] };
   const koinos = {
     readKoinosLock: async ({ provider: p }) => (p === secondProvider ? second : first),
     chainNow: async () => 1_000,
+    // AB-110: each node's last final block time
+    koinosFinalNow: async (p) => (p === secondProvider ? finals[1] : finals[0]),
     async sendKoinosAction({ check, onStep }) {
       await check(first, 1_000);
       onStep('sign');
@@ -81,7 +83,7 @@ function koinosStandIn({ first, second, chainIds = ['a', 'a'] }) {
 test('claimSwap (Koinos): a first claim stops when the second node disagrees, and goes ahead when it agrees', async () => {
   const secret = randomBytes(32).toString('hex');
   const hashlock = createHash('sha256').update(Buffer.from(secret, 'hex')).digest('hex');
-  const lock = { id: 2n, sender: '1Sender', receiver: '1Maker', token: '1Token', amount: 100n, hashlock, deadline: 100 * 3600_000, state: 1 };
+  const lock = { id: 2n, sender: '1Sender', receiver: '1Maker', token: '1Token', amount: 100n, hashlock, deadline: 100 * 3600_000, state: 1, createdAt: 500 };
   const offer = { want: { chain: 'koinos-local', contract: '1Htlc', token: '1Token', amount: '100' }, makerReceive: '1Maker', hashlock, makerDeadline: 200 * 3600_000 };
   const args = { chain: KOINOS_TEST, contract: '1Htlc', id: 2n, secret, offer, nodeUrl: 'http://127.0.0.1:8280', secondNodeUrl: 'http://127.0.0.1:8281', signer: {} };
   // the second node says the lock holds 1 unit: stop before the wallet signs
@@ -101,12 +103,22 @@ test('claimSwap (Koinos): a first claim stops when the second node disagrees, an
   s = koinosStandIn({ first: lock, second: { ...lock, amount: 1n } });
   await claimSwap({ ...args, ...s, offer: undefined, secretPublic: true, secondNodeUrl: undefined, secondProvider: undefined });
   assert.equal(s.calls.sent, 1);
+  // AB-110: a first claim waits until the lock is in a final block on BOTH nodes (the secret is not shown before)
+  for (const finals of [[500, 900], [900, 500], [100, 100]]) {
+    s = koinosStandIn({ first: lock, second: { ...lock }, finals });
+    await assert.rejects(claimSwap({ ...args, ...s }), /not in a final block yet.*Nothing was sent/, String(finals));
+    assert.equal(s.calls.sent, 0);
+  }
+  // a public secret needs no final block (the coins must be claimed before the deadline)
+  s = koinosStandIn({ first: lock, second: { ...lock }, finals: [100, 100] });
+  await claimSwap({ ...args, ...s, offer: undefined, secretPublic: true, secondNodeUrl: undefined, secondProvider: undefined });
+  assert.equal(s.calls.sent, 1);
 });
 
 test('review of AB-148: the maker\'s claim (offer passed) checks the second node and the terms even when the secret may be public', async () => {
   const secret = randomBytes(32).toString('hex');
   const hashlock = createHash('sha256').update(Buffer.from(secret, 'hex')).digest('hex');
-  const lock = { id: 2n, sender: '1Sender', receiver: '1Maker', token: '1Token', amount: 100n, hashlock, deadline: 100 * 3600_000, state: 1 };
+  const lock = { id: 2n, sender: '1Sender', receiver: '1Maker', token: '1Token', amount: 100n, hashlock, deadline: 100 * 3600_000, state: 1, createdAt: 500 };
   const offer = { want: { chain: 'koinos-local', contract: '1Htlc', token: '1Token', amount: '100' }, makerReceive: '1Maker', hashlock };
   const args = { chain: KOINOS_TEST, contract: '1Htlc', id: 2n, secret, offer, secretPublic: true, nodeUrl: 'http://127.0.0.1:8280', secondNodeUrl: 'http://127.0.0.1:8281', signer: {} };
   // a faked "your lock was claimed" (secretPublic) and a second node that disagrees: stopped

@@ -13,6 +13,7 @@ import { FEE_HTLC_ABI } from './fee-abi.js';
 import { CHAINS, assertCanLock, assertListedContract, isTestKey } from './chains.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
+import { refundTimeProblem } from './finality.js';
 
 // The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
 // less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain); only the Mana used is spent.
@@ -119,6 +120,21 @@ export function normalizeKoinosLock(l = {}) {
     // 0n before the claim, after a refund, and on every lock contract without a fee
     fee: BigInt(l.fee ?? 0),
   };
+}
+
+/**
+ * AB-110 (A Few Pools audit): the time of the last IRREVERSIBLE block, in ms: a lock made before it can no longer be
+ * undone. 0 while the chain has none yet. Throws in plain words when the node does not say.
+ */
+export async function koinosFinalNow(provider) {
+  const head = await provider.getHeadInfo();
+  const lib = Number(head?.last_irreversible_block ?? 0);
+  if (!Number.isSafeInteger(lib) || lib < 0) throw new Error('The node did not say which of its blocks are final.');
+  if (lib === 0) return 0;
+  const b = await provider.getBlock(lib);
+  const t = Number(b?.block?.header?.timestamp ?? NaN);
+  if (!Number.isSafeInteger(t) || t <= 0) throw new Error('The node did not say when its last final block was made.');
+  return t;
 }
 
 export async function readKoinosLock({ provider, address, id }) {
@@ -238,6 +254,12 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
       if (feeWallet && to === feeWallet) throw new Error('The coins can\'t be claimed into the fee wallet. Nothing was sent.');
     }
     await check(l, await chainNow(provider));
+    // AB-110: a refund only once its deadline is in a final block (after the caller's own checks, so a closed lock
+    // or the wrong wallet is said first), the same rule as a claim's lock being final
+    if (action === 'refund' || action === 'refund_to') {
+      const p = refundTimeProblem(l, await koinosFinalNow(provider));
+      if (p) throw new Error(`${p} Nothing was sent.`);
+    }
     operations = action === 'claim' ? await buildKoinosClaimOperations(htlc, id, secret)
       : action === 'claim_to' ? await buildKoinosClaimToOperations(htlc, id, secret, to)
       : action === 'refund_to' ? await buildKoinosRefundToOperations(htlc, id, to) : await buildKoinosRefundOperations(htlc, id);
@@ -286,3 +308,4 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, ne
 }
 
 export { ENTRY, HTLC_ABI, FEE_HTLC_ABI, readTokenMeta, chainNow };
+export { bothFinal, finalityProblem, refundTimeProblem } from './finality.js';
