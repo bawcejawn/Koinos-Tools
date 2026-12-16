@@ -6,7 +6,7 @@ Page: https://koinos-tools.pages.dev/egg-hunt/
 
 ## How it works
 
-- `contract/`: the basket contract (AssemblyScript, template `koinos-tools-egg-hunt/1`). `contract/messages.js` is the
+- `contract/`: the basket contract (AssemblyScript, template `koinos-tools-egg-hunt/2`). `contract/messages.js` is the
   one source of its messages; `node scripts/contract-codegen.js tools/egg-hunt/contract` writes the rest. The build
   must match `contract/wasm.sha256` (`npm run build:egg-hunt-contract`).
   - One basket per owner, put on the chain from a NEW, empty account, sealed for good. Its authorize lets only its own

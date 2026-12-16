@@ -33,9 +33,11 @@
 //    end date. It never goes back to the creator.
 //
 // Nobody, including whoever uploaded this contract, can take tokens out another way:
-//  - The contract is uploaded with all three "authorizes" options on, and authorize() below says no to
-//    every new upload (the code can never change), to every transaction paid as this contract, and to every
-//    call made as this contract unless this contract's own code made it (claim, cancel and burn_expired).
+//  - The contract is uploaded with all three "authorizes" options on, and authorize() below says no to every
+//    transaction paid as this contract and to every call made as this contract unless this contract's own code
+//    made it (claim, cancel and burn_expired). New code only by the shared upgrade rule (Upgrade.ts, Carl
+//    2026-12-16): the upgrade wallet set at set up announces the new code's sha256 on chain, and only that code,
+//    only after a 2-day notice, can be uploaded. Set up with no upgrade wallet, the code is sealed for good.
 //  - create refuses to start while that is not the case (get_info.code_locked).
 // Amounts are in the token's smallest unit (like satoshi for KOIN).
 // Tokens sent to this contract WITHOUT create (by mistake) are owed to nobody and stay here for good: create
@@ -46,8 +48,9 @@
 import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { u128 } from "as-bignum/assembly";
 import { claims } from "./proto";
+import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-airdrop-claims/4";
+export const TEMPLATE = "koinos-tools-airdrop-claims/5";
 export const MAX_PER_CALL: u32 = 100;
 export const MAX_RECIPIENTS: u32 = 100000;
 export const MAX_TITLE: i32 = 60;
@@ -248,6 +251,7 @@ function burnOwn(token: Uint8Array, from: Uint8Array, value: u64): void {
 
 export class AirdropClaims {
   contractId: Uint8Array = System.getContractId();
+  upgrade: Upgrade = new Upgrade(this.contractId);
 
   state: Storage.Obj<claims.uint64> = new Storage.Obj(
     this.contractId, STATE_SPACE_ID, claims.uint64.decode, claims.uint64.encode, () => new claims.uint64()
@@ -272,7 +276,7 @@ export class AirdropClaims {
 
   // Once, in the same transaction as the upload (the pages check that: AB-125). Refuses an address whose storage
   // holds anything, so a copy can never start with airdrops or claims planted by other code.
-  initialize(): claims.empty_object {
+  initialize(args: claims.initialize_args): claims.empty_object {
     const empty = new Uint8Array(0);
     System.require(
       this.setup.get()!.setup_transaction.length == 0 && this.state.get()!.value == 0 &&
@@ -284,6 +288,7 @@ export class AirdropClaims {
     n.setup_transaction = System.getTransactionField("id")!.bytes_value;
     n.setup_height = System.getHeadInfo().head_topology!.height;
     this.setup.put(n);
+    this.upgrade.init(args.upgrader);
     return new claims.empty_object();
   }
 
@@ -645,6 +650,8 @@ export class AirdropClaims {
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
       r.value = Arrays.equal(args.call!.caller, this.contractId);
     }
+    // new code: only by the upgrade rule (announced, 2 days later, signed by the upgrade wallet)
+    if (args.type == authority.authorization_type.contract_upload) r.value = this.upgrade.allowsUpload();
     return r;
   }
 }

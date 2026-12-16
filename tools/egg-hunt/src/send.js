@@ -9,6 +9,8 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
+import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import {
   BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
@@ -23,8 +25,11 @@ const U64_MAX = 2n ** 64n - 1n;
 
 // ---------- building ----------
 
-/** The deploy: upload with every "authorizes" switch on (sealed for good), then initialize, in one transaction. */
-export async function buildDeployOperations(basket, bytecode, { name, owner }) {
+/**
+ * The deploy: upload with every "authorizes" switch on (its key locked out), then initialize, in one transaction.
+ * upgrader: '' (every basket people make: sealed for good) or the separate upgrade wallet (the site's own basket).
+ */
+export async function buildDeployOperations(basket, bytecode, { name, owner, upgrader = '' }) {
   const upload = {
     upload_contract: {
       contract_id: basket,
@@ -35,7 +40,7 @@ export async function buildDeployOperations(basket, bytecode, { name, owner }) {
       authorizes_upload_contract: true,
     },
   };
-  return [upload, await op(basket, 'initialize', { name, owner })];
+  return [upload, await op(basket, 'initialize', upgrader ? { name, owner, upgrader } : { name, owner })];
 }
 
 /** egg_args for koilib: code_hash as 0x-hex ('' = no magic word). */
@@ -193,10 +198,11 @@ export async function sendEggAction({ provider, reader, signer, basket, network,
 }
 
 /**
- * Puts a new egg basket on the chain from a NEW, empty account (its address becomes the basket's), sealed for good,
- * with its name and owner, in one transaction. That account pays the Mana. Whatever KOIN is left on it afterwards
+ * Puts a new egg basket on the chain from a NEW, empty account (its address becomes the basket's), sealed for good
+ * (or, only for the site's own basket, with form.upgrader: an upgrade wallet and the 2-day notice rule), with its
+ * name and owner, in one transaction. That account pays the Mana. Whatever KOIN is left on it afterwards
  * counts as the basket's free KOIN: the owner can put it in a KOIN egg or withdraw it.
- * form: { name, owner }. Returns { basket, transactionId, blockNumber, rcUsed, settings }.
+ * form: { name, owner, upgrader? }. Returns { basket, transactionId, blockNumber, rcUsed, settings }.
  */
 export async function deployBasket({ provider, reader, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer || !bytecode) throw new TypeError('provider, reader, signer and bytecode are required');
@@ -208,13 +214,15 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   const basket = signer.getAddress();
   const name = String(form?.name ?? '').trim();
   const owner = String(form?.owner ?? '').trim();
+  const upgrader = String(form?.upgrader ?? '').trim();
+  checkUpgraderChoice(upgrader, basket, { mainnet: isMainnetChainId(chainId) });
   const problems = [];
   if (!/^[\x20-\x7e]{1,40}$/.test(name)) problems.push('Name: 1 to 40 plain letters, numbers, spaces or signs.');
   if (!ADDRESS.test(owner)) problems.push('Owner: pick the wallet that will run the eggs.');
   if (owner === basket) problems.push('The owner must be your own wallet, not the new basket account.');
   if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
   if ((await reader.contractCode(basket)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the basket. Nothing was sent.');
-  const operations = await buildDeployOperations(basket, bytecode, { name, owner });
+  const operations = await buildDeployOperations(basket, bytecode, { name, owner, upgrader });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: basket, operations, waitMs, onStep });
   onStep('confirm');
   const b = await readBasket(reader, basket);

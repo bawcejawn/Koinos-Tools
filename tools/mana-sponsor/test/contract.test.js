@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
+import { UPGRADE_METHODS, entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, MANA_SPONSOR_ABI } from '../src/abi.js';
 import {
@@ -27,7 +27,7 @@ test('generated files are up to date (run: node scripts/contract-codegen.js tool
 });
 
 test('entry points: one per method, plus authorize; the KCS-4 numbers it refuses are right', () => {
-  assert.equal(Object.keys(ENTRY).length, messages.METHODS.length);
+  assert.equal(Object.keys(ENTRY).length, messages.METHODS.length + UPGRADE_METHODS.length, 'its own methods plus those of the upgrade rule');
   for (const [name] of messages.METHODS) assert.equal(MANA_SPONSOR_ABI.methods[name].entry_point, entryPoint(name), name);
   assert.match(read('assembly/index.ts'), /case 0x4a2dbd90: \{ \/\/ authorize/);
   const hex = (n) => `0x${n.toString(16).padStart(8, '0')}`;

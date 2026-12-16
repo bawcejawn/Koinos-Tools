@@ -3,11 +3,14 @@
 // and tools/egg-hunt/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/egg-hunt/contract';
-export const TITLE = 'Koinos Tools egg hunt (koinos-tools-egg-hunt/1)';
+export const TITLE = 'Koinos Tools egg hunt (koinos-tools-egg-hunt/2)';
 export const PACKAGE = 'egghunt';
 export const CLASS = 'EggHunt';
 export const NAME = 'egg-hunt';
 export const ABI_EXPORT = 'EGG_HUNT_ABI';
+// The shared upgrade rule (scripts/contract-upgrade/Upgrade.ts.tmpl): an upgrade wallet set at set up may upload
+// new code only after a 2-day public notice; no upgrade wallet = sealed for good (every basket other people make).
+export const UPGRADEABLE = true;
 
 // [field number, name, type]
 export const MESSAGES = {
@@ -17,7 +20,8 @@ export const MESSAGES = {
   address: [[1, 'value', 'address']],
 
   // set once, in the deploy transaction (signed by the basket's own address)
-  initialize_args: [[1, 'name', 'string'], [2, 'owner', 'address']],
+  // upgrader: the separate upgrade wallet (only Koinos Tools' own basket), or empty to seal the code for good
+  initialize_args: [[1, 'name', 'string'], [2, 'owner', 'address'], [3, 'upgrader', 'address']],
   // eggs: how many eggs were ever made (ids 1 .. eggs). sealed: read from the chain, true once nobody can change the code.
   settings: [
     [1, 'name', 'string'], [2, 'owner', 'address'], [3, 'pending_owner', 'address'], [4, 'template', 'string'],

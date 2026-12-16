@@ -1,4 +1,4 @@
-// Koinos Tools gift links (template "koinos-tools-gifts/1"). MIT licensed.
+// Koinos Tools gift links (template "koinos-tools-gifts/2"). MIT licensed.
 //
 // Give tokens to someone whose wallet you don't know yet, with a link:
 //  - The GIVER puts tokens in a gift (create). The gift is locked to a one-time "gift key": the giver's page
@@ -12,8 +12,11 @@
 //  - Until it is claimed, the giver can take the gift back at any time (take_back). After it expires it can no
 //    longer be claimed, and ANYONE can send it back to the giver, so tokens never get stuck.
 //  - Tokens only ever go to the gift's own giver or to the wallet the gift key signed for. There is no owner,
-//    no fee, no pause and no way to change the code: authorize() refuses every upload and every transaction
-//    signed with the contract key, and only this contract's own code can move the tokens it holds.
+//    no fee and no pause. authorize() refuses every transaction signed with the contract key, and only this
+//    contract's own code can move the tokens it holds.
+//  - UPGRADES (Carl, 2026-12-16): the code can change only by the shared upgrade rule (Upgrade.ts): the upgrade
+//    wallet set at set up announces the new code's sha256 on chain, and only that code, only after a 2-day notice,
+//    can be uploaded. Set up with no upgrade wallet, the code is sealed for good. get_upgrade shows it all.
 //  - Tokens that charge a fee on transfers (so less arrives than was sent) are refused, so every gift is
 //    always fully backed.
 //  - THE GIFT PAYS ITS OWN CLAIM'S MANA (Carl, 2026-12-06: receiving a gift must not need KOIN; the sender pays).
@@ -32,7 +35,7 @@
 //    whose key tried a paid claim STAYS in this contract for good, as Mana. That keeps every other gift fully
 //    payable: Mana used never exceeds the KOIN kept for it. Unused, it goes back to the giver.
 //  - Set up once (initialize, in the upload transaction, signed by the contract's own key): the KOIN contract's
-//    address. Before that only that key counts; after it, nothing can change.
+//    address and the upgrade wallet (or none). Before that only that key counts; after it, the key counts for nothing.
 //
 // Safety patterns (reentrancy lock, authorize that allows only the contract's own calls, upload refused,
 // checked token calls) are the Koinos Tools escrow's, which follow the A Few Pools pool and votes contracts by
@@ -41,8 +44,9 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol, system_calls, system_call_ids } from "@koinos/sdk-as";
 import { env } from "@koinos/sdk-as/assembly/env";
 import { gifts } from "./proto";
+import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-gifts/1";
+export const TEMPLATE = "koinos-tools-gifts/2";
 
 const OPEN: u32 = 1;
 const CLAIMED: u32 = 2;
@@ -192,6 +196,7 @@ function bytesOf(a: u8[]): Uint8Array {
 
 export class Gifts {
   contractId: Uint8Array = System.getContractId();
+  upgrade: Upgrade = new Upgrade(this.contractId);
 
   gifts: Storage.Map<Uint8Array, gifts.gift> = new Storage.Map(
     this.contractId, GIFTS_SPACE_ID, gifts.gift.decode, gifts.gift.encode, () => new gifts.gift()
@@ -556,6 +561,7 @@ export class Gifts {
     n.setup_transaction = System.getTransactionField("id")!.bytes_value;
     n.setup_height = System.getHeadInfo().head_topology!.height;
     this.setup.put(n);
+    this.upgrade.init(args.upgrader);
     return new gifts.empty_object();
   }
 
@@ -610,7 +616,7 @@ export class Gifts {
   // initialize, in one transaction). After:
   //  - contract_call: only this contract's own code may move its tokens (not the contract key, not another contract);
   //  - transaction_application: only a claim the gift pays for (_paysFor);
-  //  - upload_contract: always refused, so the code can never change.
+  //  - upload_contract: only by the upgrade rule (announced code, after the notice, signed by the upgrade wallet).
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     if (this.setup.get()!.koin.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
     if (args.type == authority.authorization_type.contract_call) {
@@ -618,6 +624,7 @@ export class Gifts {
       return new authority.authorize_result(ok);
     }
     if (args.type == authority.authorization_type.transaction_application) return new authority.authorize_result(this._paysFor());
+    if (args.type == authority.authorization_type.contract_upload) return new authority.authorize_result(this.upgrade.allowsUpload());
     return new authority.authorize_result(false);
   }
 }
