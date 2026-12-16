@@ -72,7 +72,8 @@ export const isRetiredEscrow = (address) => RETIRED_ESCROWS.includes(String(addr
 // stands for any escrow of that owner), only while the owner is still that one, and never for a new deal or a take
 // while an upgrade is announced (cancel always works). A new entry goes in only by a reviewed PR.
 export const UPGRADEABLE_TEMPLATES = Object.freeze({ 'afp-escrow/1': Object.freeze({ fees: true }) });
-// network ('mainnet' | 'test') -> [{ address?, owner }]. Empty: Koinos Tools lists none (A Few Pools lists its own).
+// network ('mainnet' | 'test') -> [{ address?, owner, feeTo? }] (feeTo: the published fee wallet; a quote to any other
+// wallet is refused). Empty: Koinos Tools lists none (A Few Pools lists its own).
 export const UPGRADEABLE_ESCROWS = Object.freeze({ mainnet: Object.freeze([]), test: Object.freeze([]) });
 export const ESCROW_FEE_BPS = 15n; // the most an upgradeable escrow may take: 0.15% of each side of a take
 export const maxTakeFee = (amount) => (BigInt(amount) * ESCROW_FEE_BPS) / 10000n;
@@ -236,10 +237,14 @@ const readContract = (address, provider) => new Contract({ id: address, abi: UPG
  * listed owner; an announced upgrade is reported (upgradeAnnounced) so no deal is made or taken meanwhile.
  * Returns { ok, reason?, template, fees, owner, upgradeAnnounced, paused, info }.
  */
-export async function readUpgradeableEscrow({ provider, address, network, rules }) {
+export async function readUpgradeableEscrow({ provider, address, network, rules, now }) {
   const NOT_OURS = 'This contract is not an escrow build published by Koinos Tools.';
   const entries = upgradeableList(network, rules).filter((u) => (u.address ? u.address === String(address) : network !== 'mainnet'));
   if (!entries.length) return { ok: false, reason: NOT_OURS };
+  // review M2: at an address listed by name, a maker can always take their own deal back (a cancel sends no
+  // approval), even when the owner is no longer the listed one or the escrow can't be read clearly; nothing else
+  const listedByAddress = entries.some((u) => u.address === String(address));
+  const cancelOnly = (reason) => (listedByAddress ? { ok: true, cancelOnly: true, reason, template: '', fees: false, upgradeable: true, info: {} } : { ok: false, reason });
   let info;
   let owner;
   let upgrade;
@@ -249,16 +254,35 @@ export async function readUpgradeableEscrow({ provider, address, network, rules 
     owner = String((await c.functions.get_owner({})).result?.value ?? '');
     upgrade = (await c.functions.get_upgrade({})).result ?? {};
   } catch {
-    return { ok: false, reason: 'This escrow can be upgraded, and it did not say who owns it, so it was not checked. Try again in a minute.' };
+    return cancelOnly('This escrow can be upgraded, and it did not say who owns it, so it was not checked. Try again in a minute.');
   }
   const template = String(info.template ?? '');
-  if (!Object.hasOwn(UPGRADEABLE_TEMPLATES, template)) return { ok: false, reason: NOT_OURS };
-  if (!ADDRESS.test(owner) || !entries.some((u) => u.owner === owner) || (info.owner && String(info.owner) !== owner)) {
-    return { ok: false, reason: 'This escrow can be upgraded, and its owner is not one this site knows. Don\'t use it.' };
+  if (!Object.hasOwn(UPGRADEABLE_TEMPLATES, template)) return cancelOnly(NOT_OURS);
+  const entry = entries.find((u) => u.owner === owner);
+  if (!ADDRESS.test(owner) || !entry || (info.owner && String(info.owner) !== owner)) {
+    return cancelOnly('This escrow can be upgraded, and its owner is not one this site knows. Don\'t make or take deals there.');
   }
+  // review L1: the contract's own rule: an upgrade is pending while one is announced and its window has not ended
+  // (an announcement whose window ran out no longer counts); a field that does not read clearly counts as pending
   let announced;
-  try { announced = BigInt(upgrade.announced_at ?? 0) > 0n; } catch { announced = true; }
-  return { ok: true, template, fees: UPGRADEABLE_TEMPLATES[template].fees === true, owner, upgradeAnnounced: announced, paused: info.paused === true, info: normalizeInfo(info) };
+  try {
+    const at = BigInt(upgrade.announced_at ?? 0);
+    const until = BigInt(upgrade.allowed_until ?? 0);
+    const t = BigInt(now ?? await chainNow(provider));
+    announced = at > 0n && (until === 0n || t <= until);
+  } catch { announced = true; }
+  return { ok: true, template, fees: UPGRADEABLE_TEMPLATES[template].fees === true, owner, feeTo: entry.feeTo ?? '', upgradeAnnounced: announced, paused: info.paused === true, info: normalizeInfo(info), upgrade };
+}
+
+// review M3: on mainnet, the owner, the upgrade and the pause read the same on a second node before a deal is made
+// or taken (a first node that hides an announced upgrade could let new code take the take's allowance)
+async function confirmUpgradeableOnSecondNode({ provider, address, network, rules, first }) {
+  let again;
+  try { again = await readUpgradeableEscrow({ provider, address, network, rules }); } catch { again = null; }
+  if (!again?.ok || again.cancelOnly || again.owner !== first.owner || again.template !== first.template || again.paused !== first.paused
+    || again.upgradeAnnounced !== first.upgradeAnnounced || String(again.upgrade?.announced_at ?? '') !== String(first.upgrade?.announced_at ?? '')) {
+    throw new Error('Two nodes disagree about who owns this escrow or whether it is being upgraded. Don\'t use it now. Nothing was sent.');
+  }
 }
 
 /**
@@ -286,8 +310,10 @@ export async function readEscrow({ nodeUrl, provider, address, network, testOnly
     // AB-165: not a published build; a listed upgradeable escrow is trusted by its address and owner instead
     const u = await readUpgradeableEscrow({ provider, address, network, rules });
     if (!u.ok) return { ok: false, codeSha256: state.codeSha256, reason: u.reason };
+    // not ok for anything but a maker's cancel (sendEscrowAction allows that one): callers that only check ok refuse it
+    if (u.cancelOnly) return { ok: false, codeSha256: state.codeSha256, template: '', upgradeable: true, cancelOnly: true, reason: u.reason, info: {} };
     if (unsafe) return { ok: false, codeSha256: state.codeSha256, template: u.template, reason: 'This escrow was not deployed the safe way: its key could still act for it. Don\'t use it.' };
-    return { ok: true, codeSha256: state.codeSha256, template: u.template, upgradeable: true, fees: u.fees, owner: u.owner, upgradeAnnounced: u.upgradeAnnounced, paused: u.paused, info: u.info };
+    return { ok: true, codeSha256: state.codeSha256, template: u.template, upgradeable: true, fees: u.fees, owner: u.owner, feeTo: u.feeTo, upgradeAnnounced: u.upgradeAnnounced, paused: u.paused, info: u.info, upgrade: u.upgrade };
   }
   if (unsafe) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This escrow was not deployed the safe way: its key could still act for it. Don\'t use it.' };
@@ -478,10 +504,12 @@ export async function readTakeFees({ provider, address, id, taker }) {
 }
 
 /** '' when the fees are within the escrow's limit (at most 0.15% of each side) and name a fee wallet, else why not. */
-export function takeFeeProblem(deal, fees) {
+export function takeFeeProblem(deal, fees, feeTo = '') {
   if (!fees || typeof fees.feeGive !== 'bigint' || typeof fees.feeGet !== 'bigint' || fees.feeGive < 0n || fees.feeGet < 0n) return 'The escrow did not say this take\'s fees clearly.';
   if (fees.feeGive > maxTakeFee(deal.giveAmount) || fees.feeGet > maxTakeFee(deal.getAmount)) return 'The escrow asks a fee above 0.15% of a side of this deal.';
   if ((fees.feeGive > 0n || fees.feeGet > 0n) && (!ADDRESS.test(fees.feeTo) || fees.feeTo === deal.maker)) return 'The escrow\'s fee wallet is not a clear address.';
+  // review L2: a published fee wallet for this escrow: fees go there only
+  if ((fees.feeGive > 0n || fees.feeGet > 0n) && feeTo && fees.feeTo !== feeTo) return 'The escrow\'s fee goes to a different wallet than the one published for it.';
   return '';
 }
 
@@ -890,10 +918,16 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   const checkTokens = (secondProvider && secondNodeUrl) || needsSecond;
   const chainId = await checkNetwork(provider, network);
   const e = await readEscrow({ nodeUrl, provider, address: escrow, network, ...rules });
-  if (!e.ok) throw new Error(`${e.reason} Nothing was sent.`);
+  // review M2: a listed upgradeable escrow that can't be checked now (owner changed, unclear answers) only lets makers
+  // cancel their own deals (a cancel sends no approval)
+  const isCancel = action === 'cancel' || action === 'cancel_to';
+  if (!e.ok && !(e.cancelOnly && isCancel)) throw new Error(`${e.reason}${e.cancelOnly ? ' Makers can still cancel their deals.' : ''} Nothing was sent.`);
   // AB-165: an announced upgrade or a pause stops new deals and takes (a cancel always goes through)
   if ((action === 'create' || action === 'take') && e.upgradeAnnounced) throw new Error(`${UPGRADE_ANNOUNCED} Nothing was sent.`);
   if ((action === 'create' || action === 'take') && e.paused) throw new Error(`${ESCROW_PAUSED} Nothing was sent.`);
+  if (e.upgradeable && !e.cancelOnly && (action === 'create' || action === 'take') && (network === 'mainnet' || secondProvider)) {
+    await confirmUpgradeableOnSecondNode({ provider: secondProvider, address: escrow, network, rules, first: e });
+  }
   const me = signer.getAddress();
   const now = await chainNow(provider);
   let operations;
@@ -928,7 +962,7 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
       if (e.fees) {
         if (typeof expect?.feeGive !== 'bigint' || typeof expect?.feeGet !== 'bigint') throw new Error('The page did not show this take\'s fees. Read the deal again. Nothing was sent.');
         fees = await readTakeFees({ provider, address: escrow, id: deal.id, taker: me });
-        const problem = takeFeeProblem(deal, fees);
+        const problem = takeFeeProblem(deal, fees, e.feeTo);
         if (problem) throw new Error(`${problem} Don't take it. Nothing was sent.`);
         if (fees.feeGive !== expect.feeGive || fees.feeGet !== expect.feeGet) throw new Error('The fees changed since you reviewed this deal. Read it again. Nothing was sent.');
         if (network === 'mainnet' || secondProvider) {

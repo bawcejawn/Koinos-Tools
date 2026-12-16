@@ -33,6 +33,8 @@ test('lockDifferences names every field that differs, EVM addresses without case
   assert.deepEqual(lockDifferences(LOCK, { ...LOCK, sender: '0xaa' }), []);
   assert.deepEqual(lockDifferences(LOCK, { ...LOCK, amount: 1n }), ['amount']);
   assert.deepEqual(lockDifferences(LOCK, { ...LOCK, receiver: '0xcc', deadline: 1, state: 2 }), ['receiver', 'deadline', 'state']);
+  // review M1: the time a lock was made is compared too, so a first node can't make a fresh lock look final (AB-110)
+  assert.deepEqual(lockDifferences({ ...LOCK, createdAt: 1 }, { ...LOCK, createdAt: 9_000 }), ['createdAt']);
   assert.deepEqual(lockDifferences(LOCK, null), ['lock']);
 });
 

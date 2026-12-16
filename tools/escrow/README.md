@@ -77,8 +77,11 @@ fee and lists none of these itself; `src/escrow.js` only knows how to use one sa
 - **Trusted by address and owner, never by a code fingerprint** (the code can change): only an escrow listed in
   `UPGRADEABLE_ESCROWS` with its owner (on a test network an entry with no address stands for any escrow of that
   owner), and only while `get_owner` still says that owner. A new entry goes in only by a reviewed pull request.
-- **No new deal and no take while an upgrade is announced** (`get_upgrade`) **or the escrow is paused.** Cancel
-  always works.
+- **No new deal and no take while an upgrade is pending** (`get_upgrade`: announced and its window not over, the
+  contract's own rule) **or the escrow is paused.** On mainnet the second node must say the same owner, upgrade and
+  pause. Cancel always works: at an address listed by name, a maker can cancel even when the owner changed or the
+  escrow's answers can't be read (`readEscrow` then says `ok: false, cancelOnly: true`).
+- **Fee wallet:** an entry may name its published `feeTo`; a fee quoted to any other wallet is refused.
 - **Fees:** `readTakeFees` asks the escrow what a take by this taker pays; `takeFeeProblem` refuses more than 0.15%
   of a side; `takeFeeLines` says it in plain words. The take names the fees (`take_args` fields 8 and 9, which the
   escrow checks), the approval covers `get_amount + fee_get`, and on mainnet the second node must quote the same

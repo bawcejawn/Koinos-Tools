@@ -30,7 +30,7 @@ const b64 = (u8) => utils.encodeBase64url(u8);
 const M = UPGRADEABLE_ESCROW_ABI.methods;
 const DEAL = { id: '7', maker: MAKER, give_token: GIVE, give_amount: '100000000', get_token: KOIN, get_amount: '10000000000', deadline: String(Date.now() + 5 * 86_400_000), note: '', state: 1 };
 const FEES = { fee_give: '150000', fee_get: '15000000', fee_to: FEE_TO }; // 0.15% of each side
-const LIST = (o = {}) => ({ testOnly: TEST_ONLY, upgradeable: { mainnet: [{ address: ESCROW, owner: OWNER }], test: [{ owner: OWNER }], ...o } });
+const LIST = (o = {}, entry = {}) => ({ testOnly: TEST_ONLY, upgradeable: { mainnet: [{ address: ESCROW, owner: OWNER, ...entry }], test: [{ owner: OWNER }], ...o } });
 
 test('the ABI: entry points are SHA-256 of the method names, fee and owner fields where A Few Pools put them', () => {
   for (const [name, m] of Object.entries(M)) assert.equal(m.entry_point, createHash('sha256').update(name).digest().readUInt32BE(0), name);
@@ -86,7 +86,7 @@ test('AB-164: fees above 0.15% of a side, or with no clear fee wallet, are refus
 });
 
 // ---------- a pretend node ----------
-function provider({ owner = OWNER, infoOwner = owner, announced = '0', paused = false, fees = FEES, template = 'afp-escrow/1', seen = {} } = {}) {
+function provider({ owner = OWNER, infoOwner = owner, announced = '0', until = '0', paused = false, fees = FEES, template = 'afp-escrow/1', seen = {} } = {}) {
   return {
     getChainId: async () => MAINNET_CHAIN_ID,
     getHeadInfo: async () => ({ head_block_time: String(Date.now()) }),
@@ -95,7 +95,7 @@ function provider({ owner = OWNER, infoOwner = owner, announced = '0', paused = 
       const enc = async (v, type) => ({ result: b64(await ser.serialize(v, type)) });
       if (e === M.get_info.entry_point) return enc({ template, deal_count: '7', max_days: 366, owner: infoOwner, paused }, 'escrow.info');
       if (e === M.get_owner.entry_point) return enc({ value: owner }, 'escrow.address');
-      if (e === M.get_upgrade.entry_point) return enc({ announced_at: announced }, 'escrow.upgrade_event');
+      if (e === M.get_upgrade.entry_point) return enc({ announced_at: announced, allowed_until: until }, 'escrow.upgrade_event');
       if (e === M.get_take_fees.entry_point) { seen.fees = (seen.fees ?? 0) + 1; return enc(fees, 'escrow.take_fees'); }
       if (e === M.get_deal.entry_point) return enc(DEAL, 'escrow.deal');
       // token reads (symbol, name, decimals; allowance probe answers "has approve")
@@ -134,6 +134,13 @@ test('AB-165: only a listed address (mainnet), or a listed owner (test networks)
   assert.match((await read({ template: 'koinos-tools-escrow/2' })).reason, /not an escrow build published/);
   // an announced upgrade and a pause are reported
   assert.equal((await read({ announced: '1800000000000' })).upgradeAnnounced, true);
+  // the contract's own rule (review L1): an announcement whose window has run out no longer counts; one still open does
+  assert.equal((await read({ announced: String(Date.now() - 9 * 86_400_000), until: String(Date.now() - 86_400_000) })).upgradeAnnounced, false);
+  assert.equal((await read({ announced: String(Date.now() - 86_400_000), until: String(Date.now() + 86_400_000) })).upgradeAnnounced, true);
+  // review M2: at an address listed by name, an unknown owner leaves only the makers' cancels; by owner alone, nothing
+  const handed = await read({ owner: STRANGER, infoOwner: STRANGER });
+  assert.deepEqual([handed.ok, handed.cancelOnly], [true, true]);
+  assert.equal((await read({ owner: STRANGER }, 'test', GIVE)).cancelOnly, undefined);
   assert.equal((await read({ paused: true })).paused, true);
   // the mainnet pin lets a listed upgradeable escrow through, and nothing else new
   assert.equal(escrowNotAllowed('mainnet', ESCROW, LIST()), '');
@@ -199,16 +206,29 @@ test('AB-164: a take is refused before the wallet when the fees were not shown, 
   }
 });
 
-test('AB-165: no take while an upgrade is announced or the escrow is paused; an unknown owner or unsafe set-up refuses everything', async () => {
+test('AB-165: no take while an upgrade is announced or the escrow is paused; an unknown owner leaves only cancels', async () => {
   for (const [o, why] of [
     [{ first: { announced: '1800000000000' } }, /An upgrade of this escrow is announced/],
     [{ first: { paused: true } }, /paused by its owner/],
-    [{ first: { owner: STRANGER, infoOwner: STRANGER } }, /owner is not one this site knows/],
+    [{ first: { owner: STRANGER, infoOwner: STRANGER } }, /owner is not one this site knows.*Makers can still cancel/],
+    // review M3: the second node must agree about the owner, the upgrade and the pause
+    [{ second: { announced: '1800000000000' } }, /Two nodes disagree about who owns this escrow or whether it is being upgraded/],
+    [{ second: { paused: true } }, /Two nodes disagree about who owns/],
+    [{ second: { owner: STRANGER, infoOwner: STRANGER } }, /Two nodes disagree about who owns/],
+    // review L2: a fee wallet published with the escrow: a quote to any other is refused
+    [{ rules: LIST({}, { feeTo: STRANGER }) }, /different wallet than the one published/],
     [{ fetchOpts: { flags: [1, 0, 1] } }, /not deployed the safe way/],
     [{ rules: {} }, /only the shared escrow/],
   ]) {
     const r = await take(o);
     assert.equal(r.seen1.estimate, undefined, String(why));
-    assert.match(r.error.message, why);
+    assert.match(r.error?.message ?? '', why);
   }
+  // the published fee wallet itself passes
+  assert.equal((await take({ rules: LIST({}, { feeTo: FEE_TO }) })).seen1.estimate, true);
+  // review M2: the maker still cancels when the owner changed, or when the escrow's answers can't be read
+  const c = await take({ action: 'cancel', expect: null, first: { owner: STRANGER, infoOwner: STRANGER } });
+  assert.equal(c.seen1.estimate, true, c.error?.message);
+  const c2 = await take({ action: 'cancel', expect: null, first: { template: 'something-else' } });
+  assert.equal(c2.seen1.estimate, true, c2.error?.message);
 });

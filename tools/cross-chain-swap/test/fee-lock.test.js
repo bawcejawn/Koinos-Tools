@@ -78,6 +78,8 @@ async function withNode(sha, fn, flags) {
 }
 const read = (o = {}, extra = {}) => withNode(o.sha ?? FEE_SHA, () => readKoinosHtlc({ nodeUrl: 'http://n', provider: node(o), address: HTLC, fees: FEES, lockRules: RULES, ...extra }));
 
+const STRANGER_FEE = '1K7BPMXh4syFdHfD7MFfTx2iFKjT7r7Tht';
+
 test('AB-186: the fee lock\'s settings must be exactly the published fee wallet and fee', async () => {
   const ok = await read();
   assert.deepEqual([ok.ok, ok.template, ok.fee, ok.feeTo, ok.feeBps], [true, 'afp-htlc/1', true, FEE_TO, 15]);
@@ -89,6 +91,15 @@ test('AB-186: the fee lock\'s settings must be exactly the published fee wallet 
   // the fee build is known only with the test-only key until A Few Pools publishes it
   assert.match((await read({}, { lockRules: {} })).reason, /not a swap lock contract published/);
   assert.match((await read({}, { lockRules: { ...RULES, testOnly: Object.freeze({}) } })).reason, /not a swap lock contract published/);
+  // review H1: coins already locked are never trapped by the settings check: a claim needs only the 0.15% limit, a
+  // refund nothing, whatever the page publishes (or if it publishes nothing)
+  for (const fees of [undefined, { feeTo: BOB, feeBps: 5 }]) {
+    const claim = await read({ settings: { fee_to: STRANGER_FEE, fee_bps: 10 } }, { requireListed: false, fees });
+    assert.deepEqual([claim.ok, claim.fee, claim.feeTo, claim.feeBps], [true, true, STRANGER_FEE, 10], 'claim');
+    assert.equal((await read({ settings: { fee_to: STRANGER_FEE, fee_bps: 16 } }, { requireListed: false, fees })).ok, false, 'a claim still refuses above 0.15%');
+    const refund = await read({ settings: { fee_to: STRANGER_FEE, fee_bps: 16 } }, { requireListed: false, purpose: 'refund', fees });
+    assert.deepEqual([refund.ok, refund.fee], [true, true], 'refund');
+  }
   // Koinos Tools' own lock has no fee: no fee settings asked for
   const own = await read({ sha: TEMPLATE_SHA256 }, { fees: undefined });
   assert.deepEqual([own.ok, own.fee], [true, false]);
@@ -113,6 +124,8 @@ test('AB-186: the fee wallet is never a side of a swap: no lock to it, no claim 
   const args = { sender: ALICE, receiver: FEE_TO, token: KOIN, amount: 100000n, hashlock: '11'.repeat(32), deadline: Date.now() + 86_400_000 };
   await assert.rejects(run({ signer: signer(ALICE), action: 'lock', args }), /fee wallet can't be the receiver of a swap\. Nothing was sent\./);
   await assert.rejects(run({ signer: signer(BOB), action: 'claim_to', id: 1n, secret: '22'.repeat(32), to: FEE_TO }), /can't be claimed into the fee wallet\. Nothing was sent\./);
+  // without the page's fee settings, a claim still keeps the contract's own fee wallet out (review H1)
+  await assert.rejects(run({ signer: signer(BOB), action: 'claim_to', id: 1n, secret: '22'.repeat(32), to: FEE_TO, fees: undefined }), /can't be claimed into the fee wallet/);
   // a fee lock contract without the published settings is refused before anything is built
   await assert.rejects(run({ signer: signer(ALICE), action: 'lock', args: { ...args, receiver: BOB }, fees: undefined }), /did not say which fee wallet/);
 });

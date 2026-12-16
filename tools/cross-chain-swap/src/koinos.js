@@ -58,7 +58,7 @@ const hex = (v) => String(v ?? '').toLowerCase().replace(/^0x/, '');
  * settings on chain must be exactly these. lockRules: { testOnly, templateCode } for tests only.
  * Returns { ok, reason?, address, template, lockCount, fee, feeTo?, feeBps? }.
  */
-export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true, fees, lockRules = {} }) {
+export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true, fees, lockRules = {}, purpose = requireListed ? 'lock' : 'claim' }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   // AB-120: on Koinos mainnet only the listed lock contract is shown or locked into, never a copy (it could hold
   // planted locks). requireListed: false only to finish coins already locked (claim, refund) and for the deploy's
@@ -83,14 +83,18 @@ export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed
   const { result } = await readHtlc(address, provider).functions.get_info({});
   const base = { ok: true, address, template, lockCount: BigInt(result?.lock_count ?? 0), fee: false };
   if (!feeTemplate(template)) return base;
-  // AB-186: the fee version's settings are values fixed at upload, so they are read here and must be the published ones
-  if (!fees || typeof fees !== 'object' || !ADDRESS.test(String(fees.feeTo ?? '')) || !Number.isInteger(fees.feeBps)) {
-    return { ok: false, reason: 'The page did not say which fee wallet and fee this lock contract must have, so it was not checked.' };
-  }
+  // AB-186: the fee version's settings are values fixed at upload, so they are read here and must be the published
+  // ones before a NEW lock. Coins already locked are never trapped by it (review H1): a claim needs only the 0.15%
+  // limit (the fee is the receiver's to pay), a refund pays no fee and is never refused for the settings.
   const st = result?.settings ?? {};
   const feeTo = String(st.fee_to ?? '');
   const feeBps = Number(st.fee_bps ?? 0);
+  if (purpose === 'refund') return { ...base, fee: true, feeTo, feeBps };
   if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > MAX_FEE_BPS) return { ok: false, reason: 'This lock contract asks a fee above 0.15%.' };
+  if (purpose !== 'lock') return { ...base, fee: true, feeTo, feeBps };
+  if (!fees || typeof fees !== 'object' || !ADDRESS.test(String(fees.feeTo ?? '')) || !Number.isInteger(fees.feeBps)) {
+    return { ok: false, reason: 'The page did not say which fee wallet and fee this lock contract must have, so it was not checked.' };
+  }
   if (feeTo !== fees.feeTo) return { ok: false, reason: 'This lock contract pays its fees to a different wallet than this site\'s.' };
   if (feeBps !== fees.feeBps) return { ok: false, reason: 'This lock contract takes a different fee than this site publishes.' };
   return { ...base, fee: true, feeTo, feeBps };
@@ -227,7 +231,8 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   }
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: action === 'lock', fees, lockRules });
+  const purpose = action === 'lock' ? 'lock' : action === 'refund' || action === 'refund_to' ? 'refund' : 'claim';
+  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: action === 'lock', fees, lockRules, purpose });
   if (!h.ok) throw new Error(`${h.reason} Nothing was sent.`);
   const me = signer.getAddress();
   let operations;
