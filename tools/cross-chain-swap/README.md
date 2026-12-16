@@ -156,6 +156,19 @@ when the page checks its contracts (`assertListedContract`), and again on every 
 2. Send Claude the addresses. One reviewed pull request adds them to `DEPLOYMENTS` and turns `MAINNET.swaps` on
    (a test refuses the switch without listed contracts).
 
+## A Few Pools' Koinos lock with a fee, and Koinos mainnet (A Few Pools audit, 2026-12-15)
+
+Mainnet swaps belong to A Few Pools, which adds its fee; Koinos Tools charges none. `src/koinos.js` can use A Few
+Pools' sealed Koinos lock `afp-htlc/1` (this contract plus a fee kept at the claim) safely:
+
+- **AB-186:** a lock's `fee` (field 15) is read (`normalizeKoinosLock`), and the lock contract's fee settings (fee
+  wallet and fee, fixed at upload) must be exactly the ones the page passes as `fees: { feeTo, feeBps }`, or nothing
+  is read or sent. The fee wallet is never a side of a swap: no lock pays it and no claim goes into it (the EVM fee
+  contract refuses such a lock too). The ABI is `src/fee-abi.js`, built in. Its build fingerprint goes into
+  `TEMPLATE_CODE` in a reviewed pull request once A Few Pools publishes it.
+- **AB-114:** on Koinos mainnet a new lock goes only into a build in `MAINNET_TEMPLATES` (`afp-htlc/1`), never into
+  Koinos Tools' own fee-less `koinos-tools-htlc/3`. Claims and refunds of coins already locked are never refused.
+
 ## Wrapping the claim step
 
 `claimSwap({ chain, contract, id, secret, secretPublic, ...wallet })` in `src/claim.js` does every check, has the
