@@ -1,4 +1,5 @@
-// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, templates afp-escrow-fee/1 (live on Base) and /2.
+// A Few Pools' escrow on EVM chains (Base, Ethereum, ...): contract evm/EscrowFee.sol, template afp-escrow-fee/3 (version 1
+// was put on Base and is no longer listed: see ESCROW_DEPLOYMENTS).
 // Reads (plain JSON-RPC, read methods only) and the transactions the person's own wallet (MetaMask or any EIP-1193
 // wallet) signs. This file never sees a private key. No dependencies: Node 22+ and the browser.
 //
@@ -9,12 +10,13 @@
 //  - only offer tokens from a known list (no rebasing tokens such as stETH or AMPL: the contract can't see a balance
 //    change it did not make, and the last maker in such a token could come up short).
 //  - approve exactly what the next step pulls (sellAmount for make, wantAmount + payFee for take), never unlimited.
-import { isEvmTestChainId } from '../../cross-chain-swap/src/chains.js';
+import { isEvmTestChainId, isTestKey } from '../../cross-chain-swap/src/chains.js';
 import { NATIVE, checkEvmAddress, hexToBytes, rpc, sameAddress, selector, sha256Hex, strictAddressWord, strictWords, toChecksum, topic, strictUint } from '../../cross-chain-swap/src/evm.js';
 
 // SHA-256 of the runtime code the pages accept -> template. Equals evm/runtime-fee.sha256 (a test checks it).
 export const ESCROW_RUNTIME = Object.freeze({
-  // version 1: the live Base escrow (ESCROW_DEPLOYMENTS[8453]), kept so its deals can still be taken and closed
+  // version 1: the first Base escrow (no longer listed, see ESCROW_DEPLOYMENTS), known only so a copy on a test network
+  // reads as the retired version: its deals can be cancelled and returned there, never made or taken
   '4c4e8066ddc1760eae672aa0695cecd8fb676e6d8e9e1d85700f6187e1fa592d': 'afp-escrow-fee/1',
   // version 3 (audits 2026-12-08 and 2026-12-10): deal numbers bounded (AB-101), receivers get exactly their amount
   // on a take (AB-105), cancelTo (AB-106), amounts capped (AB-107), take names the reviewed terms (AB-124) and the
@@ -25,10 +27,13 @@ export const ESCROW_RUNTIME = Object.freeze({
 // The live escrow on each EVM mainnet (chain id -> address and fee wallet). On a mainnet chain checkEvmEscrow accepts
 // ONLY this address: a copy of the same code elsewhere could hold deals planted in its storage, so the code check
 // alone is not enough. A new escrow version goes live only by changing this list in a reviewed PR.
-// Base: put there by Carl 2026-12-08 (A Few Pools' js/pools-config.js escrowEvm and crossChain.feeTo).
-export const ESCROW_DEPLOYMENTS = Object.freeze({
-  8453: Object.freeze({ escrow: '0xeE974e00E1bc9cF38bB6315c801076a9183e08a7', feeTo: '0x4E898B4dBBB48360a1A9fFa3Eb9d9f167F891BfF' }),
-});
+// Empty since 2026-12-16 (Carl, A Few Pools audit): the first Base escrow paid its fees to a wallet Carl can't find
+// in his wallets, and that wallet is fixed in its constructor, so it is no longer listed. The next one must pay
+// EVM_FEE_WALLET (a test checks every entry).
+export const ESCROW_DEPLOYMENTS = Object.freeze({});
+// The fee wallet every listed EVM escrow must pay (Carl, 2026-12-16). Koinos Tools itself charges no fee: the escrow
+// is A Few Pools', and this is the wallet its fees go to.
+export const EVM_FEE_WALLET = '0xa7EDEaD00cA59C8Ef6c83Db9A328c5Af985B52Cb';
 // Audit AB-124: version 1's take names only the deal number, so a lying node or a dropped block can swap the deal under
 // a taker. It is retired: no new deals and no takes on it; its makers can still cancel and anyone can return an
 // expired deal. Version 3 takes deals.
@@ -43,7 +48,7 @@ export const DEAL_STATE = Object.freeze({ 1: 'open', 2: 'taken', 3: 'cancelled' 
 export const ESCROW_SEL = Object.freeze({
   make: selector('make(address,uint256,address,uint256,address,uint64)'),
   take: selector('take(uint256,address,address,uint256,address,uint256,uint256,uint256)'), // version 3: names the maker and the terms (AB-124, AB-154)
-  takeV1: selector('take(uint256,uint256,uint256)'), // version 1 (the live Base escrow)
+  takeV1: selector('take(uint256,uint256,uint256)'), // version 1 (the first Base escrow, no longer listed)
   cancel: selector('cancel(uint256)'),
   cancelTo: selector('cancelTo(uint256,address)'), // version 3 only
   returnExpired: selector('returnExpired(uint256)'),
@@ -70,10 +75,12 @@ const call = (url, to, data, opts) => rpc(url, 'eth_call', [{ to, data }, 'lates
 
 /**
  * Checks the address runs exactly the published escrow, and on a mainnet that it is the pinned one (ESCROW_DEPLOYMENTS)
- * paying the pinned fee wallet. expectChainId: the chain the page picked; a node on another chain is refused.
+ * paying EVM_FEE_WALLET. expectChainId: the chain the page picked; a node on another chain is refused.
  * Returns { ok, reason?, address, template, feeTo, chainId }. Use this before showing deals or sending anything.
  */
-export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId, anyFeeWallet = false } = {}, opts) {
+export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId, anyFeeWallet = false, testOnly, deployments } = {}, opts) {
+  // another list of escrows only for tests, with the test-only key (AB-120); a page passing its own list changes nothing
+  const pins = isTestKey(testOnly) && deployments ? deployments : ESCROW_DEPLOYMENTS;
   let a;
   try {
     a = checkEvmAddress(address, 'escrow address');
@@ -86,11 +93,12 @@ export async function checkEvmEscrow(url, address, { feeTo: want, expectChainId,
   const chainId = await nodeChainId(url, opts);
   if (chainId === null) return { ok: false, reason: 'The node did not say which chain it is.' };
   if (chainId !== Number(expectChainId)) return { ok: false, reason: 'The node is on a different chain than the one picked.' };
-  const pinned = ESCROW_DEPLOYMENTS[chainId];
+  const pinned = Object.hasOwn(pins, chainId) ? pins[chainId] : undefined;
   // AB-116: only known TEST chains are test networks; every other chain (even one no list names) is a mainnet
   const mainnet = !isEvmTestChainId(chainId) || !!pinned;
   if (mainnet) {
     if (!pinned) return { ok: false, reason: 'The escrow is not on this chain yet.' };
+    if (!sameAddress(pinned.feeTo, EVM_FEE_WALLET)) return { ok: false, reason: 'The escrow listed for this chain does not pay this site\'s fee wallet, so it is not used.' };
     if (!sameAddress(a, pinned.escrow)) return { ok: false, reason: `On this chain only the escrow ${pinned.escrow} is used, never another address.` };
     if (want !== undefined && !sameAddress(want, pinned.feeTo)) return { ok: false, reason: 'This site\'s fee wallet is not the one the escrow on this chain pays.' };
   }

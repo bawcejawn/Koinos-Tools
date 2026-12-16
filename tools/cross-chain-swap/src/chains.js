@@ -79,6 +79,9 @@ export function registerTestKey(key) {
   return key;
 }
 
+/** Is this the registered test key? (Other tools' test-only options use the same key: evm-escrow.js.) */
+export const isTestKey = (key) => Boolean(key) && typeof key === 'object' && TEST_KEYS.has(key);
+
 export function lockRulesOf(o = {}) {
   const t = Boolean(o) && typeof o.testOnly === 'object' && o.testOnly !== null && TEST_KEYS.has(o.testOnly);
   return { swaps: t && o.swaps !== undefined ? o.swaps : MAINNET.swaps, deployments: t && o.deployments ? o.deployments : DEPLOYMENTS };

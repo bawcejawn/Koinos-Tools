@@ -38,7 +38,8 @@ export function secondNodeProblem(chain, firstUrl, secondUrl) {
 }
 
 // The parts of a lock that decide what a step gives away. EVM addresses are compared without case.
-const FIELDS = ['id', 'sender', 'receiver', 'token', 'amount', 'hashlock', 'deadline', 'state', 'fee'];
+// createdAt too (review M1): the finality check (AB-110) uses it, so a first node can't make a fresh lock look old
+const FIELDS = ['id', 'sender', 'receiver', 'token', 'amount', 'hashlock', 'deadline', 'createdAt', 'state', 'fee'];
 const norm = (v) => (v === undefined || v === null ? '' : String(v).toLowerCase());
 
 /** The names of the fields where two reads of one lock differ (empty: they agree). */

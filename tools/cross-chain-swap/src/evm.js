@@ -4,6 +4,7 @@
 
 import { keccak256 } from './keccak.js';
 import { EVM_MAINNET_IDS, assertCanLock, isEvmTestChainId } from './chains.js';
+import { refundTimeProblem } from './finality.js';
 
 // SHA-256 of the deployed (runtime) code of every HtlcSwap build the pages accept -> template. The newest equals
 // evm/runtime.sha256 (a test checks it). A contract with any other code is refused. Version 1 is no longer accepted:
@@ -319,6 +320,29 @@ export async function readEvmAllowance(url, token, owner, spender, opts) {
 export async function evmNow(url, opts) {
   const b = await rpc(url, 'eth_getBlockByNumber', ['latest', false], opts);
   return Number(BigInt(b.timestamp)) * 1000;
+}
+
+/**
+ * AB-110 (A Few Pools audit): the time of the newest FINAL block, in ms (the node's 'finalized' block: one no reorg
+ * can undo). A lock made before it can no longer vanish. Throws in plain words when the node can't say.
+ */
+export async function evmFinalNow(url, opts) {
+  let b;
+  try {
+    b = await rpc(url, 'eth_getBlockByNumber', ['finalized', false], opts);
+  } catch (e) {
+    if (/did not answer|Could not reach|HTTP|not JSON/.test(e.message)) throw e;
+    b = null;
+  }
+  if (!b || !/^0x[0-9a-fA-F]{1,16}$/.test(String(b.timestamp))) throw new Error('This node did not say which of its blocks are final, so it can\'t be checked that the lock can no longer be undone.');
+  return Number(BigInt(b.timestamp)) * 1000;
+}
+
+/** AB-110: '' when lock `id` can be refunded now (open, and its deadline in a final block), else why not. */
+export async function evmRefundProblem(url, contract, id, opts) {
+  const l = await readEvmLock(url, contract, id, opts);
+  if (l.state !== 1) return 'This lock is already closed.';
+  return refundTimeProblem(l, await evmFinalNow(url, opts));
 }
 
 // ---------- transactions (built here, signed and sent by the wallet) ----------

@@ -68,6 +68,27 @@ another contract running in a transaction the person signed.
   `test/evm-escrow.test.js` (fast) and `e2e/evm-escrow.e2e.js` (every rule, the attacks and a random run on a local
   Hardhat chain; part of `npm run test:evm-fuzz`). Slither scan: `npm run scan:evm`. No professional audit.
 
+## A Few Pools' upgradeable escrow on Koinos (`afp-escrow/1`)
+
+A Few Pools runs its own Koinos escrow (Carl, 2026-12-15): version 2's deals, plus an owner who may upgrade the code
+after a 24-hour notice, a pause, and a fee taken inside the take (at most 0.15% of each side). Koinos Tools charges no
+fee and lists none of these itself; `src/escrow.js` only knows how to use one safely (A Few Pools audit AB-164, AB-165):
+
+- **Trusted by address and owner, never by a code fingerprint** (the code can change): only an escrow listed in
+  `UPGRADEABLE_ESCROWS` with its owner (on a test network an entry with no address stands for any escrow of that
+  owner), and only while `get_owner` still says that owner. A new entry goes in only by a reviewed pull request.
+- **No new deal and no take while an upgrade is pending** (`get_upgrade`: announced and its window not over, the
+  contract's own rule) **or the escrow is paused.** On mainnet the second node must say the same owner, upgrade and
+  pause. Cancel always works: at an address listed by name, a maker can cancel even when the owner changed or the
+  escrow's answers can't be read (`readEscrow` then says `ok: false, cancelOnly: true`).
+- **Fee wallet:** an entry may name its published `feeTo`; a fee quoted to any other wallet is refused.
+- **Fees:** `readTakeFees` asks the escrow what a take by this taker pays; `takeFeeProblem` refuses more than 0.15%
+  of a side; `takeFeeLines` says it in plain words. The take names the fees (`take_args` fields 8 and 9, which the
+  escrow checks), the approval covers `get_amount + fee_get`, and on mainnet the second node must quote the same
+  fees. A taken deal keeps `feeGive`, `feeGet` and `feeTo` (fields 15 to 17). The page must pass the fees it showed
+  as `expect.feeGive` and `expect.feeGet`.
+- The ABI is `src/upgradeable-abi.js`: this repo's escrow ABI plus those fields, built in (never read from the chain).
+
 ## Versions
 
 **Version 1 is retired (audit AB-113, 2026-12-09).** Its busy flag stays set when a call into it fails and the caller
@@ -83,7 +104,7 @@ both nodes lying together. Version 2 closes it in the contract (the take carries
 | --- | --- | --- |
 | `koinos-tools-escrow/1` (code `00792685…8ad3`) | Koinos mainnet, `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (pinned, **retired**: take and cancel only, no new deals) | first version |
 | `koinos-tools-escrow/2` (code in `contract/wasm.sha256`) | not deployed yet | only deal numbers it handed out (1..count) are ever used (AB-101); on a take the taker must receive exactly the amount (AB-105); `cancel_to` lets the maker send a cancelled deal to another wallet of theirs (AB-106); a wallet named as taker is listed under that wallet only once it takes the deal (AB-111); the take names the deal's terms (AB-114) and its maker, and a cancel records where the tokens went in `cancelled_to` (AB-154) |
-| `afp-escrow-fee/1` (runtime `4c4e8066…592d`) | Base, `0xeE974e00E1bc9cF38bB6315c801076a9183e08a7` (pinned) | first version |
+| `afp-escrow-fee/1` (runtime `4c4e8066…592d`) | was on Base; **no longer listed** (2026-12-16: its fee wallet, fixed when it was made, is not one of Carl's). A listed EVM escrow must pay `EVM_FEE_WALLET` | first version |
 | `afp-escrow-fee/3` (runtime in `evm/runtime-fee.sha256`) | not deployed yet | deal numbers bounded (AB-101); every receiver of a take gets exactly its amount (AB-105); `cancelTo` (AB-106); amounts capped at 2^200 so the fee math can't overflow (AB-107); `take` names the maker and both tokens and amounts the taker reviewed and is refused if the deal differs (AB-124, AB-154); `Cancelled(id, to)` names where the tokens went (AB-154). Version 2 was never put on a chain |
 
 Version 1 escrows stay usable for their deals (take, cancel, return after the deadline); the pages read both versions.

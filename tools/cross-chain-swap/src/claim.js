@@ -16,23 +16,30 @@
 //  - a first claim (it puts the secret on chain), and every claim with the maker's `offer`: the lock reads the same on a second, independent node (AB-148;
 //    required on a mainnet, another site than the first node): EVM secondUrl, Koinos secondProvider + secondNodeUrl.
 //    The deadline is checked against the later of the two nodes' times;
+//  - AB-110: a first claim (it shows the secret) only for a lock in a FINAL block, on both nodes (a lock in a block
+//    that is not final could still be undone after the secret is out); the lock is read again right before sending;
 //  - EVM: the token would pay the receiver right now (canReceive). If not (a frozen USDC address, paused
 //    transfers) a first claim is refused, so the secret stays private and both sides can refund (fix 3). With the
 //    secret public, the claim goes ahead anyway: contract version 2 records it and the payment waits for payOut.
 // Nothing here sees a private key: Kondor (Koinos) or the person's EIP-1193 wallet (EVM) signs.
 
 import { CLAIM_SAFETY_MIN, checkTakerLock, secretMatches } from './swap.js';
-import { PAY_CHECK_GAS, buildEvmClaim, buildEvmPayOut, canReceive, checkEvmChain, evmNow, readEvmHtlc, readEvmLock, sendEvmTx } from './evm.js';
-import { confirmLockOnSecondNode, secondNodeProblem } from './second-node.js';
+import { PAY_CHECK_GAS, buildEvmClaim, buildEvmPayOut, canReceive, checkEvmChain, evmFinalNow, evmNow, readEvmHtlc, readEvmLock, sendEvmTx } from './evm.js';
+import { confirmLockOnSecondNode, lockDifferences, secondNodeProblem } from './second-node.js';
+import { bothFinal, finalityProblem } from './finality.js';
 
 const MINUTE = 60_000;
 
-/** The checks before a claim, as a list of problems in plain words (empty = fine). Pure: tested on its own. */
-export async function claimProblems({ lock, secret, now, secretPublic = false, offer }) {
+/**
+ * The checks before a claim, as a list of problems in plain words (empty = fine). Pure: tested on its own.
+ * finalNow: the newest final block's time (ms; AB-110), required for a first claim (secretPublic false).
+ */
+export async function claimProblems({ lock, secret, now, secretPublic = false, offer, finalNow }) {
   const p = [];
   if (!lock || lock.id === 0n) return ['That lock was not found on the chain.'];
   if (lock.state !== 1) return [lock.state === 2 ? 'That lock was already claimed.' : 'That lock was refunded or closed.'];
   if (!secretPublic && !offer) return ['A first claim needs the offer from your swap backup.'];
+
   if (offer) {
     // the maker's claim: only a lock that pays what the maker's own offer asks, even when the secret may be public
     // already (a node can fake "your lock was claimed"; review of AB-148): secretPublic relaxes only the time margin
@@ -41,6 +48,8 @@ export async function claimProblems({ lock, secret, now, secretPublic = false, o
     if (terms.length) return terms;
   }
   if (!(await secretMatches(secret, lock.hashlock))) p.push('The secret does not open this lock.');
+  // AB-110: the secret goes public only for a lock that can no longer be undone
+  if (!secretPublic && finalityProblem(lock, finalNow)) p.push(finalityProblem(lock, finalNow));
   if (now >= lock.deadline) p.push('Its deadline has passed: it can only be refunded now.');
   else if (!secretPublic && lock.deadline - now < CLAIM_SAFETY_MIN * MINUTE) {
     p.push(`It ends in less than ${CLAIM_SAFETY_MIN / 60} hours: too soon to claim safely (a late claim still shows the secret).`);
@@ -78,7 +87,9 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
       await checkEvmChain(second, chain);
       now = await confirmLockOnSecondNode({ chain, firstUrl: url, secondUrl: second, lock, now, readSecond: () => readEvmLock(second, contract, id), nowSecond: () => evmNow(second) });
     }
-    const p = await claimProblems({ lock, secret, now, secretPublic, offer });
+    // AB-110: a first claim needs the lock in a final block, on both nodes
+    const finalNow = secretPublic ? undefined : bothFinal(await evmFinalNow(url), confirm && second ? await evmFinalNow(second) : undefined);
+    const p = await claimProblems({ lock, secret, now, secretPublic, offer, finalNow });
     if (p.length) stop(p);
     // the fee contract pays the receiver amount - fee (and the fee to its fee wallet, which may wait on its own)
     const net = lock.amount - (lock.fee ?? 0n);
@@ -90,6 +101,9 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
       const fits = await canReceive(url, { contract, token: lock.token, to: lock.receiver, amount: net, gas: PAY_CHECK_GAS });
       if (!fits.ok) stop(['This payment needs more gas than the swap contract safely gives it, so it might not be paid at once. Don\'t claim now: wait, and refund after your own deadline.']);
     }
+    // AB-110: read the lock again right before the claim is sent: it must still be exactly the one checked
+    const diff = lockDifferences(lock, await readEvmLock(url, contract, id));
+    if (diff.length) stop([`The lock changed while it was checked (${diff.join(', ')}). Read it again.`]);
     const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain, { fee: code.fee }), onStep });
     onStep('confirm');
     const after = await readEvmLock(url, contract, id);
@@ -106,7 +120,10 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
           readSecond: () => koinos.readKoinosLock({ provider: secondProvider, address: contract, id }), nowSecond: () => koinos.chainNow(secondProvider),
         });
       }
-      problems = await claimProblems({ lock: l, secret, now, secretPublic, offer });
+      // AB-110: a first claim needs the lock in a final block, on both nodes (this runs again right before sending)
+      const finalNow = secretPublic ? undefined
+        : bothFinal(await koinos.koinosFinalNow(provider), confirm && second ? await koinos.koinosFinalNow(secondProvider) : undefined);
+      problems = await claimProblems({ lock: l, secret, now, secretPublic, offer, finalNow });
       if (problems.length) stop(problems);
     },
   });

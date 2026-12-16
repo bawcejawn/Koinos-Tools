@@ -113,6 +113,11 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     }
   };
   const kNow = async () => Number((await provider.getHeadInfo()).head_block_time);
+  // AB-110: make blocks until the block made at `createdAt` is final (irreversible: 60 blocks later on this chain)
+  const finalKoinos = async (createdAt) => {
+    for (let i = 0; i < 70 && !((await koinosLib.koinosFinalNow(provider)) > createdAt); i += 1) await chain.advanceBlocks(1);
+    assert.ok((await koinosLib.koinosFinalNow(provider)) > createdAt, 'the lock\'s block is final');
+  };
   // An EIP-1193 wallet for one development account, as a page would get from MetaMask.
   const walletFor = (account) => ({
     request: async ({ method, params }) => {
@@ -260,6 +265,9 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     // Alice claims on the second chain with the claim step (the same one a page uses)
     const usdcA = await readEvmBalance(evm2.url, USDC2, EA);
     // AB-148: a second node on another chain, or on the same site, stops the claim before the wallet sees the secret
+    // AB-110: Bob's lock is in the newest block, which is not final yet: the claim waits, before the wallet sees the secret
+    await assert.rejects(claimSwap({ chain: evmChain2, contract: E2, id: idB, secret, offer, url: evm2.url, secondUrl: evm2.url.replace('127.0.0.1', 'localhost'), wallet: walletFor2(EA), from: EA }), /not in a final block yet.*Nothing was sent/);
+    await evm2.later(1);
     await assert.rejects(claimSwap({ chain: evmChain2, contract: E2, id: idB, secret, offer, url: evm2.url, secondUrl: evm.url, wallet: walletFor2(EA), from: EA }), /This node is chain 31337/);
     await assert.rejects(claimSwap({ chain: evmChain2, contract: E2, id: idB, secret, offer, url: evm2.url, secondUrl: evm2.url, wallet: walletFor2(EA), from: EA }), /another site/);
     assert.equal((await readEvmLock(evm2.url, E2, idB)).state, 1, 'nothing was claimed');
@@ -599,6 +607,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(4n * E8) }, want: { chain: 'evm-31337', contract: E, token: FUSDC, amount: String(amount) },
       makerReceive: EA, takerReceive: B, hashlock, makerLock: String(lockA.lock.id), makerDeadline: lockA.lock.deadline,
     });
+    await evm.later(1); // AB-110: the lock's block is final once a later block is
     await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, offer: fOffer, url: evm.url, wallet: counting, from: EA }), /would not pay .*Don't claim now.*Nothing was sent/);
     // a first claim against other terms than the backup's is refused too (the lock pays 50, the offer asks 60)
     await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: idB, secret, offer: { ...fOffer, want: { ...fOffer.want, amount: String(amount + 10n ** 7n) } }, url: evm.url, wallet: counting, from: EA }), /another amount/);
@@ -762,6 +771,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     const r = await sendKoinosAction({ provider, nodeUrl, signer: alice, htlc: H, action: 'lock', args: { sender: A, receiver: B, token: KOIN, amount: E8, hashlock, deadline: (await kNow()) + 20 * HOUR } });
     const offer = { want: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(E8) }, makerReceive: B, hashlock };
     const args = { chain: KOINOS['koinos-local'], contract: H, id: r.lock.id, secret, offer, provider, nodeUrl, signer: bob, koinos: koinosLib };
+    await finalKoinos(r.lock.createdAt);
     await assert.rejects(claimSwap({ ...args, secondNodeUrl: nodeUrl, secondProvider: provider }), /another site.*Nothing was sent/);
     const lying = new Provider([nodeUrl]);
     lying.call = async (method, params) => {
@@ -821,6 +831,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: '1' }, want: { chain: 'evm-31337', contract: E, token: G, amount: String(10n ** 18n) },
       makerReceive: EA, takerReceive: B, hashlock: h3, makerLock: '1', makerDeadline: (await evmNow(evm.url)) + 48 * HOUR,
     });
+    await evm.later(1); // AB-110: the lock's block is final once a later block is
     await assert.rejects(claimSwap({ chain: evmChain, contract: E, id: id3, secret: s3, offer: gOffer, url: evm.url, wallet: counting, from: EA }), /needs more gas than the swap contract safely gives it.*Don't claim now.*Nothing was sent/);
     assert.equal(asked, 0);
     assert.equal((await readEvmLock(evm.url, E, id3)).state, 1);
@@ -905,6 +916,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: '1' }, want: { chain: 'evm-31337', contract: E, token: NATIVE, amount: String(E18 / 10n) },
       makerReceive: EA, takerReceive: B, hashlock: await hashOf(secret), makerLock: '1', makerDeadline: 1,
     });
+    await evm.later(1); // AB-110: the lock's block is final once a later block is (Hardhat: 'finalized' is the newest)
     await assert.rejects(claimSwap({ chain: evmChain, contract: E, id, secret, offer: hOffer, url: evm.url, wallet: counting, from: EA }), /less than 3 hours.*Nothing was sent/);
     // a contract with other code is refused before anything else
     await assert.rejects(claimSwap({ chain: evmChain, contract: USDC, id, secret, secretPublic: true, url: evm.url, wallet: counting, from: EA }), /not a swap contract/);
@@ -1078,6 +1090,14 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await taker.page.check('#risk-ok');
     await taker.page.click('#actions button:text-is("Lock my side")');
     await waitFor(taker.page, 'action-status', /again/);
+    // AB-110: Alice's lock is not in a final block yet, so Bob can't lock for it yet; once it is, he can
+    const ethLocked = await readEvmBalance(evm.url, NATIVE, E);
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await waitFor(taker.page, 'action-status', /not in a final block yet.*Nothing was sent/);
+    assert.equal(await readEvmBalance(evm.url, NATIVE, E), ethLocked, 'nothing was locked');
+    await finalKoinos(await kNow());
+    await taker.page.click('#actions button:text-is("Lock my side")');
+    await waitFor(taker.page, 'action-status', /again/);
     await taker.page.click('#actions button:text-is("Lock my side")');
     await waitFor(taker.page, 'action-status', /Done: your coins are locked/);
     const replyLink = await taker.page.textContent('#share-link');
@@ -1117,6 +1137,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await waitFor(back.page, 'backup-status', /Swap backup loaded/);
     await waitFor(back.page, 'swap-box', /You are the maker/);
     await back.page.waitForSelector('#actions button:text-is("Claim")');
+    await evm.later(1); // AB-110: Bob's lock is final once a later block is
     await back.page.check('#risk-ok');
     await back.page.click('#actions button:text-is("Claim")');
     await back.page.click('#actions button:text-is("Claim")');
@@ -1211,12 +1232,14 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     await waitFor(t2.page, 'evm-status', /Connected/);
     await t2.page.click('#open');
     await waitFor(t2.page, 'swap-box', /You are the taker/);
+    await evm.later(1); // AB-110: Alice's lock is final once a later block is
     await press(t2.page, 'Lock my side', /Done: your coins are locked/);
     const reply2 = await t2.page.textContent('#share-link');
     const usdcA2 = await readEvmBalance(evm2.url, USDC2, EA);
     await m2.page.fill('#link', reply2);
     await m2.page.click('#open');
     await m2.page.waitForSelector('#actions button:text-is("Claim")');
+    await evm2.later(1);
     await press(m2.page, 'Claim', /Done: you got the coins/);
     assert.equal(await readEvmBalance(evm2.url, USDC2, EA), usdcA2 + 20n * 10n ** 6n, 'Alice got 20 USDC on the second chain');
     const ethB2 = await readEvmBalance(evm.url, NATIVE, EB);

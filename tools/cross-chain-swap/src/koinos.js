@@ -9,9 +9,11 @@ import {
 } from '../../escrow/src/escrow.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { ENTRY, HTLC_ABI } from './abi.js';
-import { CHAINS, assertCanLock, assertListedContract } from './chains.js';
+import { FEE_HTLC_ABI } from './fee-abi.js';
+import { CHAINS, assertCanLock, assertListedContract, isTestKey } from './chains.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
+import { refundTimeProblem } from './finality.js';
 
 // The Mana limit of a claim: the payer's free Mana, at most CLAIM_RC_LIMIT, at least CLAIM_RC_MIN. A claim uses far
 // less than CLAIM_RC_MIN (e2e/swap.e2e.js checks it on a local chain); only the Mana used is spent.
@@ -30,12 +32,33 @@ export const TEMPLATE_CODE = Object.freeze({
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
+// A Few Pools audit, 2026-12-15 (AFP ids AB-114, AB-186). A Few Pools' own sealed Koinos lock (afp-htlc/1) is this
+// contract plus a fee kept at the claim (lock field 15) and fee settings fixed at upload (info field 4: fee_to,
+// fee_bps at most 15, per-token caps). Its build fingerprint goes into TEMPLATE_CODE in a reviewed PR once A Few
+// Pools publishes it; until then no contract reads as it.
+export const FEE_TEMPLATES = Object.freeze({ 'afp-htlc/1': true });
+export const MAX_FEE_BPS = 15;
+// AB-114: the lock contracts a NEW lock may go into on Koinos mainnet. Koinos Tools' own koinos-tools-htlc/3 has no
+// fee and stays held there (A Few Pools runs the mainnet swaps, with its fee); test chains take every published
+// build. Claims and refunds are never refused by this, so coins already locked can always be finished.
+export const MAINNET_TEMPLATES = Object.freeze(['afp-htlc/1']);
+const feeTemplate = (t) => Object.hasOwn(FEE_TEMPLATES, String(t));
+// the builds in force: TEMPLATE_CODE, or more only for tests with the test-only key (AB-120)
+const codesOf = (rules) => (isTestKey(rules?.testOnly) && rules?.templateCode ? { ...TEMPLATE_CODE, ...rules.templateCode } : TEMPLATE_CODE);
+
 const htlcContract = (address, provider) => new Contract({ id: address, abi: HTLC_ABI, provider });
+// reads: the fee lock's ABI is this repo's plus fixed fields, so it reads both (a missing field reads 0 or empty)
+const readHtlc = (address, provider) => new Contract({ id: address, abi: FEE_HTLC_ABI, provider });
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const hex = (v) => String(v ?? '').toLowerCase().replace(/^0x/, '');
 
-/** Checks the address is a Koinos lock contract this repo published, deployed so nobody can change it. */
-export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true }) {
+/**
+ * Checks the address is a Koinos lock contract this repo published, deployed so nobody can change it.
+ * fees: { feeTo, feeBps } the site publishes for a lock contract that takes a fee (AB-186): required for one, and its
+ * settings on chain must be exactly these. lockRules: { testOnly, templateCode } for tests only.
+ * Returns { ok, reason?, address, template, lockCount, fee, feeTo?, feeBps? }.
+ */
+export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true, fees, lockRules = {}, purpose = requireListed ? 'lock' : 'claim' }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   // AB-120: on Koinos mainnet only the listed lock contract is shown or locked into, never a copy (it could hold
   // planted locks). requireListed: false only to finish coins already locked (claim, refund) and for the deploy's
@@ -43,17 +66,38 @@ export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed
   let chainId;
   try { chainId = await provider.getChainId(); } catch { return { ok: false, reason: 'The node did not say which chain it is. Try again.' }; }
   if (requireListed && isMainnetChainId(chainId)) {
-    try { assertListedContract(CHAINS['koinos-mainnet'], address); } catch (e) { return { ok: false, reason: e.message }; }
+    try { assertListedContract(CHAINS['koinos-mainnet'], address, lockRules); } catch (e) { return { ok: false, reason: e.message }; }
   }
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
-  const template = TEMPLATE_CODE[state.codeSha256];
+  const codes = codesOf(lockRules);
+  const template = Object.hasOwn(codes, state.codeSha256) ? codes[state.codeSha256] : undefined;
   if (!template) return { ok: false, reason: 'This contract is not a swap lock contract published by Koinos Tools.' };
+  // AB-114: a new lock on Koinos mainnet only into a build allowed there (not Koinos Tools' own fee-less htlc/3)
+  if (requireListed && isMainnetChainId(chainId) && !MAINNET_TEMPLATES.includes(template)) {
+    return { ok: false, reason: `This lock contract (${template}) is not used for new swaps on Koinos mainnet.` };
+  }
   if (!state.flags?.upload || !state.flags?.call || !state.flags?.transaction) {
     return { ok: false, reason: 'This lock contract was not deployed the safe way: its key could still act for it. Don\'t use it.' };
   }
-  const { result } = await htlcContract(address, provider).functions.get_info({});
-  return { ok: true, address, template, lockCount: BigInt(result?.lock_count ?? 0) };
+  const { result } = await readHtlc(address, provider).functions.get_info({});
+  const base = { ok: true, address, template, lockCount: BigInt(result?.lock_count ?? 0), fee: false };
+  if (!feeTemplate(template)) return base;
+  // AB-186: the fee version's settings are values fixed at upload, so they are read here and must be the published
+  // ones before a NEW lock. Coins already locked are never trapped by it (review H1): a claim needs only the 0.15%
+  // limit (the fee is the receiver's to pay), a refund pays no fee and is never refused for the settings.
+  const st = result?.settings ?? {};
+  const feeTo = String(st.fee_to ?? '');
+  const feeBps = Number(st.fee_bps ?? 0);
+  if (purpose === 'refund') return { ...base, fee: true, feeTo, feeBps };
+  if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > MAX_FEE_BPS) return { ok: false, reason: 'This lock contract asks a fee above 0.15%.' };
+  if (purpose !== 'lock') return { ...base, fee: true, feeTo, feeBps };
+  if (!fees || typeof fees !== 'object' || !ADDRESS.test(String(fees.feeTo ?? '')) || !Number.isInteger(fees.feeBps)) {
+    return { ok: false, reason: 'The page did not say which fee wallet and fee this lock contract must have, so it was not checked.' };
+  }
+  if (feeTo !== fees.feeTo) return { ok: false, reason: 'This lock contract pays its fees to a different wallet than this site\'s.' };
+  if (feeBps !== fees.feeBps) return { ok: false, reason: 'This lock contract takes a different fee than this site publishes.' };
+  return { ...base, fee: true, feeTo, feeBps };
 }
 
 export function normalizeKoinosLock(l = {}) {
@@ -76,17 +120,35 @@ export function normalizeKoinosLock(l = {}) {
     refundedTo: String(l.refunded_to ?? ''),
     // a claim the receiver sent to another wallet (claim_to, AB-136); '' when the receiver itself was paid
     claimedTo: String(l.claimed_to ?? ''),
+    // AB-186, a lock contract that takes a fee: kept for the fee wallet at the claim (the receiver got amount - fee);
+    // 0n before the claim, after a refund, and on every lock contract without a fee
+    fee: BigInt(l.fee ?? 0),
   };
 }
 
+/**
+ * AB-110 (A Few Pools audit): the time of the last IRREVERSIBLE block, in ms: a lock made before it can no longer be
+ * undone. 0 while the chain has none yet. Throws in plain words when the node does not say.
+ */
+export async function koinosFinalNow(provider) {
+  const head = await provider.getHeadInfo();
+  const lib = Number(head?.last_irreversible_block ?? 0);
+  if (!Number.isSafeInteger(lib) || lib < 0) throw new Error('The node did not say which of its blocks are final.');
+  if (lib === 0) return 0;
+  const b = await provider.getBlock(lib);
+  const t = Number(b?.block?.header?.timestamp ?? NaN);
+  if (!Number.isSafeInteger(t) || t <= 0) throw new Error('The node did not say when its last final block was made.');
+  return t;
+}
+
 export async function readKoinosLock({ provider, address, id }) {
-  const { result } = await htlcContract(address, provider).functions.get_lock({ id: String(id) });
+  const { result } = await readHtlc(address, provider).functions.get_lock({ id: String(id) });
   return normalizeKoinosLock(result);
 }
 
 /** The newest lock by `sender` with this hashlock (searching the newest `depth` locks). */
 export async function findKoinosLock({ provider, address, sender, hashlock, depth = 30 }) {
-  const { result } = await htlcContract(address, provider).functions.get_info({});
+  const { result } = await readHtlc(address, provider).functions.get_info({});
   const count = BigInt(result?.lock_count ?? 0);
   for (let id = count; id >= 1n && id > count - BigInt(depth); id -= 1n) {
     const l = await readKoinosLock({ provider, address, id });
@@ -157,9 +219,10 @@ export function assertListedLockToken(chain, lock) {
  * action: 'lock' { args } | 'claim' { id, secret } | 'claim_to' { id, secret, to } (the receiver only) | 'refund' { id }
  * | 'refund_to' { id, to } (the sender only).
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
- * lockRules: { swaps, deployments } for tests only.
+ * fees: { feeTo, feeBps } the site publishes, for a lock contract that takes a fee (readKoinosHtlc, AB-186).
+ * lockRules: { swaps, deployments, templateCode } for tests only.
  */
-export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, to, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {} }) {
+export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, to, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {}, fees }) {
   const network = chain?.network;
   if (action === 'lock') {
     // a new lock on a mainnet: the switch on, and only into the listed contract (AFP-O01)
@@ -168,12 +231,16 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   }
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: action === 'lock' });
+  const purpose = action === 'lock' ? 'lock' : action === 'refund' || action === 'refund_to' ? 'refund' : 'claim';
+  const h = await readKoinosHtlc({ nodeUrl, provider, address: htlc, requireListed: action === 'lock', fees, lockRules, purpose });
   if (!h.ok) throw new Error(`${h.reason} Nothing was sent.`);
   const me = signer.getAddress();
   let operations;
+  // AB-186: the fee wallet is never a side of a swap, the same rule as the EVM fee contract (it refuses such a lock)
+  const feeWallet = h.fee ? h.feeTo : '';
   if (action === 'lock') {
     if (args.sender !== me) throw new Error('The lock must be sent from the connected wallet. Nothing was sent.');
+    if (feeWallet && String(args.receiver) === feeWallet) throw new Error('The fee wallet can\'t be the receiver of a swap. Nothing was sent.');
     const meta = await readTokenMeta(nodeUrl, provider, args.token);
     operations = await buildKoinosLockOperations(htlc, args, meta);
     // the tokens going in must not be movable by an allowance the contract's address gave before it was sealed
@@ -189,8 +256,15 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
     if (action === 'claim_to') {
       if (String(l.receiver) !== me) throw new Error('Only the wallet the lock is for can send the claim to another wallet. Nothing was sent.');
       if (!ADDRESS.test(String(to ?? '')) || to === htlc) throw new Error('Enter the Koinos address the coins should go to (not the lock contract). Nothing was sent.');
+      if (feeWallet && to === feeWallet) throw new Error('The coins can\'t be claimed into the fee wallet. Nothing was sent.');
     }
     await check(l, await chainNow(provider));
+    // AB-110: a refund only once its deadline is in a final block (after the caller's own checks, so a closed lock
+    // or the wrong wallet is said first), the same rule as a claim's lock being final
+    if (action === 'refund' || action === 'refund_to') {
+      const p = refundTimeProblem(l, await koinosFinalNow(provider));
+      if (p) throw new Error(`${p} Nothing was sent.`);
+    }
     operations = action === 'claim' ? await buildKoinosClaimOperations(htlc, id, secret)
       : action === 'claim_to' ? await buildKoinosClaimToOperations(htlc, id, secret, to)
       : action === 'refund_to' ? await buildKoinosRefundToOperations(htlc, id, to) : await buildKoinosRefundOperations(htlc, id);
@@ -238,4 +312,5 @@ export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, ne
   return { htlc, ...sent };
 }
 
-export { ENTRY, HTLC_ABI, readTokenMeta, chainNow };
+export { ENTRY, HTLC_ABI, FEE_HTLC_ABI, readTokenMeta, chainNow };
+export { bothFinal, finalityProblem, refundTimeProblem } from './finality.js';

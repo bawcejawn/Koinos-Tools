@@ -9,7 +9,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError, formatAmount } from '../lib/tools/escrow/src/escrow.js';
 import { CHAINS, DEPLOYMENTS, MAINNET, assertCanLock, assertListedContract, chainsFor, isMainnet } from '../lib/tools/cross-chain-swap/src/chains.js';
 import {
-  NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmNow, evmReceipt, findEvmLock, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
+  NATIVE, buildEvmApprove, canReceive, deployEvmHtlc, buildEvmLock, buildEvmRefund, checkEvmChain, evmFinalNow, evmNow, evmReceipt, evmRefundProblem, findEvmLock, lockIdFromReceipt, readEvmAllowance, readEvmHtlc,
   readEvmLock, readEvmToken, readHashlockUsed, sameAddress, sendEvmTx,
 } from '../lib/tools/cross-chain-swap/src/evm.js';
 import { SECOND_RPC, confirmLockOnSecondNode } from '../lib/tools/cross-chain-swap/src/second-node.js';
@@ -21,7 +21,7 @@ import {
 } from '../lib/tools/cross-chain-swap/src/swap.js';
 import { evmAccounts, kondorAccounts, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 
-const { TEMPLATE_SHA256, chainNow, deployKoinosHtlc, findKoinosLock, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
+const { TEMPLATE_SHA256, bothFinal, chainNow, deployKoinosHtlc, finalityProblem, koinosFinalNow, findKoinosLock, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
 // backups: hashlock -> { secret, offer }, in this page's memory only (gone when the tab closes, by design).
 // claimsSent: hashlocks whose claim this page's wallet sent (or the person ticked that one was sent), in memory only.
@@ -149,6 +149,14 @@ async function tokenMeta(chain, token) {
 }
 
 const nowOn = (chain) => (chain.kind === 'koinos' ? chainNow(kProvider(chain.rpc)) : evmNow(chain.rpc));
+
+// AB-110: the time of the chain's newest final block (EVM: 'finalized'; Koinos: last irreversible block), and with a
+// second node the earlier of the two, so a lock counts as final only when both nodes say so.
+const finalOn = (chain) => (chain.kind === 'koinos' ? koinosFinalNow(kProvider(chain.rpc)) : evmFinalNow(chain.rpc));
+async function finalOnBoth(chain) {
+  const second = secondRpc(chain);
+  return bothFinal(await finalOn(chain), second ? await finalOn({ ...chain, rpc: second }) : undefined);
+}
 
 async function readLock(chain, contract, id) {
   return chain.kind === 'koinos' ? readKoinosLock({ provider: kProvider(chain.rpc), address: contract, id }) : readEvmLock(chain.rpc, contract, id);
@@ -355,6 +363,9 @@ async function refund(chain, contract, id, onStep) {
   const l = await readEvmLock(chain.rpc, contract, id);
   if (l.state !== 1) throw new Error('This lock is already closed. Nothing was sent.');
   if (await evmNow(chain.rpc) < l.deadline) throw new Error('Refunds open at the deadline. Nothing was sent.');
+  // AB-110: the deadline must be in a final block too, or the claim could still land before it
+  const notFinal = await evmRefundProblem(chain.rpc, contract, id);
+  if (notFinal) throw new Error(`${notFinal} Nothing was sent.`);
   await sendEvmTx({ wallet: window.ethereum, url: chain.rpc, chain, from: evmWallet(), tx: buildEvmRefund(contract, id), onStep });
 }
 
@@ -741,6 +752,9 @@ function runAction(id) {
       const giveNow = await confirmOnSecondNode(s.give, offer.give.contract, offer.makerLock, fresh, await nowOn(s.give));
       const p = takerProblems(s, fresh, giveNow);
       if (p.length) throw new Error(`${p.join(' ')} Nothing was sent.`);
+      // AB-110: lock only for a maker's lock in a final block (both nodes), so it can't be undone after you lock
+      const notFinal = finalityProblem(fresh, await finalOnBoth(s.give));
+      if (notFinal) throw new Error(`${notFinal} Nothing was sent.`);
       // AB-149: never a second lock for one offer (one secret would open both)
       const mine = await findMyLock(s.want, offer.want.contract, offer.hashlock);
       if (mine.lock || mine.used || await lockSentNote(offer.hashlock, s.want)) throw new Error('You already sent your lock for this offer. Don\'t lock again: open the link again in a minute to see it. Nothing was sent.');

@@ -40,6 +40,7 @@ a node chosen by someone else could show a lock that does not exist.
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
 | `src/swap.js` | The swap steps as pure functions: offer links, deadlines, the swap backup, the checks before each step, and `planActions` (which buttons show). |
 | `src/claim.js` | The claim step as one function, `claimSwap` (and `payOutSwap`), easy for another app to wrap. |
+| `src/finality.js` | Final blocks only (AB-110): a first claim and the taker's lock wait until the lock they rely on is in a final block; a refund waits until its deadline is. |
 | `src/second-node.js` | The second node of each mainnet chain, and the check that reads a lock again there before a first claim or the taker's lock (AB-148). |
 | `testing/test-overrides.js` | The test-only key that lets tests turn the switch on (AB-120). Never shipped to the site; registers only in Node. |
 | `src/evm.js` | EVM reads (read methods only) and transactions the person's own wallet (MetaMask) signs. |
@@ -155,6 +156,33 @@ when the page checks its contracts (`assertListedContract`), and again on every 
    MAINNET and tick the real-money box), on Koinos and each EVM chain you want.
 2. Send Claude the addresses. One reviewed pull request adds them to `DEPLOYMENTS` and turns `MAINNET.swaps` on
    (a test refuses the switch without listed contracts).
+
+## A Few Pools' Koinos lock with a fee, and Koinos mainnet (A Few Pools audit, 2026-12-15)
+
+Mainnet swaps belong to A Few Pools, which adds its fee; Koinos Tools charges none. `src/koinos.js` can use A Few
+Pools' sealed Koinos lock `afp-htlc/1` (this contract plus a fee kept at the claim) safely:
+
+- **AB-186:** a lock's `fee` (field 15) is read (`normalizeKoinosLock`), and the lock contract's fee settings (fee
+  wallet and fee, fixed at upload) must be exactly the ones the page passes as `fees: { feeTo, feeBps }`, or nothing
+  is read or sent. The fee wallet is never a side of a swap: no lock pays it and no claim goes into it (the EVM fee
+  contract refuses such a lock too). The ABI is `src/fee-abi.js`, built in. Its build fingerprint goes into
+  `TEMPLATE_CODE` in a reviewed pull request once A Few Pools publishes it.
+- **AB-114:** on Koinos mainnet a new lock goes only into a build in `MAINNET_TEMPLATES` (`afp-htlc/1`), never into
+  Koinos Tools' own fee-less `koinos-tools-htlc/3`. Claims and refunds of coins already locked are never refused.
+
+## Final blocks only (AB-110, A Few Pools audit, 2026-12-15)
+
+A lock in a block that is not final yet can still be undone. So nothing that gives value away acts on one:
+
+- A first claim (it puts the secret on chain) waits until the lock is in a final block on both nodes
+  (`claimSwap` reads EVM `finalized` with `evmFinalNow`, Koinos's last irreversible block with `koinosFinalNow`),
+  and reads the lock again right before the claim is sent: any change stops it.
+- The taker locks only for a maker's lock in a final block (the page checks both nodes).
+- A refund waits until its deadline is in a final block (Koinos: `sendKoinosAction`; EVM: `evmRefundProblem`).
+- Claims after the secret is public are not held back: the secret is out, so waiting only helps the other side.
+
+Apps that wrap these steps get the rules for free; apps that send their own transactions use `finalityProblem` and
+`refundTimeProblem` from `src/finality.js`.
 
 ## Wrapping the claim step
 

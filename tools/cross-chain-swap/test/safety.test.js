@@ -74,7 +74,7 @@ test('fix 2: the deadlines leave room on both sides', () => {
 });
 
 const lockOf = (change = {}) => ({ id: 1n, state: 1, receiver: TAKER_KOINOS, token: KOIN_TOKEN, amount: 500000000n, hashlock: HASH, deadline: NOW + 48 * HOUR, payout: 0, ...change });
-const theirs = (change = {}) => ({ id: 3n, state: 1, receiver: MAKER_EVM, token: NATIVE, amount: 10n ** 15n, hashlock: HASH, deadline: NOW + 24 * HOUR, payout: 0, ...change });
+const theirs = (change = {}) => ({ id: 3n, state: 1, receiver: MAKER_EVM, token: NATIVE, amount: 10n ** 15n, hashlock: HASH, deadline: NOW + 24 * HOUR, createdAt: NOW - 3_600_000, payout: 0, ...change });
 const plan = (change) => planActions({ role: 'maker', offer, makerLock: lockOf(), takerLock: null, giveNow: NOW, wantNow: NOW, claimTried: false, takerProblems: [], ...change });
 const ids = (p) => p.actions.map((a) => a.id);
 
@@ -265,20 +265,26 @@ test('mainnet switch, Koinos: a new lock is refused before the node or the walle
 test('claim step: the checks before a claim, in plain words', async () => {
   const { claimProblems } = await import('../src/claim.js');
   const lock = theirs();
-  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW, offer }), []);
-  assert.match((await claimProblems({ lock, secret: '02'.repeat(32), now: NOW, offer })).join(' '), /does not open/);
-  assert.match((await claimProblems({ lock: theirs({ state: 2 }), secret: SECRET, now: NOW, offer })).join(' '), /already claimed/);
-  assert.match((await claimProblems({ lock: theirs({ state: 3 }), secret: SECRET, now: NOW, offer })).join(' '), /refunded/);
-  assert.match((await claimProblems({ lock: null, secret: SECRET, now: NOW, offer })).join(' '), /not found/);
+  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW, offer, finalNow: NOW }), []);
+  assert.match((await claimProblems({ lock, secret: '02'.repeat(32), now: NOW, offer, finalNow: NOW })).join(' '), /does not open/);
+  assert.match((await claimProblems({ lock: theirs({ state: 2 }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /already claimed/);
+  assert.match((await claimProblems({ lock: theirs({ state: 3 }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /refunded/);
+  assert.match((await claimProblems({ lock: null, secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /not found/);
   const soon = theirs({ deadline: NOW + 3 * HOUR - 1 });
-  assert.match((await claimProblems({ lock: soon, secret: SECRET, now: NOW, offer })).join(' '), /less than 3 hours/);
+  assert.match((await claimProblems({ lock: soon, secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /less than 3 hours/);
   // review finding 6: a first claim (secret private) must match the maker's own offer, field by field
   assert.match((await claimProblems({ lock, secret: SECRET, now: NOW })).join(' '), /needs the offer from your swap backup/);
-  assert.match((await claimProblems({ lock: theirs({ receiver: EVM_HTLC }), secret: SECRET, now: NOW, offer })).join(' '), /pays someone else/);
-  assert.match((await claimProblems({ lock: theirs({ amount: 1n }), secret: SECRET, now: NOW, offer })).join(' '), /another amount/);
-  assert.match((await claimProblems({ lock: theirs({ token: MAKER_EVM }), secret: SECRET, now: NOW, offer })).join(' '), /another token/);
+  assert.match((await claimProblems({ lock: theirs({ receiver: EVM_HTLC }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /pays someone else/);
+  assert.match((await claimProblems({ lock: theirs({ amount: 1n }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /another amount/);
+  assert.match((await claimProblems({ lock: theirs({ token: MAKER_EVM }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /another token/);
   assert.deepEqual(await claimProblems({ lock: soon, secret: SECRET, now: NOW, secretPublic: true }), [], 'a public secret: claim right away');
   assert.match((await claimProblems({ lock: soon, secret: SECRET, now: soon.deadline, secretPublic: true })).join(' '), /deadline has passed/);
+  // AB-110: a first claim only for a lock made before the newest final block (strictly before); a public secret needs none
+  assert.match((await claimProblems({ lock, secret: SECRET, now: NOW, offer })).join(' '), /not in a final block yet/, 'no final time given');
+  assert.match((await claimProblems({ lock, secret: SECRET, now: NOW, offer, finalNow: lock.createdAt })).join(' '), /not in a final block yet/, 'same second');
+  assert.match((await claimProblems({ lock: theirs({ createdAt: 0 }), secret: SECRET, now: NOW, offer, finalNow: NOW })).join(' '), /not in a final block yet/);
+  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW, offer, finalNow: lock.createdAt + 1 }), []);
+  assert.deepEqual(await claimProblems({ lock, secret: SECRET, now: NOW, secretPublic: true }), []);
 });
 
 test('claim step: a first claim to an address the token would not pay is refused before the wallet opens (fix 3)', async (t) => {
