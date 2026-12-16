@@ -13,7 +13,8 @@
 //
 // Safety steps for everything sent (the escrow's pattern, reused from tools/escrow/src/escrow.js):
 //   - the network is the one picked (mainnet refused on a test pick and the other way round);
-//   - the gift contract runs a build this repo published, and nobody can replace its code;
+//   - the gift contract runs a build this repo published, and its code can change only by the open upgrade rule
+//     (an announced build of ours, 2 days later; tools/kit/src/upgrade.js), never one we did not publish;
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Signer, Transaction, utils } from 'koilib';
@@ -29,15 +30,16 @@ import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
+import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 
-export const TEMPLATE = 'koinos-tools-gifts/1';
+export const TEMPLATE = 'koinos-tools-gifts/2';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
 // contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
 export const TEMPLATE_CODE = Object.freeze({
-  // Audit 2026-12-10: initialize refuses an address holding data and records a set-up proof the page checks
-  // (AB-125), and the KOIN contract must call itself KOIN with 8 decimals on every network (AB-017). Never
-  // deployed, so the name stays and the old build (c3f6b7e9…) is dropped.
-  '4deee5770e3638980d1137a9d09060d46b9f70e0f1b114f11528bbbcb6ad9fd2': TEMPLATE,
+  // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js): an upgrade wallet set at set up may
+  // upload new code only after a 2-day notice on chain; no upgrade wallet = sealed for good. Includes every fix of
+  // /1 (AB-125 set-up proof, AB-017 KOIN check). /1 (4deee577…) was never deployed, so it is dropped.
+  'd6f5642a4f22803b8ba577166e4313ab57e4c87a974c2631cb8984b51204860f': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -190,7 +192,10 @@ export function readGiftLink(hash) {
 
 const giftsContract = (address, provider, signer) => new Contract({ id: address, abi: GIFTS_ABI, provider, signer });
 
-/** Checks an address is a Koinos Tools gift contract nobody can change, and reads its info. */
+/**
+ * Checks an address is a Koinos Tools gift contract whose code can change only by the open upgrade rule, and reads
+ * its info and upgrade state (upgrade: tools/kit/src/upgrade.js; upgradeText: it in plain words).
+ */
 export async function readGiftContract({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
@@ -213,7 +218,10 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   // data, so a copy can't start with gifts or keys planted by other code
   const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
   if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, info, reason: `This gift contract can't prove it started empty: ${proof.reason} Don't use it.` };
-  return { ok: true, codeSha256: state.codeSha256, template, info };
+  const upgrade = await readUpgrade({ provider, contract: address, abi: GIFTS_ABI });
+  const said = describeUpgrade(upgrade, { now: await chainNow(provider).catch(() => Date.now()), codes: TEMPLATE_CODE });
+  if (said.level === 'danger') return { ok: false, codeSha256: state.codeSha256, template, info, upgrade, reason: said.text };
+  return { ok: true, codeSha256: state.codeSha256, template, info, upgrade, upgradeText: said.text, upgradeLevel: said.level };
 }
 
 export function normalizeGift(g = {}) {
@@ -371,11 +379,11 @@ export async function buildTakeBackOperations(contract, id) {
 
 /**
  * The deploy: one upload, with every "authorizes" switch on, so the contract decides and refuses its key, then
- * initialize (the KOIN contract), in the same transaction.
+ * initialize (the KOIN contract and the upgrade wallet; '' = sealed for good), in the same transaction.
  */
-export async function buildDeployOperations(contract, bytecode, koin) {
+export async function buildDeployOperations(contract, bytecode, koin, upgrader = '') {
   if (!ADDRESS.test(String(koin))) throw new Error('The KOIN contract address is missing.');
-  const init = (await giftsContract(contract).functions.initialize({ koin }, { onlyOperation: true })).operation;
+  const init = (await giftsContract(contract).functions.initialize(upgrader ? { koin, upgrader } : { koin }, { onlyOperation: true })).operation;
   return [{
     upload_contract: {
       contract_id: contract,
@@ -555,9 +563,10 @@ export async function giftsUploadKoin(url, bytecode, options) {
 
 /**
  * Deploys the shared gift contract from a NEW, empty account (that account's address becomes the contract's).
- * The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
+ * The code must be a build this repo published. upgrader: the separate upgrade wallet (Carl's shared contract),
+ * or '' to seal the code for good. Returns { contract, transactionId, blockNumber, rcUsed }.
  */
-export async function deployGifts({ provider, nodeUrl, signer, bytecode, network, koin, waitMs = 90_000, onStep = () => {} }) {
+export async function deployGifts({ provider, nodeUrl, signer, bytecode, network, koin, upgrader = '', waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -567,10 +576,11 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The gift contract code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const contract = signer.getAddress();
+  checkUpgraderChoice(upgrader, contract);
   const state = await readContractState(nodeUrl, contract);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the gift contract. Nothing was sent.');
   await checkSetupAccount(provider, contract, { network });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations: clone(await buildDeployOperations(contract, bytecode, koin)), waitMs, onStep });
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations: clone(await buildDeployOperations(contract, bytecode, koin, upgrader)), waitMs, onStep });
   onStep('confirm');
   const c = await readGiftContract({ nodeUrl, provider, address: contract });
   if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}) to ${contract}, but the gift contract does not read back as expected yet: ${c.reason}`);

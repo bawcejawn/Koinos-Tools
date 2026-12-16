@@ -356,7 +356,7 @@ has) checked against a model of what each link was paid. The independent review 
 A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
 block itself (never the one from sending).
 
-### Gift links (item 54, new contract `koinos-tools-gifts/1`)
+### Gift links (item 54, new contract `koinos-tools-gifts/2`)
 
 The escrow's safety patterns (lock first, fee tokens refused, direct calls only, sealed code). The chain test
 covers make, claim, take back, expiry, a claim copied from the network and pointed at another wallet, a relay
