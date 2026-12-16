@@ -96,3 +96,63 @@ export async function clearSaved() {
   if (!('caches' in globalThis)) return;
   for (const name of await caches.keys()) if (name.startsWith('koinos-tools-')) await caches.delete(name);
 }
+
+/**
+ * "📲 Get the app": a button in the top bar of every page (Carl, 2026-12-12: "something that can easily land on
+ * someone's phone to open and use rather than going to the web browser every time"). Where the browser can install
+ * (Chrome, Edge, Samsung Internet on Android: a real app in the app list), one tap opens its install box; elsewhere
+ * (iPhone Safari, Firefox) it shows the 3 taps. Gone once the site is opened as the app. Text only (textContent).
+ */
+export function appButton(moreHref) {
+  const box = document.createElement('div');
+  box.className = 'site-app';
+  if (installed()) { box.hidden = true; return box; }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'site-app-button';
+  button.setAttribute('aria-expanded', 'false');
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '📲';
+  const label = document.createElement('span');
+  label.className = 'site-app-label';
+  label.textContent = ' Get the app';
+  button.append(icon, label);
+  const panel = document.createElement('div');
+  panel.className = 'site-app-panel';
+  panel.hidden = true;
+  const close = () => { panel.hidden = true; button.setAttribute('aria-expanded', 'false'); };
+  const show = (title, lines) => {
+    const head = document.createElement('p');
+    head.className = 'site-app-title';
+    head.textContent = title;
+    const list = document.createElement('ol');
+    for (const line of lines) list.append(Object.assign(document.createElement('li'), { textContent: line }));
+    const more = Object.assign(document.createElement('a'), { href: moreHref, textContent: 'More about the app' });
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.append('It opens like any app, full screen, always up to date. ', more);
+    panel.replaceChildren(head, ...(lines.length ? [list] : []), p);
+    panel.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+  };
+  button.addEventListener('click', async () => {
+    if (!panel.hidden) return close();
+    if (canPrompt()) {
+      const outcome = await installNow();
+      if (outcome === 'accepted') {
+        show('🎉 Installed. Koinos Tools is in your apps and on your home screen.', []);
+        label.textContent = ' Installed';
+        return;
+      }
+      if (outcome === 'dismissed') return;
+    }
+    const apple = isApple();
+    show(apple ? 'Put Koinos Tools on your iPhone in 3 taps:' : 'Add Koinos Tools as an app in 3 taps:', installSteps(apple));
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  addEventListener('appinstalled', () => { label.textContent = ' Installed'; });
+  box.append(button, panel);
+  return box;
+}

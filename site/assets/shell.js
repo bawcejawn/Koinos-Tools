@@ -1,7 +1,7 @@
 // The website around every tool (Carl, 2026-12-06: "more like a website with the tool rather than the
 // tool itself... fast load, enjoyable, easy to navigate"). Loaded by site/assets/wallet.js, so every page
 // gets it with no change to its own HTML:
-//  - a top bar: the site name, a menu per group of tools, a search box and the wallet button;
+//  - a top bar: the site name, a menu per group of tools, a search box, "Get the app" and the wallet button;
 //  - a hero band with "Home › Group › Tool" above the tool's name;
 //  - the tool first: What it is, Why it matters and How to use it move into an "About this tool" side
 //    panel (a fold at the top on phones), so the tool itself is on the first screen;
@@ -10,7 +10,7 @@
 // changes. Plain DOM, text only, no network: the tool list comes from site-map.js (made from tools.json).
 
 import { TOOLS } from './site-map.js';
-import { startApp } from './install.js';
+import { appButton, startApp } from './install.js';
 import { sectionsOf } from './topics.js';
 import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
 import { startRefLinks } from './ref-links.js';
@@ -257,6 +257,7 @@ function topBar(tool) {
       make('a', { class: 'site-brand', href: href('./') }, make('span', { 'aria-hidden': 'true', text: '🧰' }), ' Koinos Tools'),
       toggle,
       make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu), searchBox()),
+      appButton(href('installable-app/')),
       make('div', { class: 'site-wallet', id: 'site-wallet' })));
   toggle.addEventListener('click', () => {
     const open = bar.classList.toggle('open');

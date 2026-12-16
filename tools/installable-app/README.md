@@ -16,6 +16,10 @@ Page: https://koinos-tools.pages.dev/installable-app/
   `offline.html` when a page was never saved. Never touches other sites (nodes, wallets), `sign-preview/` or `book/`.
 - Every hub page's CSP has `manifest-src 'self'; worker-src 'self'` (the kit's templates too). Frozen
   `sign-preview/v1/` files are unchanged.
+- "📲 Get the app" in the top bar of every hub page (`appButton()` in `install.js`, placed by `shell.js`): one tap opens
+  the browser's install box where there is one (Chrome, Edge, Samsung Internet on Android install a real app in the app
+  list), else shows the 3 taps (iPhone Safari: Share, Add to Home Screen). Hidden when the site is opened as the app;
+  only the 📲 on small phones.
 - The page (`site/installable-app/`): Install (browser prompt, or the 3 taps for Safari/Firefox), saved-copy count,
   Clear the saved copy, the link to share.
 
