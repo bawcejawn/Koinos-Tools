@@ -65,6 +65,47 @@ for (const [size, width, height] of SIZES) {
   }
 }
 
+test('phone: a long address in a heading or a message wraps instead of pushing the page sideways', async () => {
+  // Found 2026-12-16: the playground's contract heading ("KOIN · 19GYj...") and the address book's "Saved" message.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  try {
+    await page.goto(`${base}contract-playground/`);
+    await page.getByText('Try the KOIN contract').first().click();
+    await page.waitForFunction(() => document.getElementById('contract-name')?.textContent.length > 20);
+    assert.ok(await sideways() <= 1, `the playground scrolls sideways by ${await sideways()}px`);
+    await page.goto(`${base}address-book/`);
+    await page.evaluate(() => {
+      const s = document.createElement('span');
+      s.className = 'ok';
+      s.textContent = `Saved "${'199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB'.repeat(2)}".`;
+      document.querySelector('main').append(s);
+    });
+    assert.ok(await sideways() <= 1, `the address book scrolls sideways by ${await sideways()}px`);
+  } finally {
+    await context.close();
+  }
+});
+
+test('phone: Home shows "What do you want to do?" on the first screen, and a family\'s tabs all show', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    await page.goto(base);
+    const top = await page.evaluate(() => document.getElementById('start-title').getBoundingClientRect().top);
+    assert.ok(top < 844 - 60, `"What do you want to do?" starts at ${Math.round(top)}px, below the first screen`);
+    await page.goto(`${base}pay-links/`);
+    await page.waitForSelector('.family-tabs');
+    const cut = await page.evaluate(() => { const t = document.querySelector('.family-tabs'); return t.scrollWidth - t.clientWidth; });
+    assert.ok(cut <= 1, `the tabs hide ${cut}px past the edge`);
+  } finally {
+    await context.close();
+  }
+});
+
 test('Copy buttons copy: the ones in the page and the ones a script makes', async () => {
   const context = await browser.newContext();
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });

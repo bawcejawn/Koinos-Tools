@@ -24,7 +24,7 @@ test('no key or seed fields, no forms or frames', () => {
 test('read only: nothing is signed, sent, saved or read from a node; only this site\'s two files', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|createReader|XMLHttpRequest|WebSocket/i);
   assert.doesNotMatch(code(lib), /fetch\(|import /); // the library is pure
-  assert.deepEqual([...code(app).matchAll(/getJson\('([^']+)'\)/g)].map((m) => m[1]), ['data/challenge.json', '../this-week/data/week.json']);
+  assert.deepEqual([...code(app).matchAll(/getJson\('([^']+)'\)/g)].map((m) => m[1]).sort(), ['../this-week/data/week.json', 'data/challenge.json']);
   assert.deepEqual([...code(app).matchAll(/fetch\(([^,)]*)/g)].map((m) => m[1]), ['path']);
   assert.match(page, /connect-src 'self';/);
 });

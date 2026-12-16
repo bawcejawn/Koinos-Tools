@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fixtureNode, VETH, VUSDC, VUSDT } from '../../swap-quote/test/fixtures/fixture-node.js';
 import { addr, fakeNode } from '../../wallet-scanner/test/fake-node.js';
 import { mainnetNode } from './helpers.js';
+import { REAL as AFP_REAL } from '../../koin-usd-price/test/fixtures.js';
 import { bytesToBase64url, base58Decode } from '../../upgrade-transparency/src/upgrades.js';
 import { buildKnowledge, encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import {
@@ -43,6 +44,33 @@ test('prices: a pool that cannot be read is named, the others still count', asyn
   assert.equal(p.pools[VETH], undefined);
   assert.match(p.problems[0], new RegExp(`KoinDX pool for ${VETH}: node down`));
   assert.ok(p.koinUsd);
+});
+
+test('prices: with A Few Pools, the deeper pool sets the price and the KOIN dollar price counts A Few Pools too', async () => {
+  // Real mainnet answers: KoinDX from the swap and quote fixture, A Few Pools' KOIN/vUSDT and KOIN/vUSDC pools
+  // from the KOIN price fixture. Live on 2026-12-16 the portfolio said "the dollar value could not be read"
+  // while the KOIN price page read $0.0176 from A Few Pools: the portfolio only looked at KoinDX.
+  const norm = (a) => String(a ?? '').replace(/=+$/, '');
+  const fetchFn = async (url, init) => {
+    const { params } = JSON.parse(init.body);
+    const hit = AFP_REAL.find(([c, e, a]) => c === params.contract_id && e === params.entry_point && norm(a) === norm(params.args));
+    const body = hit ? { result: { result: hit[3] } } : { error: { message: 'no pool' } };
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ jsonrpc: '2.0', id: 1, ...body }) };
+  };
+  const p = await readPrices(fixtureNode(), [KOIN, VHP, VETH], { afp: { url: 'https://api.koinos.io', options: { fetchFn } } });
+  assert.deepEqual(p.problems, []);
+  assert.equal(p.pools[VUSDT].venue, 'afp', 'A Few Pools holds more KOIN in KOIN/vUSDT than KoinDX');
+  assert.equal(p.pools[VHP].venue, 'koindx', 'no A Few Pools KOIN/VHP pool in the fixture');
+  assert.ok(p.koinUsd.price > 0.0153 && p.koinUsd.price < 0.0156, String(p.koinUsd.price));
+  assert.equal(p.koinUsd.thin, false, "with A Few Pools there is enough money in the dollar pools (2026-12-06)");
+  assert.ok(p.koinUsd.sources.some((s) => /A Few Pools/.test(s.label)));
+  const { rows } = valueHoldings([holding(VUSDT, 'vUSDT', 10n * E8)], p);
+  assert.ok(rows[0].koinValue > 0n);
+  // A Few Pools down: KoinDX still prices everything and nothing is reported missing.
+  const down = await readPrices(fixtureNode(), [VETH], { afp: { url: 'https://api.koinos.io', options: { fetchFn: async () => { throw new Error('down'); } } } });
+  assert.deepEqual(down.problems, []);
+  assert.equal(down.pools[VETH].venue, 'koindx');
+  assert.ok(down.koinUsd.price > 0.0153 && down.koinUsd.price < 0.0155);
 });
 
 const holding = (address, symbol, total, status = 'verified', extra = {}) => ({ address, symbol, decimals: 8, total, balances: { [ME]: total }, check: { status }, ...extra });
@@ -96,7 +124,7 @@ test('values: copies are never counted, unread tokens and tokens with no pool ar
   assert.equal(totals.uncounted, 3);
   const text = rows.map((r) => r.notes.map((n) => `${n.level}:${n.text}`).join()).join('|');
   assert.match(text, /danger:A copy of KOIN, not the real one\. Likely worthless: not counted\./);
-  assert.match(text, /info:No KoinDX pool with KOIN, so no price\./);
+  assert.match(text, /info:No pool with KOIN on A Few Pools or KoinDX, so no price\./);
   assert.match(text, /warning:Could not read this token \(no answer from the node\)/);
 });
 

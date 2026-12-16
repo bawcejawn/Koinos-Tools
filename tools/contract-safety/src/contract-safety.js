@@ -86,13 +86,16 @@ export function checkContract({ address, live, memory = null, audit = null }) {
   const level = !readable ? 'unknown' : watch ? 'watch' : 'ok';
   return {
     address, kind: 'contract', name: trustedName(family, address), codeSha256: live.codeSha256, family: family ? { name: family.name, kind: family.kind, confidence: family.confidence, summary: family.summary ?? null } : null,
-    questions, notes, level, changedSinceAudit, uploads: memory?.uploads ?? null,
+    questions, notes, level, changedSinceAudit, uploads: memory?.uploads ?? null, system: Boolean(live.system),
   };
 }
 
 /** One plain line for the top of the result. */
 export function verdictLine(result) {
   if (result.kind === 'wallet') return 'This is a plain wallet, not a contract: no code runs here.';
+  // A Koinos system contract (KOIN, VHP, governance...) whose newest code our audit has not read yet: say what it is,
+  // not "send only what you can lose" (live 2026-12-16, real KOIN after its code was replaced by a governance vote).
+  if (result.level === 'unknown' && result.system) return 'This is part of Koinos itself (a system contract): only a governance vote of the block producers can change it. We have not read its newest code yet, so the answers below say unknown.';
   if (result.level === 'unknown') return 'We could not read what this code can do. Be careful: send only what you can lose.';
   const yes = result.questions.filter((q) => q.answer === 'yes').map((q) => ({ mint: 'make more coins', pause: 'pause it', block: 'block wallets' }[q.id] ?? q.id));
   if (yes.length) return `Careful: someone can ${yes.join(', ')}. Find out who before you approve or deposit.`;

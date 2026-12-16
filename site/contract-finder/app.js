@@ -37,6 +37,7 @@ function card(r) {
   const badges = el('p', { class: 'meta' });
   if (r.verified) badges.append(badge('✓ Verified token', 'pill-ok'), ' ');
   else if (r.known) badges.append(badge('✓ Known contract', 'pill-ok'), ' ');
+  else if (r.listed) badges.append(badge('On our token list, not verified', ''), ' ');
   if (r.sameName > 0) badges.append(badge(`⚠ ${r.sameName} other${r.sameName === 1 ? '' : 's'} named ${r.symbol}`, 'pill-warning'), ' ');
   if (r.upgrades > 0) badges.append(badge(`Upgraded ${r.upgrades === 1 ? 'once' : `${n(r.upgrades)} times`}`, 'pill-warning'), ' ');
   for (const fn of matchedFunctions(r, ui.q.value)) badges.append(badge(`Answers ${fn}`, 'pill-fn'), ' ');

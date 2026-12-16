@@ -4,9 +4,9 @@
 //  - Which tokens: KOIN, VHP and the bridged tokens on mainnet, every token the wallets' history
 //    touched (the wallet scanner's readActivity), and any typed in.
 //  - Balances: balance_of on each token, for each wallet (read only).
-//  - Prices: KoinDX pools against KOIN (the swap and quote tool's reader), and the KOIN price in
-//    dollars from the KOIN pools against the bridged dollar tokens (vUSDT, vUSDC), combined with the
-//    fair price tool's weighted median, so one small pool cannot set the price.
+//  - Prices: each token's KOIN pool on A Few Pools and on KoinDX (the deeper one sets the price), and
+//    the KOIN price in dollars from the KOIN price tool (A Few Pools and KoinDX dollar pools, combined
+//    with the fair price tool's weighted median, so one small pool cannot set the price).
 //  - Honest values: the pool price AND what selling all of it there would really pay; thin pools are
 //    flagged; copies of real tokens are never counted.
 //
@@ -26,6 +26,9 @@ import { cpmmQuote } from '../../swap-quote/src/amm.js';
 import { aggregate } from '../../twap-price/src/aggregate.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { readAfpPool } from '../../pool-depth/src/depth.js';
+import { AFP_POOL_CONTRACT } from '../../twap-price/src/sources.js';
+import { readKoinUsd } from '../../koin-usd-price/src/price.js';
 
 export { MAINNET_CHAIN_ID, formatAmount };
 
@@ -137,20 +140,34 @@ export async function readHoldings(url, owners, tokens, knowledge, options = {})
 }
 
 /**
- * Prices from KoinDX (mainnet). call = the swap and quote tool's read-only rpc caller.
+ * Prices (mainnet). call = the swap and quote tool's read-only rpc caller. afp = { url, options } also
+ * reads A Few Pools (each token's KOIN pool there, and the KOIN price in dollars from the KOIN price
+ * tool); the deeper of a token's two pools sets its price. Without afp, KoinDX only.
  * Returns { pools: { token: pool }, koinUsd: { price, thin, sources } | null, problems: [text] }.
  */
-export async function readPrices(call, tokens, { koindx = MAINNET.koindx, dollarTokens = MAINNET.dollarTokens } = {}) {
+export async function readPrices(call, tokens, { koindx = MAINNET.koindx, dollarTokens = MAINNET.dollarTokens, afp = null } = {}) {
   const pools = {};
   const problems = [];
   const wanted = [...new Set([...tokens, ...dollarTokens])].filter((t) => t !== KOIN);
   await mapLimit(wanted, LIMITS.concurrency, async (token) => {
+    const found = [];
+    const failed = [];
     try {
       const pool = await readKoindxPair(call, { periphery: koindx.periphery, tokenA: token, tokenB: KOIN, names: koindx.names, feeBps: koindx.feeBps });
-      if (pool && pool.reserveA > 0n && pool.reserveB > 0n) pools[token] = pool;
+      if (pool && pool.reserveA > 0n && pool.reserveB > 0n) found.push(pool);
     } catch (e) {
-      problems.push(`KoinDX pool for ${token}: ${String(e?.message ?? e).slice(0, 120)}`);
+      failed.push(`KoinDX pool for ${token}: ${String(e?.message ?? e).slice(0, 120)}`);
     }
+    if (afp) {
+      try {
+        const p = await readAfpPool(afp.url, { afp: AFP_POOL_CONTRACT, koin: KOIN, token }, afp.options);
+        if (p && p.koin > 0n && p.other > 0n) found.push(afpPool(p));
+      } catch (e) {
+        failed.push(`A Few Pools pool for ${token}: ${String(e?.message ?? e).slice(0, 120)}`);
+      }
+    }
+    if (found.length) pools[token] = found.reduce((best, p) => (sidesOf(p).koin > sidesOf(best).koin ? p : best));
+    else problems.push(...failed); // a pool that could not be read only matters when no other pool was found
   });
   // KOIN in dollars: each dollar pool's price, weighted by the dollars in it.
   const sources = [];
@@ -158,16 +175,32 @@ export async function readPrices(call, tokens, { koindx = MAINNET.koindx, dollar
     const p = pools[t];
     if (!p) continue;
     const { koin, other } = sidesOf(p);
-    sources.push({ id: p.address, label: `KoinDX KOIN/${t === dollarTokens[0] ? 'vUSDT' : 'vUSDC'}`, price: Number(other) / Number(koin), weight: (2 * Number(other)) / 1e8 });
+    sources.push({ id: p.address, label: `${p.venue === 'afp' ? 'A Few Pools' : 'KoinDX'} KOIN/${t === dollarTokens[0] ? 'vUSDT' : 'vUSDC'}`, price: Number(other) / Number(koin), weight: (2 * Number(other)) / 1e8 });
   }
-  const agg = aggregate(sources);
+  let agg = aggregate(sources);
+  if (afp) {
+    try {
+      const fair = await readKoinUsd({ url: afp.url, ...afp.options });
+      if (fair.price !== null) agg = { price: fair.price, thin: fair.thin, sources: fair.sources.filter((x) => x.used) };
+    } catch {
+      // keep the price from the pools read above
+    }
+  }
   return { pools, koinUsd: agg ? { price: agg.price, thin: agg.thin, sources: agg.sources } : null, problems };
+}
+
+// A Few Pools' KOIN pool (pool depth's reader) in the swap and quote tool's pool shape, so the same
+// math values it. Its fee is taken as 0.3%, so "selling all of it" is an estimate there.
+function afpPool(p) {
+  return { id: p.id, kind: 'cpmm', venue: 'afp', model: 'uniswap-v2', feeBps: 30, address: p.contract, tokenA: KOIN, tokenB: p.token, reserveA: p.koin, reserveB: p.other };
 }
 
 // A pool's reserves as { koin, other } (8-decimal KOIN; the other token's raw units).
 function sidesOf(pool) {
   return pool.tokenA === KOIN ? { koin: pool.reserveA, other: pool.reserveB } : { koin: pool.reserveB, other: pool.reserveA };
 }
+
+const venueName = (pool) => (pool.venue === 'afp' ? 'A Few Pools' : 'KoinDX');
 
 const isCopy = (row) => row.check?.status === 'known-lookalike' || row.check?.status === 'lookalike';
 
@@ -221,9 +254,9 @@ export function valueHoldings(holdings, prices = null) {
             : `Selling all of it there would pay about ${formatAmount(row.sellKoin, 8)} KOIN (${row.impactPct.toFixed(1)}% less than the pool price).` });
         }
       }
-      if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its KoinDX pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
+      if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its ${venueName(pool)} pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
     } else if (!(prices && MAINNET.dollarTokens.includes(h.address))) {
-      row.notes.push({ level: 'info', text: prices ? 'No KoinDX pool with KOIN, so no price.' : 'No prices on this network.' });
+      row.notes.push({ level: 'info', text: prices ? 'No pool with KOIN on A Few Pools or KoinDX, so no price.' : 'No prices on this network.' });
     }
     if (prices && MAINNET.dollarTokens.includes(h.address) && h.decimals !== null) {
       row.usd = Number(h.total) / 10 ** h.decimals;
@@ -241,7 +274,7 @@ export function valueHoldings(holdings, prices = null) {
       // A dollar coin with no KOIN pool: it still counts in the dollar total.
       row.counted = true;
       usdTotal += row.usd;
-      row.notes.push({ level: 'info', text: 'Counted in dollars only (no KoinDX pool with KOIN).' });
+      row.notes.push({ level: 'info', text: 'Counted in dollars only (no pool with KOIN).' });
     } else {
       uncounted += 1;
     }
@@ -272,7 +305,7 @@ export async function readPortfolio({ url, owners, files = {}, notes = [], extra
   if (onMainnet) {
     onProgress({ step: 'prices' });
     const call = swapRpc([url], { timeoutMs, fetchFn });
-    prices = await readPrices(call, holdings.map((h) => h.address));
+    prices = await readPrices(call, holdings.map((h) => h.address), { afp: { url, options } });
     for (const p of prices.problems) out.notes.push(`A price could not be read: ${p}`);
     if (!prices.koinUsd) out.notes.push('The KOIN price in dollars could not be read, so dollar values are left out.');
     else if (prices.koinUsd.thin) out.notes.push('The KOIN price in dollars comes from little money in the pools: treat it as rough.');

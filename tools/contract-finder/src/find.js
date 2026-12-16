@@ -39,6 +39,7 @@ export function buildRows(index, labels = new Map(), families = new Map()) {
       address: c.address,
       label: label?.name ?? null,
       verified: label?.source === 'token-list',
+      listed: label?.source === 'token-list-listed', // on the token list, not verified (known code or not reviewed)
       known: label?.source === 'known-contracts' || label?.source === 'code-audit',
       family,
       methods: new Set((fam?.methods ?? []).map((m) => m.toLowerCase())),
@@ -76,6 +77,7 @@ export function score(row, query) {
   const strong = exactSymbol || (row.label && startsWord(row.label));
   if (row.verified) s += strong ? 200 : 40;
   else if (row.known) s += strong ? 180 : 35;
+  else if (row.listed) s += strong ? 60 : 10;
   if (row.isPair) s -= 50; // pool shares all share one symbol: real tokens first
   return s;
 }
@@ -98,6 +100,7 @@ export function blurb(row) {
   if (row.isPair) return 'A KoinDX pool share token (one per KoinDX pair).';
   if (row.verified) return 'On our verified token list.';
   if (row.known) return 'On our known contracts list.';
+  if (row.listed) return 'On our token list, but not verified: check it before you trust it.';
   if (row.family?.confidence === 'likely' && !row.isToken) return `Likely ${row.family.name}, going by the functions its code answers.`;
   if (row.isToken) return `Calls itself ${row.tokenName} (${row.symbol}). Not on our verified list.`;
   return 'A contract we have no name for yet.';

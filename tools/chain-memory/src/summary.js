@@ -82,7 +82,13 @@ export function knownLabels({ known = null, tokenList = null, audit = null } = {
     if (f.confidence !== 'known') continue;
     for (const a of f.addresses ?? []) labels.set(a, { name: f.name, source: 'code-audit' });
   }
-  for (const t of tokenList?.tokens ?? []) labels.set(t.address, { name: `${t.name} (${t.symbol}), verified token`, source: 'token-list' });
+  // Only the list's "verified" tier is verified (a token with no tier is verified). Test tokens and tokens
+  // found in a public pool are listed as "unreviewed": calling them verified was wrong (live check 2026-12-16).
+  for (const t of tokenList?.tokens ?? []) {
+    const tier = t.tier ?? 'verified';
+    const words = tier === 'verified' ? 'verified token' : tier === 'known-code' ? 'token list, runs a known token code' : 'token list, not reviewed yet';
+    labels.set(t.address, { name: `${t.name} (${t.symbol}), ${words}`, source: tier === 'verified' ? 'token-list' : 'token-list-listed' });
+  }
   for (const c of known?.contracts ?? []) labels.set(c.address, { name: c.name, source: 'known-contracts' });
   return labels;
 }

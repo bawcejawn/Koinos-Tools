@@ -196,6 +196,22 @@ test('a batch: grades in order, tries the next node, stops at the deadline, keep
   assert.equal(late.size, 0);
 });
 
+test('a card that never ends is cut at the deadline, and each grade is handed over as soon as it is made', async () => {
+  // Live 2026-12-16: the PC runner stopped the step at 8 minutes while a card was still reading, and the 5 grades made
+  // before it were never written. Now a card can't run past the deadline, and onResult saves after every grade.
+  const file = emptyGrades(tokensFromMemory(index), stamp);
+  let calls = 0;
+  const fake = async () => (calls++ === 0 ? card('B', 80) : new Promise(() => {}));
+  const saved = [];
+  const started = Date.now();
+  const results = await gradeBatch(file, { max: 5, deadline: Date.now() + 80, nodes: ['https://one.test', 'https://two.test'], log: () => {}, card: fake, onResult: (r) => saved.push(r.size) });
+  assert.ok(Date.now() - started < 2000, 'stopped at the deadline');
+  assert.equal(results.size, 1);
+  assert.equal([...results.values()][0].letter, 'B');
+  assert.deepEqual(saved, [1]);
+  assert.equal(calls, 2, 'the hanging card is not tried again on the next node after time is up');
+});
+
 test('the scheduled run writes a valid list and carries grades from the published one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'grades-run-'));
   try {

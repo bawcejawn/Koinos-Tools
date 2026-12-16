@@ -2,7 +2,7 @@
 // on Koinos's counts from mainnet blocks) and never reads a node, signs, sends or saves anything. Everything is shown
 // as text (textContent), never as HTML.
 
-import { goalById, progress, said, shareLine, weekDates } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
+import { goalById, progress, said, setChallenge, shareLine, weekDates } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,7 +66,10 @@ function draw(p) {
 
 async function start() {
   try {
-    const [challenge, weekFile] = await Promise.all([getJson('data/challenge.json'), getJson('../this-week/data/week.json')]);
+    const weekFile = await getJson('../this-week/data/week.json');
+    // No goal file published yet (live 2026-12-16: the runner never made one): set this week's goal here, the same
+    // way npm run weekly-challenge does with no earlier file. Past weeks then show from the week a file is published.
+    const challenge = await getJson('data/challenge.json').catch(() => setChallenge({ previous: null, weekFile, now: Date.now() }));
     const p = progress({ challenge, weekFile });
     draw(p);
     say(p.wrongWeek ? 'A new week has started: its goal is being set and shows here within about 30 minutes.' : '', p.wrongWeek ? 'warn' : '');

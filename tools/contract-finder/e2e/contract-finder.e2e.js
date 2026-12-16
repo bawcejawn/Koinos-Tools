@@ -64,8 +64,9 @@ test('contract finder page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await btc.count(), 4);
     const texts = await btc.allTextContents();
     for (const text of texts) assert.match(text, /⚠ 3 others named BTC/);
-    assert.equal(texts.filter((x) => x.includes('✓ Verified token')).length, 1, 'one BTC is on the verified list');
-    assert.match(texts[0], /✓ Verified token/, 'and it comes first');
+    // The token list's BTC is "unreviewed": listed, never called verified (live check 2026-12-16).
+    assert.equal(texts.filter((x) => x.includes('✓ Verified token')).length, 0, 'no BTC is verified');
+    assert.match(texts[0], /On our token list, not verified/, 'the listed one comes first, marked not verified');
     await page.fill('#q', '');
     await page.click('[data-filter="pairs"]');
     assert.match(await page.textContent('#count'), /664 contracts match/);

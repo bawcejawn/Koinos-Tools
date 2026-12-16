@@ -746,6 +746,36 @@
         },
         "checked": "2026-12-05"
       }
+    },
+    {
+      "address": "1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc",
+      "name": "BUN token",
+      "group": "token",
+      "known": {
+        "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-16"
+      }
+    },
+    {
+      "address": "13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb",
+      "name": "FLOUR token",
+      "group": "token",
+      "known": {
+        "codeSha256": "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e",
+        "system": false,
+        "flags": {
+          "call": true,
+          "transaction": true,
+          "upload": true
+        },
+        "checked": "2026-12-16"
+      }
     }
   ]
 }

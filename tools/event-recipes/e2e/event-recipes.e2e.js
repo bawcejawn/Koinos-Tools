@@ -155,6 +155,11 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/`);
     await page.waitForFunction(() => document.querySelectorAll('#recipe option').length === 7);
+    // The alerts are paused (2026-12-10: no timers in anyone's GitHub account): the page says so and keeps the form
+    // hidden. The form is tested as it is, shown by hand, for the day a new way to get alerts comes.
+    assert.match(await page.textContent('main'), /Not available right now/);
+    assert.equal(await page.isVisible('#recipe'), false, 'the paused form stays hidden');
+    await page.evaluate(() => { document.getElementById('paused-recipes').hidden = false; });
 
     // Transfers in: only the fields that recipe uses are shown.
     await page.selectOption('#recipe', 'transfers');

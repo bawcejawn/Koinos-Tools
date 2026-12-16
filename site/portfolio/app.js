@@ -208,7 +208,7 @@ async function show() {
       onProgress: (s) => say({
         history: 'Finding the tokens in each wallet\'s history…',
         balances: `Reading ${s.total ?? ''} token balances…`,
-        prices: 'Reading prices from the KoinDX pools…',
+        prices: 'Reading prices from the A Few Pools and KoinDX pools…',
       }[s.step] ?? 'Working…'),
     });
     render(p, choice);
@@ -277,9 +277,9 @@ function render(p, choice) {
       ? `${wallets} about ${formatKoin(p.totals.koin)} at today's pool prices. The dollar value could not be read right now.`
       : `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
     if (p.totals.sellKoin < p.totals.koin) {
-      lines.push(el('p', { text: `Selling it all now, one token at a time on KoinDX, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
+      lines.push(el('p', { text: `Selling it all now, one token at a time in its deepest pool, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
     }
-    if (p.koinUsd) lines.push(el('p', { class: 'hint', text: `1 KOIN ≈ ${formatUsdPrice(p.koinUsd.price)}, from the KoinDX dollar pools${p.koinUsd.thin ? ' (little money in them: rough)' : ''}.` }));
+    if (p.koinUsd) lines.push(el('p', { class: 'hint', text: `1 KOIN ≈ ${formatUsdPrice(p.koinUsd.price)}, from the A Few Pools and KoinDX dollar pools${p.koinUsd.thin ? ' (little money in them: rough)' : ''}.` }));
   } else {
     const read = p.rows.filter((r) => !r.error).length;
     lines.push(el('p', {}, el('strong', { text: `${wallets} ${read} token${read === 1 ? '' : 's'}. No prices on this network.` })));

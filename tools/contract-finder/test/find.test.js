@@ -62,10 +62,21 @@ test('blurbs say where a name comes from', () => {
   assert.match(blurb({}), /no name for yet/);
 });
 
-test('an exact symbol beats a verified token that only contains the letters', () => {
+test('an exact symbol beats a token that only contains the letters; a listed token is never called verified', () => {
   const btc = find(rows, 'btc').results.slice(0, 5).map((r) => r.symbol);
   assert.deepEqual(btc.slice(0, 4).map((x) => x.toUpperCase()), ['BTC', 'BTC', 'BTC', 'BTC']);
-  assert.equal(find(rows, 'btc').results[0].verified, true, 'the verified BTC first');
+  // The token list's BTC is "unreviewed": it ranks first among the BTCs, but is not verified (live 2026-12-16 the
+  // finder showed "Test Token (TTK), verified token" and "✓ Verified token" for unreviewed test tokens).
+  const top = find(rows, 'btc').results[0];
+  assert.equal(top.address, '15zQzktjXHPRstPYB9dqs6jUuCUCVvMGB9');
+  assert.equal(top.verified, false);
+  assert.equal(top.listed, true);
+  assert.match(blurb(top), /not verified/);
+  assert.doesNotMatch(top.label, /verified token/);
+  const tt = find(rows, 'test token').results.find((r) => r.symbol === 'TTK');
+  assert.equal(tt.verified, false);
+  assert.match(tt.label, /not reviewed yet/);
+  assert.equal(find(rows, 'koin').results.find((r) => r.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK').verified, true, 'real KOIN stays verified');
 });
 
 // Items 58 and 59: family names and every function each code answers, from the contract audit.

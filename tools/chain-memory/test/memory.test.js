@@ -82,7 +82,10 @@ test('a repeated upload line (from a stopped and restarted scan) is counted once
 test('every token on the verified token list is in the scan', () => {
   const list = JSON.parse(read('site/token-list/mainnet.json'));
   const all = new Set(index.contracts.map((c) => c.address));
-  for (const t of list.tokens) assert.ok(all.has(t.address), `${t.symbol} ${t.address} is missing from the scan`);
+  // Tokens made after the scan (BUN and FLOUR, 2026-12-07) are not in it: they may be missing, but only those.
+  const AFTER_SCAN = new Set(['1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc', '13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb']);
+  for (const t of list.tokens) assert.ok(all.has(t.address) || AFTER_SCAN.has(t.address), `${t.symbol} ${t.address} is missing from the scan`);
+  for (const a of AFTER_SCAN) assert.ok(!all.has(a), `${a} is in the scan now: take it off AFTER_SCAN`);
 });
 
 test('the numbers quoted in the docs match the data', () => {

@@ -203,8 +203,8 @@ including the contracts they need on mainnet. The build order is empty.
 The same list drives the website and its [table of contents](https://koinos-tools.pages.dev/contents/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
 listed here as soon as it is planned, and switches to live in the pull request that builds it.
-Status is planned, building (a pull request is open) or live. The website shows the tools in five groups (Wallet,
-Make your own, Developer, Network, Trading) so the list stays easy to scan as it grows. "Make your own" holds the
+Status is planned, building (a pull request is open) or live. The website shows the tools in six groups (Wallet,
+Make your own, Developer, Network, Trading, Play) so the list stays easy to scan as it grows. "Make your own" holds the
 no-coding templates: launch a token and the contract templates.
 
 Orders 11 to 18 were added on 2026-12-05. What each one can reuse from A Few Pools, Knode Games and
@@ -231,7 +231,7 @@ that follow the token launch template, added on 2026-12-05.
 
 | Folder | What goes there |
 |---|---|
-| `site/` | The website (GitHub Pages). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`; `site/book/` is the picture book. |
+| `site/` | The website (Cloudflare Pages, https://koinos-tools.pages.dev). `site/index.html` is the hub; each tool gets its own folder, like `site/allowances/`; `site/book/` is the picture book. |
 | `tools/` | Code for each tool, one folder per tool. |
 | `standards/` | Written standards, one folder per standard. |
 | `docs/` | How-to guides and research notes. |

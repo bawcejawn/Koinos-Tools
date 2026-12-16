@@ -80,6 +80,17 @@ test('KOIN: a system contract, changed only by a governance vote', () => {
   assert.match(changeAnswer({ system: true }).words, /governance vote/);
 });
 
+test('KOIN with new code our audit has not read: says it is part of Koinos, not "send only what you can lose"', () => {
+  // Live 2026-12-16: real KOIN runs code eb38ea47 (replaced by a governance vote), newer than our audit.
+  const r = checkContract({ address: KOIN, live: live('e'.repeat(64), {}, true), audit });
+  assert.equal(r.level, 'unknown');
+  assert.equal(r.system, true);
+  assert.match(verdictLine(r), /part of Koinos itself/);
+  assert.doesNotMatch(verdictLine(r), /send only what you can lose/);
+  // An ordinary contract we have not read keeps the warning.
+  assert.match(verdictLine(checkContract({ address: EGG, live: live('e'.repeat(64)), audit })), /send only what you can lose/);
+});
+
 test('a plain wallet is not a contract', () => {
   const r = checkContract({ address: EGG, live: { exists: false }, audit });
   assert.equal(r.kind, 'wallet');

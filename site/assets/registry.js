@@ -237,8 +237,6 @@ export function renderGroups(registry) {
   return groups.join('\n');
 }
 
-const hubCards = (registry) => onSite(registry).filter((t) => t.status !== 'live' || rootOf(t.id) === t.id).length;
-
 // Search box, one jump link per group, and a live count of what is shown.
 export function renderToolbar(registry) {
   const links = usedGroups(registry).filter((c) => liveIn(registry, c.id).length > 0).map((c) => {
@@ -251,7 +249,7 @@ export function renderToolbar(registry) {
     `<input type="search" id="hub-search" placeholder="Search, e.g. wallet, token, price, mana" autocomplete="off">`,
     `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
     '</div>',
-    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(hubCards(registry), hubCards(registry))}</p>`,
+    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
   ].join('');
 }
 
@@ -293,9 +291,9 @@ export function filterHub(registry, query) {
   const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
     liveIn(registry, c.id).filter((t) => ids.has(t.id)).length]));
   groups.soon = registry.tools.filter((t) => SOON(t) && ids.has(t.id)).length;
-  // the count is of cards, as the hub shows them (one per family of tabs)
-  const cards = onSite(registry).filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
-  return { ids, groups, text: hubCountText(cards.filter((t) => ids.has(t.id)).length, cards.length) };
+  // The count is of tools, like the "94 tools live" at the top of Home (it counted cards before, one per family of
+  // tabs, so Home said 94 and 85 at once). A family's card shows for a search that finds any of its tabs.
+  return { ids, groups, text: hubCountText(found.length, onSite(registry).length) };
 }
 
 // ---- Roadmap rendering (kept for the README checks and tests; the page was removed 2026-12-12) ----

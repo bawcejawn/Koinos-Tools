@@ -106,7 +106,8 @@ async function render() {
   $('results').hidden = false;
   $('words').textContent = concentrationWords(s);
   $('stats').replaceChildren(
-    stat('Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
+    // Some system tokens (old KOIN) do not tell a read their supply: show what the holders found so far hold instead.
+    stat(info.totalSupply === null ? 'Held by holders found' : 'Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
     stat(s.complete ? 'Holders' : 'Holders found so far', n(s.holderCount)),
     ...(s.enough ? [
       stat('Largest holder', formatShare(s.concentration.top1)),

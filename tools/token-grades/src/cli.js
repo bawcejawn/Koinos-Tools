@@ -91,8 +91,16 @@ export function siteFileFetch(siteDir) {
  * Grades up to `max` tokens from `file`, stopping when `deadline` (ms) passes. Every token is tried on the
  * nodes in order. Returns a Map address -> entry (a grade, or a failure that keeps the earlier grade).
  */
-export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {}, notes = [], fetchFn = globalThis.fetch, now = Date.now, log = console.log, card = reportCard }) {
+export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {}, notes = [], fetchFn = globalThis.fetch, now = Date.now, log = console.log, card = reportCard, onResult = () => {} }) {
   const results = new Map();
+  // One card can take minutes on a slow node. It may not run past the deadline: the PC runner stops the step a few
+  // minutes later and, before this, every grade of the run was lost with it (2026-12-16: 5 tokens graded, none saved).
+  const inTime = (work) => {
+    let timer;
+    const left = Math.max(0, deadline - now());
+    return Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('time is up for this run')), left); })])
+      .finally(() => clearTimeout(timer));
+  };
   const byAddress = new Map(file.tokens.map((t) => [t.address, t]));
   for (const address of pickBatch(file, max)) {
     if (now() >= deadline) {
@@ -102,14 +110,20 @@ export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {
     let lastError = null;
     for (const url of nodes) {
       try {
-        const c = await card({ url, token: address, network: 'mainnet', files, notes, fetchFn, limits: RUN_LIMITS });
+        const c = await inTime(card({ url, token: address, network: 'mainnet', files, notes, fetchFn, limits: RUN_LIMITS }));
         results.set(address, entryFromCard(c, now()));
+        onResult(results);
         log(`${byAddress.get(address)?.symbol ?? address}: ${c.grade.letter} (${c.grade.score})`);
         lastError = null;
         break;
       } catch (e) {
         lastError = e;
+        if (now() >= deadline) break;
       }
+    }
+    if (lastError && now() >= deadline) {
+      log('Time is up for this run: the rest wait for the next one.');
+      break;
     }
     if (lastError) {
       results.set(address, failedEntry(lastError, now(), byAddress.get(address)));
@@ -129,18 +143,23 @@ export async function main(argv, { fetchFn = globalThis.fetch, log = console.log
     ?? (await loadPrevious(args.out, { fetchFn, log }));
   const start = mergeGrades(previous, tokens, new Map(), stamp);
   let results = new Map();
+  // Saved after every grade, so a run that is stopped keeps what it did.
+  const save = (done) => {
+    const file = previous || done.size ? mergeGrades(start, tokens, done, { ...stamp, now: now() }) : emptyGrades(tokens, stamp);
+    const problems = validateGrades(file);
+    if (problems.length) throw new Error(`refusing to write a damaged list: ${problems[0]}`);
+    writeFileSync(`${args.out}.part`, format(file));
+    renameSync(`${args.out}.part`, args.out);
+    return file;
+  };
   if (args.grade > 0) {
     const site = siteFileFetch(args.site);
     const { files, notes } = await loadSiteFiles(site.base, { fetchFn: site.fetchFn });
     results = await gradeBatch(start, {
-      max: args.grade, deadline: now() + args.budget * 1000, nodes: args.node ? [args.node] : NODES, files, notes, fetchFn, now, log, card,
+      max: args.grade, deadline: now() + args.budget * 1000, nodes: args.node ? [args.node] : NODES, files, notes, fetchFn, now, log, card, onResult: save,
     });
   }
-  const file = previous || results.size ? mergeGrades(start, tokens, results, { ...stamp, now: now() }) : emptyGrades(tokens, stamp);
-  const problems = validateGrades(file);
-  if (problems.length) throw new Error(`refusing to write a damaged list: ${problems[0]}`);
-  writeFileSync(`${args.out}.part`, format(file));
-  renameSync(`${args.out}.part`, args.out);
+  const file = save(results);
   const graded = file.tokens.filter((t) => t.letter).length;
   log(`Wrote ${args.out}: ${file.tokens.length} tokens, ${graded} graded (${results.size} checked this run).`);
   return file;

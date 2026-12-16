@@ -96,7 +96,15 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await o.page.textContent('#past'), /This is the first week/);
     await o.context.close();
 
-    for (const files of [{ challenge: null, week: weekFile(1) }, { challenge, week: null }, { challenge: { standard: 'nope' }, week: weekFile(1) }]) {
+    // No goal file yet (live 2026-12-16): the page sets this week's goal itself from the week's counts.
+    o = await open(browser, site, { challenge: null, week: weekFile(1) });
+    await o.page.waitForSelector('#goal:not([hidden])');
+    assert.match(await o.page.textContent('#says'), /^Goal: [\d,]+ /);
+    assert.match(await o.page.textContent('#past'), /This is the first week/);
+    assert.doesNotMatch(await o.page.textContent('#status'), /did not load/);
+    await o.context.close();
+
+    for (const files of [{ challenge, week: null }, { challenge: { standard: 'nope' }, week: weekFile(1) }]) {
       o = await open(browser, site, files);
       await o.page.waitForFunction(() => /did not load/.test(document.querySelector('#status').textContent));
       assert.ok(await o.page.locator('#goal').isHidden());
