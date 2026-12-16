@@ -18,6 +18,7 @@ const read = (p) => readFileSync(new URL(p, root), 'utf8');
 
 // file -> which ABIs it decodes with (all built into this repo or koilib, never read at run time).
 const REVIEWED = {
+  'tools/kit/src/upgrade.js': 'a library: its callers pass the ABI generated in this repo for the contract they read (GIFTS_ABI, CLAIMS_ABI, EGG_HUNT_ABI, MANA_SPONSOR_ABI; site/assets/upgrade-panel.js gets the same from its page)',
   'tools/allowances/src/allowances.js': "koilib's built-in utils.tokenAbi",
   'tools/token-list/src/discover.js': 'KOINCITY_STAKING_ABI and utils.tokenAbi, both in the code (and only run in Node)',
   'tools/twap-price/src/read.js': 'PRICE_FEED_ABI and AFP_POOL_ABI, both in the code',

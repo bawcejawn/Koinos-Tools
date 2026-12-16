@@ -83,6 +83,7 @@
         <h2>2. Find an egg</h2>
         <p class="actions"><button id="load" type="button" class="secondary">Show the eggs</button></p>
         <p id="eggs-status" class="result" role="status" aria-live="polite"></p>
+        <p id="upgrade-note" class="hint" aria-live="polite"></p>
         <div id="eggs"></div>
       </section>
       <section class="step-card">
@@ -107,8 +108,14 @@
             <input id="deploy-name" type="text" maxlength="40" autocomplete="off" placeholder="My egg hunt">
             <label for="deploy-owner">Owner (your own wallet)</label>
             <select id="deploy-owner"><option value="">Connect Kondor first</option></select>
+            <label for="deploy-upgrader">Upgrade wallet (only for this site's own basket; leave empty and your basket is sealed for good)</label>
+            <input id="deploy-upgrader" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Leave empty">
             <button id="deploy" type="button">Check before you sign</button>
           </div>
+        </details>
+        <details>
+          <summary>Upgrades (who can change the basket's code)</summary>
+          <div id="upgrade-panel"></div>
         </details>
         <details>
           <summary>Make or change an egg</summary>

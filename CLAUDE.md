@@ -295,6 +295,7 @@ npm run ai-facts      # Koinos facts for AI helpers (koinos-facts.json and .md) 
 npm run test:chain-memory-refresh # chain memory refresh on a real local chain: an upload and an upgrade, irreversible blocks only (needs Docker)
 npm run test:contract-diff # contract diff end to end: real uploads on a local chain, plus its page (needs Docker)
 npm run new-tool -- <id> # start a planned roadmap item from the starter kit (plan <id> adds one; see tools/kit)
+npm run test:upgrade-rule # the open upgrade rule on a local chain for gift links, airdrop claims, egg basket and Mana Station: announce, 2-day notice, upload, 7-day window, cancel, hand over, seal; set up with no upgrade wallet = sealed (needs Docker)
 npm run test:kit      # starter kit end to end: two new tools on a copy of the repo pass every test, then their pages in a browser (needs Playwright's Chromium)
 npm run build:pages   # publish gate (clean copy of main + every test), then all three sites (no network); prints the fingerprints to upload
 npm run build:site    # copy browser bundles and tool code into site/lib/ (git-ignored)
