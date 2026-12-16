@@ -42,6 +42,7 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
   assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
   const url = chain.rpcUrl;
   const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
   // v1: all flags off. v2 (an upgrade by the same key): call and transaction flags on.
   const v1 = tinyWasm('upgrade-test-v1');
@@ -100,7 +101,9 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     standard: NOTICE_STANDARD, network: 'local', chainId: info.chainId, updated: today,
     notices: [{
       id: 'test-upgrade', kind: 'upgrade', name: 'Test contract v2', project: 'Test project', summary: 'The test upgrade.',
-      contract: address, status: 'announced', announced: today, notBefore: `${today}T23:59Z`,
+      contract: address, status: 'announced', announced: yesterday,
+      // The promised date has passed (since AB-131, new code before it is a broken promise).
+      notBefore: `${today}T00:00Z`,
       from: { codeSha256: sha(v1) }, to: { codeSha256: sha(v2) }, links: { announcement: 'https://example.com/post' },
       app: { url: 'https://example.com/app', demo: 'https://example.com/demo' },
     }],

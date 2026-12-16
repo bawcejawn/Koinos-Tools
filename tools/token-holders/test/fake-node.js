@@ -49,7 +49,10 @@ export function fakeNode({ token, chainId = 'test-chain', symbol = 'TST', name =
       if (ep === ENTRY_POINTS.symbol) return { result: bytesToBase64url(textAnswer(symbol)) };
       if (ep === ENTRY_POINTS.name) return { result: bytesToBase64url(textAnswer(name)) };
       if (ep === ENTRY_POINTS.decimals) return { result: bytesToBase64url(numberAnswer(decimals)) };
-      if (ep === ENTRY_POINTS.totalSupply) return { result: bytesToBase64url(numberAnswer(supply)) };
+      if (ep === ENTRY_POINTS.totalSupply) {
+        if (supply === 'refused') throw new Error('user code cannot access system space');
+        return { result: bytesToBase64url(numberAnswer(supply)) };
+      }
       if (ep === ENTRY_POINTS.balanceOf) {
         const owner = base58Encode(decodeFields(base64ToBytes(params.args))[1][0]);
         if (state.failBalanceOnce.has(owner)) {

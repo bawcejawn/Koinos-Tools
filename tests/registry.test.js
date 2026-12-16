@@ -149,7 +149,9 @@ test('search matches every word, ignores case, and looks at name, summary and gr
   assert.ok(matchesQuery(tool, group.short));
   const all = filterHub(registry, '');
   assert.equal(all.ids.size, onSite.length);
-  assert.equal(all.text, `Showing all ${onHubCards.length} tools.`);
+  // The same number as the top of Home (toolTotals), not the number of cards (one card per family of tabs).
+  assert.equal(all.text, `Showing all ${onSite.length} tools.`);
+  assert.equal(all.text, `Showing all ${toolTotals(registry).live + toolTotals(registry).coming + toolTotals(registry).later} tools.`);
   assert.equal(filterHub(registry, 'fair sale bonding').ids.size, 0, 'a removed tool is never found');
   const none = filterHub(registry, 'qqqqnothing');
   assert.equal(none.ids.size, 0);
@@ -157,7 +159,7 @@ test('search matches every word, ignores case, and looks at name, summary and gr
   assert.match(none.text, /No tools match/);
   const some = filterHub(registry, 'mana');
   assert.ok(some.ids.has('mana-calculator'));
-  assert.equal(some.text, hubCountText(onHubCards.filter((t) => some.ids.has(t.id)).length, onHubCards.length));
+  assert.equal(some.text, hubCountText(onSite.filter((t) => matchesQuery(t, 'mana')).length, onSite.length));
   assert.equal(Object.values(some.groups).reduce((a, b) => a + b, 0), some.ids.size);
 });
 

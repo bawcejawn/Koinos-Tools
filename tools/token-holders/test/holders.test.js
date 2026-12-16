@@ -38,6 +38,16 @@ test('reads token details, and refuses an address that is not a token', async ()
   await assert.rejects(readToken(URL_, '1notanaddress', { fetchFn: node.fetchFn }), /not a Koinos address/);
 });
 
+test('a token that refuses total_supply to a read (the old KOIN contract on mainnet) is still a token', async () => {
+  const s = setup(3);
+  const node = fakeNode({ ...s, symbol: 'KOIN', name: 'Koin', supply: 'refused' });
+  const info = await readToken(URL_, s.token, { fetchFn: node.fetchFn });
+  assert.deepEqual(info, { symbol: 'KOIN', name: 'Koin', decimals: 8, totalSupply: null });
+  // With no name and no symbol either, it is not a token.
+  const bare = fakeNode({ ...s, symbol: '', name: '', supply: 'refused' });
+  await assert.rejects(readToken(URL_, s.token, { fetchFn: bare.fetchFn }), /did not answer as a token \(.*cannot access system space\)/);
+});
+
 test('touchedAccounts keeps only accounts the token itself touched', () => {
   const token = randomAddress();
   const a = randomAddress();

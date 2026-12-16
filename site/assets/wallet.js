@@ -208,7 +208,7 @@ function askKondor(kondor) {
       if (error) no(error);
       else yes(value);
     };
-    const cancel = () => finish(new Error('Cancelled. Nothing was signed.'));
+    const cancel = () => finish(new Error('Cancelled waiting for Kondor. Nothing was signed.'));
     stopAsk = cancel;
     if (cancelEarly) {
       cancelEarly = false;

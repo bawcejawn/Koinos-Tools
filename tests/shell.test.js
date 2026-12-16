@@ -124,6 +124,14 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
 });
 
+test('Home has a task tile for every group with games: Play a game opens the Play group', () => {
+  const home = read('site/index.html');
+  const tiles = home.slice(home.indexOf('What do you want to do?'), home.indexOf('</section>', home.indexOf('What do you want to do?')));
+  assert.match(tiles, /<a class="task" href="contents\/\?group=play">[^\n]*Play a game/);
+  const tools = JSON.parse(read('site/tools.json')).tools;
+  assert.ok(tools.some((t) => t.category === 'play' && t.status === 'live'), 'the Play group has live games');
+});
+
 test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
   const home = read('site/index.html');
   assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);

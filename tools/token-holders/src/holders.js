@@ -105,11 +105,12 @@ const textField = (fields) => {
 export async function readToken(url, token, options = {}) {
   await addressBytes(token);
   const empty = new Uint8Array(0);
+  let supplyError = null;
   const safe = async (entry, pick) => {
     try {
       return pick(await readEntry(url, token, entry, empty, options));
     } catch (e) {
-      if (entry === 'totalSupply') throw new Error(`this address did not answer as a token (${e.message})`);
+      if (entry === 'totalSupply') supplyError = e;
       return null;
     }
   };
@@ -119,6 +120,10 @@ export async function readToken(url, token, options = {}) {
     safe('decimals', (f) => Number(numberField(f))),
     safe('totalSupply', numberField),
   ]);
+  // Some system tokens (the old KOIN contract 15DJN4…) refuse total_supply to a read ("user code
+  // cannot access system space", mainnet 2026-12-16) but answer their name and symbol: still a
+  // token, with the supply counted from the holders found.
+  if (supplyError && !symbol && !name) throw new Error(`this address did not answer as a token (${supplyError.message})`);
   return { symbol, name, decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, totalSupply };
 }
 

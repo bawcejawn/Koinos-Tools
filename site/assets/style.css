@@ -212,6 +212,9 @@ td .copy-small { padding: .1rem .5rem; font-size: .8rem; margin-top: .2rem; }
 .pill-warning { background: #b26a00; border-color: #b26a00; color: #fff; }
 .pill-ok { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }
 
+/* A long address or name in a heading, message or result wraps instead of pushing the page sideways on a phone. */
+main { overflow-wrap: break-word; }
+
 /* Phones: a wide table scrolls inside itself, so the page never scrolls sideways. */
 @media (max-width: 700px) {
   main table { display: block; max-width: 100%; overflow-x: auto; font-size: .88rem;
@@ -1280,3 +1283,27 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .sb-key { font-size: .9rem; }
 .sb-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; vertical-align: middle; }
 .sb-1 { background: #c0392b; } .sb-10 { background: #e67e22; } .sb-100 { background: #f1c40f; } .sb-rest { background: #27ae60; }
+
+/* Phones (Dec 16 check): Home started "What do you want to do?" below the first screen. The facts become one row
+   that scrolls, the two guide banners sit side by side without their second line, and the book's share line waits
+   for a bigger screen (the book has its own Share button). Rows that scroll sideways show a soft edge where more is. */
+@media (max-width: 600px) {
+  header.hero .facts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .15rem; }
+  header.hero .facts::-webkit-scrollbar { display: none; }
+  header.hero .facts li { flex: 0 0 auto; white-space: nowrap; }
+  header.hero .lead { font-size: 1rem; margin-bottom: .5rem; }
+  .hero-banners.guides { grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .hero-banners.guides .book-banner { flex-direction: column; align-items: flex-start; gap: .3rem; padding: .6rem .7rem; }
+  .hero-banners.guides .book-banner .book-emoji { font-size: 1.6rem; }
+  .hero-banners.guides .book-banner strong { font-size: .98rem; }
+  .hero-banners.guides .book-banner span.sub { display: none; }
+  header.hero .book-share { display: none; }
+  header.hero .facts, body.shell > header.page-hero .facts, .family-tabs, .wizard-chips {
+    background: linear-gradient(to right, var(--bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--bg) 30%, transparent) right / 1.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .2), transparent) right / .7rem 100% no-repeat scroll;
+  }
+  /* A family's tabs (2 to 5 of them) wrap onto a second line instead of hiding past the edge. */
+  .family-tabs { flex-wrap: wrap; overflow-x: visible; background: none; }
+  .family-tabs > * { white-space: normal; }
+}

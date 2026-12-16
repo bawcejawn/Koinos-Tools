@@ -31,10 +31,11 @@ function say(text, kind = '') {
 function showVerdict(level, text, project = null) {
   const [label, pill, mood] = LEVEL[level] ?? LEVEL.unknown;
   ui.verdict.className = `link-verdict ${mood}`;
-  ui.verdict.replaceChildren(
+  // replaceChildren() writes a null as the text "null" (seen live 2026-12-16), so leave it out.
+  ui.verdict.replaceChildren(...[
     el('p', {}, el('span', { class: `pill ${pill}`, text: label }), ' ', el('strong', { text })),
     project ? el('p', { class: 'hint' }, el('span', { text: `${owns(project.name)} real sites: ` }), ...project.sites.flatMap((s, i) => [i ? ', ' : '', outLink(s, parseSite(s).host + parseSite(s).path)])) : null,
-  );
+  ].filter(Boolean));
   ui.verdict.hidden = false;
 }
 
