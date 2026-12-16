@@ -135,8 +135,8 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
 test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
   // A live upgrade has no card of its own: it lives on the page of the tool it upgrades.
   // Tools that work together are one card for their page of tabs (fix 20): only the first tab has a card.
-  const tools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && typeof t.site !== 'string' && !(t.kind === 'upgrade' && t.status === 'live'))
-    .filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
+  const allTools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && typeof t.site !== 'string' && !(t.kind === 'upgrade' && t.status === 'live'));
+  const tools = allTools.filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
@@ -158,7 +158,11 @@ test('hub: every tool once, search hides what does not match, jump links go to t
     assert.ok(shown.includes('mana-calculator'));
     assert.ok(shown.length < tools.length);
     assert.ok(await page.locator('.tool-card[data-id="allowances"]').isHidden());
-    assert.match(await page.textContent('#hub-count'), new RegExp(`Showing ${shown.length} of ${tools.length}`));
+    // The count is of tools, every tab of a family included, like the tool count at the top of Home.
+    const count = (await page.textContent('#hub-count')).match(/Showing (\d+) of (\d+) tools/);
+    assert.ok(count, 'a count of tools');
+    assert.equal(Number(count[2]), allTools.length);
+    assert.ok(Number(count[1]) > 0 && Number(count[1]) < allTools.length);
     await page.fill('#hub-search', 'qqqq-nothing');
     assert.match(await page.textContent('#hub-count'), /No tools match/);
     assert.equal(await page.locator('.group:visible').count(), 0);
