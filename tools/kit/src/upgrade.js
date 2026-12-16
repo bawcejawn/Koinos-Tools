@@ -10,6 +10,7 @@
 
 import { Contract, utils } from 'koilib';
 import { isKoinosAddress } from './address.js';
+import { isMainnetChainId } from './chain-id.js';
 import { base58Encode, readFields } from './chain-read.js';
 import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 
@@ -100,11 +101,16 @@ const when = (ms) => new Date(Number(ms)).toUTCString().replace(' GMT', ' UTC');
 /**
  * The upgrade state in plain words. codes: sha256 -> template of the builds this repo published.
  * Returns { level, text }: level 'sealed' | 'upgradeable' | 'announced' | 'ready' | 'danger'.
- * 'danger' = an announced upgrade to code Koinos Tools did not publish, or an upgrade rule that does not match ours.
+ * 'danger' = an announced upgrade to code Koinos Tools did not publish, or an upgrade rule that does not match ours,
+ * or (mainnet: true) an upgrade wallet, or an offered one, that is not Koinos Tools' own (UPGRADERS.mainnet): on
+ * mainnet only Koinos Tools' own contracts may be upgradeable, everyone else's must be sealed (review, 2026-12-16).
  */
-export function describeUpgrade(u, { now = Date.now(), codes = {} } = {}) {
+export function describeUpgrade(u, { now = Date.now(), codes = {}, mainnet = false } = {}) {
   if (u.sealed) return { level: 'sealed', text: 'Sealed for good: nobody can ever change this contract\'s code.' };
   if (!isKoinosAddress(u.upgrader)) return { level: 'danger', text: 'This contract does not say who can upgrade it. Don\'t use it.' };
+  if (mainnet && (u.upgrader !== UPGRADERS.mainnet || (u.offeredUpgrader && u.offeredUpgrader !== UPGRADERS.mainnet))) {
+    return { level: 'danger', text: `This contract can be upgraded by ${u.upgrader === UPGRADERS.mainnet ? u.offeredUpgrader : u.upgrader}, which is not Koinos Tools' upgrade wallet: whoever holds it could change the code. Don't use it.` };
+  }
   if (u.noticeMs !== BigInt(NOTICE_MS) || u.windowMs !== BigInt(WINDOW_MS)) {
     return { level: 'danger', text: 'This contract\'s upgrade rule is not the Koinos Tools one (2-day notice). Don\'t use it.' };
   }
@@ -151,7 +157,7 @@ export async function buildUpgradeOperations(contract, abi, action, { hash = '',
  * Checks an upgrade action is allowed now and is what the person meant, BEFORE anything is signed. Throws plain
  * words ending in "Nothing was sent." Returns { sha } for announce and upload.
  */
-export async function checkUpgradeAction(u, { action, signerAddress, hash = '', upgrader = '', bytecode = null, codes = {}, now = Date.now(), contract = '' }) {
+export async function checkUpgradeAction(u, { action, signerAddress, hash = '', upgrader = '', bytecode = null, codes = {}, now = Date.now(), contract = '', mainnet = false }) {
   const no = (why) => { throw new Error(`${why} Nothing was sent.`); };
   if (!UPGRADE_ACTIONS.includes(action)) no(`Unknown upgrade action ${action}.`);
   if (u.sealed) no('This contract is sealed for good: its code can never change.');
@@ -166,6 +172,7 @@ export async function checkUpgradeAction(u, { action, signerAddress, hash = '', 
     if (!HEX64.test(sha)) no('The new code\'s fingerprint must be a sha256 (64 hex characters).');
     if (!codes[sha]) no(`The new code (fingerprint ${short(sha)}) is not a build published by Koinos Tools.`);
     if (sha === u.currentHash) no('That code is already the contract\'s code.');
+    if (u.pendingHash && u.pendingHash !== u.currentHash && BigInt(now) < u.expiresAt) no('An upgrade is already announced. Cancel it first (a new announcement would restart the 2-day notice).');
     return { sha };
   }
   if (action === 'cancel') {
@@ -183,6 +190,7 @@ export async function checkUpgradeAction(u, { action, signerAddress, hash = '', 
   }
   if (action === 'offer') {
     if (!isKoinosAddress(upgrader)) no('Type the new upgrade wallet\'s Koinos address.');
+    if (mainnet && upgrader !== UPGRADERS.mainnet) no('On mainnet the upgrade role can go only to Koinos Tools\' upgrade wallet as written in the code: change it there first (a pull request), or seal the contract.');
     if (upgrader === u.upgrader) no('That is already the upgrade wallet.');
     if (upgrader === contract) no('The contract can\'t upgrade itself: use a separate wallet.');
     return {};
@@ -202,7 +210,7 @@ export async function sendUpgradeAction({ provider, signer, contract, abi, netwo
   const before = await readUpgrade({ provider, contract, abi });
   const chainNow = Number((await provider.getHeadInfo()).head_block_time);
   const signerAddress = signer.getAddress();
-  await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract });
+  await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract, mainnet: isMainnetChainId(chainId) });
   const operations = await buildUpgradeOperations(contract, abi, action, { hash, upgrader, bytecode });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: signerAddress, operations, waitMs, onStep });
   onStep('confirm');

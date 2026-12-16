@@ -15,7 +15,7 @@ import { sponsor } from "./proto";
 
 export const UPGRADE_NOTICE_MS: u64 = 2 * 24 * 3600 * 1000;
 export const UPGRADE_WINDOW_MS: u64 = 7 * 24 * 3600 * 1000;
-// A storage space no Koinos Tools contract uses for anything else (tests/contract-upgrade.test.js checks).
+// A storage space no Koinos Tools contract uses for anything else (tools/kit/test/upgrade.test.js checks).
 export const UPGRADE_SPACE_ID: u32 = 250;
 // An upload transaction holds the whole new code; read it with room to spare, then go back to the usual buffer.
 const UPLOAD_READ_BUFFER: u32 = 1024 * 1024;

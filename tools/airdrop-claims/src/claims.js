@@ -12,6 +12,7 @@ import { base64ToBytes, readContractState, rpc, sha256Hex } from '../../upgrade-
 import { MAINNET_TOKENS, listAllowances } from '../../allowances/src/allowances.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-airdrop-claims/5';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
@@ -587,7 +588,9 @@ export async function checkClaimsContract(url, claimsId, provider, { tokens = []
   if (!proof.ok) refuse(`That claims contract can't prove it started empty: ${proof.reason} Nothing was done.`);
   const upgrade = await readUpgrade({ provider, contract: claimsId, abi: CLAIMS_ABI });
   const head = await provider.getHeadInfo().catch(() => null);
-  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES });
+  const upgradeChain = await provider.getChainId().catch(() => '');
+  if (!upgradeChain) refuse('The node did not say which chain it is on. Try again. Nothing was done.');
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(upgradeChain) });
   if (said.level === 'danger') refuse(`${said.text} Nothing was done.`);
   await checkSealedAllowances(url, provider, claimsId, { tokens, network, codes, ...options });
   return { ...info, build: build.build, firstCome: build.firstCome, upgrade, upgradeText: said.text, upgradeLevel: said.level };

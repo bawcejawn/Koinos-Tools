@@ -8,6 +8,7 @@
 import { addressBytes, base58Encode, bytesField, concatBytes, formatUnits, readFields, uint64Field } from '../../kit/src/chain-read.js';
 import { ENTRY } from './abi.js';
 import { describeUpgrade, readUpgradeWith } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 export const TEMPLATE = 'koinos-tools-egg-hunt/2';
 // SHA-256 of every egg hunt build this repo published -> template name (the newest = contract/wasm.sha256).
@@ -140,7 +141,8 @@ export async function readBasket(reader, address) {
   const settings = decodeSettings(await reader.readContract(address, ENTRY.get_settings));
   if (!settings.owner) return { ok: false, codeSha256: code.codeSha256, reason: 'This basket was never set up.' };
   const upgrade = await readUpgradeWith(reader, address);
-  const said = describeUpgrade(upgrade, { now: Date.now(), codes: TEMPLATE_CODE });
+  const [head, chainId] = await Promise.all([reader.headInfo(), reader.chainId()]);
+  const said = describeUpgrade(upgrade, { now: head.time || Date.now(), codes: TEMPLATE_CODE, mainnet: isMainnetChainId(chainId) });
   if (said.level === 'danger') return { ok: false, codeSha256: code.codeSha256, settings, upgrade, reason: said.text };
   return { ok: true, codeSha256: code.codeSha256, settings, upgrade, upgradeText: said.text, upgradeLevel: said.level };
 }

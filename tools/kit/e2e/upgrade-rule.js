@@ -12,6 +12,14 @@ import {
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
+// A refused upload fails in authorize (the chain's "not authorized" error), not for some other reason (Mana, size).
+const REFUSED = /authoriz/i;
+const refused = (got, msg) => { assert.notEqual(got, 'ok', msg); assert.match(got, REFUSED, msg); };
+// Signed by the contract's own key it is also the payer, so the contract's "who pays" check runs first: that check
+// cannot read a transaction as big as an upload and refuses it ("return buffer is not large enough"). Still a no.
+const KEY_REFUSED = /authoriz|return buffer is not large enough/i;
+const refusedKey = (got, msg) => { assert.notEqual(got, 'ok', msg); assert.match(got, KEY_REFUSED, msg); };
+
 /** The same contract code with one extra wasm custom section: a valid, different build to upgrade to. */
 export function variantOf(bytecode, label) {
   const name = Buffer.from('koinos-tools-upgrade-test');
@@ -65,8 +73,8 @@ export async function upgradeRuleTests(t, ctx) {
   });
 
   await t.test('nobody can upload code that was not announced, not even the contract key or the upgrade wallet', async () => {
-    assert.notEqual(await raw(contractKey, buildUpgradeUploadOperations(contract, abi, next)), 'ok');
-    assert.notEqual(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, next)), 'ok');
+    refusedKey(await raw(contractKey, buildUpgradeUploadOperations(contract, abi, next)));
+    refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, next)));
     assert.equal((await read()).currentHash, sha(bytecode));
   });
 
@@ -96,7 +104,7 @@ export async function upgradeRuleTests(t, ctx) {
   });
 
   await t.test('before the 2 days are over the announced code is refused', async () => {
-    assert.notEqual(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, next)), 'ok');
+    refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, next)));
     await assert.rejects(sendUpgradeAction({ ...base, signer: upgrader, action: 'upload', bytecode: next }), /notice is not over/);
     assert.equal((await read()).currentHash, sha(bytecode));
   });
@@ -104,20 +112,23 @@ export async function upgradeRuleTests(t, ctx) {
   await t.test('after the notice: only the exact announced code, with every switch on, signed by the upgrade wallet', async () => {
     await chain.skipTime(NOTICE_MS + 60_000);
     // other code
-    assert.notEqual(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, unknown)), 'ok');
+    refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, unknown)));
     await assert.rejects(sendUpgradeAction({ ...base, signer: upgrader, action: 'upload', bytecode: unknown }), /not a build published/);
     // a safety switch off
     for (const sw of ['authorizes_call_contract', 'authorizes_transaction_application', 'authorizes_upload_contract']) {
       const [up] = buildUpgradeUploadOperations(contract, abi, next);
       up.upload_contract[sw] = false;
-      assert.notEqual(await raw(upgrader, [up]), 'ok', sw);
+      refused(await raw(upgrader, [up]), sw);
     }
     // the contract key or a stranger, even with the right code
-    assert.notEqual(await raw(contractKey, buildUpgradeUploadOperations(contract, abi, next)), 'ok');
-    assert.notEqual(await raw(stranger, buildUpgradeUploadOperations(contract, abi, next)), 'ok');
+    refusedKey(await raw(contractKey, buildUpgradeUploadOperations(contract, abi, next)));
+    refused(await raw(stranger, buildUpgradeUploadOperations(contract, abi, next)));
     // the right code twice in one transaction
     const [twice] = buildUpgradeUploadOperations(contract, abi, next);
-    assert.notEqual(await raw(upgrader, [twice, structuredClone(twice)]), 'ok');
+    refused(await raw(upgrader, [twice, structuredClone(twice)]));
+    // the right code next to an upload for another account (the upgrade wallet's own, which it may sign)
+    const [mine] = buildUpgradeUploadOperations(U, abi, next);
+    refused(await raw(upgrader, [twice, mine]));
     assert.equal((await read()).currentHash, sha(bytecode));
     // the upgrade itself
     const r = await sendUpgradeAction({ ...base, signer: upgrader, action: 'upload', bytecode: next });
@@ -131,7 +142,7 @@ export async function upgradeRuleTests(t, ctx) {
   await t.test('the 7-day window: an announced upgrade not uploaded in time must be announced again', async () => {
     await sendUpgradeAction({ ...base, signer: upgrader, action: 'announce', hash: sha(bytecode) });
     await chain.skipTime(NOTICE_MS + WINDOW_MS + 60_000);
-    assert.notEqual(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, bytecode)), 'ok');
+    refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, bytecode)));
     await assert.rejects(sendUpgradeAction({ ...base, signer: upgrader, action: 'upload', bytecode }), /7 days/);
     assert.equal((await read()).currentHash, sha(next));
     assert.equal(describeUpgrade(await read(), { codes, now: await chainNow() }).level, 'upgradeable');
@@ -143,7 +154,7 @@ export async function upgradeRuleTests(t, ctx) {
     const r = await sendUpgradeAction({ ...base, signer: upgrader, action: 'cancel' });
     assert.equal(r.upgrade.pendingHash, '');
     await chain.skipTime(NOTICE_MS + 60_000);
-    assert.notEqual(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, bytecode)), 'ok');
+    refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, bytecode)));
     await assert.rejects(sendUpgradeAction({ ...base, signer: upgrader, action: 'cancel' }), /No upgrade is announced/);
   });
 
@@ -169,9 +180,10 @@ export async function upgradeRuleTests(t, ctx) {
     assert.equal(r.upgrade.pendingHash, '', 'sealing drops the announced upgrade');
     assert.equal(describeUpgrade(r.upgrade, { codes }).level, 'sealed');
     await chain.skipTime(NOTICE_MS + 60_000);
-    for (const s of [other, upgrader, contractKey]) assert.notEqual(await raw(s, buildUpgradeUploadOperations(contract, abi, bytecode)), 'ok');
+    for (const s of [other, upgrader, contractKey]) (s === contractKey ? refusedKey : refused)(await raw(s, buildUpgradeUploadOperations(contract, abi, bytecode)));
     assert.match(await raw(other, await ops('announce', { hash: sha(bytecode) })), /sealed/);
     assert.match(await raw(other, await ops('offer', { upgrader: U })), /sealed/);
+    assert.match(await raw(other, await ops('accept')), /sealed|offered/);
     await assert.rejects(sendUpgradeAction({ ...base, signer: other, action: 'announce', hash: sha(bytecode) }), /sealed for good/);
     assert.equal((await read()).currentHash, sha(next));
   });
@@ -185,7 +197,7 @@ export async function sealedAtSetupTests(t, { provider, contract, abi, bytecode,
     assert.equal(u.upgrader, '');
     assert.equal(describeUpgrade(u).level, 'sealed');
     for (const s of [contractKey, stranger]) {
-      assert.notEqual(await rawSend(provider, s, buildUpgradeUploadOperations(contract, abi, variantOf(bytecode, 'x'))), 'ok');
+      (s === contractKey ? refusedKey : refused)(await rawSend(provider, s, buildUpgradeUploadOperations(contract, abi, variantOf(bytecode, 'x'))));
       assert.match(await rawSend(provider, s, await buildUpgradeOperations(contract, abi, 'announce', { hash: sha(bytecode) })), /sealed|has not authorized transaction/);
     }
   });

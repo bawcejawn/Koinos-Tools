@@ -219,7 +219,7 @@ export async function readGiftContract({ nodeUrl, provider, address }) {
   const proof = await checkSetupProof(provider, address, { setupTransaction: result?.setup_transaction ?? '', setupHeight: Number(result?.setup_height ?? 0) }, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
   if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, info, reason: `This gift contract can't prove it started empty: ${proof.reason} Don't use it.` };
   const upgrade = await readUpgrade({ provider, contract: address, abi: GIFTS_ABI });
-  const said = describeUpgrade(upgrade, { now: await chainNow(provider).catch(() => Date.now()), codes: TEMPLATE_CODE });
+  const said = describeUpgrade(upgrade, { now: await chainNow(provider).catch(() => Date.now()), codes: TEMPLATE_CODE, mainnet: isMainnetChainId(chainId) });
   if (said.level === 'danger') return { ok: false, codeSha256: state.codeSha256, template, info, upgrade, reason: said.text };
   return { ok: true, codeSha256: state.codeSha256, template, info, upgrade, upgradeText: said.text, upgradeLevel: said.level };
 }

@@ -45,6 +45,12 @@ test('describeUpgrade: sealed, upgradeable, announced, ready, and every danger',
   assert.equal(describeUpgrade(rule({ upgrader: '' }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ notice_ms: 60_000 }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ window_ms: 1 }), { now: NOW }).level, 'danger');
+  // Mainnet: only Koinos Tools' own upgrade wallet (none written in the code yet), so any upgradeable contract,
+  // or one with a wallet offered the role, is refused there; sealed ones are fine.
+  assert.equal(describeUpgrade(rule(), { now: NOW, codes, mainnet: true }).level, 'danger');
+  assert.match(describeUpgrade(rule(), { now: NOW, codes, mainnet: true }).text, /not Koinos Tools' upgrade wallet/);
+  assert.equal(describeUpgrade(rule({ sealed: true, upgrader: '' }), { now: NOW, mainnet: true }).level, 'sealed');
+  assert.equal(describeUpgrade(rule({ offered_upgrader: OTHER }), { now: NOW, codes }).level, 'upgradeable');
 });
 
 test('checkUpgraderChoice: empty seals, a separate Koinos address, never the contract itself', () => {
@@ -68,6 +74,10 @@ test('checkUpgradeAction: only the upgrade wallet, only our builds, only after t
   await no(checkUpgradeAction(rule({ current_hash: OURS }), { ...base, action: 'announce', hash: OURS }), /already the contract/);
   assert.deepEqual(await checkUpgradeAction(rule(), { ...base, action: 'announce', hash: `0x${OURS.toUpperCase()}` }), { sha: OURS });
   await no(checkUpgradeAction(rule(), { ...base, action: 'cancel' }), /No upgrade is announced/);
+  // A second announcement would silently restart the notice: cancel first. An expired one may be replaced.
+  const other = 'd'.repeat(64);
+  await no(checkUpgradeAction(announced(NOW + 1000), { ...base, action: 'announce', hash: other, codes: { ...codes, [other]: 'x' } }), /already announced/);
+  await checkUpgradeAction(announced(NOW - WINDOW_MS - 1), { ...base, action: 'announce', hash: other, codes: { ...codes, [other]: 'x' } });
   await no(checkUpgradeAction(rule(), { ...base, action: 'jump' }), /Unknown upgrade action/);
 
   // Upload: the bytes must be the announced, published build, after the notice and before the window ends.
@@ -86,6 +96,7 @@ test('checkUpgradeAction: only the upgrade wallet, only our builds, only after t
   await no(checkUpgradeAction(rule(), { ...base, action: 'offer', upgrader: 'x' }), /Koinos address/);
   await no(checkUpgradeAction(rule(), { ...base, action: 'offer', upgrader: UPGRADER }), /already the upgrade wallet/);
   await no(checkUpgradeAction(rule(), { ...base, action: 'offer', upgrader: OTHER, contract: OTHER }), /upgrade itself/);
+  await no(checkUpgradeAction(rule(), { ...base, action: 'offer', upgrader: OTHER, contract: '', mainnet: true }), /pull request/);
   await no(checkUpgradeAction(rule(), { ...base, action: 'accept' }), /No new upgrade wallet/);
   await no(checkUpgradeAction(rule({ offered_upgrader: OTHER }), { ...base, action: 'accept' }), /Connect the offered/);
   assert.deepEqual(await checkUpgradeAction(rule({ offered_upgrader: OTHER }), { ...base, action: 'accept', signerAddress: OTHER }), {});

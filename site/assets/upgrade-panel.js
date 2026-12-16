@@ -8,6 +8,7 @@
 import {
   NOTICE_MS, describeUpgrade, readUpgrade, sendUpgradeAction,
 } from '../lib/tools/kit/src/upgrade.js';
+import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { plainError } from './errors.js';
 
 const el = (tag, props = {}, ...children) => {
@@ -82,7 +83,8 @@ export function mountUpgradePanel(root, opts) {
       const provider = opts.provider();
       const u = await readUpgrade({ provider, contract: address, abi: opts.abi });
       const head = await provider.getHeadInfo();
-      const said = describeUpgrade(u, { now: Number(head?.head_block_time ?? Date.now()), codes: opts.codes });
+      const mainnet = isMainnetChainId(await provider.getChainId());
+      const said = describeUpgrade(u, { now: Number(head?.head_block_time ?? Date.now()), codes: opts.codes, mainnet });
       status.className = `result${said.level === 'danger' ? ' bad' : ''}`;
       status.textContent = said.text;
       opts.onNote?.(said.level, said.text);

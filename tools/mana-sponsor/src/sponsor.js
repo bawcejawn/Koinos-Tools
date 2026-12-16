@@ -244,7 +244,9 @@ export async function readStation({ provider, nodeUrl }, address) {
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
   const upgrade = await readUpgrade({ provider, contract: address, abi: MANA_SPONSOR_ABI });
   const head = await provider.getHeadInfo().catch(() => null);
-  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: TEMPLATE_CODE });
+  const upgradeChain = await provider.getChainId().catch(() => '');
+  if (!upgradeChain) return { ...base, info, upgrade, reason: 'The node did not say which chain it is on. Try again.' };
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: TEMPLATE_CODE, mainnet: isMainnetChainId(upgradeChain) });
   if (said.level === 'danger') return { ...base, info, upgrade, reason: said.text };
   const prices = ((await c.functions.get_prices({})).result?.prices ?? []).map(normalizePrice);
   return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level };
