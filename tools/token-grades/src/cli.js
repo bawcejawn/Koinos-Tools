@@ -87,33 +87,112 @@ export function siteFileFetch(siteDir) {
   };
 }
 
+// Every node request gets this long before it is given up (a node that never answers must not hold the run).
+export const REQUEST_MS = 20_000;
+// One token's card gets at most this long (and never past the run's --budget), so one slow token can't eat the run.
+export const CARD_MS = 90_000;
+
+export class TimeUp extends Error {}
+
 /**
- * Grades up to `max` tokens from `file`, stopping when `deadline` (ms) passes. Every token is tried on the
- * nodes in order. Returns a Map address -> entry (a grade, or a failure that keeps the earlier grade).
+ * fetchFn with a time limit on every request: it stops after `ms`, or when `stop` (an AbortSignal) fires,
+ * whichever comes first, and so does reading the answer's body. It gives up even when the wrapped fetch
+ * ignores the signal, so a request that never answers can never hold the run.
  */
-export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {}, notes = [], fetchFn = globalThis.fetch, now = Date.now, log = console.log, card = reportCard }) {
+export function timedFetch(fetchFn, { ms = REQUEST_MS, stop = null } = {}) {
+  return async (href, init = {}) => {
+    // Our own timer, not AbortSignal.timeout: that one does not keep Node running, so a request that never
+    // answers would end the process with nothing written instead of failing in time.
+    const clock = new AbortController();
+    const timer = setTimeout(() => clock.abort(), ms);
+    stop?.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    const signal = AbortSignal.any([clock.signal, init.signal, stop].filter(Boolean));
+    const host = (() => { try { return new URL(href).host; } catch { return String(href).slice(0, 60); } })();
+    const giveUp = () => (stop?.aborted ? new TimeUp('time is up for this token') : new Error(`no answer from ${host} within ${Math.round(ms / 1000)} seconds`));
+    const race = (promise) => new Promise((resolve, reject) => {
+      if (signal.aborted) return reject(giveUp());
+      const onAbort = () => reject(giveUp());
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    });
+    const done = (promise) => promise.finally(() => clearTimeout(timer));
+    let res;
+    try {
+      res = await race(Promise.resolve().then(() => fetchFn(href, { ...init, signal })));
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
+    if (!res || typeof res !== 'object') {
+      clearTimeout(timer);
+      return res;
+    }
+    // A plain copy: a real Response's getters refuse to run on any other object.
+    const wrapped = { ok: res.ok, status: res.status, statusText: res.statusText, headers: res.headers, url: res.url };
+    for (const name of ['json', 'text', 'arrayBuffer']) {
+      if (typeof res[name] === 'function') wrapped[name] = () => done(race(Promise.resolve().then(() => res[name]())));
+    }
+    return wrapped;
+  };
+}
+
+/** Runs one token's card on one node, giving up with TimeUp at `until` (ms on the real clock). */
+async function cardWithin(card, args, { until, fetchFn, requestMs }) {
+  const stop = new AbortController();
+  const wait = Math.max(0, until - Date.now());
+  let timer;
+  const time = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      stop.abort();
+      reject(new TimeUp('time is up for this token'));
+    }, wait);
+  });
+  try {
+    return await Promise.race([card({ ...args, fetchFn: timedFetch(fetchFn, { ms: requestMs, stop: stop.signal }) }), time]);
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+  }
+}
+
+/**
+ * Grades up to `max` tokens from `file`, stopping when `deadline` (ms, on `now`'s clock) passes, even in the
+ * middle of a token's card. Every token is tried on the nodes in order; every node request has `requestMs`.
+ * Returns a Map address -> entry (a grade, or a failure that keeps the earlier grade). Every skip is logged.
+ */
+export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {}, notes = [], fetchFn = globalThis.fetch, now = Date.now, log = console.log, card = reportCard, requestMs = REQUEST_MS, cardMs = CARD_MS }) {
   const results = new Map();
   const byAddress = new Map(file.tokens.map((t) => [t.address, t]));
-  for (const address of pickBatch(file, max)) {
+  const nameOf = (address) => (byAddress.get(address)?.symbol ? `${byAddress.get(address).symbol} (${address})` : address);
+  const batch = pickBatch(file, max);
+  for (const [i, address] of batch.entries()) {
     if (now() >= deadline) {
-      log('Time is up for this run: the rest wait for the next one.');
+      log(`Time is up for this run: ${batch.length - i} token(s) wait for the next one (next: ${nameOf(address)}).`);
       break;
     }
+    // The run's deadline is on `now`'s clock; the timers run on the real clock.
+    const until = Date.now() + Math.min(cardMs, Math.max(0, deadline - now()));
     let lastError = null;
     for (const url of nodes) {
       try {
-        const c = await card({ url, token: address, network: 'mainnet', files, notes, fetchFn, limits: RUN_LIMITS });
+        const c = await cardWithin(card, { url, token: address, network: 'mainnet', files, notes, limits: RUN_LIMITS }, { until, fetchFn, requestMs });
         results.set(address, entryFromCard(c, now()));
         log(`${byAddress.get(address)?.symbol ?? address}: ${c.grade.letter} (${c.grade.score})`);
         lastError = null;
         break;
       } catch (e) {
         lastError = e;
+        if (e instanceof TimeUp) {
+          log(`Skipped ${nameOf(address)}: time ran out while reading it from ${url}.`);
+          break;
+        }
+        log(`${url} did not grade ${nameOf(address)}: ${String(e.message).slice(0, 160)}`);
       }
     }
     if (lastError) {
+      // A failure (even running out of time) moves the token behind the others, so it never blocks every run.
       results.set(address, failedEntry(lastError, now(), byAddress.get(address)));
-      log(`${address}: could not be graded (${String(lastError.message).slice(0, 120)})`);
+      if (!(lastError instanceof TimeUp)) log(`${address}: could not be graded (${String(lastError.message).slice(0, 120)})`);
     }
   }
   return results;
@@ -147,7 +226,8 @@ export async function main(argv, { fetchFn = globalThis.fetch, log = console.log
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main(process.argv.slice(2)).catch((e) => {
+  // Exit as soon as the list is written: a request a node never answered must not keep the step open.
+  main(process.argv.slice(2)).then(() => process.exit(0), (e) => {
     console.error(`token-grades: ${e.message}`);
     process.exit(1);
   });
