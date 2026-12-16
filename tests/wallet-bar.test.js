@@ -180,7 +180,7 @@ test('Connect gives up after 10 seconds and offers Cancel and Install Kondor, wi
   assert.match(code, /href: KONDOR_URL/);
   assert.doesNotMatch(code, /el\.disabled = false/, 'never re-enable what a busy page greyed');
   assert.match(code, /if \(event\.walletRestore \|\| usingPocket\(\)\) return/);
-  assert.match(code, /Cancelled\. Nothing was signed\./);
+  assert.match(code, /Cancelled waiting for Kondor\. Nothing was signed\./);
 });
 
 test('the website shell stays: wallet.js loads it and mounts the bar in its top bar', () => {

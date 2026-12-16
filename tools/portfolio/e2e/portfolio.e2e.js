@@ -153,13 +153,17 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.waitForFunction(() => /Done:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
       const total = await page.textContent('#total');
       assert.match(total, /This wallet holds about \$[\d,]+\.\d\d \([\d.]+ KOIN\) at today's pool prices\./);
-      assert.match(total, /Selling it all now, one token at a time on KoinDX, would pay about/);
-      assert.match(total, /1 KOIN ≈ \$0\.015\d, from the KoinDX dollar pools \(little money in them: rough\)/);
+      assert.match(total, /Selling it all now, one token at a time in its deepest pool, would pay about/);
+      assert.match(total, /1 KOIN ≈ \$0\.015\d, from the A Few Pools and KoinDX dollar pools \(little money in them: rough\)/);
       assert.match(total, /1 token is not in the total/);
       const rows = await page.textContent('#rows');
       assert.match(rows, /vETH/);
       assert.match(rows, /74\.3% less than the pool price/);
-      assert.match(rows, /A copy of .*not the real one/);
+      // A copy is junk: hidden until Show hidden is ticked, then shown with its warning.
+      assert.doesNotMatch(rows, /A copy of/);
+      assert.equal(await page.isHidden('#spam-line'), false);
+      await page.check('#show-spam');
+      assert.match(await page.textContent('#rows'), /A copy of .*not the real one/);
       assert.equal(await page.getAttribute('#rows a[href*="koinosscan"]', 'rel'), 'noopener noreferrer');
       for (const m of calls) assert.ok(reads.has(m), `not a read: ${m}`);
       assert.deepEqual(problems, []);

@@ -195,6 +195,8 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     // A link from the allowance checker picks the approvals recipe and the address (item 75).
     await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/?recipe=approvals&address=${me}`);
     await page.waitForFunction(() => document.querySelector('#recipe').value === 'approvals');
+    assert.equal(await page.isVisible('#recipe'), false, 'the paused form stays hidden');
+    await page.evaluate(() => { document.getElementById('paused-recipes').hidden = false; });
     assert.equal(await page.inputValue('#address'), me);
     assert.equal(await page.isHidden('[data-input="token"]'), false);
     await page.click('#form button[type="submit"]');

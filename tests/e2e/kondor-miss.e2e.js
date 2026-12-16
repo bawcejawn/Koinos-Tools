@@ -48,6 +48,8 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     await page.waitForSelector('#kondor-cancel');
     await page.click('#kondor-cancel');
     await page.waitForFunction(() => /Cancelled/.test(document.querySelector('#status')?.textContent ?? ''));
+    // Our own Cancel, not a "no" in a wallet: never blamed on Pocket Signer (it once said "You said no in Pocket Signer").
+    assert.doesNotMatch(await page.textContent('#status'), /Pocket Signer|said no/);
     assert.equal(await page.locator('#kondor-wait').count(), 0);
     assert.equal(await page.isDisabled('#check'), false);
     assert.equal(await page.isDisabled('#connect'), false);

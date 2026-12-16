@@ -122,7 +122,11 @@ test('token profile page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#make-sign');
     await page.waitForSelector('#made:not([hidden])');
     assert.equal(asked.length, 1);
-    assert.equal(asked[0], shown, 'Kondor was asked to sign exactly the message shown');
+    // Sign makes the message again with a fresh time and shows it before Kondor opens,
+    // so compare with what the page shows now; before the click it can differ only in that time.
+    assert.equal(asked[0], await page.textContent('#make-message'), 'Kondor was asked to sign exactly the message shown');
+    const noTime = (m) => m.replace(/^Signed:.*$/m, '');
+    assert.equal(noTime(asked[0]), noTime(shown), 'only the time changed since the preview');
     made = await page.textContent('#made-link');
     const entry = readProfileLink(new URL(made).hash);
     assert.equal(readProfileMessage(entry.message).token, token);
