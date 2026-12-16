@@ -7,7 +7,7 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  ADDRESS, DEFAULT_PRICES, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
   checkRules, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readSender, readStation, readTicket,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
@@ -16,6 +16,8 @@ import {
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { mountUpgradePanel } from '../assets/upgrade-panel.js';
+import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], station: '', read: null, tokens: new Map(), pending: null, busy: false, bytecode: null };
@@ -132,7 +134,8 @@ async function openStation() {
     state.station = address;
     state.read = read;
     const rc = BigInt(await provider.getAccountRc(address));
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li));
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    setTimeout(() => upgrades.refresh(), 0); // (after the page script has run: the box is drawn further down)
     const priceRows = [];
     for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren();
     for (const p of read.prices) {
@@ -365,6 +368,16 @@ async function loadCode() {
 }
 loadCode();
 
+// Who can change the station's code (sealed, or Koinos Tools' own station: openly, after a 2-day notice), and the
+// upgrade wallet's buttons.
+const upgrades = mountUpgradePanel($('upgrade-panel'), {
+  abi: MANA_SPONSOR_ABI, codes: TEMPLATE_CODE, codeUrl: '../lib/mana-sponsor/mana-sponsor.wasm',
+  contract: () => (ADDRESS.test($('station').value.trim()) ? $('station').value.trim() : ''),
+  provider: () => conn().provider, network: () => conn().net.network,
+  accounts: () => state.accounts.map((a) => a.address), signerFor: (a) => signerFor(a),
+});
+$('upgrade-panel').closest('details').addEventListener('toggle', (e) => { if (e.target.open) upgrades.refresh(); });
+
 $('setup').addEventListener('click', async () => {
   if (state.busy) return;
   const account = $('setup-account').value;
@@ -377,7 +390,7 @@ $('setup').addEventListener('click', async () => {
     const koin = net.network === 'mainnet' ? MAINNET_KOIN : (params.get('koin') ?? '');
     const done = await setupStation({
       provider, nodeUrl, signer: signerFor(account), bytecode: state.bytecode, network: net.network,
-      settings: { koin, owner, rules: { ...STARTING_RULES } }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),
+      settings: { koin, owner, rules: { ...STARTING_RULES }, upgrader: $('setup-upgrader').value.trim() }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),
     });
     say('setup-status', `Done: your station is at ${done.wallet}. Send it KOIN for Mana, then open it in step 1.`, 'good');
     $('station').value = done.wallet;

@@ -21,7 +21,7 @@ Page: https://koinos-tools.pages.dev/gift-links/
 
 ## Gift links (for a friend with no wallet yet)
 
-- `contract/assembly/Gifts.ts`: the shared gift contract (template `koinos-tools-gifts/1`, MIT). `create` puts
+- `contract/assembly/Gifts.ts`: the shared gift contract (template `koinos-tools-gifts/2`, MIT). `create` puts
   tokens in a gift locked to a one-time gift key's address; `claim` checks the gift key's signature of
   "send gift N to wallet W" (with this chain and contract in it) and pays only W; `take_back` returns the
   tokens to the giver (the giver any time while open, anyone after it expires). No owner, no fee, sealed

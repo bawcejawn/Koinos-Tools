@@ -1,4 +1,4 @@
-// Easter egg hunt: read one egg basket contract (koinos-tools-egg-hunt/1) and put it in plain words. Runs in Node.js
+// Easter egg hunt: read one egg basket contract (koinos-tools-egg-hunt/2) and put it in plain words. Runs in Node.js
 // 22+ and in the browser. READ ONLY: every read goes through the starter kit's client (tools/kit/src/chain-read.js),
 // which refuses anything that writes, and every answer is decoded with fixed code here (no ABI from the chain).
 //
@@ -7,11 +7,16 @@
 
 import { addressBytes, base58Encode, bytesField, concatBytes, formatUnits, readFields, uint64Field } from '../../kit/src/chain-read.js';
 import { ENTRY } from './abi.js';
+import { describeUpgrade, readUpgradeWith } from '../../kit/src/upgrade.js';
+import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
-export const TEMPLATE = 'koinos-tools-egg-hunt/1';
+export const TEMPLATE = 'koinos-tools-egg-hunt/2';
 // SHA-256 of every egg hunt build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '93274de46dafcbdb95ddded81ae5d1dbf7393996b41a9a6e93479491d6c75184': TEMPLATE,
+  // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js). The site's own basket gets an upgrade
+  // wallet (2-day notice before new code); every basket other people make is sealed for good. /1 (93274de4…) was
+  // never on mainnet, so it is dropped.
+  '3665d17f6ebfcf0e125f1d9d401d7f7bfc6ad2a902542a90103549c153e1a550': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -120,8 +125,9 @@ export function whyNot(egg, now) {
 // ---------- reading ----------
 
 /**
- * Checks the address runs an egg hunt build published here, put on the chain sealed, and set up; reads its settings.
- * Returns { ok: true, settings, codeSha256 } or { ok: false, reason }.
+ * Checks the address runs an egg hunt build published here, put on the chain with its key locked out, and set up;
+ * reads its settings and its upgrade rule (sealed for good, or upgradeable by an upgrade wallet after a 2-day notice).
+ * Returns { ok: true, settings, codeSha256, upgrade, upgradeText, upgradeLevel } or { ok: false, reason }.
  */
 export async function readBasket(reader, address) {
   await addressBytes(address);
@@ -134,7 +140,11 @@ export async function readBasket(reader, address) {
   }
   const settings = decodeSettings(await reader.readContract(address, ENTRY.get_settings));
   if (!settings.owner) return { ok: false, codeSha256: code.codeSha256, reason: 'This basket was never set up.' };
-  return { ok: true, codeSha256: code.codeSha256, settings };
+  const upgrade = await readUpgradeWith(reader, address);
+  const [head, chainId] = await Promise.all([reader.headInfo(), reader.chainId()]);
+  const said = describeUpgrade(upgrade, { now: head.time || Date.now(), codes: TEMPLATE_CODE, mainnet: isMainnetChainId(chainId) });
+  if (said.level === 'danger') return { ok: false, codeSha256: code.codeSha256, settings, upgrade, reason: said.text };
+  return { ok: true, codeSha256: code.codeSha256, settings, upgrade, upgradeText: said.text, upgradeLevel: said.level };
 }
 
 export async function readEgg(reader, basket, id) {

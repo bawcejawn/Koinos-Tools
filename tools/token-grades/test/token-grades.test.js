@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   GRADES_STANDARD, ago, emptyGrades, entryFromCard, failedEntry, gradeCounts, mergeGrades, pickBatch, pickTokens,
   tokensFromMemory, validateGrades,
 } from '../src/token-grades.js';
-import { gradeBatch, loadPrevious, main, parseArgs, siteFileFetch } from '../src/cli.js';
+import { gradeBatch, loadPrevious, main, parseArgs, siteFileFetch, timedFetch } from '../src/cli.js';
 import { DATA_DIR } from '../../chain-memory/src/memory.js';
+import { spawn } from 'node:child_process';
 
 const A1 = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
 const A2 = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
@@ -196,22 +197,6 @@ test('a batch: grades in order, tries the next node, stops at the deadline, keep
   assert.equal(late.size, 0);
 });
 
-test('a card that never ends is cut at the deadline, and each grade is handed over as soon as it is made', async () => {
-  // Live 2026-12-16: the PC runner stopped the step at 8 minutes while a card was still reading, and the 5 grades made
-  // before it were never written. Now a card can't run past the deadline, and onResult saves after every grade.
-  const file = emptyGrades(tokensFromMemory(index), stamp);
-  let calls = 0;
-  const fake = async () => (calls++ === 0 ? card('B', 80) : new Promise(() => {}));
-  const saved = [];
-  const started = Date.now();
-  const results = await gradeBatch(file, { max: 5, deadline: Date.now() + 80, nodes: ['https://one.test', 'https://two.test'], log: () => {}, card: fake, onResult: (r) => saved.push(r.size) });
-  assert.ok(Date.now() - started < 2000, 'stopped at the deadline');
-  assert.equal(results.size, 1);
-  assert.equal([...results.values()][0].letter, 'B');
-  assert.deepEqual(saved, [1]);
-  assert.equal(calls, 2, 'the hanging card is not tried again on the next node after time is up');
-});
-
 test('the scheduled run writes a valid list and carries grades from the published one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'grades-run-'));
   try {
@@ -243,4 +228,91 @@ test('the repo copy lists every token in chain memory and passes the checks', ()
   const memory = JSON.parse(readFileSync(join(DATA_DIR, 'contract-index.json'), 'utf8'));
   assert.deepEqual(file.tokens.map((t) => t.address), tokensFromMemory(memory).map((t) => t.address), 'run npm run token-grades');
   assert.equal(file.scannedTo, memory.scannedTo);
+});
+
+// Regression (Carl's PC runner, 2026-12-16): one node request that never answered held the step past its
+// --budget until the runner killed it at 8 minutes, and that run's grades were lost.
+const never = () => new Promise(() => {});
+
+test('every node request has a time limit, even when the fetch ignores its signal', async () => {
+  const slow = timedFetch(never, { ms: 50 });
+  await assert.rejects(slow('https://api.koinos.io/'), /no answer from api\.koinos\.io within 0 seconds/);
+  const hangingBody = timedFetch(async () => ({ ok: true, status: 200, json: never }), { ms: 50 });
+  const res = await hangingBody('https://node.test/');
+  assert.equal(res.ok, true);
+  await assert.rejects(res.json(), /no answer from node\.test/);
+  const fine = timedFetch(async (_href, init) => ({ ok: true, status: 200, json: async () => ({ signal: init.signal instanceof AbortSignal }) }), { ms: 50 });
+  assert.deepEqual(await (await fine('https://node.test/')).json(), { signal: true }, 'the request gets a signal to stop');
+  // A real Response keeps working through the wrapper.
+  const real = timedFetch(async () => new Response('{"a":1}', { status: 200 }), { ms: 1000 });
+  const r = await real('https://node.test/');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { a: 1 });
+});
+
+test('a card that never finishes is cut at the budget, logged with its node and token, and the run ends', async () => {
+  const file = emptyGrades(tokensFromMemory(index), stamp);
+  const lines = [];
+  const hanging = async ({ fetchFn }) => {
+    await fetchFn('https://api.koinos.io/');
+    return card('A', 99);
+  };
+  const started = Date.now();
+  const results = await gradeBatch(file, {
+    max: 5, deadline: Date.now() + 300, nodes: ['https://api.koinos.io', 'https://two.test'], fetchFn: never, log: (l) => lines.push(l), card: hanging, requestMs: 60_000,
+  });
+  assert.ok(Date.now() - started < 1500, `ended at the budget (${Date.now() - started} ms)`);
+  const [first] = [...results.keys()];
+  assert.match(results.get(first).problem, /time is up/, 'the cut token waits behind the others next time');
+  assert.ok(lines.some((l) => /^Skipped .*: time ran out while reading it from https:\/\/api\.koinos\.io\.$/.test(l)), lines.join('\n'));
+  assert.ok(lines.some((l) => /^Time is up for this run: \d+ token\(s\) wait/.test(l)), lines.join('\n'));
+});
+
+test('a node that never answers is given up per request, logged, and the next node grades the token', async () => {
+  const file = emptyGrades(tokensFromMemory(index), stamp);
+  const lines = [];
+  const fetchFn = (href) => (href.startsWith('https://stuck.test') ? never() : Promise.resolve({ ok: true, status: 200, json: async () => ({}) }));
+  const reads = async ({ url, fetchFn: f }) => {
+    await (await f(`${url}/`)).json();
+    return card('B', 80);
+  };
+  const results = await gradeBatch(file, {
+    max: 1, deadline: Date.now() + 10_000, nodes: ['https://stuck.test', 'https://ok.test'], fetchFn, log: (l) => lines.push(l), card: reads, requestMs: 50,
+  });
+  assert.equal([...results.values()][0].letter, 'B');
+  assert.ok(lines.some((l) => /^https:\/\/stuck\.test did not grade .*no answer from stuck\.test within/.test(l)), lines.join('\n'));
+});
+
+test('the command ends within --budget plus a little and still writes grades.json when no node ever answers', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'grades-hang-'));
+  try {
+    const memory = join(dir, 'memory');
+    const site = join(dir, 'site');
+    for (const d of [memory, site]) mkdirSync(d);
+    writeFileSync(join(memory, 'contract-index.json'), JSON.stringify(index));
+    const out = join(dir, 'grades.json');
+    // A preload makes every fetch in the child hang forever, like the node did on the runner.
+    const preload = join(dir, 'never.mjs');
+    writeFileSync(preload, 'globalThis.fetch = () => new Promise(() => {});\n');
+    const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+    const started = Date.now();
+    const child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, cli, '--memory', memory, '--out', out, '--site', site, '--grade', '20', '--budget', '2'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let log = '';
+    child.stdout.on('data', (d) => { log += d; });
+    child.stderr.on('data', (d) => { log += d; });
+    const code = await new Promise((resolve) => {
+      const kill = setTimeout(() => child.kill('SIGKILL'), 30_000);
+      child.on('exit', (c) => { clearTimeout(kill); resolve(c); });
+    });
+    const took = Date.now() - started;
+    assert.equal(code, 0, log);
+    assert.ok(took < 2000 + 5000, `ended within the budget plus a small margin (${took} ms)\n${log}`);
+    const file = JSON.parse(readFileSync(out, 'utf8'));
+    assert.deepEqual(validateGrades(file), []);
+    assert.equal(file.tokens.length, 2);
+    assert.match(log, /Skipped .*time ran out while reading it from https:\/\/api\.koinos\.io/);
+    assert.match(log, /Wrote .*grades\.json: 2 tokens/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

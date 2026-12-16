@@ -17,9 +17,11 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | the page offers only listed builds |
 | `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |
 | `tools/book-sponsor` (Book Mana sponsor) | `fdc1ebd4…` | **live**: the first sponsor (`1PZcw…`, 1 KOIN cap) and the second one the book uses now (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`, real claims ON) | none |
-| `tools/gift-links` (Gift links) | `4deee577…` | no | Carl's upload after the follow-up audit |
-| `tools/airdrop-claims` (Airdrop claims) | `91d5389a…` | no | Carl's upload after the follow-up audit |
-| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit |
+| `tools/gift-links` (Gift links) | `d6f5642a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
+| `tools/airdrop-claims` (Airdrop claims) | `0ddf78d0…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
+| `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | the site's own basket: Carl's upload after the Dec 17 audit, with his upgrade wallet; baskets other people make are sealed |
+| `tools/mana-sponsor` (Mana Station) | `dddd549f…` | no | Carl's own station: upload after the Dec 17 audit, with his upgrade wallet; stations other people make are sealed |
+| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 <!-- /current-builds -->
@@ -356,7 +358,7 @@ has) checked against a model of what each link was paid. The independent review 
 A node's history can lag its blocks: until it catches up, the page trusts the receipt stored with the
 block itself (never the one from sending).
 
-### Gift links (item 54, new contract `koinos-tools-gifts/1`)
+### Gift links (item 54, new contract `koinos-tools-gifts/2`)
 
 The escrow's safety patterns (lock first, fee tokens refused, direct calls only, sealed code). The chain test
 covers make, claim, take back, expiry, a claim copied from the network and pointed at another wallet, a relay
@@ -411,6 +413,10 @@ different from what is written here.
 1. On a spare PC, paste the one line from "How to run every test yourself". Wait for `EVERYTHING PASSED`.
 2. Check that PR 84 (airdrop claims), PR 85 (cross-chain fixes) and PR 87 (this report) are merged on GitHub
    (Pull requests tab, Closed).
+
+**Gift links, airdrop claims, the site's egg basket and Mana Station** are upgradeable openly (2-day notice, a separate
+upgrade-only Kondor account): follow [ops/upgradeable-contracts.md](ops/upgradeable-contracts.md). Its first step puts the
+upgrade wallet's address in the code; until then every mainnet set-up is sealed for good.
 
 **For each shared contract you upload (airdrop claims first; escrow only if A Few Pools will use it):**
 1. Open Kondor, click your account name at the top, then **Create new account**. Name it after the

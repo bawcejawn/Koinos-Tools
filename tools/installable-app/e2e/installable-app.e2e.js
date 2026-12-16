@@ -134,4 +134,53 @@ test('installable app', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(errors, []);
     await context.close();
   });
+
+  await t.test('"Get the app" on every page: one tap installs where the browser can, else the 3 taps (iPhone too)', async () => {
+    // A browser with no install box: the taps.
+    let context = await browser.newContext();
+    let page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${site}/glossary/`);
+    await page.waitForSelector('.site-app-button');
+    assert.match(await page.textContent('.site-app-button'), /Get the app/);
+    await page.click('.site-app-button');
+    await page.waitForSelector('.site-app-panel:not([hidden])');
+    assert.match(await page.textContent('.site-app-title'), /as an app in 3 taps/);
+    assert.equal(await page.locator('.site-app-panel li').count(), 3);
+    assert.equal(await page.getAttribute('.site-app-panel a', 'href'), `${site}/installable-app/`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isHidden('.site-app-panel'), true);
+    await context.close();
+    // An iPhone: Safari's Share, Add to Home Screen; only the 📲 shows on a small screen.
+    context = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 800 } });
+    page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${site}/`);
+    await page.waitForSelector('.site-app-button');
+    assert.equal(await page.isHidden('.site-app-label'), true);
+    await page.click('.site-app-button');
+    await page.waitForSelector('.site-app-panel:not([hidden])');
+    assert.match(await page.textContent('.site-app-title'), /iPhone/);
+    assert.match(await page.textContent('.site-app-panel'), /Add to Home Screen/);
+    await context.close();
+    // A browser that can install (Chrome on Android): one tap opens its own install box.
+    context = await browser.newContext();
+    page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${site}/glossary/`);
+    await page.waitForSelector('.site-app-button');
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { globalThis.prompted = true; };
+      e.userChoice = Promise.resolve({ outcome: 'accepted' });
+      dispatchEvent(e);
+    });
+    await page.click('.site-app-button');
+    await page.waitForFunction(() => /Installed/.test(document.querySelector('.site-app-button').textContent));
+    assert.equal(await page.evaluate(() => globalThis.prompted), true);
+    assert.match(await page.textContent('.site-app-title'), /in your apps/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
 });

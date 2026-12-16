@@ -1,11 +1,22 @@
-// The airdrop claims contract's messages and methods, in one place. generate.js writes
-// assembly/index.ts, assembly/proto.ts, airdrop-claims.proto, airdrop-claims-abi.json and ../src/abi.js
-// from this file, and a test checks they are up to date (no protoc download needed to build).
+// The airdrop claims contract's messages and methods, in one place. `node scripts/contract-codegen.js
+// tools/airdrop-claims/contract` writes assembly/index.ts, assembly/proto.ts, assembly/Upgrade.ts,
+// airdrop-claims.proto, airdrop-claims-abi.json and ../src/abi.js from this file, and a test checks they are up to
+// date (no protoc download needed to build).
 //
 // Field types: string, bytes, address (bytes shown as a Koinos address), uint32, uint64, bool,
 // msg:<name> (one message), list:<name> (repeated message), list:address (repeated address).
 
+export const DIR = 'tools/airdrop-claims/contract';
+export const TITLE = 'Koinos Tools airdrop claims (koinos-tools-airdrop-claims/5)';
 export const PACKAGE = 'claims';
+export const CLASS = 'AirdropClaims';
+export const NAME = 'airdrop-claims';
+export const ABI_EXPORT = 'CLAIMS_ABI';
+// Room for 100 addresses in one add_recipients call (the SDK's default is 1 KB).
+export const BUFFER_SIZE = 16384;
+// The shared upgrade rule (scripts/contract-upgrade/Upgrade.ts.tmpl): an upgrade wallet set at set up may upload
+// new code only after a 2-day public notice; no upgrade wallet = sealed for good.
+export const UPGRADEABLE = true;
 
 // [field number, name, type]
 export const MESSAGES = {
@@ -60,6 +71,8 @@ export const MESSAGES = {
   balance_of_args: [[1, 'owner', 'address']],
   transfer_args: [[1, 'from', 'address'], [2, 'to', 'address'], [3, 'value', 'uint64']],
   burn_args: [[1, 'from', 'address'], [2, 'value', 'uint64']],
+  // upgrader: the separate upgrade wallet, or empty to seal the code for good
+  initialize_args: [[1, 'upgrader', 'address']],
   // events
   recipients_event: [[1, 'id', 'uint64'], [2, 'recipients', 'list:recipient']],
   claimed_event: [[1, 'id', 'uint64'], [2, 'address', 'address'], [3, 'amount', 'uint64'], [4, 'token', 'address']],
@@ -69,12 +82,12 @@ export const MESSAGES = {
 // Entry point = the first 4 bytes of sha256(method name).
 // [name, argument, return, read only, description]
 export const METHODS = [
-  ['get_info', 'empty_object', 'contract_info', true, 'Template name, whether the code is locked forever, and the limits'],
+  ['get_info', 'empty_object', 'contract_info', true, 'Template name, whether the contract key is locked out (all three authorizes on), and the limits'],
   ['get_campaign', 'id_args', 'campaign', true, 'One airdrop: token, totals, expiry and status'],
   ['get_campaigns', 'get_campaigns_args', 'campaign_list', true, 'Airdrops in order, after an id (0 = from the start)'],
   ['get_claim', 'claim_args', 'claim_info', true, 'What one address can claim from one airdrop'],
   ['get_claims', 'get_claims_args', 'claim_list', true, 'Every airdrop an address is in, after an airdrop id (0 = from the start)'],
-  ['initialize', 'empty_object', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, records the set-up (AB-125) and the upgrade wallet (none = sealed for good)'],
   ['create', 'create_args', 'uint64', false, 'Start an airdrop with tokens already sent to this contract in the same transaction'],
   ['add_recipients', 'add_recipients_args', 'empty_object', false, 'Creator: add addresses and amounts (before it opens)'],
   ['open', 'id_args', 'empty_object', false, 'Creator: open it for claims once every token is given to someone (no changes after this)'],

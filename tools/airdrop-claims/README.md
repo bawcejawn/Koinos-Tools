@@ -10,7 +10,7 @@ anyone types an address to see every airdrop waiting for it.
 
 | Folder | What it is |
 |---|---|
-| [`contract/`](contract/) | The claims contract in AssemblyScript (MIT). `messages.js` is the one source for its messages and methods; `generate.js` writes `assembly/index.ts`, `assembly/proto.ts`, `airdrop-claims.proto`, `airdrop-claims-abi.json` and `src/abi.js` from it (no protoc). `wasm.sha256` is the published build. |
+| [`contract/`](contract/) | The claims contract in AssemblyScript (MIT). `messages.js` is the one source for its messages and methods; `node scripts/contract-codegen.js tools/airdrop-claims/contract` writes `assembly/index.ts`, `assembly/proto.ts`, `assembly/Upgrade.ts`, `airdrop-claims.proto`, `airdrop-claims-abi.json` and `src/abi.js` from it (no protoc). `wasm.sha256` is the published build. |
 | [`contract/test-relay/`](contract/test-relay/) | TEST ONLY: a fake token that tries to steal through the claims contract. Built into `build-test/`, uploaded only by the end-to-end test on the local chain. Never use it anywhere else. |
 | [`src/claims.js`](src/claims.js) | Builds the operations (create, add, open, claim, cancel, burn, upload), reads airdrops and claims page by page, checks a claims contract is the published, locked build, and says end dates in plain words. |
 | [`src/setup.js`](src/setup.js) | Sends the setup transactions one by one from the creator's wallet, with the airdrop tool's protection against locking tokens twice; and a plain sender for claims, cancel and burn. |

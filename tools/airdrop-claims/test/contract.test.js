@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FILES, entryPoint } from '../contract/generate.js';
-import { METHODS } from '../contract/messages.js';
+import { entryPoint, filesFor } from '../../../scripts/contract-codegen.js';
+import * as messages from '../contract/messages.js';
+
+const { METHODS } = messages;
 import { CLAIMS_ABI, ENTRY } from '../src/abi.js';
 import { CLAIMS_SHA256, LIMITS, TEMPLATE } from '../src/claims.js';
 
@@ -11,8 +13,8 @@ const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
 const src = read('assembly/AirdropClaims.ts');
 
-test('generated files are up to date (run: node tools/airdrop-claims/contract/generate.js)', () => {
-  for (const [file, make] of Object.entries(FILES)) assert.equal(read(file), make(), file);
+test('generated files are up to date (run: node scripts/contract-codegen.js tools/airdrop-claims/contract)', () => {
+  for (const [file, text] of Object.entries(filesFor(messages))) assert.equal(read(file), text, file);
 });
 
 test('entry points: sha256 of the name; the chain calls authorize; KCS-4 calls use the standard ids', () => {
@@ -55,12 +57,13 @@ test('the contract says the rules the page promises', () => {
   assert.match(src, new RegExp(`export const MIN_EXPIRY_MS: u64 = ${LIMITS.minExpiryMs};`));
   assert.match(src, new RegExp(`export const MAX_EXPIRY_MS: u64 = ${LIMITS.maxExpiryMs};`));
   assert.match(src, new RegExp(`export const MAX_TITLE: i32 = ${LIMITS.title};`));
-  // authorize: no to everything but a call this contract itself made.
+  // authorize: no to everything but a call this contract itself made, and new code only by the upgrade rule.
   const auth = src.slice(src.indexOf('authorize(args'));
   assert.match(auth, /r\.value = false;/);
   assert.match(auth, /authorization_type\.contract_call && args\.call != null/);
   assert.match(auth, /Arrays\.equal\(args\.call!\.caller, this\.contractId\)/);
-  assert.doesNotMatch(auth, /contract_upload|transaction_application/, 'upload and transaction must stay refused');
+  assert.match(auth, /authorization_type\.contract_upload\) r\.value = this\.upgrade\.allowsUpload\(\);/, 'new code only by the upgrade rule');
+  assert.doesNotMatch(auth, /transaction_application/, 'transactions paid as this contract must stay refused');
   // create refuses to work unless all three switches are on.
   assert.match(src, /authorizes_upload_contract && meta!\.authorizes_call_contract && meta!\.authorizes_transaction_application/);
   // The only token moves: cancel (to the creator), claim (to the listed address), burn_expired.
@@ -122,12 +125,13 @@ test('first-come rules the page promises are in the contract', async () => {
 });
 
 test('AB-125: initialize refuses an address holding data in any space, and nothing changes before it', () => {
-  const at = src.indexOf('  initialize(): claims.empty_object {');
+  const at = src.indexOf('  initialize(args: claims.initialize_args): claims.empty_object {');
   assert.ok(at > 0);
   const init = src.slice(at, src.indexOf('\n  }\n', at));
   for (const space of ['setup', 'state', 'campaigns', 'entries', 'locked']) assert.match(init, new RegExp(`this\\.${space}\\.`), space);
   assert.match(init, /already holds data from other code/);
   assert.match(init, /this\.codeLocked\(\)/);
+  assert.match(init, /this\.upgrade\.init\(args\.upgrader\);/, 'the upgrade wallet (or none: sealed) is set once, at set up');
   const spaces = [...src.matchAll(/const ([A-Z_]+)_SPACE_ID = (\d+);/g)].map((m) => m[1]);
   assert.deepEqual(spaces, ['STATE', 'CAMPAIGNS', 'CLAIMS', 'LOCKED', 'SETUP']);
   for (const fn of ['create(args', 'add_recipients(args', 'open(args', 'cancel(args', 'claim(args', 'burn_expired(args']) {

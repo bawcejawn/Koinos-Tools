@@ -1,4 +1,4 @@
-// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/1"), also called a Mana Station. MIT licensed.
+// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/2"), also called a Mana Station. MIT licensed.
 // Built from Carl's Mana Station design (bawcejawn/mana-station), cut down to what a station needs.
 //
 // The station is a contract account that holds KOIN; its Mana comes from that KOIN and refills by itself. It pays
@@ -24,13 +24,16 @@
 // should set the limit close to what they need. Counters are kept even if the transaction later fails, and a
 // transaction the station refuses costs it nothing (the node turns it away).
 //
-// Code locked forever: uploaded with all three "authorizes" switches on; after set up the station address's key can
-// do nothing, and the contract only lets itself move its own KOIN (in withdraw).
+// Uploaded with all three "authorizes" switches on; after set up the station address's key can do nothing, and the
+// contract only lets itself move its own KOIN (in withdraw). New code: only by the shared upgrade rule (Upgrade.ts,
+// Carl 2026-12-16): an upgrade wallet set at set up announces the new code's sha256 on chain, and only that code,
+// after a 2-day notice, can be uploaded. Stations other people make are set up with no upgrade wallet: sealed for good.
 
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol } from "@koinos/sdk-as";
 import { sponsor } from "./proto";
+import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-mana-sponsor/1";
+export const TEMPLATE = "koinos-tools-mana-sponsor/2";
 export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
 
 const MANA: u64 = 100_000_000;                  // 1 Mana in base units
@@ -119,6 +122,7 @@ function tier(p: sponsor.price, days: u32): u64 {
 
 export class ManaSponsor {
   contractId: Uint8Array = System.getContractId();
+  upgrade: Upgrade = new Upgrade(this.contractId);
   why: string = "";
   left: u64 = 0;
 
@@ -799,12 +803,13 @@ export class ManaSponsor {
     n.setup_transaction = System.getTransactionField("id")!.bytes_value;
     n.setup_height = System.getHeadInfo().head_topology!.height;
     this.info.put(n);
+    this.upgrade.init(args.upgrader);
     return new sponsor.empty_object();
   }
 
   // Before set up: only the new address's own key (to upload and initialize).
   // After: pay only for transactions decide() allows; act only for itself (withdraw moving its own KOIN);
-  // never upload new code.
+  // new code only by the upgrade rule (announced, 2 days later, signed by the upgrade wallet).
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     const i = this.info.get()!;
     if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
@@ -812,6 +817,7 @@ export class ManaSponsor {
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
       return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId));
     }
+    if (args.type == authority.authorization_type.contract_upload) return new authority.authorize_result(this.upgrade.allowsUpload());
     return new authority.authorize_result(false);
   }
 }

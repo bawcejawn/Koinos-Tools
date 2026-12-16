@@ -417,7 +417,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // a fake airdrop (space 1), claim (space 2) or owed total (space 3) planted first: initialize refuses
     for (const space of [1, 2, 3]) {
       const { key, P } = await plantAt(space);
-      await assert.rejects(send(key, deployOperations(P, bytecode)), /already holds data from other code/, `space ${space}`);
+      await assert.rejects(send(key, await deployOperations(P, bytecode)), /already holds data from other code/, `space ${space}`);
     }
     // uploaded over planted records WITHOUT initialize: nothing runs, and the page code refuses it
     const { key, P } = await plantAt(1);
@@ -442,7 +442,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await chain.fund(TRAP, { koin: '50', token: '1' });
     const spender = fresh(1)[0];
     await send(trapKey, [(await tkn.functions.approve({ owner: TRAP, spender, value: String(10n ** 18n) }, { onlyOperation: true })).operation]);
-    await send(trapKey, deployOperations(TRAP, bytecode));
+    await send(trapKey, await deployOperations(TRAP, bytecode));
     const trapInfo = await readInfo(provider, TRAP);
     assert.equal(trapInfo.codeLocked, true, 'sealed like the real one');
     // Found from its history, even without naming the token.

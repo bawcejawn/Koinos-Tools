@@ -3,11 +3,14 @@
 // and tools/gift-links/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/gift-links/contract';
-export const TITLE = 'Koinos Tools gift links (koinos-tools-gifts/1)';
+export const TITLE = 'Koinos Tools gift links (koinos-tools-gifts/2)';
 export const PACKAGE = 'gifts';
 export const CLASS = 'Gifts';
 export const NAME = 'gifts';
 export const ABI_EXPORT = 'GIFTS_ABI';
+// The shared upgrade rule (scripts/contract-upgrade/Upgrade.ts.tmpl): an upgrade wallet set at set up may upload
+// new code only after a 2-day public notice; no upgrade wallet = sealed for good.
+export const UPGRADEABLE = true;
 
 // [field number, name, type]
 export const MESSAGES = {
@@ -52,7 +55,8 @@ export const MESSAGES = {
     [5, 'min_rc', 'uint64'], [6, 'max_rc', 'uint64'], [7, 'min_mana_koin', 'uint64'],
     [8, 'setup_transaction', 'bytes'], [9, 'setup_height', 'uint64'],
   ],
-  initialize_args: [[1, 'koin', 'address']],
+  // upgrader: the separate upgrade wallet, or empty to seal the code for good
+  initialize_args: [[1, 'koin', 'address'], [2, 'upgrader', 'address']],
 };
 
 // [name, argument, return, read only, description]
@@ -64,7 +68,7 @@ export const METHODS = [
   ['get_account_gifts', 'account_list_args', 'gifts', true, 'Gifts an account gave or claimed, or the gift locked to a gift key\'s address (up to 50)'],
   ['create', 'create_args', 'gift', false, 'Giver: put tokens in a gift that the holder of its link can claim until it expires'],
   ['claim', 'claim_args', 'gift', false, 'Send a gift to the wallet its key signed for (anyone may send the claim; only that wallet gets the tokens)'],
-  ['initialize', 'initialize_args', 'empty_object', false, 'Set up once, right after upload (signed by the contract address): the KOIN contract'],
+  ['initialize', 'initialize_args', 'empty_object', false, 'Set up once, right after upload (signed by the contract address): the KOIN contract and the upgrade wallet (none = sealed for good)'],
   ['take_back', 'gift_id_args', 'gift', false, 'Give the giver back their tokens: the giver any time before it is claimed, anyone after it expires'],
 ];
 

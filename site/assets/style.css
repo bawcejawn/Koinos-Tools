@@ -511,6 +511,14 @@ body:not(.book):not(.book-page) { padding-top: 56px; }
 .site-search-results { position: absolute; right: 0; top: calc(100% + 6px); width: 340px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .4rem; }
 .site-search-results .hint { margin: .4rem .6rem; }
 .site-wallet { position: relative; }
+/* "📲 Get the app" in the top bar (install.js appButton) */
+.site-app { position: relative; }
+.site-app-button { background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: .42rem .85rem; font-size: .92rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.site-app-button:hover { background: var(--accent); color: #fff; }
+.site-app-panel { position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, 92vw); background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .8rem 1rem; z-index: 60; }
+.site-app-panel ol { margin: .3rem 0 .5rem; padding-left: 1.3rem; }
+.site-app-panel li { margin: .25rem 0; }
+.site-app-title { font-weight: 600; margin: 0 0 .3rem; }
 .site-wallet details.wallet-bar { margin: 0; border: 0; background: none; padding: 0; }
 .site-wallet details.wallet-bar > summary { background: var(--accent); color: #fff; border-radius: 999px; padding: .45rem .95rem; font-size: .92rem; white-space: nowrap; }
 .site-wallet .wallet-panel { position: absolute; right: 0; top: calc(100% + 10px); width: min(380px, 92vw); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .8rem 1rem; }
@@ -568,6 +576,8 @@ body.shell > footer { max-width: 1200px; }
 @media (max-width: 420px) {
   .site-wallet details.wallet-bar > summary { font-size: 0; padding: .45rem .6rem; }
   .site-wallet details.wallet-bar > summary span[aria-hidden] { font-size: 1.1rem; } /* the 👛, or the green dot when connected */
+  .site-app-button { padding: .4rem .55rem; }
+  .site-app-label { display: none; } /* just the 📲 on small phones */
 }
 .site-wallet details.wallet-bar > summary::after { color: inherit; opacity: .8; }
 .site-wallet .wallet-dot { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .3); }

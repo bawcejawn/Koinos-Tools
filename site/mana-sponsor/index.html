@@ -226,17 +226,23 @@
       </section>
       <section class="step-card">
         <h2>6. Set up a new station</h2>
-        <p>One transaction from a <strong>new, empty</strong> Kondor account: it becomes the station, locked forever (its own key can do nothing after this). Then send it KOIN: 1 KOIN gives up to 1 Mana, refilled in about 5 days.</p>
+        <p>One transaction from a <strong>new, empty</strong> Kondor account: it becomes the station (its own key can do nothing after this), sealed for good unless you name an upgrade wallet. Then send it KOIN: 1 KOIN gives up to 1 Mana, refilled in about 5 days.</p>
         <div class="form">
           <label for="setup-account">The new account</label>
           <select id="setup-account"></select>
           <label for="setup-owner">Owner (your main wallet)</label>
           <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <label for="setup-upgrader">Upgrade wallet (only for Koinos Tools' own station; leave empty and your station is sealed for good)</label>
+          <input id="setup-upgrader" type="text" placeholder="Leave empty" autocomplete="off" spellcheck="false" maxlength="40">
           <button id="setup" type="button" disabled>Set up the station</button>
         </div>
         <p>Starting limits: 2 Mana per transaction, 100 free and 100 gift Mana a day, 500 Mana a day of plans, smallest plan 10 Mana a day, 10,000 Mana of tickets, 100 Mana kept. Change them any time in step 4.</p>
         <p>Code fingerprint (SHA-256): <code id="fingerprint"></code></p>
         <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+        <details>
+          <summary>Upgrades (who can change the station's code)</summary>
+          <div id="upgrade-panel"></div>
+        </details>
       </section>
     </section>
 

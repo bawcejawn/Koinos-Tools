@@ -62,6 +62,7 @@
 
     <section class="app-card">
       <p id="where" class="where unsure">Checking where gifts can be made…</p>
+      <p id="upgrade-note" class="hint" aria-live="polite"></p>
       <details class="advanced">
         <summary>Advanced: network and gift contract</summary>
         <label for="network">Network</label>
@@ -77,11 +78,15 @@
         <p id="deploy-cost" class="mana-line" aria-live="polite">⚡ <strong>Mana:</strong> open this on the network you picked above to see the KOIN the upload needs.</p>
         <label for="deploy-koin">KOIN contract address (test chains only; mainnet uses the real KOIN)</label>
         <input id="deploy-koin" type="text" placeholder="1... (npm run chain prints it)" autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="deploy-upgrader">Upgrade wallet (only for Koinos Tools' own gift contract; leave empty to seal the code for good)</label>
+        <input id="deploy-upgrader" type="text" placeholder="1... (a separate account used only for upgrades)" autocomplete="off" spellcheck="false" maxlength="40">
         <label for="deploy-account">New account (becomes the gift contract)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
         <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
         <p class="actions"><button id="deploy" type="button" class="secondary">Set up the gift contract</button></p>
         <p id="deploy-status" class="result" role="status" aria-live="polite"></p>
+        <h3>Upgrades</h3>
+        <div id="upgrade-panel"></div>
       </details>
 
       <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span id="wallet" class="hint">Connect to send a gift.</span></p>

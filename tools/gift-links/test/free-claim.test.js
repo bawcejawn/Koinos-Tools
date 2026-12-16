@@ -27,6 +27,7 @@ test('claimGiftFree: a gift with no KOIN for its Mana is refused before the gift
   const answers = {
     [GIFTS_ABI.methods.get_info.entry_point]: () => ser.serialize({ template: 'x', gift_count: '7', max_days: 30, koin: KOIN, min_rc: '1', max_rc: '2', min_mana_koin: '1', setup_transaction: utils.encodeBase64url(Buffer.from(SETUP_TX.slice(2), 'hex')), setup_height: '10' }, 'gifts.info'),
     [GIFTS_ABI.methods.get_gift_by_key.entry_point]: () => ser.serialize(gift, 'gifts.gift'),
+    [GIFTS_ABI.methods.get_upgrade.entry_point]: () => ser.serialize({ sealed: true, notice_ms: String(2 * 86_400_000), window_ms: String(7 * 86_400_000), current_hash: `0x${sha}` }, 'gifts.upgrade_info'),
   };
   let asked = [];
   const provider = {

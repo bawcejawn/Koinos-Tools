@@ -94,7 +94,7 @@ anyone an address first.
   of addresses, which is the opposite case (the giver knows who).
 
 **How it is built.**
-- One shared contract (`koinos-tools-gifts/1`) holds every gift, on the escrow's proven pattern:
+- One shared contract (`koinos-tools-gifts/2`) holds every gift, on the escrow's proven pattern:
   reentrancy lock, fee tokens refused, only direct calls act for a person, code sealed forever, no owner.
 - The page makes a new one-time gift key per gift; only its address goes on the chain. The key sits
   after the `#` of the link, so browsers never send it to a server.

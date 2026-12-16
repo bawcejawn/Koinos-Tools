@@ -66,7 +66,7 @@
     "initialize": {
       "argument": "gifts.initialize_args",
       "return": "gifts.empty_object",
-      "description": "Set up once, right after upload (signed by the contract address): the KOIN contract",
+      "description": "Set up once, right after upload (signed by the contract address): the KOIN contract and the upgrade wallet (none = sealed for good)",
       "entry_point": 1192148610,
       "read_only": false,
       "entry-point": "0x470ebe82",
@@ -79,6 +79,51 @@
       "entry_point": 3965023269,
       "read_only": false,
       "entry-point": "0xec557425",
+      "read-only": false
+    },
+    "get_upgrade": {
+      "argument": "gifts.empty_object",
+      "return": "gifts.upgrade_info",
+      "description": "Who can upgrade the code (or sealed for good), and any upgrade announced: its code fingerprint and when it can land",
+      "entry_point": 3966356193,
+      "read_only": true,
+      "entry-point": "0xec69cae1",
+      "read-only": true
+    },
+    "announce_upgrade": {
+      "argument": "gifts.upgrade_hash_args",
+      "return": "gifts.upgrade_info",
+      "description": "Upgrade wallet: announce the sha256 of new code; it can be uploaded 2 days later, for 7 days",
+      "entry_point": 2070732242,
+      "read_only": false,
+      "entry-point": "0x7b6cddd2",
+      "read-only": false
+    },
+    "cancel_upgrade": {
+      "argument": "gifts.empty_object",
+      "return": "gifts.upgrade_info",
+      "description": "Upgrade wallet: cancel the announced upgrade",
+      "entry_point": 187647932,
+      "read_only": false,
+      "entry-point": "0x0b2f47bc",
+      "read-only": false
+    },
+    "set_upgrader": {
+      "argument": "gifts.upgrader_args",
+      "return": "gifts.upgrade_info",
+      "description": "Upgrade wallet: offer the role to a new wallet (it takes it with accept_upgrader), or no address to seal the code for good",
+      "entry_point": 792188189,
+      "read_only": false,
+      "entry-point": "0x2f37d51d",
+      "read-only": false
+    },
+    "accept_upgrader": {
+      "argument": "gifts.empty_object",
+      "return": "gifts.upgrade_info",
+      "description": "The offered wallet takes the upgrade role",
+      "entry_point": 3869602365,
+      "read_only": false,
+      "entry-point": "0xe6a5723d",
       "read-only": false
     }
   },
@@ -94,6 +139,26 @@
     "gifts.returned_event": {
       "type": "gifts.gift",
       "argument": "gifts.gift"
+    },
+    "upgrade_announced": {
+      "type": "gifts.upgrade_info",
+      "argument": "gifts.upgrade_info"
+    },
+    "upgrade_cancelled": {
+      "type": "gifts.upgrade_info",
+      "argument": "gifts.upgrade_info"
+    },
+    "upgrader_offered": {
+      "type": "gifts.upgrade_info",
+      "argument": "gifts.upgrade_info"
+    },
+    "upgrader_changed": {
+      "type": "gifts.upgrade_info",
+      "argument": "gifts.upgrade_info"
+    },
+    "upgrade_sealed": {
+      "type": "gifts.upgrade_info",
+      "argument": "gifts.upgrade_info"
     }
   },
   "koilib_types": {
@@ -469,6 +534,106 @@
           "initialize_args": {
             "fields": {
               "koin": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "upgrader": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "upgrade_info": {
+            "fields": {
+              "upgrader": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "sealed": {
+                "type": "bool",
+                "id": 2
+              },
+              "pending_hash": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "announced_at": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "ready_at": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "expires_at": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "notice_ms": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "window_ms": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "current_hash": {
+                "type": "bytes",
+                "id": 9,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "offered_upgrader": {
+                "type": "bytes",
+                "id": 10,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "upgrade_hash_args": {
+            "fields": {
+              "hash": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              }
+            }
+          },
+          "upgrader_args": {
+            "fields": {
+              "upgrader": {
                 "type": "bytes",
                 "id": 1,
                 "options": {

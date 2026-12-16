@@ -91,6 +91,26 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.initialize(Protobuf.decode<sponsor.initialize_args>(call.args, sponsor.initialize_args.decode)), sponsor.empty_object.encode);
     break;
   }
+  case 0xec69cae1: { // get_upgrade
+    out = Protobuf.encode(contract.upgrade.get_upgrade(), sponsor.upgrade_info.encode);
+    break;
+  }
+  case 0x7b6cddd2: { // announce_upgrade
+    out = Protobuf.encode(contract.upgrade.announce_upgrade(Protobuf.decode<sponsor.upgrade_hash_args>(call.args, sponsor.upgrade_hash_args.decode)), sponsor.upgrade_info.encode);
+    break;
+  }
+  case 0x0b2f47bc: { // cancel_upgrade
+    out = Protobuf.encode(contract.upgrade.cancel_upgrade(), sponsor.upgrade_info.encode);
+    break;
+  }
+  case 0x2f37d51d: { // set_upgrader
+    out = Protobuf.encode(contract.upgrade.set_upgrader(Protobuf.decode<sponsor.upgrader_args>(call.args, sponsor.upgrader_args.decode)), sponsor.upgrade_info.encode);
+    break;
+  }
+  case 0xe6a5723d: { // accept_upgrader
+    out = Protobuf.encode(contract.upgrade.accept_upgrader(), sponsor.upgrade_info.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);

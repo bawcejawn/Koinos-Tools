@@ -16,7 +16,7 @@ So this is our own code, built from our own patterns: the airdrop claims contrac
 every transfer, the first-come anti-bot rules, the shrinking reward idea) and the game kit (one sealed contract per
 owner, set up by the contract key, owner hand-over).
 
-**How it is built.** One contract per owner, a "basket" (template koinos-tools-egg-hunt/1), sealed at set-up (all
+**How it is built.** One contract per owner, a "basket" (template koinos-tools-egg-hunt/2), sealed at set-up (all
 three authorizes switches on; authorize lets only the basket's own code move its tokens). Tokens sent to the basket
 wait as free tokens; the owner fills eggs from them (the page's Refill sends and fills in one transaction), takes them
 out again, or withdraws free tokens. Each egg pays one token: fixed, shrinking by a step to a floor, or a share of

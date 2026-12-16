@@ -1,4 +1,4 @@
-// Koinos Tools egg hunt (template "koinos-tools-egg-hunt/1"). MIT licensed.
+// Koinos Tools egg hunt (template "koinos-tools-egg-hunt/2"). MIT licensed.
 //
 // One contract per owner: a "basket" of eggs. Each egg pays a token (KOIN, UP, any KCS-4 token) to every wallet that
 // finds it, once per wallet. The owner keeps eggs full:
@@ -25,9 +25,11 @@
 // pay one egg out of another egg's tokens. Every transfer out must take exactly the amount from the basket: a token
 // whose transfers take more (a tax on the sender) just fails, even when free tokens could cover it.
 //
-// SEALED: uploaded with all three authorizes_* switches on. authorize() says no to new code and to transactions as
-// the basket, and yes to a call only when this contract's own code is the caller (its token transfers in find and
-// withdraw). Nobody, the owner included, can move the basket's tokens any other way.
+// Uploaded with all three authorizes_* switches on. authorize() says no to transactions as the basket, and yes to a
+// call only when this contract's own code is the caller (its token transfers in find and withdraw). Nobody, the owner
+// included, can move the basket's tokens any other way. New code: only by the shared upgrade rule (Upgrade.ts, Carl
+// 2026-12-16): an upgrade wallet set at set up announces the new code's sha256 on chain, and only that code, after a
+// 2-day notice, can be uploaded. Baskets other people make are set up with no upgrade wallet: sealed for good.
 //
 // The set-up signed by the contract key, the direct-call check and the owner hand-over follow the game kit and
 // the community polls contract; the token calls follow the airdrop claims contract.
@@ -35,8 +37,9 @@
 import { System, Storage, Protobuf, Arrays, Crypto, StringBytes, authority, value } from "@koinos/sdk-as";
 import { u128 } from "as-bignum/assembly";
 import { egghunt } from "./proto";
+import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-egg-hunt/1";
+export const TEMPLATE = "koinos-tools-egg-hunt/2";
 
 const FIXED: u32 = 0;
 const SHRINKING: u32 = 1;
@@ -171,6 +174,7 @@ function transfer(token: Uint8Array, from: Uint8Array, to: Uint8Array, amount: u
 
 export class EggHunt {
   contractId: Uint8Array = System.getContractId();
+  upgrade: Upgrade = new Upgrade(this.contractId);
 
   settings: Storage.Obj<egghunt.settings> = new Storage.Obj(
     this.contractId, SETTINGS_SPACE_ID, egghunt.settings.decode, egghunt.settings.encode, () => new egghunt.settings()
@@ -349,6 +353,7 @@ export class EggHunt {
     n.owner = args.owner;
     n.template = TEMPLATE;
     this.settings.put(n);
+    this.upgrade.init(args.upgrader);
     this._settingsEvent(n, new Uint8Array(0));
     return new egghunt.empty_object();
   }
@@ -527,13 +532,14 @@ export class EggHunt {
   // ---------- sealed ----------
 
   // Uploaded with all three authorizes_* switches on, so the chain asks this contract before anything is done as the
-  // basket. New code and transactions as the basket: never. A call as the basket (a token transfer out): only when this
-  // contract's own code is the caller, which happens only in find and withdraw above.
+  // basket. Transactions as the basket: never. New code: only by the upgrade rule. A call as the basket (a token
+  // transfer out): only when this contract's own code is the caller, which happens only in find and withdraw above.
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     const r = new authority.authorize_result(false);
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
       r.value = Arrays.equal(args.call!.caller, this.contractId);
     }
+    if (args.type == authority.authorization_type.contract_upload) r.value = this.upgrade.allowsUpload();
     return r;
   }
 

@@ -107,7 +107,7 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.ok(need <= (BigInt(d.rcUsed) * 110n) / 100n + 10_000_000n, `asks ${need}, far above ${d.rcUsed}`);
     const c = await readGiftContract({ nodeUrl, provider, address: G });
     assert.equal(c.ok, true, c.reason);
-    assert.equal(c.info.template, 'koinos-tools-gifts/1');
+    assert.equal(c.info.template, 'koinos-tools-gifts/2');
     assert.equal(c.info.koin, KOIN);
     assert.deepEqual([c.info.minRc, c.info.maxRc, c.info.minManaKoin], [MIN_RC, MAX_RC, MIN_MANA_KOIN]);
     await assert.rejects(deployGifts({ ...base, signer: deployer, bytecode, koin: KOIN }), /already has a contract/);

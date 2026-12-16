@@ -1,0 +1,181 @@
+// The shared upgrade rule on a real local chain in Docker, for every upgradeable Koinos Tools contract (Carl,
+// 2026-12-16: the contracts we run for everyone can be upgraded, openly, after a 2-day notice; contracts other
+// people deploy are sealed). For each contract: set up through the same code the page uses, with an upgrade
+// wallet, then every refusal the rule promises, a real upgrade with its records kept, the 7-day window, cancel,
+// handing the role over and sealing (tools/kit/e2e/upgrade-rule.js); and a copy set up with no upgrade wallet is
+// sealed from the start. Never touches mainnet.
+//   npm run test:upgrades-rule   (needs Docker; builds the contracts first)
+//
+// Keys: every account is made at random when the test runs, memory only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
+import { sealedAtSetupTests, upgradeRuleTests } from './upgrade-rule.js';
+import * as gifts from '../../gift-links/src/gifts.js';
+import * as claims from '../../airdrop-claims/src/claims.js';
+import { deployClaims } from '../../airdrop-claims/src/deploy.js';
+import { CLAIMS_ABI } from '../../airdrop-claims/src/abi.js';
+import { rawSend } from './upgrade-rule.js';
+import { createReader } from '../src/chain-read.js';
+import * as eggs from '../../egg-hunt/src/egg-hunt.js';
+import { buildAddEggOperations, deployBasket } from '../../egg-hunt/src/send.js';
+import { EGG_HUNT_ABI } from '../../egg-hunt/src/abi.js';
+import * as station from '../../mana-sponsor/src/sponsor.js';
+import { MANA_SPONSOR_ABI } from '../../mana-sponsor/src/abi.js';
+
+const PROJECT = 'koinos-tools-upgrade-rule-test';
+const RPC_PORT = 8760;
+const DAY = 24 * 3600 * 1000;
+
+const wasm = (path) => {
+  const url = new URL(path, import.meta.url);
+  assert.ok(existsSync(url), `build the contract first (${path})`);
+  return readFileSync(url);
+};
+
+test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) => {
+  const runDir = mkdtempSync(join(tmpdir(), 'upgrade-rule-test-'));
+  // every contract skips about 13 days; start far enough in the past for all of them
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -80 * DAY, log: (m) => t.diagnostic(m) });
+  t.after(async () => {
+    await chain.stop().catch(() => {});
+    rmSync(runDir, { recursive: true, force: true });
+  });
+  const info = await chain.start();
+  assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  const { provider } = chain;
+  const nodeUrl = chain.rpcUrl;
+  const KOIN = info.koin.address;
+  const TKN = info.testToken.address;
+  const account = async (koin = '500', token = '0') => {
+    const s = await chain.newAccount({ koin, token });
+    s.provider = provider;
+    return s;
+  };
+  const base = { provider, nodeUrl, network: 'test' };
+
+  await t.test('gift links', async (tt) => {
+    const bytecode = wasm('../../gift-links/contract/build/gifts.wasm');
+    const [contractKey, upgrader, other, stranger, giver, friend] = await Promise.all([account(), account(), account(), account(), account('1000'), account('100')]);
+    const G = contractKey.getAddress();
+    await assert.rejects(gifts.deployGifts({ ...base, signer: contractKey, bytecode, koin: KOIN, upgrader: G }), /separate account/);
+    await assert.rejects(gifts.deployGifts({ ...base, signer: contractKey, bytecode, koin: KOIN, upgrader: '1abc' }), /Koinos address/);
+    await gifts.deployGifts({ ...base, signer: contractKey, bytecode, koin: KOIN, upgrader: upgrader.getAddress() });
+    const c = await gifts.readGiftContract({ nodeUrl, provider, address: G });
+    assert.equal(c.ok, true, c.reason);
+    assert.equal(c.upgradeLevel, 'upgradeable');
+    assert.match(c.upgradeText, /2 days/);
+    // a gift made before the upgrade, claimed after it
+    const k = gifts.newGiftKey();
+    const made = await gifts.createGift({ ...base, signer: giver, contract: G, key: k.key, form: { token: KOIN, amount: '3', days: '60', note: 'before the upgrade' } });
+    await upgradeRuleTests(tt, {
+      chain, provider, contract: G, abi: gifts.GIFTS_ABI, bytecode, codes: gifts.TEMPLATE_CODE, contractKey, upgrader, other, stranger,
+      still: async () => {
+        const g = await gifts.readGift({ provider, contract: G, id: made.gift.id });
+        assert.equal(g.state, 'open');
+        assert.equal(g.note, 'before the upgrade');
+        const link = gifts.readGiftLink(new URL(gifts.giftLink({ contract: G, key: k.key, network: 'local' })).hash);
+        // the page refuses code it does not know (the test build) until this repo lists it
+        await assert.rejects(gifts.claimGift({ ...base, signer: friend, link, to: friend.getAddress() }), /not a gift contract published/);
+        const claim = await gifts.buildClaimOperations(G, { id: g.id, to: friend.getAddress(), signature: await gifts.signClaim(k.key, { chainId: info.chainId, contract: G, id: g.id, to: friend.getAddress() }) });
+        assert.equal(await rawSend(provider, friend, claim), 'ok');
+        assert.equal((await gifts.readGift({ provider, contract: G, id: g.id })).state, 'claimed');
+      },
+    });
+    // a copy set up with no upgrade wallet
+    const sealedKey = await account();
+    await gifts.deployGifts({ ...base, signer: sealedKey, bytecode, koin: KOIN });
+    const s = await gifts.readGiftContract({ nodeUrl, provider, address: sealedKey.getAddress() });
+    assert.equal(s.ok, true, s.reason);
+    assert.equal(s.upgradeLevel, 'sealed');
+    await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: gifts.GIFTS_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+
+  await t.test('airdrop claims', async (tt) => {
+    const bytecode = wasm('../../airdrop-claims/contract/build/airdrop-claims.wasm');
+    const [contractKey, upgrader, other, stranger, creator, friend] = await Promise.all([account(), account(), account(), account(), account('500', '1000'), account('100')]);
+    const C = contractKey.getAddress();
+    await assert.rejects(deployClaims({ ...base, signer: contractKey, bytecode, upgrader: C }), /separate account/);
+    await deployClaims({ ...base, signer: contractKey, bytecode, upgrader: upgrader.getAddress() });
+    const c = await claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN] });
+    assert.equal(c.upgradeLevel, 'upgradeable');
+    // an airdrop made before the upgrade, claimed after it
+    const plan = await claims.planClaimTransactions({ approve: await claims.tokenHasApprove(provider, TKN), contract: C, token: TKN, creator: creator.getAddress(), rows: [{ address: friend.getAddress(), amount: 5n }], nextId: c.nextId, title: 'before the upgrade' });
+    assert.equal(await rawSend(provider, creator, plan.transactions[0]), 'ok');
+    await upgradeRuleTests(tt, {
+      chain, provider, contract: C, abi: CLAIMS_ABI, bytecode, codes: claims.UPGRADE_CODES, contractKey, upgrader, other, stranger,
+      still: async () => {
+        // the page refuses code it does not know (the test build) until this repo lists it
+        await assert.rejects(claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN] }), /does not run the claims contract this site publishes/);
+        const camp = await claims.readCampaign(provider, C, plan.id);
+        assert.equal(camp.title, 'before the upgrade');
+        const op = (await claims.claimsContract(C).functions.claim({ id: String(plan.id), address: friend.getAddress() }, { onlyOperation: true })).operation;
+        assert.equal(await rawSend(provider, friend, [op]), 'ok');
+        assert.equal((await claims.readClaim(provider, C, plan.id, friend.getAddress())).claimed, true);
+      },
+    });
+    const sealedKey = await account();
+    await deployClaims({ ...base, signer: sealedKey, bytecode });
+    assert.equal((await claims.checkClaimsContract(nodeUrl, sealedKey.getAddress(), provider)).upgradeLevel, 'sealed');
+    await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: CLAIMS_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+
+  await t.test('egg hunt basket (only the site\'s own basket gets an upgrade wallet)', async (tt) => {
+    const bytecode = wasm('../../egg-hunt/contract/build/egg-hunt.wasm');
+    const reader = createReader({ network: 'local', nodes: [nodeUrl] });
+    const [contractKey, upgrader, other, stranger, owner] = await Promise.all([account(), account(), account(), account(), account()]);
+    const K = contractKey.getAddress();
+    const form = { name: 'Koinos Tools eggs', owner: owner.getAddress() };
+    await assert.rejects(deployBasket({ provider, reader, signer: contractKey, bytecode, network: 'test', form: { ...form, upgrader: K } }), /separate account/);
+    await deployBasket({ provider, reader, signer: contractKey, bytecode, network: 'test', form: { ...form, upgrader: upgrader.getAddress() } });
+    const b = await eggs.readBasket(reader, K);
+    assert.equal(b.ok, true, b.reason);
+    assert.equal(b.upgradeLevel, 'upgradeable');
+    await upgradeRuleTests(tt, {
+      chain, provider, contract: K, abi: EGG_HUNT_ABI, bytecode, codes: eggs.TEMPLATE_CODE, contractKey, upgrader, other, stranger,
+      still: async () => {
+        assert.match((await eggs.readBasket(reader, K)).reason, /not an egg hunt build published/, 'the page refuses code it does not know');
+        const ops = await buildAddEggOperations(K, { token: TKN, title: 'after the upgrade', mode: 0, amount: '1' }, '');
+        assert.equal(await rawSend(provider, owner, ops), 'ok', 'the owner still runs the basket');
+        assert.equal((await eggs.readEgg(reader, K, 1n)).title, 'after the upgrade');
+      },
+    });
+    const sealedKey = await account();
+    await deployBasket({ provider, reader, signer: sealedKey, bytecode, network: 'test', form });
+    assert.equal((await eggs.readBasket(reader, sealedKey.getAddress())).upgradeLevel, 'sealed');
+    await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: EGG_HUNT_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+
+  await t.test('Mana Station (only Carl\'s own station gets an upgrade wallet)', async (tt) => {
+    const bytecode = wasm('../../mana-sponsor/contract/build/mana-sponsor.wasm');
+    const MANA = station.MANA;
+    const rules = { max_rc: 2n * MANA, free_day_cap: 10n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA, min_plan_mana: MANA, gift_day_cap: 10n * MANA };
+    const [contractKey, upgrader, other, stranger, owner] = await Promise.all([account('500'), account(), account(), account(), account()]);
+    const S = contractKey.getAddress();
+    const settings = { koin: KOIN, owner: owner.getAddress(), rules };
+    await assert.rejects(station.setupStation({ ...base, signer: contractKey, bytecode, settings: { ...settings, upgrader: S } }), /separate wallet/);
+    await station.setupStation({ ...base, signer: contractKey, bytecode, settings: { ...settings, upgrader: upgrader.getAddress() } });
+    const r = await station.readStation({ provider, nodeUrl }, S);
+    assert.equal(r.proven, true, r.reason);
+    assert.equal(r.upgradeLevel, 'upgradeable');
+    await upgradeRuleTests(tt, {
+      chain, provider, contract: S, abi: MANA_SPONSOR_ABI, bytecode, codes: station.TEMPLATE_CODE, contractKey, upgrader, other, stranger,
+      still: async () => {
+        assert.equal((await station.readStation({ provider, nodeUrl }, S)).isStation, false, 'the page refuses code it does not know');
+        const op = await station.buildOwnerOperation(S, 'set_rules', { rules: { ...rules, free_day_cap: 3n * MANA } });
+        assert.equal(await rawSend(provider, owner, [op]), 'ok', 'the owner still runs the station');
+        const { result } = await new (await import('koilib')).Contract({ id: S, abi: MANA_SPONSOR_ABI, provider }).functions.get_station_info({});
+        assert.equal(station.normalizeInfo(result).owner, owner.getAddress());
+        assert.equal(String(result.rules.free_day_cap), String(3n * MANA));
+      },
+    });
+    const sealedKey = await account('500');
+    await station.setupStation({ ...base, signer: sealedKey, bytecode, settings });
+    assert.equal((await station.readStation({ provider, nodeUrl }, sealedKey.getAddress())).upgradeLevel, 'sealed');
+    await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: MANA_SPONSOR_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+});

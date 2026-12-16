@@ -7,11 +7,12 @@
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  BASKETS, TEMPLATE_SHA256, describeEggSave, describeFind, describeMove, describeRule, nextReward, plain, readBasket, readEgg,
+  BASKETS, TEMPLATE_CODE, TEMPLATE_SHA256, describeEggSave, describeFind, describeMove, describeRule, nextReward, plain, readBasket, readEgg,
   readEggForm, readEggs, readFind, readTokenInfo, readTokenMeta, whyNot,
 } from '../lib/tools/egg-hunt/src/egg-hunt.js';
 import { ADDRESS, EGG_HUNT_ABI, MAINNET_READY, deployBasket, describeError, sendEggAction, sha256Hex } from '../lib/tools/egg-hunt/src/send.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, pending: null, metas: {}, bytecode: null };
@@ -275,6 +276,7 @@ async function loadEggs() {
     for (const egg of eggs) cards.push(await eggCard(egg, ctx));
     $('eggs').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No eggs in this basket yet.' })]));
     say('eggs-status', `${plain(b.settings.name, 40)}: ${eggs.length} egg${eggs.length === 1 ? '' : 's'}. Owner ${b.settings.owner}.`, 'good');
+    $('upgrade-note').textContent = b.upgradeText ? `🔧 ${b.upgradeText}` : '';
   } catch (e) {
     $('eggs').replaceChildren();
     say('eggs-status', describeError(e, 'check'), 'bad');
@@ -300,17 +302,22 @@ $('deploy').addEventListener('click', async () => {
     const account = $('deploy-account').value;
     const owner = $('deploy-owner').value;
     const name = $('deploy-name').value.trim();
+    const upgrader = $('deploy-upgrader').value.trim();
     if (!account || !owner) throw new Error('Connect your wallet, then pick the new basket account and the owner.');
     if (account === owner) throw new Error('The basket needs its own NEW account, not the owner\'s wallet.');
     if (!/^[\x20-\x7e]{1,40}$/.test(name)) throw new Error('Name: 1 to 40 plain letters, numbers, spaces or signs.');
     review([
-      `New basket account: ${account} (it signs and pays the set-up Mana; afterwards it is sealed for good)`,
+      upgrader
+        ? `New basket account: ${account} (it signs and pays the set-up Mana; afterwards its key can do nothing)`
+        : `New basket account: ${account} (it signs and pays the set-up Mana; afterwards it is sealed for good)`,
       `Name: ${name}. Owner: ${owner}.`,
-      'Nobody, the owner included, can ever change its code or move its tokens except by finds, or back to the owner.',
+      upgrader
+        ? `Upgrade wallet: ${upgrader}. It can change the basket's code, but only openly: it announces the new code on chain, and it can land 2 days later. Only for this site's own basket.`
+        : 'Nobody, the owner included, can ever change its code or move its tokens except by finds, or back to the owner.',
       'Any KOIN left on the account counts as the basket\'s free KOIN.',
     ], async (onStep) => {
       if (!state.bytecode) state.bytecode = await loadCode();
-      const r = await deployBasket({ provider, reader, signer: signerFor(account, account), bytecode: state.bytecode, network: net.network, form: { name, owner }, onStep });
+      const r = await deployBasket({ provider, reader, signer: signerFor(account, account), bytecode: state.bytecode, network: net.network, form: { name, owner, upgrader }, onStep });
       $('basket').value = r.basket;
       return `Basket made at ${r.basket} (block ${r.blockNumber}). Its address is filled in under Advanced.`;
     }, 'owner-status');
@@ -318,6 +325,23 @@ $('deploy').addEventListener('click', async () => {
     say('owner-status', e.message, 'bad');
   }
 });
+
+// Who can change the basket's code (sealed, or the site's own basket: openly, after a 2-day notice), and the upgrade
+// wallet's buttons.
+const upgrades = mountUpgradePanel($('upgrade-panel'), {
+  abi: EGG_HUNT_ABI, codes: TEMPLATE_CODE, codeUrl: '../lib/egg-hunt/egg-hunt.wasm',
+  contract: () => {
+    try {
+      return basketAddress(pickNetwork());
+    } catch {
+      return '';
+    }
+  },
+  provider: () => chainOf().provider, network: () => pickNetwork().network,
+  accounts: () => state.accounts.map((a) => a.address),
+  signerFor: (a) => signerFor(a, basketAddress(pickNetwork())),
+});
+$('upgrade-panel').closest('details').addEventListener('toggle', (e) => { if (e.target.open) upgrades.refresh(); });
 
 $('egg-save').addEventListener('click', async () => {
   say('owner-status', 'Checking…');
