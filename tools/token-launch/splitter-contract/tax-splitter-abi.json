@@ -198,6 +198,20 @@
                   "(btype)": "ADDRESS"
                 }
               },
+              "rate_hi": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "rate_lo": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
               "period_end_ms": {
                 "type": "uint64",
                 "id": 9,

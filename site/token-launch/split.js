@@ -14,6 +14,9 @@ import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, reviewed: null, open: null };
+// Mainnet set-up stays off until the contract audit is clean (Carl, 2026-12-08: every contract audited before any
+// mainnet upload). A PR flips this after the audit. Test chains work now.
+const MAINNET_SETUP_READY = false;
 const KINDS = [['stake', 'Rewards for a staking pool'], ['send', 'Send to a wallet'], ['burn', 'Burn']];
 
 function el(tag, props = {}, ...children) {
@@ -189,15 +192,16 @@ $('split-check').addEventListener('click', () => {
     if (payer === account) throw new Error('The paying wallet must be another account than the new splitter account (KOIN sent to the splitter would stay there for good).');
     if (args.parts.some((p) => p.to === account)) throw new Error('A part can not send to the splitter itself.');
     const net = pickNetwork();
+    if (net.network === 'mainnet' && !MAINNET_SETUP_READY) throw new Error('Setting up a tax splitter on mainnet opens after its contract audit. Pick a test chain in the Launch step to try it now.');
     const lines = describeParts(args.parts.map((p) => ({
       kind: { 1: 'send', 2: 'stake', 3: 'burn' }[p.kind], to: p.to ?? '', poolId: BigInt(p.pool_id), durationMs: BigInt(p.duration_ms), bps: p.bps,
-    })));
+    })), { full: true });
     $('split-review').replaceChildren(el('div', { class: 'review' },
       el('p', {}, el('strong', { text: `Check before you sign (${net.label})` })),
       el('ul', {}, el('li', { text: `Splitter "${args.name}" at ${account}, for token ${args.token}` }), ...lines.map((l) => el('li', { text: l })),
         el('li', { text: `Kondor asks twice: first the new account signs the upload, then ${payer} signs to pay the Mana.` }),
         el('li', { text: 'Sealed for good: nobody can change these shares or take the tax another way.' }))));
-    state.reviewed = { args, account, payer, net };
+    state.reviewed = { args, account, payer, net, form: form() };
     say('split-status', 'Checked. Press "Set up the splitter".', 'ok');
   } catch (e) {
     say('split-status', e.message, 'bad');
@@ -214,11 +218,11 @@ $('split-setup').addEventListener('click', async () => {
   let step = 'check';
   try {
     const done = await setupSplitter({
-      provider: new TimeoutProvider([r.net.rpc]), nodeUrl: r.net.rpc, network: r.net.network, bytecode: state.bytecode, form: form(),
+      provider: new TimeoutProvider([r.net.rpc]), nodeUrl: r.net.rpc, network: r.net.network, bytecode: state.bytecode, form: r.form,
       signer: kondorSigner(r.account, r.account), payerSigner: kondorSigner(r.payer, r.account),
       onStep: (s) => { step = s; say('split-status', STEPS[s] ?? s); },
     });
-    say('split-status', `Set up at ${done.splitter}. Next: in "Manage a token" above, pick "Change where the tax goes" and paste this address. For a staking part, hand the pool to the splitter on the token lock page.`, 'ok');
+    say('split-status', `Set up at ${done.splitter}. Now do the steps under "After the set-up" below.`, 'ok');
     $('split-address').value = done.splitter;
     unreview();
     await readOne();
@@ -245,7 +249,7 @@ async function readOne() {
   try {
     const net = pickNetwork();
     const provider = new TimeoutProvider([net.rpc]);
-    const read = await readSplitter({ provider, nodeUrl: net.rpc }, address);
+    const read = await readSplitter({ provider, nodeUrl: net.rpc, network: net.network }, address);
     if (!read.isSplitter || read.notSetUp || !read.proven) throw new Error(read.reason ?? 'This is not a tax splitter.');
     const info = read.info;
     const token = new Contract({ id: info.token, abi: utils.tokenAbi, provider }).functions;
@@ -254,17 +258,18 @@ async function readOne() {
       token.decimals().then((x) => Number(x.result?.value ?? 0)),
       token.symbol().then((x) => String(x.result?.value ?? '')),
     ]);
-    const todo = await splitterTodo({ provider, nodeUrl: net.rpc }, address, info);
+    const { todo, tips } = await splitterTodo({ provider, nodeUrl: net.rpc }, address, info);
     const next = nextRunMs(info);
     const now = BigInt(Date.now());
     const amount = (v) => `${formatAmount(v, decimals)} ${symbol}`;
     $('split-report').replaceChildren(el('div', { class: 'review' },
       el('p', {}, el('strong', { text: `${info.name} ✓ sealed Koinos Tools tax splitter` })),
-      el('ul', {}, ...describeParts(info.parts).map((l) => el('li', { text: l })),
+      el('ul', {}, ...describeParts(info.parts, { full: true }).map((l) => el('li', { text: l })),
         el('li', { text: `Waiting to be split: ${amount(waiting)}` }),
         el('li', { text: `Runs so far: ${info.runs}, ${amount(info.totalSplit)} split in all` }),
         el('li', { text: next > now ? `Next run allowed at ${new Date(Number(next)).toLocaleTimeString()}` : 'It can run now.' }),
-        ...todo.map((t) => el('li', { class: 'bad', text: t })))));
+        ...todo.map((t) => el('li', { class: 'bad', text: `To do before it can run: ${t}` })),
+        ...tips.map((t) => el('li', { text: `Tip: ${t}` })))));
     state.open = { address, net };
     $('split-run').hidden = !(waiting > 0n && next <= now && todo.length === 0);
     say('split-run-status', '');

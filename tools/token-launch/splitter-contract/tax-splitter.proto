@@ -52,6 +52,8 @@ message lock_pool {
   uint64 id = 1 [jstype = JS_STRING];
   bytes admin = 2 [(koinos.btype) = ADDRESS];
   bytes reward_token = 4 [(koinos.btype) = ADDRESS];
+  uint64 rate_hi = 7 [jstype = JS_STRING];
+  uint64 rate_lo = 8 [jstype = JS_STRING];
   uint64 period_end_ms = 9 [jstype = JS_STRING];
   uint64 start_ms = 18 [jstype = JS_STRING];
   uint32 schedule = 19;

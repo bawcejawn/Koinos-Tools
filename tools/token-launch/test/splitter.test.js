@@ -58,6 +58,10 @@ test('the build is pinned and the rules promised are in the code', () => {
   // The approve for the staking pool is taken back after the pool took its share, and the run must empty the balance.
   assert.match(src, /this\.approve\(token, part\.to, 0\);/);
   assert.match(src, /this\.balance\(i\.token\) == 0/);
+  // A send part must be a plain wallet; a staking part's pool is checked at set-up; a running payout is never sped up.
+  assert.match(src, /isAddress\(p\.to\) && !isContract\(p\.to\)/);
+  assert.match(src, /a staking part's pool must pay its rewards in this token/);
+  assert.match(src, /duration = extra >= room \? duration : left \+ extra\.toU64\(\);/);
 });
 
 test('percent shares are exact hundredths of a percent', () => {
@@ -102,10 +106,11 @@ test('parts and the next run in plain words', () => {
     parts: [{ kind: 2, to: L, pool_id: '3', duration_ms: String(30 * 86_400_000), bps: 5500 }, { kind: 1, to: A, bps: 4000 }, { kind: 3, bps: 500 }],
   });
   assert.deepEqual(describeParts(info.parts), [
-    '55%: rewards for staking pool #3 (token lock 1PZcw7…3Lir), paid out over 30 days',
+    '55%: rewards for staking pool #3 (token lock 1PZcw7…3Lir), paid out over 30 days (less if a payout is already running)',
     '40%: sent to 1AzD8a…6Anc',
     '5%: burned',
   ]);
+  assert.match(describeParts(info.parts, { full: true })[1], new RegExp(`sent to ${A}$`), 'whole addresses in the check box');
   assert.equal(nextRunMs(info), 3_601_000n);
   assert.equal(nextRunMs({ ...info, runs: 0n }), 0n);
 });
@@ -123,3 +128,9 @@ test('a run transaction must be exactly one run of this splitter, paid by the wa
   refused(tx([{ upload_contract: { contract_id: L } }]), /not a contract call/);
 });
 
+
+test('the page keeps mainnet set-up off until the audit', () => {
+  const page = readFileSync(new URL('../../../site/token-launch/split.js', import.meta.url), 'utf8');
+  assert.match(page, /const MAINNET_SETUP_READY = false;/);
+  assert.match(page, /net\.network === 'mainnet' && !MAINNET_SETUP_READY/);
+});

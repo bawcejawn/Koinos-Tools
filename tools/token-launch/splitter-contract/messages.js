@@ -25,12 +25,14 @@ export const MESSAGES = {
   fund_pool_args: [[1, 'id', 'uint64'], [2, 'amount', 'uint64'], [3, 'duration_ms', 'uint64']],
   // The token lock's pool, only the fields the splitter reads (same numbers as tools/token-lock/contract/messages.js).
   lock_pool: [
-    [1, 'id', 'uint64'], [2, 'admin', 'address'], [4, 'reward_token', 'address'], [9, 'period_end_ms', 'uint64'],
+    [1, 'id', 'uint64'], [2, 'admin', 'address'], [4, 'reward_token', 'address'], [7, 'rate_hi', 'uint64'], [8, 'rate_lo', 'uint64'],
+    [9, 'period_end_ms', 'uint64'],
     [18, 'start_ms', 'uint64'], [19, 'schedule', 'uint32'],
   ],
 
   // One part of the tax. kind 1 = send to a wallet (to), 2 = rewards for a staking pool (to = the token lock,
-  // pool_id; paid out over duration_ms, or over what is left of a payout that is running), 3 = burn (to empty).
+  // pool_id; paid out over duration_ms, or, while a payout is running, over the longest time up to duration_ms that
+  // does not slow it down), 3 = burn (to empty).
   // bps = its share in hundredths of a percent; all parts add up to 10,000.
   part: [[1, 'kind', 'uint32'], [2, 'to', 'address'], [3, 'pool_id', 'uint64'], [4, 'duration_ms', 'uint64'], [5, 'bps', 'uint32']],
   initialize_args: [[1, 'name', 'string'], [2, 'token', 'address'], [3, 'parts', 'list:part']],

@@ -10,7 +10,8 @@
 
 import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { readLaunchToken } from './settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, readPool, readTokenLock, refuser, sha256Hex, signAndSend, twoSigner,
   verifySetupTransaction,
@@ -20,7 +21,7 @@ import { ENTRY, TAX_SPLITTER_ABI } from './splitter-abi.js';
 export const SPLITTER_TEMPLATE = 'koinos-tools-tax-splitter/1';
 // Every tax splitter build this repo published, by code fingerprint (SHA-256). The last one is the one to upload.
 export const SPLITTER_CODE = Object.freeze({
-  '07e73b7f4f8809e68ef3ebdcc39e3b903cea107de531d8f52c2f6d3c161455a1': SPLITTER_TEMPLATE,
+  'd39acf2790d9750507605a62b9dcf35e0f5bb2232ff5f7b5497f51f08eb855f9': SPLITTER_TEMPLATE,
 });
 export const SPLITTER_SHA256 = Object.keys(SPLITTER_CODE).at(-1);
 export const KINDS = Object.freeze({ send: 1, stake: 2, burn: 3 });
@@ -96,17 +97,21 @@ export function normalizeSplitter(r = {}) {
   };
 }
 
-const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
+const shortAddress = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 const daysText = (ms) => {
   const d = Number(ms) / DAY_MS;
   return Number.isInteger(d) ? `${d} day${d === 1 ? '' : 's'}` : `${Math.round(d * 24 * 10) / 10} hours`;
 };
 
-/** One plain line per part, e.g. "55%: rewards for staking pool #3 (token lock 1AbcDe…wxyz), paid out over 30 days". */
-export function describeParts(parts) {
+/**
+ * One plain line per part, e.g. "55%: rewards for staking pool #3 (token lock 1AbcDe…wxyz), paid out over 30 days".
+ * { full: true } shows whole addresses (the "Check before you sign" box: look-alike addresses share their ends).
+ */
+export function describeParts(parts, { full = false } = {}) {
+  const short = full ? (a) => a : shortAddress;
   return parts.map((p) => {
     if (p.kind === 'send') return `${percentOf(p.bps)}: sent to ${short(p.to)}`;
-    if (p.kind === 'stake') return `${percentOf(p.bps)}: rewards for staking pool #${p.poolId} (token lock ${short(p.to)}), paid out over ${daysText(p.durationMs)}`;
+    if (p.kind === 'stake') return `${percentOf(p.bps)}: rewards for staking pool #${p.poolId} (token lock ${short(p.to)}), paid out over ${daysText(p.durationMs)} (less if a payout is already running)`;
     if (p.kind === 'burn') return `${percentOf(p.bps)}: burned`;
     return `${percentOf(p.bps)}: unknown`;
   });
@@ -121,7 +126,7 @@ export function nextRunMs(info) {
  * Reads a tax splitter: { exists, isSplitter, knownTemplate, codeSha256, sealed, proven, notSetUp, info, reason }.
  * Use it only when isSplitter, sealed and proven are all true.
  */
-export async function readSplitter({ provider, nodeUrl }, splitter) {
+export async function readSplitter({ provider, nodeUrl, network = 'test' }, splitter) {
   if (!ADDRESS.test(String(splitter))) return { exists: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, splitter);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
@@ -140,30 +145,60 @@ export async function readSplitter({ provider, nodeUrl }, splitter) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
+  // An allowance its address gave before the set-up (possible with a hand-made set-up) would let the spender take the tax.
+  try {
+    await assertNoAllowances(provider, splitter, [info.token], { network });
+  } catch (e) {
+    return { ...base, info, reason: e.message.replace(/ Nothing was sent\.$/, '') };
+  }
   return { ...base, proven: true, info };
 }
 
+// One staking part's pool, checked: '' when fine, else what is wrong (these never change, except the admin).
+async function poolProblem({ provider, nodeUrl }, token, p, label) {
+  const lock = await readTokenLock({ provider, nodeUrl }, p.to);
+  if (!lock.isTokenLock || !lock.proven) return `${label}: ${p.to} is not a proven Koinos Tools token lock.`;
+  const pool = await readPool(provider, p.to, p.poolId).catch(() => null);
+  if (!pool?.admin) return `${label}: the pool was not found.`;
+  if (pool.rewardToken !== token) return `${label}: the pool pays its rewards in another token.`;
+  if (pool.decaying) return `${label}: the pool's payout shrinks over time; the splitter needs an even one.`;
+  return '';
+}
+
 /**
- * What still stops a run, in plain words ([] = ready): each staking part's pool must be in a real Koinos Tools token
- * lock, pay its rewards in the token, pay evenly, and have this splitter as its admin.
+ * What still stops a run, and good steps still open, in plain words: { todo: [...], tips: [...] } (todo [] = a run
+ * can go). Checks each staking pool (and that this splitter is its admin), and the token: a launch token's wallet
+ * limits, or the owner marking the splitter or a part as a pool, would make runs fail unless the splitter is tax-free.
  */
-export async function splitterTodo({ provider, nodeUrl }, splitter, info) {
+export async function splitterTodo({ provider, nodeUrl }, splitter, info, nowMs = Date.now()) {
   const todo = [];
+  const tips = [];
   for (const [i, p] of info.parts.entries()) {
     if (p.kind !== 'stake') continue;
     const label = `Part ${i + 1} (staking pool #${p.poolId})`;
-    const lock = await readTokenLock({ provider, nodeUrl }, p.to);
-    if (!lock.isTokenLock || !lock.proven) {
-      todo.push(`${label}: ${p.to} is not a proven Koinos Tools token lock, so this part can never run. Set up a new splitter.`);
+    const problem = await poolProblem({ provider, nodeUrl }, info.token, p, label);
+    if (problem) {
+      todo.push(`${problem} This part can never run: set up a new splitter.`);
       continue;
     }
-    const pool = await readPool(provider, p.to, p.poolId).catch(() => null);
-    if (!pool?.admin) todo.push(`${label}: the pool was not found.`);
-    else if (pool.rewardToken !== info.token) todo.push(`${label}: the pool pays its rewards in another token. Set up a new splitter.`);
-    else if (pool.decaying) todo.push(`${label}: the pool's payout shrinks over time; the splitter needs an even one. Set up a new splitter.`);
-    else if (pool.admin !== splitter) todo.push(`${label}: its admin (${short(pool.admin)}) hands the pool to this splitter on the token lock page (Change the pool's admin).`);
+    const pool = await readPool(provider, p.to, p.poolId);
+    if (pool.admin !== splitter) todo.push(`${label}: its admin (${shortAddress(pool.admin)}) hands the pool to this splitter on the token lock page (Change the pool's admin).`);
   }
-  return todo;
+  const t = await readLaunchToken(nodeUrl, info.token).catch(() => null);
+  if (t?.isLaunchToken && !t.notSetUp) {
+    const s = t.settings;
+    if (s.tax_to !== splitter) tips.push('The token\'s tax does not go here yet: in Manage a token, pick "Change where the tax goes" and paste this splitter\'s address.');
+    const exempt = (t.exempt ?? []).includes(splitter);
+    if (!exempt) {
+      const limits = BigInt(s.limits_end_ms ?? 0) > BigInt(nowMs) && BigInt(s.max_wallet ?? 0) > 0n;
+      const marked = [splitter, ...info.parts.map((p) => p.to).filter(Boolean)].some((a) => (t.pools ?? []).includes(a));
+      const fix = 'in Manage a token, pick "Add or remove a tax-free address" and add this splitter\'s address.';
+      if (limits) todo.push(`The token's launch wallet limit could refuse what a run sends to a wallet: ${fix}`);
+      else if (marked) todo.push(`The splitter or one of its parts is marked as a pool of the token, so every run would be taxed and fail: ${fix}`);
+      else tips.push(`Make the splitter tax-free, so the token's owner can never make runs fail by marking it as a pool: ${fix}`);
+    }
+  }
+  return { todo, tips };
 }
 
 /** The two set-up operations. Pure apart from koilib's encoding. */
@@ -198,6 +233,16 @@ export async function setupSplitter({ provider, nodeUrl, signer, payerSigner, by
   if (args.parts.some((p) => p.to === splitter)) throw new Error('A part can not send to the splitter itself. Nothing was sent.');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
+  // These never change: a wrong pool, or a send to a contract, would trap the tax for good.
+  for (const [i, p] of args.parts.entries()) {
+    if (p.kind === KINDS.send && (await readContractState(nodeUrl, p.to)).exists) {
+      throw new Error(`Part ${i + 1}: ${p.to} is a contract. A part that sends needs a plain wallet. Nothing was sent.`);
+    }
+    if (p.kind === KINDS.stake) {
+      const problem = await poolProblem({ provider, nodeUrl }, args.token, { to: p.to, poolId: p.pool_id }, `Part ${i + 1} (staking pool #${p.pool_id})`);
+      if (problem) throw new Error(`${problem} Nothing was sent.`);
+    }
+  }
   const sha = await sha256Hex(bytecode);
   if (sha !== SPLITTER_SHA256) throw new Error(`The tax splitter code is not the current build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const state = await readContractState(nodeUrl, splitter);
@@ -213,7 +258,7 @@ export async function setupSplitter({ provider, nodeUrl, signer, payerSigner, by
   verify(transaction.transaction, {});
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
   onStep('confirm');
-  const read = await readSplitter({ provider, nodeUrl }, splitter);
+  const read = await readSplitter({ provider, nodeUrl, network }, splitter);
   if (!read.isSplitter || !read.sealed || !read.proven || read.notSetUp || read.info.name !== args.name) {
     throw new Error(`Sent (transaction ${sent.transactionId}), but the splitter does not read back as expected yet. Open it below in a minute.`);
   }
@@ -236,11 +281,11 @@ export async function runSplitter({ provider, nodeUrl, signer, splitter, network
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
-  const read = await readSplitter({ provider, nodeUrl }, splitter);
+  const read = await readSplitter({ provider, nodeUrl, network }, splitter);
   if (!read.isSplitter || read.notSetUp || !read.proven) throw new Error(`${read.reason ?? 'This is not a tax splitter.'} Nothing was sent.`);
   const next = nextRunMs(read.info);
   if (BigInt(nowMs) < next) throw new Error(`It ran less than an hour ago: it can run again at ${new Date(Number(next)).toLocaleTimeString()}. Nothing was sent.`);
-  const todo = await splitterTodo({ provider, nodeUrl }, splitter, read.info);
+  const { todo } = await splitterTodo({ provider, nodeUrl }, splitter, read.info, nowMs);
   if (todo.length) throw new Error(`${todo.join(' ')} Nothing was sent.`);
   const wallet = signer.getAddress();
   const operations = [{ call_contract: { contract_id: splitter, entry_point: ENTRY.run, args: '' } }];

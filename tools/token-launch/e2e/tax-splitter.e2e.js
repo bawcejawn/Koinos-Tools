@@ -16,7 +16,7 @@ import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { LAUNCH_TOKEN_ABI } from '../src/abi.js';
 import { launchToken } from '../src/launch.js';
-import { SPLITTER_SHA256, TAX_SPLITTER_ABI, readSplitter, runSplitter, setupSplitter, splitterTodo } from '../src/splitter.js';
+import { SPLITTER_SHA256, TAX_SPLITTER_ABI, buildSplitArgs, buildSplitterSetupOperations, readSplitter, runSplitter, setupSplitter, splitterTodo } from '../src/splitter.js';
 import { TOKEN_LOCK_ABI } from '../../token-lock/src/abi.js';
 import { readPool, setupTokenLock } from '../../token-lock/src/lock.js';
 import { buildSite } from '../../../scripts/build-site.js';
@@ -33,6 +33,7 @@ const RELAY = new URL('../contract/build/test-contracts/relay.wasm', import.meta
 const E8 = 10n ** 8n;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+const HOUR_N = 3_600_000n;
 
 test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   for (const f of [WASM, TOKEN_WASM, LOCK_WASM, RELAY]) assert.ok(existsSync(f), `build first: npm run test:tax-splitter builds ${f.pathname}`);
@@ -124,6 +125,11 @@ test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode: changed, form, network: 'test' }), /not the current build/);
     await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode, form, network: 'mainnet' }), /not Koinos mainnet/);
     await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode, form: { ...form, parts: form.parts.slice(1) }, network: 'test' }), /add up to 50%/);
+    // Wrong pools and sends to a contract would trap the tax for good: refused before the wallet opens.
+    await raw(owner, [await lockOp(owner, 'create_pool', { admin: OWNER, stake_token: TOKEN, reward_token: KOIN, title: 'pays KOIN' })]);
+    await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode, network: 'test', form: { ...form, parts: [{ ...form.parts[0], poolId: '2' }, ...form.parts.slice(1)] } }), /pays its rewards in another token/);
+    await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode, network: 'test', form: { ...form, parts: [{ ...form.parts[0], poolId: '9' }, ...form.parts.slice(1)] } }), /pool was not found/);
+    await assert.rejects(setupSplitter({ provider, nodeUrl, signer: splitKey, payerSigner: owner, bytecode, network: 'test', form: { ...form, parts: [form.parts[0], { ...form.parts[1], to: LOCKER }, form.parts[2]] } }), /is a contract/);
     // An account that already sent a transaction (the owner made the pool) may have given allowances: never.
     await assert.rejects(setupSplitter({ provider, nodeUrl, signer: owner, bytecode, form, network: 'test' }), /already sent transactions/);
   });
@@ -155,13 +161,15 @@ test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   await t.test('a run waits until the pool is handed to the splitter (the tax just waits)', async () => {
-    const todo = await splitterTodo({ provider, nodeUrl }, SPLITTER, setup.read.info);
+    const { todo } = await splitterTodo({ provider, nodeUrl }, SPLITTER, setup.read.info);
     assert.equal(todo.length, 1);
     assert.match(todo[0], /hands the pool to this splitter/);
     await assert.rejects(runSplitter({ provider, nodeUrl, signer: stranger, splitter: SPLITTER, network: 'test' }), /hands the pool to this splitter.*Nothing was sent/);
     await assert.rejects(raw(stranger, [await splitOp(stranger, 'run')]), /staking pool's admin first/);
     await raw(owner, [await lockOp(owner, 'set_pool_admin', { id: '1', admin: SPLITTER })]);
-    assert.deepEqual(await splitterTodo({ provider, nodeUrl }, SPLITTER, setup.read.info), []);
+    const after = await splitterTodo({ provider, nodeUrl }, SPLITTER, setup.read.info);
+    assert.deepEqual(after.todo, []);
+    assert.match(after.tips.join(' '), /tax-free/, 'the page suggests making the splitter tax-free');
     // Someone stakes, so the payout clock runs (with nobody staking, the token lock moves the end later).
     await raw(trader, [
       await tokenOp(trader, 'approve', { owner: TRADER, spender: LOCKER, value: String(1000n * E8) }),
@@ -196,17 +204,33 @@ test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(raw(stranger, [await splitOp(stranger, 'run')]), /less than an hour ago/);
   });
 
-  await t.test('a second run adds to the running payout without moving its end (never slower)', async () => {
+  await t.test('a second run adds to the running payout and never slows it down', async () => {
     await chain.skipTime(2 * HOUR);
     const before = await readPool(provider, LOCKER, poolId);
     await runSplitter({ provider, nodeUrl, signer: trader, splitter: SPLITTER, network: 'test' });
     const pool = await readPool(provider, LOCKER, poolId);
-    assert.equal(pool.periodEndMs, firstEnd, 'same end: the new rewards go out over what is left');
+    const now = await headMs();
+    assert.ok(pool.periodEndMs >= firstEnd && pool.periodEndMs <= now + BigInt(DAY), 'stretched, at most one day from now');
     assert.ok(pool.rate >= before.rate, 'the payout did not slow down');
     assert.equal(pool.rewardsFunded, 125n * E8);
     assert.equal(await balance(FUN), 75n * E8);
     assert.equal(await balance(SPLITTER), 0n);
     await assert.rejects(raw(stranger, [await splitOp(stranger, 'run')]), /less than an hour ago/);
+  });
+
+  await t.test('a run minutes before a payout ends spreads the new rewards out: no burst for a last-minute staker (review)', async () => {
+    const end = (await readPool(provider, LOCKER, poolId)).periodEndMs;
+    await chain.skipTime(Number(end - await headMs()) - 4 * 60_000);
+    await raw(owner, [await tokenOp(owner, 'transfer', { from: OWNER, to: SPLITTER, value: String(20n * E8) })]);
+    const before = await readPool(provider, LOCKER, poolId);
+    const left = before.periodEndMs - await headMs();
+    assert.ok(left > 60_000n && left < 5n * 60_000n, `minutes left (${left} ms)`);
+    await runSplitter({ provider, nodeUrl, signer: trader, splitter: SPLITTER, network: 'test' });
+    const pool = await readPool(provider, LOCKER, poolId);
+    assert.equal(pool.rewardsFunded, 135n * E8);
+    assert.ok(pool.rate >= before.rate, 'not slower');
+    assert.ok(pool.rate * 100n <= before.rate * 101n, `about the same rate, not a burst (${before.rate} -> ${pool.rate})`);
+    assert.ok(pool.periodEndMs - before.periodEndMs > 2n * HOUR_N, 'the 10 new tokens go out over hours, not the last minutes');
   });
 
   await t.test('an empty splitter has nothing to run', async () => {
@@ -233,6 +257,53 @@ test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   await t.test('a contract the splitter calls can not reuse its approve: it is always 0 after a run', async () => {
     const allowances = (await fns(TOKEN, LAUNCH_TOKEN_ABI).get_allowances({ owner: SPLITTER, limit: 10 })).result?.allowances ?? [];
     assert.ok(allowances.every((a) => BigInt(a.value ?? 0) === 0n));
+  });
+
+  await t.test('a wallet limit during the token\'s launch limits blocks runs until the splitter is made tax-free (review)', async () => {
+    const key2 = await chain.newAccount({ koin: '500', token: '0' });
+    key2.provider = provider;
+    const T2 = key2.getAddress();
+    await launchToken({
+      provider, nodeUrl, signer: key2, bytecode: readFileSync(TOKEN_WASM), network: 'test',
+      form: { name: 'Limit Test', symbol: 'LIM', decimals: '8', supply: '1000000', owner: OWNER, buyTax: '2', sellTax: '2', taxTo: placeholder, taxBurnPercent: '0', burnTax: false, lockCode: true, limits: true, maxWalletPercent: '1', maxTxPercent: '', limitsDays: '30' },
+    });
+    const sk = await chain.newAccount({ koin: '0', token: '0' });
+    sk.provider = provider;
+    const S2 = sk.getAddress();
+    await setupSplitter({ provider, nodeUrl, signer: sk, payerSigner: owner, bytecode, network: 'test', form: { name: 'LIM tax', token: T2, parts: [{ kind: 'send', to: FUN, percent: '100' }] } });
+    const t2 = (signer, name, args) => op(T2, LAUNCH_TOKEN_ABI, signer, name, args);
+    await raw(owner, [await t2(owner, 'transfer', { from: OWNER, to: S2, value: String(20_000n * E8) })]);
+    const info2 = (await readSplitter({ provider, nodeUrl }, S2)).info;
+    const { todo } = await splitterTodo({ provider, nodeUrl }, S2, info2, Number(await headMs()));
+    assert.match(todo.join(' '), /launch wallet limit.*tax-free/);
+    await assert.rejects(runSplitter({ provider, nodeUrl, signer: stranger, splitter: S2, network: 'test', nowMs: Number(await headMs()) }), /launch wallet limit/);
+    await assert.rejects(raw(stranger, [await op(S2, TAX_SPLITTER_ABI, stranger, 'run', {})]), /launch limit|refused to send a part/);
+    await raw(owner, [await t2(owner, 'set_tax_exempt', { address: S2, enabled: true })]);
+    await runSplitter({ provider, nodeUrl, signer: stranger, splitter: S2, network: 'test', nowMs: Number(await headMs()) });
+    assert.equal(await balance(FUN, T2), 20_000n * E8);
+  });
+
+  await t.test('a splitter whose address gave an allowance before its set-up is never shown as proven (review)', async () => {
+    const bad = await chain.newAccount({ koin: '10', token: '0' });
+    bad.provider = provider;
+    const BAD = bad.getAddress();
+    await raw(bad, [await tokenOp(bad, 'approve', { owner: BAD, spender: TRADER, value: String(1000n * E8) })]);
+    const ops = await buildSplitterSetupOperations({ splitter: BAD, bytecode, args: buildSplitArgs({ name: 'Trap', token: TOKEN, parts: [{ kind: 'send', to: FUN, percent: '100' }] }) });
+    await raw(bad, ops);
+    const read = await readSplitter({ provider, nodeUrl }, BAD);
+    assert.equal(read.isSplitter, true);
+    assert.equal(read.proven, false);
+    assert.match(read.reason, /permission to move its tokens/);
+    await assert.rejects(runSplitter({ provider, nodeUrl, signer: stranger, splitter: BAD, network: 'test' }), /permission to move/);
+  });
+
+  await t.test('the contract itself refuses a send part that is a contract, and a pool in another token', async () => {
+    const k = await chain.newAccount({ koin: '10', token: '0' });
+    k.provider = provider;
+    const K = k.getAddress();
+    const tryInit = async (parts) => raw(k, await buildSplitterSetupOperations({ splitter: K, bytecode, args: { name: 'x', token: TOKEN, parts } }));
+    await assert.rejects(tryInit([{ kind: 1, to: LOCKER, pool_id: '0', duration_ms: '0', bps: 10000 }]), /plain wallet/);
+    await assert.rejects(tryInit([{ kind: 2, to: LOCKER, pool_id: '2', duration_ms: String(DAY), bps: 10000 }]), /rewards in this token/);
   });
 
   await t.test('the page in a real browser: set up a splitter (paid by the main wallet), then open one and run it', async () => {

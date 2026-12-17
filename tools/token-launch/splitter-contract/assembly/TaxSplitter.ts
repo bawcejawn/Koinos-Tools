@@ -6,8 +6,10 @@
 //    adds rewards to a staking pool of a Koinos Tools token lock, or burns.
 //  - `run`: anyone, at most once an hour, splits ALL of the token held here. Nobody can take the tokens out any
 //    other way: there is no owner, and after initialize, authorize() says yes only to this contract's own calls.
-//  - A staking part pays its share out over duration_ms, or over what is left of a payout that is running (so new
-//    rewards never slow a payout down, which the token lock would refuse). The pool must use the even schedule,
+//  - A staking part pays its share out over duration_ms. While a payout is running, over the longest time up to
+//    duration_ms that keeps the pool's rate from falling (the token lock refuses a slower payout): at least what is
+//    left, plus as long as the new rewards last at the running rate. So a run near the end of a payout never pays
+//    a burst to whoever stakes just before it. The pool must use the even schedule,
 //    pay its rewards in this token, and have this splitter as its admin (the pool's admin hands it over with
 //    set_pool_admin after the splitter is set up). Until then, and in the last minute of a running payout, a run
 //    is refused and the tokens simply wait.
@@ -19,6 +21,7 @@
 // after the busy lock is taken is a System.require / System.revert (the whole transaction undone).
 
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
+import { u128 } from "as-bignum/assembly";
 import { tax_splitter } from "./proto";
 
 export const TEMPLATE = "koinos-tools-tax-splitter/1";
@@ -36,6 +39,8 @@ const BURN_ENTRY: u32 = 0x859facc5;
 const APPROVE_ENTRY: u32 = 0x74e21680;
 const GET_POOL_ENTRY: u32 = 0x5c137711;
 const FUND_POOL_ENTRY: u32 = 0x55d1b705;
+
+const SCALE: u128 = u128.from<u64>(1000000000000000000); // the token lock's rate scale (rewards per ms, times 1e18)
 
 const INFO_SPACE_ID = 0;
 const GUARD_SPACE_ID = 1;
@@ -160,7 +165,15 @@ export class TaxSplitter {
     if (p.period_end_ms > from) {
       const left = p.period_end_ms - from;
       System.require(left >= MIN_REWARD_MS, "the staking pool's payout ends within a minute: run again in a minute");
-      if (left < duration) duration = left;
+      if (left < duration) {
+        // d = left + amount / rate keeps (amount * SCALE + rate * left) / d >= rate, which the token lock requires.
+        const rate = new u128(p.rate_lo, p.rate_hi);
+        if (rate > u128.Zero) {
+          const extra = u128.fromU64(amount) * SCALE / rate;
+          const room = u128.fromU64(duration - left);
+          duration = extra >= room ? duration : left + extra.toU64();
+        }
+      }
     }
     this.approve(token, part.to, amount);
     const f = new tax_splitter.fund_pool_args();
@@ -197,11 +210,18 @@ export class TaxSplitter {
       System.require(p.bps >= 1 && p.bps <= 10000, "each part's share: 0.01% to 100%");
       total += p.bps;
       if (p.kind == KIND_SEND) {
-        System.require(isAddress(p.to) && !Arrays.equal(p.to, this.contractId) && !Arrays.equal(p.to, args.token), "a part that sends needs a wallet (not the splitter or the token)");
+        // A plain wallet only: tokens sent to a contract by a run could be stuck there, or (marked as a pool of the
+        // token) taxed on every run.
+        System.require(isAddress(p.to) && !isContract(p.to) && !Arrays.equal(p.to, this.contractId), "a part that sends needs a plain wallet (not a contract)");
         System.require(p.pool_id == 0 && p.duration_ms == 0, "a part that sends has no pool");
       } else if (p.kind == KIND_STAKE) {
         System.require(isContract(p.to) && !Arrays.equal(p.to, this.contractId) && !Arrays.equal(p.to, args.token), "a staking part needs the token lock's address");
         System.require(p.duration_ms >= MIN_REWARD_MS && p.duration_ms <= MAX_REWARD_MS, "a staking part pays out over 1 minute to 5 years");
+        // These never change, so a wrong pool would trap the tax for good: checked now.
+        const pool = this.pool(p.to, p.pool_id);
+        System.require(pool.id == p.pool_id && pool.admin.length > 0, "a staking part's pool was not found in that token lock");
+        System.require(Arrays.equal(pool.reward_token, args.token), "a staking part's pool must pay its rewards in this token");
+        System.require(pool.schedule == 0, "a staking part's pool must pay its rewards evenly");
       } else if (p.kind == KIND_BURN) {
         System.require(p.to.length == 0 && p.pool_id == 0 && p.duration_ms == 0, "a part that burns has no address or pool");
       } else {
@@ -269,7 +289,7 @@ export class TaxSplitter {
     System.require(this.balance(i.token) == 0, "the token did not move every part");
 
     i.runs += 1;
-    i.total_split += amount;
+    i.total_split = i.total_split > U64.MAX_VALUE - amount ? U64.MAX_VALUE : i.total_split + amount; // a running total, shown only
     i.last_run_ms = now;
     this.info.put(i);
     const e = new tax_splitter.run_event();

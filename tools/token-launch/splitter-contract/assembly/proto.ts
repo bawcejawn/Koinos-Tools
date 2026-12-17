@@ -214,6 +214,8 @@ export namespace tax_splitter {
       if (message.id != 0) { writer.uint32(8); writer.uint64(message.id); }
       if (message.admin.length != 0) { writer.uint32(18); writer.bytes(message.admin); }
       if (message.reward_token.length != 0) { writer.uint32(34); writer.bytes(message.reward_token); }
+      if (message.rate_hi != 0) { writer.uint32(56); writer.uint64(message.rate_hi); }
+      if (message.rate_lo != 0) { writer.uint32(64); writer.uint64(message.rate_lo); }
       if (message.period_end_ms != 0) { writer.uint32(72); writer.uint64(message.period_end_ms); }
       if (message.start_ms != 0) { writer.uint32(144); writer.uint64(message.start_ms); }
       if (message.schedule != 0) { writer.uint32(152); writer.uint32(message.schedule); }
@@ -228,6 +230,8 @@ export namespace tax_splitter {
           case 1: message.id = reader.uint64(); break;
           case 2: message.admin = reader.bytes(); break;
           case 4: message.reward_token = reader.bytes(); break;
+          case 7: message.rate_hi = reader.uint64(); break;
+          case 8: message.rate_lo = reader.uint64(); break;
           case 9: message.period_end_ms = reader.uint64(); break;
           case 18: message.start_ms = reader.uint64(); break;
           case 19: message.schedule = reader.uint32(); break;
@@ -240,6 +244,8 @@ export namespace tax_splitter {
     id: u64 = 0;
     admin: Uint8Array = new Uint8Array(0);
     reward_token: Uint8Array = new Uint8Array(0);
+    rate_hi: u64 = 0;
+    rate_lo: u64 = 0;
     period_end_ms: u64 = 0;
     start_ms: u64 = 0;
     schedule: u32 = 0;
