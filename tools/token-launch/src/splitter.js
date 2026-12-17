@@ -154,15 +154,16 @@ export async function readSplitter({ provider, nodeUrl, network = 'test' }, spli
   return { ...base, proven: true, info };
 }
 
-// One staking part's pool, checked: '' when fine, else what is wrong (these never change, except the admin).
+// One staking part's pool, checked: { problem: '' when fine, else what is wrong (these never change, except the
+// admin), pool }.
 async function poolProblem({ provider, nodeUrl }, token, p, label) {
   const lock = await readTokenLock({ provider, nodeUrl }, p.to);
-  if (!lock.isTokenLock || !lock.proven) return `${label}: ${p.to} is not a proven Koinos Tools token lock.`;
+  if (!lock.isTokenLock || !lock.proven) return { problem: `${label}: ${p.to} is not a proven Koinos Tools token lock.` };
   const pool = await readPool(provider, p.to, p.poolId).catch(() => null);
-  if (!pool?.admin) return `${label}: the pool was not found.`;
-  if (pool.rewardToken !== token) return `${label}: the pool pays its rewards in another token.`;
-  if (pool.decaying) return `${label}: the pool's payout shrinks over time; the splitter needs an even one.`;
-  return '';
+  if (!pool?.admin) return { problem: `${label}: the pool was not found.` };
+  if (pool.rewardToken !== token) return { problem: `${label}: the pool pays its rewards in another token.`, pool };
+  if (pool.decaying) return { problem: `${label}: the pool's payout shrinks over time; the splitter needs an even one.`, pool };
+  return { problem: '', pool };
 }
 
 /**
@@ -176,12 +177,11 @@ export async function splitterTodo({ provider, nodeUrl }, splitter, info, nowMs 
   for (const [i, p] of info.parts.entries()) {
     if (p.kind !== 'stake') continue;
     const label = `Part ${i + 1} (staking pool #${p.poolId})`;
-    const problem = await poolProblem({ provider, nodeUrl }, info.token, p, label);
+    const { problem, pool } = await poolProblem({ provider, nodeUrl }, info.token, p, label);
     if (problem) {
       todo.push(`${problem} This part can never run: set up a new splitter.`);
       continue;
     }
-    const pool = await readPool(provider, p.to, p.poolId);
     if (pool.admin !== splitter) todo.push(`${label}: its admin (${shortAddress(pool.admin)}) hands the pool to this splitter on the token lock page (Change the pool's admin).`);
   }
   const t = await readLaunchToken(nodeUrl, info.token).catch(() => null);
@@ -190,7 +190,8 @@ export async function splitterTodo({ provider, nodeUrl }, splitter, info, nowMs 
     if (s.tax_to !== splitter) tips.push('The token\'s tax does not go here yet: in Manage a token, pick "Change where the tax goes" and paste this splitter\'s address.');
     const exempt = (t.exempt ?? []).includes(splitter);
     if (!exempt) {
-      const limits = BigInt(s.limits_end_ms ?? 0) > BigInt(nowMs) && BigInt(s.max_wallet ?? 0) > 0n;
+      // The wallet limit counts only transfers to plain wallets, so it can only block a part that sends.
+      const limits = BigInt(s.limits_end_ms ?? 0) > BigInt(nowMs) && BigInt(s.max_wallet ?? 0) > 0n && info.parts.some((p) => p.kind === 'send');
       const marked = [splitter, ...info.parts.map((p) => p.to).filter(Boolean)].some((a) => (t.pools ?? []).includes(a));
       const fix = 'in Manage a token, pick "Add or remove a tax-free address" and add this splitter\'s address.';
       if (limits) todo.push(`The token's launch wallet limit could refuse what a run sends to a wallet: ${fix}`);
@@ -239,7 +240,7 @@ export async function setupSplitter({ provider, nodeUrl, signer, payerSigner, by
       throw new Error(`Part ${i + 1}: ${p.to} is a contract. A part that sends needs a plain wallet. Nothing was sent.`);
     }
     if (p.kind === KINDS.stake) {
-      const problem = await poolProblem({ provider, nodeUrl }, args.token, { to: p.to, poolId: p.pool_id }, `Part ${i + 1} (staking pool #${p.pool_id})`);
+      const { problem } = await poolProblem({ provider, nodeUrl }, args.token, { to: p.to, poolId: p.pool_id }, `Part ${i + 1} (staking pool #${p.pool_id})`);
       if (problem) throw new Error(`${problem} Nothing was sent.`);
     }
   }
