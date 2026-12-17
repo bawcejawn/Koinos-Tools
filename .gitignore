@@ -53,3 +53,5 @@ site/new-on-koinos/feed.xml
 site/this-week/feed.xml
 site/weekly-challenge/data/
 tools/mana-sponsor/contract/build/
+tools/token-launch/splitter-contract/build/
+tools/token-launch/splitter-contract/node_modules/

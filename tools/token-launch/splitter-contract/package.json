@@ -1,0 +1,15 @@
+{
+  "name": "koinos-tools-tax-splitter-contract",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Koinos Tools tax splitter: splits a token's tax by fixed shares forever (send, fund a staking pool, burn). No owner, code locked forever.",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json --target release"
+  },
+  "devDependencies": {
+    "@koinos/sdk-as": "1.5.1",
+    "assemblyscript": "0.27.29"
+  }
+}

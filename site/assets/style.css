@@ -1341,3 +1341,9 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .checklist .n { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
 .checklist .form { margin-top: .4rem; }
 .small { color: var(--muted); font-size: .9rem; }
+
+/* Launch a token: the tax splitter's parts, one row each */
+.split-part { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.split-part select { flex: 2 1 12rem; }
+.split-part input { flex: 1 1 6rem; min-width: 5rem; }
+.split-part input[aria-label="Address"] { flex: 3 1 16rem; }

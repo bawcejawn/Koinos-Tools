@@ -139,10 +139,11 @@ export const DATA_FOLDERS = [
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:tax-splitter-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
+  ['tools/token-launch/splitter-contract/build/tax-splitter.wasm', 'token-launch/tax-splitter.wasm'],
   ['tools/escrow/contract/build/escrow.wasm', 'escrow/escrow.wasm'],
   ['tools/gift-links/contract/build/gifts.wasm', 'gift-links/gifts.wasm'],
   ['tools/airdrop-claims/contract/build/airdrop-claims.wasm', 'airdrop-claims/airdrop-claims.wasm'],

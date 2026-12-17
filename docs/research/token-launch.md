@@ -64,3 +64,23 @@ plain page, local chain tests):
 4. **Staking / rewards pool**: stake token A, earn token B over a fixed period.
 5. **Simple sale (fair launch)**: sell a fixed amount at a fixed KOIN price until a date, with refunds
    if a minimum is not reached.
+
+## Item 170: Tax splitter (upgrade to Launch a token)
+
+Asked for in the real-wallet test (Carl, 2026-12-17): a launch token's tax goes to one address (`tax_to`), and
+sharing it out by hand (staking rewards, airdrops, burns) every week is slow and needs trust. The tax splitter is a
+sealed contract (`tools/token-launch/splitter-contract`, template `koinos-tools-tax-splitter/1`) set as `tax_to`.
+
+- Up to 5 parts with fixed shares (hundredths of a percent, adding up to 100%): send to a wallet, add rewards to a
+  Koinos Tools token lock staking pool (even payout; the pool's admin hands the pool to the splitter), or burn.
+- `run`: anyone, at most once an hour, splits the whole balance; the last part takes the rounding. A staking part pays
+  over its days, or over what is left of a payout already running, so it never slows one (the token lock refuses that).
+  The approve for the pool goes back to 0 in the same run, and the run fails unless the balance ends at 0.
+- No owner: after initialize, `authorize` allows only the contract's own calls. Changing the split = a new splitter
+  plus the token owner's public `set_tax_to`.
+- Set-up is one upload + initialize for a NEW account, paid by another wallet (the token lock's `twoSigner`), so no
+  KOIN is stranded on it (finding 1 of the real-wallet test). Pages prove the set-up the same way as the token lock.
+- Prior art: tax tokens on other chains usually split inside the token ("auto-liquidity", "reflection"); on Koinos
+  the launch template keeps one `tax_to`, so the split lives in a separate sealed contract anyone can read.
+- Measured on a local chain: set-up used disk 55.3k, network 59.4k, compute 1.8M (about 48 Mana at mainnet prices of 2026-12-17, paid by the main wallet, never KOIN spent), a run 5.7M rc.
+- Test: `npm run test:tax-splitter` (14 steps on a local chain).
