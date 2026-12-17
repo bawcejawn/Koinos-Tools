@@ -337,7 +337,7 @@ export function replacedBy(list, id) {
  * and a pair with no earlier count shows 0 (never its all-time total).
  */
 export function weeklyPairs(hist, now) {
-  const snaps = (hist || []).filter((h) => h && h.at && Array.isArray(h.pairs)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const snaps = (hist || []).filter((h) => h && h.at && Array.isArray(h.pairs) && Number.isFinite(Date.parse(h.at))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (snaps.length < 2) return null;
   const last = snaps[snaps.length - 1];
   const target = Date.parse(last.at) - 7 * DAY;
@@ -402,8 +402,26 @@ export function summarizeWeek(data, now) {
     from: keys[0], to: data.cursorAt, tx, wallets: wallets.size, system, busiest, fund,
     payout: plan ? { at: plan.at, budget: plan.budget } : null,
     koindx: weeklyPairs(data.koindx, now),
+    koindxWait: koindxWait(data.koindx, now),
     stale: now ? now - end > 3 * DAY : false,
   };
+}
+
+/**
+ * Why there is no KoinDX week yet, in plain words for the page (walk-through, 2026-12-16: the tile showed "?").
+ * null when a week can be shown. { short, text } otherwise.
+ */
+export function koindxWait(hist, now) {
+  const snaps = (hist || []).filter((h) => h && h.at && Array.isArray(h.pairs) && Number.isFinite(Date.parse(h.at)));
+  if (snaps.length >= 2) return null;
+  if (!snaps.length) {
+    return { short: 'Not read yet', text: 'KoinDX\'s trade totals have not been read yet. They are read once a day; a week shows after two readings.' };
+  }
+  const next = Date.parse(snaps[0].at) + 20 * 3600e3;
+  const late = now && now > next + 12 * 3600e3;
+  return late
+    ? { short: 'Not read lately', text: 'KoinDX\'s trade totals were read once, but not since: their site may be down. A week shows after a second reading.' }
+    : { short: 'Tomorrow', text: `KoinDX's trade totals were read once. A week shows after the second reading, from ${new Date(next).toISOString().slice(0, 16).replace('T', ' ')} UTC.` };
 }
 
 /** Checks a file before the build publishes it or the page uses it. Returns a list of problems (empty = fine). */

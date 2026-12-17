@@ -731,12 +731,6 @@ export const CHAPTERS = [
         tools: ['upgrade-transparency'],
       },
       {
-        id: 'alerts',
-        text: 'Sam wants a ding when coins arrive. Email alerts are resting for now, so Sam peeks at the wallet page instead.',
-        scene: { bg: 'night', cast: ['sam:phone:happy'], props: ['mail'], say: 'Ding!' },
-        tools: ['event-recipes'],
-      },
-      {
         id: 'governance',
         text: 'The whole Koinos town votes too, on changes to Koinos itself. Sam reads the open ideas in plain words.',
         scene: { bg: 'town', cast: ['sam:think'], props: ['ballot', 'scroll'] },

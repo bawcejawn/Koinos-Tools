@@ -104,6 +104,38 @@ export function weekAgo(file, now, rules = RULES) {
   return best;
 }
 
+/**
+ * While no price from about a week ago is saved yet: when the "This week" column should fill in (ms), from the
+ * oldest saved price (walk-through, 2026-12-16: the column was just empty). null when there is a week already, or
+ * when nothing is saved yet (then nobody can say when).
+ */
+export function weekReadyAt(file, now, rules = RULES) {
+  if (weekAgo(file, now, rules)) return null;
+  const snaps = parseSnapshots(file).snapshots;
+  if (!snaps.length) return null;
+  const ready = snaps[0].t + rules.weekMs - rules.weekSlackMs;
+  // Every saved price is too old to be "a week ago" (the saving job stopped): nobody can say when.
+  if (now > snaps[snaps.length - 1].t + rules.weekMs + rules.weekSlackMs) return null;
+  return Math.max(now, ready);
+}
+
+/** True when prices were saved, but the newest one is too old to ever give a week (the saving job stopped). */
+export function snapshotsStale(file, now, rules = RULES) {
+  const snaps = parseSnapshots(file).snapshots;
+  return snaps.length > 0 && now > snaps[snaps.length - 1].t + rules.weekMs + rules.weekSlackMs;
+}
+
+/** The "This week" note under the board, in plain words. */
+export function weekNote({ since, readyAt, saved, stale = false }) {
+  if (since) return `This week = since ${new Date(since).toLocaleString()}. Biggest movers leave out thin pools.`;
+  const day = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (stale) return 'This week: the saved prices are out of date (no new price was saved for over a week), so that column shows –. The rest of the board is live now.';
+  if (readyAt) return `Collecting prices: the This week column fills in about ${day(readyAt)}, once a week of saved prices exists. The rest of the board is live now.`;
+  return saved
+    ? 'Collecting prices: the This week column fills in once a week of saved prices exists. The rest of the board is live now.'
+    : 'Collecting prices: no prices are saved yet. The This week column fills in a week after the first one. The rest of the board is live now.';
+}
+
 /** Rows with week = price change in percent since a week ago (null when that token had no price then). */
 export function withWeek(rows, file, now) {
   const then = weekAgo(file, now);

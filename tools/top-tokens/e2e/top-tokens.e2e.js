@@ -65,7 +65,8 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await swap.getAttribute('href'), /^https:\/\/afewpools\.com\/swap\.html\?.*from=KOIN.*to=vUSDT/);
     assert.equal(await swap.getAttribute('rel'), 'noopener noreferrer');
     assert.equal(await usdt.locator('a', { hasText: 'Chart' }).getAttribute('href'), 'https://koinflow.netlify.app/trade/vUSDT-KOIN');
-    assert.match(await page.textContent('#week-note'), /no saved prices from a week ago yet/);
+    assert.match(await page.textContent('#week-note'), /^Collecting prices: /);
+    assert.equal((await usdt.locator('td.change').textContent()).trim(), 'Soon', 'the This week column says Soon, never empty (walk-through, 2026-12-16)');
     assert.ok(await page.locator('#movers').isHidden());
     assert.match(await page.textContent('#status'), /tokens, read .*Nothing was signed or sent/);
     assert.ok(node.calls.every((c) => ['chain.get_chain_id', 'chain.read_contract'].includes(c.method)));

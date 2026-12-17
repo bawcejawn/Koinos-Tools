@@ -1,0 +1,40 @@
+{
+  "standard": "koinos-source-verification/1",
+  "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
+  "name": "BUN (picture book reward token)",
+  "description": "The picture book's BUN token: coins are made only by airdrop claims, once per wallet per drop; no owner minting, no tax; sealed. Built from the Koinos Tools source.",
+  "license": "MIT",
+  "source": {
+    "repo": "https://github.com/bawcejawn/Koinos-Tools",
+    "commit": "cf9d9e5bd40eea184888339acf101c91511bb883"
+  },
+  "build": {
+    "image": "node:20.18.1-bookworm@sha256:968ca0550acc7589a8b1324401ec6e39ace53b2c82d2aed3a278e9ff491c2b1c",
+    "workdir": "tools/book-rewards/contract",
+    "install": [
+      [
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ]
+    ],
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "output": "tools/book-rewards/contract/build/reward-token.wasm"
+  },
+  "app": {
+    "url": "https://sams-koinos-book.pages.dev/",
+    "site": "https://koinos-tools.pages.dev/"
+  },
+  "deployments": [
+    {
+      "network": "mainnet",
+      "address": "1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc"
+    }
+  ]
+}

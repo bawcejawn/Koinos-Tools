@@ -21,7 +21,7 @@ const FILTERS = {
   all: () => true,
   in: (w) => w.moves.some((m) => m.direction === 'in'),
   out: (w) => w.moves.some((m) => m.direction === 'out'),
-  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn'),
+  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn') || w.tags.includes('liquidity'),
   approval: (w) => w.tags.includes('approval'),
   failed: (w) => w.failed,
   block: (w) => w.tags.includes('block'),

@@ -117,7 +117,8 @@ export function validateRegistry(registry) {
   // An upgrade names a tool that is not itself an upgrade, and once live it uses that tool's page.
   for (const tool of registry.tools.filter((t) => t?.kind === 'upgrade' && t.upgrades !== undefined)) {
     const target = registry.tools.find((t) => t?.id === tool.upgrades);
-    if (!target || target.kind === 'upgrade' || target.status === 'removed') {
+    // A removed upgrade may name a removed tool (event alerts, taken off the site with its upgrades on 2026-12-16).
+    if (!target || target.kind === 'upgrade' || (target.status === 'removed' && tool.status !== 'removed')) {
       problems.push(`${tool.id} upgrades "${tool.upgrades}", which must be a tool on the list (not an upgrade, not removed)`);
     } else if (tool.status === 'live' && tool.page !== target.page) {
       problems.push(`${tool.id} is a live upgrade, so its page must be the page of ${target.id} (${target.page})`);

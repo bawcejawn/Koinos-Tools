@@ -69,7 +69,7 @@ export const WORDS = Object.freeze([
   { id: 'upgrade', word: 'Upgrade', pic: '🛠️', topic: 'build', says: 'Replacing a contract\'s code at the same address. Unless it is locked, whoever holds its key can change what it does.', tool: 'upgrade-transparency' },
   { id: 'authority', word: 'Authority', also: ['authorize'], pic: '🛡️', topic: 'build', says: 'A contract\'s own rule for who may act for it. Smart wallets use it to add rules like spending limits.', tool: 'contract-diff' },
   { id: 'abi', word: 'ABI', pic: '🗺️', topic: 'build', says: 'The map of a contract\'s functions and their inputs, so apps know how to call it.', tool: 'abi-registry' },
-  { id: 'event', word: 'Event', pic: '🔔', topic: 'build', says: 'A note a contract writes when something happens, like "transfer" or "approve". Apps and alerts read them.', tool: 'event-recipes' },
+  { id: 'event', word: 'Event', pic: '🔔', topic: 'build', says: 'A note a contract writes when something happens, like "transfer" or "approve". Apps read them.', tool: 'event-decoder' },
   { id: 'nonce', word: 'Nonce', pic: '🔢', topic: 'build', says: 'A counter in each transaction, so the same signed transaction can never be used twice.', tool: 'fast-tx-research' },
   { id: 'dry-run', word: 'Dry run', pic: '🧪', topic: 'build', says: 'Trying a transaction on a node without putting it in a block, to see what it would do and how much Mana it needs.', tool: 'koilib-fixes' },
 ]);

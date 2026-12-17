@@ -127,7 +127,7 @@ Cloudflare Pages from `main` on GitHub (Carl's PC jobs runner, or by hand): no G
 address into a forwarding page (`npm run book:forward`). The book is also an app (Carl, 2026-12-06): readers add
 it to their home screen (`site/book/app.webmanifest`, icons, "Get the app" and "Share" in `site/book/app.js`), and
 on its own site a service worker made by the export (`sw.js`) keeps a copy so it opens without internet. Never add another page to the
-book's site. No other page may read
+book's site (one exception: its `404.html`, which runs no script). No other page may read
 the guest wallet (`tests/book-practice.test.js`). The fair launch is off the site (Carl, 2026-12-06). Pools: say "get a share of swap fees", never "earn" (A Few Pools wording); A Few Pools links carry `ref=book`;
 every link in the book opens a new tab.
 
@@ -274,7 +274,7 @@ npm run token-holders -- <token> # holders and supply of a token, saved to a fil
 npm run test:token-holders # token holders end to end, plus its page in a browser (needs Docker)
 npm run test:holder-snapshot # holder snapshot at a past block on the token holders page, with a pretend node: the right block, JSON and CSV, checked against now (needs Playwright's Chromium)
 npm run event-alert -- --recipe mana-below --address 1... --below 10 # try an alert recipe (read only, prints)
-npm run test:event-recipes # alert recipes end to end, plus its page in a browser (needs Docker)
+npm run test:event-recipes # alert recipes end to end on a local chain (the page was taken off the site, 2026-12-16; needs Docker)
 npm run burn-rewards  # what burning KOIN and producing blocks earns now, checked against real blocks (read only)
 npm run test:burn-rewards # burn and block reward page in a browser, with a fake node (needs Playwright's Chromium)
 npm run test:koincity-stakes # KoinCity stakes page in a browser with a pretend node, plus claim, unstake and unlock on a local chain (needs Docker)

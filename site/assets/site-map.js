@@ -129,14 +129,6 @@ export const TOOLS = [
   "category": "network"
  },
  {
-  "id": "event-recipes",
-  "page": "event-recipes",
-  "name": "Event alert recipes",
-  "icon": "📬",
-  "tagline": "Get an email when something happens on chain",
-  "category": "developer"
- },
- {
   "id": "names",
   "page": "names",
   "name": "Name lookup and nicknames",

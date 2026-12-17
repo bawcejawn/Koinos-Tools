@@ -104,6 +104,7 @@ async function make() {
         { value: String(s.counts.deposit + s.counts.airdrop), label: 'received' },
         { value: String(s.counts.withdrawal), label: 'sent' },
         { value: String(s.counts.reward), label: 'block rewards' },
+        ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
       ],
       says: s.rows
         ? `Most moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${+t.in.toFixed(8)}, out ${+t.out.toFixed(8)})`).join(', ')}.${notes.length ? ` ${notes.join(' ')}` : ''}`

@@ -90,6 +90,11 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
     cpSync(join(lib, f), join(out, 'lib', f));
     written.push(`lib/${f}`);
   }
+  // Cloudflare Pages serves 404.html for an address with no file. Without it, it serves the book's front page with
+  // 200 for ANY address, so a mistyped link or a missing file looks like the book (walk-through, 2026-12-16; the main
+  // site had the same problem: a missing JSON file came back as the home page).
+  writeFileSync(join(out, '404.html'), NOT_FOUND_HTML);
+  written.push('404.html');
   writeFileSync(join(out, 'sw.js'), serviceWorker(out, written));
   written.push('sw.js');
   writeFileSync(join(out, 'README.md'), README);
@@ -102,6 +107,27 @@ export function exportBook({ out, root = ROOT, lib = join(root, 'site', 'lib') }
   if (isForwardPage(readFileSync(join(out, 'index.html'), 'utf8'))) throw new Error('the exported book index.html forwards elsewhere: refusing');
   return written.sort();
 }
+
+/** The book site's "page not found" page: no scripts, a link back to the book. */
+export const NOT_FOUND_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <title>Page not found · Sam's Big Koinos Day</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main class="guide">
+    <h1>📖 This page is not in the book</h1>
+    <p>There is nothing at this address. The link may have a typo.</p>
+    <p><a href="/">Open the book</a> or <a href="${TOOLS_SITE}">go to Koinos Tools</a>.</p>
+  </main>
+</body>
+</html>
+`;
 
 /** Cloudflare Pages headers for every file of the book's site. */
 export const HEADERS = `/*

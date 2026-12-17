@@ -350,7 +350,17 @@ export async function readPositions({ url, owner, venues = MAINNET, onProgress =
 
 // ---- plain words ----
 
-const amount = (raw, t) => (t?.decimals === null || t?.decimals === undefined ? `${raw} units` : `${formatAmount(raw, t.decimals)} ${t.symbol}`);
+/** "1234567.5" -> "1,234,567.5": commas in the whole part only, so big amounts are easy to read. */
+export function withCommas(text) {
+  const [whole, frac] = String(text).split('.');
+  const sign = whole.startsWith('-') ? '-' : '';
+  const digits = sign ? whole.slice(1) : whole;
+  if (!/^\d+$/.test(digits)) return String(text);
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${sign}${grouped}${frac !== undefined ? `.${frac}` : ''}`;
+}
+
+const amount = (raw, t) => (t?.decimals === null || t?.decimals === undefined ? `${withCommas(String(raw))} units` : `${withCommas(formatAmount(raw, t.decimals))} ${t.symbol}`);
 
 /** { title, lines, verdict: good|bad|none } for one position. */
 export function describePosition(pos, cmp, symbols) {

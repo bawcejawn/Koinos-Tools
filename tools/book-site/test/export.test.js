@@ -25,10 +25,12 @@ test('the export is the book, the few shared files it loads, and nothing else', 
   for (const f of bookFiles) assert.ok(files.includes(f), f);
   assert.ok(files.includes('assets/wallet.js') && files.includes('tools.json') && files.includes('lib/koilib/koinos.min.js'));
   assert.ok(files.includes('lib/koilib/LICENSE') && files.includes('LICENSE') && files.includes('.nojekyll'));
-  // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar.
-  assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['index.html']);
+  // No other page shares the book's origin: one HTML file, and no tool code beyond the wallet bar. The only other HTML
+  // file is the "page not found" page, which runs no script at all (its CSP allows none), so it can't read the guest wallet.
+  assert.deepEqual(files.filter((f) => f.endsWith('.html')), ['404.html', 'index.html']);
+  assert.doesNotMatch(readFileSync(join(out, '404.html'), 'utf8'), /<script|script-src/);
   assert.deepEqual(files.filter((f) => f.startsWith('assets/')), ['assets/egg-spots.js', 'assets/families.js', 'assets/install.js', 'assets/pocket-link.js', 'assets/ref-links.js', 'assets/shell.js', 'assets/site-map.js', 'assets/style.css', 'assets/topics.js', 'assets/wallet.js', 'assets/why-off.js']);
-  assert.equal(files.length, bookFiles.length + 12 + 8 + 3 + 1 + 1); // + sw.js + _headers (12 shared files, with pocket-link.js, egg-spots.js, ref-links.js and install.js)
+  assert.equal(files.length, bookFiles.length + 12 + 8 + 3 + 1 + 1 + 1); // + sw.js + _headers + 404.html (12 shared files, with pocket-link.js, egg-spots.js, ref-links.js and install.js)
   // AB-128: Cloudflare Pages reads _headers: no other site may frame the book (its key reveal and signing steps)
   assert.equal(readFileSync(join(out, '_headers'), 'utf8'), HEADERS);
   assert.match(HEADERS, /^\/\*\n {2}Content-Security-Policy: frame-ancestors 'none'\n {2}X-Frame-Options: DENY\n/);
@@ -192,4 +194,14 @@ test('the export refuses a forwarded site/book (book:forward ran), so the book s
   const out = join(tmp, 'real');
   exportBook({ out, lib });
   assert.equal(isForwardPage(readFileSync(join(out, 'index.html'), 'utf8')), false);
+});
+
+test('the book site has a real "page not found" page, so a wrong address is not the book (walk-through, 2026-12-16)', async () => {
+  const { NOT_FOUND_HTML } = await import('../src/export.js');
+  assert.match(NOT_FOUND_HTML, /This page is not in the book/);
+  assert.match(NOT_FOUND_HTML, /<a href="\/">Open the book<\/a>/);
+  assert.doesNotMatch(NOT_FOUND_HTML, /<script/);
+  assert.match(NOT_FOUND_HTML, /Content-Security-Policy" content="default-src 'none'/);
+  const src = (await import('node:fs')).readFileSync(new URL('../src/export.js', import.meta.url), 'utf8');
+  assert.match(src, /writeFileSync\(join\(out, '404\.html'\), NOT_FOUND_HTML\)/);
 });

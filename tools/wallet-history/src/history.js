@@ -320,6 +320,46 @@ const isFake = (token) => token?.check?.status === 'known-lookalike' || token?.c
 
 // ---- describing one item from the wallet's side ----
 
+// Pool events (from mainnet receipts, 2026-12-06; the same layouts the liquidity positions tool reads).
+export const POOL_EVENTS = Object.freeze({
+  afp: 'pool.liquidity_event', // A Few Pools: { account = 1, ..., added = 7 }
+  koindxMint: 'core.mint_event', // KoinDX: liquidity added { to = 1, amount0 = 2, amount1 = 3 }
+  koindxBurn: 'core.burn_event', // KoinDX: liquidity taken out { from = 1, to = 2, amount0 = 3, amount1 = 4 }
+});
+export const AFP_POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR'; // A Few Pools' pool contract (mainnet)
+
+/**
+ * 'added' | 'removed' | null: whether a transaction put money into a liquidity pool or took it out, from the
+ * pools' own events. Any contract can name an event anything, so an event counts only when it comes from the right
+ * contract and names `owner`: A Few Pools' pool contract, or a KoinDX pair that the owner's tokens went to or came
+ * from in this same transaction (`partners`).
+ */
+export function liquidityAction(events, owner, partners = []) {
+  const last = (f, n) => f[n]?.[f[n].length - 1];
+  const who = (f, n) => {
+    const v = last(f, n);
+    return v instanceof Uint8Array ? base58Encode(v) : null;
+  };
+  for (const e of events ?? []) {
+    const kdx = e?.name === POOL_EVENTS.koindxMint || e?.name === POOL_EVENTS.koindxBurn;
+    if (e?.name !== POOL_EVENTS.afp && !kdx) continue;
+    let f;
+    try {
+      f = decodeFields(base64ToBytes(e.data ?? ''));
+    } catch {
+      continue;
+    }
+    if (e.name === POOL_EVENTS.afp) {
+      if (e.source !== AFP_POOL || who(f, 1) !== owner || last(f, 7) === undefined) continue;
+      return last(f, 7) === 1n ? 'added' : 'removed';
+    }
+    if (!partners.includes(e.source)) continue;
+    if (e.name === POOL_EVENTS.koindxMint && who(f, 1) === owner) return 'added';
+    if (e.name === POOL_EVENTS.koindxBurn && who(f, 2) === owner) return 'removed';
+  }
+  return null;
+}
+
 /**
  * Plain words for one history item, from `owner`'s side. Returns
  * { title, lines: [text], level: 'ok'|'info'|'warning'|'danger', moves: [{ direction, token, amount, other }],
@@ -393,9 +433,17 @@ export async function describe(item, owner, ctx) {
   const via = app ? ` on ${app}` : '';
   const list = (arr) => arr.map((m) => amountWords(m.amount, m.token)).join(' and ');
 
+  const pool = mine ? liquidityAction(item.events, owner, [...sent, ...got].map((m) => m.other).filter(Boolean)) : null;
   const burnKoin = sent.find((s) => s.burned && s.token.address === KOIN);
   const mintVhp = got.find((g) => g.minted && g.token.address === VHP);
-  if (burnKoin && mintVhp && sent.length === 1 && got.length === 1) {
+  if (pool === 'added' && sent.length) {
+    // Money put into a pool is not a payment to someone (walk-through, 2026-12-16: the tax report said "Sent").
+    out.tags.push('liquidity', 'liquidity-in');
+    out.title = `Put ${list(sent)} into a pool${via}${got.length ? ` (got ${list(got)} back as pool shares)` : ''}`;
+  } else if (pool === 'removed' && got.length) {
+    out.tags.push('liquidity', 'liquidity-out');
+    out.title = `Took ${list(got)} out of a pool${via}${sent.length ? ` (gave back ${list(sent)} in pool shares)` : ''}`;
+  } else if (burnKoin && mintVhp && sent.length === 1 && got.length === 1) {
     out.tags.push('burn');
     out.title = `Burned ${amountWords(burnKoin.amount, burnKoin.token)} for ${amountWords(mintVhp.amount, mintVhp.token)} (for block production)`;
   } else if (sent.length && got.length && mine) {
