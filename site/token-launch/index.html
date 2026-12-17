@@ -27,6 +27,7 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="split.js"></script>
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
@@ -274,6 +275,59 @@
       </div>
     </div>
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card" data-wizard-param="splitter">
+    <h3>Split the tax automatically</h3>
+    <p>Send your token's tax to a <strong>tax splitter</strong>: a sealed contract that shares it out by fixed rules,
+      forever. Each part goes to a wallet, adds rewards to a staking pool, or is burned. Anyone can run it, at most once
+      an hour. Nobody, not even you, can take the tax out another way. To change the split later, set up a new splitter
+      and point the tax at it (that change is public).</p>
+    <ul class="facts">
+      <li>🔀 Up to 5 parts</li>
+      <li>⏱️ Runs once an hour, by anyone</li>
+      <li>🔒 Sealed, no owner</li>
+    </ul>
+    <div class="form" id="split-form">
+      <label for="split-token">Your token's address</label>
+      <input id="split-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="split-name">Name of the splitter</label>
+      <input id="split-name" type="text" autocomplete="off" maxlength="32" placeholder="My token tax">
+      <p><strong>Parts</strong> (the shares must add up to 100%)</p>
+      <div id="split-parts"></div>
+      <div class="row">
+        <button type="button" id="split-add" class="secondary">Add a part</button>
+        <span id="split-total" class="hint"></span>
+      </div>
+      <p class="hint">A staking part needs a pool in a <a href="../token-lock/">token lock</a> that pays rewards in this
+        token, evenly. After the set-up, the pool's admin hands the pool to the splitter (token lock page: Change the
+        pool's admin). Until then the tax simply waits in the splitter.</p>
+      <div class="row">
+        <button type="button" id="split-connect">Connect Kondor</button>
+        <span id="split-connected" class="hint"></span>
+      </div>
+      <label for="split-account">Splitter account (a NEW, empty account)</label>
+      <select id="split-account"><option value="">Connect Kondor first</option></select>
+      <label for="split-payer">Who pays the Mana (your main wallet: no KOIN goes to the splitter)</label>
+      <select id="split-payer"><option value="">Connect Kondor first</option></select>
+      <div id="split-review"></div>
+      <div class="row">
+        <button type="button" id="split-check" class="secondary">Review</button>
+        <button type="button" id="split-setup" disabled>Set up the splitter</button>
+      </div>
+      <p id="split-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <div class="form">
+      <p><strong>Open a splitter</strong> (anyone can run it)</p>
+      <label for="split-address">Splitter address</label>
+      <div class="row">
+        <input id="split-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="split-read" class="secondary">Read</button>
+      </div>
+      <div id="split-report"></div>
+      <div class="row"><button type="button" id="split-run" hidden>Run it now</button></div>
+      <p id="split-run-status" class="result" role="status" aria-live="polite"></p>
+    </div>
     </section>
 
     <section class="step-card">
