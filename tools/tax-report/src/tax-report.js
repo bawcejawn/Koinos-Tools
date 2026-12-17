@@ -13,7 +13,10 @@ import { csvCell, KOIN } from '../../wallet-history/src/history.js';
 export const LIMITS = Object.freeze({ maxEntries: 5000, firstYear: 2022 });
 export const KOINLY_COLUMNS = Object.freeze(['Date', 'Sent Amount', 'Sent Currency', 'Received Amount', 'Received Currency', 'Fee Amount', 'Fee Currency', 'Net Worth Amount', 'Net Worth Currency', 'Label', 'Description', 'TxHash']);
 export const PLAIN_COLUMNS = Object.freeze(['date (UTC)', 'type', 'sent', 'sent token', 'received', 'received token', 'value in KOIN', 'what happened', 'transaction']);
-export const TYPE_WORDS = Object.freeze({ trade: 'Swap or trade', withdrawal: 'Sent', deposit: 'Received', reward: 'Block reward', airdrop: 'Received new tokens' });
+export const TYPE_WORDS = Object.freeze({
+  trade: 'Swap or trade', withdrawal: 'Sent', deposit: 'Received', reward: 'Block reward', airdrop: 'Received new tokens',
+  'pool-in': 'Put into a pool', 'pool-out': 'Taken out of a pool',
+});
 
 /** The year as [start, end) in milliseconds, UTC. */
 export function yearRange(year) {
@@ -82,6 +85,14 @@ export function taxRows(items) {
     if (w.tags.includes('block')) {
       for (const m of ins) rows.push({ ...base, type: 'reward', sent: null, received: side(m), koinValue: m.token?.address === KOIN ? amountText(m) : '', label: 'mining' });
       for (const m of outs) rows.push({ ...base, type: 'withdrawal', sent: side(m), received: null, koinValue: '', label: 'cost' });
+      continue;
+    }
+    if (w.tags.includes('liquidity')) {
+      // Money put into or taken out of a liquidity pool: not a payment (Koinly's "liquidity in" / "liquidity out").
+      const type = w.tags.includes('liquidity-in') ? 'pool-in' : 'pool-out';
+      const label = type === 'pool-in' ? 'liquidity in' : 'liquidity out';
+      for (const m of outs) rows.push({ ...base, type, sent: side(m), received: null, koinValue: m.token?.address === KOIN ? amountText(m) : '', label });
+      for (const m of ins) rows.push({ ...base, type, sent: null, received: side(m), koinValue: m.token?.address === KOIN ? amountText(m) : '', label });
       continue;
     }
     if ((w.tags.includes('swap') || w.tags.includes('burn')) && outs.length && ins.length) {

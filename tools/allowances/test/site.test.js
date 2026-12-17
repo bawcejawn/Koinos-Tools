@@ -120,10 +120,11 @@ test('the README documents every export', async () => {
   }
 });
 
-test('item 75: approval email alerts are paused, so the page offers none (GitHub timers, 2026-12-10)', () => {
+test('item 75: approval email alerts are off the site, so the page offers none (GitHub timers, 2026-12-10; removed 2026-12-16)', () => {
   const html = readFileSync(new URL('../../../site/allowances/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /id="approval-alert"/);
-  assert.match(html, /Email alerts for new approvals are paused for now/);
+  assert.match(html, /There are no email alerts for new approvals/);
+  assert.doesNotMatch(readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8'), /event-recipes/);
 });
 
 test('the page says approvals are not the wallet\'s "connected sites" list (Carl, 2026-12-09)', () => {

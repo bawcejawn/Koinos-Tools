@@ -205,9 +205,9 @@
       "tagline": "Get an email when something happens on chain",
       "kind": "tool",
       "category": "developer",
-      "status": "live",
-      "summary": "Paused for now: these email alerts ran on a timer in your own GitHub account, which GitHub doesn't allow. A new way to get alerts is coming.",
-      "page": "event-recipes"
+      "status": "removed",
+      "summary": "Taken off the site on 2026-12-16 at Carl's request: these email alerts ran on a timer in your own GitHub account, which GitHub doesn't allow. The number stays.",
+      "page": null
     },
     {
       "id": "names",
@@ -804,9 +804,9 @@
       "tagline": "Get an email when your wallet gives a new approval",
       "kind": "upgrade",
       "category": "developer",
-      "status": "live",
-      "summary": "An alert recipe for new approvals. Paused for now with the other email alerts (they ran on a GitHub timer).",
-      "page": "event-recipes",
+      "status": "removed",
+      "summary": "Taken off the site on 2026-12-16 with the event alert recipes it upgraded (email alerts ran on a GitHub timer). The number stays.",
+      "page": null,
       "upgrades": "event-recipes"
     },
     {

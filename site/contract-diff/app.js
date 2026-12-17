@@ -3,7 +3,7 @@
 // (textContent), never as HTML. No wallet, nothing is sent.
 
 import {
-  KOINOS_ADDRESS, addTimes, compareVersions, readCurrent, readVersions, shortSha,
+  KOINOS_ADDRESS, addTimes, compareVersions, labelVersions, readCurrent, readVersions, shortSha,
 } from '../lib/tools/contract-diff/src/diff.js';
 import { plainError } from '../assets/errors.js';
 import { copyButton } from '../assets/copy.js';
@@ -21,6 +21,7 @@ async function auditIndex() {
 const familyName = (sha) => audit?.bySha.get(sha)?.name ?? '';
 
 let versions = []; // shown in the table and the pickers: { label, codeSha256, size, flags, abi, abiError, time }
+let versionsNote = ''; // plain words about a long history (labelVersions)
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -92,7 +93,7 @@ function showVersions(address, found) {
       el('td', { text: familyName(v.codeSha256) })));
   }
   $('versions-note').textContent = `${short(address)}: ${versions.length} version${versions.length === 1 ? '' : 's'} found`
-    + (found.complete ? ' (its whole history was read).' : ' (its history is long: older uploads in the middle may be missing).');
+    + (found.complete ? ' (its whole history was read).' : '.') + (versionsNote ? ` ${versionsNote}` : '');
   $('versions-box').hidden = false;
 }
 
@@ -101,12 +102,7 @@ async function oneContract(address) {
   const current = await readCurrent(NODE, address, { versions: found.versions });
   if (!current.exists) throw new Error('No contract runs at this address (it is a plain wallet, or nothing was uploaded).');
   await addTimes(NODE, found.versions);
-  const n = found.versions.length;
-  versions = found.versions.map((v, i) => ({ ...v, label: i === 0 && v.codeSha256 === current.codeSha256 ? `Version ${n} (now)` : `Version ${n - i}` }));
-  // History may miss the upload of the code that runs now (very long histories): add it from the chain.
-  if (!versions.some((v) => v.codeSha256 === current.codeSha256)) versions.unshift({ ...current, label: 'Now (upload not found in history)', time: null });
-  // The rights in force now come from the chain, not from the upload.
-  versions[0] = { ...versions[0], flags: current.flags };
+  ({ versions, note: versionsNote } = labelVersions(found, current));
   await auditIndex();
   showVersions(address, found);
   const family = audit?.bySha.get(current.codeSha256);

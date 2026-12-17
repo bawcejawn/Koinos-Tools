@@ -7,7 +7,7 @@ import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import {
   RULES, STAR_KEY, boardRows, decimalsOf, filterRows, formatChange, formatPrice, movers, parseSnapshots, readStars, sortRows, starredFirst, tokenLinks,
-  withWeek, writeStars,
+  snapshotsStale, weekNote, weekReadyAt, withWeek, writeStars,
 } from '../lib/tools/top-tokens/src/top-tokens.js';
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
@@ -25,6 +25,7 @@ const ui = {
 const params = new URLSearchParams(location.search);
 const state = {
   rows: [],
+  collecting: false, // no price from a week ago saved yet: the This week column says "Soon"
   key: SORT_KEYS.includes(params.get('sort')) ? params.get('sort') : 'depth',
   dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
   busy: false,
@@ -90,6 +91,7 @@ async function mainnetNode() {
 }
 
 function changeCell(row) {
+  if (state.collecting) return el('td', { class: 'num change hint', text: 'Soon', title: 'Still collecting a week of prices' });
   const kind = !Number.isFinite(row.week) ? '' : row.week > 0 ? ' up' : row.week < 0 ? ' down' : '';
   return el('td', { class: `num change${kind}`, text: formatChange(row.week) });
 }
@@ -160,11 +162,12 @@ async function load() {
     const now = Date.now();
     const { since, rows } = withWeek(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list), koinUsd: usd?.price ?? null }), snaps, now);
     state.rows = rows;
+    const stale = snapshotsStale(snaps, now);
+    state.collecting = !since && !stale;
     draw();
     drawMovers();
-    ui.weekNote.textContent = since
-      ? `This week = since ${new Date(since).toLocaleString()}. Biggest movers leave out thin pools.`
-      : 'This week: no saved prices from a week ago yet, so that column shows –. The rest of the board is live.';
+    ui.weekNote.textContent = weekNote({ since, readyAt: weekReadyAt(snaps, now), saved: snaps.snapshots.length > 0, stale });
+    ui.weekNote.className = since ? 'hint' : 'notice';
     const left = problems.length ? ` ${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` : '';
     say(`${rows.length} tokens, read ${new Date(now).toLocaleTimeString()}${usd?.price ? '' : ' (dollar prices did not load)'}.${left} Nothing was signed or sent.`, 'ok');
   } catch (e) {

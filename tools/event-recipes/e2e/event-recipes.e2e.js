@@ -1,27 +1,22 @@
-// Event alert recipes on a real local chain in Docker, then the page in a real browser.
-// Never touches mainnet: the page's one mainnet read is answered by the local chain, and GitHub is
-// a stand-in. Not part of "npm test". Run it with:  npm run test:event-recipes  (needs Docker).
+// Event alert recipes on a real local chain in Docker (the page was taken off the site on 2026-12-16).
+// Never touches mainnet, and GitHub is a stand-in. Not part of "npm test". Run it with:  npm run test:event-recipes  (needs Docker).
 // The test itself moves test tokens on the local chain (test keys made at run time); the recipes
 // under test only read.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Contract, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { readContractState } from '../../upgrade-transparency/src/upgrades.js';
-import { buildSite } from '../../../scripts/build-site.js';
-import { createSiteServer } from '../../../scripts/serve.js';
 import { parseSettings, runRecipe } from '../src/recipes.js';
 import { main } from '../src/run.js';
 import { fakeGitHub, randomAddress } from '../test/fakes.js';
 
 const PROJECT = 'koinos-tools-event-recipes-test';
 const RPC_PORT = 8380;
-const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 
 test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
   const runDir = mkdtempSync(join(tmpdir(), 'event-recipes-test-'));
@@ -122,94 +117,5 @@ test('event recipes on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(gh.issues[0].commentList[0].body, /Received 1 /);
     assert.doesNotMatch(gh.issues[0].commentList[0].body, /Received 12 /);
   });
-
-  await t.test('the web page, in a real browser', async (tt) => {
-    let chromium;
-    try {
-      ({ chromium } = await import('playwright'));
-    } catch {
-      tt.skip('playwright is not installed');
-      return;
-    }
-    buildSite();
-    const server = createSiteServer(SITE);
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const browser = await chromium.launch();
-    tt.after(async () => {
-      await browser.close();
-      server.close();
-    });
-    const context = await browser.newContext();
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const page = await context.newPage();
-    const problems = [];
-    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
-    page.on('request', (r) => {
-      const host = new URL(r.url()).hostname;
-      if (!['127.0.0.1', 'api.koinos.io'].includes(host)) problems.push(`left this computer: ${r.url()}`);
-    });
-    await page.route('https://api.koinos.io/**', async (route) => {
-      const res = await fetch(node, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
-      return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
-    });
-    await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/`);
-    await page.waitForFunction(() => document.querySelectorAll('#recipe option').length === 7);
-    // The alerts are paused (2026-12-10: no timers in anyone's GitHub account): the page says so and keeps the form
-    // hidden. The form is tested as it is, shown by hand, for the day a new way to get alerts comes.
-    assert.match(await page.textContent('main'), /Not available right now/);
-    assert.equal(await page.isVisible('#recipe'), false, 'the paused form stays hidden');
-    await page.evaluate(() => { document.getElementById('paused-recipes').hidden = false; });
-
-    // Transfers in: only the fields that recipe uses are shown.
-    await page.selectOption('#recipe', 'transfers');
-    assert.equal(await page.isVisible('#direction'), true);
-    assert.equal(await page.isVisible('#below'), false);
-    await page.fill('#address', me);
-    await page.selectOption('#direction', 'in');
-    await page.selectOption('#token', 'other');
-    await page.fill('#token-other', TKN);
-    await page.fill('#min-amount', '5');
-    await page.fill('#name', 'My "wallet" @you');
-    await page.click('#form button[type="submit"]');
-    await page.waitForSelector('#result:not([hidden])');
-    const yml = await page.textContent('#workflow');
-    assert.match(yml, /uses: bawcejawn\/Koinos-Tools\/tools\/event-recipes@[0-9a-f]{40}\n/);
-    assert.match(yml, new RegExp(`token: '${TKN}'`));
-    assert.match(yml, /direction: 'in'/);
-    assert.match(yml, /name: 'My wallet you'/);
-    await page.click('#result button.copy');
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), yml);
-
-    // Code changed: "Read it now" fills in the fingerprint the chain reports.
-    await page.selectOption('#recipe', 'code-changed');
-    assert.equal(await page.isHidden('#result'), true);
-    await page.fill('#address', TKN);
-    await page.click('#read-sha');
-    const state = await readContractState(node, TKN);
-    await page.waitForFunction((sha) => document.querySelector('#code-sha256').value === sha, state.codeSha256);
-    await page.click('#form button[type="submit"]');
-    await page.waitForSelector('#result:not([hidden])');
-    assert.match(await page.textContent('#workflow'), new RegExp(`code-sha256: '${state.codeSha256}'`));
-
-    // A link from the allowance checker picks the approvals recipe and the address (item 75).
-    await page.goto(`http://127.0.0.1:${server.address().port}/event-recipes/?recipe=approvals&address=${me}`);
-    await page.waitForFunction(() => document.querySelector('#recipe').value === 'approvals');
-    assert.equal(await page.isVisible('#recipe'), false, 'the paused form stays hidden');
-    await page.evaluate(() => { document.getElementById('paused-recipes').hidden = false; });
-    assert.equal(await page.inputValue('#address'), me);
-    assert.equal(await page.isHidden('[data-input="token"]'), false);
-    await page.click('#form button[type="submit"]');
-    await page.waitForSelector('#result:not([hidden])');
-    assert.match(await page.textContent('#workflow'), /recipe: 'approvals'/);
-
-    // Mistakes are explained in plain words, and no file is shown.
-    await page.selectOption('#recipe', 'balance-below');
-    await page.fill('#address', '1notanaddress');
-    await page.click('#form button[type="submit"]');
-    assert.match(await page.textContent('#status'), /Please check: address/);
-    assert.equal(await page.isHidden('#result'), true);
-
-    assert.deepEqual(problems, []);
-  });
+  // The page was taken off the site on 2026-12-16 (Carl's choice): only the recipes and the command line are left.
 });

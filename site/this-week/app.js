@@ -69,9 +69,9 @@ function verifiedPair(r, verified) {
   return verified && verified.get(a) === r.t0 && verified.get(b) === r.t1 ? [a, b] : null;
 }
 
-function drawKoindx(k, verified) {
+function drawKoindx(k, verified, wait) {
   if (!k) {
-    ui.koindxSum.textContent = 'KoinDX needs two daily snapshots to show a week. Check back tomorrow.';
+    ui.koindxSum.textContent = wait ? wait.text : 'KoinDX needs two daily readings to show a week. Check back tomorrow.';
     ui.koindx.replaceChildren();
     $('koindx').hidden = true;
     return;
@@ -134,8 +134,8 @@ async function load() {
     items: [
       { value: num(w.tx), label: 'transactions' },
       { value: num(w.wallets), label: 'active wallets' },
-      { value: w.fund ? String(w.fund.length) : '?', label: 'open fund proposals' },
-      { value: w.koindx ? usd(w.koindx.vol) : '?', label: 'traded on KoinDX' },
+      { value: w.fund ? String(w.fund.length) : 'Not read yet', label: 'open fund proposals' },
+      { value: w.koindx ? usd(w.koindx.vol) : (w.koindxWait ? w.koindxWait.short : 'Soon'), label: 'traded on KoinDX' },
     ],
     says: [top ? `The busiest contract was ${top.label || short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',
@@ -149,7 +149,7 @@ async function load() {
     const tl = await getJson('../token-list/mainnet.json');
     verified = new Map((tl.tokens || []).filter((t) => t && typeof t.symbol === 'string' && typeof t.address === 'string').map((t) => [t.symbol, t.address]));
   } catch { /* no swap buttons */ }
-  drawKoindx(w.koindx, verified);
+  drawKoindx(w.koindx, verified, w.koindxWait);
   let list = null;
   try { list = await getJson('../new-on-koinos/new.json'); } catch { /* counts say it did not load */ }
   drawNew(w, list);

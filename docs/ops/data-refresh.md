@@ -81,7 +81,7 @@ its own lane if it is long), with his OK, never on GitHub or GitLab.
 
 ## Not changed here: workflows people copy into their OWN repositories
 
-The event alert recipes (`tools/event-recipes`, `site/event-recipes/`) and the New on Koinos email recipe hand
+The event alert recipes (`tools/event-recipes`; their page was taken off the site on 2026-12-16) and the New on Koinos email recipe hand
 people a GitHub workflow that reads a Koinos node on a timer, to run in their own account. Under the same terms
 that could put their accounts at risk too. These need a decision (warn on the page, or offer a non-GitHub way):
 see the open question for Carl.

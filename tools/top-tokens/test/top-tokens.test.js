@@ -160,3 +160,30 @@ test('stars: only token addresses are kept; starred rows come first in their own
   const rows = [{ token: 'x1' }, { token: B }, { token: 'x2' }, { token: A }];
   assert.deepEqual(starredFirst(rows, new Set([A, B])).map((r) => r.token), [B, A, 'x1', 'x2']);
 });
+
+test('This week column while prices are still being collected: a plain date, never an empty column (walk-through, 2026-12-16)', async () => {
+  const { SNAPSHOT_FORMAT: F, weekNote, weekReadyAt, RULES: R } = await import('../src/top-tokens.js');
+  const first = Date.UTC(2026, 11, 11, 12);
+  const file = { format: F, snapshots: [{ t: first, prices: {} }] };
+  const now = Date.UTC(2026, 11, 14, 12);
+  const at = weekReadyAt(file, now);
+  assert.equal(at, first + R.weekMs - R.weekSlackMs);
+  assert.match(weekNote({ since: null, readyAt: at, saved: true }), /^Collecting prices: the This week column fills in about \w{3}, Dec 1[67]/);
+  assert.equal(weekReadyAt({ snapshots: [] }, now), null);
+  assert.match(weekNote({ since: null, readyAt: null, saved: false }), /no prices are saved yet/);
+  assert.match(weekNote({ since: first, readyAt: null, saved: true }), /^This week = since/);
+  const page = (await import('node:fs')).readFileSync(new URL('../../../site/top-tokens/app.js', import.meta.url), 'utf8');
+  assert.match(page, /state\.collecting/);
+  assert.match(page, /'Soon'/);
+});
+
+test('saved prices that stopped over a week ago: the note says they are out of date, no "Soon" forever', async () => {
+  const { SNAPSHOT_FORMAT: F, snapshotsStale, weekNote, weekReadyAt, RULES: R } = await import('../src/top-tokens.js');
+  const t = Date.UTC(2026, 10, 1);
+  const file = { format: F, snapshots: [{ t, prices: {} }] };
+  const now = t + R.weekMs + R.weekSlackMs + 3600e3;
+  assert.equal(weekReadyAt(file, now), null);
+  assert.equal(snapshotsStale(file, now), true);
+  assert.match(weekNote({ since: null, readyAt: null, saved: true, stale: true }), /out of date/);
+  assert.equal(snapshotsStale(file, t + 3600e3), false);
+});

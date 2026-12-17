@@ -217,3 +217,35 @@ test('AB-131: a side whose code could not be read is never "no difference"', () 
   // a right gained still says so
   assert.equal(compareVersions({ codeSha256: null, flags: {} }, { codeSha256: A, flags: { upload: true } }).level, 'warning');
 });
+
+test('labelVersions: KOIN-like long history: a plain "Now" row, repeats folded, no made-up numbers (walk-through, 2026-12-16)', async () => {
+  const { labelVersions } = await import('../src/diff.js');
+  const flags = { call: false, transaction: false, upload: false };
+  const old = { codeSha256: 'a'.repeat(64), flags, abi: null, seq: 3 };
+  const found = { complete: false, versions: [{ ...old, seq: 9 }, { ...old, seq: 5 }, { ...old, seq: 1 }, { codeSha256: 'b'.repeat(64), flags, abi: null, seq: 0 }] };
+  const current = { codeSha256: 'c'.repeat(64), system: true, flags };
+  const { versions, note } = labelVersions(found, current);
+  assert.deepEqual(versions.map((v) => v.label), ['Now', 'Earlier upload (uploaded 3 times, same code)', 'First upload']);
+  assert.doesNotMatch(versions.map((v) => v.label).join(' '), /not found|Version \d/);
+  assert.match(note, /system contract/);
+  assert.match(note, /governance vote/);
+  assert.match(note, /middle may be missing/);
+});
+
+test('labelVersions: whole history read: numbered versions, newest marked now, no note', async () => {
+  const { labelVersions } = await import('../src/diff.js');
+  const flags = { call: false, transaction: false, upload: false };
+  const found = { complete: true, versions: [{ codeSha256: 'b'.repeat(64), flags, abi: null }, { codeSha256: 'a'.repeat(64), flags, abi: null }] };
+  const { versions, note } = labelVersions(found, { codeSha256: 'b'.repeat(64), system: false, flags: { ...flags, call: true } });
+  assert.deepEqual(versions.map((v) => v.label), ['Version 2 (now)', 'Version 1']);
+  assert.equal(versions[0].flags.call, true, 'rights in force come from the chain');
+  assert.equal(note, '');
+});
+
+test('labelVersions: same code with a new ABI stays its own row', async () => {
+  const { labelVersions } = await import('../src/diff.js');
+  const flags = {};
+  const found = { complete: true, versions: [{ codeSha256: 'a'.repeat(64), flags, abi: { methods: { x: {} } } }, { codeSha256: 'a'.repeat(64), flags, abi: null }] };
+  const { versions } = labelVersions(found, { codeSha256: 'a'.repeat(64), flags });
+  assert.equal(versions.length, 2);
+});

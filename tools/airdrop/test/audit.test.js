@@ -46,7 +46,7 @@ test('a token running a checked code template passes, with a warning about its o
   assert.equal(r.codeSha256, TEMPLATE_SHA);
 });
 
-test("the picture book's own tokens (BUN, FLOUR) pass: their published builds are checked templates", async () => {
+test("the picture book's own tokens (BUN, FLOUR) pass: their code is source-verified (records since 2026-12-16)", async () => {
   // Carl, 2026-12-09: the airdrop page refused BUN as "nobody has checked this token's code".
   const shaOf = (p) => readFileSync(new URL(p, root), 'utf8').trim();
   for (const [token, symbol, sha] of [
@@ -55,7 +55,7 @@ test("the picture book's own tokens (BUN, FLOUR) pass: their published builds ar
   ]) {
     const r = await audit({ contracts: { [token]: oneKey(sha) }, tokens: { [token]: { symbol, name: symbol, decimals: 8 } } }, token);
     assert.equal(r.pass, true, `${symbol}: ${JSON.stringify(r.checks)}`);
-    assert.equal(r.checkedBy, 'template');
+    assert.equal(r.checkedBy, 'source');
   }
 });
 

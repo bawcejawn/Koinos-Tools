@@ -101,8 +101,8 @@ const { supply } = await readToken(reader, token);
 const state = await readMoves(reader, newState(token));
 for (const m of bigMoves(state.moves, supply, 0.01)) console.log(kindOf(m, poolsOf(token)), m.value, m.from, m.to);</pre></div>
     <h3>Alerts</h3>
-    <p>Email alerts ran in your own GitHub account and are paused for now (see <a href="../event-recipes/">event alert
-      recipes</a>). To check a token by hand, run this on your computer (Node.js 22, in the Koinos Tools folder):</p>
+    <p>There are no email alerts. To check a token by hand, run this on your computer (Node.js 22, in the Koinos Tools
+      folder):</p>
     <div class="code"><button type="button" class="copy" data-copy="cli">Copy</button><pre id="cli">npm run big-holder-moves -- 1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg --min 1</pre></div>
 
     <details>

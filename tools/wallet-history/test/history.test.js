@@ -281,3 +281,33 @@ test('spreadsheet: one row per token move, and nothing can become a formula', as
   for (const bad of ['=1+1', '+1', '-1+1', '-', '@x', '\t=1', '\r=1']) assert.match(csvCell(bad), /^"?'/, JSON.stringify(bad));
   for (const number of ['-2', '-0.5', '12']) assert.equal(csvCell(number), number);
 });
+
+test('money put into or taken out of a pool is said as a pool move, not "Sent" (walk-through, 2026-12-16)', async () => {
+  const POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
+  const afp = (account, added) => ev(POOL, 'pool.liquidity_event', [[1, A(account)], [2, A(KOIN)], [3, A(ODD_TOKEN)], [4, 100000000n], [5, 7n], [6, 9n], [7, added ? 1n : 0n]]);
+  const put = await words(entry({ events: [transfer(KOIN, ME, POOL, 100000000), transfer(ODD_TOKEN, ME, POOL, 7), afp(ME, true)] }), ME);
+  assert.match(put.title, /^Put 1 KOIN and .* into a pool/);
+  assert.ok(put.tags.includes('liquidity') && put.tags.includes('liquidity-in'));
+  assert.ok(!put.tags.includes('sent'));
+  const out = await words(entry({ events: [transfer(KOIN, POOL, ME, 100000000), afp(ME, false)] }), ME);
+  assert.match(out.title, /^Took 1 KOIN out of a pool/);
+  assert.ok(out.tags.includes('liquidity-out'));
+  // someone else's pool event in the same transaction does not make my send a pool move
+  const other = await words(entry({ events: [transfer(KOIN, ME, POOL, 100000000), afp(FRIEND, true)] }), ME);
+  assert.match(other.title, /^Sent 1 KOIN/);
+  // KoinDX: LP tokens minted to me, both tokens sent
+  const LP = addr('lp-pair');
+  const kdx = await words(entry({ events: [transfer(KOIN, ME, LP, 100000000), ev(LP, 'core.mint_event', [[1, A(ME)], [2, 1n], [3, 1n]]), ev(LP, 'token.mint_event', [[1, A(ME)], [2, 5n]])] }), ME);
+  assert.match(kdx.title, /^Put 1 KOIN into a pool .*got .* back as pool shares/);
+  const kout = await words(entry({ events: [transfer(LP, ME, LP, 5), ev(LP, 'core.burn_event', [[1, A(LP)], [2, A(ME)], [3, 1n], [4, 1n]]), transfer(KOIN, LP, ME, 100000000)] }), ME);
+  assert.match(kout.title, /^Took 1 KOIN out of a pool/);
+  // Any contract can name an event "core.mint_event": a token doing that in a plain swap stays a swap
+  const ODD = addr('odd-pool-like');
+  const swap = await words(entry({ events: [transfer(KOIN, ME, LP, 100000000), transfer(ODD_TOKEN, LP, ME, 7), ev(ODD_TOKEN, 'core.burn_event', [[1, A(LP)], [2, A(ME)]]), ev(ODD, 'core.mint_event', [[1, A(ME)]])] }), ME);
+  assert.match(swap.title, /^Swapped /);
+  // A pool event from a contract that is not A Few Pools' pool, or with no "added" field, is ignored
+  const fakeAfp = await words(entry({ events: [transfer(KOIN, ME, ODD, 100000000), ev(ODD, 'pool.liquidity_event', [[1, A(ME)], [7, 1n]])] }), ME);
+  assert.match(fakeAfp.title, /^Sent 1 KOIN/);
+  const noFlag = await words(entry({ events: [transfer(KOIN, ME, POOL, 100000000), ev(POOL, 'pool.liquidity_event', [[1, A(ME)]])] }), ME);
+  assert.match(noFlag.title, /^Sent 1 KOIN/);
+});

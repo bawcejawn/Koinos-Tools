@@ -1,28 +1,25 @@
-// The event alerts page: wired correctly and safe.
+// The event alert recipes: the page is off the site (2026-12-16); the command line and its end-to-end test stay.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { TOOL_SOURCES, siteCommit } from '../../../scripts/build-site.js';
 import { fullCheckRunsScript, ciFilesPresent } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
-test('the page loads only its own code, reads only api.koinos.io, and has no key fields', () => {
-  const html = read('site/event-recipes/index.html');
-  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.match(csp, /script-src 'self';/);
-  assert.match(csp, /connect-src 'self' https:\/\/api\.koinos\.io;/);
-  assert.doesNotMatch(csp, /unsafe/);
-  assert.doesNotMatch(html, /type="password"|private key"|seed phrase"/i);
-  assert.ok(TOOL_SOURCES.includes('tools/event-recipes/src'));
-});
-
-test('the page builds the workflow as text only', () => {
-  const app = read('site/event-recipes/app.js');
-  assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/[a-z-]+\/src\/[a-z-]+\.js$/);
-  assert.doesNotMatch(app, /kondor|signTransaction|sendTransaction/);
+test('the page is off the site (Carl, 2026-12-16): no folder, roadmap items 26 and 75 removed, nothing links to it', () => {
+  assert.equal(existsSync(new URL('site/event-recipes', root)), false);
+  assert.ok(!TOOL_SOURCES.includes('tools/event-recipes/src'), 'its code is not copied into the site');
+  const tools = JSON.parse(read('site/tools.json')).tools;
+  for (const id of ['event-recipes', 'approval-alerts']) {
+    const item = tools.find((x) => x.id === id);
+    assert.equal(item.status, 'removed', id);
+    assert.equal(item.page, null, id);
+  }
+  for (const file of ['site/allowances/app.js', 'site/allowances/index.html', 'site/big-holder-moves/index.html', 'site/event-decoder/index.html', 'site/assets/topics.js', 'site/book/chapters.js', 'tools/glossary/src/glossary.js', 'site/sitemap.xml', 'site/assets/site-map.js']) {
+    assert.doesNotMatch(read(file), /event-recipes/, file);
+  }
 });
 
 test('the site build records its commit (GitHub\'s, or git\'s)', () => {
@@ -40,12 +37,10 @@ test('scripts, and full-check runs the end-to-end test', () => {
   assert.deepEqual(ciFilesPresent(), []);
 });
 
-// These alerts run on a timer in the person's own GitHub account. GitHub does not allow that kind of job (Carl's
-// account was closed for it, 2026-12-10), so the page says they are not available and hides the maker.
-test('the page says the alerts are not available right now and hides the alert maker (2026-12-10)', () => {
-  const html = read('site/event-recipes/index.html');
-  assert.match(html, /<strong>Not available right now\.<\/strong>/);
-  assert.match(html, /<div id="paused-recipes" hidden>/);
-  const shown = html.slice(0, html.indexOf('<div id="paused-recipes" hidden>'));
-  assert.doesNotMatch(shown, /Make my alert|github\.com\/new/);
+test('a removed upgrade may name a removed tool; a live one may not', async () => {
+  const { validateRegistry } = await import('../../../site/assets/registry.js');
+  const base = { id: 'alerts', number: 1, name: 'Alerts', icon: '📬', tagline: 't', kind: 'tool', category: 'developer', status: 'removed', summary: 's', page: null };
+  const up = { id: 'more-alerts', number: 2, name: 'More', icon: '📩', tagline: 't', kind: 'upgrade', category: 'developer', status: 'removed', summary: 's', page: null, upgrades: 'alerts' };
+  assert.doesNotMatch(validateRegistry({ tools: [base, up] }).join(), /must be a tool on the list/);
+  assert.match(validateRegistry({ tools: [base, { ...up, status: 'planned' }] }).join(), /must be a tool on the list/);
 });

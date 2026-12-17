@@ -88,3 +88,22 @@ test('cells from the chain can never become spreadsheet formulas', () => {
   assert.match(csv, /,'=cmd\|calc,/);
   assert.match(csv, /,HYPERLINKx,/, 'a symbol keeps letters, digits, dots and dashes only');
 });
+
+test('pool deposits and withdrawals are their own type, never "Sent" (walk-through, 2026-12-16)', () => {
+  const KOIN_T = { symbol: 'KOIN', decimals: 8, address: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK' };
+  const UP = { symbol: 'UP', decimals: 8, address: '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+  const items = [
+    { id: '0x1', time: Date.UTC(2026, 1, 1), words: { title: 'Put 1 KOIN and 2 UP into a pool', tags: ['liquidity', 'liquidity-in'], failed: false, moves: [{ direction: 'out', token: KOIN_T, amount: 100000000n, other: 'pool' }, { direction: 'out', token: UP, amount: 200000000n, other: 'pool' }] } },
+    { id: '0x2', time: Date.UTC(2026, 1, 2), words: { title: 'Took 1 KOIN out of a pool', tags: ['liquidity', 'liquidity-out'], failed: false, moves: [{ direction: 'in', token: KOIN_T, amount: 100000000n, other: 'pool' }] } },
+  ];
+  const rows = taxRows(items);
+  assert.deepEqual(rows.map((r) => [r.type, r.label]), [['pool-in', 'liquidity in'], ['pool-in', 'liquidity in'], ['pool-out', 'liquidity out']]);
+  const plain = plainCsv(rows);
+  assert.doesNotMatch(plain, /,Sent,/);
+  assert.match(plain, /Put into a pool/);
+  assert.match(plain, /Taken out of a pool/);
+  assert.match(koinlyCsv(rows), /liquidity in/);
+  const s = summary(rows);
+  assert.equal(s.counts.withdrawal, 0);
+  assert.equal(s.counts['pool-in'] + s.counts['pool-out'], 3);
+});

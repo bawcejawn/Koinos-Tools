@@ -5,7 +5,7 @@
 import { RECIPES, parseSettings, plain } from './recipes.js';
 
 export const ACTION = 'bawcejawn/Koinos-Tools/tools/event-recipes';
-export const PAGE = 'https://koinos-tools.pages.dev/event-recipes/';
+export const PAGE = 'https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/event-recipes'; // the page was taken off the site (2026-12-16)
 const COMMIT = /^[0-9a-f]{40}$/;
 
 // How often: hourly by default (at a minute picked from the address, so not everyone runs at :00).

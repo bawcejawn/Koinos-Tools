@@ -49,7 +49,6 @@ export const TOOL_SOURCES = [
   'tools/abi-registry/src',
   'tools/governance/src',
   'tools/rpc-nodes/src',
-  'tools/event-recipes/src',
   'tools/airdrop/src',
   'tools/fast-tx-research/src',
   'tools/wallet-history/src',

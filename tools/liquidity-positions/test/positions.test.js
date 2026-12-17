@@ -147,3 +147,17 @@ test('pools only in the history are checked too, and other venues can be given (
   assert.match(v.positions[0].compare, /does not explain every share/, 'the LP token mint was not in the history');
   assert.equal(v.positions[0].valueSide, 1, 'valued in KOIN even when KOIN is the second token');
 });
+
+test('big amounts are shown with commas (walk-through, 2026-12-16)', async () => {
+  const { withCommas } = await import('../src/positions.js');
+  assert.equal(withCommas('1234567.5'), '1,234,567.5');
+  assert.equal(withCommas('999'), '999');
+  assert.equal(withCommas('1000'), '1,000');
+  assert.equal(withCommas('-1234567'), '-1,234,567');
+  assert.equal(withCommas('0.00012345'), '0.00012345');
+  assert.equal(withCommas('Unlimited'), 'Unlimited');
+  const pos = { venue: 'afp', shares: 1n, totalShares: 2n };
+  const cmp = { mine: [123456750000000n, 100000000n], compare: 'no price', valueSide: 1 };
+  const words = describePosition(pos, cmp, [{ symbol: 'UP', decimals: 8 }, { symbol: 'KOIN', decimals: 8 }]).lines.join(' ');
+  assert.match(words, /1,234,567\.5 UP/);
+});

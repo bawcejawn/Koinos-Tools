@@ -360,3 +360,16 @@ test('KoinDX is asked once a day at most, within its own time limit', async () =
   await assert.rejects(readKoindx(slow, 50), /aborted/);
   assert.ok(Date.now() - t < 2000, 'the time limit stops a KoinDX that never answers');
 });
+
+test('KoinDX tile never shows "?": plain words for no reading, one reading, a late reading (walk-through, 2026-12-16)', async () => {
+  const { koindxWait } = await import('../src/this-week.js');
+  const at = Date.parse('2026-12-15T06:00:00Z');
+  assert.match(koindxWait([], at).short, /Not read yet/);
+  const one = [{ at: new Date(at).toISOString(), pairs: [] }];
+  assert.equal(koindxWait(one, at + 3600e3).short, 'Tomorrow');
+  assert.match(koindxWait(one, at + 3600e3).text, /2026-12-16 02:00 UTC/);
+  assert.equal(koindxWait(one, at + 3 * 86400e3).short, 'Not read lately');
+  assert.equal(koindxWait([...one, { at: new Date(at + 86400e3).toISOString(), pairs: [] }], at), null);
+  const page = (await import('node:fs')).readFileSync(new URL('../../../site/this-week/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /value: [^\n]*'\?'/, 'no "?" tile values on the page');
+});

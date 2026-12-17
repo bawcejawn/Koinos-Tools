@@ -119,7 +119,8 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     w.koindx = w.koindx.slice(1);
     w.fund = null;
     const { page } = await open(w, 'broken');
-    assert.match(await page.textContent('#koindx-sum'), /Check back tomorrow/);
+    assert.match(await page.textContent('#koindx-sum'), /read once|read lately/);
+    assert.doesNotMatch(await page.textContent('#summary'), /\?\s*traded on KoinDX/, 'no "?" tile (walk-through, 2026-12-16)');
     assert.equal(await page.isVisible('#koindx'), false, 'no empty table');
     assert.match(await page.textContent('#fund'), /could not be read/);
     assert.match(await page.textContent('#new-sum'), /did not load/);

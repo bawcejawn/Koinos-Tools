@@ -129,6 +129,52 @@ export async function readCurrent(url, address, { versions = [], ...options } = 
   };
 }
 
+/**
+ * The version list the page shows, newest first, with plain labels (walk-through fix, 2026-12-16):
+ * - back-to-back uploads of the same code, rights and ABI are one row (`repeats` counts the extra uploads),
+ * - when the code that runs now is not among the uploads found (very long histories, like KOIN's), a "Now"
+ *   row is added from the chain and the note says why, in plain words,
+ * - "Version N" numbers are used only when the whole history was read; otherwise rows say
+ *   "First upload" and "Earlier upload", since the real count is unknown.
+ * Returns { versions, note }.
+ */
+export function labelVersions(found, current) {
+  const same = (a, b) => a.codeSha256 === b.codeSha256
+    && JSON.stringify(a.flags ?? {}) === JSON.stringify(b.flags ?? {})
+    && JSON.stringify(a.abi ?? null) === JSON.stringify(b.abi ?? null);
+  const list = [];
+  for (const v of found.versions ?? []) {
+    const last = list[list.length - 1];
+    if (last && same(last, v)) {
+      last.repeats = (last.repeats ?? 0) + 1;
+      continue;
+    }
+    list.push({ ...v, repeats: 0 });
+  }
+  const complete = Boolean(found.complete);
+  const n = list.length;
+  let versions = list.map((v, i) => {
+    let label;
+    if (i === 0 && v.codeSha256 === current.codeSha256) label = 'Now';
+    else if (complete) label = `Version ${n - i}`;
+    else if (i === n - 1) label = 'First upload';
+    else label = 'Earlier upload';
+    if (complete && i === 0 && v.codeSha256 === current.codeSha256) label = `Version ${n} (now)`;
+    if (v.repeats) label += ` (uploaded ${v.repeats + 1} times, same code)`;
+    return { ...v, label };
+  });
+  const notes = [];
+  if (!versions.some((v) => v.codeSha256 === current.codeSha256)) {
+    versions = [{ ...current, label: 'Now', time: null, repeats: 0 }, ...versions];
+    notes.push(current.system
+      ? 'This is a system contract: its code is changed only by a governance vote. Its history is so long that the upload of the code it runs now could not be found, so "Now" is read straight from the chain.'
+      : 'Its history is so long that the upload of the code it runs now could not be found, so "Now" is read straight from the chain.');
+  }
+  if (!complete) notes.push('Only the newest and the first part of its history were read, so uploads in the middle may be missing.');
+  if (versions.length) versions[0] = { ...versions[0], flags: current.flags };
+  return { versions, note: notes.join(' ') };
+}
+
 // When each version's upload got into a block (ms), for the newest `max` versions. Mutates and
 // returns the list; a version whose time can't be read keeps time: null.
 export async function addTimes(url, versions, { max = 12, ...options } = {}) {
