@@ -12,7 +12,7 @@ import {
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
-  STARTING_RULES, bigReview, giftDays, ownerReview, planReview, priceLine, stationLines, walletLines,
+  STARTING_RULES, bigReview, giftDays, ownerReview, planReview, priceLine, stationGauges, stationLines, walletGauge, walletLines,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -20,7 +20,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, tokens: new Map(), pending: null, busy: false, bytecode: null };
+const state = { accounts: [], station: '', read: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '' };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -28,6 +28,46 @@ function say(id, text, kind = '') {
 }
 const li = (text) => Object.assign(document.createElement('li'), { textContent: text, className: 'finding' });
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+
+// ---------- what the person wants to do (Carl, 2026-12-17: easy to follow, easy to click) ----------
+
+// Each path opens its own step when step 1 is done: the step holding this element.
+const PATH_GOAL = Object.freeze({ get: 'plan-mana', run: 'owner-only', new: 'setup-account' });
+
+function choosePath(path) {
+  state.path = PATH_GOAL[path] ? path : '';
+  for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === state.path));
+  $('station-row').hidden = state.path === 'new';
+  if (state.path === 'new' && state.accounts.length) goTo(PATH_GOAL.new);
+}
+
+// Opens the step that holds the element (wizard.js opens the step of a #link) and puts the cursor there.
+function goTo(id) {
+  if (location.hash === `#${id}`) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = id;
+}
+
+for (const tile of document.querySelectorAll('.path-tile')) tile.addEventListener('click', () => choosePath(tile.dataset.path));
+
+// ---------- meters ----------
+
+function meter(g) {
+  const box = document.createElement('div');
+  box.className = 'gauge';
+  const label = document.createElement('p');
+  label.className = 'gauge-label';
+  label.textContent = `${g.icon} ${g.label}`;
+  const bar = document.createElement('progress');
+  bar.max = 1000;
+  bar.value = g.permille;
+  bar.setAttribute('aria-label', g.label);
+  if (g.permille >= 900) bar.className = 'full';
+  const text = document.createElement('p');
+  text.className = 'gauge-text';
+  text.textContent = g.text;
+  box.append(label, bar, text);
+  return box;
+}
 
 // ---------- network ----------
 
@@ -69,6 +109,8 @@ $('custom-row').hidden = $('network').value !== 'custom';
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showWhere(); clearReview(); });
 $('custom-url').addEventListener('change', () => { showWhere(); clearReview(); });
 showWhere();
+// A link can open a path: ?path=get, run or new.
+if (params.get('path')) choosePath(params.get('path'));
 
 async function tokenInfo(address) {
   if (!state.tokens.has(address)) state.tokens.set(address, readToken(conn().provider, address).catch(() => null));
@@ -110,7 +152,8 @@ $('connect').addEventListener('click', async () => {
     if (!state.accounts.length) throw new Error('Your wallet shared no account.');
     fillAccounts();
     say('wallet-status', `Connected: ${state.accounts.length} account(s).`, 'good');
-    if (state.station) await openStation();
+    if (state.station) await openStation({ jump: true });
+    else if (state.path === 'new') goTo(PATH_GOAL.new);
   } catch (e) {
     say('wallet-status', plainError(e), 'bad');
   }
@@ -119,7 +162,7 @@ $('wallet').addEventListener('change', () => { clearReview(); if (state.station)
 
 // ---------- the station ----------
 
-async function openStation() {
+async function openStation({ jump = false } = {}) {
   const address = $('station').value.trim();
   $('station-card').hidden = true;
   if (!ADDRESS.test(address)) {
@@ -135,6 +178,9 @@ async function openStation() {
     state.read = read;
     const rc = BigInt(await provider.getAccountRc(address));
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    $('tank-mana').textContent = `${manaText(rc)} Mana`;
+    $('tank-state').textContent = read.info.paused ? '⏸ Paused: it pays for nothing right now.' : `✅ Open. It always keeps ${manaText(read.info.rules.keepMana)} Mana for itself.`;
+    $('gauges').replaceChildren(...stationGauges(read.info).map(meter));
     setTimeout(() => upgrades.refresh(), 0); // (after the page script has run: the box is drawn further down)
     const priceRows = [];
     for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren();
@@ -147,17 +193,23 @@ async function openStation() {
     if (me()) {
       const [plan, ticket] = await Promise.all([readSender(provider, address, me()), readTicket(provider, address, me())]);
       $('me').replaceChildren(...walletLines(plan, ticket).map(li));
-    } else $('me').replaceChildren(li('Connect your wallet to see what the station gives it.'));
+      const mine = walletGauge(plan);
+      $('my-gauge').replaceChildren(...(mine ? [meter(mine)] : []));
+    } else {
+      $('me').replaceChildren(li('Connect your wallet to see what the station gives it.'));
+      $('my-gauge').replaceChildren();
+    }
     $('station-card').hidden = false;
     $('station-empty').hidden = true;
     await showOwnerTools();
     say('look-status', 'Station read.', 'good');
+    if (jump && (state.path === 'get' || state.path === 'run')) goTo(PATH_GOAL[state.path]);
   } catch (e) {
     state.read = null;
     say('look-status', `${plainError(e)} Check the address and network, then try again.`, 'bad');
   }
 }
-$('look').addEventListener('click', openStation);
+$('look').addEventListener('click', () => openStation({ jump: true }));
 if (ADDRESS.test(params.get('station') ?? '')) {
   $('station').value = params.get('station');
   openStation();

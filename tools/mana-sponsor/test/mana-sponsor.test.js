@@ -1,7 +1,7 @@
 // Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceLine, stationLines, walletLines } from '../src/mana-sponsor.js';
+import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceLine, stationGauges, stationLines, walletGauge, walletLines } from '../src/mana-sponsor.js';
 import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
 
 const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -117,4 +117,21 @@ test('used today: a plan that ended mid-day does not eat into the gift', () => {
   assert.equal(usedOfLimit({ ...plan, until: now + 1 }, now), 100n * MANA);
   assert.throws(() => ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 365, nowMs: now, current: { ...plan, giftPerDay: MANA } }, { station: B }), /365 days/);
   assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 3, nowMs: now, current: null, currentUnknown: true }, { station: B }).join('\n'), /Could not read/);
+});
+
+test('meters: today out of each cap, full at the cap, off when the cap is 0, a new day starts empty', () => {
+  const info = normalizeInfo({
+    owner: A, sold: String(20n * MANA), free_day: String(Math.floor(NOW / 86_400_000)), free_used: String(3n * MANA), gift_used: String(50n * MANA),
+    rules: { free_day_cap: String(10n * MANA), gift_day_cap: String(20n * MANA), sell_cap: String(100n * MANA), big_cap: '0' },
+  });
+  const [free, gift, sold, big] = stationGauges(info, NOW);
+  assert.deepEqual([free.label, free.permille, free.text], ['Free wallets today', 300, '3 Mana of 10 Mana']);
+  assert.equal(gift.permille, 1000, 'more than the cap shows as full, never past it');
+  assert.equal(sold.permille, 200);
+  assert.deepEqual([big.permille, big.text], [0, 'off']);
+  assert.equal(stationGauges(info, NOW + 86_400_000)[0].permille, 0);
+  const plan = normalizePlan({ sender: A, mana_per_day: String(5n * MANA), until: String(NOW + 86_400_000), paid: true, used_today: String(2n * MANA) });
+  const me = walletGauge(plan, NOW);
+  assert.deepEqual([me.label, me.permille, me.text], ['Your Mana today', 400, '2 Mana of 5 Mana']);
+  assert.equal(walletGauge(normalizePlan({}), NOW), null);
 });
