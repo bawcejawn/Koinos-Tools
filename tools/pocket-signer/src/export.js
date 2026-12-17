@@ -134,6 +134,10 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   const registry = JSON.parse(readFileSync(join(root, 'site', 'abi-registry', 'registry.json'), 'utf8'));
   put('data/abi-registry/registry.json', JSON.stringify(registry));
   for (const a of registry.abis) put(`data/abi-registry/${a.file}`, readFileSync(join(root, 'site', 'abi-registry', a.file)));
+  // Cloudflare Pages serves 404.html for an address with no file. Without it, ANY address (a mistyped link, a list
+  // file that is not there) came back as the key page itself with 200 (walk-through, 2026-12-16). This page runs no
+  // script at all, so it can never touch a key.
+  put('404.html', NOT_FOUND_HTML);
   put('README.md', README);
   put('LICENSE', readFileSync(join(root, 'LICENSE')));
   // Cloudflare Pages (the site's home since 2026-12-10) reads _headers: real HTTP headers, which a <meta> tag cannot
@@ -146,6 +150,27 @@ export function exportSite({ out, root = ROOT, lib = join(root, 'site', 'lib'), 
   put('_headers', HEADERS);
   return written.sort();
 }
+
+/** Pocket Signer's "page not found" page: no scripts (its CSP allows none), a link back to the key page. */
+export const NOT_FOUND_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <title>Page not found · Pocket Signer</title>
+  <link rel="stylesheet" href="/pocket.css">
+</head>
+<body>
+  <main>
+    <h1>Page not found</h1>
+    <p>There is nothing at this address. Pocket Signer has only one page.</p>
+    <p><a href="/">Open Pocket Signer</a></p>
+  </main>
+</body>
+</html>
+`;
 
 /** Cloudflare Pages headers for every file of the key page's site. */
 export const HEADERS = `/*

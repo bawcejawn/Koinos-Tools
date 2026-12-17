@@ -169,3 +169,12 @@ test('AB-144: Pocket Signer is exported only from committed code: a changed file
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a real "page not found" page that runs no script, listed in version.json (walk-through, 2026-12-16)', async () => {
+  const { NOT_FOUND_HTML } = await import('../src/export.js');
+  assert.doesNotMatch(NOT_FOUND_HTML, /<script|script-src|<input|<form/i);
+  assert.match(NOT_FOUND_HTML, /Content-Security-Policy" content="default-src 'none'/);
+  assert.match(NOT_FOUND_HTML, /<a href="\/">Open Pocket Signer<\/a>/);
+  const src = readFileSync(new URL('../src/export.js', import.meta.url), 'utf8');
+  assert.ok(src.indexOf("put('404.html', NOT_FOUND_HTML)") < src.indexOf("put('version.json'"), 'its sha256 is in version.json');
+});
