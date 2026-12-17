@@ -1307,3 +1307,37 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
   .family-tabs { flex-wrap: wrap; overflow-x: visible; background: none; }
   .family-tabs > * { white-space: normal; }
 }
+
+/* Mana Station (Carl, 2026-12-17: "improve the total UI and visuals"): pick a path, meters, owner jobs, set-up checklist. */
+.paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .7rem; margin: .4rem 0 1rem; }
+.path-tile { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; background: var(--card); color: var(--text); border: 2px solid var(--border); border-radius: 14px; padding: .9rem 1rem; cursor: pointer; font: inherit; }
+.path-tile:hover, .path-tile:focus-visible { border-color: var(--accent); }
+.path-tile[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); box-shadow: 0 0 0 3px var(--soft); }
+.path-tile .path-icon { font-size: 2rem; line-height: 1; }
+.path-tile strong { font-size: 1.05rem; }
+.path-tile span:last-child { color: var(--muted); font-size: .92rem; }
+.lead { font-weight: 600; margin: .6rem 0 .3rem; }
+.mini-steps { padding-left: 1.3rem; }
+.mini-steps > li { margin: .4rem 0 .8rem; }
+.mini-steps > li[hidden] { display: none; }
+.tank { display: flex; gap: .9rem; align-items: center; background: var(--soft); border-radius: 14px; padding: .9rem 1.1rem; margin: .6rem 0 .8rem; }
+.tank-icon { font-size: 2.4rem; line-height: 1; }
+.tank-label, .tank-note { margin: 0; color: var(--muted); font-size: .92rem; }
+.tank-value { margin: .1rem 0; font-size: 1.7rem; font-weight: 700; color: var(--accent); }
+.gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; margin: .4rem 0 .8rem; }
+.gauges:empty { display: none; }
+.gauges.mine .gauge { border-color: var(--accent); }
+.gauge { border: 1px solid var(--border); border-radius: 12px; padding: .55rem .8rem; background: var(--card); }
+.gauge-label { margin: 0 0 .3rem; font-weight: 600; font-size: .95rem; }
+.gauge-text { margin: .25rem 0 0; color: var(--muted); font-size: .88rem; }
+.gauge progress { width: 100%; height: .7rem; accent-color: var(--good); }
+.gauge progress.full { accent-color: #c0392b; }
+.owner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem; align-items: start; }
+.owner-grid details.job { margin: 0; border: 1px solid var(--border); border-radius: 12px; padding: .2rem .8rem; background: var(--card); }
+.owner-grid details.job[open] { grid-column: 1 / -1; border-color: var(--accent); }
+.owner-grid details.job > summary { cursor: pointer; font-weight: 600; padding: .55rem 0; }
+.checklist { list-style: none; padding: 0; margin: .6rem 0; }
+.checklist > li { display: flex; gap: .7rem; align-items: flex-start; margin: 0 0 .9rem; }
+.checklist .n { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.checklist .form { margin-top: .4rem; }
+.small { color: var(--muted); font-size: .9rem; }

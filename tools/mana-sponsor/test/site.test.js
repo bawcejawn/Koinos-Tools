@@ -36,3 +36,15 @@ test('scripts: this site only; links to other sites open safely', () => {
   }
   for (const dir of ['tools/mana-sponsor/src', 'tools/kit/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
+
+test('start here: three paths, each leads to a step that is on the page (Carl, 2026-12-17)', () => {
+  const tiles = [...page.matchAll(/class="path-tile" data-path="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tiles, ['get', 'run', 'new']);
+  const goal = Object.fromEntries([...app.matchAll(/(get|run|new): '([\w-]+)'/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(goal), tiles);
+  for (const id of Object.values(goal)) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /id="station-row"/);
+  // The station shows as meters, and the upgrade wallet is folded away under Advanced.
+  for (const id of ['tank-mana', 'gauges', 'my-gauge']) assert.match(page, new RegExp(`id="${id}"`));
+  assert.match(page, /<details class="advanced">\s*<summary>Advanced: upgrade wallet[\s\S]*?id="setup-upgrader"[\s\S]*?<\/details>/);
+});

@@ -64,16 +64,24 @@
     <section class="app-card steps-app" aria-label="The tool">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No public station is on mainnet yet: an owner sets one up in step 6.</p>
       <section class="step-card">
-        <h2>1. Connect and pick a station</h2>
-        <p class="actions"><button id="connect" type="button">Connect Kondor</button></p>
-        <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
-        <div class="form">
-          <label for="wallet">Your wallet</label>
-          <select id="wallet"><option value="">Connect first</option></select>
-          <label for="station">Station address</label>
-          <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-          <button id="look" type="button">Open the station</button>
+        <h2>1. Start here</h2>
+        <p class="lead">What do you want to do?</p>
+        <div class="paths" role="group" aria-label="What do you want to do?">
+          <button type="button" class="path-tile" data-path="get" aria-pressed="false"><span class="path-icon" aria-hidden="true">⛽</span><strong>Get Mana for my wallet</strong><span>Buy a daily plan from a station.</span></button>
+          <button type="button" class="path-tile" data-path="run" aria-pressed="false"><span class="path-icon" aria-hidden="true">🛠️</span><strong>Run my station</strong><span>Add wallets, give Mana, set prices.</span></button>
+          <button type="button" class="path-tile" data-path="new" aria-pressed="false"><span class="path-icon" aria-hidden="true">✨</span><strong>Start a new station</strong><span>Set one up with one signature.</span></button>
         </div>
+        <ol class="mini-steps">
+          <li><button id="connect" type="button">Connect Kondor</button>
+            <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+            <div class="form"><label for="wallet">Your wallet</label>
+              <select id="wallet"><option value="">Connect first</option></select></div></li>
+          <li id="station-row"><div class="form">
+            <label for="station">Station address</label>
+            <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+            <button id="look" type="button">Open the station</button>
+          </div></li>
+        </ol>
         <p id="look-status" class="result" role="status" aria-live="polite"></p>
         <details class="advanced">
           <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -89,12 +97,18 @@
       </section>
       <section class="step-card">
         <h2>2. The station and your wallet</h2>
-        <div id="station-card" class="answer" hidden>
-          <ul id="station-facts" class="findings"></ul>
+        <div id="station-card" hidden>
+          <div class="tank"><span class="tank-icon" aria-hidden="true">⚡</span><div><p class="tank-label">Mana in the station now</p><p id="tank-mana" class="tank-value"></p><p id="tank-state" class="tank-note"></p></div></div>
+          <div id="my-gauge" class="gauges mine"></div>
+          <div id="gauges" class="gauges"></div>
           <h3>Prices</h3>
           <ul id="prices" class="findings"></ul>
           <h3>Your wallet here</h3>
           <ul id="me" class="findings"></ul>
+          <details>
+            <summary>All the station's details</summary>
+            <ul id="station-facts" class="findings"></ul>
+          </details>
         </div>
         <p id="station-empty" class="result">Open a station in step 1.</p>
       </section>
@@ -131,8 +145,10 @@
         <div id="owner-tools" hidden>
           <h3>Wallets on the station</h3>
           <ul id="senders" class="findings"></ul>
-          <details open>
-            <summary>Add or change a free wallet</summary>
+          <p class="lead">Pick a job:</p>
+          <div class="owner-grid">
+          <details class="job">
+            <summary><span aria-hidden="true">➕</span> Add or change a free wallet</summary>
             <div class="form">
               <label for="s-address">Wallet</label>
               <input id="s-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
@@ -148,8 +164,8 @@
               <button id="s-save" type="button">Check before you sign</button>
             </div>
           </details>
-          <details>
-            <summary>Give Mana as a gift</summary>
+          <details class="job">
+            <summary><span aria-hidden="true">🎁</span> Give Mana as a gift</summary>
             <p>Extra Mana a day for a wallet, free, for as long as you pick: on top of its plan, or on its own. The same amount again adds the time; 0 ends the gift.</p>
             <div class="form">
               <label for="g-address">Wallet</label>
@@ -162,16 +178,16 @@
               <button id="g-save" type="button">Check before you sign</button>
             </div>
           </details>
-          <details>
-            <summary>Remove a wallet</summary>
+          <details class="job">
+            <summary><span aria-hidden="true">➖</span> Remove a wallet</summary>
             <div class="form">
               <label for="r-address">Wallet</label>
               <input id="r-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
               <button id="r-save" type="button">Check before you sign</button>
             </div>
           </details>
-          <details>
-            <summary>Prices</summary>
+          <details class="job">
+            <summary><span aria-hidden="true">🏷️</span> Prices</summary>
             <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold.</p>
             <div class="form">
               <label for="p-token">Payment token</label>
@@ -187,8 +203,8 @@
               <button id="p-save" type="button">Check before you sign</button>
             </div>
           </details>
-          <details>
-            <summary>Limits</summary>
+          <details class="job">
+            <summary><span aria-hidden="true">📏</span> Limits</summary>
             <div class="form">
               <label for="l-maxrc">Most Mana per transaction</label><input id="l-maxrc" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
               <label for="l-free">Free wallets together, Mana a day</label><input id="l-free" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
@@ -201,8 +217,8 @@
               <button id="l-save" type="button">Check before you sign</button>
             </div>
           </details>
-          <details>
-            <summary>Pause, take KOIN out, hand over</summary>
+          <details class="job">
+            <summary><span aria-hidden="true">⏸️</span> Pause, take KOIN out, hand over</summary>
             <div class="form">
               <button id="pause" type="button">Pause or restart the station</button>
               <label for="w-amount">Take out KOIN</label><input id="w-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
@@ -212,6 +228,7 @@
               <button id="o-save" type="button">Check before you sign</button>
             </div>
           </details>
+          </div>
         </div>
       </section>
       <section class="step-card">
@@ -225,18 +242,25 @@
         <p id="status" class="result" role="status" aria-live="polite"></p>
       </section>
       <section class="step-card">
-        <h2>6. Set up a new station</h2>
-        <p>One transaction from a <strong>new, empty</strong> Kondor account: it becomes the station (its own key can do nothing after this), sealed for good unless you name an upgrade wallet. Then send it KOIN: 1 KOIN gives up to 1 Mana, refilled in about 5 days.</p>
-        <div class="form">
-          <label for="setup-account">The new account</label>
-          <select id="setup-account"></select>
-          <label for="setup-owner">Owner (your main wallet)</label>
-          <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-          <label for="setup-upgrader">Upgrade wallet (only for Koinos Tools' own station; leave empty and your station is sealed for good)</label>
+        <h2>6. Start a new station</h2>
+        <ol class="checklist">
+          <li><span class="n" aria-hidden="true">1</span><div><strong>Make a new account in Kondor.</strong> Open Kondor, add an account, and name it "My station". It becomes the station.</div></li>
+          <li><span class="n" aria-hidden="true">2</span><div><strong>Connect</strong> in step 1 and share it with this page, then pick it here.
+            <div class="form"><label for="setup-account">The new account</label><select id="setup-account"></select></div></div></li>
+          <li><span class="n" aria-hidden="true">3</span><div><strong>Check the owner.</strong> That's you: your main wallet runs the station.
+            <div class="form"><label for="setup-owner">Owner (your main wallet)</label>
+            <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40"></div></div></li>
+          <li><span class="n" aria-hidden="true">4</span><div><strong>Press Set up</strong> and approve in Kondor.
+            <div class="row"><button id="setup" type="button" disabled>Set up the station</button></div></div></li>
+          <li><span class="n" aria-hidden="true">5</span><div><strong>Fill it with KOIN.</strong> Send KOIN to the station's address. 1 KOIN gives up to 1 Mana, and it refills in about 5 days. You can take KOIN out again any time (step 4).</div></li>
+        </ol>
+        <ul class="facts" aria-label="Starting limits"><li>2 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
+        <p class="small">You can change every limit any time in step 4. The new account's own key can do nothing after the set-up.</p>
+        <details class="advanced">
+          <summary>Advanced: upgrade wallet (only for Koinos Tools' own station)</summary>
+          <label for="setup-upgrader">Upgrade wallet (leave empty and your station is sealed for good)</label>
           <input id="setup-upgrader" type="text" placeholder="Leave empty" autocomplete="off" spellcheck="false" maxlength="40">
-          <button id="setup" type="button" disabled>Set up the station</button>
-        </div>
-        <p>Starting limits: 2 Mana per transaction, 100 free and 100 gift Mana a day, 500 Mana a day of plans, smallest plan 10 Mana a day, 10,000 Mana of tickets, 100 Mana kept. Change them any time in step 4.</p>
+        </details>
         <p>Code fingerprint (SHA-256): <code id="fingerprint"></code></p>
         <p id="setup-status" class="result" role="status" aria-live="polite"></p>
         <details>

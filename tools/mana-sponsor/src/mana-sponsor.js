@@ -26,6 +26,35 @@ export function stationLines(info, rc, nowMs = Date.now()) {
   ];
 }
 
+/**
+ * The station as meters for the page (Carl, 2026-12-17: "improve the total UI and visuals"): what is used today
+ * out of each daily cap. Each: { icon, label, used, cap, text, permille } (permille 0..1000 for a <progress>).
+ */
+export function stationGauges(info, nowMs = Date.now()) {
+  const r = info.rules;
+  const today = BigInt(Math.floor(nowMs / DAY_MS));
+  const freeUsed = info.freeDay === today ? info.freeUsed : 0n;
+  const giftUsed = info.freeDay === today ? info.giftUsed : 0n;
+  return [
+    gauge('🆓', 'Free wallets today', freeUsed, r.freeDayCap),
+    gauge('🎁', 'Gifts today', giftUsed, r.giftDayCap),
+    gauge('🏷️', 'Plans sold (a day)', info.sold, r.sellCap),
+    gauge('📦', 'Big-upload tickets', info.bigOpen, r.bigCap),
+  ];
+}
+
+/** The connected wallet's day as one meter, or null when the wallet is not on the station. */
+export function walletGauge(plan, nowMs = Date.now()) {
+  if (senderStatus(plan, nowMs) === 'none') return null;
+  return gauge('⚡', 'Your Mana today', usedOfLimit(plan, nowMs), limitToday(plan, nowMs));
+}
+
+function gauge(icon, label, used, cap) {
+  const u = used < 0n ? 0n : used;
+  const permille = cap > 0n ? Number(u >= cap ? 1000n : (u * 1000n) / cap) : 0;
+  return { icon, label, used: u, cap, permille, text: cap > 0n ? `${mana(u)} of ${mana(cap)}` : 'off' };
+}
+
 /** One price row in words. token: { symbol, decimals } or null. */
 export function priceLine(p, token) {
   const parts = [];
