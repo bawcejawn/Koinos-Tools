@@ -118,6 +118,23 @@ function fillAccounts() {
   }
 }
 
+// Who pays the set-up's Mana: a wallet account (recommended: nothing gets stuck), or the new account itself.
+function fillPayers() {
+  const select = $('setup-payer');
+  const before = select.value;
+  select.replaceChildren(el('option', { value: '', text: 'Pick your main wallet' }));
+  for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
+  select.append(el('option', { value: 'self', text: 'The new account itself (its KOIN stays there for good)' }));
+  const wallet = $('wallet').value;
+  if ([...select.options].some((o) => o.value === before && before)) select.value = before;
+  else if (wallet) select.value = wallet;
+}
+// Picking the main wallet later also picks it to pay the set-up, unless something else was picked.
+$('wallet').addEventListener('change', () => {
+  const payer = $('setup-payer');
+  if (!payer.value && [...payer.options].some((o) => o.value === $('wallet').value)) payer.value = $('wallet').value;
+});
+
 function setBusy(busy) {
   state.busy = busy;
   for (const id of ['connect', 'open', 'lk-review', 'pl-review', 'act-review', 'find-token-go', 'find-mine', 'find-all']) $(id).disabled = busy;
@@ -139,6 +156,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    fillPayers();
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('lock-status', 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
@@ -587,19 +605,29 @@ $('setup').addEventListener('click', async () => {
     say('setup-status', 'Connect Kondor, share a NEW account, and pick it.', 'bad');
     return;
   }
+  const payer = $('setup-payer').value;
+  if (!payer) {
+    say('setup-status', 'Pick who pays the Mana: your main wallet is best.', 'bad');
+    return;
+  }
+  if (payer === account) {
+    say('setup-status', 'The wallet that pays must not be the new account. Pick your main wallet, or "The new account itself".', 'bad');
+    return;
+  }
+  const separate = payer !== 'self';
   let step = 'start';
   setBusy(true);
   try {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the new account…',
-      estimate: 'Kondor opens for a free test run. Accept it…',
-      sign: 'Kondor opens again: the real one. Check it says Upload contract with the fingerprint below, and accept…',
+      estimate: separate ? 'Kondor opens twice for a free test run (the new account, then your wallet). Accept both…' : 'Kondor opens for a free test run. Accept it…',
+      sign: separate ? 'Kondor opens twice again: the real one. Check it says Upload contract with the fingerprint below, and accept both…' : 'Kondor opens again: the real one. Check it says Upload contract with the fingerprint below, and accept…',
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the token lock back…',
     };
-    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, network: net.network, extraTokens: net.network === 'mainnet' ? (await verifiedTokens()).slice(0, 90) : [], onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
+    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), payerSigner: separate ? kondorSigner(payer) : undefined, bytecode: state.bytecode, name: $('setup-name').value, network: net.network, extraTokens: net.network === 'mainnet' ? (await verifiedTokens()).slice(0, 90) : [], onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
     say('setup-status', `Done: your token lock is at ${done.locker}. Share this address with your community.`, 'ok');
     $('locker').value = done.locker;
     await openLocker();

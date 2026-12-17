@@ -130,6 +130,23 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: lockKey, bytecode, name: 'Again', network: 'test' }), /already has a contract/);
   });
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded (real-wallet test, finding 1)', async () => {
+    const key3 = await chain.newAccount({ koin: '0', token: '0' });
+    key3.provider = provider;
+    const before = await balance(ALICE, KOIN);
+    const done = await setupTokenLock({ provider, nodeUrl, signer: key3, payerSigner: alice, bytecode, name: 'Paid by Alice', network: 'test' });
+    assert.equal(done.read.proven, true);
+    assert.equal(done.read.sealed, true);
+    assert.equal(done.read.info.name, 'Paid by Alice');
+    assert.equal(await balance(done.locker, KOIN), 0n, 'no KOIN on the new token lock');
+    assert.equal(await balance(ALICE, KOIN), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    // A wallet that is not the payer cannot be swapped in by the second signature.
+    const key4 = await chain.newAccount({ koin: '0', token: '0' });
+    key4.provider = provider;
+    const sneaky = { getAddress: () => ALICE, signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: BOB } }) };
+    await assert.rejects(setupTokenLock({ provider, nodeUrl, signer: key4, payerSigner: sneaky, bytecode, name: 'Sneaky', network: 'test' }), /changed the transaction|pays for it/);
+  });
+
   await t.test('attack (AB-030): tokens already in a token lock (the upload\'s spare KOIN, a mistaken send) can never be booked as a deposit', async () => {
     // A second token lock, set up the page's way: the upload leaves spare KOIN on its address.
     const key2 = await chain.newAccount({ koin: '500', token: '0' });
@@ -712,7 +729,8 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const { chromium } = await import('playwright');
     const browser = await chromium.launch();
     t.after(() => browser.close());
-    const pageKey = await chain.newAccount({ koin: '500', token: '0' });
+    // The page's new token lock account holds no KOIN: the main wallet pays its Mana (real-wallet test, finding 1).
+    const pageKey = await chain.newAccount({ koin: '0', token: '0' });
     const PAGE_LOCKER = pageKey.getAddress();
     pageKey.provider = provider;
     const keys = { [PAGE_LOCKER]: pageKey, [ALICE]: alice };
@@ -752,9 +770,11 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.selectOption('#wallet', ALICE);
     await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
+    assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
     await page.fill('#setup-name', 'Page locks');
     await page.click('#setup');
     await statusIs('setup-status', /Done: your token lock is at/);
+    assert.equal(await chain.balanceOf(chain.koin, PAGE_LOCKER), 0n, 'no KOIN was stranded in the new token lock');
     await statusIs('lock-status', /Page locks/);
     assert.equal(await page.inputValue('#locker'), PAGE_LOCKER);
 

@@ -6,7 +6,7 @@ import { Signer } from 'koilib';
 import { ENTRY } from '../src/abi.js';
 import {
   checkSetupProof, MAINNET_CHAIN_ID, TEMPLATE_SHA256, SCALE, bonusPerDay, buildAction, describePoolOptions, buildSetupOperations, describeLock, normalizeLock, normalizePool, parseDate, rewardsPerDay,
-  verifyActionTransaction, verifySetupTransaction, depositStyle, depositStyleFor, TEMPLATE, TEMPLATE_V1,
+  verifyActionTransaction, verifySetupTransaction, twoSigner, depositStyle, depositStyleFor, TEMPLATE, TEMPLATE_V1,
 } from '../src/lock.js';
 
 const addr = () => new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
@@ -154,6 +154,33 @@ test('set up: upload with all three safety switches on, then initialize, paid by
   off[0].upload_contract.authorizes_call_contract = false;
   assert.throws(() => verifySetupTransaction({ header: h, operations: off }, { locker: LOCKER, operations: ops }), /safety switch is off/);
   await assert.rejects(buildSetupOperations({ locker: LOCKER, bytecode, name: '' }), /Name/);
+});
+
+test('set up paid by another wallet: the new account is the payee, both sign, nothing else may change', async () => {
+  const bytecode = new Uint8Array([0, 97, 115, 109]);
+  const ops = JSON.parse(JSON.stringify(await buildSetupOperations({ locker: LOCKER, bytecode, name: 'Locks' })));
+  const target = { locker: LOCKER, payer: WALLET, operations: ops };
+  verifySetupTransaction({ header: { ...header, payer: WALLET, payee: LOCKER }, operations: ops }, target);
+  assert.throws(() => verifySetupTransaction({ header: { ...header, payer: WALLET }, operations: ops }, target), /new account is not its payee/);
+  assert.throws(() => verifySetupTransaction({ header: { ...header, payer: WALLET, payee: OTHER }, operations: ops }, target), /another account is its payee/);
+  assert.throws(() => verifySetupTransaction({ header: { ...header, payer: OTHER, payee: LOCKER }, operations: ops }, target), /another account pays/);
+  // The old way still works: the new account pays, no payee needed.
+  verifySetupTransaction({ header: { ...header, payer: LOCKER }, operations: ops }, { locker: LOCKER, operations: ops });
+
+  const tx = { id: '0xaa', header: { ...header, payer: WALLET, payee: LOCKER }, operations: ops, signatures: [] };
+  const signs = (who, change = (t) => t) => ({ getAddress: () => who, signTransaction: async (t) => change({ ...t, signatures: [...(t.signatures ?? []), `sig-${who}`] }) });
+  const both = await twoSigner(signs(LOCKER), signs(WALLET)).signTransaction(tx);
+  assert.deepEqual(both.signatures, [`sig-${LOCKER}`, `sig-${WALLET}`]);
+  assert.equal(twoSigner(signs(LOCKER), signs(WALLET)).getAddress(), WALLET);
+  const bumpRc = (t) => ({ ...t, id: '0xbb', header: { ...t.header, rc_limit: '999' } });
+  await assert.rejects(twoSigner(signs(LOCKER), signs(WALLET, bumpRc)).signTransaction(tx), /changed the transaction after the new account signed/);
+  // Same bytes written another way (base64 padding) is not a change.
+  const padded = (t) => ({ ...t, header: { ...t.header, nonce: `${t.header.nonce}=` } });
+  assert.equal((await twoSigner(signs(LOCKER), signs(WALLET, padded)).signTransaction(tx)).signatures.length, 2);
+  const dropFirst = (t) => ({ ...t, signatures: t.signatures.slice(1) });
+  await assert.rejects(twoSigner(signs(LOCKER), signs(WALLET, dropFirst)).signTransaction(tx), /did not add its own signature/);
+  const none = { getAddress: () => LOCKER, signTransaction: async (t) => t };
+  await assert.rejects(twoSigner(none, signs(WALLET)).signTransaction(tx), /new account did not sign/);
 });
 
 test('plain words for locks and reward rates', () => {

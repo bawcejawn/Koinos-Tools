@@ -643,9 +643,11 @@ export const ACTIONS = Object.freeze(['create_lock', 'claim_lock', 'set_benefici
 
 // ---------- checking what the wallet signs ----------
 
-export function checkHeader(h, payer, expect, refuse) {
+export function checkHeader(h, payer, expect, refuse, payee = payer) {
   if (h.payer !== payer) refuse('another account pays for it');
-  if (h.payee && h.payee !== payer) refuse('another account is its payee');
+  if (h.payee && h.payee !== payee) refuse('another account is its payee');
+  // Paid by another wallet: the new account must be the payee, so the transaction uses its turn number (nonce).
+  if (payee !== payer && h.payee !== payee) refuse('the new account is not its payee');
   // A wallet may write base64 header fields its own way (+/ and padding): compare the bytes, not the text.
   if (expect.chainId !== undefined && b64(h.chain_id) !== b64(expect.chainId)) refuse('it is for another chain');
   if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
@@ -711,9 +713,12 @@ export const refuser = (why) => {
   throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
 };
 
-/** Throws unless tx is exactly the set-up that was built: upload + initialize, paid by the lock address. */
-export function verifySetupTransaction(tx, { locker, operations }, expect = {}) {
-  checkHeader(tx?.header ?? {}, locker, expect, refuser);
+/**
+ * Throws unless tx is exactly the set-up that was built: upload + initialize, paid by `payer` (the lock address
+ * itself, or another wallet that pays the Mana; then the lock address is the payee).
+ */
+export function verifySetupTransaction(tx, { locker, payer = locker, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, payer, expect, refuser, locker);
   const ops = tx?.operations;
   if (!Array.isArray(ops) || ops.length !== 2) refuser('it must have exactly two operations: upload and set up');
   const up = ops[0]?.upload_contract;
@@ -812,6 +817,30 @@ export async function signAndSend(transaction, verify, onStep, waitMs) {
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), usage, receipt };
 }
 
+/**
+ * One signer from two wallets accounts, for a set-up paid by another wallet: the new account signs (its signature
+ * allows the upload), then the paying wallet signs the same transaction (its signature pays the Mana). Refuses
+ * when the second signature changed what the first one signed, or when either signature is missing.
+ */
+export function twoSigner(accountSigner, payerSigner) {
+  return {
+    getAddress: () => payerSigner.getAddress(),
+    async signTransaction(tx) {
+      const first = await accountSigner.signTransaction(clone(tx)) ?? tx;
+      const n = first?.signatures?.length ?? 0;
+      if (!first?.id || n < 1) throw new Error('The new account did not sign. Nothing was sent.');
+      const second = await payerSigner.signTransaction(clone(first)) ?? first;
+      const sameHeader = ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root'].every((f) => (['chain_id', 'nonce', 'operation_merkle_root'].includes(f)
+        ? b64(second?.header?.[f]) === b64(first.header?.[f]) : String(second?.header?.[f] ?? '') === String(first.header?.[f] ?? '')));
+      if (b64(second?.id) !== b64(first.id) || !sameHeader) {
+        refuser('the paying wallet changed the transaction after the new account signed it (for example its Mana limit)');
+      }
+      if ((second?.signatures?.length ?? 0) < n + 1 || !same(second.signatures.slice(0, n), first.signatures)) refuser('the paying wallet did not add its own signature');
+      return second;
+    },
+  };
+}
+
 /** The two set-up operations. Pure. */
 export async function buildSetupOperations({ locker, bytecode, name }) {
   if (!ADDRESS.test(String(locker))) throw new Error('Pick the new token lock account.');
@@ -832,13 +861,18 @@ export async function buildSetupOperations({ locker, bytecode, name }) {
 }
 
 /**
- * Sets up a new token lock. signer is a NEW, empty wallet account (it signs and pays the Mana; after
+ * Sets up a new token lock. signer is a NEW, empty wallet account (it signs; it pays the Mana too unless payerSigner,
+ * another wallet account, pays it, so no KOIN has to go to the new account; after
  * this its key can do nothing more for the token lock). Refused unless the account never sent a transaction and
  * gave no token allowance (checkSetupAccount; extraTokens: more tokens to check). Returns { locker, transactionId, blockNumber, rcUsed, usage, read }.
  */
-export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
+export async function setupTokenLock({ provider, nodeUrl, signer, payerSigner, bytecode, name, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const locker = signer.getAddress();
+  // Another wallet may pay the Mana (FINDING 1, real-wallet test): KOIN on the new account would stay there for good.
+  const payer = payerSigner ? payerSigner.getAddress() : locker;
+  if (!ADDRESS.test(String(payer))) throw new Error('Pick the wallet that pays the Mana.');
+  const separate = payer !== locker;
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
@@ -848,8 +882,10 @@ export async function setupTokenLock({ provider, nodeUrl, signer, bytecode, name
   // An allowance this account gave before would let its spender take the tokens locked here, forever.
   await checkSetupAccount(provider, locker, { network, tokens: extraTokens });
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ locker, bytecode, name })));
-  const verify = (tx, extra) => verifySetupTransaction(tx, { locker, operations }, { chainId, network, ...extra });
-  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: locker } });
+  const verify = (tx, extra) => verifySetupTransaction(tx, { locker, payer, operations }, { chainId, network, ...extra });
+  const signWith = separate ? twoSigner(signer, payerSigner) : signer;
+  const options = separate ? { chainId, payer, payee: locker } : { chainId, payer: locker };
+  const transaction = new Transaction({ signer: checkedSigner(signWith, (tx) => verify(tx, {})), provider, options });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
   const sent = await signAndSend(transaction, verify, onStep, waitMs);
