@@ -11,6 +11,7 @@ import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
 import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
+import { forgetShare, rememberShare, sharedBefore } from './lib/tools/pocket-signer/src/share-memory.js';
 
 export const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const ENABLE_MS = 800; // Sign waits a moment after the box fills: no accidental double tap
@@ -223,8 +224,13 @@ function setBusy(busy) {
   for (const id of ['review', 'token', 'token-address', 'to', 'amount', 'memo', 'prove']) $(id).disabled = busy;
 }
 
-function disconnect(why = '') {
+// `forget`: the person pressed Disconnect, so the linked site must ask for the address again next time. The
+// quiet-time disconnect keeps the tab's "address shared" note (src/share-memory.js): the same key, opened again
+// in this tab, is shared again without the Share step.
+function disconnect(why = '', { forget = false } = {}) {
   generation += 1;
+  if (forget) forgetShare();
+  hideBack();
   session?.disconnect();
   session = null;
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'Pocket Signer was disconnected. Nothing was signed.' });
@@ -283,6 +289,8 @@ function connect(newSession, note = '') {
   if (note) say('send-status', note);
   showBalance();
   showTokenInfo();
+  // The same key, shared with this same site earlier in this tab: no Share step again.
+  if (LINK.origin && sharedBefore(LINK.origin, session.address)) shareNow({ again: true });
   showShare();
 }
 
@@ -459,7 +467,7 @@ $('new-key').addEventListener('click', () => {
   connect(newKey(), 'New key made. Save its backup file now (under "Save a backup of this key"), then save it with your fingerprint for one-touch opening.');
   $('backup-box').open = true;
 });
-$('disconnect').addEventListener('click', () => disconnect('Disconnected. Your key is no longer in this tab.'));
+$('disconnect').addEventListener('click', () => disconnect('Disconnected. Your key is no longer in this tab.', { forget: true }));
 $('copy-address').addEventListener('click', () => navigator.clipboard?.writeText(session?.address ?? ''));
 $('backup-ok').addEventListener('change', () => {
   $('save-backup').disabled = !$('backup-ok').checked;
@@ -496,6 +504,7 @@ document.addEventListener('visibilitychange', () => {
   else {
     tooQuiet();
     hiddenAt = null;
+    bringForward();
   }
 });
 window.addEventListener('pageshow', () => tooQuiet());
@@ -604,8 +613,9 @@ async function showCheck(prepared, url) {
   $('check-mana').textContent = prepared.summary
     ? `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`
     : `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Fee: no coins, only Mana: at most ${formatAmount(prepared.rcLimit, 8)} Mana (a send uses far less, and Mana refills by itself).`;
+  placeCheck(prepared.kind === 'app');
   $('check-card').hidden = false;
-  $('check-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('check-card').scrollIntoView({ block: 'start' });
   let blocked = false;
   let opDanger = false;
   try {
@@ -658,7 +668,8 @@ $('cancel').addEventListener('click', () => {
   $('check-card').hidden = true;
   if (p?.kind === 'app') {
     reply(p.id, 'refused', { message: 'You pressed Cancel in Pocket Signer. Nothing was signed.' });
-    say('link-status', `Cancelled. Nothing was signed. Go back to the ${LINK.name} tab.`);
+    say('link-status', 'Cancelled. Nothing was signed.');
+    showBack();
     return;
   }
   say('send-status', 'Cancelled. Nothing was signed or sent.');
@@ -768,6 +779,8 @@ function linkUp(origin) {
   $('link-card').hidden = false;
   $('page').hidden = false;
   say('link-status', `Open your key below, then go back to the ${LINK.name} tab.`);
+  // A key opened before the site's first message: the same key shared with it earlier in this tab needs no Share.
+  if (session && sharedBefore(origin, session.address)) shareNow({ again: true });
 }
 
 async function signForApp(p) {
@@ -778,7 +791,8 @@ async function signForApp(p) {
     $('check-card').hidden = true;
     reply(p.id, 'signed', { transaction: signed });
     say('check-status', '');
-    say('link-status', `Signed. Go back to the ${LINK.name} tab: it sends it from there.`, 'good');
+    say('link-status', `Signed. ${LINK.name} sends it from its own tab.`, 'good');
+    showBack();
   } catch (e) {
     say('check-status', plain(e), 'bad');
     reply(p.id, 'refused', { message: plain(e) });
@@ -790,6 +804,7 @@ async function showRequest(m) {
   const item = { kind: 'app', id: m.id, transaction: null };
   pending = item;
   $('check-card').hidden = true;
+  hideBack();
   say('link-status', `${LINK.name} asks you to sign. Checking it…`);
   try {
     const c = await readNetwork(); // a page's request needs only the network, not where KOIN is
@@ -832,6 +847,7 @@ function onLinkMessage(event) {
       return;
     }
     if (LINK.asks.length < 5) LINK.asks.push(m.id);
+    hideBack();
     showShare();
     say('link-status', `${LINK.name} asks for your address.`);
     return;
@@ -853,20 +869,81 @@ function onLinkMessage(event) {
   showRequest(m);
 }
 
-$('share-yes').addEventListener('click', () => {
+// Share the open key's address with the linked site, and remember it for this tab (src/share-memory.js).
+// `again`: the same key was shared with this site earlier in this tab, so no Share step this time.
+function shareNow({ again = false } = {}) {
   if (!session || !LINK.origin) return;
   LINK.shared = true;
+  rememberShare(LINK.origin, session.address);
   for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });
   LINK.asks = [];
   showShare();
   hello();
-  say('link-status', `Address shared. Go back to the ${LINK.name} tab.`, 'good');
-});
+  if (!again) {
+    say('link-status', 'Address shared.', 'good');
+    showBack();
+  } else {
+    // Said every time, so the person sees where it went; Disconnect forgets it.
+    say('link-status', `Your address is shared with ${LINK.name} again, as before in this tab. Press Disconnect to stop.`, 'good');
+  }
+}
+$('share-yes').addEventListener('click', () => shareNow());
 $('share-no').addEventListener('click', () => {
+  forgetShare();
   for (const id of LINK.asks) reply(id, 'refused', { message: 'You chose not to share your address. Nothing was shared.' });
   LINK.asks = [];
   showShare();
   say('link-status', 'Not shared.');
+});
+
+// ---- Fewer taps for a linked site: its request first, and a way back ----
+
+// A site's request goes right under the link card, at the top; Pocket Signer's own sends keep the box under the
+// send form.
+function placeCheck(forPage) {
+  const anchor = forPage ? $('link-card') : $('send-card');
+  if (anchor.nextElementSibling !== $('check-card')) anchor.after($('check-card'));
+}
+
+// When the tab comes back to the front, show what is waiting. scrollIntoView does nothing in a background tab, so
+// this runs again on visibilitychange.
+function bringForward() {
+  if (!LINK.origin) return;
+  if (pending?.kind === 'app' && !$('check-card').hidden) {
+    rearm(pending); // the box just jumped under the person's finger: Sign waits its moment again
+    $('check-card').scrollIntoView({ block: 'start' });
+  }
+  else if (!$('share-card').hidden) $('share-card').scrollIntoView({ block: 'start' });
+  else if (!$('back-box').hidden || !session) $('link-card').scrollIntoView({ block: 'start' });
+}
+
+// Sign off again for ENABLE_MS: a request that filled the box while the tab was hidden must not be signed by a tap
+// that was meant for something else as the tab comes back.
+function rearm(p) {
+  if (!p?.ready) return; // still being checked: showCheck's own wait still runs
+  p.ready = false;
+  $('sign').disabled = true;
+  setTimeout(() => {
+    if (pending !== p) return;
+    p.ready = true;
+    $('sign').disabled = !maySign(p);
+  }, ENABLE_MS);
+}
+
+// "Back to <site>": asks the browser to bring the site's tab forward. Never closes this tab: that would drop the key.
+function showBack() {
+  if (!LINK.origin || !opener || opener.closed) return;
+  $('back-name').textContent = LINK.name;
+  $('back-box').hidden = false;
+  $('link-card').scrollIntoView({ block: 'start' });
+}
+function hideBack() {
+  $('back-box').hidden = true;
+}
+$('back-to-site').addEventListener('click', () => {
+  try {
+    opener?.focus();
+  } catch { /* the browser said no: the note under the button says what to do */ }
 });
 
 if (LINKED) {
@@ -876,6 +953,7 @@ if (LINKED) {
   LINK.timer = setInterval(() => {
     if (opener.closed) {
       clearInterval(LINK.timer);
+      hideBack();
       if (LINK.origin) say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
       return;
     }

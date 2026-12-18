@@ -5,6 +5,8 @@
 // "Share my address"; a page's transaction is signed only after Sign in Pocket Signer's own box, and comes back
 // signed by that key; Cancel signs nothing; a transaction for another wallet is refused; the next page in the
 // same tab links up again by itself; Disconnect in Pocket Signer is heard; neither site stores the key.
+// Fewer taps (2026-12-18): a site's request shows first, at the top, and again when the tab comes back; "Back to
+// <site>" after Sign and Cancel; the same key opened again in the same tab is shared without the Share step.
 // Run it with:  npm run test:pocket-signer  (needs Playwright's Chromium)
 
 import { test } from 'node:test';
@@ -154,6 +156,17 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     assert.match(await popup.textContent('#check-summary'), /asks you to sign this/);
     assert.match(await popup.textContent('#check-ops'), /1 KOIN/);
     assert.equal(await popup.textContent('#sign'), 'Sign');
+    // the site's request is at the top, right under the link card, not below the wallet and send cards
+    assert.equal(await popup.evaluate(() => document.querySelector('#check-card').previousElementSibling.id), 'link-card');
+    assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button while a request waits');
+    // scrolled away, then the tab comes back to the front: the request is in view again, and Sign waits its moment
+    // again so a tap meant for something else cannot land on it
+    await popup.waitForSelector('#sign:not([disabled])');
+    await popup.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await popup.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await popup.isDisabled('#sign'), true, 'Sign is off right after the tab comes back');
+    const top = await popup.evaluate(() => document.querySelector('#check-card').getBoundingClientRect().top);
+    assert.ok(top > -2 && top < 60, `the request box is at the top of the screen (${top})`);
     // nothing came back yet
     const pending = await page.evaluate(() => Promise.race([window.answer, new Promise((r) => setTimeout(() => r('waiting'), 300))]));
     assert.equal(pending, 'waiting');
@@ -166,14 +179,23 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     const recovered = Signer.recoverAddress(utils.toUint8Array(r.ok.id.slice(6)), utils.decodeBase64url(r.ok.signatures[0]));
     assert.equal(recovered, me.getAddress());
     await popup.waitForSelector('#check-card', { state: 'hidden' });
+    // a big "Back to <site>" button; pressing it never closes this tab (that would drop the key)
+    await popup.waitForSelector('#back-box:not([hidden])');
+    assert.equal(await popup.textContent('#back-to-site'), 'Back to A test page on this computer');
+    assert.match(await popup.textContent('#back-box'), /tab button/);
+    await popup.click('#back-to-site');
+    assert.equal(popup.isClosed(), false);
+    assert.equal(await popup.isVisible('#wallet-card'), true, 'the key is still open');
   });
 
   await t.test('Cancel in Pocket Signer signs nothing', async () => {
     await ask(await transfer(me.getAddress(), other, '5'));
     await popup.waitForSelector('#check-card:not([hidden])');
+    assert.equal(await popup.isVisible('#back-box'), false, 'the next request hides the old "Back" button');
     await popup.click('#cancel');
     const r = await answer();
     assert.match(r.error, /Cancel/);
+    await popup.waitForSelector('#back-box:not([hidden])');
   });
 
   await t.test('one request at a time; a send started in Pocket Signer refuses the page\'s open request', async () => {
@@ -191,6 +213,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     const r = await answer();
     assert.match(r.error, /started a send in Pocket Signer/);
     await popup.waitForSelector('#check-card:not([hidden])');
+    assert.equal(await popup.evaluate(() => document.querySelector('#check-card').previousElementSibling.id), 'send-card', 'its own send: the box under the send form');
     await popup.click('#cancel');
   });
 
@@ -221,8 +244,57 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     assert.equal(r.ok?.id, tx.id, r.error);
   });
 
+  await t.test('the same key opened again in the same tab is shared without the Share step; another key still asks', async () => {
+    // the key is dropped without the person pressing Disconnect (as after 5 quiet minutes)
+    await popup.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await popup.waitForSelector('#open-card:not([hidden])');
+    const tx = await transfer(me.getAddress(), other, '3');
+    await ask(tx);
+    await popup.waitForSelector('#share-card:not([hidden])');
+    await popup.fill('#key-input', me.getPrivateKey('wif'));
+    await popup.click('#open-key');
+    // no Share press: the address goes back by itself, then the request comes straight to the box
+    await popup.waitForSelector('#check-card:not([hidden])');
+    assert.equal(await popup.isVisible('#share-card'), false);
+    assert.match(await popup.textContent('#link-status'), /shared with .* again|asks you to sign|Check the box/);
+    const kept = await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1'));
+    assert.deepEqual(JSON.parse(kept), { v: 1, origin: tools, address: me.getAddress() }, 'only the site and the public address');
+    await popup.waitForSelector('#sign:not([disabled])');
+    await popup.click('#sign');
+    const r = await answer();
+    assert.equal(r.ok?.id, tx.id, r.error);
+
+    // a different key in the same tab: the Share step is back
+    const stranger = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) });
+    await popup.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await popup.waitForSelector('#open-card:not([hidden])');
+    await ask(await transfer(me.getAddress(), other, '4'));
+    await popup.waitForSelector('#share-card:not([hidden])');
+    await popup.fill('#key-input', stranger.getPrivateKey('wif'));
+    await popup.click('#open-key');
+    await popup.waitForSelector('#share-yes:not([disabled])');
+    await popup.waitForTimeout(300);
+    assert.equal(await popup.isVisible('#share-card'), true, 'a different key still asks');
+    await popup.click('#share-no');
+    const r2 = await answer();
+    assert.match(r2.error, /not to share/);
+    assert.equal(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')), null, '"Don\'t share" forgets it');
+  });
+
   await t.test('Disconnect in Pocket Signer is heard, and nothing is kept on either site', async () => {
+    // share again first, so Disconnect has something to forget
     await popup.click('#disconnect');
+    await popup.fill('#key-input', me.getPrivateKey('wif'));
+    await popup.click('#open-key');
+    await popup.waitForSelector('#wallet-card:not([hidden])');
+    await page.evaluate(async () => { window.shared = (await import('/assets/pocket-link.js')).pocketAccounts(); return true; });
+    await popup.waitForSelector('#share-yes:not([disabled])');
+    await popup.click('#share-yes');
+    assert.deepEqual(await page.evaluate(() => window.shared), [me.getAddress()]);
+    assert.ok(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')));
+    await popup.click('#disconnect');
+    assert.equal(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')), null, 'Disconnect forgets the share');
+    assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button left after Disconnect');
     await ask(await transfer(me.getAddress(), other, '9'));
     // the address must be shared again (no key is open): the share card asks, the page waits
     await popup.waitForSelector('#share-card:not([hidden])');

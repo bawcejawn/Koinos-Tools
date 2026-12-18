@@ -110,6 +110,12 @@ test('the page source never writes to storage, logs, or builds HTML from text', 
   assert.deepEqual([...lock.matchAll(/\.setItem\(([^,]+),/g)].map((m) => m[1]), ['STORE_KEY']);
   assert.match(lock, /setItem\(STORE_KEY, JSON\.stringify\(\{ v: 1, address, id: b64\(id\), salt: b64\(salt\), iv: b64\(iv\), locked: b64\(locked\), made: [^}]+\}\)\)/);
   assert.doesNotMatch(lock, /getPrivateKey|backupText|privateKey/, 'lock.js never reads the key itself: KeySession.lockWith encrypts it');
+  // "Address shared with <site>" for this tab (src/share-memory.js): sessionStorage only, one name, public data only.
+  const share = readFileSync(join(ROOT, 'tools/pocket-signer/src/share-memory.js'), 'utf8');
+  assert.doesNotMatch(share, /localStorage|indexedDB|document\.cookie|fetch\(|XMLHttpRequest|console\.|innerHTML|postMessage/);
+  assert.doesNotMatch(share, /getPrivateKey|backupText|privateKey|session\b|KeySession/, 'it never sees the key or the session');
+  assert.deepEqual([...share.matchAll(/\.setItem\(([^,]+),/g)].map((m) => m[1]), ['SHARE_KEY']);
+  assert.match(share, /setItem\(SHARE_KEY, JSON\.stringify\(\{ v: 1, origin, address \}\)\)/);
 });
 
 test('the ?koin= link for test chains only works when the page runs on this computer, never on mainnet', () => {

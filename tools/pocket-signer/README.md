@@ -20,6 +20,12 @@ It lives on its own site (its own web address), so no other page can read it. Th
 - `src/link.js`: the link with Koinos Tools pages (and A Few Pools, Knode Games): who may open Pocket Signer
   (`APP_ORIGINS`), the message protocol, and the checks on a transaction a page asks it to sign. The pages'
   side is `site/assets/pocket-link.js`, used by the "Use Pocket Signer" button in every Connect wallet menu.
+- `src/share-memory.js`: fewer taps for a linked site (Knode Games owner test, 2026-12-18). "Address shared with
+  <site>" is kept for this tab only (sessionStorage: the site and the public address, never the key), so the same
+  key opened again in the same tab (after 5 quiet minutes, say) is shared without the Share step; another key,
+  another site, a new tab, "Don't share" or Disconnect asks again. The page also puts a site's request right under
+  the link card and scrolls to it whenever the tab comes back to the front, and shows a big "Back to <site>"
+  button after Sign and Cancel (it asks the browser to focus that tab; it never closes this one).
 - `app/`: the page (`index.html`, `app.js`, `pocket.css`).
 - `src/export.js`: writes the site's files: `npm run pocket-signer:export` puts them in `tools/pocket-signer/out/`.
 - `test/`: fast tests. `e2e/pocket-signer-page.e2e.js`: the page in a phone-sized browser with a pretend node
