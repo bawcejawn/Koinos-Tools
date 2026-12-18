@@ -20,7 +20,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/gift-links` (Gift links) | `d6f5642a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
 | `tools/airdrop-claims` (Airdrop claims) | `0ddf78d0…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
 | `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | the site's own basket: Carl's upload after the Dec 17 audit, with his upgrade wallet; baskets other people make are sealed |
-| `tools/mana-sponsor` (Mana Station) | `dddd549f…` | no | Carl's own station: upload after the Dec 17 audit, with his upgrade wallet; stations other people make are sealed |
+| `tools/mana-sponsor` (Mana Station) | `ce532c9f…` | no | Carl's own station: upload after the Dec 17 audit, with his upgrade wallet; stations other people make are sealed |
 | `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |

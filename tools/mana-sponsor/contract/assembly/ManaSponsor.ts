@@ -24,6 +24,14 @@
 // should set the limit close to what they need. Counters are kept even if the transaction later fails, and a
 // transaction the station refuses costs it nothing (the node turns it away).
 //
+// OPEN MODE (template /3, Carl 2026-12-18; off by default, so the list, plans, gifts and tickets work as before):
+// the owner can also let ANY wallet with no running plan, free Mana or gift on the list be paid for, with no sign-up
+// and no owner action per wallet (set_open). Open wallets get at most wallet_day Mana a day and wallet_week a week
+// (weeks start Monday 00:00 UTC), all of them together at most pool_day a day and, with hour_pct, a share of that per
+// UTC hour. They are paid for only on the owner's covered contracts (and methods), never for token transfers,
+// approvals or burns, and only when the transaction is signed by the wallet it is counted against (so nobody signs
+// for many wallets to get round the per-wallet limits). Every other rule above holds for them too.
+//
 // Uploaded with all three "authorizes" switches on; after set up the station address's key can do nothing, and the
 // contract only lets itself move its own KOIN (in withdraw). New code: only by the shared upgrade rule (Upgrade.ts,
 // Carl 2026-12-16): an upgrade wallet set at set up announces the new code's sha256 on chain, and only that code,
@@ -33,11 +41,14 @@ import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol }
 import { sponsor } from "./proto";
 import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-mana-sponsor/2";
+export const TEMPLATE = "koinos-tools-mana-sponsor/3";
 export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
 
 const MANA: u64 = 100_000_000;                  // 1 Mana in base units
 const DAY: u64 = 86_400_000;
+const HOUR: u64 = 3_600_000;
+const MAX_TARGETS: i32 = 32;                     // open mode's covered contracts and methods
+const MAX_WEEK: u64 = 7_000_000 * 100_000_000;   // open mode's weekly limit per wallet: 7 x the daily cap
 const TICKET_MS: u64 = DAY;                      // a big-upload ticket lasts 24 hours
 const MAX_AHEAD: u64 = 90 * DAY;                 // a plan can be paid up to 90 days ahead
 const MAX_OPS: i32 = 10;
@@ -59,6 +70,9 @@ const SENDERS_SPACE = 1;
 const TICKETS_SPACE = 2;
 const PRICES_SPACE = 3;
 const COUNTERS_SPACE = 4;
+const OPEN_SPACE = 5;
+const OPEN_COUNTERS_SPACE = 6;
+const OPEN_WALLETS_SPACE = 7;
 
 // KCS-4 entry points.
 const TRANSFER: u32 = 0x27f576ca;
@@ -103,6 +117,11 @@ function txOps(): Array<protocol.operation> {
   return out;
 }
 
+// UTC week number, weeks starting Monday 00:00 UTC (day 0, 1 Jan 1970, was a Thursday).
+function weekOf(day: u64): u64 {
+  return (day + 3) / 7;
+}
+
 function wholeManaUp(m: u64): u64 {
   return m / MANA + (m % MANA == 0 ? 0 : 1);
 }
@@ -125,6 +144,8 @@ export class ManaSponsor {
   upgrade: Upgrade = new Upgrade(this.contractId);
   why: string = "";
   left: u64 = 0;
+  leftWeek: u64 = 0;
+  kind: string = "";
 
   info: Storage.Obj<sponsor.station_info> = new Storage.Obj(
     this.contractId, INFO_SPACE, sponsor.station_info.decode, sponsor.station_info.encode, () => new sponsor.station_info()
@@ -140,6 +161,15 @@ export class ManaSponsor {
   );
   counters: Storage.Obj<sponsor.counters> = new Storage.Obj(
     this.contractId, COUNTERS_SPACE, sponsor.counters.decode, sponsor.counters.encode, () => new sponsor.counters()
+  );
+  openRules: Storage.Obj<sponsor.open_rules> = new Storage.Obj(
+    this.contractId, OPEN_SPACE, sponsor.open_rules.decode, sponsor.open_rules.encode, () => new sponsor.open_rules()
+  );
+  openCounters: Storage.Obj<sponsor.open_counters> = new Storage.Obj(
+    this.contractId, OPEN_COUNTERS_SPACE, sponsor.open_counters.decode, sponsor.open_counters.encode, () => new sponsor.open_counters()
+  );
+  openWallets: Storage.Map<Uint8Array, sponsor.open_wallet> = new Storage.Map(
+    this.contractId, OPEN_WALLETS_SPACE, sponsor.open_wallet.decode, sponsor.open_wallet.encode, null
   );
 
   ready(): sponsor.station_info {
@@ -247,7 +277,29 @@ export class ManaSponsor {
     r.ok = this.decide(i, args.sender, args.rc, [op], false);
     r.reason = this.why;
     r.left_today = this.left;
+    r.left_week = this.leftWeek;
+    r.kind = this.kind;
     return r;
+  }
+
+  get_open(): sponsor.open_info {
+    const o = new sponsor.open_info();
+    o.rules = this.openRules.get()!;
+    const c = this.openCounters.get()!;
+    const now = this.now();
+    if (c.day != now / DAY) { c.day = now / DAY; c.used_day = 0; }
+    if (c.hour != now / HOUR) { c.hour = now / HOUR; c.used_hour = 0; }
+    o.counters = c;
+    return o;
+  }
+
+  get_open_wallet(args: sponsor.address_arg): sponsor.open_wallet {
+    const w = this.openWallets.get(args.address);
+    if (w == null) return new sponsor.open_wallet();
+    const day = this.now() / DAY;
+    if (w.day != day) { w.day = day; w.used_day = 0; }
+    if (w.week != weekOf(day)) { w.week = weekOf(day); w.used_week = 0; }
+    return w;
   }
 
   // ---------- the rules for paying ----------
@@ -256,6 +308,8 @@ export class ManaSponsor {
   decide(i: sponsor.station_info, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, record: bool): bool {
     this.why = "";
     this.left = 0;
+    this.leftWeek = 0;
+    this.kind = "";
     const r = i.rules!;
     if (i.paused) { this.why = "the station is paused"; return false; }
     if (!isAddress(payee) || Arrays.equal(payee, this.contractId)) { this.why = "name the sender as payee"; return false; }
@@ -278,17 +332,25 @@ export class ManaSponsor {
     const noPlan = p == null || this.limitOf(p, now) == 0;
     const ticketRuns = t != null && t.until > now;
     if (ticketRuns && (rc > r.max_rc || hasUpload || (allOwn && noPlan))) return this.ticketPays(t!, payee, rc, ops, mana, r, c, record);
-    if (this.senderPays(p, payee, rc, ops, now, mana, r, c, record)) return true;
+    // A wallet with nothing running on the list is an open wallet while open mode is on.
+    const o = noPlan ? this.openRules.get()! : null;
+    const paid = o != null && o.on
+      ? this.openPays(o, p, payee, rc, ops, now, mana, r, c, record)
+      : this.senderPays(p, payee, rc, ops, now, mana, r, c, record);
+    if (paid) return true;
     // A sender with a plan and a ticket: calls to its own contract the plan won't pay for go on the ticket.
     if (ticketRuns && allOwn) {
       const why = this.why;
+      const kind = this.kind;
       if (this.ticketPays(t!, payee, rc, ops, mana, r, c, record)) return true;
       this.why = why;
+      this.kind = kind;
     }
     return false;
   }
 
   ticketPays(t: sponsor.ticket, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
+    this.kind = "ticket";
     for (let k = 0; k < ops.length; k++) {
       const o = ops[k];
       if (o.set_system_call != null || o.set_system_contract != null) { this.why = "a ticket pays only for the payee's own contract"; return false; }
@@ -309,6 +371,7 @@ export class ManaSponsor {
   }
 
   senderPays(p: sponsor.plan | null, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, now: u64, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
+    this.kind = "sender";
     if (p == null) { this.why = "this wallet is not a sender of this station"; return false; }
     const s = p!;
     const limit = this.limitOf(s, now);
@@ -360,6 +423,94 @@ export class ManaSponsor {
       if (!s.paid || giftPart > 0) this.counters.put(c);
     }
     return true;
+  }
+
+  // Open mode: any wallet, within the open limits, on the covered contracts only, signed by that wallet.
+  // `record` is true only when the chain asks (authorize): would_pay has no transaction, so no signature to check.
+  // p: the wallet's list record, if any (its plan, free Mana or gift has ended, or it is 0).
+  openPays(o: sponsor.open_rules, p: sponsor.plan | null, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, now: u64, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
+    this.kind = "open";
+    let w = this.openWallets.get(payee);
+    if (w != null && w.blocked) { this.why = "the owner has stopped open play for this wallet"; return false; }
+    // A wallet whose plan or gift ended today already had its Mana for today from the list: no second allowance.
+    if (p != null && p.day == now / DAY && p.used_today > 0) { this.why = "this wallet used its Mana from the station's list today: open play starts tomorrow"; return false; }
+    if (rc > r.max_rc) { this.why = "the Mana limit is over the station's per-transaction limit"; return false; }
+    for (let k = 0; k < ops.length; k++) {
+      const call = ops[k].call_contract;
+      if (call == null) { this.why = "only contract calls are paid for"; return false; }
+      if (Arrays.equal(call.contract_id, this.contractId)) { this.why = "calls to the station itself are not paid for"; return false; }
+      if (call.entry_point == TRANSFER || call.entry_point == APPROVE || call.entry_point == BURN) {
+        this.why = "token transfers, approvals and burns are not paid for"; return false;
+      }
+      if (!this.covers(o, call.contract_id, call.entry_point)) { this.why = "open play is paid for only on this station's covered contracts"; return false; }
+    }
+    const day = now / DAY;
+    const week = weekOf(day);
+    const hour = now / HOUR;
+    if (w == null) { w = new sponsor.open_wallet(); w.wallet = payee; w.first_at = now; }
+    if (w.day != day) { w.day = day; w.used_day = 0; }
+    if (w.week != week) { w.week = week; w.used_week = 0; }
+    const oc = this.openCounters.get()!;
+    if (oc.day != day) { oc.day = day; oc.used_day = 0; }
+    if (oc.hour != hour) { oc.hour = hour; oc.used_hour = 0; }
+    const dayLeft = o.wallet_day > w.used_day ? o.wallet_day - w.used_day : 0;
+    if (rc > dayLeft) { this.why = "this wallet's Mana for today is used up"; return false; }
+    let weekLeft = dayLeft;
+    if (o.wallet_week > 0) {
+      weekLeft = o.wallet_week > w.used_week ? o.wallet_week - w.used_week : 0;
+      if (rc > weekLeft) { this.why = "this wallet's Mana for this week is used up"; return false; }
+    }
+    const poolLeft = o.pool_day > oc.used_day ? o.pool_day - oc.used_day : 0;
+    if (rc > poolLeft) { this.why = "the station's open Mana for today is used up"; return false; }
+    let shared = poolLeft;
+    if (o.hour_pct > 0) {
+      const hourCap = o.pool_day * u64(o.hour_pct) / 100;
+      const hourLeft = hourCap > oc.used_hour ? hourCap - oc.used_hour : 0;
+      if (rc > hourLeft) { this.why = "the station's open Mana for this hour is used up: try again next hour"; return false; }
+      if (hourLeft < shared) shared = hourLeft;
+    }
+    if (mana < rc + r.keep_mana + c.big_open) { this.why = "the station is low on Mana"; return false; }
+    if (record && !isSignedBy(payee)) { this.why = "the wallet it is counted against must sign the transaction"; return false; }
+    const today = dayLeft < shared ? dayLeft : shared;
+    this.left = today - rc;
+    this.leftWeek = (o.wallet_week > 0 ? weekLeft : today) - rc;
+    if (record) {
+      w.used_day += rc;
+      w.used_week += rc;
+      w.used_total += rc;
+      w.tx_count += 1;
+      if (w.first_at == 0) w.first_at = now;
+      this.openWallets.put(payee, w);
+      oc.used_day += rc;
+      oc.used_hour += rc;
+      oc.used_total += rc;
+      oc.tx_count += 1;
+      this.openCounters.put(oc);
+    }
+    return true;
+  }
+
+  // A list record that used Mana today is about to be deleted: carry today's use to its open counters, so leaving the
+  // list (or being removed) never gives a second allowance the same day.
+  carryToOpen(p: sponsor.plan, wallet: Uint8Array): void {
+    const now = this.now();
+    const day = now / DAY;
+    if (p.day != day || p.used_today == 0) return;
+    let w = this.openWallets.get(wallet);
+    if (w == null) { w = new sponsor.open_wallet(); w.wallet = wallet; }
+    if (w.day != day) { w.day = day; w.used_day = 0; }
+    if (w.week != weekOf(day)) { w.week = weekOf(day); w.used_week = 0; }
+    w.used_day += p.used_today;
+    w.used_week += p.used_today;
+    this.openWallets.put(wallet, w);
+  }
+
+  covers(o: sponsor.open_rules, contract: Uint8Array, entry: u32): bool {
+    for (let k = 0; k < o.targets.length; k++) {
+      const t = o.targets[k];
+      if (Arrays.equal(t.contract, contract) && (t.entry_point == 0 || t.entry_point == entry)) return true;
+    }
+    return false;
   }
 
   // What a sender may use today: its plan's (or free) Mana a day while it runs, plus a running gift.
@@ -659,6 +810,7 @@ export class ManaSponsor {
       p.gift_per_day = 0;
       p.gift_until = 0;
       if (!p.paid && p.mana_per_day == 0) {
+        this.carryToOpen(p, args.sender);
         this.senders.remove(args.sender);
         const e = new sponsor.sender_event();
         e.sender = args.sender;
@@ -698,6 +850,7 @@ export class ManaSponsor {
       c.paid_senders = keep;
       this.counters.put(c);
     }
+    this.carryToOpen(p!, args.address);
     this.senders.remove(args.address);
     const e = new sponsor.sender_event();
     e.sender = args.address;
@@ -734,6 +887,45 @@ export class ManaSponsor {
     this.prices.put(list);
     System.event("mana_sponsor.price_set", Protobuf.encode(args, sponsor.price.encode), [args.token]);
     return new sponsor.empty_object();
+  }
+
+  // Owner only: open mode's switch, limits and covered contracts. Counters already used today and this week stay;
+  // the new limits count from the next transaction.
+  set_open(args: sponsor.open_rules): sponsor.empty_object {
+    const i = this.ready();
+    this.requireOwner(i);
+    System.require(args.wallet_day <= MAX_MANA_DAY && args.pool_day <= MAX_MANA_DAY, "Mana a day: at most 1,000,000");
+    System.require(args.wallet_week <= MAX_WEEK, "Mana a week: at most 7,000,000");
+    System.require(args.hour_pct <= 100, "share of the day's Mana per hour: 0 to 100");
+    System.require(args.targets.length <= MAX_TARGETS, "list at most 32 covered contracts and methods");
+    for (let k = 0; k < args.targets.length; k++) {
+      const t = args.targets[k];
+      System.require(isAddress(t.contract) && !Arrays.equal(t.contract, this.contractId), "covered contracts: contract addresses, not the station");
+      System.require(t.entry_point != TRANSFER && t.entry_point != APPROVE && t.entry_point != BURN, "token transfers, approvals and burns can't be covered");
+      for (let j = 0; j < k; j++) {
+        System.require(!(Arrays.equal(args.targets[j].contract, t.contract) && args.targets[j].entry_point == t.entry_point), "a covered contract and method is listed twice");
+      }
+    }
+    if (args.on) {
+      System.require(args.wallet_day > 0 && args.pool_day > 0, "open mode on: set Mana a day for each wallet and for all of them");
+      System.require(args.targets.length > 0, "open mode on: list at least one covered contract");
+    }
+    this.openRules.put(args);
+    System.event("mana_sponsor.open_set", Protobuf.encode(args, sponsor.open_rules.encode), [i.owner]);
+    return new sponsor.empty_object();
+  }
+
+  // Owner only: stop (or allow again) open play for one wallet. Its counters stay.
+  set_open_block(args: sponsor.open_block_args): sponsor.open_wallet {
+    const i = this.ready();
+    this.requireOwner(i);
+    System.require(isAddress(args.wallet) && !Arrays.equal(args.wallet, this.contractId), "wallet: a wallet address");
+    let w = this.openWallets.get(args.wallet);
+    if (w == null) { w = new sponsor.open_wallet(); w.wallet = args.wallet; }
+    w.blocked = args.blocked;
+    this.openWallets.put(args.wallet, w);
+    System.event("mana_sponsor.open_blocked", Protobuf.encode(args, sponsor.open_block_args.encode), [args.wallet]);
+    return w;
   }
 
   set_paused(args: sponsor.paused_args): sponsor.empty_object {

@@ -218,6 +218,25 @@
             </div>
           </details>
           <details class="job">
+            <summary><span aria-hidden="true">🌐</span> Open mode: any wallet, no sign-up</summary>
+            <p>Pay for ANY wallet that is not on your list, with no sign-up, on the contracts you pick. Each wallet gets its own Mana a day and a week; all of them together share a daily amount. Change it any time: new limits count from the next transaction.</p>
+            <div class="form">
+              <label><input id="op-on" type="checkbox"> Open mode on</label>
+              <label for="op-day">Each wallet, Mana a day</label><input id="op-day" type="text" inputmode="decimal" placeholder="20" autocomplete="off" maxlength="12">
+              <label for="op-week">Each wallet, Mana a week (empty or 0 = no weekly limit; weeks start Monday 00:00 UTC)</label><input id="op-week" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="12">
+              <label for="op-pool">All open wallets together, Mana a day</label><input id="op-pool" type="text" inputmode="decimal" placeholder="20000" autocomplete="off" maxlength="12">
+              <label for="op-hour">Most of that in one hour, % (empty or 0 = no hourly limit)</label><input id="op-hour" type="number" min="0" max="100" step="1" placeholder="10">
+              <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd</label>
+              <textarea id="op-targets" rows="3" spellcheck="false"></textarea>
+              <p class="small">Token transfers, approvals and burns are never paid for in open mode, and each wallet must sign its own transaction.</p>
+              <button id="op-save" type="button">Check before you sign</button>
+              <label for="ob-address">Stop open play for one wallet (abuse), or allow it again</label>
+              <input id="ob-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <label><input id="ob-allow" type="checkbox"> Allow it again</label>
+              <button id="ob-save" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <details class="job">
             <summary><span aria-hidden="true">⏸️</span> Pause, take KOIN out, hand over</summary>
             <div class="form">
               <button id="pause" type="button">Pause or restart the station</button>
@@ -290,6 +309,7 @@ if (receipt.reverted) throw new Error('The call failed (the station still paid i
       <ul>
         <li>Before the chain lets a station pay, it asks the station's contract. It says yes only for a wallet on its list, with contract calls only (no token transfers unless allowed, never the station itself), within the wallet's Mana for today (UTC days), the station's daily caps and the Mana it keeps.</li>
         <li>A refused transaction costs the station nothing: the node turns it away.</li>
+        <li>Open mode (off until the owner turns it on): any wallet that is not on the list is paid for on the owner's covered contracts, up to its own Mana a day and a week, while all open wallets together stay under the daily amount (and the hourly share, if set). The transaction must be signed by that wallet. Apps ask <code>would_pay</code> first: it answers yes or no, why, and the Mana left today and this week.</li>
         <li>Plans are paid with an approve and the purchase in one transaction; the contract checks the full price arrived at the owner's wallet. The station never holds money.</li>
         <li>This page reads the station with built-in code and signs only in your wallet.</li>
       </ul>

@@ -23,8 +23,8 @@ import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import {
   DEFAULT_PRICES, MANA, MANA_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
-  listSenders, priceFor, quoteBigUpload, quotePlan, readSender, readStation, readTicket, sendStationOperations, setupStation, sponsoredOptions,
-  wouldPay,
+  listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
+  sponsoredOptions, wouldPay,
 } from '../src/sponsor.js';
 
 const PROJECT = 'koinos-tools-mana-sponsor-test';
@@ -462,6 +462,184 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal((await readSender(provider, STATION, R.getAddress())).usedToday, r.usedToday + RC);
   });
 
+  // ---------- open mode (template /3, Carl 2026-12-18) ----------
+  const BALANCE_OF = 0x5c721497;
+  const openRules = (o = {}) => ({
+    on: true, walletDay: 1n * MANA, walletWeek: 0n, poolDay: 1_000n * MANA, hourPct: 0,
+    targets: [{ contract: TKN }, { contract: KOIN, entryPoint: BALANCE_OF }], ...o,
+  });
+  const O1 = fresh(); // brand-new wallets: no KOIN, no Mana, never on the list
+  const O2 = fresh();
+  await t.test('open mode is off by default: an unknown wallet is refused, as before', async () => {
+    const o = await readOpen(provider, STATION);
+    assert.equal(o.on, false);
+    await refused(sponsored(O1));
+    const w = await wouldPay(provider, STATION, { sender: O1.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF });
+    assert.equal(w.ok, false);
+    assert.match(w.reason, /not a sender/);
+  });
+
+  await t.test('open mode: only the owner turns it on; then any wallet is paid for, no sign-up, up to its Mana a day', async () => {
+    const stranger = await funded('20');
+    await assert.rejects(ownerDoes('set_open', openRules(), stranger), /authority|reverted/i);
+    await ownerDoes('set_open', openRules());
+    const o = await readOpen(provider, STATION);
+    assert.ok(o.on);
+    assert.equal(o.walletDay, 1n * MANA);
+    assert.deepEqual(o.targets, [{ contract: TKN, entryPoint: 0 }, { contract: KOIN, entryPoint: BALANCE_OF }]);
+    assert.equal(await rcOf(O1.getAddress()), 0n);
+    const w = await wouldPay(provider, STATION, { sender: O1.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF });
+    assert.ok(w.ok, w.reason);
+    assert.equal(w.kind, 'open');
+    assert.equal(w.leftToday, 1n * MANA - RC);
+    assert.equal(w.leftWeek, 1n * MANA - RC); // no weekly limit: the day is the tighter one
+    const before = await rcOf(STATION);
+    await sponsored(O1);
+    assert.ok(await rcOf(STATION) < before, 'the station paid');
+    await sponsored(O1, { ops: [await balanceCall(KOIN)] }); // KOIN, but only its balance_of method
+    const mine = await readOpenWallet(provider, STATION, O1.getAddress());
+    assert.equal(mine.usedDay, 2n * RC);
+    assert.equal(mine.usedWeek, 2n * RC);
+    assert.equal(mine.txCount, 2n);
+    // 1 Mana a day is used up.
+    await refused(sponsored(O1));
+    assert.match((await wouldPay(provider, STATION, { sender: O1.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /Mana for today is used up/);
+    // Another wallet has its own day.
+    await sponsored(O2);
+    assert.equal((await readOpen(provider, STATION)).txCount, 3n);
+  });
+
+  await t.test('open mode refuses: other contracts and methods, token transfers, the station, too much Mana, another signer', async () => {
+    const O3 = fresh();
+    await chain.fund(O3.getAddress(), { koin: '0', token: '5' });
+    const decimals = (await chain.koin.functions.decimals({}, { onlyOperation: true })).operation; // KOIN, not balance_of
+    await refused(sponsored(O3, { ops: [decimals] }));
+    assert.match((await wouldPay(provider, STATION, { sender: O3.getAddress(), rc: RC, contract: KOIN, entryPoint: decimals.call_contract.entry_point })).reason, /covered contracts/);
+    const transfer = (await chain.token.functions.transfer({ from: O3.getAddress(), to: OWNER, value: '1' }, { onlyOperation: true })).operation;
+    await refused(sponsored(O3, { ops: [transfer] }));
+    assert.equal(await tokenOf(O3.getAddress()), 5n * E8);
+    const self = (await new Contract({ id: STATION, abi: MANA_SPONSOR_ABI }).functions.get_prices({}, { onlyOperation: true })).operation;
+    await refused(sponsored(O3, { ops: [self] }));
+    await ownerDoes('set_open', openRules({ walletDay: 10n * MANA }));
+    await refused(sponsored(O3, { rcLimit: rules.max_rc + 1n }));
+    // The wallet it counts against must sign: someone else signing with O3 as payee is refused, though would_pay says yes.
+    const other = fresh();
+    assert.ok((await wouldPay(provider, STATION, { sender: O3.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).ok);
+    const tx = new Transaction({ signer: other, provider, options: sponsoredOptions({ station: STATION, sender: O3.getAddress(), rcLimit: RC }) });
+    await tx.pushOperation(await balanceCall());
+    await refused(tx.send());
+    assert.equal((await readOpenWallet(provider, STATION, O3.getAddress())).txCount, 0n, 'nothing counted');
+    // The station's own floor and pause still stop open wallets.
+    await ownerDoes('set_rules', { rules: { ...rules, keep_mana: 10_000n * MANA } });
+    await refused(sponsored(O3));
+    await ownerDoes('set_rules', { rules });
+    await ownerDoes('set_paused', { paused: true });
+    await refused(sponsored(O3));
+    await ownerDoes('set_paused', { paused: false });
+    await sponsored(O3);
+  });
+
+  await t.test('open mode: the weekly limit, and new limits count from the next transaction', async () => {
+    // O1 used 1 Mana this week. A 5-a-day, 1-a-week limit stops it; raising the week lets the next one through.
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA, walletWeek: 1n * MANA }));
+    await refused(sponsored(O1));
+    assert.match((await wouldPay(provider, STATION, { sender: O1.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /this week is used up/);
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA, walletWeek: 2n * MANA }));
+    const w = await wouldPay(provider, STATION, { sender: O1.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF });
+    assert.ok(w.ok, w.reason);
+    assert.equal(w.leftWeek, 2n * MANA - 3n * RC);
+    assert.equal(w.leftToday, 5n * MANA - 3n * RC);
+    await sponsored(O1);
+    assert.equal((await readOpenWallet(provider, STATION, O1.getAddress())).usedWeek, 3n * RC);
+  });
+
+  await t.test('open mode: all open wallets share the pool a day, and the hourly pace', async () => {
+    const used = (await readOpen(provider, STATION)).usedDay;
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA, poolDay: used + RC }));
+    const O4 = fresh();
+    await sponsored(O4);
+    await refused(sponsored(fresh()));
+    assert.match((await wouldPay(provider, STATION, { sender: fresh().getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /open Mana for today is used up/);
+    // The hourly pace: set the hour's share to what open wallets used this hour plus 2 transactions.
+    // (pool_day x hour_pct / 100 = hour cap; hour_pct 100 makes the hour cap the pool, so the pool is set just above.)
+    const before = await readOpen(provider, STATION);
+    const hourNow = Math.floor(Number((await provider.getHeadInfo()).head_block_time) / 3_600_000);
+    const usedHour = before.hour === hourNow ? before.usedHour : 0n;
+    const pool = 50n * (usedHour + 2n * RC); // 2% of it = usedHour + 2 RC
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA, poolDay: pool + before.usedDay, hourPct: 2 }));
+    const cap = ((pool + before.usedDay) * 2n) / 100n;
+    assert.ok(cap >= usedHour + 2n * RC);
+    const H = [fresh(), fresh(), fresh()];
+    await sponsored(H[0]);
+    await sponsored(H[1]);
+    const after = await readOpen(provider, STATION);
+    if (after.hour === hourNow) { // (a new hour may start while the test runs: then the pace starts again, by design)
+      assert.ok(after.usedHour <= cap);
+      if (cap - after.usedHour < RC) {
+        await refused(sponsored(H[2]));
+        assert.match((await wouldPay(provider, STATION, { sender: H[2].getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /this hour is used up/);
+      }
+    }
+    // A Mana limit bigger than what is left this hour is refused for the hour, whatever the hour.
+    const h = await readOpen(provider, STATION);
+    const left = cap - (h.hour === Math.floor(Number((await provider.getHeadInfo()).head_block_time) / 3_600_000) ? h.usedHour : 0n);
+    if (left + 1n <= rules.max_rc && left + 1n <= 5n * MANA) {
+      assert.match((await wouldPay(provider, STATION, { sender: H[2].getAddress(), rc: left + 1n, contract: TKN, entryPoint: BALANCE_OF })).reason, /this hour is used up/);
+    }
+  });
+
+  await t.test('open mode: the owner blocks an abusive wallet; a wallet whose list Mana ran out today waits for tomorrow; removed wallets', async () => {
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA }));
+    const X = fresh();
+    await sponsored(X);
+    const stranger = await funded('20');
+    await assert.rejects(ownerDoes('set_open_block', { wallet: X.getAddress() }, stranger), /authority|reverted/i);
+    await ownerDoes('set_open_block', { wallet: X.getAddress() });
+    assert.equal((await readOpenWallet(provider, STATION, X.getAddress())).blocked, true);
+    await refused(sponsored(X));
+    assert.match((await wouldPay(provider, STATION, { sender: X.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /stopped open play/);
+    await ownerDoes('set_open_block', { wallet: X.getAddress(), blocked: false });
+    await sponsored(X);
+    // A free wallet that used its list Mana today, then was removed: no fresh open day until tomorrow.
+    const L = fresh();
+    await ownerDoes('set_sender', { sender: L.getAddress(), manaPerDay: 1n * MANA, until: 0 });
+    await sponsored(L);
+    await ownerDoes('set_sender', { sender: L.getAddress(), manaPerDay: 1n * MANA, until: Number((await provider.getHeadInfo()).head_block_time) + 3_000 });
+    await new Promise((ok) => setTimeout(ok, 6_000)); // its free Mana ends
+    const w = await wouldPay(provider, STATION, { sender: L.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF });
+    assert.equal(w.kind, 'open');
+    assert.match(w.reason, /open play starts tomorrow/);
+    await refused(sponsored(L));
+    // A removed wallet that used nothing today is an open wallet at once.
+    const R2 = fresh();
+    await ownerDoes('set_sender', { sender: R2.getAddress(), manaPerDay: 1n * MANA });
+    await ownerDoes('remove_sender', { sender: R2.getAddress() });
+    await sponsored(R2);
+    assert.equal((await readOpenWallet(provider, STATION, R2.getAddress())).txCount, 1n);
+    // A wallet removed after using list Mana today carries that use into open play: no second allowance.
+    const Q = fresh();
+    await ownerDoes('set_sender', { sender: Q.getAddress(), manaPerDay: 1n * MANA });
+    await sponsored(Q);
+    await ownerDoes('remove_sender', { sender: Q.getAddress() });
+    assert.equal((await readOpenWallet(provider, STATION, Q.getAddress())).usedDay, RC);
+    const q = await wouldPay(provider, STATION, { sender: Q.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF });
+    assert.ok(q.ok, q.reason);
+    assert.equal(q.leftToday, 5n * MANA - 2n * RC);
+  });
+
+  await t.test('open mode leaves wallets on the list alone, and turning it off is today\'s behaviour again', async () => {
+    await ownerDoes('set_open', openRules({ walletDay: 5n * MANA }));
+    // S2 is on the list with only TKN: open mode covers KOIN balance_of, but S2 keeps its own list.
+    const s2 = await wouldPay(provider, STATION, { sender: S2.getAddress(), rc: RC, contract: KOIN, entryPoint: BALANCE_OF });
+    assert.equal(s2.kind, 'sender');
+    assert.match(s2.reason, /listed contracts/);
+    await refused(sponsored(S2, { ops: [await balanceCall(KOIN)] }));
+    await ownerDoes('set_open', { on: false });
+    await refused(sponsored(O2));
+    assert.match((await wouldPay(provider, STATION, { sender: O2.getAddress(), rc: RC, contract: TKN, entryPoint: BALANCE_OF })).reason, /not a sender/);
+    await sponsored(S2); // the list still works
+  });
+
   await t.test('the owner takes KOIN back out; nobody else can', async () => {
     const before = BigInt((await chain.koin.functions.balanceOf({ owner: OWNER })).result?.value ?? '0');
     await ownerDoes('withdraw', { to: OWNER, value: 10n * E8 });
@@ -534,10 +712,38 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const gift = await readSender(provider, STATION, lucky);
     assert.equal(gift.giftPerDay, 2n * MANA);
 
+    // The owner turns open mode on: 3 Mana a day, 10 a week for any wallet, 500 a day for all, TKN only.
+    await page.click('summary:has-text("Open mode")');
+    assert.equal(await page.isChecked('#op-on'), false);
+    await page.check('#op-on');
+    await page.fill('#op-day', '3');
+    await page.fill('#op-week', '10');
+    await page.fill('#op-pool', '500');
+    await page.fill('#op-hour', '20');
+    await page.fill('#op-targets', `${TKN}\nnot-an-address`);
+    await page.click('#op-save');
+    await statusIs('status', /not-an-address/);
+    await page.fill('#op-targets', `${TKN}\n${KOIN} 0x5c721497`);
+    await page.click('#op-save');
+    await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+    const openReview = await page.textContent('#review-lines');
+    assert.match(openReview, /ANY wallet is paid for, with no sign-up/);
+    assert.match(openReview, /3 Mana a day, 10 Mana a week \(weeks start Monday 00:00 UTC\)/);
+    assert.match(openReview, /500 Mana a day, at most 20% of that in one hour/);
+    await page.click('#sign');
+    await statusIs('status', /Done/);
+    const opened = await readOpen(provider, STATION);
+    assert.ok(opened.on);
+    assert.equal(opened.walletWeek, 10n * MANA);
+    assert.deepEqual(opened.targets, [{ contract: TKN, entryPoint: 0 }, { contract: KOIN, entryPoint: 0x5c721497 }]);
+    await statusIs('station-facts', /Open mode: on\. Any wallet gets 3 Mana a day and 10 Mana a week/);
+    assert.equal(await page.inputValue('#op-targets'), `${TKN}\n${KOIN} 0x5c721497`);
+
     // A shopper sees no owner tools, and buys 5 Mana a day for 1 day for their own wallet.
     await page.selectOption('#wallet', shopper.getAddress());
     await page.waitForFunction(() => document.getElementById('owner-tools').hidden);
     await statusIs('me', /not on the station/);
+    await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
     await page.fill('#plan-mana', '5');
     await page.selectOption('#plan-days', '1');
     await page.click('#plan-quote');
