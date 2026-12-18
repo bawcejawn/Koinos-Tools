@@ -35,6 +35,14 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.would_pay(Protobuf.decode<sponsor.check_args>(call.args, sponsor.check_args.decode)), sponsor.check_result.encode);
     break;
   }
+  case 0x695797e9: { // get_open
+    out = Protobuf.encode(contract.get_open(), sponsor.open_info.encode);
+    break;
+  }
+  case 0x38019f0d: { // get_open_wallet
+    out = Protobuf.encode(contract.get_open_wallet(Protobuf.decode<sponsor.address_arg>(call.args, sponsor.address_arg.decode)), sponsor.open_wallet.encode);
+    break;
+  }
   case 0x4f3a3a12: { // quote_plan
     out = Protobuf.encode(contract.quote_plan(Protobuf.decode<sponsor.quote_args>(call.args, sponsor.quote_args.decode)), sponsor.quote_result.encode);
     break;
@@ -73,6 +81,14 @@ switch (call.entry_point) {
   }
   case 0x2ddf5b5e: { // set_price
     out = Protobuf.encode(contract.set_price(Protobuf.decode<sponsor.price>(call.args, sponsor.price.decode)), sponsor.empty_object.encode);
+    break;
+  }
+  case 0x063e3a9a: { // set_open
+    out = Protobuf.encode(contract.set_open(Protobuf.decode<sponsor.open_rules>(call.args, sponsor.open_rules.decode)), sponsor.empty_object.encode);
+    break;
+  }
+  case 0x1b103ce5: { // set_open_block
+    out = Protobuf.encode(contract.set_open_block(Protobuf.decode<sponsor.open_block_args>(call.args, sponsor.open_block_args.decode)), sponsor.open_wallet.encode);
     break;
   }
   case 0x35fbb717: { // set_paused

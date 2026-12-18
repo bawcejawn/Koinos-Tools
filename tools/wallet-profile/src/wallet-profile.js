@@ -19,7 +19,7 @@ export const LIMITS = Object.freeze({ historyPages: 2, pageSize: 100, contracts:
 // tool's own TEMPLATE_CODE, so a new build of a template must be added here too.
 // field: the owner's field number in the read function's answer; list: a list of owners (multisig).
 export const TEMPLATES = Object.freeze([
-  { sha: 'dddd549f03cdbb7f581270ea1ab102d5bb4146824af1e07efa8498667974aba4', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
+  { sha: 'ce532c9f58af80b47e1808f7ef1b05f574df69396c6e8172110bdbb2a0ba164f', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: 'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0', id: 'community-polls', name: 'Community poll', method: 'get_settings', field: 2, page: 'community-polls', param: 'poll' },
   { sha: 'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189', id: 'game-kit', name: 'Game kit', method: 'get_settings', field: 2, page: 'game-kit', param: 'game' },
   { sha: '3665d17f6ebfcf0e125f1d9d401d7f7bfc6ad2a902542a90103549c153e1a550', id: 'egg-hunt', name: 'Egg basket', method: 'get_settings', field: 2, page: 'egg-hunt', param: 'basket' },

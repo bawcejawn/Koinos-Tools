@@ -166,3 +166,55 @@ test('sponsored transactions: the station pays, the sender is the payee', () => 
   assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 0n }), /more than 0/);
   assert.throws(() => sponsoredOptions({ station: A, sender: B, rcLimit: 1_000_001n * MANA }), /1,000,000 Mana/);
 });
+
+test('open mode: off unless the owner turns it on, every guard in its code (Carl, 2026-12-18)', () => {
+  const open = body('openPays');
+  for (const rule of ['r.max_rc', 'this.contractId', 'TRANSFER', 'APPROVE', 'BURN', 'this.covers', 'wallet_day', 'wallet_week', 'pool_day', 'hour_pct', 'keep_mana', 'big_open', 'isSignedBy(payee)']) {
+    assert.ok(open.includes(rule), rule);
+  }
+  // Only a wallet with nothing running on the list is an open wallet, and only while open mode is on.
+  assert.match(body('decide'), /noPlan \? this\.openRules\.get\(\)! : null/);
+  assert.match(body('decide'), /o != null && o\.on/);
+  assert.match(body('set_open'), /requireOwner\(i\)/);
+  assert.match(body('set_open'), /t\.entry_point != TRANSFER && t\.entry_point != APPROVE && t\.entry_point != BURN/);
+  // The signature is checked only when the chain asks (would_pay has no transaction).
+  assert.match(open, /record && !isSignedBy\(payee\)/);
+  // Review fixes: a blocked wallet is refused first; a wallet that used list Mana today gets no second allowance.
+  assert.match(open, /w != null && w\.blocked/);
+  assert.match(open, /p != null && p\.day == now \/ DAY && p\.used_today > 0/);
+  assert.match(body('set_open_block'), /requireOwner\(i\)/);
+  // Leaving the list carries today's use into open play (second review).
+  assert.match(body('remove_sender'), /carryToOpen\(p!, args\.address\);\s*this\.senders\.remove/);
+  assert.match(body('gift_mana'), /carryToOpen\(p, args\.sender\);\s*this\.senders\.remove/);
+  // Weeks start Monday 00:00 UTC: 1 Jan 1970 (day 0) was a Thursday.
+  assert.match(src, /return \(day \+ 3\) \/ 7;/);
+  // Open mode keeps its own storage spaces: the list, plans, tickets and counters are untouched.
+  for (const n of [5, 6, 7]) assert.match(src, new RegExp(`const OPEN\\w*SPACE = ${n};`));
+});
+
+test('open mode settings are checked like the contract does', async () => {
+  const { checkOpen, openWeek } = await import('../src/sponsor.js');
+  const ok = { on: true, walletDay: 20n * MANA, walletWeek: 100n * MANA, poolDay: 20_000n * MANA, hourPct: 10, targets: [{ contract: A }, { contract: B, entryPoint: 0x12ab34cd }] };
+  assert.deepEqual(checkOpen(ok), {
+    on: true, wallet_day: String(20n * MANA), wallet_week: String(100n * MANA), pool_day: String(20_000n * MANA), hour_pct: 10,
+    targets: [{ contract: A, entry_point: 0 }, { contract: B, entry_point: 0x12ab34cd }],
+  });
+  assert.equal(checkOpen({}).on, false); // off needs nothing else
+  assert.throws(() => checkOpen({ ...ok, walletDay: 0n }), /Mana a day for each wallet and for all/);
+  assert.throws(() => checkOpen({ ...ok, poolDay: 0n }), /Mana a day for each wallet and for all/);
+  assert.throws(() => checkOpen({ ...ok, targets: [] }), /at least one covered contract/);
+  assert.throws(() => checkOpen({ ...ok, poolDay: 1_000_001n * MANA }), /1,000,000/);
+  assert.throws(() => checkOpen({ ...ok, walletWeek: 7_000_001n * MANA }), /7,000,000/);
+  assert.throws(() => checkOpen({ ...ok, hourPct: 101 }), /0 to 100/);
+  assert.throws(() => checkOpen({ ...ok, targets: [{ contract: A }, { contract: A }] }), /twice/);
+  assert.throws(() => checkOpen({ ...ok, targets: [{ contract: A, entryPoint: 0x27f576ca }] }), /transfers/);
+  assert.throws(() => checkOpen({ ...ok, targets: [{ contract: C }] }, { station: C }), /not a contract address/);
+  assert.throws(() => checkOpen({ ...ok, targets: Array.from({ length: 33 }, () => ({ contract: A })) }), /at most 32/);
+  const op = await buildOwnerOperation(C, 'set_open', ok);
+  assert.equal(op.call_contract.entry_point, ENTRY.set_open);
+  // Monday 2026-12-14 00:00 UTC starts a week; Sunday 23:59 is still the week before.
+  const monday = Date.UTC(2026, 11, 14);
+  assert.equal(openWeek(monday).week, openWeek(monday + 6 * 86_400_000 + 86_399_999).week);
+  assert.equal(openWeek(monday - 1).week, openWeek(monday).week - 1);
+  assert.equal(openWeek(monday + 3 * 86_400_000).nextStart, Date.UTC(2026, 11, 21));
+});

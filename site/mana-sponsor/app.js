@@ -7,12 +7,13 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
-  checkRules, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readSender, readStation, readTicket,
+  ADDRESS, DEFAULT_PRICES, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  checkRules, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
-  STARTING_RULES, bigReview, giftDays, ownerReview, planReview, priceLine, stationGauges, stationLines, walletGauge, walletLines,
+  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, ownerReview, parseTargets, planReview, priceLine, stationGauges,
+  stationLines, targetsText, walletGauge, walletLines,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -20,7 +21,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '' };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '' };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -177,10 +178,15 @@ async function openStation({ jump = false } = {}) {
     state.station = address;
     state.read = read;
     const rc = BigInt(await provider.getAccountRc(address));
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
+    const open = read.knownTemplate === TEMPLATE ? await readOpen(provider, address)
+      : { on: false, targets: [], walletDay: 0n, walletWeek: 0n, poolDay: 0n, hourPct: 0, old: true };
+    $('op-save').disabled = Boolean(open.old);
+    state.open = open;
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaText(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused: it pays for nothing right now.' : `✅ Open. It always keeps ${manaText(read.info.rules.keepMana)} Mana for itself.`;
-    $('gauges').replaceChildren(...stationGauges(read.info).map(meter));
+    $('gauges').replaceChildren(...stationGauges(read.info).map(meter), ...openGauges(open).map(meter));
     setTimeout(() => upgrades.refresh(), 0); // (after the page script has run: the box is drawn further down)
     const priceRows = [];
     for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren();
@@ -192,7 +198,8 @@ async function openStation({ jump = false } = {}) {
     $('prices').replaceChildren(...(priceRows.length ? priceRows : ['Nothing is for sale yet.']).map(li));
     if (me()) {
       const [plan, ticket] = await Promise.all([readSender(provider, address, me()), readTicket(provider, address, me())]);
-      $('me').replaceChildren(...walletLines(plan, ticket).map(li));
+      const openMine = open.on && senderStatus(plan) !== 'active' ? openWalletLines(open, await readOpenWallet(provider, address, me())) : [];
+      $('me').replaceChildren(...walletLines(plan, ticket).map(li), ...openMine.map(li));
       const mine = walletGauge(plan);
       $('my-gauge').replaceChildren(...(mine ? [meter(mine)] : []));
     } else {
@@ -227,6 +234,13 @@ async function showOwnerTools() {
   fill('l-maxrc', r.maxRc); fill('l-free', r.freeDayCap); fill('l-gift', r.giftDayCap); fill('l-sell', r.sellCap);
   fill('l-minplan', r.minPlanMana); fill('l-big', r.bigCap); fill('l-keep', r.keepMana);
   $('l-treasury').value = r.treasury || '';
+  const o = state.open;
+  if (o) {
+    $('op-on').checked = o.on;
+    $('op-day').value = manaText(o.walletDay); $('op-week').value = manaText(o.walletWeek); $('op-pool').value = manaText(o.poolDay);
+    $('op-hour').value = o.hourPct ? String(o.hourPct) : '';
+    $('op-targets').value = targetsText(o.targets);
+  }
   const list = await listSenders(conn().provider, state.station);
   $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}${p.label ? ` (${p.label})` : ''}: ${walletLines(p, null)[0]}`)) : [li('No wallets yet.')]));
 }
@@ -313,6 +327,18 @@ $('l-save').addEventListener('click', () => {
     ownerAction('set_rules', { rules });
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
+
+$('op-save').addEventListener('click', () => {
+  try {
+    const hour = $('op-hour').value.trim();
+    ownerAction('set_open', {
+      on: $('op-on').checked, walletDay: optionalMana('op-day'), walletWeek: optionalMana('op-week'), poolDay: optionalMana('op-pool'),
+      hourPct: hour ? Number(hour) : 0, targets: parseTargets($('op-targets').value),
+    });
+  } catch (e) { say('status', plainError(e), 'bad'); }
+});
+
+$('ob-save').addEventListener('click', () => ownerAction('set_open_block', { wallet: $('ob-address').value.trim(), blocked: !$('ob-allow').checked }));
 
 $('p-fill').addEventListener('click', () => {
   const net = $('network').value;
