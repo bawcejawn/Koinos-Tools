@@ -230,6 +230,7 @@ function setBusy(busy) {
 function disconnect(why = '', { forget = false } = {}) {
   generation += 1;
   if (forget) forgetShare();
+  hideBack();
   session?.disconnect();
   session = null;
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'Pocket Signer was disconnected. Nothing was signed.' });
@@ -778,6 +779,8 @@ function linkUp(origin) {
   $('link-card').hidden = false;
   $('page').hidden = false;
   say('link-status', `Open your key below, then go back to the ${LINK.name} tab.`);
+  // A key opened before the site's first message: the same key shared with it earlier in this tab needs no Share.
+  if (session && sharedBefore(origin, session.address)) shareNow({ again: true });
 }
 
 async function signForApp(p) {
@@ -872,7 +875,6 @@ function shareNow({ again = false } = {}) {
   if (!session || !LINK.origin) return;
   LINK.shared = true;
   rememberShare(LINK.origin, session.address);
-  const asked = LINK.asks.length > 0;
   for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });
   LINK.asks = [];
   showShare();
@@ -880,8 +882,9 @@ function shareNow({ again = false } = {}) {
   if (!again) {
     say('link-status', 'Address shared.', 'good');
     showBack();
-  } else if (asked) {
-    say('link-status', `Your address went to ${LINK.name} again, as before in this tab.`, 'good');
+  } else {
+    // Said every time, so the person sees where it went; Disconnect forgets it.
+    say('link-status', `Your address is shared with ${LINK.name} again, as before in this tab. Press Disconnect to stop.`, 'good');
   }
 }
 $('share-yes').addEventListener('click', () => shareNow());
@@ -906,9 +909,25 @@ function placeCheck(forPage) {
 // this runs again on visibilitychange.
 function bringForward() {
   if (!LINK.origin) return;
-  if (pending?.kind === 'app' && !$('check-card').hidden) $('check-card').scrollIntoView({ block: 'start' });
+  if (pending?.kind === 'app' && !$('check-card').hidden) {
+    rearm(pending); // the box just jumped under the person's finger: Sign waits its moment again
+    $('check-card').scrollIntoView({ block: 'start' });
+  }
   else if (!$('share-card').hidden) $('share-card').scrollIntoView({ block: 'start' });
   else if (!$('back-box').hidden || !session) $('link-card').scrollIntoView({ block: 'start' });
+}
+
+// Sign off again for ENABLE_MS: a request that filled the box while the tab was hidden must not be signed by a tap
+// that was meant for something else as the tab comes back.
+function rearm(p) {
+  if (!p?.ready) return; // still being checked: showCheck's own wait still runs
+  p.ready = false;
+  $('sign').disabled = true;
+  setTimeout(() => {
+    if (pending !== p) return;
+    p.ready = true;
+    $('sign').disabled = !maySign(p);
+  }, ENABLE_MS);
 }
 
 // "Back to <site>": asks the browser to bring the site's tab forward. Never closes this tab: that would drop the key.

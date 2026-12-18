@@ -48,7 +48,8 @@ test('bad input stores nothing, and odd or planted data never counts as shared',
   const me = address();
   assert.equal(rememberShare('javascript:alert(1)', me, store), false);
   assert.equal(rememberShare(SITE, 'not an address', store), false);
-  assert.equal(rememberShare(SITE, '5Kb8kLf9zgWQnogidDA76MzPL6TsZZY36hWXMssSzNydYXYB9KF', store), false, 'a key is never kept');
+  const wif = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getPrivateKey('wif');
+  assert.equal(rememberShare(SITE, wif, store), false, 'a key is never kept');
   assert.deepEqual(store.dump(), {});
   for (const planted of ['{', 'null', '[]', '{"v":2,"origin":"https://knodegames.com","address":"x"}', JSON.stringify({ v: 1, origin: SITE, address: me, extra: 1 }).replace('"v":1', '"v":"1"')]) {
     store.setItem(SHARE_KEY, planted);

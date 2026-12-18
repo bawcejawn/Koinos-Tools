@@ -159,9 +159,12 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     // the site's request is at the top, right under the link card, not below the wallet and send cards
     assert.equal(await popup.evaluate(() => document.querySelector('#check-card').previousElementSibling.id), 'link-card');
     assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button while a request waits');
-    // scrolled away, then the tab comes back to the front: the request is in view again
+    // scrolled away, then the tab comes back to the front: the request is in view again, and Sign waits its moment
+    // again so a tap meant for something else cannot land on it
+    await popup.waitForSelector('#sign:not([disabled])');
     await popup.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await popup.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await popup.isDisabled('#sign'), true, 'Sign is off right after the tab comes back');
     const top = await popup.evaluate(() => document.querySelector('#check-card').getBoundingClientRect().top);
     assert.ok(top > -2 && top < 60, `the request box is at the top of the screen (${top})`);
     // nothing came back yet
@@ -253,6 +256,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     // no Share press: the address goes back by itself, then the request comes straight to the box
     await popup.waitForSelector('#check-card:not([hidden])');
     assert.equal(await popup.isVisible('#share-card'), false);
+    assert.match(await popup.textContent('#link-status'), /shared with .* again|asks you to sign|Check the box/);
     const kept = await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1'));
     assert.deepEqual(JSON.parse(kept), { v: 1, origin: tools, address: me.getAddress() }, 'only the site and the public address');
     await popup.waitForSelector('#sign:not([disabled])');
@@ -290,6 +294,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     assert.ok(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')));
     await popup.click('#disconnect');
     assert.equal(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')), null, 'Disconnect forgets the share');
+    assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button left after Disconnect');
     await ask(await transfer(me.getAddress(), other, '9'));
     // the address must be shared again (no key is open): the share card asks, the page waits
     await popup.waitForSelector('#share-card:not([hidden])');
