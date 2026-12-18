@@ -143,7 +143,9 @@ the only copies that leave it are locked ones (`src/lock.js`, Carl 2026-12-09: "
 one copy saved on the person's own phone, encrypted with a secret only their passkey gives back (WebAuthn `prf`,
 fingerprint, face or phone PIN), and the backup file, locked with a password by default (PBKDF2 600,000 rounds +
 AES-GCM; the plain file only under Advanced). Both are bound to the address and checked before anything is replaced;
-Disconnect, leaving the page or 5 quiet minutes zero it; nothing is signed before Sign in its own "Check before you
+Disconnect, leaving the page or 5 quiet minutes zero it (the only other thing kept is "address shared with <site>"
+for that tab, in sessionStorage: the site and the public address, so the same key opened again in the same tab
+skips the Share step, `src/share-memory.js`); nothing is signed before Sign in its own "Check before you
 sign" box, not even a Mana dry run; a session signs only sends it built and checked, transactions a linked page asked
 for (below), and wallet proofs, never a raw hash; its CSP allows only its own files and the public nodes; it refuses to run in a frame. Every change to it gets
 the independent review.
