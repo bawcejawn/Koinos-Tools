@@ -72,8 +72,19 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     // a gift made before the upgrade, claimed after it
     const k = gifts.newGiftKey();
     const made = await gifts.createGift({ ...base, signer: giver, contract: G, key: k.key, form: { token: KOIN, amount: '3', days: '60', note: 'before the upgrade' } });
+    const k2 = gifts.newGiftKey();
+    const second = await gifts.createGift({ ...base, signer: giver, contract: G, key: k2.key, form: { token: KOIN, amount: '2', days: '60', note: 'taken back during the notice' } });
     await upgradeRuleTests(tt, {
       chain, provider, contract: G, abi: gifts.GIFTS_ABI, bytecode, codes: gifts.TEMPLATE_CODE, contractKey, upgrader, other, stranger,
+      whileUnknownAnnounced: async () => {
+        // audit 2026-12-19: gifts can still be taken out (take back, claim); a new gift is refused
+        const during = await gifts.readGiftContract({ nodeUrl, provider, address: G });
+        assert.equal(during.ok, false);
+        assert.equal(during.exitOk, true);
+        await assert.rejects(gifts.createGift({ ...base, signer: giver, contract: G, key: gifts.newGiftKey().key, form: { token: KOIN, amount: '1', days: '60' } }), /did not publish/);
+        await gifts.takeBackGift({ ...base, signer: giver, contract: G, id: second.gift.id });
+        assert.equal((await gifts.readGift({ provider, contract: G, id: second.gift.id })).state, 'returned');
+      },
       still: async () => {
         const g = await gifts.readGift({ provider, contract: G, id: made.gift.id });
         assert.equal(g.state, 'open');
