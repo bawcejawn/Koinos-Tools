@@ -276,7 +276,8 @@ export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
  * A claim can never pay twice: the contract refuses an address it already paid.
  * Returns { transactionId, blockNumber }.
  */
-export async function sendOperations({ provider, signer, network, operations, rcLimit, pollMs = 2000, waitMs = 120_000, sleep = sleepMs }) {
+// beforeSend (optional): runs after the wallet signed, right before the transaction leaves; throw to stop (review 2026-12-19).
+export async function sendOperations({ provider, signer, network, operations, rcLimit, pollMs = 2000, waitMs = 120_000, sleep = sleepMs, beforeSend }) {
   if (!Array.isArray(operations) || operations.length === 0) throw new TypeError('nothing to send');
   await assertExact64();
   const chainId = await assertNetwork(provider, network);
@@ -297,6 +298,7 @@ export async function sendOperations({ provider, signer, network, operations, rc
   if (transaction.transaction.id !== id || Transaction.computeTransactionId(transaction.transaction.header) !== id) {
     throw new SetupError('changed', 'The wallet changed the transaction. Nothing was sent.');
   }
+  if (beforeSend) await beforeSend();
   const head = await provider.getHeadInfo();
   const fromHeight = Number(head?.head_topology?.height ?? 0);
   const receipt = await transaction.send({ broadcast: true });

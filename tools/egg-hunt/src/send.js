@@ -9,7 +9,7 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
-import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { UPGRADERS, checkUpgraderChoice } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import {
@@ -212,6 +212,11 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   if (network === 'mainnet' && !MAINNET_READY) throw new Error('The egg hunt is not cleared for mainnet yet: it waits for its audits. Use a local test chain. Nothing was sent.');
+  // review 2026-12-19: on mainnet only this site's own basket is used (finds and owner actions need BASKETS.mainnet),
+  // so a mainnet set-up is only Carl's, with Koinos Tools' upgrade wallet; anyone else's basket would be stuck
+  if (isMainnetChainId(chainId) && (!UPGRADERS.mainnet || String(form?.upgrader ?? '').trim() !== UPGRADERS.mainnet)) {
+    throw new Error('On mainnet, only this site\'s own egg basket can be set up for now, with Koinos Tools\' upgrade wallet. Use a local test chain. Nothing was sent.');
+  }
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The basket code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
   const basket = signer.getAddress();

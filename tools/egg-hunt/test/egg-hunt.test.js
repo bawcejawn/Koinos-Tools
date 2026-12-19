@@ -183,3 +183,16 @@ test('AB-134: token decimals are read strictly: 0 is 0, a failed or out-of-range
   const app = readFileSync(new URL('../../../site/egg-hunt/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /decimals: 8 \}/);
 });
+
+test('mainnet set-up: only this site\'s own basket, with Koinos Tools\' upgrade wallet (review 2026-12-19)', async () => {
+  const { deployBasket } = await import('../src/send.js');
+  const { UPGRADERS } = await import('../../kit/src/upgrade.js');
+  const { MAINNET_CHAIN_ID_B64URL: MAINNET_CHAIN_ID } = await import('../../kit/src/chain-id.js');
+  const provider = { getChainId: async () => MAINNET_CHAIN_ID };
+  const signer = { getAddress: () => K };
+  for (const upgrader of ['', O, undefined]) {
+    await assert.rejects(deployBasket({ provider, reader: {}, signer, bytecode: new Uint8Array([1]), network: 'mainnet', form: { name: 'x', owner: O, upgrader } }), /only this site's own egg basket/);
+  }
+  // with Koinos Tools' own upgrade wallet it goes on to the next check (the code fingerprint)
+  await assert.rejects(deployBasket({ provider, reader: {}, signer, bytecode: new Uint8Array([1]), network: 'mainnet', form: { name: 'x', owner: O, upgrader: UPGRADERS.mainnet } }), /not a build published/);
+});

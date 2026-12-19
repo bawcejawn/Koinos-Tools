@@ -398,6 +398,7 @@ async function openLink(link) {
       el('p', { class: 'hint', text: `From ${gift.giver}. ${words.status}` }),
       el('p', { class: 'hint', text: `Token: ${gift.token}${networkName() === 'mainnet' ? (risky ? ' (NOT on the verified token list)' : ' (on the verified token list)') : ''}` }),
       risky ? el('p', { class: 'result bad', text: `Careful: ${UNVERIFIED_RISK} It may not be what its name says.` }) : null,
+      c.exitOk ? el('p', { class: 'result bad', text: `⚠️ ${c.reason}` }) : null,
     );
     $('risk-row').hidden = !(risky && words.canClaim);
     if (!words.canClaim) say('open-status', 'This gift can\'t be claimed.', 'warn');

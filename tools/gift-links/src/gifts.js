@@ -474,7 +474,7 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   if (!words.canClaim) throw new Error(`${words.status} Nothing was sent.`);
   const signature = await signClaim(link.key, { chainId, contract: link.contract, id: gift.id, to });
   const operations = await buildClaimOperations(link.contract, { id: gift.id, to, signature });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: signer.getAddress(), operations, waitMs, onStep });
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: signer.getAddress(), operations, waitMs, onStep, beforeSend: () => checkedContract({ nodeUrl, provider, contract: link.contract, exit: true }) });
   onStep('confirm');
   return { ...sent, gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
@@ -520,6 +520,7 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   }
   onStep('sign');
   await transaction.sign();
+  await checkedContract({ nodeUrl, provider, contract: link.contract, exit: true }); // again, right before it leaves
   onStep('send');
   let receipt;
   try {
@@ -553,7 +554,8 @@ export async function takeBackGift({ provider, nodeUrl, signer, contract, id, ne
     throw new Error('This gift is in a token that is not on the verified token list. Only its giver should take it back. Nothing was sent.');
   }
   const operations = await buildTakeBackOperations(contract, id);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
+  // re-read after the wallet signed (review 2026-12-19): a pop-up left open must not land on code that came since
+  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, beforeSend: () => checkedContract({ nodeUrl, provider, contract, exit: true }) });
   onStep('confirm');
   return { ...sent, gift: await readGift({ provider, contract, id }) };
 }
