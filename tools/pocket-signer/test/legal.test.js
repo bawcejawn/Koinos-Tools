@@ -48,6 +48,8 @@ test('the legal page has Terms, Privacy, the fingerprint explanation and Legal n
     /Nothing in Pocket Signer is financial, investment, tax or legal advice/,
     /never ask for (?:a|your) key/i,
     /MIT/,
+    /laws of the State of South Carolina/,
+    /courts in South Carolina/,
   ]) assert.match(legal, words);
 });
 
