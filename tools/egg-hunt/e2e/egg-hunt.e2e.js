@@ -40,13 +40,14 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#load');
     await page.waitForSelector('#eggs-status.bad');
     assert.match(await page.textContent('#eggs-status'), /No egg basket on mainnet yet/);
-    // the owner tools refuse a mainnet basket while the audits are open
+    // mainnet set-up is cleared since the audit of 2026-12-19, but it still checks before anything is read or sent:
+    // the basket must be a NEW account, not the owner's wallet
     await page.click('summary:text("Make a new basket (once)")');
     await page.selectOption('#deploy-account', ME);
     await page.selectOption('#deploy-owner', ME);
     await page.fill('#deploy-name', 'Mine');
     await page.click('#deploy');
-    assert.match(await page.textContent('#owner-status'), /not cleared for mainnet/);
+    assert.match(await page.textContent('#owner-status'), /own NEW account/);
     assert.ok(await page.locator('#review-box').isHidden());
     assert.equal(node.calls?.length ?? 0, 0);
     assert.deepEqual(seen.errors, []);
