@@ -21,9 +21,9 @@ const egg = (over = {}) => ({
   maxFinds: 0, finds: 0, budget: 10n * E8, paid: 0n, ends: 0, paused: false, codeHash: '', created: 0, ...over,
 });
 
-test('no mainnet basket and no mainnet set-up until the audits are done', () => {
+test('mainnet set-up is cleared (audit 2026-12-19); no mainnet basket until Carl uploads the site\'s own', () => {
   assert.equal(BASKETS.mainnet, null);
-  assert.equal(MAINNET_READY, false);
+  assert.equal(MAINNET_READY, true);
   const file = JSON.parse(readFileSync(new URL('../../../site/egg-hunt/eggs.json', import.meta.url), 'utf8'));
   assert.deepEqual(file, { basket: null, network: 'mainnet', updated: null, eggs: [] });
 });
@@ -115,7 +115,7 @@ test('checks before the wallet opens: owner only, real eggs, amounts within the 
   assert.throws(() => checkEggAction({ ...base, action: 'nope' }), /Unknown action/);
 });
 
-test('mainnet: no action is sent while the audits are open, and never to another basket', async () => {
+test('mainnet: no action is sent before the site\'s own basket is listed, and never to another basket', async () => {
   const { sendEggAction } = await import('../src/send.js');
   const fake = { getHeadInfo: async () => { throw new Error('read'); } };
   for (const basket of [K, null]) {
