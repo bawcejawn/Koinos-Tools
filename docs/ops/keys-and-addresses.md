@@ -29,7 +29,7 @@ Mana stays on that account.
 | Airdrop claims | after upload | **none**: nobody runs it | `KT upgrades` | waiting for your upload |
 | Gift links | after upload | **none**: nobody runs it | `KT upgrades` | waiting for your upload |
 | The site's egg basket | after upload | `KT owner` | `KT upgrades` | waiting for your upload |
-| Your Mana Station | after upload | `KT owner` | `KT upgrades` | waiting for your upload |
+| Your Mana Station | `18VkxffUCmCc23zS51mkrbijn7ibLNZXHN` | `KT owner` | `KT upgrades` | live (Dec 19): first in the Mana Station page's station list (`KNOWN_STATIONS` in tools/mana-sponsor/src/sponsor.js) |
 | Shared DAO voting | after upload | none (each DAO made in it has its own owner) | sealed for good | waiting for its last audit |
 
 Old account, not used any more: `1GvkYr4weD2gDPuqFqXL6EFXXGibzwBuU5` (the first FLOUR account, abandoned).

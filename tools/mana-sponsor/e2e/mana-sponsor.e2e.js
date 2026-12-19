@@ -784,8 +784,17 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(await page.isVisible('#panel-get'), 'everyone else lands on Get Mana');
     await statusIs('me', /not on the station/);
     await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
+    // The ways to get Mana here, price cards, and the total as the person types.
+    assert.match(await page.textContent('#ways'), /Free play[\s\S]*A free spot[\s\S]*Buy a plan/);
+    assert.ok(await page.isHidden('#prices-empty'));
     await page.fill('#plan-mana', '5');
     await page.selectOption('#plan-days', '1');
+    await statusIs('plan-total-detail', /5 Mana a day for 1 day/);
+    assert.match(await page.textContent('#plan-total'), /\d/);
+    await page.click('.ms-chips [data-mana="50"]');
+    await statusIs('plan-total-detail', /50 Mana a day for 1 day/);
+    await page.fill('#plan-mana', '5');
+    await statusIs('plan-total-detail', /5 Mana a day for 1 day/);
     await page.click('#plan-quote');
     await page.waitForFunction(() => !document.getElementById('review-box').hidden);
     assert.match(await page.textContent('#review-lines'), /No refunds/);
@@ -809,6 +818,12 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.fill('#setup-owner', OWNER);
     await page.click('#setup');
     await statusIs('setup-status', /Done: your station is at/);
+    // The new station sells nothing yet: the page says so, Buy is off, and its owner gets a to-do list.
+    await statusIs('look-status', /Station read/);
+    await statusIs('prices-empty-text', /not selling plans yet/);
+    assert.equal(await page.isDisabled('#plan-quote'), true);
+    assert.match(await page.textContent('#ways'), /not set prices/);
+    assert.match(await page.textContent('#owner-todo'), /Set prices to sell plans/);
     const made = await readStation({ provider, nodeUrl }, newStation.getAddress());
     assert.ok(made.proven && made.sealed);
     assert.equal(made.info.owner, OWNER);

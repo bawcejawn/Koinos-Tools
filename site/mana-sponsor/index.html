@@ -51,7 +51,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Type the station's address, press <strong>Open</strong>, then <strong>Connect Kondor</strong>.</li>
+      <li>Pick a station (or type its address), then press <strong>Connect Kondor</strong>.</li>
       <li>See the station's Mana and what it gives your wallet today.</li>
       <li>Pick what you want to do: buy a plan, run your station, or start a new one.</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
@@ -72,9 +72,10 @@
 
         <div class="ms-bar">
           <div class="ms-field" id="station-row">
-            <label for="station">Station address</label>
-            <div class="ms-inline">
-              <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+            <label for="station-pick">Station</label>
+            <select id="station-pick"><option value="">Pick a station</option></select>
+            <div id="station-other" class="ms-inline" hidden>
+              <input id="station" type="text" placeholder="Station address: 1..." aria-label="Station address" autocomplete="off" spellcheck="false" maxlength="40">
               <button id="look" type="button">Open</button>
             </div>
             <p id="look-status" class="result" role="status" aria-live="polite"></p>
@@ -102,6 +103,7 @@
 
         <div id="station-card" class="ms-dash" hidden>
           <div class="ms-tank">
+            <p id="station-name" class="ms-station-name"></p>
             <div class="ms-tank-head"><span class="ms-tank-icon" aria-hidden="true">⚡</span><p class="tank-label">Mana in the station now</p><span id="tank-state" class="ms-pill"></span></div>
             <p id="tank-mana" class="tank-value"></p>
             <p id="tank-note" class="tank-note"></p>
@@ -111,7 +113,6 @@
             <div id="my-gauge" class="gauges mine"></div>
             <ul id="me" class="ms-lines"></ul>
           </div>
-          <div id="gauges" class="gauges ms-gauges"></div>
           <div class="ms-more">
             <details>
               <summary>All the station's details</summary>
@@ -125,22 +126,29 @@
         </div>
         <div id="station-empty" class="ms-empty">
           <span aria-hidden="true">⛽</span>
-          <p><strong>No station open yet.</strong> Type a station's address above and press <strong>Open</strong> to see its Mana, its limits and what it gives your wallet.</p>
+          <p><strong>No station open yet.</strong> Pick a station above (or "Another station" to type its address) to see its Mana, its prices and what it gives your wallet.</p>
         </div>
 
         <h3 class="ms-ask">What do you want to do?</h3>
         <div class="paths ms-tabs" role="group" aria-label="What do you want to do?">
-          <button type="button" class="path-tile" data-path="get" aria-pressed="false" aria-controls="panel-get"><span class="path-icon" aria-hidden="true">⛽</span><strong>Get Mana for my wallet</strong><span>Buy a daily plan from this station.</span></button>
-          <button type="button" class="path-tile" data-path="run" aria-pressed="false" aria-controls="panel-run"><span class="path-icon" aria-hidden="true">🛠️</span><strong>Run my station</strong><span>Wallets, gifts, prices, open mode.</span></button>
-          <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Start a new station</strong><span>Set one up with one signature.</span></button>
+          <button type="button" class="path-tile" data-path="get" aria-pressed="false" aria-controls="panel-get"><span class="path-icon" aria-hidden="true">⛽</span><strong>I need Mana</strong><span>Free play, a free spot, or a plan for my wallet or app.</span></button>
+          <button type="button" class="path-tile" data-path="run" aria-pressed="false" aria-controls="panel-run"><span class="path-icon" aria-hidden="true">🛠️</span><strong>I own this station</strong><span>Add wallets, set prices and limits, open mode.</span></button>
+          <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>I want my own station</strong><span>Set one up with one signature.</span></button>
         </div>
 
         <div id="panel-get" class="ms-panel" data-panel="get">
+          <p class="ms-panel-lead">For players, apps and bots that need Mana to send. Your ways to get it at this station:</p>
+          <div id="ways" class="ms-ways"><p class="small">Pick a station above to see them.</p></div>
           <div class="ms-shop">
             <div>
               <h3>Prices</h3>
               <ul id="prices" class="ms-prices"></ul>
-              <p class="small">Per 1,000 Mana a day, for the whole plan. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
+              <div id="prices-empty" class="ms-empty small-empty">
+                <span aria-hidden="true">🏷️</span>
+                <p id="prices-empty-text">Pick a station above to see its prices.</p>
+                <button id="go-prices" type="button" hidden>Set your prices now</button>
+              </div>
+              <p class="small">A price is for 1,000 Mana a day, for the whole plan. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
             </div>
             <div class="ms-order">
               <h3>Buy a plan for your wallet</h3>
@@ -148,12 +156,16 @@
               <div class="form">
                 <label for="plan-mana">Mana a day</label>
                 <input id="plan-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
+                <div class="ms-chips" role="group" aria-label="Quick picks: Mana a day">
+                  <button type="button" class="chip" data-mana="10">10</button><button type="button" class="chip" data-mana="25">25</button><button type="button" class="chip" data-mana="50">50</button><button type="button" class="chip" data-mana="100">100</button>
+                </div>
                 <label for="plan-days">How long</label>
                 <select id="plan-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
                 <label for="plan-token">Pay with</label>
-                <select id="plan-token"></select>
+                <select id="plan-token"><option value="">Pick a station first</option></select>
                 <label for="plan-label">Name (optional, shown to the owner)</label>
                 <input id="plan-label" type="text" placeholder="My game bot" autocomplete="off" maxlength="40">
+                <div class="ms-total" aria-live="polite"><span>Total</span><strong id="plan-total">-</strong><span id="plan-total-detail" class="small"></span></div>
                 <button id="plan-quote" type="button" class="ms-go">Check before you sign</button>
               </div>
             </div>
@@ -173,9 +185,14 @@
         </div>
 
         <div id="panel-run" class="ms-panel" data-panel="run" hidden>
+          <p class="ms-panel-lead">For the station's owner: who it pays for, how much, and what it sells.</p>
           <p id="owner-only" class="ms-empty small-empty"><span aria-hidden="true">🔑</span> Only the station's owner can do this. Open your station above and connect the owner's wallet.</p>
           <p id="accept-row" class="ms-offer" hidden>This station is offered to your wallet. <button id="o-accept" type="button">Accept the station</button></p>
           <div id="owner-tools" hidden>
+            <h3>Your station at a glance</h3>
+            <ul id="owner-todo" class="ms-todo"></ul>
+            <h3>Today at your station</h3>
+            <div id="gauges" class="gauges ms-gauges"></div>
             <h3>Wallets on the station</h3>
             <ul id="senders" class="ms-lines ms-senders"></ul>
             <h3>Pick a job</h3>
@@ -285,6 +302,7 @@
         </div>
 
         <div id="panel-new" class="ms-panel" data-panel="new" hidden>
+          <p class="ms-panel-lead">Anyone can start their own station for their app or game. You need Kondor, about 100 KOIN for the set-up, and KOIN in the station for its Mana.</p>
           <ol class="checklist">
             <li><span class="n" aria-hidden="true">1</span><div><strong>Make a new account in Kondor.</strong> Open Kondor, add an account, and name it "My station". It becomes the station.</div></li>
             <li><span class="n" aria-hidden="true">2</span><div><strong>Connect</strong> at the top and share it with this page, then pick it here.

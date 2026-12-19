@@ -7,13 +7,13 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  ADDRESS, DEFAULT_PRICES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
   checkRules, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
-  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, ownerReview, parseTargets, planReview, priceCard, stationGauges,
-  stationLines, targetsText, walletGauge, walletLines,
+  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, parseTargets, planReview, planTotal, priceCard, stationGauges,
+  ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -21,7 +21,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0 };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -92,6 +92,21 @@ function priceItem(card) {
   return item;
 }
 
+// One way to get Mana, as a small card (text only).
+function wayCard(w) {
+  const card = document.createElement('div');
+  card.className = `ms-way ${w.state}`;
+  const head = document.createElement('p');
+  head.className = 'ms-way-head';
+  const icon = Object.assign(document.createElement('span'), { textContent: w.icon });
+  icon.setAttribute('aria-hidden', 'true');
+  head.append(icon,
+    Object.assign(document.createElement('strong'), { textContent: w.title }),
+    Object.assign(document.createElement('span'), { className: 'ms-way-state', textContent: w.state === 'on' ? 'Yes' : w.state === 'off' ? 'Not here' : 'Ask' }));
+  card.append(head, Object.assign(document.createElement('p'), { textContent: w.text }));
+  return card;
+}
+
 // ---------- network ----------
 
 function pickNetwork() {
@@ -121,6 +136,32 @@ function showWhere() {
   $('where').replaceChildren('🔌 Runs on ', strong, '. Open any station by its address, or start your own.');
 }
 
+// ---------- which station (a pick list of known ones, or any address) ----------
+
+const OTHER = 'other';
+const knownStations = () => (pickNetworkSafe() === 'mainnet' ? KNOWN_STATIONS.mainnet : []);
+function pickNetworkSafe() { try { return pickNetwork().network; } catch { return 'test'; } }
+
+function fillStationPick(selected = '') {
+  const pick = $('station-pick');
+  const list = knownStations();
+  pick.replaceChildren(option('', list.length ? 'Pick a station' : 'Type a station address'));
+  for (const k of list) pick.append(option(k.address, `${k.name} (${k.address.slice(0, 6)}…${k.address.slice(-4)})`));
+  pick.append(option(OTHER, 'Another station (type its address)'));
+  const known = list.find((k) => k.address === selected);
+  pick.value = known ? known.address : (selected || !list.length ? OTHER : '');
+  $('station-other').hidden = pick.value !== OTHER;
+  if (known || selected) $('station').value = selected;
+}
+
+$('station-pick').addEventListener('change', () => {
+  const v = $('station-pick').value;
+  $('station-other').hidden = v !== OTHER;
+  if (v === OTHER) { $('station').value = ''; $('station').focus(); return; }
+  $('station').value = v;
+  if (v) openStation({ asked: true });
+});
+
 if (params.get('network') === 'local' || params.get('rpc')) {
   const network = $('network');
   network.value = params.get('rpc') ? 'custom' : 'local';
@@ -128,8 +169,21 @@ if (params.get('network') === 'local' || params.get('rpc')) {
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
-$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showWhere(); clearReview(); });
-$('custom-url').addEventListener('change', () => { showWhere(); clearReview(); });
+function networkChanged() {
+  $('custom-row').hidden = $('network').value !== 'custom';
+  showWhere();
+  // Another network: the last station is not on it. Forget it and offer that network's stations.
+  state.readSeq++;
+  forgetStation();
+  $('station-card').hidden = true;
+  $('station-empty').hidden = false;
+  say('look-status', '');
+  $('station').value = '';
+  fillStationPick();
+  if (knownStations().length) { fillStationPick(knownStations()[0].address); openStation(); }
+}
+$('network').addEventListener('change', networkChanged);
+$('custom-url').addEventListener('change', networkChanged);
 showWhere();
 // A link can open a path: ?path=get, run or new. Otherwise: Get Mana, until the owner connects.
 if (PATH_GOAL[params.get('path')]) choosePath(params.get('path'), { picked: true });
@@ -184,28 +238,64 @@ $('wallet').addEventListener('change', () => { clearReview(); if (state.station)
 
 // ---------- the station ----------
 
-async function openStation() {
+// No station on screen (a failed read, another network): nothing of the last one stays to be quoted or bought.
+function forgetStation() {
+  state.read = null;
+  state.station = '';
+  state.prices = [];
+  clearReview();
+  for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
+  $('prices').replaceChildren();
+  $('ways').replaceChildren();
+  showPricesEmpty(true, 'Pick a station above to see its prices.');
+  updateTotal();
+}
+
+function showPricesEmpty(empty, text) {
+  $('prices-empty').hidden = !empty;
+  $('prices-empty-text').textContent = text;
+  $('plan-quote').disabled = empty;
+  if (empty) $('plan-token').replaceChildren(option('', state.read ? 'Not for sale yet' : 'Pick a station first'));
+}
+
+async function openStation({ asked = false } = {}) {
   const address = $('station').value.trim();
   // A new address empties the dashboard; reading the same station again keeps it on screen (no flicker).
   // Another station also drops the Check before you sign box: it was made for the last one.
   if (address !== state.station) { clearReview(); $('station-card').hidden = true; $('station-empty').hidden = false; }
   if (!ADDRESS.test(address)) {
-    say('look-status', 'Type the station\'s address (it starts with 1).', 'bad');
+    // Only a press of Open says so: an empty box on its own is not a mistake.
+    say('look-status', asked ? 'Type the station\'s address (it starts with 1).' : '', asked ? 'bad' : '');
     return;
   }
+  // Only the newest read may fill the page: a slow read of the last station must not win over the one picked now.
+  const seq = ++state.readSeq;
+  const stale = () => seq !== state.readSeq;
   say('look-status', 'Reading the station…');
   try {
     const { provider, nodeUrl } = conn();
+    // Read everything first; then, if no newer read has started, fill the page in one go.
     const read = await readStation({ provider, nodeUrl }, address);
     if (!read.isStation || !read.proven) throw new Error(read.reason ?? 'That is not a Mana station.');
-    state.station = address;
-    state.read = read;
     const rc = BigInt(await provider.getAccountRc(address));
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
     const open = read.knownTemplate === TEMPLATE ? await readOpen(provider, address)
       : { on: false, targets: [], walletDay: 0n, walletWeek: 0n, poolDay: 0n, hourPct: 0, old: true };
-    $('op-save').disabled = Boolean(open.old);
+    const tokens = await Promise.all(read.prices.map((p) => tokenInfo(p.token)));
+    let mineRead = null;
+    if (me()) {
+      const [plan, ticket] = await Promise.all([readSender(provider, address, me()), readTicket(provider, address, me())]);
+      const openWallet = open.on && senderStatus(plan) !== 'active' ? await readOpenWallet(provider, address, me()) : null;
+      mineRead = { plan, ticket, openWallet };
+    }
+    if (stale()) return;
+
+    state.station = address;
+    state.read = read;
+    state.rc = rc;
     state.open = open;
+    state.prices = read.prices;
+    $('op-save').disabled = Boolean(open.old);
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaText(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
@@ -214,18 +304,22 @@ async function openStation() {
       : `It always keeps ${manaText(read.info.rules.keepMana)} Mana for itself.${open.on ? ' Open mode is on: any wallet can play.' : ''}`;
     $('gauges').replaceChildren(...stationGauges(read.info).map(meter), ...openGauges(open).map(meter));
     setTimeout(() => upgrades.refresh(), 0); // (after the page script has run: the box is drawn further down)
-    const priceRows = [];
     for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren();
-    for (const p of read.prices) {
-      const t = await tokenInfo(p.token);
-      priceRows.push(priceItem(priceCard(p, t)));
-      if (p.active) for (const sel of ['plan-token', 'big-token']) $(sel).append(option(p.token, t?.symbol ? `${t.symbol} (${p.token})` : p.token));
-    }
-    $('prices').replaceChildren(...(priceRows.length ? priceRows : [li('Nothing is for sale yet.')]));
-    if (me()) {
-      const [plan, ticket] = await Promise.all([readSender(provider, address, me()), readTicket(provider, address, me())]);
-      const openMine = open.on && senderStatus(plan) !== 'active' ? openWalletLines(open, await readOpenWallet(provider, address, me())) : [];
-      $('me').replaceChildren(...walletLines(plan, ticket).map(li), ...openMine.map(li));
+    read.prices.forEach((p, i) => {
+      const t = tokens[i];
+      if (isSelling(p)) for (const sel of ['plan-token', 'big-token']) $(sel).append(option(p.token, t?.symbol ? `${t.symbol} (${p.token})` : p.token));
+    });
+    $('prices').replaceChildren(...read.prices.map((p, i) => priceItem(priceCard(p, tokens[i]))));
+    const selling = read.prices.some(isSelling);
+    showPricesEmpty(!selling, 'This station is not selling plans yet: its owner has not set prices. You can still get Mana by free play or a free spot (above).');
+    const known = KNOWN_STATIONS.mainnet.find((k) => k.address === address && conn().net.network === 'mainnet');
+    $('station-name').textContent = known ? known.name : `Mana Station ${address.slice(0, 6)}…${address.slice(-4)}`;
+    const owner = read.info.owner;
+    $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
+    updateTotal();
+    if (mineRead) {
+      const { plan, ticket, openWallet } = mineRead;
+      $('me').replaceChildren(...walletLines(plan, ticket).map(li), ...(openWallet ? openWalletLines(open, openWallet) : []).map(li));
       const mine = walletGauge(plan);
       $('my-gauge').replaceChildren(...(mine ? [meter(mine)] : []));
     } else {
@@ -237,18 +331,24 @@ async function openStation() {
     await showOwnerTools();
     say('look-status', 'Station read.', 'good');
   } catch (e) {
-    state.read = null;
-    clearReview();
+    if (stale()) return;
+    forgetStation();
     $('station-card').hidden = true;
     $('station-empty').hidden = false;
     say('look-status', `${plainError(e)} Check the address and network, then try again.`, 'bad');
   }
 }
-$('look').addEventListener('click', () => openStation());
-$('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openStation(); });
+$('look').addEventListener('click', () => openStation({ asked: true }));
+$('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openStation({ asked: true }); });
+// A link can name a station (?station=1...); on mainnet the page opens the first known station by itself.
 if (ADDRESS.test(params.get('station') ?? '')) {
-  $('station').value = params.get('station');
+  fillStationPick(params.get('station'));
   openStation();
+} else if (knownStations().length) {
+  fillStationPick(knownStations()[0].address);
+  openStation();
+} else {
+  fillStationPick();
 }
 
 async function showOwnerTools() {
@@ -259,6 +359,7 @@ async function showOwnerTools() {
   $('accept-row').hidden = !(state.read?.info.offeredOwner && me() === state.read.info.offeredOwner);
   // Until the person picks a tab, the owner lands on Run my station and everyone else on Get Mana.
   if (!state.picked) choosePath(isOwner || !$('accept-row').hidden ? 'run' : 'get');
+  $('go-prices').hidden = !isOwner;
   if (!isOwner) return;
   const r = state.read.info.rules;
   // Always this station's values (never the last station's): Save sends every field, payments address included.
@@ -273,6 +374,21 @@ async function showOwnerTools() {
     $('op-hour').value = o.hourPct ? String(o.hourPct) : '';
     $('op-targets').value = targetsText(o.targets);
   }
+  $('owner-todo').replaceChildren(...ownerTodo({ rc: state.rc ?? 0n, rules: r, prices: state.read.prices, open: state.open }).map((t) => {
+    const item = document.createElement('li');
+    item.className = t.done ? 'done' : 'todo';
+    item.append(Object.assign(document.createElement('span'), { textContent: `${t.done ? '✅' : '⬜'} ${t.text}` }));
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' });
+    if (t.job === 'koin') {
+      button.textContent = 'Copy the station address';
+      button.addEventListener('click', () => navigator.clipboard?.writeText(state.station).then(() => { button.textContent = 'Copied: send KOIN to it'; }, () => {}));
+    } else {
+      button.textContent = t.job === 'prices' ? (t.done ? 'Change prices' : 'Set prices') : (t.done ? 'Change open mode' : 'Set up open mode');
+      button.addEventListener('click', () => openJob(t.job === 'prices' ? 'p-token' : 'op-on'));
+    }
+    item.append(button);
+    return item;
+  }));
   const list = await listSenders(conn().provider, state.station);
   $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}: ${walletLines(p, null)[0]}`)) /* the line already names the wallet's label */ : [li('No wallets yet.')]));
 }
@@ -342,6 +458,20 @@ $('g-save').addEventListener('click', async () => {
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 
+// Opens the owner job that holds the element, on the owner's tab, and scrolls to it.
+function openJob(id) {
+  choosePath('run', { picked: true });
+  const job = $(id).closest('details');
+  job.open = true;
+  job.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// The owner of a station that sells nothing yet: straight to the Prices job, starting prices filled in.
+$('go-prices').addEventListener('click', () => {
+  if (!$('p-1d').value) $('p-fill').click();
+  openJob('p-token');
+});
+
 $('r-save').addEventListener('click', () => ownerAction('remove_sender', { sender: $('r-address').value.trim() }));
 $('pause').addEventListener('click', () => ownerAction('set_paused', { paused: !state.read?.info.paused }));
 $('o-save').addEventListener('click', () => ownerAction('set_owner', { owner: $('o-new').value.trim() }));
@@ -407,6 +537,27 @@ $('p-save').addEventListener('click', async () => {
 });
 
 // ---------- buying ----------
+
+// The plan's price as the person types (from the prices already read; the station quotes it again before Sign).
+async function updateTotal() {
+  try { await showTotal(); } catch { $('plan-total').textContent = '-'; $('plan-total-detail').textContent = ''; }
+}
+async function showTotal() {
+  const row = (state.prices ?? []).find((p) => p.token === $('plan-token').value && isSelling(p)) ?? null;
+  let manaPerDay = 0n;
+  try { manaPerDay = $('plan-mana').value.trim() ? manaUnits($('plan-mana').value, 'Mana a day') : 0n; } catch { manaPerDay = -1n; }
+  const t = row ? await tokenInfo(row.token) : null;
+  // A token that did not answer has no known decimals: no total rather than a number with no unit.
+  const total = manaPerDay < 0n ? { ok: false, text: 'Mana a day: a number, like 10.' }
+    : row && !t ? { ok: false, text: 'The token did not load: the station will quote the price before you sign.' }
+      : planTotal(row, manaPerDay, $('plan-days').value, t);
+  $('plan-total').textContent = total.ok ? total.text : '-';
+  $('plan-total-detail').textContent = total.ok ? total.detail : (state.prices?.some(isSelling) ? total.text : '');
+}
+for (const id of ['plan-mana', 'plan-days', 'plan-token']) $(id).addEventListener(id === 'plan-mana' ? 'input' : 'change', () => { updateTotal(); });
+for (const chip of document.querySelectorAll('.ms-chips [data-mana]')) {
+  chip.addEventListener('click', () => { $('plan-mana').value = chip.dataset.mana; updateTotal(); });
+}
 
 $('plan-quote').addEventListener('click', async () => {
   clearReview();

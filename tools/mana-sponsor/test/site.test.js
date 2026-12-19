@@ -61,7 +61,28 @@ test('one page (Carl, 2026-12-19): a dashboard, then three tabs with a panel eac
   assert.match(app, /if \(!state\.picked\) choosePath\(isOwner/);
   // Review fix: the box is dropped when another station opens, a read fails, or another tab is picked.
   assert.match(app, /if \(address !== state\.station\) \{ clearReview\(\);/);
-  assert.match(app, /state\.read = null;\s*clearReview\(\);/);
+  assert.match(app, /function forgetStation\(\) \{\s*state\.read = null;\s*state\.station = '';\s*state\.prices = \[\];\s*clearReview\(\);/);
+  // Review fix: only the newest station read fills the page; a failed or other-network read forgets the old one.
+  assert.match(app, /if \(stale\(\)\) return;\s*\n\s*state\.station = address;/);
+  assert.match(app, /catch \(e\) \{\s*if \(stale\(\)\) return;\s*forgetStation\(\);/);
+  assert.match(app, /function networkChanged\(\) \{[\s\S]*?state\.readSeq\+\+;\s*forgetStation\(\);/);
   assert.match(app, /if \(tile\.dataset\.path !== state\.path\) clearReview\(\);/);
   assert.doesNotMatch(page + app, /step [1-6]\b/i, 'no "step N" left from the old step-by-step page');
+});
+
+test('a station list, so nobody has to know an address (Carl, 2026-12-19), and prices that are always explained', async () => {
+  const { ADDRESS, KNOWN_STATIONS } = await import('../src/sponsor.js');
+  assert.ok(KNOWN_STATIONS.mainnet.length >= 1);
+  for (const k of KNOWN_STATIONS.mainnet) {
+    assert.match(k.address, ADDRESS);
+    assert.ok(k.name && k.name.length <= 60, k.name);
+  }
+  // Carl's live station is in the keys map too.
+  assert.match(read('docs/ops/keys-and-addresses.md'), new RegExp(KNOWN_STATIONS.mainnet[0].address));
+  for (const id of ['station-pick', 'station-other', 'ways', 'prices-empty', 'plan-total', 'owner-todo', 'go-prices']) assert.match(page, new RegExp(`id="${id}"`), id);
+  // An empty box is not an error: only a press of Open says "type the address".
+  assert.match(app, /asked \? 'Type the station\\'s address/);
+  // A station that sells nothing says so, and Buy is off.
+  assert.match(app, /\$\('plan-quote'\)\.disabled = empty;/);
+  assert.match(app, /showPricesEmpty\(!selling,/);
 });

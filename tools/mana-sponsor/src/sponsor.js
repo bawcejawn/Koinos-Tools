@@ -53,6 +53,13 @@ export const MAINNET_TOKENS = Object.freeze({
   vUSDT: '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh',
   vUSDC: '1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj',
 });
+// Stations the page offers in its pick list (Carl, 2026-12-19: "how is anyone going to use a station when there's no
+// address to pull from?"). The page still reads and proves each one (template fingerprint) before showing it.
+export const KNOWN_STATIONS = Object.freeze({
+  mainnet: Object.freeze([
+    Object.freeze({ address: '18VkxffUCmCc23zS51mkrbijn7ibLNZXHN', name: 'Carl\'s Mana Station (Knode Games)' }),
+  ]),
+});
 // Carl's introductory prices from Mana Station (2026-10-19), per payment token of 8 decimals:
 // 1,000 Mana a day costs $0.03 for 1 day, $0.20 for 7 days, $0.75 for 30 days; a big-upload ticket costs $0.05 per
 // 1,000 Mana, at least 5,000 Mana ($0.25). One purchase at most 500 vUSDT or 100 vUSDC.
