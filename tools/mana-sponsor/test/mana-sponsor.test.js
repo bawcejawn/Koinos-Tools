@@ -1,7 +1,7 @@
 // Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceLine, stationGauges, stationLines, walletGauge, walletLines } from '../src/mana-sponsor.js';
+import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceCard, priceLine, stationGauges, stationLines, walletGauge, walletLines } from '../src/mana-sponsor.js';
 import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
 
 const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -42,6 +42,20 @@ test('prices in words: Carl\'s starting prices', () => {
   const row = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
   assert.equal(priceLine(row, usd), 'vUSDT: 1,000 Mana a day: 1 day 0.03 vUSDT, 7 days 0.2 vUSDT, 30 days 0.75 vUSDT; big upload 0.05 vUSDT per 1,000 Mana (at least 5000 Mana).');
   assert.match(priceLine({ ...row, active: false, price7d: 0n }, usd), /^\(not on sale\) .*1 day 0.03 vUSDT, 30 days/);
+});
+
+test('prices as a card (the page, Carl 2026-12-19): one tile per plan length, small notes, never a missing length', () => {
+  const row = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
+  assert.deepEqual(priceCard(row, usd), {
+    title: 'Pay with vUSDT', active: true,
+    tiles: [{ label: '1 day', price: '0.03 vUSDT' }, { label: '7 days', price: '0.2 vUSDT' }, { label: '30 days', price: '0.75 vUSDT' }],
+    notes: ['Big upload: 0.05 vUSDT per 1,000 Mana (at least 5000 Mana)'],
+  });
+  const card = priceCard({ ...row, active: false, price7d: 0n, bigPer1000: 0n, maxPerPurchase: 5n * 10n ** 8n }, null);
+  assert.equal(card.title, `Pay with ${B}`);
+  assert.deepEqual(card.tiles.map((t) => t.label), ['1 day', '30 days']);
+  assert.equal(card.active, false);
+  assert.match(card.notes.join(), /At most 5 /);
 });
 
 test('a wallet on the station: today, plan, gift, ticket', () => {

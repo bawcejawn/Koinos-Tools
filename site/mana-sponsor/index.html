@@ -27,7 +27,6 @@
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
-  <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -52,37 +51,43 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Press <strong>Connect Kondor</strong> and type the station's address.</li>
-      <li>See what the station gives your wallet today, and its prices.</li>
-      <li>Buy a plan for your wallet, or (owner) add wallets, give Mana and set prices.</li>
+      <li>Type the station's address, press <strong>Open</strong>, then <strong>Connect Kondor</strong>.</li>
+      <li>See the station's Mana and what it gives your wallet today.</li>
+      <li>Pick what you want to do: buy a plan, run your station, or start a new one.</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
       <li>Apps then send with the station as payer (code example below).</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> buying a plan or running a station uses a little of your own Mana (under 1 KOIN's worth). Sending with a station uses the station's Mana. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
 
-    <section class="app-card steps-app" aria-label="The tool">
-      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No public station is on mainnet yet: an owner sets one up in step 6.</p>
-      <section class="step-card">
-        <h2>1. Start here</h2>
-        <p class="lead">What do you want to do?</p>
-        <div class="paths" role="group" aria-label="What do you want to do?">
-          <button type="button" class="path-tile" data-path="get" aria-pressed="false"><span class="path-icon" aria-hidden="true">⛽</span><strong>Get Mana for my wallet</strong><span>Buy a daily plan from a station.</span></button>
-          <button type="button" class="path-tile" data-path="run" aria-pressed="false"><span class="path-icon" aria-hidden="true">🛠️</span><strong>Run my station</strong><span>Add wallets, give Mana, set prices.</span></button>
-          <button type="button" class="path-tile" data-path="new" aria-pressed="false"><span class="path-icon" aria-hidden="true">✨</span><strong>Start a new station</strong><span>Set one up with one signature.</span></button>
-        </div>
-        <ol class="mini-steps">
-          <li><button id="connect" type="button">Connect Kondor</button>
-            <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
-            <div class="form"><label for="wallet">Your wallet</label>
-              <select id="wallet"><option value="">Connect first</option></select></div></li>
-          <li id="station-row"><div class="form">
-            <label for="station">Station address</label>
-            <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-            <button id="look" type="button">Open the station</button>
-          </div></li>
+    <section class="app-card steps-app" id="ms-app" aria-label="The tool">
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. Open any station by its address, or start your own.</p>
+      <section class="step-card" id="ms-card">
+        <h2 class="sr-only">Your Mana Station</h2>
+        <ol class="ms-flow" aria-label="How a station works">
+          <li><span aria-hidden="true">🪙</span><strong>KOIN in</strong><span>The station holds KOIN.</span></li>
+          <li><span aria-hidden="true">⚡</span><strong>Mana every day</strong><span>KOIN makes Mana, refilled in about 5 days.</span></li>
+          <li><span aria-hidden="true">✅</span><strong>Users send free</strong><span>It pays their Mana, up to the limits you set.</span></li>
         </ol>
-        <p id="look-status" class="result" role="status" aria-live="polite"></p>
+
+        <div class="ms-bar">
+          <div class="ms-field" id="station-row">
+            <label for="station">Station address</label>
+            <div class="ms-inline">
+              <input id="station" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <button id="look" type="button">Open</button>
+            </div>
+            <p id="look-status" class="result" role="status" aria-live="polite"></p>
+          </div>
+          <div class="ms-field">
+            <label for="wallet">Your wallet</label>
+            <div class="ms-inline">
+              <select id="wallet"><option value="">Connect first</option></select>
+              <button id="connect" type="button">Connect Kondor</button>
+            </div>
+            <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+          </div>
+        </div>
         <details class="advanced">
           <summary>Advanced: network (default: Koinos mainnet)</summary>
           <label for="network">Network</label>
@@ -94,199 +99,222 @@
           <p id="custom-row" hidden><label for="custom-url">Node address</label>
             <input id="custom-url" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200"></p>
         </details>
-      </section>
-      <section class="step-card">
-        <h2>2. The station and your wallet</h2>
-        <div id="station-card" hidden>
-          <div class="tank"><span class="tank-icon" aria-hidden="true">⚡</span><div><p class="tank-label">Mana in the station now</p><p id="tank-mana" class="tank-value"></p><p id="tank-state" class="tank-note"></p></div></div>
-          <div id="my-gauge" class="gauges mine"></div>
-          <div id="gauges" class="gauges"></div>
-          <h3>Prices</h3>
-          <ul id="prices" class="findings"></ul>
-          <h3>Your wallet here</h3>
-          <ul id="me" class="findings"></ul>
-          <details>
-            <summary>All the station's details</summary>
-            <ul id="station-facts" class="findings"></ul>
-          </details>
-        </div>
-        <p id="station-empty" class="result">Open a station in step 1.</p>
-      </section>
-      <section class="step-card">
-        <h2>3. Buy a plan for your wallet</h2>
-        <p>The plan is for the wallet you connected: it buys and agrees in one signature. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
-        <div class="form">
-          <label for="plan-mana">Mana a day</label>
-          <input id="plan-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
-          <label for="plan-days">How long</label>
-          <select id="plan-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
-          <label for="plan-token">Pay with</label>
-          <select id="plan-token"></select>
-          <label for="plan-label">Name (optional, shown to the owner)</label>
-          <input id="plan-label" type="text" placeholder="My game bot" autocomplete="off" maxlength="40">
-          <button id="plan-quote" type="button">Check before you sign</button>
-        </div>
-        <details>
-          <summary>A big upload instead (a ticket for one large job)</summary>
-          <p>A ticket pays for uploading or calling your wallet's own contract, up to the Mana you buy, for 24 hours. The upload must be signed by that wallet's own key (a contract whose code only an upgrade wallet may replace can't use a ticket).</p>
-          <div class="form">
-            <label for="big-mana">Mana</label>
-            <input id="big-mana" type="text" inputmode="decimal" placeholder="5000" autocomplete="off" maxlength="12">
-            <label for="big-token">Pay with</label>
-            <select id="big-token"></select>
-            <button id="big-quote" type="button">Check before you sign</button>
+
+        <div id="station-card" class="ms-dash" hidden>
+          <div class="ms-tank">
+            <div class="ms-tank-head"><span class="ms-tank-icon" aria-hidden="true">⚡</span><p class="tank-label">Mana in the station now</p><span id="tank-state" class="ms-pill"></span></div>
+            <p id="tank-mana" class="tank-value"></p>
+            <p id="tank-note" class="tank-note"></p>
           </div>
-        </details>
-        <p id="buy-status" class="result" role="status" aria-live="polite"></p>
-      </section>
-      <section class="step-card">
-        <h2>4. Run your station (owner)</h2>
-        <p id="owner-only" class="result">Only the station's owner can do this. Connect the owner's wallet.</p>
-        <p id="accept-row" hidden>This station is offered to your wallet. <button id="o-accept" type="button">Accept the station</button></p>
-        <div id="owner-tools" hidden>
-          <h3>Wallets on the station</h3>
-          <ul id="senders" class="findings"></ul>
-          <p class="lead">Pick a job:</p>
-          <div class="owner-grid">
-          <details class="job">
-            <summary><span aria-hidden="true">➕</span> Add or change a free wallet</summary>
-            <div class="form">
-              <label for="s-address">Wallet</label>
-              <input id="s-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <label for="s-mana">Mana a day</label>
-              <input id="s-mana" type="text" inputmode="decimal" placeholder="5" autocomplete="off" maxlength="12">
-              <label for="s-until">Ends (optional)</label>
-              <input id="s-until" type="datetime-local">
-              <label for="s-contracts">Only these contracts (optional, up to 5, one per line)</label>
-              <textarea id="s-contracts" rows="2" spellcheck="false"></textarea>
-              <label><input id="s-transfers" type="checkbox"> Also pay for token transfers, approvals and burns</label>
-              <label for="s-label">Name (optional)</label>
-              <input id="s-label" type="text" autocomplete="off" maxlength="40">
-              <button id="s-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">🎁</span> Give Mana as a gift</summary>
-            <p>Extra Mana a day for a wallet, free, for as long as you pick: on top of its plan, or on its own. The same amount again adds the time; 0 ends the gift.</p>
-            <div class="form">
-              <label for="g-address">Wallet</label>
-              <input id="g-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <label for="g-mana">Extra Mana a day</label>
-              <input id="g-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
-              <label for="g-count">For how long</label>
-              <input id="g-count" type="number" min="0" max="365" step="1" value="7">
-              <select id="g-unit" aria-label="Days or weeks"><option value="1">days</option><option value="7">weeks</option></select>
-              <button id="g-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">➖</span> Remove a wallet</summary>
-            <div class="form">
-              <label for="r-address">Wallet</label>
-              <input id="r-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <button id="r-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">🏷️</span> Prices</summary>
-            <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold.</p>
-            <div class="form">
-              <label for="p-token">Payment token</label>
-              <input id="p-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <label for="p-1d">1 day</label><input id="p-1d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label for="p-7d">7 days</label><input id="p-7d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label for="p-30d">30 days</label><input id="p-30d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label for="p-big">Big upload, per 1,000 Mana</label><input id="p-big" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label for="p-bigmin">Smallest ticket (Mana)</label><input id="p-bigmin" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="p-max">Most one purchase may cost (0 = no limit)</label><input id="p-max" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label><input id="p-active" type="checkbox" checked> On sale</label>
-              <button id="p-fill" type="button">Fill in the starting prices</button>
-              <button id="p-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">📏</span> Limits</summary>
-            <div class="form">
-              <label for="l-maxrc">Most Mana per transaction</label><input id="l-maxrc" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-free">Free wallets together, Mana a day</label><input id="l-free" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-gift">Gifts together, Mana a day</label><input id="l-gift" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-sell">Plans for sale, Mana a day in all</label><input id="l-sell" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-minplan">Smallest plan, Mana a day</label><input id="l-minplan" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-big">Big-upload tickets, Mana in all</label><input id="l-big" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-              <label for="l-keep">Mana the station always keeps</label><input id="l-keep" type="text" inputmode="decimal" autocomplete="off" maxlength="14">
-              <label for="l-treasury">Payments go to (empty = the owner)</label><input id="l-treasury" type="text" autocomplete="off" spellcheck="false" maxlength="40">
-              <button id="l-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">🌐</span> Open mode: any wallet, no sign-up</summary>
-            <p>Pay for ANY wallet that is not on your list, with no sign-up, on the contracts you pick. Each wallet gets its own Mana a day and a week; all of them together share a daily amount. Change it any time: new limits count from the next transaction.</p>
-            <div class="form">
-              <label><input id="op-on" type="checkbox"> Open mode on</label>
-              <label for="op-day">Each wallet, Mana a day</label><input id="op-day" type="text" inputmode="decimal" placeholder="20" autocomplete="off" maxlength="12">
-              <label for="op-week">Each wallet, Mana a week (empty or 0 = no weekly limit; weeks start Monday 00:00 UTC)</label><input id="op-week" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="12">
-              <label for="op-pool">All open wallets together, Mana a day</label><input id="op-pool" type="text" inputmode="decimal" placeholder="20000" autocomplete="off" maxlength="12">
-              <label for="op-hour">Most of that in one hour, % (empty or 0 = no hourly limit)</label><input id="op-hour" type="number" min="0" max="100" step="1" placeholder="10">
-              <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd</label>
-              <textarea id="op-targets" rows="3" spellcheck="false"></textarea>
-              <p class="small">Token transfers, approvals and burns are never paid for in open mode, and each wallet must sign its own transaction.</p>
-              <button id="op-save" type="button">Check before you sign</button>
-              <label for="ob-address">Stop open play for one wallet (abuse), or allow it again</label>
-              <input id="ob-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <label><input id="ob-allow" type="checkbox"> Allow it again</label>
-              <button id="ob-save" type="button">Check before you sign</button>
-            </div>
-          </details>
-          <details class="job">
-            <summary><span aria-hidden="true">⏸️</span> Pause, take KOIN out, hand over</summary>
-            <div class="form">
-              <button id="pause" type="button">Pause or restart the station</button>
-              <label for="w-amount">Take out KOIN</label><input id="w-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-              <label for="w-to">To</label><input id="w-to" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <button id="w-save" type="button">Check before you sign</button>
-              <label for="o-new">Offer the station to a new owner (they accept it from their wallet; leave empty to cancel an offer)</label><input id="o-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-              <button id="o-save" type="button">Check before you sign</button>
-            </div>
-          </details>
+          <div class="ms-mine">
+            <p class="ms-mine-title">Your wallet here</p>
+            <div id="my-gauge" class="gauges mine"></div>
+            <ul id="me" class="ms-lines"></ul>
+          </div>
+          <div id="gauges" class="gauges ms-gauges"></div>
+          <div class="ms-more">
+            <details>
+              <summary>All the station's details</summary>
+              <ul id="station-facts" class="findings"></ul>
+            </details>
+            <details>
+              <summary>Upgrades (who can change the station's code)</summary>
+              <div id="upgrade-panel"></div>
+            </details>
           </div>
         </div>
-      </section>
-      <section class="step-card">
-        <h2>5. Check and sign</h2>
-        <div id="review-box" class="answer" data-wizard-go hidden>
-          <p><strong>Check before you sign</strong></p>
+        <div id="station-empty" class="ms-empty">
+          <span aria-hidden="true">⛽</span>
+          <p><strong>No station open yet.</strong> Type a station's address above and press <strong>Open</strong> to see its Mana, its limits and what it gives your wallet.</p>
+        </div>
+
+        <h3 class="ms-ask">What do you want to do?</h3>
+        <div class="paths ms-tabs" role="group" aria-label="What do you want to do?">
+          <button type="button" class="path-tile" data-path="get" aria-pressed="false" aria-controls="panel-get"><span class="path-icon" aria-hidden="true">⛽</span><strong>Get Mana for my wallet</strong><span>Buy a daily plan from this station.</span></button>
+          <button type="button" class="path-tile" data-path="run" aria-pressed="false" aria-controls="panel-run"><span class="path-icon" aria-hidden="true">🛠️</span><strong>Run my station</strong><span>Wallets, gifts, prices, open mode.</span></button>
+          <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Start a new station</strong><span>Set one up with one signature.</span></button>
+        </div>
+
+        <div id="panel-get" class="ms-panel" data-panel="get">
+          <div class="ms-shop">
+            <div>
+              <h3>Prices</h3>
+              <ul id="prices" class="ms-prices"></ul>
+              <p class="small">Per 1,000 Mana a day, for the whole plan. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
+            </div>
+            <div class="ms-order">
+              <h3>Buy a plan for your wallet</h3>
+              <p class="small">For the wallet you connected: it buys and agrees in one signature.</p>
+              <div class="form">
+                <label for="plan-mana">Mana a day</label>
+                <input id="plan-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
+                <label for="plan-days">How long</label>
+                <select id="plan-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+                <label for="plan-token">Pay with</label>
+                <select id="plan-token"></select>
+                <label for="plan-label">Name (optional, shown to the owner)</label>
+                <input id="plan-label" type="text" placeholder="My game bot" autocomplete="off" maxlength="40">
+                <button id="plan-quote" type="button" class="ms-go">Check before you sign</button>
+              </div>
+            </div>
+          </div>
+          <details class="job">
+            <summary><span aria-hidden="true">📦</span> A big upload instead (a ticket for one large job)</summary>
+            <p>A ticket pays for uploading or calling your wallet's own contract, up to the Mana you buy, for 24 hours. The upload must be signed by that wallet's own key (a contract whose code only an upgrade wallet may replace can't use a ticket).</p>
+            <div class="form">
+              <label for="big-mana">Mana</label>
+              <input id="big-mana" type="text" inputmode="decimal" placeholder="5000" autocomplete="off" maxlength="12">
+              <label for="big-token">Pay with</label>
+              <select id="big-token"></select>
+              <button id="big-quote" type="button">Check before you sign</button>
+            </div>
+          </details>
+          <p id="buy-status" class="result" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="panel-run" class="ms-panel" data-panel="run" hidden>
+          <p id="owner-only" class="ms-empty small-empty"><span aria-hidden="true">🔑</span> Only the station's owner can do this. Open your station above and connect the owner's wallet.</p>
+          <p id="accept-row" class="ms-offer" hidden>This station is offered to your wallet. <button id="o-accept" type="button">Accept the station</button></p>
+          <div id="owner-tools" hidden>
+            <h3>Wallets on the station</h3>
+            <ul id="senders" class="ms-lines ms-senders"></ul>
+            <h3>Pick a job</h3>
+            <div class="owner-grid">
+            <details class="job">
+              <summary><span aria-hidden="true">➕</span> Add or change a free wallet</summary>
+              <div class="form">
+                <label for="s-address">Wallet</label>
+                <input id="s-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <label for="s-mana">Mana a day</label>
+                <input id="s-mana" type="text" inputmode="decimal" placeholder="5" autocomplete="off" maxlength="12">
+                <label for="s-until">Ends (optional)</label>
+                <input id="s-until" type="datetime-local">
+                <label for="s-contracts">Only these contracts (optional, up to 5, one per line)</label>
+                <textarea id="s-contracts" rows="2" spellcheck="false"></textarea>
+                <label><input id="s-transfers" type="checkbox"> Also pay for token transfers, approvals and burns</label>
+                <label for="s-label">Name (optional)</label>
+                <input id="s-label" type="text" autocomplete="off" maxlength="40">
+                <button id="s-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">🎁</span> Give Mana as a gift</summary>
+              <p>Extra Mana a day for a wallet, free, for as long as you pick: on top of its plan, or on its own. The same amount again adds the time; 0 ends the gift.</p>
+              <div class="form">
+                <label for="g-address">Wallet</label>
+                <input id="g-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <label for="g-mana">Extra Mana a day</label>
+                <input id="g-mana" type="text" inputmode="decimal" placeholder="10" autocomplete="off" maxlength="12">
+                <label for="g-count">For how long</label>
+                <input id="g-count" type="number" min="0" max="365" step="1" value="7">
+                <select id="g-unit" aria-label="Days or weeks"><option value="1">days</option><option value="7">weeks</option></select>
+                <button id="g-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">🌐</span> Open mode: any wallet, no sign-up</summary>
+              <p>Pay for ANY wallet that is not on your list, with no sign-up, on the contracts you pick. Each wallet gets its own Mana a day and a week; all of them together share a daily amount. Change it any time: new limits count from the next transaction.</p>
+              <div class="form">
+                <label><input id="op-on" type="checkbox"> Open mode on</label>
+                <label for="op-day">Each wallet, Mana a day</label><input id="op-day" type="text" inputmode="decimal" placeholder="20" autocomplete="off" maxlength="12">
+                <label for="op-week">Each wallet, Mana a week (empty or 0 = no weekly limit; weeks start Monday 00:00 UTC)</label><input id="op-week" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="12">
+                <label for="op-pool">All open wallets together, Mana a day</label><input id="op-pool" type="text" inputmode="decimal" placeholder="20000" autocomplete="off" maxlength="12">
+                <label for="op-hour">Most of that in one hour, % (empty or 0 = no hourly limit)</label><input id="op-hour" type="number" min="0" max="100" step="1" placeholder="10">
+                <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd</label>
+                <textarea id="op-targets" rows="3" spellcheck="false"></textarea>
+                <p class="small">Token transfers, approvals and burns are never paid for in open mode, and each wallet must sign its own transaction.</p>
+                <button id="op-save" type="button">Check before you sign</button>
+                <label for="ob-address">Stop open play for one wallet (abuse), or allow it again</label>
+                <input id="ob-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <label><input id="ob-allow" type="checkbox"> Allow it again</label>
+                <button id="ob-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">📏</span> Limits</summary>
+              <div class="form">
+                <label for="l-maxrc">Most Mana per transaction</label><input id="l-maxrc" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-free">Free wallets together, Mana a day</label><input id="l-free" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-gift">Gifts together, Mana a day</label><input id="l-gift" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-sell">Plans for sale, Mana a day in all</label><input id="l-sell" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-minplan">Smallest plan, Mana a day</label><input id="l-minplan" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-big">Big-upload tickets, Mana in all</label><input id="l-big" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="l-keep">Mana the station always keeps</label><input id="l-keep" type="text" inputmode="decimal" autocomplete="off" maxlength="14">
+                <label for="l-treasury">Payments go to (empty = the owner)</label><input id="l-treasury" type="text" autocomplete="off" spellcheck="false" maxlength="40">
+                <button id="l-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">🏷️</span> Prices</summary>
+              <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold.</p>
+              <div class="form">
+                <label for="p-token">Payment token</label>
+                <input id="p-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <label for="p-1d">1 day</label><input id="p-1d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-7d">7 days</label><input id="p-7d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-30d">30 days</label><input id="p-30d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-big">Big upload, per 1,000 Mana</label><input id="p-big" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-bigmin">Smallest ticket (Mana)</label><input id="p-bigmin" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+                <label for="p-max">Most one purchase may cost (0 = no limit)</label><input id="p-max" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label><input id="p-active" type="checkbox" checked> On sale</label>
+                <button id="p-fill" type="button" class="secondary">Fill in the starting prices</button>
+                <button id="p-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">➖</span> Remove a wallet</summary>
+              <div class="form">
+                <label for="r-address">Wallet</label>
+                <input id="r-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <button id="r-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">⏸️</span> Pause, take KOIN out, hand over</summary>
+              <div class="form">
+                <button id="pause" type="button">Pause or restart the station</button>
+                <label for="w-amount">Take out KOIN</label><input id="w-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="w-to">To</label><input id="w-to" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <button id="w-save" type="button">Check before you sign</button>
+                <label for="o-new">Offer the station to a new owner (they accept it from their wallet; leave empty to cancel an offer)</label><input id="o-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <button id="o-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-new" class="ms-panel" data-panel="new" hidden>
+          <ol class="checklist">
+            <li><span class="n" aria-hidden="true">1</span><div><strong>Make a new account in Kondor.</strong> Open Kondor, add an account, and name it "My station". It becomes the station.</div></li>
+            <li><span class="n" aria-hidden="true">2</span><div><strong>Connect</strong> at the top and share it with this page, then pick it here.
+              <div class="form"><label for="setup-account">The new account</label><select id="setup-account"></select></div></div></li>
+            <li><span class="n" aria-hidden="true">3</span><div><strong>Check the owner.</strong> That's you: your main wallet runs the station.
+              <div class="form"><label for="setup-owner">Owner (your main wallet)</label>
+              <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40"></div></div></li>
+            <li><span class="n" aria-hidden="true">4</span><div><strong>Put about 100 KOIN in the new account first.</strong> Uploading the station's code needs more than 60 Mana, and 1 KOIN gives up to 1 Mana.</div></li>
+            <li><span class="n" aria-hidden="true">5</span><div><strong>Press Set up</strong> and approve in Kondor.
+              <div class="row"><button id="setup" type="button" disabled>Set up the station</button></div></div></li>
+            <li><span class="n" aria-hidden="true">6</span><div><strong>Fill it with KOIN.</strong> Each KOIN in the station gives up to 1 Mana, refilled in about 5 days. You can take KOIN out again any time (Run my station).</div></li>
+          </ol>
+          <ul class="facts" aria-label="Starting limits"><li>2 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
+          <p class="small">You can change every limit any time in Run my station. The new account's own key can do nothing after the set-up.</p>
+          <details class="advanced">
+            <summary>Advanced: upgrade wallet (only for Koinos Tools' own station)</summary>
+            <label for="setup-upgrader">Upgrade wallet (leave empty and your station is sealed for good)</label>
+            <input id="setup-upgrader" type="text" placeholder="Leave empty" autocomplete="off" spellcheck="false" maxlength="40">
+          </details>
+          <p class="small">Code fingerprint (SHA-256): <code id="fingerprint"></code></p>
+          <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="review-box" class="answer ms-review" hidden>
+          <p class="ms-review-title"><span aria-hidden="true">🔍</span> <strong>Check before you sign</strong></p>
           <ul id="review-lines"></ul>
           <p id="terms" class="notice" hidden></p>
           <button id="sign" type="button" disabled>Sign</button>
         </div>
         <p id="status" class="result" role="status" aria-live="polite"></p>
-      </section>
-      <section class="step-card">
-        <h2>6. Start a new station</h2>
-        <ol class="checklist">
-          <li><span class="n" aria-hidden="true">1</span><div><strong>Make a new account in Kondor.</strong> Open Kondor, add an account, and name it "My station". It becomes the station.</div></li>
-          <li><span class="n" aria-hidden="true">2</span><div><strong>Connect</strong> in step 1 and share it with this page, then pick it here.
-            <div class="form"><label for="setup-account">The new account</label><select id="setup-account"></select></div></div></li>
-          <li><span class="n" aria-hidden="true">3</span><div><strong>Check the owner.</strong> That's you: your main wallet runs the station.
-            <div class="form"><label for="setup-owner">Owner (your main wallet)</label>
-            <input id="setup-owner" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40"></div></div></li>
-          <li><span class="n" aria-hidden="true">4</span><div><strong>Press Set up</strong> and approve in Kondor.
-            <div class="row"><button id="setup" type="button" disabled>Set up the station</button></div></div></li>
-          <li><span class="n" aria-hidden="true">5</span><div><strong>Fill it with KOIN.</strong> Send KOIN to the station's address. 1 KOIN gives up to 1 Mana, and it refills in about 5 days. You can take KOIN out again any time (step 4).</div></li>
-        </ol>
-        <ul class="facts" aria-label="Starting limits"><li>2 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
-        <p class="small">You can change every limit any time in step 4. The new account's own key can do nothing after the set-up.</p>
-        <details class="advanced">
-          <summary>Advanced: upgrade wallet (only for Koinos Tools' own station)</summary>
-          <label for="setup-upgrader">Upgrade wallet (leave empty and your station is sealed for good)</label>
-          <input id="setup-upgrader" type="text" placeholder="Leave empty" autocomplete="off" spellcheck="false" maxlength="40">
-        </details>
-        <p>Code fingerprint (SHA-256): <code id="fingerprint"></code></p>
-        <p id="setup-status" class="result" role="status" aria-live="polite"></p>
-        <details>
-          <summary>Upgrades (who can change the station's code)</summary>
-          <div id="upgrade-panel"></div>
-        </details>
       </section>
     </section>
 

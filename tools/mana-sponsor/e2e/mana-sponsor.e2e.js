@@ -719,9 +719,12 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       }
     };
 
-    await page.goto(`${base}mana-sponsor/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${STATION}`);
+    await page.goto(`${base}mana-sponsor/?rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${STATION}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('look-status', /Station read/);
+    // One page (Carl, 2026-12-19): the dashboard, then Get Mana open until the owner connects.
+    assert.ok(await page.isVisible('#tank-mana'));
+    assert.ok(await page.isVisible('#panel-get') && await page.isHidden('#panel-run') && await page.isHidden('#panel-new'));
     assert.match(await page.textContent('#station-facts'), /Owner: /);
     assert.match(await page.textContent('#prices'), /1 day/);
     await page.click('#connect');
@@ -730,6 +733,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#wallet b').count(), 0);
     await page.selectOption('#wallet', OWNER);
     await page.waitForFunction(() => !document.getElementById('owner-tools').hidden);
+    assert.ok(await page.isVisible('#panel-run') && await page.isHidden('#panel-get'), 'the owner lands on Run my station');
     await statusIs('senders', new RegExp(S1.getAddress()));
 
     // The owner gives 2 Mana a day for 1 week.
@@ -777,6 +781,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // A shopper sees no owner tools, and buys 5 Mana a day for 1 day for their own wallet.
     await page.selectOption('#wallet', shopper.getAddress());
     await page.waitForFunction(() => document.getElementById('owner-tools').hidden);
+    assert.ok(await page.isVisible('#panel-get'), 'everyone else lands on Get Mana');
     await statusIs('me', /not on the station/);
     await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
     await page.fill('#plan-mana', '5');
@@ -796,6 +801,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // A new station, set up from the page with the new account.
     await page.selectOption('#wallet', OWNER);
+    await page.click('.path-tile[data-path="new"]');
+    assert.equal(await page.getAttribute('.path-tile[data-path="new"]', 'aria-pressed'), 'true');
+    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run'));
     await page.waitForFunction(() => !document.getElementById('setup').disabled);
     await page.selectOption('#setup-account', newStation.getAddress());
     await page.fill('#setup-owner', OWNER);

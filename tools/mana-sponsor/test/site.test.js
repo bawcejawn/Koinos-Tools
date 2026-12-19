@@ -30,7 +30,7 @@ test('transactions are signed in the person\'s own wallet only, after a check bo
 
 test('scripts: this site only; links to other sites open safely', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wizard.js', '../assets/wallet.js']);
+  assert.deepEqual(srcs, ['../lib/long/index.js', '../lib/koilib/koinos.min.js', '../lib/kondor-js/kondor.min.js', '../assets/copy.js', 'app.js', '../assets/wallet.js']);
   for (const m of page.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>/g)) {
     if (!m[1].startsWith('https://github.com/bawcejawn/')) assert.match(m[0], /rel="noopener noreferrer"/, m[0]);
   }
@@ -47,4 +47,21 @@ test('start here: three paths, each leads to a step that is on the page (Carl, 2
   // The station shows as meters, and the upgrade wallet is folded away under Advanced.
   for (const id of ['tank-mana', 'gauges', 'my-gauge']) assert.match(page, new RegExp(`id="${id}"`));
   assert.match(page, /<details class="advanced">\s*<summary>Advanced: upgrade wallet[\s\S]*?id="setup-upgrader"[\s\S]*?<\/details>/);
+});
+
+test('one page (Carl, 2026-12-19): a dashboard, then three tabs with a panel each, and one Check before you sign box', () => {
+  assert.equal((page.match(/<section class="step-card[^"]*"/g) ?? []).length, 1, 'one card: no step-by-step guide');
+  assert.doesNotMatch(page, /wizard\.js/);
+  for (const path of ['get', 'run', 'new']) {
+    assert.match(page, new RegExp(`data-path="${path}"[^>]*aria-controls="panel-${path}"`), path);
+    assert.match(page, new RegExp(`id="panel-${path}" class="ms-panel" data-panel="${path}"`), path);
+  }
+  assert.equal((page.match(/id="review-box"/g) ?? []).length, 1);
+  // The owner lands on Run my station, everyone else on Get Mana, until they pick a tab.
+  assert.match(app, /if \(!state\.picked\) choosePath\(isOwner/);
+  // Review fix: the box is dropped when another station opens, a read fails, or another tab is picked.
+  assert.match(app, /if \(address !== state\.station\) \{ clearReview\(\);/);
+  assert.match(app, /state\.read = null;\s*clearReview\(\);/);
+  assert.match(app, /if \(tile\.dataset\.path !== state\.path\) clearReview\(\);/);
+  assert.doesNotMatch(page + app, /step [1-6]\b/i, 'no "step N" left from the old step-by-step page');
 });

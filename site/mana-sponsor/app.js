@@ -12,7 +12,7 @@ import {
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
-  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, ownerReview, parseTargets, planReview, priceLine, stationGauges,
+  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, ownerReview, parseTargets, planReview, priceCard, stationGauges,
   stationLines, targetsText, walletGauge, walletLines,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
@@ -21,7 +21,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '' };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -30,25 +30,31 @@ function say(id, text, kind = '') {
 const li = (text) => Object.assign(document.createElement('li'), { textContent: text, className: 'finding' });
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
 
-// ---------- what the person wants to do (Carl, 2026-12-17: easy to follow, easy to click) ----------
+// ---------- what the person wants to do (Carl, 2026-12-19: "an actual usable 1 page website") ----------
 
-// Each path opens its own step when step 1 is done: the step holding this element.
+// One page: the station's dashboard on top, then three tabs. Each tab shows its own panel; this is the field
+// in it that a tile press scrolls to.
 const PATH_GOAL = Object.freeze({ get: 'plan-mana', run: 'owner-only', new: 'setup-account' });
+const params = new URLSearchParams(location.search);
+const ALL_PANELS = params.get('steps') === 'all'; // every panel at once (like the other app pages' ?steps=all)
 
-function choosePath(path) {
-  state.path = PATH_GOAL[path] ? path : '';
-  for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === state.path));
-  $('station-row').hidden = state.path === 'new';
-  if (state.path === 'new' && state.accounts.length) goTo(PATH_GOAL.new);
+// picked: the person chose (a tile or a link), so the page stops choosing for them (owner -> Run my station).
+function choosePath(path, { picked = false, scroll = false } = {}) {
+  if (!PATH_GOAL[path]) return;
+  state.path = path;
+  if (picked) state.picked = true;
+  for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === path));
+  for (const panel of document.querySelectorAll('.ms-panel')) panel.hidden = !ALL_PANELS && panel.dataset.panel !== path;
+  if (scroll) $(`panel-${path}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// Opens the step that holds the element (wizard.js opens the step of a #link) and puts the cursor there.
-function goTo(id) {
-  if (location.hash === `#${id}`) window.dispatchEvent(new HashChangeEvent('hashchange'));
-  else location.hash = id;
+// A new tab drops a box made on another tab: Sign never sits under a panel it did not come from.
+for (const tile of document.querySelectorAll('.path-tile')) {
+  tile.addEventListener('click', () => {
+    if (tile.dataset.path !== state.path) clearReview();
+    choosePath(tile.dataset.path, { picked: true, scroll: true });
+  });
 }
-
-for (const tile of document.querySelectorAll('.path-tile')) tile.addEventListener('click', () => choosePath(tile.dataset.path));
 
 // ---------- meters ----------
 
@@ -68,6 +74,22 @@ function meter(g) {
   text.textContent = g.text;
   box.append(label, bar, text);
   return box;
+}
+
+// One token's prices: a title and one tile per plan length (text only).
+function priceItem(card) {
+  const item = document.createElement('li');
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  item.append(el('p', 'ms-price-title', card.active ? card.title : `${card.title} (not on sale)`));
+  const tiles = el('div', 'ms-price-tiles', '');
+  for (const t of card.tiles) {
+    const tile = el('div', 'ms-price-tile', '');
+    tile.append(el('span', 'ms-price-len', t.label), el('strong', '', t.price));
+    tiles.append(tile);
+  }
+  if (!card.tiles.length) tiles.append(el('p', 'small', 'No plans for sale.'));
+  item.append(tiles, ...card.notes.map((n) => el('p', 'small', n)));
+  return item;
 }
 
 // ---------- network ----------
@@ -96,10 +118,9 @@ function showWhere() {
   try { label = pickNetwork().label; } catch { /* shown when used */ }
   const strong = document.createElement('strong');
   strong.textContent = label;
-  $('where').replaceChildren('🔌 Runs on ', strong, '. No public station is on mainnet yet: an owner sets one up in step 6.');
+  $('where').replaceChildren('🔌 Runs on ', strong, '. Open any station by its address, or start your own.');
 }
 
-const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local' || params.get('rpc')) {
   const network = $('network');
   network.value = params.get('rpc') ? 'custom' : 'local';
@@ -110,8 +131,9 @@ $('custom-row').hidden = $('network').value !== 'custom';
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; showWhere(); clearReview(); });
 $('custom-url').addEventListener('change', () => { showWhere(); clearReview(); });
 showWhere();
-// A link can open a path: ?path=get, run or new.
-if (params.get('path')) choosePath(params.get('path'));
+// A link can open a path: ?path=get, run or new. Otherwise: Get Mana, until the owner connects.
+if (PATH_GOAL[params.get('path')]) choosePath(params.get('path'), { picked: true });
+else choosePath('get');
 
 async function tokenInfo(address) {
   if (!state.tokens.has(address)) state.tokens.set(address, readToken(conn().provider, address).catch(() => null));
@@ -153,8 +175,7 @@ $('connect').addEventListener('click', async () => {
     if (!state.accounts.length) throw new Error('Your wallet shared no account.');
     fillAccounts();
     say('wallet-status', `Connected: ${state.accounts.length} account(s).`, 'good');
-    if (state.station) await openStation({ jump: true });
-    else if (state.path === 'new') goTo(PATH_GOAL.new);
+    if (state.station) await openStation();
   } catch (e) {
     say('wallet-status', plainError(e), 'bad');
   }
@@ -163,9 +184,11 @@ $('wallet').addEventListener('change', () => { clearReview(); if (state.station)
 
 // ---------- the station ----------
 
-async function openStation({ jump = false } = {}) {
+async function openStation() {
   const address = $('station').value.trim();
-  $('station-card').hidden = true;
+  // A new address empties the dashboard; reading the same station again keeps it on screen (no flicker).
+  // Another station also drops the Check before you sign box: it was made for the last one.
+  if (address !== state.station) { clearReview(); $('station-card').hidden = true; $('station-empty').hidden = false; }
   if (!ADDRESS.test(address)) {
     say('look-status', 'Type the station\'s address (it starts with 1).', 'bad');
     return;
@@ -185,17 +208,20 @@ async function openStation({ jump = false } = {}) {
     state.open = open;
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaText(rc)} Mana`;
-    $('tank-state').textContent = read.info.paused ? '⏸ Paused: it pays for nothing right now.' : `✅ Open. It always keeps ${manaText(read.info.rules.keepMana)} Mana for itself.`;
+    $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
+    $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
+    $('tank-note').textContent = read.info.paused ? 'Paused: it pays for nothing right now.'
+      : `It always keeps ${manaText(read.info.rules.keepMana)} Mana for itself.${open.on ? ' Open mode is on: any wallet can play.' : ''}`;
     $('gauges').replaceChildren(...stationGauges(read.info).map(meter), ...openGauges(open).map(meter));
     setTimeout(() => upgrades.refresh(), 0); // (after the page script has run: the box is drawn further down)
     const priceRows = [];
     for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren();
     for (const p of read.prices) {
       const t = await tokenInfo(p.token);
-      priceRows.push(priceLine(p, t));
+      priceRows.push(priceItem(priceCard(p, t)));
       if (p.active) for (const sel of ['plan-token', 'big-token']) $(sel).append(option(p.token, t?.symbol ? `${t.symbol} (${p.token})` : p.token));
     }
-    $('prices').replaceChildren(...(priceRows.length ? priceRows : ['Nothing is for sale yet.']).map(li));
+    $('prices').replaceChildren(...(priceRows.length ? priceRows : [li('Nothing is for sale yet.')]));
     if (me()) {
       const [plan, ticket] = await Promise.all([readSender(provider, address, me()), readTicket(provider, address, me())]);
       const openMine = open.on && senderStatus(plan) !== 'active' ? openWalletLines(open, await readOpenWallet(provider, address, me())) : [];
@@ -210,13 +236,16 @@ async function openStation({ jump = false } = {}) {
     $('station-empty').hidden = true;
     await showOwnerTools();
     say('look-status', 'Station read.', 'good');
-    if (jump && (state.path === 'get' || state.path === 'run')) goTo(PATH_GOAL[state.path]);
   } catch (e) {
     state.read = null;
+    clearReview();
+    $('station-card').hidden = true;
+    $('station-empty').hidden = false;
     say('look-status', `${plainError(e)} Check the address and network, then try again.`, 'bad');
   }
 }
-$('look').addEventListener('click', () => openStation({ jump: true }));
+$('look').addEventListener('click', () => openStation());
+$('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openStation(); });
 if (ADDRESS.test(params.get('station') ?? '')) {
   $('station').value = params.get('station');
   openStation();
@@ -228,6 +257,8 @@ async function showOwnerTools() {
   $('owner-tools').hidden = !isOwner;
   $('owner-only').hidden = isOwner;
   $('accept-row').hidden = !(state.read?.info.offeredOwner && me() === state.read.info.offeredOwner);
+  // Until the person picks a tab, the owner lands on Run my station and everyone else on Get Mana.
+  if (!state.picked) choosePath(isOwner || !$('accept-row').hidden ? 'run' : 'get');
   if (!isOwner) return;
   const r = state.read.info.rules;
   // Always this station's values (never the last station's): Save sends every field, payments address included.
@@ -243,7 +274,7 @@ async function showOwnerTools() {
     $('op-targets').value = targetsText(o.targets);
   }
   const list = await listSenders(conn().provider, state.station);
-  $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}${p.label ? ` (${p.label})` : ''}: ${walletLines(p, null)[0]}`)) : [li('No wallets yet.')]));
+  $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}: ${walletLines(p, null)[0]}`)) /* the line already names the wallet's label */ : [li('No wallets yet.')]));
 }
 
 // ---------- check before you sign ----------
@@ -263,11 +294,12 @@ function review(pending) {
   $('review-box').hidden = false;
   $('sign').disabled = false;
   say('status', 'Read the box, then press Sign.');
+  $('review-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function needStation() {
-  if (!state.read) throw new Error('Open a station first (step 1).');
-  if (!me()) throw new Error('Connect your wallet first (step 1).');
+  if (!state.read) throw new Error('Open a station first: type its address at the top and press Open.');
+  if (!me()) throw new Error('Connect your wallet first (Connect Kondor, at the top).');
 }
 
 async function ownerAction(kind, args, extra = {}) {
@@ -428,8 +460,11 @@ $('sign').addEventListener('click', async () => {
       onStep: (s) => say('status', steps[s] ?? s),
     });
     clearReview();
-    say('status', `Done. Transaction ${sent.transactionId ?? ''}`.trim(), 'good');
+    // Read the station again first, then say Done: the owner's forms are filled from the new values, so
+    // nothing is typed into a form that is about to be filled again.
+    say('status', 'Sent. Reading the station again…');
     await openStation();
+    say('status', `Done. Transaction ${sent.transactionId ?? ''}`.trim(), 'good');
   } catch (e) {
     say('status', `${plainError(e)}`, 'bad');
     $('sign').disabled = false;
@@ -480,7 +515,7 @@ $('setup').addEventListener('click', async () => {
       provider, nodeUrl, signer: signerFor(account), bytecode: state.bytecode, network: net.network,
       settings: { koin, owner, rules: { ...STARTING_RULES }, upgrader: $('setup-upgrader').value.trim() }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),
     });
-    say('setup-status', `Done: your station is at ${done.wallet}. Send it KOIN for Mana, then open it in step 1.`, 'good');
+    say('setup-status', `Done: your station is at ${done.wallet}. Send it KOIN for Mana. It is open above.`, 'good');
     $('station').value = done.wallet;
     await openStation();
   } catch (e) {
