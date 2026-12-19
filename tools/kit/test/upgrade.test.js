@@ -42,6 +42,12 @@ test('describeUpgrade: sealed, upgradeable, announced, ready, and every danger',
   const stranger = rule({ pending_hash: STRANGER, ready_at: NOW + 1000, expires_at: NOW + WINDOW_MS });
   assert.equal(describeUpgrade(stranger, { now: NOW, codes }).level, 'danger');
   assert.match(describeUpgrade(stranger, { now: NOW, codes }).text, /did not publish/);
+  // audit 2026-12-19: only an unknown announced build leaves the way out open (claim, take back); every other danger is a stop
+  assert.equal(describeUpgrade(stranger, { now: NOW, codes }).exit, true);
+  assert.match(describeUpgrade(stranger, { now: NOW, codes }).text, /lets you claim and take back/);
+  for (const r of [rule({ upgrader: '' }), rule({ notice_ms: 60_000 }), rule({ window_ms: 1 })]) assert.equal(describeUpgrade(r, { now: NOW }).exit, undefined);
+  assert.equal(describeUpgrade(rule(), { now: NOW, codes, mainnet: true }).exit, undefined);
+  assert.match(describeUpgrade(rule(), { now: NOW, codes }).text, /could change the rules/);
   assert.equal(describeUpgrade(rule({ upgrader: '' }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ notice_ms: 60_000 }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ window_ms: 1 }), { now: NOW }).level, 'danger');

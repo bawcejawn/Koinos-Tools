@@ -21,7 +21,10 @@ The shared DAO and every contract other people set up are **sealed for good**: n
   that was announced, and only a build this repo published, is accepted.
 - The upgrade wallet can **cancel** an announcement, **hand the role** to another wallet (that wallet must accept it),
   or **seal** the contract for good. Sealing can never be undone.
-- The contract's own key can do nothing after set-up, and nothing in the rule can move anyone's coins.
+- The contract's own key can do nothing after set-up, and the upgrade wallet can't move coins by itself. But new code
+  could change the rules for everything the contract holds, which is why every upgrade is announced 2 days ahead and
+  shown on the contract's page. While code Koinos Tools did not publish is announced, the pages still let people claim
+  and take back what is theirs, but put nothing new in. Keep `KT upgrades` offline and use it for nothing else.
 
 ## Before you start (once)
 

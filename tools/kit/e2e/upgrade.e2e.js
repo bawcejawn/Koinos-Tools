@@ -108,6 +108,13 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     assert.equal(await rawSend(provider, creator, plan.transactions[0]), 'ok');
     await upgradeRuleTests(tt, {
       chain, provider, contract: C, abi: CLAIMS_ABI, bytecode, codes: claims.UPGRADE_CODES, contractKey, upgrader, other, stranger,
+      whileUnknownAnnounced: async () => {
+        // starting an airdrop is refused; claiming, cancelling and burning (exitOnly) still pass the check (audit 2026-12-19)
+        await assert.rejects(claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN] }), /did not publish/);
+        const out = await claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN], exitOnly: true });
+        assert.equal(out.exitOnly, true);
+        assert.equal(out.upgradeLevel, 'danger');
+      },
       still: async () => {
         // the page refuses code it does not know (the test build) until this repo lists it
         await assert.rejects(claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN] }), /does not run the claims contract this site publishes/);

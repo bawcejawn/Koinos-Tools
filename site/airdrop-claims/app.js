@@ -73,9 +73,12 @@ async function pickNode() {
     claimsId = $('contract').value.trim();
     if (!ADDRESS.test(claimsId)) throw new Error('Type the claims contract address for this test chain.');
   }
-  const info = await checkClaimsContract(urls[0], claimsId, provider, { network });
+  // exitOnly: during an announced upgrade to code this site did not publish, claims, cancels and burns still work
+  // (people take out what is theirs); starting an airdrop is refused by its own check below (audit 2026-12-19)
+  const info = await checkClaimsContract(urls[0], claimsId, provider, { network, exitOnly: true });
   // who can upgrade the claims contract, for everyone to see (Carl, 2026-12-16)
-  $('upgrade-note').textContent = info.upgradeText ? `🔧 ${info.upgradeText}` : '';
+  $('upgrade-note').textContent = info.upgradeText ? `${info.exitOnly ? '⚠️' : '🔧'} ${info.upgradeText}` : '';
+  $('upgrade-note').className = info.exitOnly ? 'bad' : 'hint';
   return { provider, url: urls[0], network, chainId, claimsId, firstCome: info.firstCome === true };
 }
 

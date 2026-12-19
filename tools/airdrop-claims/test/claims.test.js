@@ -16,18 +16,22 @@ const TOKEN = addr();
 const ME = addr();
 const rows = (n, amount = 5n) => Array.from({ length: n }, () => ({ address: addr(), amount }));
 
-test('a small list is one transaction: approve, create (it pulls the total: AB-012), the list, open', async () => {
+test('a small list is one transaction: approve, create (it pulls the total: AB-012), approve 0, the list, open', async () => {
   const p = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(3), nextId: 7n, title: 'Hi', approve: true });
   assert.equal(p.total, 15n);
   assert.equal(p.id, 7n);
   assert.equal(p.transactions.length, 1);
-  const [approve, create, add, open] = p.transactions[0];
+  const [approve, create, reset, add, open] = p.transactions[0];
   assert.equal(approve.call_contract.contract_id, TOKEN);
   assert.equal(approve.call_contract.entry_point, 0x74e21680);
   const { Serializer } = await import('koilib');
   const { TOKEN_APPROVE_ABI } = await import('../../escrow/src/escrow.js');
   const ap = await new Serializer(TOKEN_APPROVE_ABI.koilib_types).deserialize(approve.call_contract.args, 'kcs4.approve_args');
   assert.deepEqual([ap.owner, ap.spender, ap.value], [ME, CLAIMS, '15']);
+  // audit 2026-12-19: no allowance is left behind for later code, whatever the token spent
+  assert.equal(reset.call_contract.contract_id, TOKEN);
+  const zero = await new Serializer(TOKEN_APPROVE_ABI.koilib_types).deserialize(reset.call_contract.args, 'kcs4.approve_args');
+  assert.deepEqual([zero.owner, zero.spender, zero.value], [ME, CLAIMS, '0']);
   // never a transfer to the claims contract: create pulls the tokens itself
   const plain = await planClaimTransactions({ contract: CLAIMS, token: TOKEN, creator: ME, rows: rows(3), nextId: 7n });
   assert.ok(plain.transactions.flat().every((o) => o.call_contract.contract_id === CLAIMS));
@@ -84,7 +88,7 @@ test('plain words: never ends, ends on a date, ended (locked or burned)', () => 
   assert.equal(describeExpiry(later, now).kind, 'ends');
   assert.match(describeExpiry(later, now).text, /never go back to the sender/);
   assert.equal(describeExpiry(later, now + 3 * DAY_MS).kind, 'ended');
-  assert.match(describeExpiry(later, now + 3 * DAY_MS).text, /can never move the unclaimed tokens again/);
+  assert.match(describeExpiry(later, now + 3 * DAY_MS).text, /rules never move the unclaimed tokens again/);
   assert.equal(describeExpiry({ ...later, status: 'draft' }, now).kind, 'draft');
   assert.match(describeExpiry({ ...later, status: 'draft' }, now).text, /can still cancel/);
   assert.equal(describeExpiry({ ...later, status: 'cancelled' }, now).kind, 'cancelled');

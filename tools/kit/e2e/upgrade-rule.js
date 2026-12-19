@@ -46,7 +46,8 @@ export async function rawSend(provider, signer, ops, payer) {
 /**
  * ctx: { chain, provider, contract, abi, bytecode (the code it runs now), codes (sha -> template), contractKey
  * (its own key's signer), upgrader, other (a second funded wallet), stranger, still (async () => checks the
- * contract's records survived the upgrade and it still works) }.
+ * contract's records survived the upgrade and it still works), whileUnknownAnnounced (async () => checks the pages
+ * still let people take out what is theirs while a build they don't know is announced) }.
  */
 export async function upgradeRuleTests(t, ctx) {
   const { chain, provider, contract, abi, bytecode, contractKey, upgrader, other, stranger } = ctx;
@@ -102,6 +103,9 @@ export async function upgradeRuleTests(t, ctx) {
     // a page that does not know the announced code calls it a danger
     assert.equal(describeUpgrade(r.upgrade, { codes: ctx.codes, now: await chainNow() }).level, 'danger');
   });
+
+  // (the announced test build is unknown to the tool's own list, like code Koinos Tools never published)
+  if (ctx.whileUnknownAnnounced) await t.test('while code the site does not know is announced: take out only', ctx.whileUnknownAnnounced);
 
   await t.test('before the 2 days are over the announced code is refused', async () => {
     refused(await raw(upgrader, buildUpgradeUploadOperations(contract, abi, next)));

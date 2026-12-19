@@ -114,10 +114,12 @@ export function describeUpgrade(u, { now = Date.now(), codes = {}, mainnet = fal
   if (u.noticeMs !== BigInt(NOTICE_MS) || u.windowMs !== BigInt(WINDOW_MS)) {
     return { level: 'danger', text: 'This contract\'s upgrade rule is not the Koinos Tools one (2-day notice). Don\'t use it.' };
   }
-  const base = `Upgradeable by its owner, openly: the upgrade wallet ${u.upgrader} must announce new code on chain 2 days before it can land.`;
+  const base = `Upgradeable by its owner, openly: the upgrade wallet ${u.upgrader} must announce new code on chain 2 days before it can land. New code could change the rules for what this contract holds, so each announcement shows here.`;
   if (!u.pendingHash || u.pendingHash === u.currentHash || BigInt(now) >= u.expiresAt) return { level: 'upgradeable', text: `${base} No upgrade is announced.` };
   if (!codes[u.pendingHash]) {
-    return { level: 'danger', text: `${base} An upgrade to code Koinos Tools did not publish (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}. Take out what you have in it before then.` };
+    // exit: the rule and the upgrade wallet are ours, only the announced code is unknown. Pages then still let people
+    // take out what is theirs (claim, cancel, take back) but put nothing new in (audit 2026-12-19).
+    return { level: 'danger', exit: true, text: `${base} An upgrade to code Koinos Tools did not publish (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}. Take out what you have in it before then: this site lets you claim and take back, but not put anything new in.` };
   }
   const name = codes[u.pendingHash];
   if (BigInt(now) < u.readyAt) return { level: 'announced', text: `${base} An upgrade to ${name} (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}.` };
