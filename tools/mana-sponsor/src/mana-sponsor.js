@@ -2,7 +2,7 @@
 // sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
 
 import { formatAmount } from '../../token-launch/src/settings.js';
-import { DAY_MS, limitToday, manaText, planPrice, priceFor, senderStatus } from './sponsor.js';
+import { ADDRESS, DAY_MS, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 const mana = (v) => `${manaText(v)} Mana`;
@@ -16,7 +16,7 @@ export function stationLines(info, rc, nowMs = Date.now()) {
   const giftUsed = info.freeDay === today ? info.giftUsed : 0n;
   return [
     info.paused ? '⏸ Paused: it pays for nothing and sells nothing right now.' : '✅ Open.',
-    `Owner: ${info.owner}`,
+    `Owner: ${info.owner}${info.offeredOwner ? ` (offered to ${info.offeredOwner}, not accepted yet)` : ''}`,
     `Mana now: ${mana(rc)} (it always keeps ${mana(r.keepMana)}).`,
     `Free wallets today: ${mana(freeUsed)} of ${mana(r.freeDayCap)}. Gifts today: ${mana(giftUsed)} of ${mana(r.giftDayCap)}.`,
     `Plans sold: ${mana(info.sold)} a day of ${mana(r.sellCap)}${r.minPlanMana > 0n ? ` (smallest plan ${mana(r.minPlanMana)} a day)` : ''}.`,
@@ -185,11 +185,98 @@ export function ownerReview(kind, a, { station, token } = {}) {
       lines.push(`Send ${formatAmount(a.value, 8)} KOIN from the station to ${a.to}. Its Mana goes down with it.`);
       break;
     case 'set_owner':
-      lines.push(`Hand the station to ${a.owner}. You can do nothing with it after this.`);
+      lines.push(a.owner
+        ? `Offer the station to ${a.owner}. Nothing changes until that wallet accepts it (step 4, "Accept the station"); after that you can do nothing with it. You can cancel the offer until then.`
+        : 'Cancel the offer to hand the station over.');
       break;
+    case 'accept_owner':
+      lines.push('Take the station: your wallet becomes its owner, and the old owner can do nothing with it.');
+      break;
+    case 'set_open_block':
+      lines.push(a.blocked === false ? `Allow open play again for ${a.wallet}.` : `Stop open play for ${a.wallet}. It keeps anything it has on your list.`);
+      break;
+    case 'set_open': {
+      if (!a.on) {
+        lines.push('Open mode OFF: only wallets on the list (free, plans, gifts) and tickets are paid for.');
+        break;
+      }
+      lines.push('Open mode ON: ANY wallet is paid for, with no sign-up, within these limits (wallets on your list keep their own).');
+      lines.push(`Each wallet: ${mana(a.walletDay)} a day${BigInt(a.walletWeek ?? 0n) > 0n ? `, ${mana(a.walletWeek)} a week (weeks start Monday 00:00 UTC)` : ', no weekly limit'}.`);
+      lines.push(`All open wallets together: ${mana(a.poolDay)} a day${Number(a.hourPct) > 0 ? `, at most ${a.hourPct}% of that in one hour` : ''}.`);
+      lines.push(`Only calls to: ${a.targets.map(targetText).join('; ')}.`);
+      if (a.targets.some((t) => !t.entryPoint)) lines.push('"Any method" means every method that contract has, including ones that move tokens (swaps, deposits): pick single methods where you can.');
+      lines.push('New wallets cost nothing to make, so one person with many wallets can use up the daily amount for everyone: keep it at what you are happy to spend, and block wallets that abuse it.');
+      lines.push('Never paid for: token transfers, approvals and burns, calls to the station. The wallet must sign its own transaction.');
+      lines.push('New limits count from the next transaction; what wallets used today stays counted.');
+      break;
+    }
     default:
       throw new Error(`Unknown action: ${kind}`);
   }
+  return lines;
+}
+
+const targetText = (t) => (t.entryPoint ? `${t.contract} (method 0x${t.entryPoint.toString(16).padStart(8, '0')})` : `${t.contract} (any method)`);
+
+/**
+ * Covered contracts typed by the owner, one per line: an address, then optionally a method number (like 0x12ab34cd)
+ * for only that method. Returns [{ contract, entryPoint }] (entryPoint 0 = any method).
+ */
+export function parseTargets(text) {
+  const out = [];
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const [contract, method, extra] = line.split(/[\s,]+/);
+    if (extra !== undefined || !ADDRESS.test(contract)) throw new Error(`Covered contracts: "${line}" should be a contract address, then optionally a method number like 0x12ab34cd.`);
+    let entryPoint = 0;
+    if (method !== undefined) {
+      if (!/^0x[0-9a-fA-F]{1,8}$/.test(method)) throw new Error(`Covered contracts: "${method}" is not a method number (like 0x12ab34cd).`);
+      entryPoint = Number.parseInt(method, 16);
+      if (entryPoint === 0) throw new Error(`Covered contracts: 0x0 is not a method. Leave the method out to cover every method of ${contract}.`);
+    }
+    out.push({ contract, entryPoint });
+  }
+  return out;
+}
+
+/** The covered contracts back as text for the box (the opposite of parseTargets). */
+export function targetsText(targets) {
+  return targets.map((t) => (t.entryPoint ? `${t.contract} 0x${t.entryPoint.toString(16).padStart(8, '0')}` : t.contract)).join('\n');
+}
+
+/** Open mode in lines for the station card. open: normalizeOpen(). */
+export function openLines(open, nowMs = Date.now()) {
+  if (!open.on) return ['🌐 Open mode: off (only wallets on the list are paid for).'];
+  const today = Math.floor(nowMs / DAY_MS);
+  const used = open.day === today ? open.usedDay : 0n;
+  return [
+    `🌐 Open mode: on. Any wallet gets ${mana(open.walletDay)} a day${open.walletWeek > 0n ? ` and ${mana(open.walletWeek)} a week` : ''}, no sign-up.`,
+    `All open wallets today: ${mana(used)} of ${mana(open.poolDay)}${open.hourPct > 0 ? ` (at most ${open.hourPct}% in one hour)` : ''}.`,
+    `Covered: ${open.targets.length ? open.targets.map(targetText).join('; ') : 'nothing yet'}.`,
+  ];
+}
+
+/** The open pool's meters: today, and this hour when an hourly pace is set. */
+export function openGauges(open, nowMs = Date.now()) {
+  if (!open.on) return [];
+  const today = Math.floor(nowMs / DAY_MS);
+  const hour = Math.floor(nowMs / HOUR_MS);
+  const out = [gauge('🌐', 'Open wallets today', open.day === today ? open.usedDay : 0n, open.poolDay)];
+  if (open.hourPct > 0) out.push(gauge('⏱️', 'Open wallets this hour', open.hour === hour ? open.usedHour : 0n, (open.poolDay * BigInt(open.hourPct)) / 100n));
+  return out;
+}
+
+/** What open mode gives one wallet that is not on the list. wallet: normalizeOpenWallet(). */
+export function openWalletLines(open, wallet, nowMs = Date.now()) {
+  if (!open?.on) return [];
+  const day = Math.floor(nowMs / DAY_MS);
+  const { week, nextStart } = openWeek(nowMs);
+  const usedDay = wallet?.wallet && wallet.day === day ? wallet.usedDay : 0n;
+  const usedWeek = wallet?.wallet && wallet.week === week ? wallet.usedWeek : 0n;
+  if (wallet?.blocked) return ['Open play: the owner stopped it for this wallet.'];
+  const lines = [`Open play: ${mana(usedDay)} used of ${mana(open.walletDay)} today.`];
+  if (open.walletWeek > 0n) lines.push(`This week: ${mana(usedWeek)} used of ${mana(open.walletWeek)} (a new week starts ${when(nextStart)}).`);
   return lines;
 }
 
