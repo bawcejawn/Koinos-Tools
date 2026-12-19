@@ -25,11 +25,10 @@ const short = (sha) => `${sha.slice(0, 12)}…`;
 
 const contractOf = (address, abi, provider, signer) => new Contract({ id: address, abi, provider, signer });
 
-// Koinos Tools' own upgrade wallet on mainnet (Carl's separate, upgrade-only Kondor account). Carl, 2026-12-16:
-// "any contracts other people deploy should be sealed", so a mainnet set-up accepts no other upgrade wallet. While
-// this is null, every mainnet set-up is sealed for good: fill it in (a pull request) before Carl sets up his own
-// upgradeable contracts.
-export const UPGRADERS = Object.freeze({ mainnet: null });
+// Koinos Tools' own upgrade wallet on mainnet (Carl's separate, upgrade-only Kondor account "KT upgrades", public
+// address sent by Carl 2026-12-19). Carl, 2026-12-16: "any contracts other people deploy should be sealed", so a
+// mainnet set-up accepts no other upgrade wallet (empty = sealed for good).
+export const UPGRADERS = Object.freeze({ mainnet: '17tvFkExxH9ZgwJhVWm9NkTRca27QvkDwt' });
 
 /**
  * The upgrade wallet picked at set up: '' (sealed for good) or a checked Koinos address that is not the new

@@ -22,13 +22,15 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-mana-sponsor/2';
+export const TEMPLATE = 'koinos-tools-mana-sponsor/3';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
-  // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js). Carl's own station gets an upgrade
-  // wallet (2-day notice before new code); every station other people make is sealed for good. /1 (cc594256…) was
-  // never on mainnet, so it is dropped.
-  'dddd549f03cdbb7f581270ea1ab102d5bb4146824af1e07efa8498667974aba4': TEMPLATE,
+  // /3 (Carl, 2026-12-18): open mode (set_open): any wallet, no sign-up, per-wallet day and week limits, a daily pool
+  // for all of them, an optional hourly pace, covered contracts only, signed by the wallet. /2 added the shared
+  // upgrade rule (tools/kit/src/upgrade.js): Carl's own station gets an upgrade wallet (2-day notice before new code);
+  // every station other people make is sealed for good. /1 (cc594256…) and /2 (dddd549f…) were never on mainnet, so
+  // they are dropped.
+  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -39,6 +41,11 @@ export const MAX_LABEL = 40;
 export const MAX_RC_HARD = 1_000n * MANA;
 export const MAX_MANA_DAY = 1_000_000n * MANA;
 export const MAX_UNIT = 1_000_000_000_000n;
+export const MAX_WEEK = 7_000_000n * MANA;
+export const MAX_TARGETS = 32;
+export const HOUR_MS = 3_600_000;
+// Entry points open mode never pays for (KCS-4 transfer, approve, burn).
+export const NEVER_COVERED = Object.freeze([0x27f576ca, 0x74e21680, 0x859facc5]);
 export const TERMS = 'Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender\'s Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.';
 export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 // The stablecoins Carl's Mana Station took (both 8 decimals, bridged by Vortex).
@@ -121,7 +128,7 @@ const rulesArgs = (r) => ({
  */
 export function checkSettings({ koin, owner, rules, upgrader = '' } = {}, { station } = {}) {
   if (!ADDRESS.test(String(koin ?? ''))) throw new Error('KOIN: the KOIN contract\'s address.');
-  if (!ADDRESS.test(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address.');
+  if (!isKoinosAddress(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address (check it for typos).');
   if (station && owner === station) throw new Error('Owner: use your own wallet, not the station\'s new account.');
   if (owner === koin) throw new Error('Owner: a wallet, not the KOIN contract.');
   if (upgrader !== '' && !isKoinosAddress(upgrader)) throw new Error('Upgrade wallet: a Koinos wallet address, or leave it empty to seal the code for good.');
@@ -178,6 +185,7 @@ export function normalizeInfo(r = {}) {
     template: r.template ?? '', koin: r.koin ?? '', owner: r.owner ?? '', rules: normalizeRules(r.rules ?? {}), paused: Boolean(r.paused),
     sold: big(r.sold), bigOpen: big(r.big_open), freeDay: big(r.free_day), freeUsed: big(r.free_used), giftUsed: big(r.gift_used),
     paidSenders: [...(r.paid_senders ?? [])], setupTransaction: r.setup_transaction ?? '', setupHeight: big(r.setup_height),
+    offeredOwner: r.offered_owner ?? '',
   };
 }
 
@@ -234,6 +242,8 @@ export async function readStation({ provider, nodeUrl }, address) {
   const c = stationContract(address, provider);
   const info = normalizeInfo((await c.functions.get_station_info({})).result);
   if (!info.template) return { ...base, notSetUp: true, info, reason: 'This station is not set up yet.' };
+  const chainId = await provider.getChainId().catch(() => '');
+  if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ...base, info, reason: `It was set up with a KOIN contract that is not the real one (${MAINNET_KOIN}). Do not use it.` };
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
   try {
@@ -275,12 +285,82 @@ export async function listSenders(provider, station, { max = 1000 } = {}) {
   return out.slice(0, max);
 }
 
-/** Would the station pay for this call right now? { ok, reason, leftToday }. */
+/**
+ * Would the station pay for this call right now? { ok, reason, leftToday, leftWeek, kind }. kind: 'sender', 'ticket'
+ * or 'open' (open mode). An app asks this before the person signs, to pick who pays. In open mode the real
+ * transaction must also be signed by `sender` (would_pay can't check a signature that does not exist yet).
+ */
 export async function wouldPay(provider, station, { sender, rc, contract, entryPoint }) {
   const { result } = await stationContract(station, provider).functions.would_pay({
     sender, rc: String(units(rc, 'Mana limit')), contract, entry_point: Number(entryPoint),
   });
-  return { ok: Boolean(result?.ok), reason: result?.reason ?? '', leftToday: big(result?.left_today) };
+  return {
+    ok: Boolean(result?.ok), reason: result?.reason ?? '', leftToday: big(result?.left_today), leftWeek: big(result?.left_week),
+    kind: result?.kind ?? '',
+  };
+}
+
+export function normalizeOpen(r = {}) {
+  const rules = r.rules ?? {};
+  const c = r.counters ?? {};
+  return {
+    on: Boolean(rules.on), walletDay: big(rules.wallet_day), walletWeek: big(rules.wallet_week), poolDay: big(rules.pool_day),
+    hourPct: Number(rules.hour_pct ?? 0),
+    targets: (rules.targets ?? []).map((t) => ({ contract: t.contract ?? '', entryPoint: Number(t.entry_point ?? 0) })),
+    day: Number(c.day ?? 0), usedDay: big(c.used_day), hour: Number(c.hour ?? 0), usedHour: big(c.used_hour),
+    usedTotal: big(c.used_total), txCount: big(c.tx_count),
+  };
+}
+
+export function normalizeOpenWallet(w = {}) {
+  return {
+    wallet: w.wallet ?? '', day: Number(w.day ?? 0), usedDay: big(w.used_day), week: Number(w.week ?? 0), usedWeek: big(w.used_week), usedTotal: big(w.used_total),
+    txCount: big(w.tx_count), firstAt: Number(w.first_at ?? 0), blocked: Boolean(w.blocked),
+  };
+}
+
+/** Open mode: its limits, covered contracts and what all open wallets used today and this hour. */
+export async function readOpen(provider, station) {
+  return normalizeOpen((await stationContract(station, provider).functions.get_open({})).result ?? {});
+}
+
+/** Open mode: what one wallet used today and this week (all 0 before its first paid transaction). */
+export async function readOpenWallet(provider, station, wallet) {
+  return normalizeOpenWallet((await stationContract(station, provider).functions.get_open_wallet({ address: wallet })).result ?? {});
+}
+
+/** The week number open mode counts in (weeks start Monday 00:00 UTC), and when the next one starts (ms). */
+export function openWeek(nowMs = Date.now()) {
+  const day = Math.floor(nowMs / DAY_MS);
+  const week = Math.floor((day + 3) / 7);
+  return { week, nextStart: (week * 7 - 3 + 7) * DAY_MS };
+}
+
+/** Checks open mode settings like the contract does; returns the set_open arguments. Mana amounts in base units. */
+export function checkOpen({ on = false, walletDay = 0n, walletWeek = 0n, poolDay = 0n, hourPct = 0, targets = [] } = {}, { station } = {}) {
+  const wd = units(walletDay, 'Mana a day for each wallet');
+  const ww = units(walletWeek, 'Mana a week for each wallet');
+  const pd = units(poolDay, 'Mana a day for all open wallets');
+  if (wd > MAX_MANA_DAY || pd > MAX_MANA_DAY) throw new Error('Mana a day: at most 1,000,000.');
+  if (ww > MAX_WEEK) throw new Error('Mana a week: at most 7,000,000.');
+  const hp = Number(hourPct);
+  if (!Number.isInteger(hp) || hp < 0 || hp > 100) throw new Error('Share of the day per hour: 0 to 100 (0 = no hourly pace).');
+  if (!Array.isArray(targets) || targets.length > MAX_TARGETS) throw new Error('Covered contracts: at most 32.');
+  const seen = new Set();
+  const list = targets.map((t) => {
+    const contract = String(t?.contract ?? '').trim();
+    const entryPoint = Number(t?.entryPoint ?? 0);
+    if (!ADDRESS.test(contract) || contract === station) throw new Error(`Covered contracts: "${contract}" is not a contract address.`);
+    if (!Number.isInteger(entryPoint) || entryPoint < 0 || entryPoint > 0xffffffff) throw new Error('Covered method: a method number, or 0 for any.');
+    if (NEVER_COVERED.includes(entryPoint)) throw new Error('Token transfers, approvals and burns can\'t be covered.');
+    const key = `${contract}:${entryPoint}`;
+    if (seen.has(key)) throw new Error(`Covered contracts: ${contract} is listed twice.`);
+    seen.add(key);
+    return { contract, entry_point: entryPoint };
+  });
+  if (on && (wd === 0n || pd === 0n)) throw new Error('Open mode on: set Mana a day for each wallet and for all of them.');
+  if (on && !list.length) throw new Error('Open mode on: list at least one covered contract.');
+  return { on: Boolean(on), wallet_day: String(wd), wallet_week: String(ww), pool_day: String(pd), hour_pct: hp, targets: list };
 }
 
 export async function quotePlan(provider, station, { sender, manaPerDay, days, token }) {
@@ -311,7 +391,7 @@ function checkLabel(label) {
 }
 
 /** The owner's operation for one action on the station. kind: set_sender, gift_mana, remove_sender, set_rules, set_price,
- *  set_paused, set_owner, withdraw. */
+ *  set_paused, set_open, set_open_block, set_owner (offer; '' cancels), accept_owner, withdraw. */
 export async function buildOwnerOperation(station, kind, a = {}) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
   const f = stationContract(station).functions;
@@ -357,9 +437,17 @@ export async function buildOwnerOperation(station, kind, a = {}) {
     }
     case 'set_paused':
       return op('set_paused', { paused: Boolean(a.paused) });
+    case 'set_open':
+      return op('set_open', checkOpen(a, { station }));
+    case 'set_open_block':
+      if (!ADDRESS.test(String(a.wallet)) || a.wallet === station) throw new Error('Wallet: a wallet address.');
+      return op('set_open_block', { wallet: a.wallet, blocked: a.blocked !== false });
     case 'set_owner':
-      if (!ADDRESS.test(String(a.owner)) || a.owner === station) throw new Error('New owner: a wallet address (not the station).');
+      if (a.owner === '') return op('set_owner', {}); // cancels the offer
+      if (!isKoinosAddress(String(a.owner)) || a.owner === station) throw new Error('New owner: a wallet address (checked, not the station).');
       return op('set_owner', { address: a.owner });
+    case 'accept_owner':
+      return op('accept_owner', {});
     case 'withdraw': {
       if (!ADDRESS.test(String(a.to)) || a.to === station) throw new Error('To: a wallet address (not the station).');
       const v = units(a.value, 'Amount');

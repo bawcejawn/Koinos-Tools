@@ -58,10 +58,12 @@ test('checkUpgraderChoice: empty seals, a separate Koinos address, never the con
   checkUpgraderChoice(UPGRADER, OTHER);
   assert.throws(() => checkUpgraderChoice('nope', OTHER), /Nothing was sent/);
   assert.throws(() => checkUpgraderChoice(OTHER, OTHER), /separate account/);
-  // Mainnet: other people's contracts are sealed. Only Koinos Tools' own upgrade wallet (none yet) is accepted.
+  // Mainnet: other people's contracts are sealed. Only Koinos Tools' own upgrade wallet (Carl's KT upgrades) is accepted.
   checkUpgraderChoice('', OTHER, { mainnet: true });
-  assert.equal(UPGRADERS.mainnet, null);
-  assert.throws(() => checkUpgraderChoice(UPGRADER, OTHER, { mainnet: true }), /sealed for good for now/);
+  assert.equal(UPGRADERS.mainnet, '17tvFkExxH9ZgwJhVWm9NkTRca27QvkDwt');
+  checkUpgraderChoice(UPGRADERS.mainnet, OTHER, { mainnet: true });
+  assert.throws(() => checkUpgraderChoice(UPGRADER, OTHER, { mainnet: true }), /only upgrade wallet allowed is Koinos Tools' own/);
+  assert.throws(() => checkUpgraderChoice(UPGRADERS.mainnet, UPGRADERS.mainnet, { mainnet: true }), /separate account/);
 });
 
 test('checkUpgradeAction: only the upgrade wallet, only our builds, only after the notice, inside the window', async () => {

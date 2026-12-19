@@ -17,7 +17,29 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
   straight to the owner (or the treasury the owner set): the contract checks the full price arrived, and never holds
   money. **No refunds** (Carl, 2026-12-11). All plans together are capped by `sell_cap`; `min_plan_mana` is the smallest.
 - **Big-upload tickets**: Mana for uploading or calling the payee's own contract, for 24 hours ($0.05 per 1,000 Mana,
-  at least 5,000 Mana to start). All tickets together are capped by `big_cap`.
+  at least 5,000 Mana to start). All tickets together are capped by `big_cap`. The transaction must carry the payee's
+  own signature, like every sponsored transaction (a contract whose uploads only an upgrade wallet may sign can't use one).
+- **Every sponsored transaction must be signed by its payee** (audit, Dec 19): nobody can spend another wallet's Mana,
+  plan or ticket with their own key. Handing the station over takes two steps (`set_owner` offers, the new owner signs
+  `accept_owner`), and the owner and treasury addresses are checksum-checked. The station's only yes to a contract call
+  is its own KOIN transfer in `withdraw`.
+- **Open mode** (template `/3`, Carl 2026-12-18; off until the owner turns it on with `set_open`): ANY wallet that has no
+  running plan, free Mana or gift on the list is paid for, with no sign-up and no owner action per wallet. The owner
+  sets, and can change any time (new values count from the next transaction):
+  - `wallet_day` and `wallet_week`: the most Mana one wallet may use a day (UTC) and a week (weeks start Monday 00:00
+    UTC; 0 = no weekly limit);
+  - `pool_day`: the most Mana all open wallets together may use a day;
+  - `hour_pct` (optional): at most this share of `pool_day` in one UTC hour, against a burst;
+  - `targets`: up to 32 covered contracts, each for any method (`entry_point` 0) or one method. Nothing else is paid for.
+  Open wallets are never paid for token transfers/approvals/burns, and the transaction must be **signed by the wallet it
+  is counted against**, so nobody can sign for many wallets to get round the per-wallet limits. Wallets on the list keep
+  their own rules; a wallet that leaves the list takes today's use with it into open play, and a wallet whose plan or
+  gift ran out after use today waits until tomorrow. (A wallet that used open play in the morning and is then given a
+  plan or gift that day gets both: that takes the owner's action or a payment.) The owner can stop open play for one
+  wallet (`set_open_block`). `get_open` and `get_open_wallet` read the limits and counters.
+- **Before asking someone to sign**, an app calls `would_pay(sender, rc, contract, entry_point)` (`wouldPay` in
+  `src/sponsor.js`): `{ ok, reason, left_today, left_week, kind }`, where `kind` says who would pay (`sender`, `ticket`
+  or `open`). It can't check the signature (there is no transaction yet).
 - The station never pays for: calls to itself, system operations, token transfers/approvals/burns (unless allowed),
   contracts outside a wallet's list, more than `max_rc` per transaction, anything that takes it below `keep_mana` (plus
   the Mana held for tickets), anything while paused. Each transaction counts its full Mana limit. A refused transaction
@@ -43,5 +65,7 @@ const tx = new Transaction({ signer, provider, options: sponsoredOptions({ stati
 
 - `npm test`: the contract files, prices, limits and owner actions (`test/contract.test.js`), the page lines
   (`test/mana-sponsor.test.js`) and the page's safety checks (`test/site.test.js`).
-- `npm run test:mana-sponsor` (Docker): set up, free wallets, refusals, plans paid in a token, gifts, tickets, the
-  owner's actions, then the page in a real browser with a stand-in Kondor.
+- `npm run test:mana-sponsor` (Docker): set up, free wallets, refusals, plans paid in a token, gifts, tickets, open mode
+  (off by default, any wallet paid, day and week limits, the shared pool and hourly pace, covered contracts and methods
+  only, another signer refused, limits changed by the owner, off again), the owner's actions, then the page in a real
+  browser with a stand-in Kondor (the owner turns open mode on there).

@@ -135,3 +135,65 @@ test('meters: today out of each cap, full at the cap, off when the cap is 0, a n
   assert.deepEqual([me.label, me.permille, me.text], ['Your Mana today', 400, '2 Mana of 5 Mana']);
   assert.equal(walletGauge(normalizePlan({}), NOW), null);
 });
+
+test('open mode in words: the owner\'s box, the station card, a wallet not on the list', async () => {
+  const { openGauges, openLines, openWalletLines, parseTargets, targetsText } = await import('../src/mana-sponsor.js');
+  const { normalizeOpen, normalizeOpenWallet } = await import('../src/sponsor.js');
+  const targets = parseTargets(`${A}\n\n  ${B} 0x12ab34cd  \n`);
+  assert.deepEqual(targets, [{ contract: A, entryPoint: 0 }, { contract: B, entryPoint: 0x12ab34cd }]);
+  assert.equal(targetsText(targets), `${A}\n${B} 0x12ab34cd`);
+  assert.throws(() => parseTargets('not-an-address'), /contract address/);
+  assert.throws(() => parseTargets(`${A} transfer`), /method number/);
+  assert.throws(() => parseTargets(`${A} 0x1 0x2`), /contract address/);
+
+  const on = { on: true, walletDay: 20n * MANA, walletWeek: 100n * MANA, poolDay: 20_000n * MANA, hourPct: 10, targets };
+  const lines = ownerReview('set_open', on, { station: B }).join('\n');
+  assert.match(lines, /ANY wallet is paid for, with no sign-up/);
+  assert.match(lines, /20 Mana a day, 100 Mana a week \(weeks start Monday 00:00 UTC\)/);
+  assert.match(lines, /20000 Mana a day, at most 10% of that in one hour/);
+  assert.ok(lines.includes(`${A} (any method); ${B} (method 0x12ab34cd)`));
+  assert.match(lines, /must sign its own transaction/);
+  assert.match(ownerReview('set_open', { on: false }, { station: B }).join('\n'), /Open mode OFF/);
+  assert.match(ownerReview('set_open', { ...on, walletWeek: 0n, hourPct: 0 }, { station: B }).join('\n'), /no weekly limit\.\n.*20000 Mana a day\./);
+
+  const day = Math.floor(NOW / 86_400_000);
+  const open = normalizeOpen({ rules: { on: true, wallet_day: String(20n * MANA), wallet_week: String(100n * MANA), pool_day: String(20_000n * MANA), hour_pct: 10, targets: [{ contract: A }] }, counters: { day: String(day), used_day: String(500n * MANA), hour: String(Math.floor(NOW / 3_600_000)), used_hour: String(200n * MANA) } });
+  assert.match(openLines(open, NOW).join('\n'), /Any wallet gets 20 Mana a day and 100 Mana a week[\s\S]*500 Mana of 20000 Mana/);
+  assert.deepEqual(openGauges(open, NOW).map((g) => g.text), ['500 Mana of 20000 Mana', '200 Mana of 2000 Mana']);
+  assert.deepEqual(openGauges(open, NOW + 86_400_000).map((g) => g.text), ['0 Mana of 20000 Mana', '0 Mana of 2000 Mana']); // a new day
+  assert.deepEqual(openLines(normalizeOpen({}), NOW), ['🌐 Open mode: off (only wallets on the list are paid for).']);
+  assert.deepEqual(openGauges(normalizeOpen({}), NOW), []);
+  const w = normalizeOpenWallet({ wallet: A, day: String(day), used_day: String(5n * MANA), week: String(Math.floor((day + 3) / 7)), used_week: String(30n * MANA) });
+  assert.match(openWalletLines(open, w, NOW).join('\n'), /5 Mana used of 20 Mana today[\s\S]*30 Mana used of 100 Mana \(a new week starts 2026-12-14 00:00 UTC\)/);
+  assert.match(openWalletLines(open, normalizeOpenWallet({}), NOW)[0], /0 Mana used of 20 Mana today/);
+  assert.deepEqual(openWalletLines(normalizeOpen({}), w, NOW), []);
+});
+
+test('open mode review fixes: block a wallet, "any method" warned, 0x0 refused, the pool can be used up by one person', async () => {
+  const { openWalletLines, parseTargets } = await import('../src/mana-sponsor.js');
+  const { normalizeOpen, normalizeOpenWallet, buildOwnerOperation, ENTRY } = await import('../src/sponsor.js');
+  assert.throws(() => parseTargets(`${A} 0x0`), /Leave the method out/);
+  const on = { on: true, walletDay: 20n * MANA, walletWeek: 0n, poolDay: 100n * MANA, hourPct: 0, targets: [{ contract: A, entryPoint: 0 }] };
+  const lines = ownerReview('set_open', on, { station: B }).join('\n');
+  assert.match(lines, /"Any method" means every method/);
+  assert.match(lines, /one person with many wallets can use up the daily amount/);
+  assert.doesNotMatch(ownerReview('set_open', { ...on, targets: [{ contract: A, entryPoint: 5 }] }, { station: B }).join('\n'), /Any method/);
+  assert.match(ownerReview('set_open_block', { wallet: A }, { station: B }).join('\n'), /Stop open play for 1AYz/);
+  assert.match(ownerReview('set_open_block', { wallet: A, blocked: false }, { station: B }).join('\n'), /Allow open play again/);
+  const op = await buildOwnerOperation(B, 'set_open_block', { wallet: A });
+  assert.equal(op.call_contract.entry_point, ENTRY.set_open_block);
+  await assert.rejects(buildOwnerOperation(B, 'set_open_block', { wallet: B }), /wallet address/);
+  const open = normalizeOpen({ rules: { on: true, wallet_day: String(20n * MANA), pool_day: '1', targets: [{ contract: A }] } });
+  assert.deepEqual(openWalletLines(open, normalizeOpenWallet({ wallet: A, blocked: true }), NOW), ['Open play: the owner stopped it for this wallet.']);
+});
+
+test('handing the station over: an offer, then the new owner accepts (audit 3, Dec 19)', async () => {
+  const { buildOwnerOperation, ENTRY, normalizeInfo: info } = await import('../src/sponsor.js');
+  assert.match(ownerReview('set_owner', { owner: A }, { station: B }).join('\n'), /Nothing changes until that wallet accepts it/);
+  assert.match(ownerReview('set_owner', { owner: '' }, { station: B }).join('\n'), /Cancel the offer/);
+  assert.match(ownerReview('accept_owner', {}, { station: B }).join('\n'), /your wallet becomes its owner/);
+  assert.equal((await buildOwnerOperation(B, 'accept_owner')).call_contract.entry_point, ENTRY.accept_owner);
+  assert.equal((await buildOwnerOperation(B, 'set_owner', { owner: '' })).call_contract.entry_point, ENTRY.set_owner);
+  await assert.rejects(buildOwnerOperation(B, 'set_owner', { owner: `${A.slice(0, -1)}${A.at(-1) === 'p' ? 'q' : 'p'}` }), /checked/);
+  assert.match(stationLines(info({ owner: A, offered_owner: B, rules: {} }), 0n).join('\n'), /offered to 199c.*not accepted yet/);
+});
