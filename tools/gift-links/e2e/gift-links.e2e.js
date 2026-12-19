@@ -23,7 +23,7 @@ import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   GIFTS_ABI, MAX_RC, MIN_MANA_KOIN, MIN_RC, TEMPLATE_SHA256, buildDeployOperations, claimGift, claimGiftFree, createGift, deployGifts, findGiftByKey, giftsUploadKoin,
-  freeClaimRcLimit, giftLink, listGiverGifts, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
+  freeClaimReady, freeClaimRcLimit, giftLink, listGiverGifts, newGiftKey, readGift, readGiftContract, readGiftLink, signClaim, signCreate, takeBackGift,
 } from '../src/gifts.js';
 import { Signer } from 'koilib';
 import { pageTests } from './page.js';
@@ -483,6 +483,29 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.equal((await readGift({ provider, contract: G, id })).manaUsed, true);
     // and the same key can't get a second paid transaction, for any gift
     assert.notEqual(await paidClaim({ key: k, id, to: someone, nonce: 2 }), 'ok');
+  });
+
+  await t.test('audit 2026-12-19: a stranger can\'t use up the free claim by naming the gift key as payee without its signature', async () => {
+    const { k, gift } = await giftWith({ token: TKN, amount: '1' });
+    const payer = newGiftKey();
+    await chain.fund(payer.address, { koin: '10', token: '0' });
+    const payerSigner = new Signer({ privateKey: Buffer.from(payer.key).toString('hex'), provider, chainId });
+    const move = (await new Contract({ id: KOIN, abi: utils.tokenAbi }).functions.transfer({ from: payer.address, to: A, value: '1' }, { onlyOperation: true })).operation;
+    const tx = new Transaction({ signer: payerSigner, provider, options: { chainId, payer: payer.address, payee: k.address, nonce: utils.encodeBase64url(new Uint8Array([40, 1])), rcLimit: '100000000' } });
+    await tx.pushOperation(move);
+    await tx.prepare();
+    await payerSigner.signTransaction(tx.transaction);
+    let res = 'ok';
+    try {
+      const r = await provider.sendTransaction(tx.transaction, true);
+      if (r?.receipt?.reverted) res = 'reverted';
+      else await provider.wait(tx.transaction.id, 'byBlock', 60_000);
+    } catch (e) {
+      res = String(e.message);
+    }
+    assert.notEqual(res, 'ok', 'the chain must ask the payee (the gift key) to sign');
+    assert.equal(Number(await provider.getNonce(k.address)), 0, 'the gift key\'s nonce is untouched');
+    assert.equal((await freeClaimReady({ provider, contract: G, gift })).ok, true, 'the free claim is still there');
   });
 
   await t.test('a paid try that fails keeps the KOIN for Mana; the gift can still be claimed or taken back the normal way', async () => {

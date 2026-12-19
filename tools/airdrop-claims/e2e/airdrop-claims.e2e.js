@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { CLAIMS_ABI, ENTRY } from '../src/abi.js';
-import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, SetupError, setupClaims } from '../src/setup.js';
+import { RC_FIRST_COME_CLAIM, RC_FIRST_COME_CREATE, RC_PER_CLAIM, SetupError, describeTransactions, rcLimitFor, setupClaims } from '../src/setup.js';
 import { auditToken } from '../../airdrop/src/audit.js';
 import { claimsUploadKoin, deployClaims } from '../src/deploy.js';
 import {
@@ -205,6 +205,17 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const c = await readCampaign(provider, CLAIMS, plan.id);
     assert.equal(c.status, 'open');
     assert.equal(c.recipients, 250);
+    // review 2026-12-19: each transaction fits the Mana limit the page gives it (approve, create, approve 0 in the first)
+    const limits = describeTransactions(plan, rows.length).map(rcLimitFor);
+    t.diagnostic(`limits ${limits.join(', ')} for ${r1.rc_used}, ${r2.rc_used}`);
+    assert.ok(BigInt(r1.rc_used) <= limits[0], 'the first transaction fits its Mana limit');
+    assert.ok(BigInt(r2.rc_used) <= limits[1], 'the second transaction fits its Mana limit');
+    // and the smallest list: one address, everything in one transaction
+    const one = await planClaimTransactions({ contract: CLAIMS, token: TKN, creator: A, rows: fresh(1).map((address) => ({ address, amount: 1n })), nextId: (await readInfo(provider, CLAIMS)).nextId });
+    const r0 = await send(alice, one.transactions[0]);
+    const limit0 = rcLimitFor(describeTransactions(one, 1)[0]);
+    t.diagnostic(`a one-address claim airdrop used ${r0.rc_used} rc; its limit is ${limit0}`);
+    assert.ok(BigInt(r0.rc_used) <= limit0, 'a one-address airdrop fits its Mana limit');
     measured = { first: BigInt(r1.rc_used), second: BigInt(r2.rc_used), perAddress: BigInt(r2.rc_used) / 150n };
     t.diagnostic(`Mana: create + 100 addresses ${r1.rc_used} rc; 150 addresses + open ${r2.rc_used} rc (about ${measured.perAddress} rc per address)`);
     assert.ok(measured.perAddress < 1_315_563n, 'storing a claim costs less than a transfer');

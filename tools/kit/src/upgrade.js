@@ -95,6 +95,9 @@ export async function readUpgrade({ provider, contract, abi }) {
   return normalizeUpgrade(result ?? {});
 }
 
+// The take-out-only window (exit) closes this long before an announced unknown build can land (review 2026-12-19).
+export const EXIT_MARGIN_MS = 60 * 60 * 1000;
+
 const when = (ms) => new Date(Number(ms)).toUTCString().replace(' GMT', ' UTC');
 
 /**
@@ -116,9 +119,12 @@ export function describeUpgrade(u, { now = Date.now(), codes = {}, mainnet = fal
   const base = `Upgradeable by its owner, openly: the upgrade wallet ${u.upgrader} must announce new code on chain 2 days before it can land. New code could change the rules for what this contract holds, so each announcement shows here.`;
   if (!u.pendingHash || u.pendingHash === u.currentHash || BigInt(now) >= u.expiresAt) return { level: 'upgradeable', text: `${base} No upgrade is announced.` };
   if (!codes[u.pendingHash]) {
+    if (BigInt(now) >= u.readyAt - BigInt(EXIT_MARGIN_MS)) {
+      return { level: 'danger', text: `${base} An upgrade to code Koinos Tools did not publish (fingerprint ${short(u.pendingHash)}) can land from ${when(u.readyAt)}. Don't use this contract now: nothing is safe to sign for it.` };
+    }
     // exit: the rule and the upgrade wallet are ours, only the announced code is unknown. Pages then still let people
     // take out what is theirs (claim, cancel, take back) but put nothing new in (audit 2026-12-19).
-    return { level: 'danger', exit: true, text: `${base} An upgrade to code Koinos Tools did not publish (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}. Take out what you have in it before then: this site lets you claim and take back, but not put anything new in.` };
+    return { level: 'danger', exit: true, text: `${base} An upgrade to code Koinos Tools did not publish (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}. Take out what you have in it before then: until an hour before, this site lets you claim and take back, but not put anything new in.` };
   }
   const name = codes[u.pendingHash];
   if (BigInt(now) < u.readyAt) return { level: 'announced', text: `${base} An upgrade to ${name} (fingerprint ${short(u.pendingHash)}) is announced: it can land from ${when(u.readyAt)}.` };
