@@ -29,11 +29,12 @@ test('the export holds the page, its code and nothing that loads from elsewhere'
   try {
     const files = exportSite({ out, lib: libDir(), commit: 'unknown' });
     for (const f of ['index.html', 'app.js', 'pocket.css', 'lib/koilib/koinos.min.js', 'lib/long/index.js', 'lib/tools/pocket-signer/src/pocket.js',
-      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '_headers', 'version.json', '404.html']) {
+      'data/token-list/mainnet.json', 'data/abi-registry/registry.json', 'LICENSE', 'README.md', '_headers', 'version.json', '404.html', 'legal.html']) {
       assert.ok(files.includes(f), `${f} is exported`);
     }
     assert.ok(!JSON.parse(readFileSync(join(out, 'version.json'), 'utf8')).files._headers, '_headers is read by Cloudflare, never served');
     assert.ok(JSON.parse(readFileSync(join(out, 'version.json'), 'utf8')).files['404.html'], 'the page-not-found page is in the fingerprint list');
+    assert.ok(JSON.parse(readFileSync(join(out, 'version.json'), 'utf8')).files['legal.html'], 'the legal page is in the fingerprint list');
     assert.ok(!files.some((f) => f.includes('kondor')), 'no Kondor bundle: this page never talks to a wallet extension');
     assert.ok(!files.some((f) => /(^|\/)(test|e2e)\//.test(f)), 'no tests on the site');
     const html = readFileSync(join(out, 'index.html'), 'utf8');

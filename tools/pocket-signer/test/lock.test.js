@@ -56,6 +56,10 @@ test('fingerprint: save, then one touch opens the same wallet; storage holds onl
   const create = nav.calls[0][1];
   assert.equal(create.rp.id, 'pocket-signer.pages.dev');
   assert.equal(create.authenticatorSelection.userVerification, 'required');
+  assert.equal(create.attestation, 'none', 'the phone is not asked to say what device it is');
+  for (const name of [create.user.name, create.user.displayName]) {
+    assert.ok(!name.includes(s.address.slice(0, 6)) && !name.includes(s.address.slice(-4)), 'the passkey name (which may sync to Google or Apple) never shows the address');
+  }
   assert.equal(create.extensions.prf.eval.first.length, 32);
   const stored = storage.map.get(STORE_KEY);
   assert.ok(stored);

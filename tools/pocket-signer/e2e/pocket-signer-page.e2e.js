@@ -448,6 +448,21 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('Terms, Privacy and Legal notices open in a new tab; the key tab keeps its key', async () => {
+    const { page, context, problems } = await open();
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.locator('#wallet-card').waitFor();
+    const [legal] = await Promise.all([context.waitForEvent('page'), page.click('a[href="legal.html#privacy"]')]);
+    await legal.waitForLoadState();
+    assert.equal(new URL(legal.url()).pathname, '/legal.html');
+    for (const id of ['terms', 'privacy', 'fingerprint', 'notices']) assert.ok(await legal.locator(`#${id} h2`).isVisible(), id);
+    assert.equal(await legal.locator('script').count(), 0);
+    assert.ok(await page.locator('#wallet-card').isVisible(), 'the key tab is still open with its key');
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   await t.test('opened by another page (window.opener) it shows no key box', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();

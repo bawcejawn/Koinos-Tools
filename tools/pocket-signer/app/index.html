@@ -59,7 +59,7 @@
         </details>
       </div>
       <p class="fingerprint-tip" id="fingerprint-tip" hidden>👆 <strong>One-touch sign-in:</strong> open your key once below, then press "Save with fingerprint". Next time, your fingerprint opens it.</p>
-      <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab.</p>
+      <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab. By opening a key you agree to the <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms</a>.</p>
       <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.pages.dev</strong>. If it says anything else, close the tab.</p>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
@@ -99,6 +99,7 @@
         <h3>👆 Open with your fingerprint next time</h3>
         <p id="fingerprint-saved" class="ok" hidden>This key is saved on this phone. Next time, press "Open with fingerprint".</p>
         <p>Saves this key on this phone, locked by your fingerprint (or face or phone PIN). Next time, one touch opens it. The locked copy never leaves this phone and is useless without your fingerprint. Keep your backup too: a lost phone takes the saved copy with it. (If your passkeys sync with Google or iCloud, the locked copy still stays only on this phone.)</p>
+        <p class="hint">Pocket Signer never sees or stores your fingerprint: your phone checks it inside its own lock. <a href="legal.html#fingerprint" target="_blank" rel="noopener noreferrer">How the lock works</a></p>
         <button id="save-fingerprint" type="button">Save with fingerprint</button>
         <p class="status" id="fingerprint-status" role="status"></p>
       </div>
@@ -179,13 +180,17 @@
       <summary>How Pocket Signer keeps your key safe</summary>
       <ul>
         <li>Your key is never sent anywhere. Only signed transactions go to a Koinos node.</li>
-        <li>Nothing is saved in this browser. Disconnect, closing the tab, or 5 quiet minutes wipe it. (A browser may keep copies of typed text in memory until the tab closes, so close the tab when you are done.)</li>
+        <li>Your open key is held only in this tab. Disconnect, closing the tab, or 5 quiet minutes wipe it. (A browser may keep copies of typed text in memory until the tab closes, so close the tab when you are done.)</li>
+        <li>Only if you press "Save with fingerprint" is a copy kept on this phone, and only locked (encrypted). Pocket Signer never sees or stores your fingerprint, face or PIN: your phone checks it inside its own lock.</li>
         <li>This page loads only its own files: no ads, no trackers, no outside scripts.</li>
         <li>Nothing is signed until you press Sign in the "Check before you sign" box.</li>
         <li>For big savings, use a hardware wallet. Pocket Signer is for everyday amounts.</li>
       </ul>
       <p>Pocket Signer is an extra way in for phone users, next to wallets such as Kondor and Koin Vault. It is free and open source (MIT), made by <a href="https://koinos-tools.pages.dev/" target="_blank" rel="noopener noreferrer">Koinos Tools</a>.</p>
     </details>
+    <footer class="legal-links">
+      <p>By using Pocket Signer you agree to its <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>. It collects nothing about you: <a href="legal.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="legal.html#notices" target="_blank" rel="noopener noreferrer">Legal notices</a>. Free software, given as is, with no warranty. Not financial advice. (These open in a new tab; a minute away from this tab closes your open key.)</p>
+    </footer>
   </main>
   </div>
 </body>

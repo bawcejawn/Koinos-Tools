@@ -26,7 +26,10 @@ It lives on its own site (its own web address), so no other page can read it. Th
   another site, a new tab, "Don't share" or Disconnect asks again. The page also puts a site's request right under
   the link card and scrolls to it whenever the tab comes back to the front, and shows a big "Back to <site>"
   button after Sign and Cancel (it asks the browser to focus that tab; it never closes this one).
-- `app/`: the page (`index.html`, `app.js`, `pocket.css`).
+- `app/`: the page (`index.html`, `app.js`, `pocket.css`) and `legal.html`: Terms of Use, Privacy Policy, how the
+  fingerprint lock works, and Legal notices (Carl, 2026-12-19). It runs no script; the key page links to it in a new
+  tab only (leaving the key tab wipes the key). `test/legal.test.js` keeps its claims tied to the code (the nodes it
+  names are the CSP's, no attestation, the passkey name never shows the address).
 - `src/export.js`: writes the site's files: `npm run pocket-signer:export` puts them in `tools/pocket-signer/out/`.
 - `test/`: fast tests. `e2e/pocket-signer-page.e2e.js`: the page in a phone-sized browser with a pretend node
   (`npm run test:pocket-signer`). `e2e/pocket-signer-chain.e2e.js`: real sends on a local test chain (Docker,

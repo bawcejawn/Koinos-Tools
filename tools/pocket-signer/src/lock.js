@@ -129,9 +129,15 @@ export async function saveWithFingerprint(session, { nav = globalThis.navigator,
     credential = await nav.credentials.create({
       publicKey: {
         rp: { name: 'Pocket Signer', id: rpId },
-        user: { id: rand(16), name: `Pocket Signer ${address.slice(0, 6)}…${address.slice(-4)}`, displayName: `Pocket Signer key ${address.slice(0, 6)}…${address.slice(-4)}` },
+        // A plain name, never the address: passkeys may sync to Google or Apple, and the name with them. Only one key is
+        // saved at a time (STORE_KEY), so the date is enough to tell passkeys apart (review 2026-12-19).
+        user: { id: rand(16), name: `Pocket Signer key (saved ${now.toISOString().slice(0, 10)})`, displayName: `Pocket Signer key (saved ${now.toISOString().slice(0, 10)})` },
         challenge: rand(32),
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        // No attestation: the phone is not asked to prove what device or maker it is. No fingerprint data ever comes
+        // back from a passkey: the phone checks the finger inside its own lock. This file reads only the credential id
+        // and the prf secret, and ignores the rest of the answer (public key, authenticator flags).
+        attestation: 'none',
         authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
         timeout: 120_000,
         extensions: { prf: { eval: { first: salt } } },
