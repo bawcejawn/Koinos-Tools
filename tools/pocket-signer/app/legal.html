@@ -23,7 +23,7 @@
       <h2 id="short-title">The short version</h2>
       <ul>
         <li><strong>Your key, your coins, your job.</strong> Pocket Signer is free software that runs in your own browser. We never see, hold or keep your key or your coins, and nobody can get them back for you.</li>
-        <li><strong>We collect nothing.</strong> No account, no sign-up, no cookies, no analytics, no ads, no trackers. There is no Pocket Signer server.</li>
+        <li><strong>We collect nothing.</strong> No account, no sign-up, no cookies, no analytics, no ads, no trackers. There is no Pocket Signer server that receives your data (Cloudflare only serves the page's files).</li>
         <li><strong>Your fingerprint never leaves your phone's own lock.</strong> Pocket Signer never sees, receives or stores your fingerprint, face or phone PIN.</li>
         <li><strong>Sends are final.</strong> A signed transaction on the Koinos blockchain cannot be undone. Check every send before you press Sign.</li>
         <li><strong>No promises.</strong> The software is given "as is", with no warranty. Use it for everyday amounts; keep big savings in a hardware wallet.</li>
@@ -93,9 +93,9 @@
 
       <h3>What stays on your own device</h3>
       <ul>
-        <li><strong>Your private key</strong>, while it is open: only in the memory of that browser tab. Disconnect, closing the tab, leaving the page or 5 quiet minutes wipe it. It is never sent anywhere.</li>
+        <li><strong>Your private key</strong>, while it is open: only in the memory of that browser tab. Disconnect, closing the tab, leaving the page, 5 quiet minutes, or a minute with the tab in the background wipe it. It is never sent anywhere.</li>
         <li><strong>The fingerprint-locked copy</strong>, only if you press "Save with fingerprint": your key, encrypted, in this website's storage in your browser on this phone. It cannot be opened without your passkey. "Forget the saved key" deletes it.</li>
-        <li><strong>"Address shared with a site"</strong>, only while a linked tab is open: the site's name and your public address, so you are not asked twice. It is deleted when the tab closes, when you press Disconnect or "Don't share".</li>
+        <li><strong>"Address shared with a site"</strong>, only while a linked tab is open: the site's web address and your public address, so you are not asked twice. It is deleted when the tab closes (a browser that reopens a closed tab may bring it back), or when you press Disconnect or "Don't share".</li>
         <li><strong>Backup files</strong>, only if you save one: wherever you save them. A password-locked backup holds your key encrypted; the plain backup (under Advanced) holds it as plain text.</li>
       </ul>
 
@@ -121,20 +121,20 @@
       <p><strong>Pocket Signer never sees, receives or stores your fingerprint, your face or your phone PIN.</strong> Nobody else gets them from Pocket Signer either: there is nothing to send and no server to send it to.</p>
       <p>"Save with fingerprint" uses a <em>passkey</em>, the same standard (WebAuthn) that banks and big websites use for sign-in. Here is what happens:</p>
       <ol class="steps">
-        <li>Your phone makes a new passkey for pocket-signer.pages.dev and asks for your fingerprint, face or PIN. That check happens inside your phone's own secure lock. Websites cannot read it, and Pocket Signer only learns "yes, it matched".</li>
+        <li>Your phone makes a new passkey for pocket-signer.pages.dev and asks for your fingerprint, face or PIN. That check happens inside your phone's own secure lock. Websites cannot read it: Pocket Signer gets back no fingerprint data at all, only a passkey id and a secret (step 2), and keeps nothing else.</li>
         <li>The passkey gives Pocket Signer back a secret number that only it can make, and only for this website.</li>
         <li>Pocket Signer uses that number to lock (encrypt, AES-256) your key, saves the locked copy in this phone's browser, then wipes the number.</li>
         <li>Next time, one touch makes the passkey give the same number again, which opens the locked copy.</li>
       </ol>
-      <p>What is saved on your phone: the locked copy of your key, your public address, a random passkey id and the date. No picture, map or code of your fingerprint is ever saved by Pocket Signer, because Pocket Signer never has one.</p>
-      <p>Your phone's password list keeps the passkey, named "Pocket Signer" with the start and end of your public address. If your passkeys sync with Google Password Manager or iCloud Keychain, the passkey and that name sync too, under Google's or Apple's own privacy policy. The locked copy of your key never syncs: it stays on this phone only. Keep your backup: if this phone is lost, the saved copy goes with it.</p>
+      <p>What is saved on your phone: the locked copy of your key, your public address, a random passkey id, two random numbers used by the lock (a salt and a nonce) and the date. No picture, map or code of your fingerprint is ever saved by Pocket Signer, because Pocket Signer never has one.</p>
+      <p>Your phone's password list keeps the passkey, named "Pocket Signer key" with the date you saved it (never your address). If your passkeys sync with Google Password Manager or iCloud Keychain, the passkey syncs too, under Google's or Apple's own privacy policy. The locked copy of your key never syncs: it stays on this phone only. Keep your backup: if this phone is lost, the saved copy goes with it.</p>
       <p>The fingerprint lock is a convenience, not a backup. Anyone who can unlock your phone with your fingerprint, face or PIN can also open the saved key, so keep your phone's lock private.</p>
     </section>
 
     <section class="app-card" id="notices" aria-labelledby="notices-title">
       <h2 id="notices-title">Legal notices</h2>
       <ul>
-        <li><strong>Open source.</strong> Pocket Signer is MIT licensed. Its source and tests are public at <a href="https://github.com/bawcejawn/Koinos-Tools" target="_blank" rel="noopener noreferrer">github.com/bawcejawn/Koinos-Tools</a> (tools/pocket-signer). Bundled libraries keep their own licenses: koilib (MIT) and long (Apache 2.0); their license files are published with this site. <a href="version.json" target="_blank" rel="noopener noreferrer">version.json</a> lists the exact source commit and a fingerprint (sha256) of every file.</li>
+        <li><strong>Open source.</strong> Pocket Signer is MIT licensed. Its source and tests are public at <a href="https://github.com/bawcejawn/Koinos-Tools" target="_blank" rel="noopener noreferrer">github.com/bawcejawn/Koinos-Tools</a> (tools/pocket-signer). Bundled libraries keep their own licenses: koilib (MIT, with the MIT libraries listed in koinos.min.js.LICENSE.txt) and long (Apache 2.0); their license files are published with this site. <a href="version.json" target="_blank" rel="noopener noreferrer">version.json</a> lists the exact source commit and a fingerprint (sha256) of every file.</li>
         <li><strong>Not affiliated.</strong> Pocket Signer is an independent community project. It is not made, endorsed or checked by Koinos Group, the Koinos Foundation, Kondor, Koin Vault, Google, Apple or Cloudflare. Names and marks belong to their owners and are used only to describe what works with what.</li>
         <li><strong>Risk.</strong> Coins and tokens are risky and their prices can swing or drop to zero. Software, phones and blockchains can fail. Use Pocket Signer for everyday amounts, and keep big savings in a hardware wallet.</li>
         <li><strong>Scam warning.</strong> We never message anyone first, never offer support in direct messages, and never ask for a key, seed, backup file or password. Only type your key at exactly https://pocket-signer.pages.dev.</li>

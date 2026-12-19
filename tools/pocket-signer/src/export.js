@@ -168,7 +168,7 @@ export const NOT_FOUND_HTML = `<!DOCTYPE html>
 <body>
   <main>
     <h1>Page not found</h1>
-    <p>There is nothing at this address. Pocket Signer has only one page.</p>
+    <p>There is nothing at this address.</p>
     <p><a href="/">Open Pocket Signer</a> · <a href="/legal.html">Terms, Privacy and Legal notices</a></p>
   </main>
 </body>

@@ -65,6 +65,12 @@ test('the key page links to Terms, Privacy and Legal notices in a new tab, and s
     const link = new RegExp(`<a href="legal\\.html#${part}" target="_blank" rel="noopener noreferrer">`);
     assert.match(index, link, `legal.html#${part} opens in a new tab (leaving this tab wipes the key)`);
   }
+  const links = [...index.matchAll(/<a [^>]*href="legal\.html[^"]*"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 5);
+  for (const a of links) {
+    assert.match(a, /target="_blank"/, `${a}: a same-tab link would wipe the open key`);
+    assert.match(a, /rel="noopener noreferrer"/, a);
+  }
   assert.doesNotMatch(index, /Nothing is saved in this browser/, 'the fingerprint lock does save a locked copy: say so');
   assert.match(index, /never sees or stores your fingerprint/);
   assert.match(NOT_FOUND_HTML, /href="\/legal\.html"/);
