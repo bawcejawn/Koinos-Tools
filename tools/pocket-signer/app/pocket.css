@@ -27,3 +27,6 @@
 #token-warnings { margin: .2rem 0; padding-left: 1.1rem; }
 #token-warnings li { margin: .3rem 0; word-break: break-word; }
 .big-button { display: block; width: 100%; font-size: 1.15rem; font-weight: 700; padding: .9rem 1rem; }
+.legal-links { margin-top: 1.5rem; font-size: .9rem; color: var(--muted, inherit); }
+main.legal { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+main.legal h3 { margin: 1rem 0 .3rem; font-size: 1.02rem; }

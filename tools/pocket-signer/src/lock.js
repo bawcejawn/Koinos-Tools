@@ -132,6 +132,10 @@ export async function saveWithFingerprint(session, { nav = globalThis.navigator,
         user: { id: rand(16), name: `Pocket Signer ${address.slice(0, 6)}…${address.slice(-4)}`, displayName: `Pocket Signer key ${address.slice(0, 6)}…${address.slice(-4)}` },
         challenge: rand(32),
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        // No attestation: the phone is not asked to say what device or maker it is. Nothing about the person or
+        // their fingerprint ever comes back from a passkey: the phone checks the finger inside its own lock and
+        // returns only the prf secret (and a credential id).
+        attestation: 'none',
         authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
         timeout: 120_000,
         extensions: { prf: { eval: { first: salt } } },

@@ -16,7 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { SITE_FILES } from '../../wallet-scanner/src/scanner.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-export const APP_FILES = ['index.html', 'app.js', 'pocket.css'];
+// legal.html: Terms of Use, Privacy Policy and Legal notices (Carl, 2026-12-19). It runs no script, so it can never
+// touch a key; it is a page of plain text next to the key page, like 404.html.
+export const APP_FILES = ['index.html', 'app.js', 'pocket.css', 'legal.html'];
 export const LIB = ['long/index.js', 'long/LICENSE', 'koilib/koinos.min.js', 'koilib/koinos.min.js.LICENSE.txt', 'koilib/LICENSE'];
 // The exact koilib and long builds the page may ship (koilib 10.0.0, long 5.3.2). The export refuses any other
 // bytes, so nothing that runs during an install can swap the code that holds the key (A Few Pools review,
@@ -38,6 +40,7 @@ Do not edit these files here. They are made from the source in https://github.co
 (tools/pocket-signer/, tested there) by \`npm run pocket-signer:export\`.
 
 MIT licensed. Bundled: koilib and long (pinned builds, their own MIT/Apache licenses).
+Terms of Use, Privacy Policy and Legal notices: \`legal.html\` (a page with no script).
 \`version.json\` lists the source commit and the sha256 of every file published here.
 
 ## Rules for this site
@@ -166,7 +169,7 @@ export const NOT_FOUND_HTML = `<!DOCTYPE html>
   <main>
     <h1>Page not found</h1>
     <p>There is nothing at this address. Pocket Signer has only one page.</p>
-    <p><a href="/">Open Pocket Signer</a></p>
+    <p><a href="/">Open Pocket Signer</a> · <a href="/legal.html">Terms, Privacy and Legal notices</a></p>
   </main>
 </body>
 </html>
