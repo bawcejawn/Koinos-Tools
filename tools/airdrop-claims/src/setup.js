@@ -265,7 +265,7 @@ export async function setupClaims({
 export const RC_PER_CLAIM = 5_000_000n; // build 3: about 4.5 million (each payout is measured: two balance reads)
 // A first-come airdrop: approve (or send) + create + open in one transaction (measured in the e2e test), and one claim with
 // the holders' check (it also reads the holders' token).
-export const RC_FIRST_COME_CREATE = 18_000_000n; // measured 8.1 million (build 3 measures every token move)
+export const RC_FIRST_COME_CREATE = 20_000_000n; // measured 9.7 million with the approve back to 0 (audit 2026-12-19)
 export const RC_FIRST_COME_CLAIM = 8_000_000n; // build 3: about 3.3 million with the holders' check
 export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
 
