@@ -39,7 +39,7 @@ export const MESSAGES = {
     [1, 'template', 'string'], [2, 'koin', 'address'], [3, 'owner', 'address'], [4, 'rules', 'msg:rules'],
     [5, 'paused', 'bool'], [6, 'sold', 'uint64'], [7, 'big_open', 'uint64'], [8, 'free_day', 'uint64'],
     [9, 'free_used', 'uint64'], [10, 'paid_senders', 'list:address'], [11, 'setup_transaction', 'bytes'],
-    [12, 'setup_height', 'uint64'], [13, 'gift_used', 'uint64'],
+    [12, 'setup_height', 'uint64'], [13, 'gift_used', 'uint64'], [14, 'offered_owner', 'address'],
   ],
   // A payment token's prices. price_1d / price_7d / price_30d: what 1,000 Mana a day costs for the whole term
   // (0 = that term is not offered). big_per_1000: what 1,000 Mana of a big-upload ticket costs; big_min_mana: the
@@ -160,7 +160,8 @@ export const METHODS = [
   ['set_open', 'open_rules', 'empty_object', false, 'Owner only: turn open mode on or off, and set its limits and covered contracts'],
   ['set_open_block', 'open_block_args', 'open_wallet', false, 'Owner only: stop (or allow again) open play for one wallet, for abuse'],
   ['set_paused', 'paused_args', 'empty_object', false, 'Owner only: stop (or restart) paying for anything and selling'],
-  ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: hand the station to another wallet'],
+  ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: offer the station to another wallet (it takes it with accept_owner); no address cancels the offer'],
+  ['accept_owner', 'empty_object', 'empty_object', false, 'The offered wallet takes the station (signed by that wallet)'],
   ['withdraw', 'withdraw_args', 'empty_object', false, 'Owner only: send KOIN from the station back to a wallet'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set up the station once, right after upload (signed by the station address); upgrade wallet or none (sealed for good)'],
 ];
@@ -178,5 +179,6 @@ export const EVENTS = {
   'mana_sponsor.paused_set': 'paused_args',
   'mana_sponsor.open_set': 'open_rules',
   'mana_sponsor.open_blocked': 'open_block_args',
+  'mana_sponsor.owner_offered': 'address_arg',
   'mana_sponsor.owner_set': 'address_arg',
 };

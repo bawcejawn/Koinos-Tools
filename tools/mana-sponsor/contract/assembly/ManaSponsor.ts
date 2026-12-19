@@ -84,6 +84,15 @@ function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
 }
 
+// A Koinos address with a correct checksum: a typo can't hand the station (or its payments) to a dead address.
+function isCheckedAddress(a: Uint8Array): bool {
+  if (!isAddress(a)) return false;
+  const h1 = System.hash(Crypto.multicodec.sha2_256, a.slice(0, 21))!;
+  const h2 = System.hash(Crypto.multicodec.sha2_256, h1.slice(2))!;
+  for (let k = 0; k < 4; k++) if (h2[2 + k] != a[21 + k]) return false;
+  return true;
+}
+
 function hasAddress(list: Array<Uint8Array>, a: Uint8Array): bool {
   for (let i = 0; i < list.length; i++) if (Arrays.equal(list[i], a)) return true;
   return false;
@@ -426,7 +435,7 @@ export class ManaSponsor {
   }
 
   // Open mode: any wallet, within the open limits, on the covered contracts only, signed by that wallet.
-  // `record` is true only when the chain asks (authorize): would_pay has no transaction, so no signature to check.
+  // The payee's signature is checked in paysFor (would_pay has no transaction, so no signature to check).
   // p: the wallet's list record, if any (its plan, free Mana or gift has ended, or it is 0).
   openPays(o: sponsor.open_rules, p: sponsor.plan | null, payee: Uint8Array, rc: u64, ops: Array<protocol.operation>, now: u64, mana: u64, r: sponsor.rules, c: sponsor.counters, record: bool): bool {
     this.kind = "open";
@@ -470,7 +479,6 @@ export class ManaSponsor {
       if (hourLeft < shared) shared = hourLeft;
     }
     if (mana < rc + r.keep_mana + c.big_open) { this.why = "the station is low on Mana"; return false; }
-    if (record && !isSignedBy(payee)) { this.why = "the wallet it is counted against must sign the transaction"; return false; }
     const today = dayLeft < shared ? dayLeft : shared;
     this.left = today - rc;
     this.leftWeek = (o.wallet_week > 0 ? weekLeft : today) - rc;
@@ -529,6 +537,9 @@ export class ManaSponsor {
     if (!isAddress(payee)) return false;
     const rc = System.getTransactionField("header.rc_limit")!.uint64_value;
     System.setSystemBufferSize(this.tickets.has(payee) ? BIG_TX_BUFFER : TX_BUFFER);
+    // Every kind (sender, ticket, open): the wallet the transaction is counted against signed it, so nobody can use
+    // up another wallet's Mana, plan or ticket with their own key.
+    if (!isSignedBy(payee)) return false;
     return this.decide(i, payee, rc, txOps(), true);
   }
 
@@ -738,7 +749,7 @@ export class ManaSponsor {
   checkRules(r: sponsor.rules): void {
     System.require(r.max_rc > 0 && r.max_rc <= MAX_RC_HARD, "max_rc: more than 0, at most 1,000 Mana");
     System.require(r.free_day_cap <= MAX_MANA_DAY && r.sell_cap <= MAX_MANA_DAY && r.big_cap <= MAX_MANA_DAY, "daily caps: at most 1,000,000 Mana");
-    System.require(r.treasury.length == 0 || (isAddress(r.treasury) && !Arrays.equal(r.treasury, this.contractId)), "treasury: a wallet address (not the station), or empty for the owner");
+    System.require(r.treasury.length == 0 || (isCheckedAddress(r.treasury) && !Arrays.equal(r.treasury, this.contractId)), "treasury: a wallet address (checked, not the station), or empty for the owner");
     System.require(r.keep_mana <= MAX_KEEP, "Mana to keep: at most 1,000,000,000");
     System.require(r.min_plan_mana <= MAX_MANA_DAY && r.gift_day_cap <= MAX_MANA_DAY, "plan and gift amounts: at most 1,000,000 Mana");
   }
@@ -937,13 +948,28 @@ export class ManaSponsor {
     return new sponsor.empty_object();
   }
 
+  // Two steps, so a typo can never lose the station: the owner offers it (no address cancels the offer), and the
+  // offered wallet takes it with accept_owner, signed by that wallet.
   set_owner(args: sponsor.address_arg): sponsor.empty_object {
     const i = this.ready();
     this.requireOwner(i);
-    System.require(isAddress(args.address) && !Arrays.equal(args.address, this.contractId) && !Arrays.equal(args.address, i.koin), "owner: a wallet address other than the station");
-    i.owner = args.address;
+    System.require(args.address.length == 0 || (isCheckedAddress(args.address) && !Arrays.equal(args.address, this.contractId) && !Arrays.equal(args.address, i.koin)), "owner: a wallet address (checked) other than the station");
+    i.offered_owner = args.address;
     this.info.put(i);
-    System.event("mana_sponsor.owner_set", Protobuf.encode(args, sponsor.address_arg.encode), [args.address]);
+    System.event("mana_sponsor.owner_offered", Protobuf.encode(args, sponsor.address_arg.encode), [i.owner]);
+    return new sponsor.empty_object();
+  }
+
+  accept_owner(): sponsor.empty_object {
+    const i = this.ready();
+    System.require(i.offered_owner.length > 0, "the station is not offered to anyone");
+    this.requireSigner(i.offered_owner);
+    i.owner = i.offered_owner;
+    i.offered_owner = new Uint8Array(0);
+    this.info.put(i);
+    const e = new sponsor.address_arg();
+    e.address = i.owner;
+    System.event("mana_sponsor.owner_set", Protobuf.encode(e, sponsor.address_arg.encode), [i.owner]);
     return new sponsor.empty_object();
   }
 
@@ -984,7 +1010,7 @@ export class ManaSponsor {
       "upload the station with all three 'authorizes' options on, so its key can never act for it"
     );
     System.require(isAddress(args.koin) && !Arrays.equal(args.koin, this.contractId), "koin: the KOIN contract's address");
-    System.require(isAddress(args.owner) && !Arrays.equal(args.owner, this.contractId) && !Arrays.equal(args.owner, args.koin), "owner: a wallet address other than the station");
+    System.require(isCheckedAddress(args.owner) && !Arrays.equal(args.owner, this.contractId) && !Arrays.equal(args.owner, args.koin), "owner: a wallet address (checked) other than the station");
     System.require(args.rules != null, "rules: the station's limits");
     this.checkRules(args.rules!);
     const n = new sponsor.station_info();
@@ -1006,8 +1032,10 @@ export class ManaSponsor {
     const i = this.info.get()!;
     if (i.template.length == 0) return new authority.authorize_result(isSignedBy(this.contractId));
     if (args.type == authority.authorization_type.transaction_application) return new authority.authorize_result(this.paysFor(i));
+    // Only its own KOIN transfer (withdraw): never a yes for a payment token or any other contract it calls.
     if (args.type == authority.authorization_type.contract_call && args.call != null) {
-      return new authority.authorize_result(Arrays.equal(args.call!.caller, this.contractId));
+      const c = args.call!;
+      return new authority.authorize_result(Arrays.equal(c.caller, this.contractId) && Arrays.equal(c.contract_id, i.koin) && c.entry_point == TRANSFER);
     }
     if (args.type == authority.authorization_type.contract_upload) return new authority.authorize_result(this.upgrade.allowsUpload());
     return new authority.authorize_result(false);

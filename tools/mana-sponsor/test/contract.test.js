@@ -57,7 +57,15 @@ test('the terms shown before buying are the contract\'s own words: no refunds, n
 test('the rules the contract promises are in its code', () => {
   const authorize = body('authorize');
   assert.match(authorize, /template\.length == 0\) return new authority\.authorize_result\(isSignedBy\(this\.contractId\)\)/);
-  assert.match(authorize, /args\.call!\.caller, this\.contractId/);
+  // Only its own KOIN transfer (withdraw) gets a yes for a contract call (audit 3, Dec 19).
+  assert.match(authorize, /Arrays\.equal\(c\.caller, this\.contractId\) && Arrays\.equal\(c\.contract_id, i\.koin\) && c\.entry_point == TRANSFER/);
+  // The payee signed, on every kind of payment (audit 3).
+  assert.match(body('paysFor'), /if \(!isSignedBy\(payee\)\) return false;\s*return this\.decide/);
+  // Handing over takes two steps and a checked address.
+  assert.match(body('set_owner'), /i\.offered_owner = args\.address/);
+  assert.match(body('set_owner'), /isCheckedAddress\(args\.address\)/);
+  assert.match(body('accept_owner'), /requireSigner\(i\.offered_owner\)/);
+  assert.match(body('checkRules'), /isCheckedAddress\(r\.treasury\)/);
   assert.match(authorize, /return new authority\.authorize_result\(false\);/); // never an upload
   const decide = body('decide') + body('senderPays') + body('ticketPays');
   assert.match(body('paysFor'), /getCaller\(\)\.caller\.length != 0\) return false/);
@@ -169,7 +177,7 @@ test('sponsored transactions: the station pays, the sender is the payee', () => 
 
 test('open mode: off unless the owner turns it on, every guard in its code (Carl, 2026-12-18)', () => {
   const open = body('openPays');
-  for (const rule of ['r.max_rc', 'this.contractId', 'TRANSFER', 'APPROVE', 'BURN', 'this.covers', 'wallet_day', 'wallet_week', 'pool_day', 'hour_pct', 'keep_mana', 'big_open', 'isSignedBy(payee)']) {
+  for (const rule of ['r.max_rc', 'this.contractId', 'TRANSFER', 'APPROVE', 'BURN', 'this.covers', 'wallet_day', 'wallet_week', 'pool_day', 'hour_pct', 'keep_mana', 'big_open']) {
     assert.ok(open.includes(rule), rule);
   }
   // Only a wallet with nothing running on the list is an open wallet, and only while open mode is on.
@@ -177,8 +185,6 @@ test('open mode: off unless the owner turns it on, every guard in its code (Carl
   assert.match(body('decide'), /o != null && o\.on/);
   assert.match(body('set_open'), /requireOwner\(i\)/);
   assert.match(body('set_open'), /t\.entry_point != TRANSFER && t\.entry_point != APPROVE && t\.entry_point != BURN/);
-  // The signature is checked only when the chain asks (would_pay has no transaction).
-  assert.match(open, /record && !isSignedBy\(payee\)/);
   // Review fixes: a blocked wallet is refused first; a wallet that used list Mana today gets no second allowance.
   assert.match(open, /w != null && w\.blocked/);
   assert.match(open, /p != null && p\.day == now \/ DAY && p\.used_today > 0/);

@@ -107,6 +107,7 @@ export namespace sponsor {
       if (message.setup_transaction.length != 0) { writer.uint32(90); writer.bytes(message.setup_transaction); }
       if (message.setup_height != 0) { writer.uint32(96); writer.uint64(message.setup_height); }
       if (message.gift_used != 0) { writer.uint32(104); writer.uint64(message.gift_used); }
+      if (message.offered_owner.length != 0) { writer.uint32(114); writer.bytes(message.offered_owner); }
     }
 
     static decode(reader: Reader, length: i32): station_info {
@@ -128,6 +129,7 @@ export namespace sponsor {
           case 11: message.setup_transaction = reader.bytes(); break;
           case 12: message.setup_height = reader.uint64(); break;
           case 13: message.gift_used = reader.uint64(); break;
+          case 14: message.offered_owner = reader.bytes(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -147,6 +149,7 @@ export namespace sponsor {
     setup_transaction: Uint8Array = new Uint8Array(0);
     setup_height: u64 = 0;
     gift_used: u64 = 0;
+    offered_owner: Uint8Array = new Uint8Array(0);
   }
 
   export class price {

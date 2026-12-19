@@ -41,6 +41,7 @@ message station_info {
   bytes setup_transaction = 11;
   uint64 setup_height = 12 [jstype = JS_STRING];
   uint64 gift_used = 13 [jstype = JS_STRING];
+  bytes offered_owner = 14 [(koinos.btype) = ADDRESS];
 }
 
 message price {

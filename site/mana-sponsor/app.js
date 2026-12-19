@@ -227,6 +227,7 @@ async function showOwnerTools() {
   const isOwner = Boolean(owner && me() === owner);
   $('owner-tools').hidden = !isOwner;
   $('owner-only').hidden = isOwner;
+  $('accept-row').hidden = !(state.read?.info.offeredOwner && me() === state.read.info.offeredOwner);
   if (!isOwner) return;
   const r = state.read.info.rules;
   // Always this station's values (never the last station's): Save sends every field, payments address included.
@@ -312,6 +313,15 @@ $('g-save').addEventListener('click', async () => {
 $('r-save').addEventListener('click', () => ownerAction('remove_sender', { sender: $('r-address').value.trim() }));
 $('pause').addEventListener('click', () => ownerAction('set_paused', { paused: !state.read?.info.paused }));
 $('o-save').addEventListener('click', () => ownerAction('set_owner', { owner: $('o-new').value.trim() }));
+$('o-accept').addEventListener('click', () => {
+  clearReview();
+  try {
+    needStation();
+    if (me() !== state.read.info.offeredOwner) throw new Error('This station is not offered to your wallet.');
+    buildOwnerOperation(state.station, 'accept_owner').then((op) => review({ lines: [`Station: ${state.station}`, ...ownerReview('accept_owner', {}, { station: state.station }).slice(1)], operations: [op] }))
+      .catch((e) => say('status', plainError(e), 'bad'));
+  } catch (e) { say('status', plainError(e), 'bad'); }
+});
 $('w-save').addEventListener('click', () => {
   try {
     ownerAction('withdraw', { to: $('w-to').value.trim() || me(), value: parseAmount($('w-amount').value, 8) });

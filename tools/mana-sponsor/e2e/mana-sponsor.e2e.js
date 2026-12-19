@@ -170,6 +170,12 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await refused(sponsored(S2, { ops: await Promise.all(Array.from({ length: 11 }, () => balanceCall())) }));
     const reasons = await wouldPay(provider, STATION, { sender: S2.getAddress(), rc: RC, contract: KOIN, entryPoint: 0x5c721497 });
     assert.match(reasons.reason, /listed contracts/);
+    // Someone else's key can't use S2's Mana (audit 3, Dec 19): the payee must sign.
+    const usedBefore = (await readSender(provider, STATION, S2.getAddress())).usedToday;
+    const sneaky = new Transaction({ signer: fresh(), provider, options: sponsoredOptions({ station: STATION, sender: S2.getAddress(), rcLimit: RC }) });
+    await sneaky.pushOperation(await balanceCall());
+    await refused(sneaky.send());
+    assert.equal((await readSender(provider, STATION, S2.getAddress())).usedToday, usedBefore);
   });
 
   await t.test('a sender allowed transfers can send tokens on the station\'s Mana', async () => {
@@ -315,6 +321,11 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await up.wait('byBlock', 60_000);
     ticket = await readTicket(provider, STATION, U.getAddress());
     assert.equal(ticket.remaining, 40n * MANA);
+    // Someone else's key can't spend U's ticket (audit 3, Dec 19): the payee must sign.
+    const sneaky = new Transaction({ signer: fresh(), provider, options: sponsoredOptions({ station: STATION, sender: U.getAddress(), rcLimit: 5n * MANA }) });
+    await sneaky.pushOperation(await balanceCall(U.getAddress()));
+    await refused(sneaky.send());
+    assert.equal((await readTicket(provider, STATION, U.getAddress())).remaining, 40n * MANA);
     // More than what is left, or another contract: refused.
     const over = new Transaction({ signer: U, provider, options: sponsoredOptions({ station: STATION, sender: U.getAddress(), rcLimit: 41n * MANA }) });
     await over.pushOperation(upload);
@@ -640,6 +651,30 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await sponsored(S2); // the list still works
   });
 
+  await t.test('practice of Carl\'s mainnet set-up: upgrade wallet, KOIN in, open mode with Knode\'s numbers, a guest wallet plays', async () => {
+    const carlKey = await funded('300');
+    const upgrader = fresh().getAddress(); // stands in for Carl's separate upgrade-only Kondor account
+    const r = await setupStation({ provider, nodeUrl, signer: carlKey, bytecode, settings: { koin: KOIN, owner: OWNER, rules, upgrader }, network: 'test' });
+    assert.ok(r.read.proven && r.read.sealed);
+    assert.equal(r.read.upgrade.upgrader, upgrader);
+    assert.equal(r.read.upgrade.sealed, false);
+    const station = carlKey.getAddress();
+    const does = (kind, args) => buildOwnerOperation(station, kind, args)
+      .then((op) => sendStationOperations({ provider, signer: owner, station, operations: [op], network: 'test' }));
+    await does('set_open', { on: true, walletDay: 60n * MANA, walletWeek: 420n * MANA, poolDay: 20_000n * MANA, hourPct: 10, targets: [{ contract: TKN }] });
+    const o = await readOpen(provider, station);
+    assert.deepEqual([o.walletDay, o.walletWeek, o.poolDay, o.hourPct], [60n * MANA, 420n * MANA, 20_000n * MANA, 10]);
+    const guest = fresh(); // a brand-new guest wallet: no KOIN, never registered
+    const w = await wouldPay(provider, station, { sender: guest.getAddress(), rc: RC, contract: TKN, entryPoint: 0x5c721497 });
+    assert.ok(w.ok && w.kind === 'open', w.reason);
+    const tx = new Transaction({ signer: guest, provider, options: sponsoredOptions({ station, sender: guest.getAddress(), rcLimit: RC }) });
+    await tx.pushOperation(await balanceCall());
+    const receipt = await tx.send();
+    assert.ok(!receipt.reverted);
+    await tx.wait('byBlock', 60_000);
+    assert.equal((await readOpenWallet(provider, station, guest.getAddress())).usedDay, RC);
+  });
+
   await t.test('the owner takes KOIN back out; nobody else can', async () => {
     const before = BigInt((await chain.koin.functions.balanceOf({ owner: OWNER })).result?.value ?? '0');
     await ownerDoes('withdraw', { to: OWNER, value: 10n * E8 });
@@ -772,9 +807,21 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(errors, []);
   });
 
-  await t.test('the owner hands the station over; the old owner can do nothing', async () => {
+  await t.test('the owner offers the station, the new owner accepts it; the old owner can do nothing', async () => {
     const next = await funded('20');
+    const someone = await funded('20');
+    await assert.rejects(ownerDoes('accept_owner', {}, someone), /not offered|reverted/i);
     await ownerDoes('set_owner', { owner: next.getAddress() });
+    let offered = await readStation({ provider, nodeUrl }, STATION);
+    assert.equal(offered.info.owner, OWNER, 'nothing changes until it is accepted');
+    assert.equal(offered.info.offeredOwner, next.getAddress());
+    await assert.rejects(ownerDoes('accept_owner', {}, someone), /authority|reverted/i);
+    await ownerDoes('set_owner', { owner: '' }); // cancel
+    offered = await readStation({ provider, nodeUrl }, STATION);
+    assert.equal(offered.info.offeredOwner, '');
+    await assert.rejects(ownerDoes('accept_owner', {}, next), /not offered|reverted/i);
+    await ownerDoes('set_owner', { owner: next.getAddress() });
+    await ownerDoes('accept_owner', {}, next);
     await assert.rejects(ownerDoes('set_paused', { paused: true }), /authority|reverted/i);
     await ownerDoes('set_paused', { paused: true }, next);
     const s = await readStation({ provider, nodeUrl }, STATION);

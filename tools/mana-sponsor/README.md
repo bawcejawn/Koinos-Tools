@@ -17,7 +17,12 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
   straight to the owner (or the treasury the owner set): the contract checks the full price arrived, and never holds
   money. **No refunds** (Carl, 2026-12-11). All plans together are capped by `sell_cap`; `min_plan_mana` is the smallest.
 - **Big-upload tickets**: Mana for uploading or calling the payee's own contract, for 24 hours ($0.05 per 1,000 Mana,
-  at least 5,000 Mana to start). All tickets together are capped by `big_cap`.
+  at least 5,000 Mana to start). All tickets together are capped by `big_cap`. The transaction must carry the payee's
+  own signature, like every sponsored transaction (a contract whose uploads only an upgrade wallet may sign can't use one).
+- **Every sponsored transaction must be signed by its payee** (audit, Dec 19): nobody can spend another wallet's Mana,
+  plan or ticket with their own key. Handing the station over takes two steps (`set_owner` offers, the new owner signs
+  `accept_owner`), and the owner and treasury addresses are checksum-checked. The station's only yes to a contract call
+  is its own KOIN transfer in `withdraw`.
 - **Open mode** (template `/3`, Carl 2026-12-18; off until the owner turns it on with `set_open`): ANY wallet that has no
   running plan, free Mana or gift on the list is paid for, with no sign-up and no owner action per wallet. The owner
   sets, and can change any time (new values count from the next transaction):

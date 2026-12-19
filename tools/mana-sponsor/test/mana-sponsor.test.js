@@ -186,3 +186,14 @@ test('open mode review fixes: block a wallet, "any method" warned, 0x0 refused, 
   const open = normalizeOpen({ rules: { on: true, wallet_day: String(20n * MANA), pool_day: '1', targets: [{ contract: A }] } });
   assert.deepEqual(openWalletLines(open, normalizeOpenWallet({ wallet: A, blocked: true }), NOW), ['Open play: the owner stopped it for this wallet.']);
 });
+
+test('handing the station over: an offer, then the new owner accepts (audit 3, Dec 19)', async () => {
+  const { buildOwnerOperation, ENTRY, normalizeInfo: info } = await import('../src/sponsor.js');
+  assert.match(ownerReview('set_owner', { owner: A }, { station: B }).join('\n'), /Nothing changes until that wallet accepts it/);
+  assert.match(ownerReview('set_owner', { owner: '' }, { station: B }).join('\n'), /Cancel the offer/);
+  assert.match(ownerReview('accept_owner', {}, { station: B }).join('\n'), /your wallet becomes its owner/);
+  assert.equal((await buildOwnerOperation(B, 'accept_owner')).call_contract.entry_point, ENTRY.accept_owner);
+  assert.equal((await buildOwnerOperation(B, 'set_owner', { owner: '' })).call_contract.entry_point, ENTRY.set_owner);
+  await assert.rejects(buildOwnerOperation(B, 'set_owner', { owner: `${A.slice(0, -1)}${A.at(-1) === 'p' ? 'q' : 'p'}` }), /checked/);
+  assert.match(stationLines(info({ owner: A, offered_owner: B, rules: {} }), 0n).join('\n'), /offered to 199c.*not accepted yet/);
+});

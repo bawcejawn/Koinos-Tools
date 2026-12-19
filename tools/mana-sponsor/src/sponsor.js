@@ -30,7 +30,7 @@ export const TEMPLATE_CODE = Object.freeze({
   // upgrade rule (tools/kit/src/upgrade.js): Carl's own station gets an upgrade wallet (2-day notice before new code);
   // every station other people make is sealed for good. /1 (cc594256…) and /2 (dddd549f…) were never on mainnet, so
   // they are dropped.
-  'ce532c9f58af80b47e1808f7ef1b05f574df69396c6e8172110bdbb2a0ba164f': TEMPLATE,
+  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -128,7 +128,7 @@ const rulesArgs = (r) => ({
  */
 export function checkSettings({ koin, owner, rules, upgrader = '' } = {}, { station } = {}) {
   if (!ADDRESS.test(String(koin ?? ''))) throw new Error('KOIN: the KOIN contract\'s address.');
-  if (!ADDRESS.test(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address.');
+  if (!isKoinosAddress(String(owner ?? ''))) throw new Error('Owner: a Koinos wallet address (check it for typos).');
   if (station && owner === station) throw new Error('Owner: use your own wallet, not the station\'s new account.');
   if (owner === koin) throw new Error('Owner: a wallet, not the KOIN contract.');
   if (upgrader !== '' && !isKoinosAddress(upgrader)) throw new Error('Upgrade wallet: a Koinos wallet address, or leave it empty to seal the code for good.');
@@ -185,6 +185,7 @@ export function normalizeInfo(r = {}) {
     template: r.template ?? '', koin: r.koin ?? '', owner: r.owner ?? '', rules: normalizeRules(r.rules ?? {}), paused: Boolean(r.paused),
     sold: big(r.sold), bigOpen: big(r.big_open), freeDay: big(r.free_day), freeUsed: big(r.free_used), giftUsed: big(r.gift_used),
     paidSenders: [...(r.paid_senders ?? [])], setupTransaction: r.setup_transaction ?? '', setupHeight: big(r.setup_height),
+    offeredOwner: r.offered_owner ?? '',
   };
 }
 
@@ -241,6 +242,8 @@ export async function readStation({ provider, nodeUrl }, address) {
   const c = stationContract(address, provider);
   const info = normalizeInfo((await c.functions.get_station_info({})).result);
   if (!info.template) return { ...base, notSetUp: true, info, reason: 'This station is not set up yet.' };
+  const chainId = await provider.getChainId().catch(() => '');
+  if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ...base, info, reason: `It was set up with a KOIN contract that is not the real one (${MAINNET_KOIN}). Do not use it.` };
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
   try {
@@ -388,7 +391,7 @@ function checkLabel(label) {
 }
 
 /** The owner's operation for one action on the station. kind: set_sender, gift_mana, remove_sender, set_rules, set_price,
- *  set_paused, set_open, set_open_block, set_owner, withdraw. */
+ *  set_paused, set_open, set_open_block, set_owner (offer; '' cancels), accept_owner, withdraw. */
 export async function buildOwnerOperation(station, kind, a = {}) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
   const f = stationContract(station).functions;
@@ -440,8 +443,11 @@ export async function buildOwnerOperation(station, kind, a = {}) {
       if (!ADDRESS.test(String(a.wallet)) || a.wallet === station) throw new Error('Wallet: a wallet address.');
       return op('set_open_block', { wallet: a.wallet, blocked: a.blocked !== false });
     case 'set_owner':
-      if (!ADDRESS.test(String(a.owner)) || a.owner === station) throw new Error('New owner: a wallet address (not the station).');
+      if (a.owner === '') return op('set_owner', {}); // cancels the offer
+      if (!isKoinosAddress(String(a.owner)) || a.owner === station) throw new Error('New owner: a wallet address (checked, not the station).');
       return op('set_owner', { address: a.owner });
+    case 'accept_owner':
+      return op('accept_owner', {});
     case 'withdraw': {
       if (!ADDRESS.test(String(a.to)) || a.to === station) throw new Error('To: a wallet address (not the station).');
       const v = units(a.value, 'Amount');

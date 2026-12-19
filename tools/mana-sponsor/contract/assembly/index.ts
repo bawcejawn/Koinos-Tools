@@ -99,6 +99,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.set_owner(Protobuf.decode<sponsor.address_arg>(call.args, sponsor.address_arg.decode)), sponsor.empty_object.encode);
     break;
   }
+  case 0xdaae8834: { // accept_owner
+    out = Protobuf.encode(contract.accept_owner(), sponsor.empty_object.encode);
+    break;
+  }
   case 0xc26f22db: { // withdraw
     out = Protobuf.encode(contract.withdraw(Protobuf.decode<sponsor.withdraw_args>(call.args, sponsor.withdraw_args.decode)), sponsor.empty_object.encode);
     break;

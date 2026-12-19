@@ -128,7 +128,7 @@
         </div>
         <details>
           <summary>A big upload instead (a ticket for one large job)</summary>
-          <p>A ticket pays for uploading or calling your wallet's own contract, up to the Mana you buy, for 24 hours.</p>
+          <p>A ticket pays for uploading or calling your wallet's own contract, up to the Mana you buy, for 24 hours. The upload must be signed by that wallet's own key (a contract whose code only an upgrade wallet may replace can't use a ticket).</p>
           <div class="form">
             <label for="big-mana">Mana</label>
             <input id="big-mana" type="text" inputmode="decimal" placeholder="5000" autocomplete="off" maxlength="12">
@@ -142,6 +142,7 @@
       <section class="step-card">
         <h2>4. Run your station (owner)</h2>
         <p id="owner-only" class="result">Only the station's owner can do this. Connect the owner's wallet.</p>
+        <p id="accept-row" hidden>This station is offered to your wallet. <button id="o-accept" type="button">Accept the station</button></p>
         <div id="owner-tools" hidden>
           <h3>Wallets on the station</h3>
           <ul id="senders" class="findings"></ul>
@@ -243,7 +244,7 @@
               <label for="w-amount">Take out KOIN</label><input id="w-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
               <label for="w-to">To</label><input id="w-to" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
               <button id="w-save" type="button">Check before you sign</button>
-              <label for="o-new">New owner</label><input id="o-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+              <label for="o-new">Offer the station to a new owner (they accept it from their wallet; leave empty to cancel an offer)</label><input id="o-new" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
               <button id="o-save" type="button">Check before you sign</button>
             </div>
           </details>

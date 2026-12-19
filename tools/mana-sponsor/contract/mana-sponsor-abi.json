@@ -192,10 +192,19 @@
     "set_owner": {
       "argument": "sponsor.address_arg",
       "return": "sponsor.empty_object",
-      "description": "Owner only: hand the station to another wallet",
+      "description": "Owner only: offer the station to another wallet (it takes it with accept_owner); no address cancels the offer",
       "entry_point": 238845787,
       "read_only": false,
       "entry-point": "0x0e3c7f5b",
+      "read-only": false
+    },
+    "accept_owner": {
+      "argument": "sponsor.empty_object",
+      "return": "sponsor.empty_object",
+      "description": "The offered wallet takes the station (signed by that wallet)",
+      "entry_point": 3668871220,
+      "read_only": false,
+      "entry-point": "0xdaae8834",
       "read-only": false
     },
     "withdraw": {
@@ -306,6 +315,10 @@
     "mana_sponsor.open_blocked": {
       "type": "sponsor.open_block_args",
       "argument": "sponsor.open_block_args"
+    },
+    "mana_sponsor.owner_offered": {
+      "type": "sponsor.address_arg",
+      "argument": "sponsor.address_arg"
     },
     "mana_sponsor.owner_set": {
       "type": "sponsor.address_arg",
@@ -508,6 +521,13 @@
                 "id": 13,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              },
+              "offered_owner": {
+                "type": "bytes",
+                "id": 14,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }
