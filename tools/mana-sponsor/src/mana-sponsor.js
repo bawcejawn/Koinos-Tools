@@ -68,6 +68,19 @@ export function priceLine(p, token) {
   return `${p.active ? '' : '(not on sale) '}${token?.symbol || p.token}: ${plans}${big}${max}.`;
 }
 
+/** One token's prices as a card: a title, a tile per plan length (price of 1,000 Mana a day), and small notes. */
+export function priceCard(p, token) {
+  const tiles = [];
+  for (const [days, label] of [[1, '1 day'], [7, '7 days'], [30, '30 days']]) {
+    const v = planPrice(p, 1_000n * 100_000_000n, days);
+    if (v !== null) tiles.push({ label, price: money(v, token) });
+  }
+  const notes = [];
+  if (p.bigPer1000 > 0n) notes.push(`Big upload: ${money(p.bigPer1000, token)} per 1,000 Mana (at least ${mana(p.bigMinMana)})`);
+  if (p.maxPerPurchase > 0n) notes.push(`At most ${money(p.maxPerPurchase, token)} a purchase`);
+  return { title: `Pay with ${token?.symbol || p.token}`, active: p.active, tiles, notes };
+}
+
 /** Mana used today out of today's limit, counted the way the station does: own Mana and gift apart. */
 export function usedOfLimit(plan, nowMs = Date.now()) {
   const base = plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n;
@@ -186,7 +199,7 @@ export function ownerReview(kind, a, { station, token } = {}) {
       break;
     case 'set_owner':
       lines.push(a.owner
-        ? `Offer the station to ${a.owner}. Nothing changes until that wallet accepts it (step 4, "Accept the station"); after that you can do nothing with it. You can cancel the offer until then.`
+        ? `Offer the station to ${a.owner}. Nothing changes until that wallet accepts it (Run my station, "Accept the station"); after that you can do nothing with it. You can cancel the offer until then.`
         : 'Cancel the offer to hand the station over.');
       break;
     case 'accept_owner':
