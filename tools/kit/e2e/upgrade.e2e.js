@@ -20,6 +20,7 @@ import * as claims from '../../airdrop-claims/src/claims.js';
 import { deployClaims } from '../../airdrop-claims/src/deploy.js';
 import { CLAIMS_ABI } from '../../airdrop-claims/src/abi.js';
 import { rawSend } from './upgrade-rule.js';
+import { describeUpgrade, readUpgrade } from '../src/upgrade.js';
 import { createReader } from '../src/chain-read.js';
 import * as eggs from '../../egg-hunt/src/egg-hunt.js';
 import { buildAddEggOperations, deployBasket } from '../../egg-hunt/src/send.js';
@@ -114,6 +115,9 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
         const out = await claims.checkClaimsContract(nodeUrl, C, provider, { tokens: [TKN], exitOnly: true });
         assert.equal(out.exitOnly, true);
         assert.equal(out.upgradeLevel, 'danger');
+        // and the way out closes an hour before it can land (review 2026-12-19)
+        const u = await readUpgrade({ provider, contract: C, abi: CLAIMS_ABI });
+        assert.equal(describeUpgrade(u, { now: Number(u.readyAt), codes: claims.UPGRADE_CODES }).exit, undefined);
       },
       still: async () => {
         // the page refuses code it does not know (the test build) until this repo lists it

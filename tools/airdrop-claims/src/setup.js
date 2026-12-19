@@ -24,9 +24,10 @@ import { LIMITS, SETUP_MS_PER_TRANSACTION, readCampaign } from './claims.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Mana per transaction: measured on the local chain (tools/airdrop-claims/e2e): about 72,300 per address
-// added, about 3 million for the token transfer and create. Limits get a margin; unused Mana is not charged.
+// added; the first transaction (approve, create pulling the total, approve back to 0, the first add) about 10
+// million (2026-12-19: 3 million was too low for a short list). Limits get a margin; unused Mana is not charged.
 export const RC_PER_ADDRESS = 72_400n;
-export const RC_CREATE = 3_000_000n;
+export const RC_CREATE = 10_000_000n;
 export const RC_OPEN = 400_000n;
 export const MARGIN_PERCENT = 50n;
 // What sending the same tokens directly costs per address (tools/airdrop measured ~1.32 million).
