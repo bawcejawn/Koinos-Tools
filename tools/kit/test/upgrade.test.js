@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  NOTICE_MS, WINDOW_MS, GET_UPGRADE_ENTRY, normalizeUpgrade, describeUpgrade, checkUpgradeAction, checkUpgraderChoice,
+  NOTICE_MS, WINDOW_MS, EXIT_MARGIN_MS, GET_UPGRADE_ENTRY, normalizeUpgrade, describeUpgrade, checkUpgradeAction, checkUpgraderChoice,
   decodeUpgradeInfo, buildUpgradeOperations, UPGRADERS,
 } from '../src/upgrade.js';
 
@@ -39,9 +39,23 @@ test('describeUpgrade: sealed, upgradeable, announced, ready, and every danger',
   // An announcement whose 7 days are over is no longer pending.
   assert.equal(describeUpgrade(announced(NOW - WINDOW_MS - 1), { now: NOW, codes }).level, 'upgradeable');
   // Code we did not publish, no upgrade wallet, or a shorter notice: refuse the contract.
-  const stranger = rule({ pending_hash: STRANGER, ready_at: NOW + 1000, expires_at: NOW + WINDOW_MS });
+  const stranger = rule({ pending_hash: STRANGER, ready_at: NOW + NOTICE_MS, expires_at: NOW + NOTICE_MS + WINDOW_MS });
   assert.equal(describeUpgrade(stranger, { now: NOW, codes }).level, 'danger');
   assert.match(describeUpgrade(stranger, { now: NOW, codes }).text, /did not publish/);
+  // audit 2026-12-19: only an unknown announced build leaves the way out open (claim, take back); every other danger is a stop
+  assert.equal(describeUpgrade(stranger, { now: NOW, codes }).exit, true);
+  assert.match(describeUpgrade(stranger, { now: NOW, codes }).text, /lets you claim and take back/);
+  // review 2026-12-19: the way out closes an hour before the unknown build can land, and stays closed in its window
+  for (const at of [NOW + NOTICE_MS - EXIT_MARGIN_MS, NOW + NOTICE_MS, NOW + NOTICE_MS + 1000]) {
+    const late = describeUpgrade(stranger, { now: at, codes });
+    assert.equal(late.level, 'danger');
+    assert.equal(late.exit, undefined);
+    assert.match(late.text, /nothing is safe to sign/);
+  }
+  assert.equal(describeUpgrade(stranger, { now: NOW + NOTICE_MS - EXIT_MARGIN_MS - 1, codes }).exit, true);
+  for (const r of [rule({ upgrader: '' }), rule({ notice_ms: 60_000 }), rule({ window_ms: 1 })]) assert.equal(describeUpgrade(r, { now: NOW }).exit, undefined);
+  assert.equal(describeUpgrade(rule(), { now: NOW, codes, mainnet: true }).exit, undefined);
+  assert.match(describeUpgrade(rule(), { now: NOW, codes }).text, /could change the rules/);
   assert.equal(describeUpgrade(rule({ upgrader: '' }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ notice_ms: 60_000 }), { now: NOW }).level, 'danger');
   assert.equal(describeUpgrade(rule({ window_ms: 1 }), { now: NOW }).level, 'danger');

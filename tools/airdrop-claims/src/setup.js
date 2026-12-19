@@ -24,9 +24,10 @@ import { LIMITS, SETUP_MS_PER_TRANSACTION, readCampaign } from './claims.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
 // Mana per transaction: measured on the local chain (tools/airdrop-claims/e2e): about 72,300 per address
-// added, about 3 million for the token transfer and create. Limits get a margin; unused Mana is not charged.
+// added; the first transaction (approve, create pulling the total, approve back to 0, the first add) about 10
+// million (2026-12-19: 3 million was too low for a short list). Limits get a margin; unused Mana is not charged.
 export const RC_PER_ADDRESS = 72_400n;
-export const RC_CREATE = 3_000_000n;
+export const RC_CREATE = 10_000_000n;
 export const RC_OPEN = 400_000n;
 export const MARGIN_PERCENT = 50n;
 // What sending the same tokens directly costs per address (tools/airdrop measured ~1.32 million).
@@ -265,7 +266,7 @@ export async function setupClaims({
 export const RC_PER_CLAIM = 5_000_000n; // build 3: about 4.5 million (each payout is measured: two balance reads)
 // A first-come airdrop: approve (or send) + create + open in one transaction (measured in the e2e test), and one claim with
 // the holders' check (it also reads the holders' token).
-export const RC_FIRST_COME_CREATE = 18_000_000n; // measured 8.1 million (build 3 measures every token move)
+export const RC_FIRST_COME_CREATE = 20_000_000n; // measured 9.7 million with the approve back to 0 (audit 2026-12-19)
 export const RC_FIRST_COME_CLAIM = 8_000_000n; // build 3: about 3.3 million with the holders' check
 export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
 
@@ -275,7 +276,8 @@ export const claimRcLimit = (n) => RC_PER_CLAIM * BigInt(n) * 2n + 500_000n;
  * A claim can never pay twice: the contract refuses an address it already paid.
  * Returns { transactionId, blockNumber }.
  */
-export async function sendOperations({ provider, signer, network, operations, rcLimit, pollMs = 2000, waitMs = 120_000, sleep = sleepMs }) {
+// beforeSend (optional): runs after the wallet signed, right before the transaction leaves; throw to stop (review 2026-12-19).
+export async function sendOperations({ provider, signer, network, operations, rcLimit, pollMs = 2000, waitMs = 120_000, sleep = sleepMs, beforeSend }) {
   if (!Array.isArray(operations) || operations.length === 0) throw new TypeError('nothing to send');
   await assertExact64();
   const chainId = await assertNetwork(provider, network);
@@ -296,6 +298,7 @@ export async function sendOperations({ provider, signer, network, operations, rc
   if (transaction.transaction.id !== id || Transaction.computeTransactionId(transaction.transaction.header) !== id) {
     throw new SetupError('changed', 'The wallet changed the transaction. Nothing was sent.');
   }
+  if (beforeSend) await beforeSend();
   const head = await provider.getHeadInfo();
   const fromHeight = Number(head?.head_topology?.height ?? 0);
   const receipt = await transaction.send({ broadcast: true });

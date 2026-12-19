@@ -160,11 +160,13 @@ test('nextAmount follows a campaign as it is claimed', () => {
   assert.equal(campaignFrom({ id: '4', status: 1 }).mode, 'list');
 });
 
-test('a first-come airdrop is one transaction: approve, create with its rules (it pulls the total), open', async () => {
+test('a first-come airdrop is one transaction: approve, create with its rules (it pulls the total), approve 0, open', async () => {
   const p = await planFirstComeTransaction({ contract: CLAIMS, token: TOKEN, creator: ME, nextId: 9n, title: 'BUN drop', mode: 'shrinking', total: 1_000_000n, firstAmount: 100n, maxClaims: 15_000, eligibleToken: TOKEN, minHolding: 1n, approve: true });
   assert.equal(p.transactions.length, 1);
-  const [approve, create, open] = p.transactions[0];
+  const [approve, create, reset, open] = p.transactions[0];
   assert.equal(approve.call_contract.contract_id, TOKEN);
+  assert.equal(reset.call_contract.contract_id, TOKEN);
+  assert.equal(reset.call_contract.entry_point, 0x74e21680, 'any unspent allowance goes back to 0 (audit 2026-12-19)');
   assert.equal(approve.call_contract.entry_point, 0x74e21680);
   const ser = new Serializer(CLAIMS_ABI.koilib_types);
   assert.equal(create.call_contract.entry_point, ENTRY.create);

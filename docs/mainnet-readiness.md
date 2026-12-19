@@ -428,8 +428,9 @@ upgrade wallet's address in the code; until then every mainnet set-up is sealed 
 4. Read Kondor's window. Check that it says **upload contract**, from the new account, then click **Sign**.
 5. Copy the contract address the page shows and send it to Claude. Claude adds it to the tool in a pull
    request, and the page then uses it.
-6. Before anyone uses it (audit AB-007): open the new account on an explorer and check it has exactly ONE
-   transaction, holding ONE upload_contract operation and nothing else (no approve, no transfer). A copy of our code
+6. Before anyone uses it (audit AB-007): open the new account on an explorer and check it sent exactly ONE
+   transaction: the upload_contract followed by its initialize (no approve, no transfer). The only other entry is the
+   KOIN you sent in. A copy of our code
    uploaded together with an approve would pass the page's code check. The pull request that adds the address
    also pins it, so the page then refuses look-alike copies.
 

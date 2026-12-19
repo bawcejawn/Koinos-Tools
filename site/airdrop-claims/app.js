@@ -73,9 +73,12 @@ async function pickNode() {
     claimsId = $('contract').value.trim();
     if (!ADDRESS.test(claimsId)) throw new Error('Type the claims contract address for this test chain.');
   }
-  const info = await checkClaimsContract(urls[0], claimsId, provider, { network });
+  // exitOnly: during an announced upgrade to code this site did not publish, claims, cancels and burns still work
+  // (people take out what is theirs); starting an airdrop is refused by its own check below (audit 2026-12-19)
+  const info = await checkClaimsContract(urls[0], claimsId, provider, { network, exitOnly: true });
   // who can upgrade the claims contract, for everyone to see (Carl, 2026-12-16)
-  $('upgrade-note').textContent = info.upgradeText ? `🔧 ${info.upgradeText}` : '';
+  $('upgrade-note').textContent = info.upgradeText ? `${info.exitOnly ? '⚠️' : '🔧'} ${info.upgradeText}` : '';
+  $('upgrade-note').className = info.exitOnly ? 'bad' : 'hint';
   return { provider, url: urls[0], network, chainId, claimsId, firstCome: info.firstCome === true };
 }
 
@@ -273,6 +276,12 @@ async function connectedAddress() {
   return a;
 }
 
+// Right before each send the claims contract is checked again (review 2026-12-19): a tab left open must never sign
+// for code that landed since, and the take-out-only window closes an hour before an unknown upgrade can land.
+async function recheck(n) {
+  await checkClaimsContract(n.url, n.claimsId, n.provider, { network: n.network, exitOnly: true });
+}
+
 async function claim(list) {
   if (state.busy || list.length === 0) return;
   setBusy(true);
@@ -294,7 +303,8 @@ async function claim(list) {
     for (const c of list) operations.push(await claimOperation(n.claimsId, c.campaign.id, state.address, isFirstCome(c.campaign) ? c.amount : 0n));
     say(`Kondor opens: check it says claim${list.length > 1 ? ` (${list.length} claims)` : ''}, then accept.${payer !== state.address ? ' You pay the Mana; the tokens go to the address you looked up.' : ''}`);
     const rcLimit = list.some((c) => isFirstCome(c.campaign)) ? RC_FIRST_COME_CLAIM * BigInt(list.length) + 500_000n : claimRcLimit(list.length);
-    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations, rcLimit });
+    await recheck(n);
+    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations, rcLimit, beforeSend: () => recheck(n) });
     await showOpen().catch(() => {});
     const fresh = (await readClaims(n.provider, n.claimsId, state.address, { max: 100000 })).claims;
     const byId = new Map(fresh.map((x) => [String(x.campaign.id), x]));
@@ -365,7 +375,8 @@ $('cancel').addEventListener('click', async () => {
     const payer = await connectedAddress();
     if (payer !== c.creator) throw new Error('Only the wallet that sent this airdrop can cancel it. Pick that account in Kondor.');
     say('Kondor opens: check it says cancel, then accept. Every token of this airdrop goes back to your wallet.');
-    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations: [await cancelOperation(n.claimsId, c.id)], rcLimit: RC_PER_CLAIM * 2n + 500_000n });
+    await recheck(n);
+    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations: [await cancelOperation(n.claimsId, c.id)], rcLimit: RC_PER_CLAIM * 2n + 500_000n, beforeSend: () => recheck(n) });
     say('Cancelled: the tokens are back in your wallet.', 'ok');
   } catch (error) {
     say(String(error?.message ?? error), 'bad');
@@ -383,7 +394,8 @@ $('burn').addEventListener('click', async () => {
     const n = await node();
     const payer = await connectedAddress();
     say('Kondor opens: check it says burn_expired, then accept. If this token has no burn, the chain refuses it and the tokens simply stay locked forever.');
-    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations: [await burnExpiredOperation(n.claimsId, c.id)], rcLimit: RC_PER_CLAIM * 2n + 500_000n });
+    await recheck(n);
+    await sendOperations({ provider: n.provider, signer: kondorSigner(payer, n.claimsId), network: n.network, operations: [await burnExpiredOperation(n.claimsId, c.id)], rcLimit: RC_PER_CLAIM * 2n + 500_000n, beforeSend: () => recheck(n) });
     say('Burned: the unclaimed tokens are destroyed for good.', 'ok');
   } catch (error) {
     say(String(error?.message ?? error), 'bad');

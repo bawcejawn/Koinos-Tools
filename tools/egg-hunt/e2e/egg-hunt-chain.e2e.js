@@ -132,6 +132,9 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode: changed, network: 'test', form }), /not a build published/);
     await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form: { ...form, owner: K } }), /not the new basket account/);
     await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form: { ...form, name: '' } }), /Name/);
+    // audit 2026-12-19: an owner with a typo (last letter changed, so its check letters fail) is refused
+    const typo = form.owner.slice(0, -1) + (form.owner.endsWith('a') ? 'b' : 'a');
+    await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form: { ...form, owner: typo } }), /typo/);
     const steps = [];
     const d = await deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form, onStep: (s) => steps.push(s) });
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);

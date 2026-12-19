@@ -9,14 +9,17 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { EGG_HUNT_ABI } from './abi.js';
-import { checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { UPGRADERS, checkUpgraderChoice } from '../../kit/src/upgrade.js';
+import { isKoinosAddress } from '../../kit/src/address.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import {
   BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
 
 // The egg hunt waits for its two contract audits before any mainnet basket (CLAUDE.md, Carl 2026-12-08).
-export const MAINNET_READY = false;
+// Cleared for mainnet after the audit of 2026-12-19: set-up works there; finds and owner actions on mainnet still wait
+// for BASKETS.mainnet, the site's own basket, which a pull request fills in after Carl uploads it.
+export const MAINNET_READY = true;
 
 const basketContract = (address) => new Contract({ id: address, abi: EGG_HUNT_ABI });
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -133,7 +136,7 @@ export function checkEggAction({ action, basket, me, now, egg, find, tokenInfo, 
 export async function sendEggAction({ provider, reader, signer, basket, network, action, args = {}, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
   if (!ACTIONS[action]) throw new Error('Unknown action. Nothing was sent.');
-  if (network === 'mainnet' && (!MAINNET_READY || basket !== BASKETS.mainnet)) {
+  if (network === 'mainnet' && (!MAINNET_READY || !BASKETS.mainnet || basket !== BASKETS.mainnet)) {
     throw new Error('The egg hunt is not cleared for mainnet yet: it waits for its audits, and then only this site\'s own basket is used on mainnet. Use a local test chain. Nothing was sent.');
   }
   onStep('check');
@@ -209,6 +212,11 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   if (network === 'mainnet' && !MAINNET_READY) throw new Error('The egg hunt is not cleared for mainnet yet: it waits for its audits. Use a local test chain. Nothing was sent.');
+  // review 2026-12-19: on mainnet only this site's own basket is used (finds and owner actions need BASKETS.mainnet),
+  // so a mainnet set-up is only Carl's, with Koinos Tools' upgrade wallet; anyone else's basket would be stuck
+  if (isMainnetChainId(chainId) && (!UPGRADERS.mainnet || String(form?.upgrader ?? '').trim() !== UPGRADERS.mainnet)) {
+    throw new Error('On mainnet, only this site\'s own egg basket can be set up for now, with Koinos Tools\' upgrade wallet. Use a local test chain. Nothing was sent.');
+  }
   const sha = await sha256Hex(bytecode);
   if (!TEMPLATE_CODE[sha]) throw new Error(`The basket code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
   const basket = signer.getAddress();
@@ -219,6 +227,8 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   const problems = [];
   if (!/^[\x20-\x7e]{1,40}$/.test(name)) problems.push('Name: 1 to 40 plain letters, numbers, spaces or signs.');
   if (!ADDRESS.test(owner)) problems.push('Owner: pick the wallet that will run the eggs.');
+  // audit 2026-12-19: a typo in the owner would lock the owner role for good (the contract checks only the length)
+  else if (!isKoinosAddress(owner)) problems.push('Owner: that address has a typo (its check letters don\'t match). Copy it again from Kondor.');
   if (owner === basket) problems.push('The owner must be your own wallet, not the new basket account.');
   if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
   if ((await reader.contractCode(basket)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the basket. Nothing was sent.');

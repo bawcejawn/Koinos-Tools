@@ -9,8 +9,12 @@ Page: https://koinos-tools.pages.dev/egg-hunt/
 - `contract/`: the basket contract (AssemblyScript, template `koinos-tools-egg-hunt/2`). `contract/messages.js` is the
   one source of its messages; `node scripts/contract-codegen.js tools/egg-hunt/contract` writes the rest. The build
   must match `contract/wasm.sha256` (`npm run build:egg-hunt-contract`).
-  - One basket per owner, put on the chain from a NEW, empty account, sealed for good. Its authorize lets only its own
-    code move its tokens (finds, withdraws); nobody can upload new code or send transactions as it.
+  - One basket per owner, put on the chain from a NEW, empty account. Baskets people make are sealed for good; only
+    this site's own basket has an upgrade wallet (`KT upgrades`), which can change the code only after announcing it on
+    chain 2 days ahead (tools/kit/src/upgrade.js). Its authorize lets only its own code move its tokens (finds,
+    withdraws); nobody can send transactions as it.
+  - Bots can copy a magic word from a pending find and send their own first, and anyone can find with many wallets:
+    give every egg a Most finds and a budget you are happy to give away (audit 2026-12-19).
   - Tokens sent to the basket's address wait as free tokens. `fund` puts free tokens in an egg, `unfund` takes them
     out, `withdraw` sends free tokens to the owner. `owed[token]` is every egg's budget; after every token call the
     basket must still hold at least that, so one egg can never pay out of another's tokens.

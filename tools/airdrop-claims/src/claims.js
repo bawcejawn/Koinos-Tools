@@ -352,7 +352,7 @@ const approveFor = async (token, creator, claimsId, total) => (await new Contrac
 
 /**
  * The transactions for a whole claim airdrop, in order. Each is a list of operations.
- *  1. approve (tokens that have it) + create, which pulls the total from the creator (+ the first addresses)
+ *  1. approve (tokens that have it) + create, which pulls the total from the creator, + approve 0 (+ the first addresses)
  *  2.. more addresses, LIMITS.perTransaction calls of LIMITS.perCall each
  *  last: open (in the last address transaction).
  * nextId: get_info.next_id read just before. create must get exactly this number (expected_id), or the
@@ -371,6 +371,9 @@ export async function planClaimTransactions({ contract: claimsId, token, creator
   const first = [
     ...(approve ? [await approveFor(token, creator, claimsId, total)] : []),
     await op(c, 'create', { creator, token, total: total.toString(), expires: String(expires), title, expected_id: id.toString() }),
+    // audit 2026-12-19: a token that takes the creator's signature instead of the allowance leaves the allowance
+    // unspent, and new code (the open upgrade rule) could use it later: set it back to 0 in the same transaction
+    ...(approve ? [await approveFor(token, creator, claimsId, 0n)] : []),
   ];
   const adds = [];
   for (let i = 0; i < rows.length; i += LIMITS.perCall) {
@@ -387,7 +390,7 @@ export async function planClaimTransactions({ contract: claimsId, token, creator
 
 /**
  * A first-come airdrop is ONE transaction: approve (tokens that have it), create with the rules (it pulls the
- * total from the creator), open. nextId: get_info.next_id read just before (create refuses any other number).
+ * total from the creator), approve 0 (no allowance left behind), open. nextId: get_info.next_id read just before (create refuses any other number).
  */
 export async function planFirstComeTransaction({ contract: claimsId, token, creator, expires = 0, title = '', nextId, approve = false, ...settings }) {
   if (!isAddress(token)) refuse('The token is not a Koinos address.');
@@ -406,6 +409,7 @@ export async function planFirstComeTransaction({ contract: claimsId, token, crea
       mode: s.mode, first_amount: s.firstAmount.toString(), max_claims: s.maxClaims, rate_ppm: s.ratePpm,
       eligible_token: s.eligibleToken || undefined, min_holding: s.minHolding.toString(),
     }),
+    ...(approve ? [await approveFor(token, creator, claimsId, 0n)] : []), // any unspent allowance back to 0
     await op(c, 'open', { id: id.toString() }),
   ];
   return { id, total: s.total, expires: Number(expires), settings: s, transactions: [operations] };
@@ -570,8 +574,9 @@ export async function findDrafts(provider, claimsId, { creator, token, scan = 50
  * its key counts for nothing), and its code can change only by the open upgrade rule (an announced build, 2 days
  * later; an announced build this site does not know is refused). Read from the chain, not from the contract.
  * Returns its info plus upgrade (tools/kit/src/upgrade.js) and upgradeText / upgradeLevel in plain words.
+ * exitOnly: true lets an announced upgrade to unknown code through for taking out only (the result says exitOnly).
  */
-export async function checkClaimsContract(url, claimsId, provider, { tokens = [], network = 'test', ...options } = {}) {
+export async function checkClaimsContract(url, claimsId, provider, { tokens = [], network = 'test', exitOnly = false, ...options } = {}) {
   const state = await readContractState(url, claimsId, options);
   if (!state?.exists) refuse('There is no contract at that claims address.');
   const build = buildOf(state.codeSha256);
@@ -591,9 +596,11 @@ export async function checkClaimsContract(url, claimsId, provider, { tokens = []
   const upgradeChain = await provider.getChainId().catch(() => '');
   if (!upgradeChain) refuse('The node did not say which chain it is on. Try again. Nothing was done.');
   const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(upgradeChain) });
-  if (said.level === 'danger') refuse(`${said.text} Nothing was done.`);
+  // exitOnly (claim, cancel, burn): during an announced upgrade to unknown code people can still take out what is
+  // theirs; anything that puts tokens in (create, open) keeps refusing (audit 2026-12-19)
+  if (said.level === 'danger' && !(exitOnly && said.exit)) refuse(`${said.text} Nothing was done.`);
   await checkSealedAllowances(url, provider, claimsId, { tokens, network, codes, ...options });
-  return { ...info, build: build.build, firstCome: build.firstCome, upgrade, upgradeText: said.text, upgradeLevel: said.level };
+  return { ...info, build: build.build, firstCome: build.firstCome, upgrade, upgradeText: said.text, upgradeLevel: said.level, exitOnly: said.level === 'danger' };
 }
 
 /**
@@ -694,7 +701,7 @@ export function describeExpiry(c, nowMs) {
     if (left === 0n) return { kind: 'all-taken', text: 'Every claim is taken: all the tokens were given out.' };
     return c.burned > 0n
       ? { kind: 'burned', text: 'Every claim is taken. What was left over was burned (destroyed for good).' }
-      : { kind: 'ended', text: 'Every claim is taken. The claims contract can never move what is left over again, only burn it (if the token can burn).' };
+      : { kind: 'ended', text: 'Every claim is taken. Its rules never move what is left over again, only burn it (if the token can burn).' };
   }
   if (c.expires === 0) {
     return isFirstCome(c)
@@ -705,7 +712,7 @@ export function describeExpiry(c, nowMs) {
   if (nowMs >= c.expires) {
     return c.burned > 0n
       ? { kind: 'burned', text: `Ended ${when}. Unclaimed tokens were burned (destroyed for good).` }
-      : { kind: 'ended', text: `Ended ${when}. The claims contract can never move the unclaimed tokens again, only burn them (if the token can burn).` };
+      : { kind: 'ended', text: `Ended ${when}. Its rules never move the unclaimed tokens again, only burn them (if the token can burn).` };
   }
   return { kind: 'ends', text: `Ends ${when}. After that, the claims contract keeps the unclaimed tokens locked for good or burns them: they never go back to the sender.` };
 }

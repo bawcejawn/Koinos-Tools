@@ -289,7 +289,8 @@ async function showMine({ older = false } = {}) {
     const { rpc: url } = net();
     const p = provider();
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: contract() });
-    if (!c.ok) return;
+    // during an announced upgrade to unknown code, your gifts still show with Take back (audit 2026-12-19)
+    if (!c.ok && !c.exitOk) return;
     const now = await chainNow(p);
     const { gifts: mine, more, next } = await listGiverGifts({ provider: p, contract: contract(), giver: state.connected, start: older ? state.mineNext : '0' });
     // AB-139: junk entries can't bury your own gifts: "Show older" reads on from where this stopped.
@@ -308,7 +309,9 @@ async function showMine({ older = false } = {}) {
       list.append(item);
     }
     const shown = list.children.length;
-    say('mine-status', shown ? (more ? `Showing ${shown} of your gifts, newest first. Press Show older gifts for more.` : '') : (more ? 'None of your gifts in the newest entries. Press Show older gifts to read on.' : 'No gifts made from this wallet yet.'));
+    const told = shown ? (more ? `Showing ${shown} of your gifts, newest first. Press Show older gifts for more.` : '') : (more ? 'None of your gifts in the newest entries. Press Show older gifts to read on.' : 'No gifts made from this wallet yet.');
+    if (c.exitOk) say('mine-status', `⚠️ ${c.reason} ${told}`, 'bad');
+    else say('mine-status', told);
   } catch (e) {
     say('mine-status', plainError(e), 'bad');
   }
@@ -378,7 +381,8 @@ async function openLink(link) {
     const { rpc: url } = net();
     const p = provider();
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: link.contract });
-    if (!c.ok) throw new Error(c.reason);
+    // during an announced upgrade to unknown code the gift can still be claimed: claim it now (audit 2026-12-19)
+    if (!c.ok && !c.exitOk) throw new Error(c.reason);
     const gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
     if (!gift) throw new Error('No gift was found for this link on this network. If it was just made, wait a minute and reload.');
     state.gift = gift;
@@ -394,6 +398,7 @@ async function openLink(link) {
       el('p', { class: 'hint', text: `From ${gift.giver}. ${words.status}` }),
       el('p', { class: 'hint', text: `Token: ${gift.token}${networkName() === 'mainnet' ? (risky ? ' (NOT on the verified token list)' : ' (on the verified token list)') : ''}` }),
       risky ? el('p', { class: 'result bad', text: `Careful: ${UNVERIFIED_RISK} It may not be what its name says.` }) : null,
+      c.exitOk ? el('p', { class: 'result bad', text: `⚠️ ${c.reason}` }) : null,
     );
     $('risk-row').hidden = !(risky && words.canClaim);
     if (!words.canClaim) say('open-status', 'This gift can\'t be claimed.', 'warn');
