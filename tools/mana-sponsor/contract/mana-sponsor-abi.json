@@ -48,10 +48,28 @@
     "would_pay": {
       "argument": "sponsor.check_args",
       "return": "sponsor.check_result",
-      "description": "Would the station pay for this sender's call right now, and why not",
+      "description": "Would the station pay for this wallet's call right now (a sender, a ticket or open mode), why not, and Mana left today and this week",
       "entry_point": 3659520245,
       "read_only": true,
       "entry-point": "0xda1fd8f5",
+      "read-only": true
+    },
+    "get_open": {
+      "argument": "sponsor.empty_object",
+      "return": "sponsor.open_info",
+      "description": "Open mode: its limits, covered contracts, and what all open wallets used today and this hour",
+      "entry_point": 1767348201,
+      "read_only": true,
+      "entry-point": "0x695797e9",
+      "read-only": true
+    },
+    "get_open_wallet": {
+      "argument": "sponsor.address_arg",
+      "return": "sponsor.open_wallet",
+      "description": "Open mode: what one wallet used today and this week",
+      "entry_point": 939630349,
+      "read_only": true,
+      "entry-point": "0x38019f0d",
       "read-only": true
     },
     "quote_plan": {
@@ -144,6 +162,24 @@
       "entry-point": "0x2ddf5b5e",
       "read-only": false
     },
+    "set_open": {
+      "argument": "sponsor.open_rules",
+      "return": "sponsor.empty_object",
+      "description": "Owner only: turn open mode on or off, and set its limits and covered contracts",
+      "entry_point": 104741530,
+      "read_only": false,
+      "entry-point": "0x063e3a9a",
+      "read-only": false
+    },
+    "set_open_block": {
+      "argument": "sponsor.open_block_args",
+      "return": "sponsor.open_wallet",
+      "description": "Owner only: stop (or allow again) open play for one wallet, for abuse",
+      "entry_point": 454048997,
+      "read_only": false,
+      "entry-point": "0x1b103ce5",
+      "read-only": false
+    },
     "set_paused": {
       "argument": "sponsor.paused_args",
       "return": "sponsor.empty_object",
@@ -156,10 +192,19 @@
     "set_owner": {
       "argument": "sponsor.address_arg",
       "return": "sponsor.empty_object",
-      "description": "Owner only: hand the station to another wallet",
+      "description": "Owner only: offer the station to another wallet (it takes it with accept_owner); no address cancels the offer",
       "entry_point": 238845787,
       "read_only": false,
       "entry-point": "0x0e3c7f5b",
+      "read-only": false
+    },
+    "accept_owner": {
+      "argument": "sponsor.empty_object",
+      "return": "sponsor.empty_object",
+      "description": "The offered wallet takes the station (signed by that wallet)",
+      "entry_point": 3668871220,
+      "read_only": false,
+      "entry-point": "0xdaae8834",
       "read-only": false
     },
     "withdraw": {
@@ -262,6 +307,18 @@
     "mana_sponsor.paused_set": {
       "type": "sponsor.paused_args",
       "argument": "sponsor.paused_args"
+    },
+    "mana_sponsor.open_set": {
+      "type": "sponsor.open_rules",
+      "argument": "sponsor.open_rules"
+    },
+    "mana_sponsor.open_blocked": {
+      "type": "sponsor.open_block_args",
+      "argument": "sponsor.open_block_args"
+    },
+    "mana_sponsor.owner_offered": {
+      "type": "sponsor.address_arg",
+      "argument": "sponsor.address_arg"
     },
     "mana_sponsor.owner_set": {
       "type": "sponsor.address_arg",
@@ -464,6 +521,13 @@
                 "id": 13,
                 "options": {
                   "jstype": "JS_STRING"
+                }
+              },
+              "offered_owner": {
+                "type": "bytes",
+                "id": 14,
+                "options": {
+                  "(btype)": "ADDRESS"
                 }
               }
             }
@@ -1077,6 +1141,207 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "left_week": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "id": 5
+              }
+            }
+          },
+          "open_target": {
+            "fields": {
+              "contract": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "entry_point": {
+                "type": "uint32",
+                "id": 2
+              }
+            }
+          },
+          "open_rules": {
+            "fields": {
+              "on": {
+                "type": "bool",
+                "id": 1
+              },
+              "wallet_day": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "wallet_week": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "pool_day": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "hour_pct": {
+                "type": "uint32",
+                "id": 5
+              },
+              "targets": {
+                "type": "open_target",
+                "id": 6,
+                "rule": "repeated"
+              }
+            }
+          },
+          "open_counters": {
+            "fields": {
+              "day": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_day": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "hour": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_hour": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_total": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "tx_count": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "open_info": {
+            "fields": {
+              "rules": {
+                "type": "open_rules",
+                "id": 1
+              },
+              "counters": {
+                "type": "open_counters",
+                "id": 2
+              }
+            }
+          },
+          "open_wallet": {
+            "fields": {
+              "wallet": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "day": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_day": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "week": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_week": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "used_total": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "tx_count": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "first_at": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "blocked": {
+                "type": "bool",
+                "id": 9
+              }
+            }
+          },
+          "open_block_args": {
+            "fields": {
+              "wallet": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "blocked": {
+                "type": "bool",
+                "id": 2
               }
             }
           },

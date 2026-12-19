@@ -14,7 +14,7 @@ export const ABI_EXPORT = 'MANA_SPONSOR_ABI';
 // The shared upgrade rule (scripts/contract-upgrade/Upgrade.ts.tmpl): an upgrade wallet set at set up may upload
 // new code only after a 2-day public notice; no upgrade wallet = sealed for good (every station other people make).
 export const UPGRADEABLE = true;
-export const TITLE = 'Koinos Tools Mana sponsor (pays the Mana for registered senders, up to a daily limit each)';
+export const TITLE = 'Koinos Tools Mana sponsor (pays the Mana for registered senders, up to a daily limit each, and in open mode for any wallet on listed contracts)';
 export const BUFFER_SIZE = 16384;
 
 // [field number, name, type]
@@ -39,7 +39,7 @@ export const MESSAGES = {
     [1, 'template', 'string'], [2, 'koin', 'address'], [3, 'owner', 'address'], [4, 'rules', 'msg:rules'],
     [5, 'paused', 'bool'], [6, 'sold', 'uint64'], [7, 'big_open', 'uint64'], [8, 'free_day', 'uint64'],
     [9, 'free_used', 'uint64'], [10, 'paid_senders', 'list:address'], [11, 'setup_transaction', 'bytes'],
-    [12, 'setup_height', 'uint64'], [13, 'gift_used', 'uint64'],
+    [12, 'setup_height', 'uint64'], [13, 'gift_used', 'uint64'], [14, 'offered_owner', 'address'],
   ],
   // A payment token's prices. price_1d / price_7d / price_30d: what 1,000 Mana a day costs for the whole term
   // (0 = that term is not offered). big_per_1000: what 1,000 Mana of a big-upload ticket costs; big_min_mana: the
@@ -91,7 +91,35 @@ export const MESSAGES = {
     [6, 'token', 'address'], [7, 'paid', 'uint64'],
   ],
   check_args: [[1, 'sender', 'address'], [2, 'rc', 'uint64'], [3, 'contract', 'address'], [4, 'entry_point', 'uint32']],
-  check_result: [[1, 'ok', 'bool'], [2, 'reason', 'string'], [3, 'left_today', 'uint64']],
+  // kind: who would pay: "sender" (its plan, free Mana or gift), "ticket" (a big-upload ticket) or "open" (open mode).
+  // left_week: for open mode, Mana this wallet has left this week (the same as left_today when no weekly limit is set).
+  check_result: [[1, 'ok', 'bool'], [2, 'reason', 'string'], [3, 'left_today', 'uint64'], [4, 'left_week', 'uint64'], [5, 'kind', 'string']],
+  // Open mode (off by default): the station also pays for ANY wallet that has no running plan, free Mana or gift on
+  // its list, with no sign-up, within these limits. The owner changes them any time (set_open); new values count
+  // from the next transaction.
+  //  on: open mode is on. wallet_day: the most Mana one wallet may use a day (UTC). wallet_week: the most a week
+  //  (weeks start Monday 00:00 UTC; 0 = no weekly limit). pool_day: the most Mana all open wallets together may use a
+  //  day. hour_pct: 1 to 100 = at most this share of pool_day in one UTC hour (against a burst); 0 = no hourly pace.
+  //  targets: the only calls open wallets get paid for (up to 32): a contract, and one method of it (entry_point) or
+  //  any method (entry_point 0). Token transfers, approvals and burns are never paid for in open mode.
+  open_target: [[1, 'contract', 'address'], [2, 'entry_point', 'uint32']],
+  open_rules: [
+    [1, 'on', 'bool'], [2, 'wallet_day', 'uint64'], [3, 'wallet_week', 'uint64'], [4, 'pool_day', 'uint64'],
+    [5, 'hour_pct', 'uint32'], [6, 'targets', 'list:open_target'],
+  ],
+  // What all open wallets used: today (day = UTC day number), this hour (hour = UTC hour number) and ever.
+  open_counters: [
+    [1, 'day', 'uint64'], [2, 'used_day', 'uint64'], [3, 'hour', 'uint64'], [4, 'used_hour', 'uint64'],
+    [5, 'used_total', 'uint64'], [6, 'tx_count', 'uint64'],
+  ],
+  open_info: [[1, 'rules', 'msg:open_rules'], [2, 'counters', 'msg:open_counters']],
+  // One open wallet's counters, made by its first paid transaction. week = Monday-based week number ((day + 3) / 7).
+  // blocked: the owner stopped open play for this wallet (set_open_block), for abuse.
+  open_wallet: [
+    [1, 'wallet', 'address'], [2, 'day', 'uint64'], [3, 'used_day', 'uint64'], [4, 'week', 'uint64'], [5, 'used_week', 'uint64'],
+    [6, 'used_total', 'uint64'], [7, 'tx_count', 'uint64'], [8, 'first_at', 'uint64'], [9, 'blocked', 'bool'],
+  ],
+  open_block_args: [[1, 'wallet', 'address'], [2, 'blocked', 'bool']],
   paused_args: [[1, 'paused', 'bool']],
   withdraw_args: [[1, 'to', 'address'], [2, 'value', 'uint64']],
   // KCS-4 token messages it uses (same field numbers as KOIN and every KCS-4 token).
@@ -116,7 +144,9 @@ export const METHODS = [
   ['get_sender', 'address_arg', 'plan', true, 'One sender: its daily Mana, what it used today, when its plan ends'],
   ['list_senders', 'list_args', 'plan_list', true, 'Senders in address order, from start (up to 50)'],
   ['get_ticket', 'address_arg', 'ticket', true, 'A big-upload ticket, by the wallet it is for'],
-  ['would_pay', 'check_args', 'check_result', true, 'Would the station pay for this sender\'s call right now, and why not'],
+  ['would_pay', 'check_args', 'check_result', true, 'Would the station pay for this wallet\'s call right now (a sender, a ticket or open mode), why not, and Mana left today and this week'],
+  ['get_open', 'empty_object', 'open_info', true, 'Open mode: its limits, covered contracts, and what all open wallets used today and this hour'],
+  ['get_open_wallet', 'address_arg', 'open_wallet', true, 'Open mode: what one wallet used today and this week'],
   ['quote_plan', 'quote_args', 'quote_result', true, 'What a plan costs, and whether it can be bought now'],
   ['quote_big_upload', 'quote_big_args', 'quote_result', true, 'What a big-upload ticket costs, and whether it can be bought now'],
   ['buy_plan', 'buy_plan_args', 'plan', false, 'Buy (or extend) a plan: the station pays a sender\'s Mana up to a daily amount for 1, 7 or 30 days'],
@@ -127,8 +157,11 @@ export const METHODS = [
   ['remove_sender', 'address_arg', 'empty_object', false, 'The owner, or the sender itself: stop paying for a sender'],
   ['set_rules', 'rules', 'empty_object', false, 'Owner only: change the station\'s limits'],
   ['set_price', 'price', 'empty_object', false, 'Owner only: set a payment token\'s prices (new purchases only)'],
+  ['set_open', 'open_rules', 'empty_object', false, 'Owner only: turn open mode on or off, and set its limits and covered contracts'],
+  ['set_open_block', 'open_block_args', 'open_wallet', false, 'Owner only: stop (or allow again) open play for one wallet, for abuse'],
   ['set_paused', 'paused_args', 'empty_object', false, 'Owner only: stop (or restart) paying for anything and selling'],
-  ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: hand the station to another wallet'],
+  ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: offer the station to another wallet (it takes it with accept_owner); no address cancels the offer'],
+  ['accept_owner', 'empty_object', 'empty_object', false, 'The offered wallet takes the station (signed by that wallet)'],
   ['withdraw', 'withdraw_args', 'empty_object', false, 'Owner only: send KOIN from the station back to a wallet'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set up the station once, right after upload (signed by the station address); upgrade wallet or none (sealed for good)'],
 ];
@@ -144,5 +177,8 @@ export const EVENTS = {
   'mana_sponsor.rules_set': 'rules',
   'mana_sponsor.price_set': 'price',
   'mana_sponsor.paused_set': 'paused_args',
+  'mana_sponsor.open_set': 'open_rules',
+  'mana_sponsor.open_blocked': 'open_block_args',
+  'mana_sponsor.owner_offered': 'address_arg',
   'mana_sponsor.owner_set': 'address_arg',
 };
