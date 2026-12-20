@@ -86,3 +86,10 @@ test('a station list, so nobody has to know an address (Carl, 2026-12-19), and p
   assert.match(app, /\$\('plan-quote'\)\.disabled = empty;/);
   assert.match(app, /showPricesEmpty\(!selling,/);
 });
+
+test('the set-up panel says what Koinos Tools gets: 50 KOIN once and 10% of sales, and asks for enough KOIN', () => {
+  const panel = page.slice(page.indexOf('id="panel-new"'), page.indexOf('id="review-box"'));
+  assert.match(panel, /class="ms-fee-line"[^]*one-time set-up fee of 50 KOIN[^]*10% of each plan/);
+  assert.match(panel, /Put about 170 KOIN in the new account first\.<\/strong> 50 KOIN is the set-up fee\./);
+  assert.doesNotMatch(panel, /Free to set up/);
+});

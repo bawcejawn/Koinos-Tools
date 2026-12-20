@@ -237,9 +237,11 @@ test('Koinos Tools\' share of each sale (template /4, Carl 2026-12-20): the cont
   assert.equal(FEE_BPS, 1_000n);
   // Rounded down, like the contract; exact for big amounts.
   assert.equal(feeOf(20_000_000n), 2_000_000n);
-  assert.equal(feeOf(9n), 0n);
-  assert.equal(feeOf(10_009n), 1_000n);
-  assert.equal(feeOf(18_446_744_073_709_551_615n), 1_844_674_407_370_955_161n);
+  assert.equal(feeOf(9n), 1n); // rounded up: even a tiny price pays its share
+  assert.equal(feeOf(1n), 1n);
+  assert.equal(feeOf(0n), 0n);
+  assert.equal(feeOf(10_009n), 1_001n);
+  assert.equal(feeOf(18_446_744_073_709_551_615n), 1_844_674_407_370_955_162n);
   // No fee when the buyer or the treasury is the fee address.
   assert.equal(feeFor(1000n, { buyer: FEE_TO }), 0n);
   assert.equal(feeFor(1000n, { treasury: FEE_TO }), 0n);
@@ -249,4 +251,33 @@ test('Koinos Tools\' share of each sale (template /4, Carl 2026-12-20): the cont
   assert.deepEqual([...FEE_TEMPLATES], [TEMPLATE]);
   assert.equal(TEMPLATE_CODE.d4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261, TEMPLATE_V3);
   assert.match(src, /pay\(i: sponsor\.station_info[\s\S]*?const fee: u64 = Arrays\.equal\(from, feeTo\) \|\| Arrays\.equal\(to, feeTo\) \? 0 : feeOf\(amount\);/);
+});
+
+test('/4 set-up fee: 50 KOIN to the fee address inside initialize, only to the chain\'s own KOIN', async () => {
+  const src = readFileSync(new URL('../contract/assembly/ManaSponsor.ts', import.meta.url), 'utf8');
+  const { SETUP_FEE, setupKoinNeeded } = await import('../src/sponsor.js');
+  assert.equal(SETUP_FEE, 5_000_000_000n);
+  assert.equal(src.match(/const SETUP_FEE: u64 = ([\d_ *]+);/)[1].replace(/_/g, '').replace(/\s/g, ''), '50*100000000');
+  const init = src.slice(src.indexOf('  initialize(args'), src.indexOf('  authorize(args'));
+  // The KOIN the fee is paid in is the one the name service calls "koin" (no pretend KOIN to skip it).
+  assert.match(init, /Arrays\.equal\(args\.koin, System\.getContractAddress\("koin"\)\)/);
+  // Paid after the station's data is saved (so its authorize allows moving its own KOIN), and required.
+  assert.ok(init.indexOf('this.info.put(n)') < init.indexOf('t.value = SETUP_FEE'));
+  assert.match(init, /t\.from = this\.contractId;\s*t\.to = this\.feeTo\(\);\s*t\.value = SETUP_FEE;\s*const r = System\.call\(n\.koin, TRANSFER,[^\n]*\n\s*System\.require\(r\.code == 0,/);
+  // KOIN the new account needs before Set up.
+  assert.equal(setupKoinNeeded({ mainnet: true }), 15_000_000_000n);
+  assert.equal(setupKoinNeeded(), 5_100_000_000n);
+});
+
+test('fee-free /3 code is trusted only at Carl\'s own station, and an upgrade may bring in only the newest code', async () => {
+  const { LEGACY_STATIONS, UPGRADE_CODES, KNOWN_STATIONS, TEMPLATE_V3 } = await import('../src/sponsor.js');
+  assert.deepEqual([...LEGACY_STATIONS], [KNOWN_STATIONS.mainnet[0].address]);
+  assert.deepEqual(UPGRADE_CODES, { [TEMPLATE_SHA256]: TEMPLATE });
+  assert.ok(!Object.values(UPGRADE_CODES).includes(TEMPLATE_V3));
+  const src = readFileSync(new URL('../src/sponsor.js', import.meta.url), 'utf8');
+  assert.match(src, /knownTemplate === TEMPLATE_V3 && !LEGACY_STATIONS\.includes\(address\)/);
+  assert.match(src, /describeUpgrade\(upgrade, \{[^}]*codes: UPGRADE_CODES/);
+  assert.match(readFileSync(new URL('../../../site/mana-sponsor/app.js', import.meta.url), 'utf8'), /codes: UPGRADE_CODES/);
+  // The set-up check counts Mana (KOIN's transfer needs Mana to cover it), not the KOIN balance.
+  assert.match(src, /const manaHeld = BigInt\(await provider\.getAccountRc\(wallet\)\);\s*if \(manaHeld < need\)/);
 });

@@ -7,7 +7,7 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, TEMPLATE_SHA256, TERMS, UPGRADE_CODES, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
   checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
@@ -657,7 +657,7 @@ loadCode();
 // Who can change the station's code (sealed, or Koinos Tools' own station: openly, after a 2-day notice), and the
 // upgrade wallet's buttons.
 const upgrades = mountUpgradePanel($('upgrade-panel'), {
-  abi: MANA_SPONSOR_ABI, codes: TEMPLATE_CODE, codeUrl: '../lib/mana-sponsor/mana-sponsor.wasm',
+  abi: MANA_SPONSOR_ABI, codes: UPGRADE_CODES, codeUrl: '../lib/mana-sponsor/mana-sponsor.wasm',
   contract: () => (ADDRESS.test($('station').value.trim()) ? $('station').value.trim() : ''),
   provider: () => conn().provider, network: () => conn().net.network,
   accounts: () => state.accounts.map((a) => a.address), signerFor: (a) => signerFor(a),

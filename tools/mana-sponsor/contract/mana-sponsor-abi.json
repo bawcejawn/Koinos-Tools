@@ -75,7 +75,7 @@
     "get_fee": {
       "argument": "sponsor.empty_object",
       "return": "sponsor.fee_info",
-      "description": "Koinos Tools' share of every plan and ticket sale (basis points) and the address it goes to",
+      "description": "Koinos Tools' share of every plan and ticket sale (basis points), the address it goes to, and the one-time set-up fee in KOIN base units",
       "entry_point": 4107031450,
       "read_only": true,
       "entry-point": "0xf4cc539a",
@@ -1365,6 +1365,13 @@
                 "id": 2,
                 "options": {
                   "(btype)": "ADDRESS"
+                }
+              },
+              "setup_fee": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
                 }
               }
             }

@@ -230,6 +230,7 @@ message open_block_args {
 message fee_info {
   uint32 fee_bps = 1;
   bytes fee_to = 2 [(koinos.btype) = ADDRESS];
+  uint64 setup_fee = 3 [jstype = JS_STRING];
 }
 
 message paused_args {

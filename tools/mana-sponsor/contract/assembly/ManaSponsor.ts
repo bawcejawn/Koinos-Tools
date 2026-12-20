@@ -35,7 +35,11 @@
 // PLATFORM FEE (template /4, Carl 2026-12-20: "cut of each plan sale"): of every plan and big-upload ticket sold,
 // FEE_BPS (10%) goes to Koinos Tools' fee address (FEE_TO, fixed in this code) and the rest to the owner's treasury,
 // in the same purchase. The buyer pays the same quoted price; get_fee says the share and the address. The fee
-// address only receives. No fee when the buyer or the treasury is the fee address itself.
+// address only receives. No fee when the buyer or the treasury is the fee address itself. The fee transfer must
+// succeed, so a payment token that caps or blocks what FEE_TO may hold can't be sold for (pick plain tokens).
+// SET-UP FEE (Carl 2026-12-20: "Set-up fee + 10% cut"): initialize sends SETUP_FEE (50 KOIN) from the new station to
+// FEE_TO, or the set up fails and nothing is kept. The KOIN contract must be the one the chain's name service calls
+// "koin", so a station can't be set up against a pretend KOIN to skip the fee.
 //
 // Uploaded with all three "authorizes" switches on; after set up the station address's key can do nothing, and the
 // contract only lets itself move its own KOIN (in withdraw). New code: only by the shared upgrade rule (Upgrade.ts,
@@ -50,6 +54,7 @@ export const TEMPLATE = "koinos-tools-mana-sponsor/4";
 // Koinos Tools' share of every sale, in basis points (1,000 = 10%), and where it goes: Carl's fee address
 // 199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB (its 25 address bytes; a test checks them against the base58 form).
 const FEE_BPS: u32 = 1_000;
+const SETUP_FEE: u64 = 50 * 100_000_000;          // 50 KOIN (8 decimals), paid once by initialize
 const FEE_TO: u8[] = [0, 89, 97, 178, 109, 207, 128, 100, 147, 197, 31, 216, 9, 117, 14, 120, 7, 44, 86, 218, 247, 220, 216, 212, 42];
 export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
 
@@ -89,10 +94,11 @@ const APPROVE: u32 = 0x74e21680;
 const BURN: u32 = 0x859facc5;
 const BALANCE_OF: u32 = 0x5c721497;
 
-// The fee on a sale, rounded down; no overflow for any u64 amount.
+// The fee on a sale, rounded up (the owner's part is rounded down), so even a tiny price pays its share;
+// no overflow for any u64 amount.
 function feeOf(amount: u64): u64 {
-  const bps = <u64>FEE_BPS;
-  return (amount / 10_000) * bps + ((amount % 10_000) * bps) / 10_000;
+  const keep = <u64>(10_000 - FEE_BPS);
+  return amount - ((amount / 10_000) * keep + ((amount % 10_000) * keep) / 10_000);
 }
 
 function isAddress(a: Uint8Array): bool {
@@ -639,6 +645,7 @@ export class ManaSponsor {
     const f = new sponsor.fee_info();
     f.fee_bps = FEE_BPS;
     f.fee_to = this.feeTo();
+    f.setup_fee = SETUP_FEE;
     return f;
   }
 
@@ -1048,6 +1055,7 @@ export class ManaSponsor {
       "upload the station with all three 'authorizes' options on, so its key can never act for it"
     );
     System.require(isAddress(args.koin) && !Arrays.equal(args.koin, this.contractId), "koin: the KOIN contract's address");
+    System.require(Arrays.equal(args.koin, System.getContractAddress("koin")), "koin: must be the chain's own KOIN contract");
     System.require(isCheckedAddress(args.owner) && !Arrays.equal(args.owner, this.contractId) && !Arrays.equal(args.owner, args.koin), "owner: a wallet address (checked) other than the station");
     System.require(args.rules != null, "rules: the station's limits");
     this.checkRules(args.rules!);
@@ -1060,6 +1068,13 @@ export class ManaSponsor {
     n.setup_height = System.getHeadInfo().head_topology!.height;
     this.info.put(n);
     this.upgrade.init(args.upgrader);
+    // The set-up fee, from the station's own KOIN (authorize allows the station moving its own KOIN).
+    const t = new sponsor.transfer_args();
+    t.from = this.contractId;
+    t.to = this.feeTo();
+    t.value = SETUP_FEE;
+    const r = System.call(n.koin, TRANSFER, Protobuf.encode(t, sponsor.transfer_args.encode));
+    System.require(r.code == 0, "the 50 KOIN set-up fee could not be paid: send the station address more KOIN first");
     return new sponsor.empty_object();
   }
 

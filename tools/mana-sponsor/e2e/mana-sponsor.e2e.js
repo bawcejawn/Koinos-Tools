@@ -22,7 +22,7 @@ import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import {
-  DEFAULT_PRICES, FEE_TO, MANA, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
+  DEFAULT_PRICES, FEE_TO, MANA, SETUP_FEE, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
   sponsoredOptions, wouldPay,
 } from '../src/sponsor.js';
@@ -53,6 +53,8 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
   const info = await chain.start();
   assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  await chain.installNameService(); // /4 checks its KOIN is the one the name service calls "koin"
+
   const { provider } = chain;
   const nodeUrl = chain.rpcUrl;
   const KOIN = chain.koin.getId();
@@ -107,13 +109,29 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.throws(() => sponsoredOptions({ station: STATION, sender: STATION, rcLimit: RC }), /Sender/);
   });
 
+  const koinOf = async (who) => BigInt((await chain.koin.functions.balanceOf({ owner: who })).result?.value ?? '0');
+  await t.test('set up is refused with a pretend KOIN (no set-up fee dodge) and without 50 KOIN for the fee', async () => {
+    const fake = await funded('600');
+    await assert.rejects(setupStation({ provider, nodeUrl, signer: fake, bytecode, settings: { koin: TKN, owner: OWNER, rules }, network: 'test' }), /chain's own KOIN|reverted/i);
+    assert.equal(await koinOf(FEE_TO), 0n);
+    // Enough for the upload's Mana, not for the fee as well.
+    const poor = await funded('45');
+    await assert.rejects(setupStation({ provider, nodeUrl, signer: poor, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' }), /set-up fee|more KOIN|reverted|mana|rc/i);
+    assert.equal(await koinOf(FEE_TO), 0n);
+  });
+
   await t.test('set up: one transaction from the new account, read back as a proven, sealed station', async () => {
+    const feeBefore = await koinOf(FEE_TO);
+    const stationBefore = await koinOf(STATION);
     const r = await setupStation({ provider, nodeUrl, signer: stationKey, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' });
     assert.equal(r.read.knownTemplate, TEMPLATE);
     assert.ok(r.read.sealed && r.read.proven);
     assert.equal(r.read.info.owner, OWNER);
     assert.equal(r.read.info.rules.maxRc, rules.max_rc);
     assert.deepEqual(r.read.prices, []);
+    assert.equal(await koinOf(FEE_TO), feeBefore + SETUP_FEE, 'the 50 KOIN set-up fee reached Koinos Tools');
+    assert.equal(await koinOf(STATION), stationBefore - SETUP_FEE, 'the fee came out of the station');
+    t.diagnostic(`set up used ${(stationBefore - BigInt(await provider.getAccountRc(STATION)) - SETUP_FEE) / MANA} Mana (approx)`);
   });
 
   await t.test('the station\'s own key can do nothing now', async () => {
@@ -223,7 +241,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   await t.test('buying a plan: the sender must agree, the price goes straight to the owner (Koinos Tools\' 10% to its fee address), the station holds none', async () => {
-    assert.deepEqual(await readFee(provider, STATION), { bps: 1000, to: FEE_TO });
+    assert.deepEqual(await readFee(provider, STATION), { bps: 1000, to: FEE_TO, setupFee: SETUP_FEE });
     const q = await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN });
     const ops = await buildBuyPlan({ station: STATION, buyer: B, sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN, price: q.price, label: 'my app' });
     // Without the sender's signature: refused.
