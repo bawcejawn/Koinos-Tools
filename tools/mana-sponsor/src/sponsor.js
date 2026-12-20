@@ -22,7 +22,8 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-mana-sponsor/4';
+export const TEMPLATE = 'koinos-tools-mana-sponsor/5';
+export const TEMPLATE_V4 = 'koinos-tools-mana-sponsor/4';
 export const TEMPLATE_V3 = 'koinos-tools-mana-sponsor/3';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
@@ -33,15 +34,21 @@ export const TEMPLATE_CODE = Object.freeze({
   // they are dropped.
   'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE_V3, // Carl's own station (Dec 19)
   // /4 (Carl, 2026-12-20: "cut of each plan sale"): /3 plus Koinos Tools' share of every plan and ticket sale (FEE_BPS
-  // to FEE_TO, fixed in the code). Every new station is set up from /4.
-  '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af': TEMPLATE,
+  // to FEE_TO, fixed in the code), and the 50 KOIN set-up fee.
+  '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af': TEMPLATE_V4,
+  // /5 (Carl, 2026-12-20: staking with free Mana, "rock solid"): /4 plus paired approvals (set_pairs): one approve the
+  // station pays for, only right before the owner-listed call with the same amount. Every new station is set up from
+  // /5, and Carl's /3 station upgrades to it.
+  '09cda1df989c4732e8d399f362e7aa098d593e7a57ce6c13712cd72b342ff6d1': TEMPLATE,
 });
 // /3 is allowed only at these addresses (Carl's own station, set up Dec 19 before fees existed), and an upgrade may
 // only bring in the newest code: so no station can get back to fee-free code.
 export const LEGACY_STATIONS = Object.freeze(['18VkxffUCmCc23zS51mkrbijn7ibLNZXHN']);
 // Templates with open mode, and templates that pay Koinos Tools a share of each sale.
-export const OPEN_TEMPLATES = Object.freeze([TEMPLATE_V3, TEMPLATE]);
-export const FEE_TEMPLATES = Object.freeze([TEMPLATE]);
+export const OPEN_TEMPLATES = Object.freeze([TEMPLATE_V3, TEMPLATE_V4, TEMPLATE]);
+export const FEE_TEMPLATES = Object.freeze([TEMPLATE_V4, TEMPLATE]);
+// Templates with paired approvals (set_pairs, get_pairs).
+export const PAIR_TEMPLATES = Object.freeze([TEMPLATE]);
 // Koinos Tools' share of every sale on a /4 station: 1,000 basis points = 10%, to Carl's fee address. The contract
 // holds the same numbers (FEE_BPS, FEE_TO bytes); a test checks they match.
 export const FEE_BPS = 1_000n;
@@ -271,13 +278,13 @@ export function senderStatus(plan, nowMs = Date.now()) {
  * is sealed for good or upgradeable openly (upgradeLevel; tools/kit/src/upgrade.js); an announced upgrade to code this
  * site did not publish makes proven false. Use it only when knownTemplate, sealed and proven are all true.
  */
-export async function readStation({ provider, nodeUrl }, address) {
+export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS }, address) {
   if (!ADDRESS.test(String(address))) return { exists: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
   // /3 has no fees: only Carl's own station may run it. Anyone else's /3 is someone skipping the fees.
-  if (knownTemplate === TEMPLATE_V3 && !LEGACY_STATIONS.includes(address)) {
+  if (knownTemplate === TEMPLATE_V3 && !legacy.includes(address)) {
     return { exists: true, isStation: false, knownTemplate: null, codeSha256: state.codeSha256, sealed: false, proven: false, reason: 'This contract runs an old Mana Station code that only Koinos Tools\' own station may use. Do not use it.' };
   }
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
@@ -291,7 +298,10 @@ export async function readStation({ provider, nodeUrl }, address) {
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
   try {
-    proof = await checkSetupProof(provider, address, info, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+    // A station set up with fee-free /3 code and upgraded later skipped the set-up fee: only Carl's own may have done so.
+    const setupCodes = legacy.includes(address) ? TEMPLATE_CODE
+      : Object.fromEntries(Object.entries(TEMPLATE_CODE).filter(([, t]) => t !== TEMPLATE_V3));
+    proof = await checkSetupProof(provider, address, info, { initializeEntry: ENTRY.initialize, codes: setupCodes });
   } catch (e) {
     proof = { ok: false, reason: `Its set-up could not be checked on this node (${e.message}).` };
   }
@@ -334,9 +344,11 @@ export async function listSenders(provider, station, { max = 1000 } = {}) {
  * or 'open' (open mode). An app asks this before the person signs, to pick who pays. In open mode the real
  * transaction must also be signed by `sender` (would_pay can't check a signature that does not exist yet).
  */
-export async function wouldPay(provider, station, { sender, rc, contract, entryPoint }) {
+export async function wouldPay(provider, station, { sender, rc, contract, entryPoint, pair = null }) {
+  if (pair && !ADDRESS.test(String(pair.contract))) throw new Error('Paired call: the contract\'s address (1...).');
+  const extra = pair ? { pair_contract: pair.contract, pair_entry_point: Number(pair.entryPoint), amount: String(units(pair.amount, 'Amount')) } : {};
   const { result } = await stationContract(station, provider).functions.would_pay({
-    sender, rc: String(units(rc, 'Mana limit')), contract, entry_point: Number(entryPoint),
+    sender, rc: String(units(rc, 'Mana limit')), contract, entry_point: Number(entryPoint), ...extra,
   });
   return {
     ok: Boolean(result?.ok), reason: result?.reason ?? '', leftToday: big(result?.left_today), leftWeek: big(result?.left_week),
@@ -372,6 +384,47 @@ export async function readOpen(provider, station) {
 export async function readFee(provider, station) {
   const r = (await stationContract(station, provider).functions.get_fee({})).result ?? {};
   return { bps: Number(r.fee_bps ?? 0), to: r.fee_to ?? '', setupFee: BigInt(r.setup_fee ?? 0) };
+}
+
+/** Paired approvals on a /5 station: [{ token, spender, entryPoint, amountField }] (empty = off). */
+export async function readPairs(provider, station) {
+  const r = (await stationContract(station, provider).functions.get_pairs({})).result ?? {};
+  return (r.rules ?? []).map((p) => ({
+    token: p.token ?? '', spender: p.spender ?? '', entryPoint: Number(p.entry_point ?? 0), amountField: Number(p.amount_field ?? 0), wires: wiresOf(p.wires),
+  }));
+}
+
+// koilib gives a HEX field as "0x0202..."; one wire type per byte.
+function wiresOf(hex) {
+  const h = String(hex ?? '').replace(/^0x/i, '');
+  const out = [];
+  for (let k = 0; k + 1 < h.length; k += 2) out.push(Number.parseInt(h.slice(k, k + 2), 16));
+  return out;
+}
+const wiresHex = (wires) => `0x${wires.map((w) => w.toString(16).padStart(2, '0')).join('')}`;
+const WIRE_TYPES = new Set([0, 1, 2, 5]);
+
+const NOT_PAIRED = new Set([0, 0x27f576ca, 0x74e21680, 0x859facc5]); // none, transfer, approve, burn
+/** Checks paired approvals exactly as set_pairs does, before anything is signed. */
+export function checkPairs(pairs, { station = '' } = {}) {
+  if (!Array.isArray(pairs) || pairs.length > 8) throw new Error('Paired approvals: at most 8.');
+  const seen = new Set();
+  return pairs.map((p, k) => {
+    const n = `Paired approval ${k + 1}`;
+    if (!isKoinosAddress(String(p.token)) || !isKoinosAddress(String(p.spender))) throw new Error(`${n}: the token and the contract, as addresses (checked).`);
+    if (p.token === p.spender) throw new Error(`${n}: the token and the contract must differ.`);
+    if (p.token === station || p.spender === station) throw new Error(`${n}: never the station itself.`);
+    const entryPoint = Number(p.entryPoint);
+    if (!Number.isInteger(entryPoint) || entryPoint < 0 || entryPoint > 0xffffffff || NOT_PAIRED.has(entryPoint)) throw new Error(`${n}: the contract's method number (not a transfer, approve or burn).`);
+    const wires = Array.isArray(p.wires) ? p.wires.map(Number) : [];
+    if (wires.length < 1 || wires.length > 32 || !wires.every((w) => WIRE_TYPES.has(w))) throw new Error(`${n}: the method's argument layout, 1 to 32 fields, each a wire type 0, 1, 2 or 5.`);
+    const amountField = Number(p.amountField);
+    if (!Number.isInteger(amountField) || amountField < 1 || amountField > wires.length || wires[amountField - 1] !== 0) throw new Error(`${n}: the amount's field number, a uint64 field of the layout.`);
+    const key = `${p.token} ${p.spender} ${entryPoint}`;
+    if (seen.has(key)) throw new Error(`${n} is listed twice.`);
+    seen.add(key);
+    return { token: p.token, spender: p.spender, entryPoint, amountField, wires };
+  });
 }
 
 /** Open mode: what one wallet used today and this week (all 0 before its first paid transaction). */
@@ -441,7 +494,7 @@ function checkLabel(label) {
 }
 
 /** The owner's operation for one action on the station. kind: set_sender, gift_mana, remove_sender, set_rules, set_price,
- *  set_paused, set_open, set_open_block, set_owner (offer; '' cancels), accept_owner, withdraw. */
+ *  set_paused, set_open, set_pairs, set_open_block, set_owner (offer; '' cancels), accept_owner, withdraw. */
 export async function buildOwnerOperation(station, kind, a = {}) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
   const f = stationContract(station).functions;
@@ -489,6 +542,8 @@ export async function buildOwnerOperation(station, kind, a = {}) {
       return op('set_paused', { paused: Boolean(a.paused) });
     case 'set_open':
       return op('set_open', checkOpen(a, { station }));
+    case 'set_pairs':
+      return op('set_pairs', { rules: checkPairs(a.pairs ?? [], { station }).map((p) => ({ token: p.token, spender: p.spender, entry_point: p.entryPoint, amount_field: p.amountField, wires: wiresHex(p.wires) })) });
     case 'set_open_block':
       if (!ADDRESS.test(String(a.wallet)) || a.wallet === station) throw new Error('Wallet: a wallet address.');
       return op('set_open_block', { wallet: a.wallet, blocked: a.blocked !== false });

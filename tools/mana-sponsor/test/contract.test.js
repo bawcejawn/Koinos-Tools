@@ -228,7 +228,7 @@ test('open mode settings are checked like the contract does', async () => {
 
 test('Koinos Tools\' share of each sale (template /4, Carl 2026-12-20): the contract and the page agree', async () => {
   const { utils } = await import('koilib');
-  const { FEE_BPS, FEE_TO, FEE_TEMPLATES, OPEN_TEMPLATES, TEMPLATE_V3, feeFor, feeOf } = await import('../src/sponsor.js');
+  const { FEE_BPS, FEE_TO, FEE_TEMPLATES, OPEN_TEMPLATES, TEMPLATE_V3, TEMPLATE_V4, feeFor, feeOf } = await import('../src/sponsor.js');
   const src = readFileSync(new URL('../contract/assembly/ManaSponsor.ts', import.meta.url), 'utf8');
   assert.equal(src.match(/const FEE_BPS: u32 = ([\d_]+);/)[1].replace(/_/g, ''), String(FEE_BPS));
   const bytes = src.match(/const FEE_TO: u8\[\] = \[([\d, ]+)\];/)[1].split(',').map((n) => Number(n.trim()));
@@ -248,7 +248,7 @@ test('Koinos Tools\' share of each sale (template /4, Carl 2026-12-20): the cont
   assert.equal(feeFor(1000n, { buyer: '1abc', treasury: '1def' }), 100n);
   // Carl's own /3 station keeps open mode and pays no fee; /4 has both.
   assert.ok(OPEN_TEMPLATES.includes(TEMPLATE_V3) && OPEN_TEMPLATES.includes(TEMPLATE));
-  assert.deepEqual([...FEE_TEMPLATES], [TEMPLATE]);
+  assert.deepEqual([...FEE_TEMPLATES], [TEMPLATE_V4, TEMPLATE]);
   assert.equal(TEMPLATE_CODE.d4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261, TEMPLATE_V3);
   assert.match(src, /pay\(i: sponsor\.station_info[\s\S]*?const fee: u64 = Arrays\.equal\(from, feeTo\) \|\| Arrays\.equal\(to, feeTo\) \? 0 : feeOf\(amount\);/);
 });
@@ -275,9 +275,45 @@ test('fee-free /3 code is trusted only at Carl\'s own station, and an upgrade ma
   assert.deepEqual(UPGRADE_CODES, { [TEMPLATE_SHA256]: TEMPLATE });
   assert.ok(!Object.values(UPGRADE_CODES).includes(TEMPLATE_V3));
   const src = readFileSync(new URL('../src/sponsor.js', import.meta.url), 'utf8');
-  assert.match(src, /knownTemplate === TEMPLATE_V3 && !LEGACY_STATIONS\.includes\(address\)/);
+  assert.match(src, /readStation\(\{ provider, nodeUrl, legacy = LEGACY_STATIONS \}, address\)/);
+  assert.match(src, /knownTemplate === TEMPLATE_V3 && !legacy\.includes\(address\)/);
+  // A station SET UP with /3 code (no set-up fee) and upgraded later is refused too, except Carl's own.
+  assert.match(src, /const setupCodes = legacy\.includes\(address\) \? TEMPLATE_CODE\s*: Object\.fromEntries\(Object\.entries\(TEMPLATE_CODE\)\.filter\(\(\[, t\]\) => t !== TEMPLATE_V3\)\);/);
   assert.match(src, /describeUpgrade\(upgrade, \{[^}]*codes: UPGRADE_CODES/);
   assert.match(readFileSync(new URL('../../../site/mana-sponsor/app.js', import.meta.url), 'utf8'), /codes: UPGRADE_CODES/);
   // The set-up check counts Mana (KOIN's transfer needs Mana to cover it), not the KOIN balance.
   assert.match(src, /const manaHeld = BigInt\(await provider\.getAccountRc\(wallet\)\);\s*if \(manaHeld < need\)/);
+});
+
+test('paired approvals (template /5, Carl 2026-12-20): free stakes, with every other approve refused', async () => {
+  const { checkPairs, PAIR_TEMPLATES, TEMPLATE_V3, TEMPLATE_V4 } = await import('../src/sponsor.js');
+  assert.deepEqual([...PAIR_TEMPLATES], [TEMPLATE]);
+  assert.ok(![TEMPLATE_V3, TEMPLATE_V4].some((t) => PAIR_TEMPLATES.includes(t)));
+  const T = '1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr';
+  const V = '1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm';
+  const ok = { token: T, spender: V, entryPoint: 0x7bb5c436, amountField: 3, wires: [2, 2, 0, 2] };
+  assert.deepEqual(checkPairs([ok]), [ok]);
+  assert.deepEqual(checkPairs([]), []);
+  assert.throws(() => checkPairs([{ ...ok, spender: T }]), /must differ/);
+  assert.throws(() => checkPairs([{ ...ok, token: 'nope' }]), /as addresses/);
+  assert.throws(() => checkPairs([ok], { station: V }), /never the station/);
+  for (const e of [0x74e21680, 0x27f576ca, 0x859facc5, -1, 2 ** 32, 1.5]) assert.throws(() => checkPairs([{ ...ok, entryPoint: e }]), /method number/);
+  for (const f of [0, 4, 5, 2.5, 'x']) assert.throws(() => checkPairs([{ ...ok, amountField: f }]), /uint64 field of the layout/);
+  for (const w of [[], [2, 2, 0, 3], Array(33).fill(0), undefined]) assert.throws(() => checkPairs([{ ...ok, wires: w }]), /argument layout/);
+  assert.throws(() => checkPairs([{ ...ok, spender: '1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pn' }]), /checked/, 'a typo in the address');
+  assert.throws(() => checkPairs([ok, { ...ok, amountField: 1, wires: [0] }]), /listed twice/);
+  assert.throws(() => checkPairs(Array.from({ length: 9 }, (_, k) => ({ ...ok, entryPoint: k + 1 }))), /at most 8/);
+  const src = readFileSync(new URL('../contract/assembly/ManaSponsor.ts', import.meta.url), 'utf8');
+  // Both paths allow at most one approve, only when pairedApprove says yes; transfers and burns never.
+  const loops = src.match(/if \(call\.entry_point != APPROVE \|\| approves > 0 \|\| !this\.pairedApprove\(ops, k, payee\)\)/g) ?? [];
+  assert.equal(loops.length, 2, 'senderPays and openPays both use the paired rule');
+  const pa = src.slice(src.indexOf('  pairedApprove(ops'), src.indexOf('\n  }\n', src.indexOf('  pairedApprove(ops')));
+  assert.match(pa, /k \+ 1 >= ops\.length/, 'the paired call is the very next operation');
+  assert.match(pa, /next\.entry_point == TRANSFER \|\| next\.entry_point == APPROVE \|\| next\.entry_point == BURN/);
+  assert.match(pa, /payee/, 'the approved tokens are the signer\'s own');
+  assert.match(src, /const MAX_PAIRS: i32 = 8;/);
+  // The paired call's arguments must follow the owner's layout exactly (no wire-type tricks), and varints be shortest.
+  assert.match(pa, /f\.num > <u64>rule\.wires\.length \|\| <u64>rule\.wires\[<i32>f\.num - 1\] != f\.wire/);
+  assert.match(src, /if \(n > 0 && byte == 0\) return v;/);
+  assert.match(src, /isCheckedAddress\(p\.token\) && isCheckedAddress\(p\.spender\)/);
 });

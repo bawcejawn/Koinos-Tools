@@ -72,6 +72,15 @@
       "entry-point": "0x38019f0d",
       "read-only": true
     },
+    "get_pairs": {
+      "argument": "sponsor.empty_object",
+      "return": "sponsor.pair_rules",
+      "description": "Paired approvals: the token approve + call pairs the station pays for (empty = none)",
+      "entry_point": 3912127782,
+      "read_only": true,
+      "entry-point": "0xe92e5526",
+      "read-only": true
+    },
     "get_fee": {
       "argument": "sponsor.empty_object",
       "return": "sponsor.fee_info",
@@ -178,6 +187,15 @@
       "entry_point": 104741530,
       "read_only": false,
       "entry-point": "0x063e3a9a",
+      "read-only": false
+    },
+    "set_pairs": {
+      "argument": "sponsor.pair_rules",
+      "return": "sponsor.empty_object",
+      "description": "Owner only: list the token approve + call pairs the station pays for (up to 8; empty = none)",
+      "entry_point": 3517336280,
+      "read_only": false,
+      "entry-point": "0xd1a64ad8",
       "read-only": false
     },
     "set_open_block": {
@@ -320,6 +338,10 @@
     "mana_sponsor.open_set": {
       "type": "sponsor.open_rules",
       "argument": "sponsor.open_rules"
+    },
+    "mana_sponsor.pairs_set": {
+      "type": "sponsor.pair_rules",
+      "argument": "sponsor.pair_rules"
     },
     "mana_sponsor.open_blocked": {
       "type": "sponsor.open_block_args",
@@ -1131,6 +1153,24 @@
               "entry_point": {
                 "type": "uint32",
                 "id": 4
+              },
+              "pair_contract": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "pair_entry_point": {
+                "type": "uint32",
+                "id": 6
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },
@@ -1351,6 +1391,73 @@
               "blocked": {
                 "type": "bool",
                 "id": 2
+              }
+            }
+          },
+          "pair_rule": {
+            "fields": {
+              "token": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "spender": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "entry_point": {
+                "type": "uint32",
+                "id": 3
+              },
+              "amount_field": {
+                "type": "uint32",
+                "id": 4
+              },
+              "wires": {
+                "type": "bytes",
+                "id": 5,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              }
+            }
+          },
+          "pair_rules": {
+            "fields": {
+              "rules": {
+                "type": "pair_rule",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
+          "approve_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "spender": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },

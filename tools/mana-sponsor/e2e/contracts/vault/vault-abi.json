@@ -1,0 +1,88 @@
+{
+  "methods": {
+    "deposit_to": {
+      "argument": "vault.deposit_args",
+      "return": "vault.empty_object",
+      "description": "Pull amount of token from `from` into the vault",
+      "entry_point": 2075509814,
+      "read_only": false,
+      "entry-point": "0x7bb5c436",
+      "read-only": false
+    },
+    "deposit_other": {
+      "argument": "vault.deposit_args",
+      "return": "vault.empty_object",
+      "description": "The same, under another method number (not listed with the station)",
+      "entry_point": 2958061237,
+      "read_only": false,
+      "entry-point": "0xb0506eb5",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "vault": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "deposit_args": {
+            "fields": {
+              "token": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "from": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "note": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -21,6 +21,7 @@ export const LIMITS = Object.freeze({ historyPages: 2, pageSize: 100, contracts:
 export const TEMPLATES = Object.freeze([
   { sha: 'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
+  { sha: '09cda1df989c4732e8d399f362e7aa098d593e7a57ce6c13712cd72b342ff6d1', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: 'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0', id: 'community-polls', name: 'Community poll', method: 'get_settings', field: 2, page: 'community-polls', param: 'poll' },
   { sha: 'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189', id: 'game-kit', name: 'Game kit', method: 'get_settings', field: 2, page: 'game-kit', param: 'game' },
   { sha: '3665d17f6ebfcf0e125f1d9d401d7f7bfc6ad2a902542a90103549c153e1a550', id: 'egg-hunt', name: 'Egg basket', method: 'get_settings', field: 2, page: 'egg-hunt', param: 'basket' },

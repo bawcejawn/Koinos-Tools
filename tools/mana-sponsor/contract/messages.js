@@ -90,7 +90,12 @@ export const MESSAGES = {
     [1, 'payee', 'address'], [2, 'buyer', 'address'], [3, 'mana', 'uint64'], [4, 'remaining', 'uint64'], [5, 'until', 'uint64'],
     [6, 'token', 'address'], [7, 'paid', 'uint64'],
   ],
-  check_args: [[1, 'sender', 'address'], [2, 'rc', 'uint64'], [3, 'contract', 'address'], [4, 'entry_point', 'uint32']],
+  // would_pay for one call. For a paired approval (template /5): contract = the token, entry_point = approve, and
+  // pair_contract / pair_entry_point / amount = the call that must come right after it and the amount approved.
+  check_args: [
+    [1, 'sender', 'address'], [2, 'rc', 'uint64'], [3, 'contract', 'address'], [4, 'entry_point', 'uint32'],
+    [5, 'pair_contract', 'address'], [6, 'pair_entry_point', 'uint32'], [7, 'amount', 'uint64'],
+  ],
   // kind: who would pay: "sender" (its plan, free Mana or gift), "ticket" (a big-upload ticket) or "open" (open mode).
   // left_week: for open mode, Mana this wallet has left this week (the same as left_today when no weekly limit is set).
   check_result: [[1, 'ok', 'bool'], [2, 'reason', 'string'], [3, 'left_today', 'uint64'], [4, 'left_week', 'uint64'], [5, 'kind', 'string']],
@@ -120,6 +125,19 @@ export const MESSAGES = {
     [6, 'used_total', 'uint64'], [7, 'tx_count', 'uint64'], [8, 'first_at', 'uint64'], [9, 'blocked', 'bool'],
   ],
   open_block_args: [[1, 'wallet', 'address'], [2, 'blocked', 'bool']],
+  // Paired approvals (template /5, Carl 2026-12-20: staking with free Mana). Off while the list is empty. The station
+  // pays for ONE token approve in a transaction only when ALL of these hold: the approve is on `token`, its owner is
+  // the payee (who signs), its spender is `spender`, its value is more than 0, and the very next operation calls
+  // `spender`'s `entry_point` with that same value in the call's top-level uint64 field `amount_field` (exactly once).
+  // That next call must itself be one the station pays for (covered in open mode, or allowed for the sender).
+  // Transfers and burns are never paid for, and no other approve is.
+  // wires: the paired method's argument layout, one byte per top-level field 1..N (N <= 32): its protobuf wire type
+  // (0 varint, 1 fixed64, 2 bytes/string/message, 5 fixed32). The station refuses any field outside 1..N or sent with
+  // another wire type, so it reads the arguments exactly as the contract's own decoder will. The amount's byte is 0 (uint64).
+  pair_rule: [[1, 'token', 'address'], [2, 'spender', 'address'], [3, 'entry_point', 'uint32'], [4, 'amount_field', 'uint32'], [5, 'wires', 'hex']],
+  pair_rules: [[1, 'rules', 'list:pair_rule']],
+  // KCS-4 approve arguments (read strictly by the station, never trusted loosely).
+  approve_args: [[1, 'owner', 'address'], [2, 'spender', 'address'], [3, 'value', 'uint64']],
   // Koinos Tools' share of every sale (template /4): basis points (1,000 = 10%) and where it goes.
   fee_info: [[1, 'fee_bps', 'uint32'], [2, 'fee_to', 'address'], [3, 'setup_fee', 'uint64']],
   paused_args: [[1, 'paused', 'bool']],
@@ -149,6 +167,7 @@ export const METHODS = [
   ['would_pay', 'check_args', 'check_result', true, 'Would the station pay for this wallet\'s call right now (a sender, a ticket or open mode), why not, and Mana left today and this week'],
   ['get_open', 'empty_object', 'open_info', true, 'Open mode: its limits, covered contracts, and what all open wallets used today and this hour'],
   ['get_open_wallet', 'address_arg', 'open_wallet', true, 'Open mode: what one wallet used today and this week'],
+  ['get_pairs', 'empty_object', 'pair_rules', true, 'Paired approvals: the token approve + call pairs the station pays for (empty = none)'],
   ['get_fee', 'empty_object', 'fee_info', true, 'Koinos Tools\' share of every plan and ticket sale (basis points), the address it goes to, and the one-time set-up fee in KOIN base units'],
   ['quote_plan', 'quote_args', 'quote_result', true, 'What a plan costs, and whether it can be bought now'],
   ['quote_big_upload', 'quote_big_args', 'quote_result', true, 'What a big-upload ticket costs, and whether it can be bought now'],
@@ -161,6 +180,7 @@ export const METHODS = [
   ['set_rules', 'rules', 'empty_object', false, 'Owner only: change the station\'s limits'],
   ['set_price', 'price', 'empty_object', false, 'Owner only: set a payment token\'s prices (new purchases only)'],
   ['set_open', 'open_rules', 'empty_object', false, 'Owner only: turn open mode on or off, and set its limits and covered contracts'],
+  ['set_pairs', 'pair_rules', 'empty_object', false, 'Owner only: list the token approve + call pairs the station pays for (up to 8; empty = none)'],
   ['set_open_block', 'open_block_args', 'open_wallet', false, 'Owner only: stop (or allow again) open play for one wallet, for abuse'],
   ['set_paused', 'paused_args', 'empty_object', false, 'Owner only: stop (or restart) paying for anything and selling'],
   ['set_owner', 'address_arg', 'empty_object', false, 'Owner only: offer the station to another wallet (it takes it with accept_owner); no address cancels the offer'],
@@ -181,6 +201,7 @@ export const EVENTS = {
   'mana_sponsor.price_set': 'price',
   'mana_sponsor.paused_set': 'paused_args',
   'mana_sponsor.open_set': 'open_rules',
+  'mana_sponsor.pairs_set': 'pair_rules',
   'mana_sponsor.open_blocked': 'open_block_args',
   'mana_sponsor.owner_offered': 'address_arg',
   'mana_sponsor.owner_set': 'address_arg',

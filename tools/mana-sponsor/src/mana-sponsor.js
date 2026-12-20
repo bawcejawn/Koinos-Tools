@@ -170,7 +170,7 @@ export function walletLines(plan, ticket, nowMs = Date.now()) {
     else if (plan.manaPerDay > 0n) lines.push(`Free: ${mana(plan.manaPerDay)} a day${plan.until ? ` until ${when(plan.until)}` : ''}, from the owner.`);
     if (plan.giftUntil > nowMs) lines.push(`Gift: ${mana(plan.giftPerDay)} more a day until ${when(plan.giftUntil)}.`);
     if (plan.contracts.length) lines.push(`Only for: ${plan.contracts.join(', ')}.`);
-    if (!plan.allowTransfers) lines.push('Token transfers, approvals and burns are not paid for.');
+    if (!plan.allowTransfers) lines.push('Token transfers, approvals and burns are not paid for (an approval only as a listed stake, on stations with free stakes).');
     lines.push(`All time: ${mana(plan.usedTotal)} in ${plan.txCount} transaction(s).`);
   }
   if (ticket?.payee && ticket.until > nowMs) lines.push(`Big-upload ticket: ${mana(ticket.remaining)} left until ${when(ticket.until)}.`);
@@ -294,14 +294,81 @@ export function ownerReview(kind, a, { station, token } = {}) {
       lines.push(`Only calls to: ${a.targets.map(targetText).join('; ')}.`);
       if (a.targets.some((t) => !t.entryPoint)) lines.push('"Any method" means every method that contract has, including ones that move tokens (swaps, deposits): pick single methods where you can.');
       lines.push('New wallets cost nothing to make, so one person with many wallets can use up the daily amount for everyone: keep it at what you are happy to spend, and block wallets that abuse it.');
-      lines.push('Never paid for: token transfers, approvals and burns, calls to the station. The wallet must sign its own transaction.');
+      lines.push(a.pairsOn
+        ? 'Never paid for: token transfers, burns, calls to the station, and approvals (except a stake on your free stakes list). The wallet must sign its own transaction.'
+        : 'Never paid for: token transfers, approvals and burns, calls to the station. The wallet must sign its own transaction.');
       lines.push('New limits count from the next transaction; what wallets used today stays counted.');
+      break;
+    }
+    case 'set_pairs': {
+      if (!a.pairs.length) {
+        if (a.current) lines.push(`This removes your current list (${a.current} pair${a.current === 1 ? '' : 's'}).`);
+        lines.push('Paired approvals OFF: the station pays for no approval at all (stakes cost players their own Mana).');
+        break;
+      }
+      lines.push('The station pays for an approval ONLY when the very next call in the same transaction is one of these, for the same amount:');
+      for (const p of a.pairs) lines.push(pairText(p));
+      lines.push('The approved tokens must be the signing wallet\'s own, one approval per transaction, and the call must also be one the station pays for (open mode or the wallet\'s list). Its normal Mana limits count.');
+      lines.push('List only contracts you trust to take exactly that amount from the signing wallet (like your own vault): the station checks the amount and the argument layout, not what the contract does with it.');
+      if (a.current) lines.push(`This replaces your current list (${a.current} pair${a.current === 1 ? '' : 's'}).`);
+      lines.push('Token transfers and burns are still never paid for.');
       break;
     }
     default:
       throw new Error(`Unknown action: ${kind}`);
   }
   return lines;
+}
+
+const hex8 = (n) => `0x${Number(n).toString(16).padStart(8, '0')}`;
+const pairText = (p) => `Approve ${p.token} for ${p.spender}, then call its method ${hex8(p.entryPoint)} with the amount in field ${p.amountField}, which the contract must read as a uint64 (arguments: ${layoutText(p.wires ?? [], p.amountField)}).`;
+
+// Field types the owner may type for a method's arguments, by protobuf wire type. The amount must be uint64.
+const WIRE_OF = {
+  uint64: 0, uint32: 0, int64: 0, int32: 0, sint64: 0, sint32: 0, bool: 0, enum: 0, varint: 0,
+  fixed64: 1, sfixed64: 1, double: 1,
+  bytes: 2, string: 2, address: 2, message: 2,
+  fixed32: 5, sfixed32: 5, float: 5,
+};
+const WIRE_NAME = { 0: 'varint', 1: 'fixed64', 2: 'bytes', 5: 'fixed32' };
+// The amount's slot is always written uint64 (the only type allowed there), so the text parses back the same.
+const layoutText = (wires, amountField = 0) => wires.map((w, k) => (k + 1 === amountField ? 'uint64' : WIRE_NAME[w] ?? String(w))).join(',');
+
+/**
+ * Paired approvals typed by the owner, one per line: the token, the contract it is approved for, that contract's method
+ * number (0x...), the number of the method's argument field that holds the amount (a uint64), and the method's field
+ * types in order (like bytes,bytes,uint64,string). Returns [{ token, spender, entryPoint, amountField, wires }] (wires:
+ * one protobuf wire type per field); checkPairs in sponsor.js checks the rest.
+ */
+export function parsePairs(text) {
+  const out = [];
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split(/\s+/);
+    const [token, spender, method, field, layout] = parts;
+    const bad = (why = '') => new Error(why ? `Paired approvals, line ${out.length + 1}: ${why}`
+      : `Paired approvals: "${line}" should be: token address, contract address, method number (like 0x7bb5c436), amount field number (like 3), the method's field types in order (like bytes,bytes,uint64,string).`);
+    if (parts.length !== 5 || !ADDRESS.test(token) || !ADDRESS.test(spender) || !/^0x[0-9a-fA-F]{1,8}$/.test(method) || !/^\d{1,2}$/.test(field)) throw bad();
+    const types = layout.split(',').map((t) => t.trim().toLowerCase());
+    if (types.some((t) => !Object.hasOwn(WIRE_OF, t))) throw bad(`field types can be ${Object.keys(WIRE_OF).join(', ')}.`);
+    const amountField = Number(field);
+    const amountType = types[amountField - 1];
+    if (amountType !== 'uint64') throw bad(`field ${amountField}, the amount, must be a uint64.`);
+    out.push({ token, spender, entryPoint: Number.parseInt(method, 16), amountField, wires: types.map((t) => WIRE_OF[t]) });
+  }
+  return out;
+}
+
+/** The paired approvals back as text for the box (the opposite of parsePairs). */
+export function pairsText(pairs) {
+  return pairs.map((p) => `${p.token} ${p.spender} ${hex8(p.entryPoint)} ${p.amountField} ${layoutText(p.wires ?? [], p.amountField)}`).join('\n');
+}
+
+/** Paired approvals in one line for the station card. */
+export function pairLines(pairs) {
+  if (!pairs) return [];
+  return [pairs.length ? `🔗 Free stakes: the station also pays for an approval right before ${pairs.length === 1 ? 'this call' : 'these calls'}: ${pairs.map((p) => `${p.spender} (method ${hex8(p.entryPoint)})`).join('; ')}.` : '🔗 Free stakes: off (approvals are never paid for).'];
 }
 
 const targetText = (t) => (t.entryPoint ? `${t.contract} (method 0x${t.entryPoint.toString(16).padStart(8, '0')})` : `${t.contract} (any method)`);
@@ -415,7 +482,7 @@ export function appSnippet(station, { maxRc = 0n } = {}) {
 }
 
 /** A plain prompt for an AI helper (Claude, ChatGPT) that changes an app to use this station. */
-export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainnet', openOn = true } = {}) {
+export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainnet', openOn = true, pairs = null } = {}) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
   const covered = !openOn
     ? '- (open mode is OFF on this station: only wallets on its list are paid for. Ask its owner.)'
@@ -434,7 +501,9 @@ export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainne
     `1. For every user transaction to a covered contract, set the header payer to ${station} and payee to the user's own address.`,
     `2. Set rc_limit close to what the call needs, never above ${cap}. The whole rc_limit counts against the user's daily allowance.`,
     '3. The user must still sign it in their own wallet (Kondor or another). The station never signs; it answers through its own authorize.',
-    '4. Never put token transfers, approvals or burns in a sponsored transaction: the station refuses them.',
+    pairs?.length
+      ? `4. Never put token transfers or burns in a sponsored transaction. An approval is paid for ONLY as a stake: the approve (owner = the user, spender = the listed contract) immediately followed, in the same transaction, by the listed call with the SAME amount, nothing else in between: ${pairs.map((p) => `${p.spender} method ${methodHex(p.entryPoint)}, amount in field ${p.amountField}`).join('; ')}. One approval per transaction. Check first with would_pay (pair_contract, pair_entry_point, amount).`
+      : '4. Never put token transfers, approvals or burns in a sponsored transaction: the station refuses them.',
     '5. If the station refuses (out of today\'s Mana, contract not covered, paused, low on Mana), send the same transaction again with the user as payer, and tell the user in plain words.',
     '6. Optional: before sending, call the station\'s read-only would_pay method (ABI: tools/mana-sponsor/src/abi.js in github.com/bawcejawn/Koinos-Tools) to show "free: X Mana left today".',
     '',

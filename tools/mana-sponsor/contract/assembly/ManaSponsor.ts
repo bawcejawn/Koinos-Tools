@@ -1,4 +1,4 @@
-// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/4"), also called a Mana Station. MIT licensed.
+// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/5"), also called a Mana Station. MIT licensed.
 // Built from Carl's Mana Station design (bawcejawn/mana-station), cut down to what a station needs.
 //
 // The station is a contract account that holds KOIN; its Mana comes from that KOIN and refills by itself. It pays
@@ -41,6 +41,16 @@
 // FEE_TO, or the set up fails and nothing is kept. The KOIN contract must be the one the chain's name service calls
 // "koin", so a station can't be set up against a pretend KOIN to skip the fee.
 //
+// PAIRED APPROVALS (template /5, Carl 2026-12-20: "staking and unstaking should be allowed to use free mana ... make
+// sure our contract is rock solid"): the owner lists up to 8 pairs (set_pairs); off while the list is empty. The station
+// then pays for ONE token approve in a transaction only when it is on a listed token, its owner is the payee (who
+// signs), its spender is the listed contract, its value is more than 0, and the very next operation calls that
+// contract's listed method with the same value in its listed top-level uint64 field (exactly once). The owner also lists
+// that method's argument layout (each field's wire type): any other field, or a field sent with another wire type, is
+// refused, so the station reads the amount exactly as the contract's own decoder does (no hiding a second amount in a
+// field the contract reads as text). Varints must be in their shortest form. That next call is still checked like any
+// other (covered, limits). Transfers and burns are never paid for.
+//
 // Uploaded with all three "authorizes" switches on; after set up the station address's key can do nothing, and the
 // contract only lets itself move its own KOIN (in withdraw). New code: only by the shared upgrade rule (Upgrade.ts,
 // Carl 2026-12-16): an upgrade wallet set at set up announces the new code's sha256 on chain, and only that code,
@@ -50,7 +60,7 @@ import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol }
 import { sponsor } from "./proto";
 import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-mana-sponsor/4";
+export const TEMPLATE = "koinos-tools-mana-sponsor/5";
 // Koinos Tools' share of every sale, in basis points (1,000 = 10%), and where it goes: Carl's fee address
 // 199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB (its 25 address bytes; a test checks them against the base58 form).
 const FEE_BPS: u32 = 1_000;
@@ -87,6 +97,9 @@ const COUNTERS_SPACE = 4;
 const OPEN_SPACE = 5;
 const OPEN_COUNTERS_SPACE = 6;
 const OPEN_WALLETS_SPACE = 7;
+const PAIRS_SPACE = 8;
+const MAX_PAIRS: i32 = 8;
+const MAX_FIELD: u32 = 32;                         // paired approvals: argument fields a listed method may have
 
 // KCS-4 entry points.
 const TRANSFER: u32 = 0x27f576ca;
@@ -132,6 +145,107 @@ function isSignedBy(address: Uint8Array): bool {
     if (Arrays.equal(Crypto.addressFromPublicKey(publicKey!), address)) return true;
   }
   return false;
+}
+
+// ---------- strict protobuf reading (paired approvals) ----------
+// One top-level field: its number, wire type, varint value (wire type 0) or the bytes (wire type 2).
+class Field {
+  num: u64 = 0;
+  wire: u64 = 0;
+  value: u64 = 0;
+  start: i32 = 0;
+  end: i32 = 0;
+}
+
+class Varint {
+  value: u64 = 0;
+  next: i32 = -1; // -1: not a well-formed varint
+}
+
+function varintAt(b: Uint8Array, pos: i32): Varint {
+  const v = new Varint();
+  let result: u64 = 0;
+  for (let n: i32 = 0; n < 10; n++) {
+    if (pos >= b.length) return v;
+    const byte = <u64>b[pos];
+    pos++;
+    if (n == 9 && byte > 1) return v; // more than 64 bits
+    result |= (byte & 0x7f) << (<u64>(7 * n));
+    if ((byte & 0x80) == 0) {
+      if (n > 0 && byte == 0) return v; // not the shortest form (padding)
+      v.value = result;
+      v.next = pos;
+      return v;
+    }
+  }
+  return v;
+}
+
+// Every top-level field of a message, or null when the bytes are not a well-formed message (unknown wire types,
+// field 0, cut short). Strict on purpose: the station only says yes to arguments it reads exactly.
+function fieldsOf(b: Uint8Array): Array<Field> | null {
+  const out = new Array<Field>();
+  let pos: i32 = 0;
+  while (pos < b.length) {
+    const key = varintAt(b, pos);
+    if (key.next < 0) return null;
+    pos = key.next;
+    const f = new Field();
+    f.num = key.value >> 3;
+    f.wire = key.value & 7;
+    if (f.num == 0 || f.num > 536_870_911) return null;
+    f.start = pos;
+    if (f.wire == 0) {
+      const v = varintAt(b, pos);
+      if (v.next < 0) return null;
+      f.value = v.value;
+      pos = v.next;
+    } else if (f.wire == 1) {
+      if (b.length - pos < 8) return null;
+      pos += 8;
+    } else if (f.wire == 2) {
+      const len = varintAt(b, pos);
+      if (len.next < 0 || len.value > <u64>(b.length - len.next)) return null;
+      f.start = len.next;
+      pos = len.next + <i32>len.value;
+    } else if (f.wire == 5) {
+      if (b.length - pos < 4) return null;
+      pos += 4;
+    } else {
+      return null;
+    }
+    f.end = pos;
+    out.push(f);
+  }
+  return out;
+}
+
+// The one field with this number, or null when it is missing or there more than once.
+function onlyField(fields: Array<Field>, num: u64): Field | null {
+  let found: Field | null = null;
+  for (let k = 0; k < fields.length; k++) {
+    if (fields[k].num != num) continue;
+    if (found != null) return null;
+    found = fields[k];
+  }
+  return found;
+}
+
+function bytesOf(b: Uint8Array, f: Field): Uint8Array {
+  return b.slice(f.start, f.end);
+}
+
+// A one-field message (field 1, varint) with its field number changed: what would_pay puts in a paired call.
+function renumbered(one: Uint8Array, num: u32): Uint8Array {
+  if (one.length == 0) return one; // value 0 is not written at all
+  const key = new Array<u8>();
+  let k: u64 = (<u64>num) << 3; // wire type 0
+  while (k >= 0x80) { key.push(<u8>((k & 0x7f) | 0x80)); k >>= 7; }
+  key.push(<u8>k);
+  const out = new Uint8Array(key.length + one.length - 1);
+  for (let j = 0; j < key.length; j++) out[j] = key[j];
+  for (let j = 1; j < one.length; j++) out[key.length + j - 1] = one[j];
+  return out;
 }
 
 function txOps(): Array<protocol.operation> {
@@ -200,6 +314,9 @@ export class ManaSponsor {
   );
   openWallets: Storage.Map<Uint8Array, sponsor.open_wallet> = new Storage.Map(
     this.contractId, OPEN_WALLETS_SPACE, sponsor.open_wallet.decode, sponsor.open_wallet.encode, null
+  );
+  pairs: Storage.Obj<sponsor.pair_rules> = new Storage.Obj(
+    this.contractId, PAIRS_SPACE, sponsor.pair_rules.decode, sponsor.pair_rules.encode, () => new sponsor.pair_rules()
   );
 
   ready(): sponsor.station_info {
@@ -303,8 +420,30 @@ export class ManaSponsor {
     call.contract_id = args.contract;
     call.entry_point = args.entry_point;
     op.call_contract = call;
+    const ops: Array<protocol.operation> = [op];
+    // A paired approval: the approve (owner = sender) and the call after it, carrying the amount as the pair says.
+    if (args.entry_point == APPROVE && args.pair_contract.length > 0) {
+      const a = new sponsor.approve_args();
+      a.owner = args.sender;
+      a.spender = args.pair_contract;
+      a.value = args.amount;
+      call.args = Protobuf.encode(a, sponsor.approve_args.encode);
+      const next = new protocol.operation();
+      const nc = new protocol.call_contract_operation();
+      nc.contract_id = args.pair_contract;
+      nc.entry_point = args.pair_entry_point;
+      const rule = this.pairRule(args.contract, args.pair_contract, args.pair_entry_point);
+      if (rule != null) {
+        const v = new sponsor.uint64();
+        v.value = args.amount;
+        const one = Protobuf.encode(v, sponsor.uint64.encode); // field 1: renumber to the rule's field
+        nc.args = renumbered(one, rule.amount_field);
+      }
+      next.call_contract = nc;
+      ops.push(next);
+    }
     const r = new sponsor.check_result();
-    r.ok = this.decide(i, args.sender, args.rc, [op], false);
+    r.ok = this.decide(i, args.sender, args.rc, ops, false);
     r.reason = this.why;
     r.left_today = this.left;
     r.left_week = this.leftWeek;
@@ -407,14 +546,21 @@ export class ManaSponsor {
     const limit = this.limitOf(s, now);
     if (limit == 0) { this.why = "this sender's plan has ended"; return false; }
     if (rc > r.max_rc) { this.why = "the Mana limit is over the station's per-transaction limit"; return false; }
+    let approves = 0;
     for (let k = 0; k < ops.length; k++) {
       const call = ops[k].call_contract;
       if (call == null) { this.why = "only contract calls are paid for"; return false; }
       if (Arrays.equal(call.contract_id, this.contractId)) { this.why = "calls to the station itself are not paid for"; return false; }
-      if (s.contracts.length > 0 && !hasAddress(s.contracts, call.contract_id)) { this.why = "this sender is paid for only on its listed contracts"; return false; }
       if (!s.allow_transfers && (call.entry_point == TRANSFER || call.entry_point == APPROVE || call.entry_point == BURN)) {
-        this.why = "token transfers, approvals and burns are not paid for"; return false;
+        // One approve, paired with the call right after it (paired approvals); never a transfer or a burn.
+        if (call.entry_point != APPROVE || approves > 0 || !this.pairedApprove(ops, k, payee)) {
+          if (this.why.length == 0) this.why = "token transfers, approvals and burns are not paid for";
+          return false;
+        }
+        approves++;
+        continue; // the token is not one of the sender's contracts: the paired call after it is checked as usual
       }
+      if (s.contracts.length > 0 && !hasAddress(s.contracts, call.contract_id)) { this.why = "this sender is paid for only on its listed contracts"; return false; }
     }
     const day = now / DAY;
     if (s.day != day) { s.day = day; s.used_today = 0; s.gift_used_today = 0; }
@@ -465,12 +611,19 @@ export class ManaSponsor {
     // A wallet whose plan or gift ended today already had its Mana for today from the list: no second allowance.
     if (p != null && p.day == now / DAY && p.used_today > 0) { this.why = "this wallet used its Mana from the station's list today: open play starts tomorrow"; return false; }
     if (rc > r.max_rc) { this.why = "the Mana limit is over the station's per-transaction limit"; return false; }
+    let approves = 0;
     for (let k = 0; k < ops.length; k++) {
       const call = ops[k].call_contract;
       if (call == null) { this.why = "only contract calls are paid for"; return false; }
       if (Arrays.equal(call.contract_id, this.contractId)) { this.why = "calls to the station itself are not paid for"; return false; }
       if (call.entry_point == TRANSFER || call.entry_point == APPROVE || call.entry_point == BURN) {
-        this.why = "token transfers, approvals and burns are not paid for"; return false;
+        // One approve, paired with the covered call right after it (paired approvals); never a transfer or a burn.
+        if (call.entry_point != APPROVE || approves > 0 || !this.pairedApprove(ops, k, payee)) {
+          if (this.why.length == 0) this.why = "token transfers, approvals and burns are not paid for";
+          return false;
+        }
+        approves++;
+        continue; // the paired call after it must itself be covered (checked on the next turn of this loop)
       }
       if (!this.covers(o, call.contract_id, call.entry_point)) { this.why = "open play is paid for only on this station's covered contracts"; return false; }
     }
@@ -532,6 +685,48 @@ export class ManaSponsor {
     w.used_day += p.used_today;
     w.used_week += p.used_today;
     this.openWallets.put(wallet, w);
+  }
+
+  pairRule(token: Uint8Array, spender: Uint8Array, entry: u32): sponsor.pair_rule | null {
+    const list = this.pairs.get()!.rules;
+    for (let k = 0; k < list.length; k++) {
+      const p = list[k];
+      if (Arrays.equal(p.token, token) && Arrays.equal(p.spender, spender) && p.entry_point == entry) return p;
+    }
+    return null;
+  }
+
+  // Is ops[k] (an approve) one the station may pay for? Sets `why` when not. See PAIRED APPROVALS at the top.
+  pairedApprove(ops: Array<protocol.operation>, k: i32, payee: Uint8Array): bool {
+    this.why = "";
+    const fail = "an approval is paid for only right before its listed call, for the signer's own tokens and the same amount";
+    if (k + 1 >= ops.length || ops[k + 1].call_contract == null) { this.why = fail; return false; }
+    const ap = ops[k].call_contract!;
+    const next = ops[k + 1].call_contract!;
+    if (next.entry_point == TRANSFER || next.entry_point == APPROVE || next.entry_point == BURN) { this.why = fail; return false; }
+    const rule = this.pairRule(ap.contract_id, next.contract_id, next.entry_point);
+    if (rule == null) { this.why = "this approval is not on the station's list of paired approvals"; return false; }
+    // The approve's own arguments, read strictly: owner, spender and value, each exactly once, nothing else.
+    const af = fieldsOf(ap.args);
+    if (af == null || af.length != 3) { this.why = fail; return false; }
+    const owner = onlyField(af, 1);
+    const spender = onlyField(af, 2);
+    const value = onlyField(af, 3);
+    if (owner == null || spender == null || value == null || owner.wire != 2 || spender.wire != 2 || value.wire != 0) { this.why = fail; return false; }
+    if (!Arrays.equal(bytesOf(ap.args, owner), payee)) { this.why = fail; return false; }
+    if (!Arrays.equal(bytesOf(ap.args, spender), rule.spender)) { this.why = fail; return false; }
+    if (value.value == 0) { this.why = fail; return false; }
+    // The call right after it carries the same amount in the listed field, exactly once, in well-formed arguments.
+    // Every field must be one the owner listed, with its listed wire type (see PAIRED APPROVALS at the top).
+    const nf = fieldsOf(next.args);
+    if (nf == null) { this.why = fail; return false; }
+    for (let j = 0; j < nf.length; j++) {
+      const f = nf[j];
+      if (f.num > <u64>rule.wires.length || <u64>rule.wires[<i32>f.num - 1] != f.wire) { this.why = fail; return false; }
+    }
+    const amount = onlyField(nf, <u64>rule.amount_field);
+    if (amount == null || amount.wire != 0 || amount.value != value.value) { this.why = fail; return false; }
+    return true;
   }
 
   covers(o: sponsor.open_rules, contract: Uint8Array, entry: u32): bool {
@@ -969,6 +1164,37 @@ export class ManaSponsor {
     this.openRules.put(args);
     System.event("mana_sponsor.open_set", Protobuf.encode(args, sponsor.open_rules.encode), [i.owner]);
     return new sponsor.empty_object();
+  }
+
+  // Owner only: the paired approvals (see PAIRED APPROVALS at the top). An empty list turns them off.
+  set_pairs(args: sponsor.pair_rules): sponsor.empty_object {
+    const i = this.ready();
+    this.requireOwner(i);
+    System.require(args.rules.length <= MAX_PAIRS, "list at most 8 paired approvals");
+    for (let k = 0; k < args.rules.length; k++) {
+      const p = args.rules[k];
+      System.require(isCheckedAddress(p.token) && isCheckedAddress(p.spender), "paired approvals: token and contract addresses (checked)");
+      System.require(!Arrays.equal(p.token, p.spender), "paired approvals: the token and the contract it approves must differ");
+      System.require(!Arrays.equal(p.token, this.contractId) && !Arrays.equal(p.spender, this.contractId), "paired approvals: never the station itself");
+      System.require(p.entry_point != 0 && p.entry_point != TRANSFER && p.entry_point != APPROVE && p.entry_point != BURN, "paired approvals: the contract's method (not a transfer, approve or burn)");
+      System.require(p.wires.length >= 1 && <u32>p.wires.length <= MAX_FIELD, "paired approvals: the method's argument layout, 1 to 32 fields");
+      for (let j = 0; j < p.wires.length; j++) {
+        const w = p.wires[j];
+        System.require(w == 0 || w == 1 || w == 2 || w == 5, "paired approvals: each field's wire type is 0, 1, 2 or 5");
+      }
+      System.require(p.amount_field >= 1 && p.amount_field <= <u32>p.wires.length && p.wires[<i32>p.amount_field - 1] == 0, "paired approvals: the amount's field number, a uint64 field of the layout");
+      for (let j = 0; j < k; j++) {
+        const q = args.rules[j];
+        System.require(!(Arrays.equal(q.token, p.token) && Arrays.equal(q.spender, p.spender) && q.entry_point == p.entry_point), "a paired approval is listed twice");
+      }
+    }
+    this.pairs.put(args);
+    System.event("mana_sponsor.pairs_set", Protobuf.encode(args, sponsor.pair_rules.encode), [i.owner]);
+    return new sponsor.empty_object();
+  }
+
+  get_pairs(): sponsor.pair_rules {
+    return this.pairs.get()!;
   }
 
   // Owner only: stop (or allow again) open play for one wallet. Its counters stay.

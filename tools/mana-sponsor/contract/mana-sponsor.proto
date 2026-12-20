@@ -172,6 +172,9 @@ message check_args {
   uint64 rc = 2 [jstype = JS_STRING];
   bytes contract = 3 [(koinos.btype) = ADDRESS];
   uint32 entry_point = 4;
+  bytes pair_contract = 5 [(koinos.btype) = ADDRESS];
+  uint32 pair_entry_point = 6;
+  uint64 amount = 7 [jstype = JS_STRING];
 }
 
 message check_result {
@@ -225,6 +228,24 @@ message open_wallet {
 message open_block_args {
   bytes wallet = 1 [(koinos.btype) = ADDRESS];
   bool blocked = 2;
+}
+
+message pair_rule {
+  bytes token = 1 [(koinos.btype) = ADDRESS];
+  bytes spender = 2 [(koinos.btype) = ADDRESS];
+  uint32 entry_point = 3;
+  uint32 amount_field = 4;
+  bytes wires = 5 [(koinos.btype) = HEX];
+}
+
+message pair_rules {
+  repeated pair_rule rules = 1;
+}
+
+message approve_args {
+  bytes owner = 1 [(koinos.btype) = ADDRESS];
+  bytes spender = 2 [(koinos.btype) = ADDRESS];
+  uint64 value = 3 [jstype = JS_STRING];
 }
 
 message fee_info {

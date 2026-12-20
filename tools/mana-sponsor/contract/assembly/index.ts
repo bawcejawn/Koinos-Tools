@@ -43,6 +43,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_open_wallet(Protobuf.decode<sponsor.address_arg>(call.args, sponsor.address_arg.decode)), sponsor.open_wallet.encode);
     break;
   }
+  case 0xe92e5526: { // get_pairs
+    out = Protobuf.encode(contract.get_pairs(), sponsor.pair_rules.encode);
+    break;
+  }
   case 0xf4cc539a: { // get_fee
     out = Protobuf.encode(contract.get_fee(), sponsor.fee_info.encode);
     break;
@@ -89,6 +93,10 @@ switch (call.entry_point) {
   }
   case 0x063e3a9a: { // set_open
     out = Protobuf.encode(contract.set_open(Protobuf.decode<sponsor.open_rules>(call.args, sponsor.open_rules.decode)), sponsor.empty_object.encode);
+    break;
+  }
+  case 0xd1a64ad8: { // set_pairs
+    out = Protobuf.encode(contract.set_pairs(Protobuf.decode<sponsor.pair_rules>(call.args, sponsor.pair_rules.decode)), sponsor.empty_object.encode);
     break;
   }
   case 0x1b103ce5: { // set_open_block
