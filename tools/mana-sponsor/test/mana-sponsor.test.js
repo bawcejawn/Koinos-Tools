@@ -263,6 +263,9 @@ test('use this station in your app: code, AI prompt, method numbers, the would-p
   assert.match(p, /must still sign it in their own wallet/);
   assert.match(p, /Never put token transfers, approvals or burns/);
   assert.match(p, /send the same transaction again with the user as payer/);
+  // Knode, Dec 20: rc_limit 4.0 for a 3.30 Mana batch was refused ("insufficient rc"): the station's own check adds Mana.
+  assert.match(p, /PLUS 1\.5 Mana for the station's own check \(it runs once per transaction/);
+  assert.match(p, /insufficient rc/);
   assert.match(appPrompt(S), /covers no contracts in open mode yet/);
   assert.match(appPrompt(S, { targets: [{ contract: S, entryPoint: 0 }], openOn: false }), /open mode is OFF/);
   assert.match(appPrompt(S, { network: 'a test network, not mainnet' }), /Mana Station address \(a test network, not mainnet\)/);
