@@ -662,6 +662,9 @@ export namespace sponsor {
       if (message.rc != 0) { writer.uint32(16); writer.uint64(message.rc); }
       if (message.contract.length != 0) { writer.uint32(26); writer.bytes(message.contract); }
       if (message.entry_point != 0) { writer.uint32(32); writer.uint32(message.entry_point); }
+      if (message.pair_contract.length != 0) { writer.uint32(42); writer.bytes(message.pair_contract); }
+      if (message.pair_entry_point != 0) { writer.uint32(48); writer.uint32(message.pair_entry_point); }
+      if (message.amount != 0) { writer.uint32(56); writer.uint64(message.amount); }
     }
 
     static decode(reader: Reader, length: i32): check_args {
@@ -674,6 +677,9 @@ export namespace sponsor {
           case 2: message.rc = reader.uint64(); break;
           case 3: message.contract = reader.bytes(); break;
           case 4: message.entry_point = reader.uint32(); break;
+          case 5: message.pair_contract = reader.bytes(); break;
+          case 6: message.pair_entry_point = reader.uint32(); break;
+          case 7: message.amount = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -684,6 +690,9 @@ export namespace sponsor {
     rc: u64 = 0;
     contract: Uint8Array = new Uint8Array(0);
     entry_point: u32 = 0;
+    pair_contract: Uint8Array = new Uint8Array(0);
+    pair_entry_point: u32 = 0;
+    amount: u64 = 0;
   }
 
   export class check_result {
@@ -906,6 +915,87 @@ export namespace sponsor {
 
     wallet: Uint8Array = new Uint8Array(0);
     blocked: bool = false;
+  }
+
+  export class pair_rule {
+    static encode(message: pair_rule, writer: Writer): void {
+      if (message.token.length != 0) { writer.uint32(10); writer.bytes(message.token); }
+      if (message.spender.length != 0) { writer.uint32(18); writer.bytes(message.spender); }
+      if (message.entry_point != 0) { writer.uint32(24); writer.uint32(message.entry_point); }
+      if (message.amount_field != 0) { writer.uint32(32); writer.uint32(message.amount_field); }
+      if (message.wires.length != 0) { writer.uint32(42); writer.bytes(message.wires); }
+    }
+
+    static decode(reader: Reader, length: i32): pair_rule {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new pair_rule();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.token = reader.bytes(); break;
+          case 2: message.spender = reader.bytes(); break;
+          case 3: message.entry_point = reader.uint32(); break;
+          case 4: message.amount_field = reader.uint32(); break;
+          case 5: message.wires = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    token: Uint8Array = new Uint8Array(0);
+    spender: Uint8Array = new Uint8Array(0);
+    entry_point: u32 = 0;
+    amount_field: u32 = 0;
+    wires: Uint8Array = new Uint8Array(0);
+  }
+
+  export class pair_rules {
+    static encode(message: pair_rules, writer: Writer): void {
+      for (let i = 0; i < message.rules.length; i++) { writer.uint32(10); writer.fork(); pair_rule.encode(message.rules[i], writer); writer.ldelim(); }
+    }
+
+    static decode(reader: Reader, length: i32): pair_rules {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new pair_rules();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.rules.push(pair_rule.decode(reader, reader.uint32())); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    rules: Array<pair_rule> = [];
+  }
+
+  export class approve_args {
+    static encode(message: approve_args, writer: Writer): void {
+      if (message.owner.length != 0) { writer.uint32(10); writer.bytes(message.owner); }
+      if (message.spender.length != 0) { writer.uint32(18); writer.bytes(message.spender); }
+      if (message.value != 0) { writer.uint32(24); writer.uint64(message.value); }
+    }
+
+    static decode(reader: Reader, length: i32): approve_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new approve_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.owner = reader.bytes(); break;
+          case 2: message.spender = reader.bytes(); break;
+          case 3: message.value = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    owner: Uint8Array = new Uint8Array(0);
+    spender: Uint8Array = new Uint8Array(0);
+    value: u64 = 0;
   }
 
   export class fee_info {

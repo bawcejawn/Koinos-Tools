@@ -240,12 +240,22 @@
                 <label for="op-hour">Most of that in one hour, % (empty or 0 = no hourly limit)</label><input id="op-hour" type="number" min="0" max="100" step="1" placeholder="10">
                 <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd</label>
                 <textarea id="op-targets" rows="3" spellcheck="false"></textarea>
-                <p class="small">Token transfers, approvals and burns are never paid for in open mode, and each wallet must sign its own transaction.</p>
+                <p class="small">Token transfers and burns are never paid for in open mode, approvals only as a free stake on stations that list them (next job), and each wallet must sign its own transaction.</p>
                 <button id="op-save" type="button">Check before you sign</button>
                 <label for="ob-address">Stop open play for one wallet (abuse), or allow it again</label>
                 <input id="ob-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
                 <label><input id="ob-allow" type="checkbox"> Allow it again</label>
                 <button id="ob-save" type="button">Check before you sign</button>
+              </div>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">🔗</span> Free stakes: paired approvals</summary>
+              <p>A stake needs two steps in one transaction: an approval, then the deposit. List the deposit here and the station pays for that approval too, but only when the deposit comes right after it, for the same amount, from the signing wallet's own tokens. Every other approval is still refused.</p>
+              <div class="form">
+                <label for="pr-list">One per line (up to 8): token address, the contract it is approved for, that contract's method number, the number of the method's field that holds the amount, then the method's field types in order. Empty = off.</label>
+                <textarea id="pr-list" rows="3" spellcheck="false" placeholder="1Abc...token 1Def...vault 0x7bb5c436 3 bytes,bytes,uint64,string"></textarea>
+                <p class="small">The field types come from the contract's ABI or .proto (ask its developer). The station refuses any call whose arguments don't match them exactly. List only contracts you trust that take the tokens from the signing wallet (your own vault): the station checks the amount, not what the contract does with it. The deposit must also be covered (open mode or the wallet's list). Needs a station on the newest code.</p>
+                <button id="pr-save" type="button">Check before you sign</button>
               </div>
             </details>
             <details class="job">

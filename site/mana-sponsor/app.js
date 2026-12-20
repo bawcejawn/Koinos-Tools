@@ -7,12 +7,12 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, TEMPLATE_SHA256, TERMS, UPGRADE_CODES, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
-  checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus, wouldPay,
+  ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, PAIR_TEMPLATES, TEMPLATE_SHA256, TERMS, UPGRADE_CODES, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readPairs, readSender, readStation, readTicket, senderStatus, wouldPay,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
-  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, parseTargets, planReview, planTotal, priceCard, stationGauges,
+  STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
   ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
@@ -247,6 +247,7 @@ function forgetStation() {
   state.read = null;
   state.station = '';
   state.prices = [];
+  state.pairs = null;
   clearReview();
   for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
   $('prices').replaceChildren();
@@ -286,6 +287,8 @@ async function openStation({ asked = false } = {}) {
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
     const open = OPEN_TEMPLATES.includes(read.knownTemplate) ? await readOpen(provider, address)
       : { on: false, targets: [], walletDay: 0n, walletWeek: 0n, poolDay: 0n, hourPct: 0, old: true };
+    // Paired approvals only on the newest code; a failed read fails the card like open mode does.
+    const pairs = PAIR_TEMPLATES.includes(read.knownTemplate) ? await readPairs(provider, address) : null;
     const tokens = await Promise.all(read.prices.map((p) => tokenInfo(p.token)));
     let mineRead = null;
     if (me()) {
@@ -299,9 +302,11 @@ async function openStation({ asked = false } = {}) {
     state.read = read;
     state.rc = rc;
     state.open = open;
+    state.pairs = pairs;
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    $('pr-save').disabled = pairs === null;
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
@@ -380,6 +385,7 @@ async function showOwnerTools() {
     $('op-hour').value = o.hourPct ? String(o.hourPct) : '';
     $('op-targets').value = targetsText(o.targets);
   }
+  $('pr-list').value = state.pairs ? pairsText(state.pairs) : '';
   fillAppHelp();
   $('owner-todo').replaceChildren(...ownerTodo({ rc: state.rc ?? 0n, rules: r, prices: state.read.prices, open: state.open }).map((t) => {
     const item = document.createElement('li');
@@ -474,7 +480,7 @@ function fillAppHelp() {
   const maxRc = station ? state.read.info.rules.maxRc : 0n;
   const network = $('network').value === 'mainnet' ? 'mainnet' : 'a test network, not mainnet';
   const openOn = Boolean(state.open?.on);
-  $('app-prompt').textContent = station ? appPrompt(station, { targets, maxRc, network, openOn }) : 'Open a station first.';
+  $('app-prompt').textContent = station ? appPrompt(station, { targets, maxRc, network, openOn, pairs: state.pairs }) : 'Open a station first.';
   $('app-snippet').textContent = station ? appSnippet(station, { maxRc }) : 'Open a station first.';
   $('pc-target').replaceChildren(...(targets.length
     ? targets.map((t, k) => option(String(k), `${t.contract}${t.entryPoint ? ` (method 0x${t.entryPoint.toString(16).padStart(8, '0')})` : ' (any method)'}`))
@@ -555,8 +561,16 @@ $('op-save').addEventListener('click', () => {
     const hour = $('op-hour').value.trim();
     ownerAction('set_open', {
       on: $('op-on').checked, walletDay: optionalMana('op-day'), walletWeek: optionalMana('op-week'), poolDay: optionalMana('op-pool'),
-      hourPct: hour ? Number(hour) : 0, targets: parseTargets($('op-targets').value),
+      hourPct: hour ? Number(hour) : 0, targets: parseTargets($('op-targets').value), pairsOn: Boolean(state.pairs?.length),
     });
+  } catch (e) { say('status', plainError(e), 'bad'); }
+});
+
+$('pr-save').addEventListener('click', () => {
+  try {
+    needStation();
+    if (!state.pairs) throw new Error('This station runs older code without free stakes: upgrade it first.');
+    ownerAction('set_pairs', { pairs: parsePairs($('pr-list').value), current: state.pairs.length });
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 

@@ -24,8 +24,10 @@ import { buildTestContract } from './build-test-contracts.js';
 import {
   DEFAULT_PRICES, FEE_TO, MANA, SETUP_FEE, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
-  sponsoredOptions, wouldPay,
+  sponsoredOptions, wouldPay, readPairs, checkPairs, PAIR_TEMPLATES,
 } from '../src/sponsor.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
+import { VAULT_ABI } from './contracts/vault/abi.js';
 
 const PROJECT = 'koinos-tools-mana-sponsor-test';
 const RPC_PORT = 8720;
@@ -715,6 +717,186 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal((await readOpenWallet(provider, station, guest.getAddress())).usedDay, RC);
   });
 
+  // ---------- paired approvals (template /5, Carl 2026-12-20: staking with free Mana, "rock solid") ----------
+  await t.test('paired approvals: a free stake (approve + deposit) is paid for; every other shape of approve is refused', async () => {
+    const vaultKey = fresh();
+    const VAULT = (await chain.deployContract(buildTestContract('vault'), VAULT_ABI)).getId();
+    void vaultKey;
+    const stationKey2 = await funded('300');
+    const PS = stationKey2.getAddress();
+    const setup = await setupStation({ provider, nodeUrl, signer: stationKey2, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' });
+    assert.ok(PAIR_TEMPLATES.includes(setup.read.knownTemplate));
+    const does = (kind, args, who = owner) => buildOwnerOperation(PS, kind, args)
+      .then((op) => sendStationOperations({ provider, signer: who, station: PS, operations: [op], network: 'test' }));
+    const DEPOSIT = VAULT_ABI.methods.deposit_to.entry_point;
+    const OTHER = VAULT_ABI.methods.deposit_other.entry_point;
+    const BALANCE = 0x5c721497;
+    // Open mode covers the vault's deposit only (and balanceOf on the token, for a harmless extra call).
+    await does('set_open', { on: true, walletDay: 2n * MANA, walletWeek: 0n, poolDay: 100n * MANA, hourPct: 0, targets: [{ contract: VAULT, entryPoint: DEPOSIT }, { contract: VAULT, entryPoint: OTHER }, { contract: TKN, entryPoint: BALANCE }] });
+
+    const approveOp = async (o) => (await new Contract({ id: o.token ?? TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: o.owner, spender: o.spender ?? VAULT, value: String(o.value) }, { onlyOperation: true })).operation;
+    const depositOp = async (o) => (await new Contract({ id: VAULT, abi: VAULT_ABI }).functions[o.method ?? 'deposit_to']({ token: o.token ?? TKN, from: o.from, amount: String(o.amount), note: o.note ?? '' }, { onlyOperation: true })).operation;
+    const raw = (contract, entry, bytes) => ({ call_contract: { contract_id: contract, entry_point: entry, args: utils.encodeBase64url(Uint8Array.from(bytes)) } });
+    const send = async (signers, payee, ops, rcLimit = RC) => {
+      const tx = new Transaction({ signer: signers[0], provider, options: sponsoredOptions({ station: PS, sender: payee, rcLimit }) });
+      for (const o of ops) await tx.pushOperation(o);
+      if (signers.length > 1) await tx.prepare();
+      for (const s2 of signers.slice(1)) await s2.signTransaction(tx.transaction);
+      const receipt = await tx.send();
+      if (receipt?.reverted) throw new Error(`reverted: ${(receipt.logs || []).join('; ')}`);
+      await tx.wait('byBlock', 60_000);
+      return receipt;
+    };
+    const no = async (promise) => {
+      promise.catch(() => {}); // checked below; stops an early refusal counting as unhandled
+      const before = await rcOf(PS);
+      await assert.rejects(promise, (e) => { assert.doesNotMatch(e.message, /^reverted/, 'it got into a block: the station paid'); return true; });
+      assert.ok(await rcOf(PS) >= before, 'the station paid nothing');
+    };
+    const player = fresh(); // no KOIN, no Mana
+    const P = player.getAddress();
+    await chain.fund(P, { koin: '0', token: '50' });
+    const victim = fresh();
+    const V = victim.getAddress();
+    await chain.fund(V, { koin: '0', token: '50' });
+    // A real allowance read (koilib's token ABI has allowance); a failed read fails the test, never reads as 0.
+    const tokenRead = new Contract({ id: TKN, abi: utils.tokenAbi, provider });
+    assert.equal(typeof tokenRead.functions.allowance, 'function');
+    const allowance = async (ownerA, spender) => BigInt((await tokenRead.functions.allowance({ owner: ownerA, spender })).result?.value ?? '0');
+    // deposit_args: token (bytes), from (bytes), amount (uint64), note (string).
+    const WIRES = [2, 2, 0, 2];
+    const pairs = [{ token: TKN, spender: VAULT, entryPoint: DEPOSIT, amountField: 3, wires: WIRES }];
+
+    // Before any pairs: a stake is refused (the station never pays for an approve by default).
+    await no(send([player], P, [await approveOp({ owner: P, value: 5n * E8 }), await depositOp({ from: P, amount: 5n * E8 })]));
+
+    // set_pairs: only the owner, and only well-formed lists (checked by the contract too, not just the page).
+    await assert.rejects(does('set_pairs', { pairs }, await funded('20')), /authority|reverted|authoriz/i);
+    assert.throws(() => checkPairs([{ ...pairs[0], spender: PS }], { station: PS }), /never the station/);
+    assert.throws(() => checkPairs([{ ...pairs[0], entryPoint: 0x74e21680 }]), /not a transfer, approve or burn/);
+    assert.throws(() => checkPairs([{ ...pairs[0], amountField: 0 }]), /uint64 field of the layout/);
+    assert.throws(() => checkPairs([{ ...pairs[0], amountField: 4 }]), /uint64 field of the layout/);
+    assert.throws(() => checkPairs([{ ...pairs[0], wires: [] }]), /argument layout/);
+    assert.throws(() => checkPairs([{ ...pairs[0], wires: [2, 2, 0, 3] }]), /argument layout/);
+    assert.throws(() => checkPairs([pairs[0], pairs[0]]), /listed twice/);
+    assert.throws(() => checkPairs(Array.from({ length: 9 }, (_, k) => ({ ...pairs[0], entryPoint: k + 1 }))), /at most 8/);
+    const direct = async (rulesArg) => {
+      const op = (await new Contract({ id: PS, abi: MANA_SPONSOR_ABI }).functions.set_pairs({ rules: rulesArg }, { onlyOperation: true })).operation;
+      return sendStationOperations({ provider, signer: owner, station: PS, operations: [op], network: 'test' });
+    };
+    const W = '0x02020002';
+    const badAddr = utils.encodeBase58(Uint8Array.from([...utils.decodeBase58(VAULT)].map((b, k) => (k === 24 ? b ^ 1 : b)))); // checksum wrong
+    for (const bad of [
+      [{ token: TKN, spender: PS, entry_point: DEPOSIT, amount_field: 3, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: 0x74e21680, amount_field: 3, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: 0x27f576ca, amount_field: 3, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: 0, amount_field: 3, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 0, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 4, wires: W }],     // the amount on a text field
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 5, wires: W }],     // past the layout
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 3 }],              // no layout
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 3, wires: '0x02020003' }], // wire type 3
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 3, wires: `0x${'00'.repeat(33)}` }], // 33 fields
+      [{ token: TKN, spender: TKN, entry_point: DEPOSIT, amount_field: 3, wires: W }],
+      [{ token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 3, wires: W }, { token: TKN, spender: VAULT, entry_point: DEPOSIT, amount_field: 3, wires: '0x020200' }],
+    ]) await assert.rejects(direct(bad), /paired|station|listed twice|reverted/i);
+    assert.deepEqual(await readPairs(provider, PS), []);
+    await does('set_pairs', { pairs });
+    assert.deepEqual(await readPairs(provider, PS), pairs);
+
+    // would_pay knows the pair.
+    const wp = (o) => wouldPay(provider, PS, { sender: P, rc: RC, contract: TKN, entryPoint: 0x74e21680, pair: { contract: VAULT, entryPoint: o.entry ?? DEPOSIT, amount: o.amount ?? 5n * E8 } });
+    assert.ok((await wp({})).ok, (await wp({})).reason);
+    assert.equal((await wp({ entry: OTHER })).ok, false);
+    assert.equal((await wp({ amount: 0n })).ok, false, 'nothing approved: no');
+    assert.equal((await wouldPay(provider, PS, { sender: P, rc: RC, contract: TKN, entryPoint: 0x74e21680 })).ok, false, 'a bare approve: no');
+
+    // The free stake: a wallet with no KOIN approves the vault and deposits in one transaction, the station pays.
+    const vaultBefore = await chain.balanceOf(chain.token, VAULT);
+    await send([player], P, [await approveOp({ owner: P, value: 5n * E8 }), await depositOp({ from: P, amount: 5n * E8 })]);
+    assert.equal(await chain.balanceOf(chain.token, VAULT), vaultBefore + 5n * E8, 'the stake arrived');
+    assert.equal(await allowance(P, VAULT), 0n, 'no allowance left over');
+    assert.equal((await readOpenWallet(provider, PS, P)).usedDay, RC, 'counted against the player\'s free Mana');
+
+    // Every other shape is refused before it gets into a block (the station pays nothing).
+    const A = (o = {}) => approveOp({ owner: P, value: 5n * E8, ...o });
+    const D = (o = {}) => depositOp({ from: P, amount: 5n * E8, ...o });
+    await no(send([player], P, [await A()]));                                                     // approve alone
+    await no(send([player], P, [await A(), await D({ amount: 4n * E8 })]));                       // amounts differ
+    await no(send([player], P, [await A({ value: 4n * E8 }), await D()]));                        // amounts differ, the other way
+    await no(send([player], P, [await A({ spender: OWNER }), await D()]));                         // approves someone else
+    await no(send([player], P, [await A(), await D({ method: 'deposit_other' })]));              // a method not paired
+    await no(send([player], P, [await A({ token: KOIN }), await D({ token: KOIN })]));             // a token not paired
+    await no(send([player], P, [await D(), await A()]));                                          // wrong order
+    await no(send([player], P, [await A(), await balanceCall(TKN, P), await D()]));               // not right before
+    await no(send([player], P, [await A({ value: E8 }), await D({ amount: E8 }), await A({ value: E8 }), await D({ amount: E8 })])); // two approves
+    await no(send([player], P, [await A({ value: 0n }), await D({ amount: 0n })]));               // nothing approved
+    await no(send([player], P, [await A({ owner: V }), await D({ from: V })]));                    // someone else's tokens (not signed by them)
+    await no(send([player, victim], P, [await A({ owner: V }), await D({ from: V })]));            // even signed by both: owner must be the payee
+    await no(send([player], V, [await A({ owner: V }), await D({ from: V })]));                    // payee is the victim, who did not sign
+    const transfer = (await new Contract({ id: TKN, abi: utils.tokenAbi }).functions.transfer({ from: P, to: VAULT, value: String(5n * E8) }, { onlyOperation: true })).operation;
+    await no(send([player], P, [transfer, await D()]));                                           // a transfer: never
+    // Hand-made arguments: the amount twice (last one wins in most readers), an extra field, cut short, a group.
+    const key = (field, wire) => [(field << 3) | wire];
+    const varint = (n) => { const out = []; let v = BigInt(n); while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; } out.push(Number(v)); return out; };
+    const addr = (a) => [...utils.decodeBase58(a)];
+    const lenField = (field, bytes) => [...key(field, 2), bytes.length, ...bytes];
+    const approveBytes = (extra = []) => [...lenField(1, addr(P)), ...lenField(2, addr(VAULT)), ...key(3, 0), ...varint(5n * E8), ...extra];
+    const depositBytes = (amountParts) => [...lenField(1, addr(TKN)), ...lenField(2, addr(P)), ...amountParts];
+    const amt = (n) => [...key(3, 0), ...varint(n)];
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...amt(5n * E8), ...amt(E8)]))]));
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...amt(E8), ...amt(5n * E8)]))]));
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes(lenField(4, addr(OWNER)))), raw(VAULT, DEPOSIT, depositBytes(amt(5n * E8)))])); // extra approve field
+    await no(send([player], P, [raw(TKN, 0x74e21680, [...lenField(1, addr(P)), ...lenField(2, addr(VAULT)), ...key(3, 0), ...varint(5n * E8), ...key(3, 0), ...varint(1n)]), raw(VAULT, DEPOSIT, depositBytes(amt(1n)))])); // value twice
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, [...depositBytes(amt(5n * E8)), 0x1a])]));         // cut short
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, [...depositBytes(amt(5n * E8)), ...key(5, 3)])])); // a group
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...key(3, 1), 0, 101, 205, 29, 0, 0, 0, 0]))])); // amount as fixed64
+    // set_pairs with a typo in an address (koilib refuses it first, so the bytes are made by hand): the contract refuses too.
+    const ruleBytes = (spender) => [...lenField(1, addr(TKN)), ...lenField(2, spender), ...key(3, 0), ...varint(DEPOSIT), ...key(4, 0), 3, ...lenField(5, WIRES)];
+    const setPairsRaw = (spender) => sendStationOperations({ provider, signer: owner, station: PS, operations: [raw(PS, MANA_SPONSOR_ABI.methods.set_pairs.entry_point, lenField(1, ruleBytes(spender)))], network: 'test' });
+    await assert.rejects(setPairsRaw([...utils.decodeBase58(badAddr)]), /checked|reverted/i);
+    await setPairsRaw(addr(VAULT)); // the same bytes with the right address: accepted
+    assert.deepEqual(await readPairs(provider, PS), pairs);
+    // Reviewer's attack: a field the vault reads as text, sent as a varint, so a second amount hides in the next blob.
+    // Our reader would see amount X once; the vault would read the note as 2 bytes and then amount Y. Refused: wrong wire type.
+    const hidden = [...key(5, 2), 1 + varint(E8).length, ...key(3, 0), ...varint(E8)]; // a blob holding "amount = 1"
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...amt(5n * E8), ...key(4, 0), 2, ...hidden]))]));
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...amt(5n * E8), ...lenField(5, [1])]))])); // a field outside the layout
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, [...key(1, 0), 1, ...lenField(2, addr(P)), ...amt(5n * E8)])])); // token sent as a varint
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...lenField(3, varint(5n * E8))]))])); // the amount as bytes
+    const padded = [...varint(5n * E8).map((b) => b | 0x80), 0x00];                                // same number, not the shortest form
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...key(3, 0), ...padded]))]));
+    await no(send([player], P, [raw(TKN, 0x74e21680, [...lenField(1, addr(P)), ...lenField(2, addr(VAULT)), ...key(3, 0), ...padded]), raw(VAULT, DEPOSIT, depositBytes(amt(5n * E8)))])); // padded approve value
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...key(3, 0), ...Array(10).fill(0xff), 0x01]))])); // an 11-byte varint
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, depositBytes([...key(3, 0), ...Array(9).fill(0xff), 0x02]))])); // over 64 bits
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, [...depositBytes(amt(5n * E8)), ...key(4, 2), 50, 1, 2])])); // a length past the end
+    await no(send([player], P, [raw(TKN, 0x74e21680, approveBytes()), raw(VAULT, DEPOSIT, [0x00, 0x00, ...depositBytes(amt(5n * E8))])])); // field 0
+    await no(send([player], P, [raw(TKN, 0x74e21680, [...lenField(1, addr(P).slice(1)), ...lenField(2, addr(VAULT)), ...amt(5n * E8)]), raw(VAULT, DEPOSIT, depositBytes(amt(5n * E8)))])); // a short owner
+
+    // The same stake still works after all that, and the day's limit still holds (2 Mana a day, RC each).
+    await send([player], P, [await A({ value: E8 }), await D({ amount: E8 })]);
+    assert.equal(await chain.balanceOf(chain.token, VAULT), vaultBefore + 6n * E8);
+    await no(send([player], P, [await A({ value: E8 }), await D({ amount: E8 })], 2n * MANA)); // over today's Mana
+
+    // A wallet on the list (list mode) gets the same narrow pair, and only for its listed contracts.
+    const listed = fresh();
+    const L = listed.getAddress();
+    await chain.fund(L, { koin: '0', token: '10' });
+    await does('set_sender', { sender: L, manaPerDay: 2n * MANA, contracts: [TKN] });
+    await no(send([listed], L, [await approveOp({ owner: L, value: E8 }), await depositOp({ from: L, amount: E8 })])); // the vault is not one of its contracts
+    await does('set_sender', { sender: L, manaPerDay: 2n * MANA, contracts: [VAULT] });
+    await send([listed], L, [await approveOp({ owner: L, value: E8 }), await depositOp({ from: L, amount: E8 })]);
+    await no(send([listed], L, [await approveOp({ owner: L, value: E8 })])); // still no bare approve
+
+    // Emptying the list turns it off again.
+    await does('set_pairs', { pairs: [] });
+    assert.deepEqual(await readPairs(provider, PS), []);
+    const fresh2 = fresh();
+    await chain.fund(fresh2.getAddress(), { koin: '0', token: '5' });
+    const F2 = fresh2.getAddress();
+    await no(send([fresh2], F2, [await approveOp({ owner: F2, value: E8 }), await depositOp({ from: F2, amount: E8 })]));
+  });
+
   await t.test('the owner takes KOIN back out; nobody else can', async () => {
     const before = BigInt((await chain.koin.functions.balanceOf({ owner: OWNER })).result?.value ?? '0');
     await ownerDoes('withdraw', { to: OWNER, value: 10n * E8 });
@@ -818,6 +1000,26 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(opened.targets, [{ contract: TKN, entryPoint: 0 }, { contract: KOIN, entryPoint: 0x5c721497 }]);
     await statusIs('station-facts', /Open mode: on\. Any wallet gets 3 Mana a day and 10 Mana a week/);
     assert.equal(await page.inputValue('#op-targets'), `${TKN}\n${KOIN} 0x5c721497`);
+
+    // Free stakes job: a typo is caught on the page; a good line is reviewed, signed and read back on the card.
+    await statusIs('station-facts', /Free stakes: off/);
+    await page.click('summary:has-text("Free stakes")');
+    assert.equal(await page.inputValue('#pr-list'), '');
+    await page.fill('#pr-list', `${TKN} ${KOIN} 0x12345678`);
+    await page.click('#pr-save');
+    await statusIs('status', /should be: token address/);
+    await page.fill('#pr-list', `${TKN} ${KOIN} 0x12345678 2 bytes,uint32`);
+    await page.click('#pr-save');
+    await statusIs('status', /the amount, must be a uint64/);
+    await page.fill('#pr-list', `${TKN} ${KOIN} 0x12345678 3 bytes,bytes,uint64`);
+    await page.click('#pr-save');
+    await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+    assert.match(await page.textContent('#review-lines'), /ONLY when the very next call[\s\S]*0x12345678 with the amount in field 3, which the contract must read as a uint64 \(arguments: bytes,bytes,uint64\)/);
+    await page.click('#sign');
+    await statusIs('status', /Done/);
+    assert.deepEqual(await readPairs(provider, STATION), [{ token: TKN, spender: KOIN, entryPoint: 0x12345678, amountField: 3, wires: [2, 2, 0] }]);
+    await statusIs('station-facts', /Free stakes: the station also pays for an approval right before this call/);
+    assert.equal(await page.inputValue('#pr-list'), `${TKN} ${KOIN} 0x12345678 3 bytes,bytes,uint64`);
 
     // Prices job: the payment token named on every price label as the owner pastes it.
     await page.click('summary:has-text("Prices")');

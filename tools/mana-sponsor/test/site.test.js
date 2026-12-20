@@ -61,7 +61,7 @@ test('one page (Carl, 2026-12-19): a dashboard, then three tabs with a panel eac
   assert.match(app, /if \(!state\.picked\) choosePath\(isOwner/);
   // Review fix: the box is dropped when another station opens, a read fails, or another tab is picked.
   assert.match(app, /if \(address !== state\.station\) \{ clearReview\(\);/);
-  assert.match(app, /function forgetStation\(\) \{\s*state\.read = null;\s*state\.station = '';\s*state\.prices = \[\];\s*clearReview\(\);/);
+  assert.match(app, /function forgetStation\(\) \{\s*state\.read = null;\s*state\.station = '';\s*state\.prices = \[\];\s*state\.pairs = null;\s*clearReview\(\);/);
   // Review fix: only the newest station read fills the page; a failed or other-network read forgets the old one.
   assert.match(app, /if \(stale\(\)\) return;\s*\n\s*state\.station = address;/);
   assert.match(app, /catch \(e\) \{\s*if \(stale\(\)\) return;\s*forgetStation\(\);/);
@@ -102,7 +102,7 @@ test('owner tab: use this station in your app (prompt + code with Copy) and the 
   // Filled for the open station (and emptied when it is forgotten), using its own limit and covered contracts.
   assert.match(app, /function fillAppHelp\(\)/);
   assert.match(app, /function forgetStation\(\) \{[^}]*fillAppHelp\(\);/);
-  assert.match(app, /appPrompt\(station, \{ targets, maxRc, network, openOn \}\)/);
+  assert.match(app, /appPrompt\(station, \{ targets, maxRc, network, openOn, pairs: state\.pairs \}\)/);
   // The check asks the station (read only), and drops an answer for a station that is no longer open.
   assert.match(app, /await wouldPay\(conn\(\)\.provider, station, \{ sender, rc, contract, entryPoint \}\)/);
   assert.match(app, /const ask = \+\+state\.payCheckSeq;/);

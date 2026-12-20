@@ -296,3 +296,33 @@ test('Mana for people to read: grouped, no long tail of decimals (Carl, Dec 20: 
   assert.equal(manaExact(400_000n), '0.004');
   assert.match(ownerReview('set_sender', { sender: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', manaPerDay: 250_500_000n }, { station: '18VkxffUCmCc23zS51mkrbijn7ibLNZXHN' }).join('\n'), /2\.505 Mana/);
 });
+
+test('paired approvals on the page: the box, the review and the station card', async () => {
+  const { parsePairs, pairsText, pairLines } = await import('../src/mana-sponsor.js');
+  const T = '1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr';
+  const V = '1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm';
+  const pairs = parsePairs(`\n ${T} ${V} 0x7bb5c436 3 bytes,address,uint64,string \n${T} ${V} 0x1fca9c49 2 bytes,uint64,fixed32\n`);
+  assert.deepEqual(pairs, [
+    { token: T, spender: V, entryPoint: 0x7bb5c436, amountField: 3, wires: [2, 2, 0, 2] },
+    { token: T, spender: V, entryPoint: 0x1fca9c49, amountField: 2, wires: [2, 0, 5] },
+  ]);
+  assert.deepEqual(parsePairs(pairsText(pairs)), pairs);
+  assert.deepEqual(parsePairs(''), []);
+  for (const bad of [`${T} ${V} 0x7bb5c436 3`, `${T} ${V} 7bb5c436 3 bytes,bytes,uint64`, `${T} ${V} 0x7bb5c436 3 bytes,bytes,uint64 x`, `nope ${V} 0x7bb5c436 3 bytes,bytes,uint64`,
+    `${T} ${V} 0x7bb5c436 x bytes,bytes,uint64`, `${T} ${V} 0x7bb5c436 3 bytes,bytes,uint32`, `${T} ${V} 0x7bb5c436 3 bytes,bytes,sint64`, `${T} ${V} 0x7bb5c436 3 bytes,bytes,string`,
+    `${T} ${V} 0x7bb5c436 4 bytes,bytes,uint64`, `${T} ${V} 0x7bb5c436 3 bytes,bytes,uint64,group`]) {
+    assert.throws(() => parsePairs(bad), /Paired approvals[:,]/, bad);
+  }
+  const on = ownerReview('set_pairs', { pairs }, { station: '1S' }).join('\n');
+  assert.match(on, /ONLY when the very next call/);
+  assert.match(on, /0x7bb5c436 with the amount in field 3, which the contract must read as a uint64 \(arguments: bytes,bytes,uint64,bytes\)/);
+  assert.throws(() => parsePairs(`${T} ${V} 0x7bb5c436 3 bytes,bytes,varint`), /must be a uint64/, 'the amount: uint64 only');
+  assert.throws(() => parsePairs(`${T} ${V} 0x7bb5c436 3 bytes,constructor,uint64`), /field types can be/);
+  assert.match(ownerReview('set_pairs', { pairs, current: 2 }, { station: '1S' }).join('\n'), /replaces your current list \(2 pairs\)/);
+  assert.match(on, /signing wallet's own/);
+  assert.match(on, /transfers and burns are still never paid for/);
+  assert.match(ownerReview('set_pairs', { pairs: [] }, { station: '1S' }).join('\n'), /OFF/);
+  assert.deepEqual(pairLines(null), [], 'older stations: no line');
+  assert.match(pairLines([])[0], /off/);
+  assert.match(pairLines(pairs)[0], /these calls/);
+});

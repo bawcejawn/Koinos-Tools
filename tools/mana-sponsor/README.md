@@ -37,6 +37,17 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
   gift ran out after use today waits until tomorrow. (A wallet that used open play in the morning and is then given a
   plan or gift that day gets both: that takes the owner's action or a payment.) The owner can stop open play for one
   wallet (`set_open_block`). `get_open` and `get_open_wallet` read the limits and counters.
+- **Free stakes: paired approvals** (template `/5`, Carl 2026-12-20: "staking and unstaking should be allowed to use free
+  mana ... make sure our contract is rock solid"; off until the owner lists pairs with `set_pairs`, up to 8). A stake
+  needs `approve` then the deposit in one transaction. The station pays for ONE approve per transaction only when all of
+  these hold: the approve is on a listed token; its arguments are exactly owner (= the payee, who signs), spender (= the
+  listed contract) and a value above 0; the very next operation calls that contract's listed method; that call's
+  arguments follow the method's listed layout exactly (one wire type per top-level field, nothing else, shortest
+  varints) and carry the same value, once, in the listed uint64 field; and that call is itself paid for (covered in open
+  mode, or on the wallet's contracts list) within the usual limits. The layout check stops a second amount hiding in a
+  field the contract reads as text (independent review, Dec 20). Transfers and burns are still never paid for. List
+  only contracts you trust to take the tokens from the signing wallet: the station checks the amount, not what the
+  contract does with it. `get_pairs` reads the list; `would_pay` takes `pair_contract`, `pair_entry_point` and `amount`.
 - **Before asking someone to sign**, an app calls `would_pay(sender, rc, contract, entry_point)` (`wouldPay` in
   `src/sponsor.js`): `{ ok, reason, left_today, left_week, kind }`, where `kind` says who would pay (`sender`, `ticket`
   or `open`). It can't check the signature (there is no transaction yet).
@@ -68,4 +79,8 @@ const tx = new Transaction({ signer, provider, options: sponsoredOptions({ stati
 - `npm run test:mana-sponsor` (Docker): set up, free wallets, refusals, plans paid in a token, gifts, tickets, open mode
   (off by default, any wallet paid, day and week limits, the shared pool and hourly pace, covered contracts and methods
   only, another signer refused, limits changed by the owner, off again), the owner's actions, then the page in a real
-  browser with a stand-in Kondor (the owner turns open mode on there).
+  browser with a stand-in Kondor (the owner turns open mode on there), and paired approvals: a free stake by a wallet
+  with no KOIN, then about 40 refused shapes (amounts that differ, other spenders, methods and tokens, wrong order, two
+  approves, someone else's tokens, wire-type tricks, padded or overlong varints, cut-short arguments).
+- `npm run test:upgrade-rule` (Docker): includes Carl's live `/3` code (`e2e/fixtures/mana-sponsor-v3.wasm`, rebuilt
+  from its commit, sha `d4533ced…`) upgrading to the newest code with its senders and open mode kept.

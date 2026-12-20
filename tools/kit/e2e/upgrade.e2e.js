@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { sealedAtSetupTests, upgradeRuleTests } from './upgrade-rule.js';
@@ -20,7 +21,7 @@ import * as claims from '../../airdrop-claims/src/claims.js';
 import { deployClaims } from '../../airdrop-claims/src/deploy.js';
 import { CLAIMS_ABI } from '../../airdrop-claims/src/abi.js';
 import { rawSend } from './upgrade-rule.js';
-import { describeUpgrade, readUpgrade } from '../src/upgrade.js';
+import { NOTICE_MS, describeUpgrade, readUpgrade, sendUpgradeAction } from '../src/upgrade.js';
 import { createReader } from '../src/chain-read.js';
 import * as eggs from '../../egg-hunt/src/egg-hunt.js';
 import { buildAddEggOperations, deployBasket } from '../../egg-hunt/src/send.js';
@@ -200,5 +201,50 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     await station.setupStation({ ...base, signer: sealedKey, bytecode, settings });
     assert.equal((await station.readStation({ provider, nodeUrl }, sealedKey.getAddress())).upgradeLevel, 'sealed');
     await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: MANA_SPONSOR_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+
+  // The exact mainnet step (Carl, 2026-12-20): his live station runs /3 (d4533ced, rebuilt from its commit and kept
+  // as a test file); it upgrades to the newest code with everything on it kept, and paired approvals start off.
+  await t.test('Mana Station: a /3 station (Carl\'s live code) upgrades to the newest code, records kept', async () => {
+    const v3 = readFileSync(new URL('../../mana-sponsor/e2e/fixtures/mana-sponsor-v3.wasm', import.meta.url));
+    assert.equal(station.TEMPLATE_CODE[createHash('sha256').update(v3).digest('hex')], station.TEMPLATE_V3, 'the file is the /3 build on mainnet');
+    const next = wasm('../../mana-sponsor/contract/build/mana-sponsor.wasm');
+    const MANA = station.MANA;
+    const rules = { max_rc: 2n * MANA, free_day_cap: 10n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA, min_plan_mana: MANA, gift_day_cap: 10n * MANA };
+    const [contractKey, upgrader, owner] = await Promise.all([account('500'), account(), account()]);
+    const S = contractKey.getAddress();
+    const friend = (await account('0')).getAddress();
+    const ops = await station.buildSetupOperations({ wallet: S, bytecode: v3, settings: { koin: KOIN, owner: owner.getAddress(), rules, upgrader: upgrader.getAddress() } });
+    assert.equal(await rawSend(provider, contractKey, ops), 'ok');
+    const legacy = [S];
+    let r = await station.readStation({ provider, nodeUrl, legacy }, S);
+    assert.equal(r.proven, true, r.reason);
+    assert.equal(r.knownTemplate, station.TEMPLATE_V3);
+    assert.equal((await station.readStation({ provider, nodeUrl }, S)).isStation, false, '/3 anywhere else is refused');
+    // Records like Carl's: a free sender and open mode.
+    const ownerDoes = async (kind, args) => assert.equal(await rawSend(provider, owner, [await station.buildOwnerOperation(S, kind, args)]), 'ok', kind);
+    await ownerDoes('set_sender', { sender: friend, manaPerDay: MANA, contracts: [TKN] });
+    await ownerDoes('set_open', { on: true, walletDay: MANA, walletWeek: 0n, poolDay: 100n * MANA, hourPct: 10, targets: [{ contract: TKN, entryPoint: 0x5c721497 }] });
+    // Announce the newest code, wait out the notice, upload it.
+    const codes = station.UPGRADE_CODES;
+    const up = { provider, contract: S, abi: MANA_SPONSOR_ABI, network: 'test', codes };
+    await sendUpgradeAction({ ...up, signer: upgrader, action: 'announce', hash: station.TEMPLATE_SHA256 });
+    await chain.skipTime(Number(NOTICE_MS) + 60_000);
+    const done = await sendUpgradeAction({ ...up, signer: upgrader, action: 'upload', bytecode: next });
+    assert.equal(done.upgrade.currentHash, station.TEMPLATE_SHA256);
+    r = await station.readStation({ provider, nodeUrl, legacy }, S);
+    assert.equal(r.proven, true, r.reason);
+    assert.equal(r.knownTemplate, station.TEMPLATE);
+    assert.equal(r.info.owner, owner.getAddress());
+    assert.equal(String(r.info.rules.freeDayCap), String(10n * MANA));
+    // A /3 set-up upgraded later is still refused at any address but Carl's (it skipped the set-up fee).
+    assert.equal((await station.readStation({ provider, nodeUrl }, S)).proven, false);
+    assert.equal((await station.readSender(provider, S, friend)).manaPerDay, MANA, 'the free sender is kept');
+    const open = await station.readOpen(provider, S);
+    assert.equal(open.on, true);
+    assert.deepEqual(open.targets, [{ contract: TKN, entryPoint: 0x5c721497 }]);
+    assert.deepEqual(await station.readPairs(provider, S), [], 'paired approvals start off');
+    await ownerDoes('set_pairs', { pairs: [{ token: TKN, spender: KOIN, entryPoint: 0x12345678, amountField: 3, wires: [2, 2, 0, 2] }] });
+    assert.equal((await station.readPairs(provider, S)).length, 1);
   });
 });
