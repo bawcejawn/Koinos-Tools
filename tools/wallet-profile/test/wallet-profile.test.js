@@ -44,10 +44,10 @@ async function node({ codes = {}, reads = {}, history = [], rc = '250000000' } =
 
 test('templates: every fingerprint is that tool\'s published build', () => {
   const tools = { 'mana-sponsor': STATION_CODE, 'community-polls': POLLS_CODE, 'game-kit': GAME_CODE, 'egg-hunt': EGG_CODE, multisig: MULTISIG_CODE };
-  for (const t of TEMPLATES) {
-    assert.ok(Object.keys(tools[t.id]).includes(t.sha), `${t.id}: update its fingerprint in TEMPLATES`);
-    assert.equal(Object.keys(tools[t.id]).at(-1), t.sha, `${t.id}: the newest build`);
-  }
+  // Every fingerprint is a build of that tool; the newest build of each is listed (older ones stay while contracts made
+  // from them live on mainnet, like Carl's /3 Mana Station).
+  for (const t of TEMPLATES) assert.ok(Object.keys(tools[t.id]).includes(t.sha), `${t.id}: update its fingerprint in TEMPLATES`);
+  for (const [id, codes] of Object.entries(tools)) assert.ok(TEMPLATES.some((t) => t.id === id && t.sha === Object.keys(codes).at(-1)), `${id}: list its newest build`);
   assert.equal(templateOf(station.sha.toUpperCase()), station);
   assert.equal(templateOf('00'), null);
 });

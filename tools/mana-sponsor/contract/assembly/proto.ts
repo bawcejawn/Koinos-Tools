@@ -908,6 +908,33 @@ export namespace sponsor {
     blocked: bool = false;
   }
 
+  export class fee_info {
+    static encode(message: fee_info, writer: Writer): void {
+      if (message.fee_bps != 0) { writer.uint32(8); writer.uint32(message.fee_bps); }
+      if (message.fee_to.length != 0) { writer.uint32(18); writer.bytes(message.fee_to); }
+      if (message.setup_fee != 0) { writer.uint32(24); writer.uint64(message.setup_fee); }
+    }
+
+    static decode(reader: Reader, length: i32): fee_info {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new fee_info();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.fee_bps = reader.uint32(); break;
+          case 2: message.fee_to = reader.bytes(); break;
+          case 3: message.setup_fee = reader.uint64(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    fee_bps: u32 = 0;
+    fee_to: Uint8Array = new Uint8Array(0);
+    setup_fee: u64 = 0;
+  }
+
   export class paused_args {
     static encode(message: paused_args, writer: Writer): void {
       if (message.paused) { writer.uint32(8); writer.bool(message.paused); }

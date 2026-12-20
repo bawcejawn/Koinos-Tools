@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
 import {
-  KOIN_WASM, KOIN_WASM_SHA256, METADATA_CONTRACT, METADATA_ENTRY_POINT, TOKEN_WASM, TOKEN_WASM_SHA256,
+  KOIN_WASM, KOIN_WASM_SHA256, LOCAL_KOINOS_DIR, METADATA_CONTRACT, METADATA_ENTRY_POINT, TOKEN_WASM, TOKEN_WASM_SHA256,
   ensureDescriptors, ensureMetadataContract,
 } from './assets.js';
 import { buildGenesis } from './genesis.js';
@@ -37,6 +37,8 @@ export const TOKEN_DECIMALS = 8;
 export const HISTORY_WAIT_MS = 20_000;
 
 // How much fund() gives unless asked otherwise (whole tokens).
+// The name service system contract shipped with local-koinos (pinned) and the entry points it is wired with.
+const NAME_SERVICE = { wasm: 'name_service.wasm', sha256: '236f3c2f89febd7625d8a1f381bb2e0ca7b4e541cbbe6683a63869ccfb959fe8', setRecord: 0xe248c73a, getName: 0xe5070a16, getAddress: 0xa61ae5e8 };
 export const DEFAULT_GRANT = { koin: '1000', token: '1000' };
 
 // Largest grant allowed in one fund() call, in whole tokens, so typos cannot mint absurd amounts.
@@ -401,6 +403,29 @@ export class LocalChain {
     const { operation } = await contract.deploy({ onlyOperation: true });
     await this.send([operation], [owner, this.genesis]);
     return contract;
+  }
+
+  // Installs the chain's name service (the pinned system contract from local-koinos) and names KOIN "koin", as on
+  // mainnet, so contracts that ask System.getContractAddress('koin') find it. Once per chain; returns its address.
+  async installNameService() {
+    if (this.nameService) return this.nameService;
+    const bytes = readFileSync(join(LOCAL_KOINOS_DIR, 'system-contracts', NAME_SERVICE.wasm));
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    if (sha !== NAME_SERVICE.sha256) throw new Error(`name_service.wasm is not the pinned file (${sha})`);
+    const ns = await this.deployContract(bytes);
+    const g = this.genesis;
+    await this.send([
+      { set_system_contract: { contract_id: ns.getId(), system_contract: true } },
+      { set_system_call: { call_id: 10000, target: { system_call_bundle: { contract_id: ns.getId(), entry_point: NAME_SERVICE.getName } } } },
+      { set_system_call: { call_id: 10001, target: { system_call_bundle: { contract_id: ns.getId(), entry_point: NAME_SERVICE.getAddress } } } },
+    ], [g]);
+    // name_service.set_record_arguments { string name = 1; bytes address = 2; }
+    const name = Buffer.from('koin');
+    const address = Buffer.from(utils.decodeBase58(this.koin.getId()));
+    const args = utils.encodeBase64url(Buffer.concat([Buffer.from([0x0a, name.length]), name, Buffer.from([0x12, address.length]), address]));
+    await this.send([{ call_contract: { contract_id: ns.getId(), entry_point: NAME_SERVICE.setRecord, args } }], [g]);
+    this.nameService = ns.getId();
+    return this.nameService;
   }
 
   async describe() {

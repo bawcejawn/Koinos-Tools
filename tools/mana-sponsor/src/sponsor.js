@@ -10,7 +10,7 @@
 // A sponsored transaction: payer = the station, payee = the sender, the sender signs it; the station's contract
 // decides (see contract/assembly/ManaSponsor.ts) and pays only what its rules allow.
 
-import { Contract, Transaction } from 'koilib';
+import { Contract, Transaction, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { checkAccountAllowances } from '../../allowances/src/sealed.js';
 import {
@@ -22,7 +22,8 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-mana-sponsor/3';
+export const TEMPLATE = 'koinos-tools-mana-sponsor/4';
+export const TEMPLATE_V3 = 'koinos-tools-mana-sponsor/3';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
   // /3 (Carl, 2026-12-18): open mode (set_open): any wallet, no sign-up, per-wallet day and week limits, a daily pool
@@ -30,9 +31,41 @@ export const TEMPLATE_CODE = Object.freeze({
   // upgrade rule (tools/kit/src/upgrade.js): Carl's own station gets an upgrade wallet (2-day notice before new code);
   // every station other people make is sealed for good. /1 (cc594256…) and /2 (dddd549f…) were never on mainnet, so
   // they are dropped.
-  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE,
+  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE_V3, // Carl's own station (Dec 19)
+  // /4 (Carl, 2026-12-20: "cut of each plan sale"): /3 plus Koinos Tools' share of every plan and ticket sale (FEE_BPS
+  // to FEE_TO, fixed in the code). Every new station is set up from /4.
+  '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af': TEMPLATE,
 });
+// /3 is allowed only at these addresses (Carl's own station, set up Dec 19 before fees existed), and an upgrade may
+// only bring in the newest code: so no station can get back to fee-free code.
+export const LEGACY_STATIONS = Object.freeze(['18VkxffUCmCc23zS51mkrbijn7ibLNZXHN']);
+// Templates with open mode, and templates that pay Koinos Tools a share of each sale.
+export const OPEN_TEMPLATES = Object.freeze([TEMPLATE_V3, TEMPLATE]);
+export const FEE_TEMPLATES = Object.freeze([TEMPLATE]);
+// Koinos Tools' share of every sale on a /4 station: 1,000 basis points = 10%, to Carl's fee address. The contract
+// holds the same numbers (FEE_BPS, FEE_TO bytes); a test checks they match.
+export const FEE_BPS = 1_000n;
+export const FEE_TO = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+/** The fee on a sale (rounded up: the owner's part is rounded down), exactly as the contract works it out. */
+export const feeOf = (amount) => {
+  const a = BigInt(amount);
+  const keep = 10_000n - FEE_BPS;
+  return a - ((a / 10_000n) * keep + ((a % 10_000n) * keep) / 10_000n);
+};
+/** The fee on a sale from buyer to treasury: none when either is the fee address itself. */
+/** The one-time set-up fee every /4 station pays FEE_TO from its own KOIN inside initialize: 50 KOIN (8 decimals). */
+export const SETUP_FEE = 50n * 100_000_000n;
+/**
+ * KOIN the new account needs before Set up: the 50 KOIN fee plus the upload's Mana. On mainnet the upload took more
+ * than 60 Mana (Carl's station, Dec 19), so ask for 150 there; a test chain only needs the fee and a little Mana.
+ * Counted in Mana, not KOIN: KOIN's transfer needs the sender's Mana to cover it, and the upload's Mana is charged at
+ * the end of the same transaction.
+ */
+export const setupKoinNeeded = ({ mainnet = false } = {}) => SETUP_FEE + (mainnet ? 100n : 1n) * 100_000_000n;
+const formatKoin = (v) => utils.formatUnits(String(v), 8);
+export const feeFor = (amount, { buyer = '', treasury = '' } = {}) => (buyer === FEE_TO || treasury === FEE_TO ? 0n : feeOf(amount));
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+export const UPGRADE_CODES = Object.freeze({ [TEMPLATE_SHA256]: TEMPLATE });
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const MANA = 100_000_000n;
 export const DAY_MS = 86_400_000;
@@ -52,6 +85,13 @@ export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const MAINNET_TOKENS = Object.freeze({
   vUSDT: '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh',
   vUSDC: '1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj',
+});
+// Stations the page offers in its pick list (Carl, 2026-12-19: "how is anyone going to use a station when there's no
+// address to pull from?"). The page still reads and proves each one (template fingerprint) before showing it.
+export const KNOWN_STATIONS = Object.freeze({
+  mainnet: Object.freeze([
+    Object.freeze({ address: '18VkxffUCmCc23zS51mkrbijn7ibLNZXHN', name: 'Carl\'s Mana Station (Knode Games)' }),
+  ]),
 });
 // Carl's introductory prices from Mana Station (2026-10-19), per payment token of 8 decimals:
 // 1,000 Mana a day costs $0.03 for 1 day, $0.20 for 7 days, $0.75 for 30 days; a big-upload ticket costs $0.05 per
@@ -236,6 +276,10 @@ export async function readStation({ provider, nodeUrl }, address) {
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
+  // /3 has no fees: only Carl's own station may run it. Anyone else's /3 is someone skipping the fees.
+  if (knownTemplate === TEMPLATE_V3 && !LEGACY_STATIONS.includes(address)) {
+    return { exists: true, isStation: false, knownTemplate: null, codeSha256: state.codeSha256, sealed: false, proven: false, reason: 'This contract runs an old Mana Station code that only Koinos Tools\' own station may use. Do not use it.' };
+  }
   const sealed = Boolean(state.flags?.call && state.flags?.transaction && state.flags?.upload);
   const base = { exists: true, isStation: Boolean(knownTemplate), knownTemplate, codeSha256: state.codeSha256, sealed, proven: false };
   if (!knownTemplate) return { ...base, reason: 'This contract\'s code is not a Mana station published by Koinos Tools.' };
@@ -256,7 +300,7 @@ export async function readStation({ provider, nodeUrl }, address) {
   const head = await provider.getHeadInfo().catch(() => null);
   const upgradeChain = await provider.getChainId().catch(() => '');
   if (!upgradeChain) return { ...base, info, upgrade, reason: 'The node did not say which chain it is on. Try again.' };
-  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: TEMPLATE_CODE, mainnet: isMainnetChainId(upgradeChain) });
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(upgradeChain) });
   if (said.level === 'danger') return { ...base, info, upgrade, reason: said.text };
   const prices = ((await c.functions.get_prices({})).result?.prices ?? []).map(normalizePrice);
   return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level };
@@ -322,6 +366,12 @@ export function normalizeOpenWallet(w = {}) {
 /** Open mode: its limits, covered contracts and what all open wallets used today and this hour. */
 export async function readOpen(provider, station) {
   return normalizeOpen((await stationContract(station, provider).functions.get_open({})).result ?? {});
+}
+
+/** Koinos Tools' share of each sale on a /4 station, and its set-up fee: { bps, to, setupFee } as the station says. */
+export async function readFee(provider, station) {
+  const r = (await stationContract(station, provider).functions.get_fee({})).result ?? {};
+  return { bps: Number(r.fee_bps ?? 0), to: r.fee_to ?? '', setupFee: BigInt(r.setup_fee ?? 0) };
 }
 
 /** Open mode: what one wallet used today and this week (all 0 before its first paid transaction). */
@@ -539,7 +589,10 @@ export async function setupStation({ provider, nodeUrl, signer, bytecode, settin
   checkUpgraderChoice(want.upgrader, wallet, { mainnet: isMainnetChainId(chainId) });
   if (isMainnetChainId(chainId) && want.koin !== MAINNET_KOIN) throw new Error(`On mainnet, KOIN is ${MAINNET_KOIN}. Nothing was sent.`);
   const sha = await sha256Hex(bytecode);
-  if (!TEMPLATE_CODE[sha]) throw new Error(`The station code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
+  if (TEMPLATE_CODE[sha] !== TEMPLATE) throw new Error(`The station code is not the newest build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Nothing was sent.`);
+  const need = setupKoinNeeded({ mainnet: isMainnetChainId(chainId) });
+  const manaHeld = BigInt(await provider.getAccountRc(wallet));
+  if (manaHeld < need) throw new Error(`The new account has ${formatKoin(manaHeld)} Mana. It needs at least ${formatKoin(need)}: 50 for the set-up fee, the rest for the upload. Send it more KOIN (or wait for its Mana to refill). Nothing was sent.`);
   const state = await readContractState(nodeUrl, wallet);
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the station, and pick it. Nothing was sent.');
   const allowances = await checkAccountAllowances(provider, wallet, { network, extraTokens });

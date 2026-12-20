@@ -2,7 +2,7 @@
 // sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
 
 import { formatAmount } from '../../token-launch/src/settings.js';
-import { ADDRESS, DAY_MS, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
+import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 const mana = (v) => `${manaText(v)} Mana`;
@@ -81,6 +81,55 @@ export function priceCard(p, token) {
   return { title: `Pay with ${token?.symbol || p.token}`, active: p.active, tiles, notes };
 }
 
+/**
+ * The ways a wallet can get Mana from this station, for the "I need Mana" tab: free play (open mode), a free spot
+ * from the owner, and plans for sale. open: normalizeOpen() (or null); prices: the station's price rows.
+ */
+/** A price row that sells at least one plan length. */
+export const isSelling = (p) => Boolean(p?.active && (p.price1d > 0n || p.price7d > 0n || p.price30d > 0n));
+
+export function waysToGetMana({ open, prices = [], ownerShort = '' } = {}) {
+  const selling = prices.filter(isSelling);
+  const apps = open?.targets?.length ?? 0;
+  return [
+    open?.on
+      ? { icon: '🌐', title: 'Free play', state: 'on', text: `Any wallet gets ${mana(open.walletDay)} a day free on ${apps} app contract${apps === 1 ? '' : 's'}, no sign-up. Just use the app.` }
+      : { icon: '🌐', title: 'Free play', state: 'off', text: 'Off at this station: wallets must be on its list.' },
+    { icon: '🎁', title: 'A free spot', state: 'ask', text: `The owner${ownerShort ? ` (${ownerShort})` : ''} can add your wallet for free, or give you Mana as a gift.` },
+    selling.length
+      ? { icon: '🏷️', title: 'Buy a plan', state: 'on', text: `From ${selling.length === 1 ? 'one token' : `${selling.length} tokens`}: pick Mana a day and how long below.` }
+      : { icon: '🏷️', title: 'Buy a plan', state: 'off', text: 'Not selling plans yet: the owner has not set prices.' },
+  ];
+}
+
+/** The owner's to-do list for a station: Mana in it, prices, open mode. Each item: { done, job, text }. */
+export function ownerTodo({ rc = 0n, rules, prices = [], open } = {}) {
+  const keep = rules?.keepMana ?? 0n;
+  const spare = rc > keep ? rc - keep : 0n;
+  const selling = prices.filter(isSelling).length;
+  const apps = open?.targets?.length ?? 0;
+  return [
+    spare > 0n
+      ? { done: true, job: 'koin', text: `${mana(spare)} ready to give away (it keeps ${mana(keep)}). More KOIN in the station = more Mana a day.` }
+      : { done: false, job: 'koin', text: `Put KOIN in the station: it has ${mana(rc)} and keeps ${mana(keep)}, so it can pay for nothing yet. 1 KOIN gives up to 1 Mana.` },
+    selling
+      ? { done: true, job: 'prices', text: `Selling plans in ${selling === 1 ? 'one token' : `${selling} tokens`}.` }
+      : { done: false, job: 'prices', text: 'Set prices to sell plans (Prices, below). Until then nobody can buy one.' },
+    open?.on
+      ? { done: true, job: 'open', text: `Open mode is on: any wallet gets ${mana(open.walletDay)} a day on ${apps} covered contract${apps === 1 ? '' : 's'}.` }
+      : { done: false, job: 'open', text: 'Open mode is off (optional): turn it on to pay for every player of your apps with no sign-up.' },
+  ];
+}
+
+/** What a plan costs, in words, or why it can't be priced. row: a price row; token: { symbol, decimals } or null. */
+export function planTotal(row, manaPerDay, days, token) {
+  if (!row) return { ok: false, text: 'Pick a token to pay with.' };
+  if (manaPerDay <= 0n) return { ok: false, text: 'Type how much Mana a day.' };
+  const v = planPrice(row, manaPerDay, Number(days));
+  if (v === null) return { ok: false, text: `${days === 1 || days === '1' ? '1 day' : `${days} days`} is not for sale here.` };
+  return { ok: true, price: v, text: money(v, token), detail: `${mana(manaPerDay)} a day for ${Number(days) === 1 ? '1 day' : `${days} days`}` };
+}
+
 /** Mana used today out of today's limit, counted the way the station does: own Mana and gift apart. */
 export function usedOfLimit(plan, nowMs = Date.now()) {
   const base = plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n;
@@ -111,22 +160,30 @@ export function walletLines(plan, ticket, nowMs = Date.now()) {
 }
 
 /** "Check before you sign" lines for buying a plan. */
-export function planReview({ station, wallet, manaPerDay, days, price, until, token }) {
+// Who gets the money: all to the owner, or (a /4 station) Koinos Tools' share first and the rest to the owner.
+function payLine(price, token, fee, extra) {
+  if (!fee) return `You pay: ${money(price, token)}, straight to the station's owner. ${extra}`;
+  return `You pay: ${money(price, token)}. ${money(fee, token)} (${feePct()}) goes to Koinos Tools (${FEE_TO}) and ${money(price - fee, token)} to the station's owner. ${extra}`;
+}
+const feePct = () => `${Number(FEE_BPS) / 100}%`;
+
+/** fee: Koinos Tools' share of the price on this station (0n when the station has none). */
+export function planReview({ station, wallet, manaPerDay, days, price, until, token, fee = 0n }) {
   return [
     `Station: ${station}`,
     `For your wallet: ${wallet} (you pay and agree with one signature)`,
     `Mana a day: ${mana(manaPerDay)}, for ${days} day(s), until ${when(until)}`,
-    `You pay: ${money(price, token)}, straight to the station's owner. No refunds.`,
+    payLine(price, token, fee, 'No refunds.'),
     `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
   ];
 }
 
-export function bigReview({ station, wallet, manaAmount, price, until, token }) {
+export function bigReview({ station, wallet, manaAmount, price, until, token, fee = 0n }) {
   return [
     `Station: ${station}`,
     `Ticket for your wallet: ${wallet}`,
     `Mana: ${mana(manaAmount)}, for uploading or calling your wallet's own contract, until ${when(until)}`,
-    `You pay: ${money(price, token)}, straight to the station's owner. No refunds; unused Mana ends with the ticket.`,
+    payLine(price, token, fee, 'No refunds; unused Mana ends with the ticket.'),
     `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
   ];
 }

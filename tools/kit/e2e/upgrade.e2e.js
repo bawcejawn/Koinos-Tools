@@ -47,6 +47,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     rmSync(runDir, { recursive: true, force: true });
   });
   const info = await chain.start();
+  await chain.installNameService(); // the Mana Station (/4) checks its KOIN against the name service
   assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
   const { provider } = chain;
   const nodeUrl = chain.rpcUrl;
@@ -185,7 +186,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     assert.equal(r.proven, true, r.reason);
     assert.equal(r.upgradeLevel, 'upgradeable');
     await upgradeRuleTests(tt, {
-      chain, provider, contract: S, abi: MANA_SPONSOR_ABI, bytecode, codes: station.TEMPLATE_CODE, contractKey, upgrader, other, stranger,
+      chain, provider, contract: S, abi: MANA_SPONSOR_ABI, bytecode, codes: station.UPGRADE_CODES, contractKey, upgrader, other, stranger,
       still: async () => {
         assert.equal((await station.readStation({ provider, nodeUrl }, S)).isStation, false, 'the page refuses code it does not know');
         const op = await station.buildOwnerOperation(S, 'set_rules', { rules: { ...rules, free_day_cap: 3n * MANA } });

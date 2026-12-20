@@ -22,7 +22,7 @@ import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import {
-  DEFAULT_PRICES, MANA, MANA_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
+  DEFAULT_PRICES, FEE_TO, MANA, SETUP_FEE, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
   sponsoredOptions, wouldPay,
 } from '../src/sponsor.js';
@@ -53,6 +53,8 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
   const info = await chain.start();
   assert.notEqual(info.chainId, MAINNET_CHAIN_ID);
+  await chain.installNameService(); // /4 checks its KOIN is the one the name service calls "koin"
+
   const { provider } = chain;
   const nodeUrl = chain.rpcUrl;
   const KOIN = chain.koin.getId();
@@ -107,13 +109,29 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.throws(() => sponsoredOptions({ station: STATION, sender: STATION, rcLimit: RC }), /Sender/);
   });
 
+  const koinOf = async (who) => BigInt((await chain.koin.functions.balanceOf({ owner: who })).result?.value ?? '0');
+  await t.test('set up is refused with a pretend KOIN (no set-up fee dodge) and without 50 KOIN for the fee', async () => {
+    const fake = await funded('600');
+    await assert.rejects(setupStation({ provider, nodeUrl, signer: fake, bytecode, settings: { koin: TKN, owner: OWNER, rules }, network: 'test' }), /chain's own KOIN|reverted/i);
+    assert.equal(await koinOf(FEE_TO), 0n);
+    // Enough for the upload's Mana, not for the fee as well.
+    const poor = await funded('45');
+    await assert.rejects(setupStation({ provider, nodeUrl, signer: poor, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' }), /set-up fee|more KOIN|reverted|mana|rc/i);
+    assert.equal(await koinOf(FEE_TO), 0n);
+  });
+
   await t.test('set up: one transaction from the new account, read back as a proven, sealed station', async () => {
+    const feeBefore = await koinOf(FEE_TO);
+    const stationBefore = await koinOf(STATION);
     const r = await setupStation({ provider, nodeUrl, signer: stationKey, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' });
     assert.equal(r.read.knownTemplate, TEMPLATE);
     assert.ok(r.read.sealed && r.read.proven);
     assert.equal(r.read.info.owner, OWNER);
     assert.equal(r.read.info.rules.maxRc, rules.max_rc);
     assert.deepEqual(r.read.prices, []);
+    assert.equal(await koinOf(FEE_TO), feeBefore + SETUP_FEE, 'the 50 KOIN set-up fee reached Koinos Tools');
+    assert.equal(await koinOf(STATION), stationBefore - SETUP_FEE, 'the fee came out of the station');
+    t.diagnostic(`set up used ${(stationBefore - BigInt(await provider.getAccountRc(STATION)) - SETUP_FEE) / MANA} Mana (approx)`);
   });
 
   await t.test('the station\'s own key can do nothing now', async () => {
@@ -222,12 +240,14 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await ownerDoes('set_rules', { rules });
   });
 
-  await t.test('buying a plan: the sender must agree, the price goes straight to the owner, the station holds none', async () => {
+  await t.test('buying a plan: the sender must agree, the price goes straight to the owner (Koinos Tools\' 10% to its fee address), the station holds none', async () => {
+    assert.deepEqual(await readFee(provider, STATION), { bps: 1000, to: FEE_TO, setupFee: SETUP_FEE });
     const q = await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN });
     const ops = await buildBuyPlan({ station: STATION, buyer: B, sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN, price: q.price, label: 'my app' });
     // Without the sender's signature: refused.
     await assert.rejects(sendStationOperations({ provider, signer: buyer, station: STATION, operations: ops, payment: { token: TKN }, network: 'test' }), /authority|reverted/i);
     const ownerBefore = await tokenOf(OWNER);
+    const feeBefore = await tokenOf(FEE_TO);
     // Buyer and sender both sign (the buyer pays the Mana for this purchase).
     const tx = new Transaction({ signer: buyer, provider, options: { payer: B, rcLimit: String(10n * MANA) } });
     for (const o of ops) await tx.pushOperation(o);
@@ -237,7 +257,10 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const receipt = await provider.sendTransaction(tx.transaction, true).then((r) => r.receipt);
     assert.ok(!receipt.reverted, (receipt.logs || []).join('; '));
     await provider.wait(tx.transaction.id, 'byBlock', 60_000);
-    assert.equal(await tokenOf(OWNER), ownerBefore + q.price);
+    const fee = feeOf(q.price);
+    assert.ok(fee > 0n && fee === q.price / 10n, `10% of ${q.price}`);
+    assert.equal(await tokenOf(FEE_TO), feeBefore + fee, 'Koinos Tools got its share');
+    assert.equal(await tokenOf(OWNER), ownerBefore + q.price - fee, 'the owner got the rest');
     assert.equal(await tokenOf(STATION), 0n);
     const p = await readSender(provider, STATION, P.getAddress());
     assert.ok(p.paid);
@@ -292,6 +315,19 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   let U; // holds a big-upload ticket (used again below)
+  await t.test('a station whose payments go to the fee address itself: the whole price arrives once, no split', async () => {
+    await ownerDoes('set_rules', { rules: { ...rules, treasury: FEE_TO } });
+    const self = await funded('20', '10');
+    const q = await quotePlan(provider, STATION, { sender: self.getAddress(), manaPerDay: MANA, days: 1, token: TKN });
+    assert.ok(q.ok, q.reason);
+    const [feeBefore, ownerBefore] = [await tokenOf(FEE_TO), await tokenOf(OWNER)];
+    const ops = await buildBuyPlan({ station: STATION, buyer: self.getAddress(), sender: self.getAddress(), manaPerDay: MANA, days: 1, token: TKN, price: q.price });
+    await sendStationOperations({ provider, signer: self, station: STATION, operations: ops, payment: { token: TKN }, network: 'test' });
+    assert.equal(await tokenOf(FEE_TO), feeBefore + q.price);
+    assert.equal(await tokenOf(OWNER), ownerBefore);
+    await ownerDoes('set_rules', { rules });
+  });
+
   await t.test('big-upload ticket: pays only for the payee\'s own contract, up to what was bought', async () => {
     U = await funded('0'); // an account with no KOIN that will hold its own contract
     const q = await quoteBigUpload(provider, STATION, { payee: U.getAddress(), mana: 100n * MANA, token: TKN });
@@ -301,6 +337,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(q2.ok, q2.reason);
     assert.equal(q2.price, 500_000n); // 100 Mana at $0.05 per 1,000 = $0.005
     const ops = await buildBuyBigUpload({ station: STATION, buyer: B, payee: U.getAddress(), mana: 100n * MANA, token: TKN, price: q2.price });
+    const [ownerBefore, feeBefore] = [await tokenOf(OWNER), await tokenOf(FEE_TO)];
     const tx = new Transaction({ signer: buyer, provider, options: { payer: B, rcLimit: String(10n * MANA) } });
     for (const o of ops) await tx.pushOperation(o);
     await tx.prepare();
@@ -311,6 +348,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await provider.wait(tx.transaction.id, 'byBlock', 60_000);
     let ticket = await readTicket(provider, STATION, U.getAddress());
     assert.equal(ticket.remaining, 100n * MANA);
+    // A ticket's price is split the same way: 10% to Koinos Tools, the rest to the owner.
+    assert.equal(await tokenOf(FEE_TO), feeBefore + 50_000n);
+    assert.equal(await tokenOf(OWNER), ownerBefore + 450_000n);
     // Upload U's own contract with the station paying (Mana limit over max_rc: the ticket pays).
     const code = readFileSync(TOKEN_WASM);
     const upload = { upload_contract: { contract_id: U.getAddress(), bytecode: utils.encodeBase64url(code), abi: '' } };
@@ -784,8 +824,17 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(await page.isVisible('#panel-get'), 'everyone else lands on Get Mana');
     await statusIs('me', /not on the station/);
     await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
+    // The ways to get Mana here, price cards, and the total as the person types.
+    assert.match(await page.textContent('#ways'), /Free play[\s\S]*A free spot[\s\S]*Buy a plan/);
+    assert.ok(await page.isHidden('#prices-empty'));
     await page.fill('#plan-mana', '5');
     await page.selectOption('#plan-days', '1');
+    await statusIs('plan-total-detail', /5 Mana a day for 1 day/);
+    assert.match(await page.textContent('#plan-total'), /\d/);
+    await page.click('.ms-chips [data-mana="50"]');
+    await statusIs('plan-total-detail', /50 Mana a day for 1 day/);
+    await page.fill('#plan-mana', '5');
+    await statusIs('plan-total-detail', /5 Mana a day for 1 day/);
     await page.click('#plan-quote');
     await page.waitForFunction(() => !document.getElementById('review-box').hidden);
     assert.match(await page.textContent('#review-lines'), /No refunds/);
@@ -809,6 +858,12 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.fill('#setup-owner', OWNER);
     await page.click('#setup');
     await statusIs('setup-status', /Done: your station is at/);
+    // The new station sells nothing yet: the page says so, Buy is off, and its owner gets a to-do list.
+    await statusIs('look-status', /Station read/);
+    await statusIs('prices-empty-text', /not selling plans yet/);
+    assert.equal(await page.isDisabled('#plan-quote'), true);
+    assert.match(await page.textContent('#ways'), /not set prices/);
+    assert.match(await page.textContent('#owner-todo'), /Set prices to sell plans/);
     const made = await readStation({ provider, nodeUrl }, newStation.getAddress());
     assert.ok(made.proven && made.sealed);
     assert.equal(made.info.owner, OWNER);

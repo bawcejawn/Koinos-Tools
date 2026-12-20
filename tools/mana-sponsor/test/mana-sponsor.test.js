@@ -211,3 +211,39 @@ test('handing the station over: an offer, then the new owner accepts (audit 3, D
   await assert.rejects(buildOwnerOperation(B, 'set_owner', { owner: `${A.slice(0, -1)}${A.at(-1) === 'p' ? 'q' : 'p'}` }), /checked/);
   assert.match(stationLines(info({ owner: A, offered_owner: B, rules: {} }), 0n).join('\n'), /offered to 199c.*not accepted yet/);
 });
+
+test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person types (Carl, 2026-12-19)', async () => {
+  const { waysToGetMana, planTotal, ownerTodo } = await import('../src/mana-sponsor.js');
+  const row = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
+  const off = waysToGetMana({ open: { on: false }, prices: [] });
+  assert.deepEqual(off.map((w) => w.state), ['off', 'ask', 'off']);
+  assert.match(off[2].text, /not set prices/);
+  const on = waysToGetMana({ open: { on: true, walletDay: 60n * MANA, targets: [{}, {}] }, prices: [row], ownerShort: '1abc…wxyz' });
+  assert.deepEqual(on.map((w) => w.state), ['on', 'ask', 'on']);
+  assert.match(on[0].text, /60 Mana a day free on 2 app contracts/);
+  assert.match(on[1].text, /1abc…wxyz/);
+  // An inactive price row is not "selling".
+  assert.equal(waysToGetMana({ prices: [{ ...row, active: false }] })[2].state, 'off');
+  assert.equal(waysToGetMana({ prices: [{ ...row, price1d: 0n, price7d: 0n, price30d: 0n }] })[2].state, 'off', 'on sale at no price = not selling');
+
+  assert.deepEqual(planTotal(row, 25n * MANA, '7', usd), { ok: true, price: 500_000n, text: '0.005 vUSDT', detail: '25 Mana a day for 7 days' });
+  assert.equal(planTotal(null, MANA, 7, usd).ok, false);
+  assert.match(planTotal(row, 0n, 7, usd).text, /how much Mana/);
+  assert.match(planTotal({ ...row, price1d: 0n }, MANA, '1', usd).text, /1 day is not for sale/);
+
+  const todo = ownerTodo({ rc: 50n * MANA, rules: { keepMana: 100n * MANA }, prices: [], open: { on: false } });
+  assert.deepEqual(todo.map((t) => [t.job, t.done]), [['koin', false], ['prices', false], ['open', false]]);
+  assert.match(todo[0].text, /can pay for nothing yet/);
+  const done = ownerTodo({ rc: 300n * MANA, rules: { keepMana: 100n * MANA }, prices: [row], open: { on: true, walletDay: 60n * MANA, targets: [{}] } });
+  assert.ok(done.every((t) => t.done));
+  assert.match(done[0].text, /200 Mana ready/);
+  assert.match(done[2].text, /1 covered contract\./);
+});
+
+test('the Check before you sign box says where the money goes on a /4 station', () => {
+  const base = { station: A, wallet: B, manaPerDay: 10n * MANA, days: 7, price: 2_000_000n, until: NOW, token: usd };
+  assert.match(planReview(base).join('\n'), /You pay: 0\.02 vUSDT, straight to the station's owner\. No refunds\./);
+  const withFee = planReview({ ...base, fee: 200_000n }).join('\n');
+  assert.match(withFee, /You pay: 0\.02 vUSDT\. 0\.002 vUSDT \(10%\) goes to Koinos Tools \(199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB\) and 0\.018 vUSDT to the station's owner\. No refunds\./);
+  assert.match(bigReview({ station: A, wallet: B, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd, fee: 2_500_000n }).join('\n'), /0\.025 vUSDT \(10%\) goes to Koinos Tools/);
+});
