@@ -1477,7 +1477,7 @@
       "icon": "⛽",
       "tagline": "A Mana Station: pay the Mana for your users, up to a daily limit",
       "kind": "tool",
-      "category": "developer",
+      "category": "wallet",
       "status": "live",
       "summary": "A Mana Station: a contract that pays the Mana for the wallets on its list, up to a daily amount each, so people and apps with no KOIN can still send. Free senders and gifts from the owner, plans of 1, 7 or 30 days paid in vUSDT or vUSDC (straight to the owner), and big-upload tickets. (Next-100 idea 32.)",
       "page": "mana-sponsor"

@@ -1,5 +1,3 @@
-import { sectionsOf } from './topics.js';
-import { oneEntryPerFamily, rootOf } from './families.js';
 // Shared by the hub page (in the browser) and the tests (in Node).
 // Pure functions only: no network, no DOM.
 
@@ -139,11 +137,14 @@ export function escapeHtml(value) {
 const STATUS_LABELS = { planned: 'Planned', building: 'Being built', live: 'Live', removed: 'Removed' };
 
 // ---- Hub page (site/index.html) ----
-// Each tool is shown once, in its group. A search box and jump links sit on top, so the page
-// stays easy to use with 100+ tools. Status is a small badge on the card, not its own section.
+// Home draws its tool list with the tool browser of site/assets/shell.js (toolBrowser); these give its search the
+// words of each tool's summary too.
 
-const KIND_BADGES = { standard: 'Standard', research: 'Research', guide: 'Guide', upgrade: 'Upgrade' };
-const SOON_LABELS = { planned: 'Coming soon', building: 'Being built' };
+/** Tools on the roadmap that are not live yet, for the browser's "Coming soon" tab (removed ones and own sites left out). */
+export function comingSoon(registry) {
+  return registry.tools.filter((t) => SOON(t) && !ownSite(t))
+    .map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? '🧰', tagline: t.tagline ?? '', status: t.status }));
+}
 
 // The words a search looks in: name, summary, group and kind. Lowercase.
 export function searchText(tool) {
@@ -156,102 +157,6 @@ export function matchesQuery(tool, query) {
   const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   const text = searchText(tool);
   return words.every((word) => text.includes(word));
-}
-
-// Order inside a group: ready tools first, then A to Z by name.
-export function hubOrder(tools) {
-  return [...tools].sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live')
-    || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-}
-
-function usedGroups(registry) {
-  return CATEGORIES.filter((c) => registry.tools.some((t) => t.category === c.id));
-}
-
-// Returns the HTML for one tool card: icon, name and one short line. The whole card is the link.
-// All text is escaped.
-export function renderCard(tool) {
-  const title = escapeHtml(tool.name);
-  const live = tool.status === 'live' && tool.page;
-  const href = tool.page ? `./${escapeHtml(tool.page)}/` : '';
-  const badges = [
-    KIND_BADGES[tool.kind] ? `<span class="pill">${KIND_BADGES[tool.kind]}</span>` : '',
-    tool.tabs > 1 ? `<span class="pill">${Number(tool.tabs)} tabs</span>` : '',
-    SOON_LABELS[tool.status] ? `<span class="pill pill-${escapeHtml(tool.status)}">${SOON_LABELS[tool.status]}</span>` : '',
-  ].filter(Boolean).join(' ');
-  return [
-    `<article class="card tool-card status-${escapeHtml(tool.status)}" data-id="${escapeHtml(tool.id)}">`,
-    `<span class="tool-icon" aria-hidden="true">${escapeHtml(tool.icon ?? '')}</span>`,
-    '<div class="card-body">',
-    `<h3>${live ? `<a href="${href}">${title}</a>` : title}</h3>`,
-    `<p>${escapeHtml(tool.tagline ?? tool.summary)}</p>`,
-    badges ? `<p class="meta">${badges}</p>` : '',
-    '</div>',
-    live ? '<span class="go" aria-hidden="true">→</span>' : '',
-    '</article>',
-  ].join('');
-}
-
-export function renderCards(registry) {
-  return registry.tools.map(renderCard).join('\n');
-}
-
-function liveIn(registry, categoryId) {
-  // tools that work together show as one card for their page of tabs (site/assets/families.js)
-  return hubOrder(oneEntryPerFamily(registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t))).filter((t) => t.category === categoryId));
-}
-
-// One section per group that has live tools, in CATEGORIES order, then one folded "Coming soon"
-// section for everything not live yet. Every tool appears exactly once.
-// A group's cards, under section headings (site/assets/topics.js) when it has more than one section.
-function renderSections(categoryId, tools) {
-  const sections = sectionsOf(categoryId, tools);
-  if (sections.length < 2) return `<div class="cards">${tools.map(renderCard).join('\n')}</div>`;
-  return sections.map((s) => [
-    `<div class="hub-topic-block" data-topic="${escapeHtml(s.id)}">`,
-    `<h3 class="hub-topic">${escapeHtml(s.label)}</h3>`,
-    `<div class="cards">${s.tools.map(renderCard).join('\n')}</div>`,
-    '</div>',
-  ].join('')).join('\n');
-}
-
-export function renderGroups(registry) {
-  const groups = CATEGORIES.filter((c) => liveIn(registry, c.id).length > 0).map((category) => {
-    const tools = liveIn(registry, category.id);
-    return [
-      `<section class="group" id="group-${escapeHtml(category.id)}" data-group="${escapeHtml(category.id)}">`,
-      `<h2>${escapeHtml(category.name)} <span class="count">${tools.length} ${tools.length === 1 ? 'tool' : 'tools'}</span></h2>`,
-      renderSections(category.id, tools),
-      '</section>',
-    ].join('');
-  });
-  const soon = hubOrder(registry.tools.filter((t) => SOON(t) && !ownSite(t)));
-  if (soon.length > 0) {
-    groups.push([
-      '<section class="group soon" id="group-soon" data-group="soon">',
-      `<h2>Coming soon <span class="count">${soon.length} ${soon.length === 1 ? 'tool' : 'tools'}</span></h2>`,
-      `<details><summary>Show what is being built next</summary>`,
-      `<div class="cards">${soon.map(renderCard).join('\n')}</div>`,
-      '</details></section>',
-    ].join(''));
-  }
-  return groups.join('\n');
-}
-
-// Search box, one jump link per group, and a live count of what is shown.
-export function renderToolbar(registry) {
-  const links = usedGroups(registry).filter((c) => liveIn(registry, c.id).length > 0).map((c) => {
-    const n = liveIn(registry, c.id).length;
-    return `<a class="chip" href="#group-${escapeHtml(c.id)}" data-jump="${escapeHtml(c.id)}">${escapeHtml(c.short)} <span class="n">${n}</span></a>`;
-  });
-  return [
-    '<div class="hub-bar">',
-    '<label class="sr-only" for="hub-search">Search the tools</label>',
-    `<input type="search" id="hub-search" placeholder="Search, e.g. wallet, token, price, mana" autocomplete="off">`,
-    `<nav class="jump" aria-label="Jump to a group">${links.join('')}</nav>`,
-    '</div>',
-    `<p class="hub-count" id="hub-count" aria-live="polite">${hubCountText(onSite(registry).length, onSite(registry).length)}</p>`,
-  ].join('');
 }
 
 // The hub's headline count (UX fix 29): tools you can use now, what is being built next, and what is saved for later.
@@ -269,32 +174,6 @@ export function toolTotals(registry) {
 export function totalsText({ live, coming, later = 0 }) {
   const parts = [coming > 0 ? `${coming} coming next` : '', later > 0 ? `${later} saved for later` : ''].filter(Boolean);
   return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
-}
-
-export function hubCountText(shown, total) {
-  if (shown === total) return `Showing all ${total} tools.`;
-  if (shown === 0) return 'No tools match. Try another word, or clear the search.';
-  return `Showing ${shown} of ${total} tools.`;
-}
-
-// The whole tool list on the hub.
-export function renderHub(registry) {
-  return renderToolbar(registry) + renderGroups(registry);
-}
-
-// What a search shows: the tool ids that match, and per group how many match.
-export function filterHub(registry, query) {
-  const found = onSite(registry).filter((t) => matchesQuery(t, query));
-  // a search that finds a tab, or the family's own name, shows the family's card
-  const families = oneEntryPerFamily(registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)))
-    .filter((t) => t.family && matchesQuery(t, query));
-  const ids = new Set([...found.flatMap((t) => (t.status === 'live' ? [t.id, rootOf(t.id)] : [t.id])), ...families.map((t) => t.id)]);
-  const groups = Object.fromEntries(usedGroups(registry).map((c) => [c.id,
-    liveIn(registry, c.id).filter((t) => ids.has(t.id)).length]));
-  groups.soon = registry.tools.filter((t) => SOON(t) && ids.has(t.id)).length;
-  // The count is of tools, like the "94 tools live" at the top of Home (it counted cards before, one per family of
-  // tabs, so Home said 94 and 85 at once). A family's card shows for a search that finds any of its tabs.
-  return { ids, groups, text: hubCountText(found.length, onSite(registry).length) };
 }
 
 // ---- Roadmap rendering (kept for the README checks and tests; the page was removed 2026-12-12) ----

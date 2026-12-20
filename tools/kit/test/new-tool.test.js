@@ -128,7 +128,7 @@ test('the new tool goes in a menu section of its group: the first by default, or
   assert.equal(TOPICS.wallet.find((s) => s.id === 'pay').ids.at(-1), 'kit-two');
   assert.equal(TOPICS.wallet.flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
   r.run('plan', 'kit-three', ...PLAN, '--name', 'Kit three');
-  assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, safe, pay/);
+  assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, mana, safe, pay/);
   // A section whose label has an apostrophe (double quotes) can be picked too.
   r.run('plan', 'kit-four', ...PLAN.slice(0, 6), '--category', 'network', ...PLAN.slice(8), '--name', 'Kit four');
   r.run('kit-four', '--topic', 'health');

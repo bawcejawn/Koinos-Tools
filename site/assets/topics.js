@@ -6,7 +6,9 @@
 
 export const TOPICS = {
   wallet: [
-    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'mana-calculator', 'koincity-stakes', 'why-wont-it-send', 'proof-of-when', 'tax-report', 'wallet-profile'] },
+    { id: 'see', label: 'See your wallet', ids: ['portfolio', 'wallet-history', 'liquidity-positions', 'koincity-stakes', 'proof-of-when', 'tax-report', 'wallet-profile'] },
+    // Carl, 2026-12-20: Mana Station in a better place. Mana is what every send needs, so it has its own section.
+    { id: 'mana', label: 'Mana: get it and check it', ids: ['mana-sponsor', 'mana-calculator', 'why-wont-it-send'] },
     { id: 'safe', label: 'Stay safe', ids: ['wallet-scanner', 'allowances', 'token-list', 'address-book', 'tx-explainer', 'wallet-proof', 'contract-safety', 'report-scam', 'got-hacked'] },
     { id: 'pay', label: 'Pay and get paid', ids: ['pay-links', 'gift-links', 'split-bill', 'tip-jar', 'names', 'koinos-card', 'invoice-tracker'] },
     { id: 'learn', label: 'Learn Koinos', ids: ['glossary', 'which-wallet', 'get-koin', 'site-tour', 'installable-app', 'partner-links', 'classroom-pack'] },
@@ -29,7 +31,7 @@ export const TOPICS = {
     { id: 'numbers', label: 'Tokens and rewards', ids: ['token-holders', 'burn-rewards'] },
   ],
   developer: [
-    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'mana-budget', 'fair-game-helpers', 'connect-button-kit', 'starter-app', 'code-cookbook', 'event-decoder', 'mana-sponsor'] },
+    { id: 'build', label: 'Build and test', ids: ['local-chain', 'koilib-fixes', 'sign-preview', 'fast-tx-research', 'predeploy-check', 'game-kit', 'mana-budget', 'fair-game-helpers', 'connect-button-kit', 'starter-app', 'code-cookbook', 'event-decoder'] },
     { id: 'contracts', label: 'Read and check contracts', ids: ['contract-finder', 'chain-memory', 'abi-registry', 'contract-diff', 'source-verification', 'known-contracts', 'contract-playground'] },
     { id: 'watch', label: 'Watch the chain', ids: ['search-previews'] },
   ],

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, POPULAR, browserSearch, browserTabs, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
 import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -162,4 +162,34 @@ test('search box: an address opens its profile card; a transaction id and an @na
   assert.match(searchShortcut(tx).href, new RegExp(`/tx-explainer/\\?id=0x1220${'ab'.repeat(32)}$`));
   assert.match(searchShortcut('@Carl').href, /\/names\/\?q=carl$/);
   for (const q of ['swap', 'mana calculator', '1short', '0x1234', '@', 'I0lO1abcdefghijklmnopqrstuvwxyz']) assert.equal(searchShortcut(q), null, q);
+});
+
+test('Carl 2026-12-20: the tool browser (All tools and Home) opens on "Most used", then a tab per group, every page in it', () => {
+  const tabs = browserTabs();
+  assert.equal(tabs[0].id, 'popular');
+  assert.deepEqual(tabs.slice(1).map((g) => g.id), menuOf().map((g) => g.id));
+  for (const id of POPULAR) assert.ok(TOOLS.some((t) => t.id === id), `${id} in Most used is a live tool`);
+  assert.equal(tabs[0].sections[0].tools.length, new Set(POPULAR).size, 'no tool twice in Most used');
+  const reached = new Set(tabs.flatMap((g) => g.sections.flatMap((s) => s.tools.flatMap((t) => [t.page, ...t.tabs.map((x) => x.page)]))));
+  for (const t of TOOLS) assert.ok(reached.has(t.page), `${t.id} is in the tool browser`);
+  // search: every word must match; the group and section names count; extra words (Home: the summary) count too
+  assert.ok(browserSearch('mana station').some((t) => t.id === 'mana-sponsor'));
+  assert.ok(browserSearch('stay safe').some((t) => t.id === 'wallet-scanner'));
+  assert.deepEqual(browserSearch('qqqq nothing'), []);
+  assert.deepEqual(browserSearch('   '), []);
+  assert.ok(browserSearch('zebra', TOOLS, new Map([['portfolio', 'zebra']])).some((t) => t.id === 'portfolio'));
+  const shell = read('site/assets/shell.js');
+  assert.doesNotMatch(shell, /innerHTML|insertAdjacentHTML/, 'text only');
+  assert.match(shell, /toolBrowser\(\{ start: own, hover: true, idPrefix: 'menu' \}\)/, 'the All tools menu is the tool browser');
+});
+
+test('Carl 2026-12-20: Mana Station is easy to find: Most used, its own Mana section in Wallet, and a spot on Home', () => {
+  assert.ok(POPULAR.includes('mana-sponsor'));
+  const wallet = browserTabs().find((g) => g.id === 'wallet');
+  const mana = wallet.sections.find((sec) => sec.id === 'mana');
+  assert.equal(mana.tools[0].id, 'mana-sponsor', 'first in the Mana section');
+  assert.equal(wallet.sections[1].id, 'mana', 'right after See your wallet');
+  const home = read('site/index.html');
+  assert.match(home, /<a class="spotlight mana-spot" href="\.\/mana-sponsor\/">/);
+  assert.ok(home.indexOf('mana-spot') < home.indexOf('id="tool-browser"'), 'above the tool list');
 });

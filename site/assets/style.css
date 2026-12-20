@@ -138,14 +138,7 @@ button.chip .n { opacity: .7; margin-left: .2rem; }
 .step.status-planned .step-body { opacity: .92; }
 
 /* Hub: search and jump bar, then one section per group. Each tool appears once. */
-.hub-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .6rem 0; border-bottom: 1px solid var(--border); display: grid; gap: .5rem; }
-.hub-bar input[type="search"] { font-size: 1.05rem; padding: .55rem .8rem; }
-.jump { display: flex; flex-wrap: wrap; gap: .4rem; }
-.jump a.chip { display: inline-block; text-decoration: none; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .8rem; font-size: .92rem; }
-.jump a.chip:hover, .jump a.chip:focus-visible { border-color: var(--accent); color: var(--accent); }
-.jump a.chip .n { color: var(--muted); margin-left: .15rem; }
-.jump a.chip[hidden], .group[hidden], .tool-card[hidden] { display: none; }
-.hub-count { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
+.group[hidden] { display: none; }
 .group { scroll-margin-top: 12rem; } /* below the site bar and the sticky hub search bar, which wraps taller on some fonts */
 /* Phones: the jump links wrap onto two lines, so every group stays in sight. */
 
@@ -261,17 +254,6 @@ a.task { display: flex; align-items: center; gap: .75rem; padding: .9rem 1rem; b
 a.task:hover, a.task:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .tool-icon { flex: none; display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 10px; background: var(--soft); font-size: 1.4rem; line-height: 1; }
 .cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .75rem; }
-.tool-card { position: relative; display: flex; gap: .8rem; align-items: flex-start; padding: .85rem 1rem; }
-.tool-card .card-body { flex: 1; min-width: 0; }
-.tool-card h3 { font-size: 1.02rem; margin: 0 0 .15rem; }
-.tool-card h3 a { color: var(--text); text-decoration: none; }
-.tool-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
-.tool-card p { color: var(--muted); font-size: .93rem; }
-.tool-card .meta { margin-top: .35rem; }
-.tool-card .go { color: var(--accent); font-weight: 700; font-size: 1.2rem; align-self: center; }
-.tool-card.status-live:hover, .tool-card.status-live:focus-within { border-color: var(--accent); }
-.tool-card.status-live:hover h3 a, .tool-card.status-live:focus-within h3 a { color: var(--accent); }
-.tool-card.status-planned, .tool-card.status-building { border-style: dashed; }
 .group.soon h2 { color: var(--muted); }
 .group.soon summary { color: var(--accent); margin-bottom: .75rem; }
 .more-links { margin-top: 2rem; font-weight: 600; }
@@ -507,7 +489,7 @@ body:not(.book):not(.book-page) { padding-top: 56px; }
 .site-link-text { display: grid; }
 .site-link-text span { color: var(--muted); font-size: .85rem; line-height: 1.3; }
 .site-search { position: relative; margin-left: auto; }
-.site-search input { width: 200px; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .92rem; }
+.site-search input { width: 260px; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .92rem; }
 .site-search-results { position: absolute; right: 0; top: calc(100% + 6px); width: 340px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(20, 10, 60, .18); padding: .4rem; }
 .site-search-results .hint { margin: .4rem .6rem; }
 .site-wallet { position: relative; }
@@ -602,7 +584,6 @@ body.shell > footer { max-width: 1200px; }
 .toc-tagline { display: block; color: var(--muted); font-size: .9rem; }
 .toc-soon { margin-top: .9rem; }
 .toc-soon ul { list-style: none; padding-left: .4rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .35rem 1.4rem; }
-.hub-topic { margin: 1rem 0 .5rem; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 @media (max-width: 900px) {
   .toc-list, .toc-soon ul { grid-template-columns: 1fr; }
 }
@@ -611,9 +592,9 @@ body.shell > footer { max-width: 1200px; }
 .contents-parts a.chip:hover, .contents-parts a.chip:focus-visible { border-color: var(--accent); color: var(--accent); }
 .contents-parts a.chip .n { color: var(--muted); margin-left: .15rem; }
 .toc-list .tag { font-size: .75rem; padding: .05rem .5rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
-.toc-list li[hidden], .toc-soon li[hidden], .toc-section[hidden], .toc-soon[hidden], .toc-part[hidden], .hub-topic-block[hidden] { display: none; }
+.toc-list li[hidden], .toc-soon li[hidden], .toc-section[hidden], .toc-soon[hidden], .toc-part[hidden] { display: none; }
 @media (max-width: 1400px) {
-  .site-search input { width: 150px; }
+  .site-search input { width: 210px; }
   .site-menu > summary, .site-menu-link { padding: .4rem .5rem; font-size: .92rem; }
 }
 
@@ -1010,22 +991,11 @@ body.shell > footer { max-width: 1200px; }
 .site-menu.mega > summary { border: 1px solid var(--border); background: var(--card); }
 .site-menu.mega[open] > summary { border-color: var(--accent); color: var(--accent); }
 .mega-panel { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(1180px, 96vw); max-height: calc(100vh - 72px); overflow-y: auto; padding: .9rem 1rem 1rem; }
+.mega-panel .tool-browser { --tb-rail: 210px; }
 .mega-start { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .7rem; margin-bottom: .5rem; border-bottom: 1px solid var(--border); }
 .mega-start .site-menu-link { border: 1px solid var(--border); border-radius: 999px; padding: .35rem .85rem; font-size: .9rem; }
-.mega-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1.1rem; }
-.mega-group { display: flex; align-items: center; gap: .25rem; font-weight: 800; font-size: 1rem; color: var(--text); text-decoration: none; padding: .35rem .6rem; border-radius: 10px; }
-.mega-group:hover, .mega-group:focus-visible { background: var(--soft); color: var(--accent); }
-.mega-group .n { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 .45rem; }
-.mega-col.current .mega-group { color: var(--accent); }
-.mega-list { list-style: none; margin: 0; padding: 0; }
-.mega-item .site-menu-item { padding: .3rem .6rem; align-items: center; font-size: .92rem; }
-.mega-item .site-icon { font-size: 1.05rem; }
-.mega-tabs { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: -.1rem 0 .25rem 2.3rem; font-size: .8rem; }
-.mega-tabs a { color: var(--muted); text-decoration: none; }
-.mega-tabs a:hover, .mega-tabs a:focus-visible { color: var(--accent); text-decoration: underline; }
 @media (max-width: 900px) {
   .mega-panel { transform: none; padding: 0; }
-  .mega-cols { grid-template-columns: 1fr; }
   .site-bar.open .site-menu.mega > summary { display: none; }
 }
 .toc-family { display: block; font-size: .8rem; color: var(--accent); margin-top: .1rem; }
@@ -1038,18 +1008,6 @@ body.group-view .toc-part:not(#part-more) > h2 { display: none; }
 /* Home page: Pocket Signer next to the picture book, group cards, every tool folded under the search */
 .pocket-banner { background: linear-gradient(135deg, #e8f4ff, #f1ecff); }
 @media (prefers-color-scheme: dark) { .pocket-banner { background: linear-gradient(135deg, #10233a, #221a3d); } }
-.group-cards { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-bottom: 2rem; }
-.group-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: .9rem 1rem; transition: border-color .15s, box-shadow .15s; }
-.group-card:hover { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .08); }
-.group-card-head { display: flex; align-items: center; gap: .8rem; color: var(--text); text-decoration: none; }
-.group-card-head strong { display: block; font-size: 1.1rem; }
-.group-card-head .sub { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
-.group-card-head .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
-.group-card-sections { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0 0; }
-.group-card-sections a { font-size: .85rem; padding: .2rem .7rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
-.group-card-sections a:hover, .group-card-sections a:focus-visible { border-color: var(--accent); color: var(--accent); }
-.all-tools-fold > summary { cursor: pointer; font-weight: 700; padding: .7rem 1rem; margin: .5rem 0; border: 1px dashed var(--border); border-radius: 12px; color: var(--accent); }
-.all-tools-fold[open] > summary { margin-bottom: 1rem; }
 .hero-banners { display: grid; gap: .7rem; grid-template-columns: 1fr 1fr; margin-top: 1rem; }
 .hero-banners .book-banner { margin: 0; }
 @media (max-width: 900px) { .hero-banners { grid-template-columns: 1fr; } }
@@ -1486,3 +1444,61 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .split-part select { flex: 2 1 12rem; }
 .split-part input { flex: 1 1 6rem; min-width: 5rem; }
 .split-part input[aria-label="Address"] { flex: 3 1 16rem; }
+
+/* The tool browser (Carl, 2026-12-20: "when i click all tools, i cant find anything"): group tabs down the side, the
+   open group's tools as cards. The All tools menu and Home both use it (toolBrowser in site/assets/shell.js). */
+.tool-browser { --tb-rail: 220px; }
+.tb-search { margin-bottom: .8rem; }
+.tb-find { width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: .8rem 1rem; border: 2px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); }
+.tb-find:focus { border-color: var(--accent); outline: none; }
+.tb-count { margin: .4rem .2rem 0; color: var(--muted); font-size: .92rem; min-height: 1.2em; }
+.tb-wrap { display: grid; grid-template-columns: var(--tb-rail) 1fr; gap: 1rem; align-items: start; }
+.tool-browser.searching .tb-wrap { display: none; }
+.tb-results { margin-bottom: 1rem; }
+.tb-tabs { display: flex; flex-direction: column; gap: .25rem; position: sticky; top: 64px; }
+.mega-panel .tb-tabs { top: 0; }
+.tb-tab { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid transparent; border-radius: 12px;
+  background: none; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.tb-tab:hover { background: var(--soft); }
+.tb-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tb-tab[aria-selected="true"] { background: var(--accent); color: var(--bg); }
+.tb-tab-icon { font-size: 1.2rem; line-height: 1; }
+.tb-tab .n { margin-left: auto; font-size: .78rem; font-weight: 600; padding: 0 .45rem; border-radius: 999px; border: 1px solid currentColor; opacity: .75; }
+.tb-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; margin: .1rem 0 .7rem; }
+.tb-blurb { margin: 0; color: var(--muted); }
+.tb-blurb strong { color: var(--text); font-size: 1.15rem; margin-right: .35rem; }
+.tb-group-link { font-weight: 600; white-space: nowrap; }
+.tb-head { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 1.1rem 0 .5rem; }
+.tb-panel > .tb-head:first-of-type { margin-top: .3rem; }
+.tb-grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.tb-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
+.tb-card:hover, .tb-card:focus-within { border-color: var(--accent); box-shadow: 0 6px 18px rgba(40, 20, 90, .08); }
+.tb-main { display: flex; align-items: flex-start; gap: .7rem; padding: .75rem .85rem; color: var(--text); text-decoration: none; flex: 1; }
+.tb-main:focus-visible { outline: none; }
+.tb-icon { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; background: var(--soft); font-size: 1.3rem; }
+.tb-text strong { display: block; line-height: 1.25; }
+.tb-tagline { display: block; color: var(--muted); font-size: .88rem; line-height: 1.35; margin-top: .15rem; }
+.tb-card .pill { display: inline-block; margin-top: .35rem; font-size: .75rem; }
+.tb-card.soon { opacity: .8; border-style: dashed; }
+.tb-subtabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: -.2rem .85rem .7rem 3.95rem; font-size: .8rem; }
+.tb-subtabs a { padding: .1rem .55rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); text-decoration: none; }
+.tb-subtabs a:hover, .tb-subtabs a:focus-visible { color: var(--accent); border-color: var(--accent); }
+.tool-browser-home { margin-bottom: 2rem; }
+@media (max-width: 900px) {
+  .tb-wrap { grid-template-columns: 1fr; gap: .6rem; }
+  .tb-tabs { flex-direction: row; flex-wrap: wrap; position: static; gap: .35rem; }
+  .tb-tab { width: auto; flex: none; padding: .45rem .7rem; border-color: var(--border); background: var(--card); font-size: .92rem; }
+  .tb-grid { grid-template-columns: 1fr; }
+  .mega-panel .tool-browser { padding: .6rem; }
+}
+/* Home: Mana Station spotlight (Carl, 2026-12-20: "get the mana sponsor in a better place") */
+.spotlight { display: flex; align-items: center; gap: 1rem; margin: 0 0 2rem; padding: 1rem 1.2rem; border-radius: 16px; border: 1px solid var(--border);
+  color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.spotlight:hover, .spotlight:focus-visible { border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .1); }
+.spotlight strong { display: block; font-size: 1.1rem; }
+.spotlight .sub { display: block; color: var(--muted); line-height: 1.4; }
+.spotlight .spot-emoji { font-size: 2.2rem; line-height: 1; }
+.spotlight .go { margin-left: auto; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.mana-spot { background: linear-gradient(135deg, #fff6dc, #f1ecff); }
+@media (prefers-color-scheme: dark) { .mana-spot { background: linear-gradient(135deg, #3a2e0e, #221a3d); } }
+@media (max-width: 700px) { .spotlight { flex-wrap: wrap; } .spotlight .go { margin-left: 3.2rem; } }
