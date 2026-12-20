@@ -499,7 +499,7 @@ export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainne
     '',
     'Rules:',
     `1. For every user transaction to a covered contract, set the header payer to ${station} and payee to the user's own address.`,
-    `2. Set rc_limit close to what the call needs, never above ${cap}. The whole rc_limit counts against the user's daily allowance.`,
+    `2. Set rc_limit to what the same transaction costs when the user pays, PLUS ${manaText(STATION_EXTRA)} Mana for the station's own check (it runs once per transaction, whatever the number of operations), never above ${cap}. Too low and the node refuses it with "insufficient rc". The whole rc_limit counts against the user's daily allowance.`,
     '3. The user must still sign it in their own wallet (Kondor or another). The station never signs; it answers through its own authorize.',
     pairs?.length
       ? `4. Never put token transfers or burns in a sponsored transaction. An approval is paid for ONLY as a stake: the approve (owner = the user, spender = the listed contract) immediately followed, in the same transaction, by the listed call with the SAME amount, nothing else in between: ${pairs.map((p) => `${p.spender} method ${methodHex(p.entryPoint)}, amount in field ${p.amountField}`).join('; ')}. One approval per transaction. Check first with would_pay (pair_contract, pair_entry_point, amount).`
@@ -511,6 +511,14 @@ export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainne
     'Show me the changes and test them on a local chain or with one small real transaction.',
   ].join('\n');
 }
+
+/**
+ * What a station-paid transaction costs on top of the same transaction paid by the user: the station's authorize runs
+ * once per transaction (measured Dec 20 on a local chain with the live /3 code and /5: about 2.3 million compute units
+ * plus about 210 bytes of storage the first time a wallet uses open mode, about 1.25 Mana at mainnet's resource prices
+ * then; Knode's first send set rc_limit 4.0 for a 3.30 Mana batch and was refused). Rounded up for a safe margin.
+ */
+export const STATION_EXTRA = 150_000_000n; // 1.5 Mana
 
 /** "0x12ab34cd" or empty -> the method number (0 = no method given). */
 export function parseMethod(text) {

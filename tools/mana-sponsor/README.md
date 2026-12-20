@@ -68,6 +68,13 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
 
 ## For apps
 
+A station-paid transaction costs more than the same one paid by the user: the station's authorize runs once per
+transaction. Measured Dec 20 on a local chain (live `/3` code and `/5`): about 2.3 million compute units, plus about 210
+bytes of storage the first time a wallet uses open mode, so about 1.25 Mana at mainnet's resource prices then, the same
+for 1 or 10 operations. Set `rc_limit` to the user-paid cost plus 1.5 Mana (`STATION_EXTRA`), and keep the station's
+"max Mana per transaction" above that; too low and the node refuses the transaction with "insufficient rc" (Knode's
+first send, Dec 20: rc_limit 4.0 for a 3.30 Mana batch).
+
 ```js
 const tx = new Transaction({ signer, provider, options: sponsoredOptions({ station, sender: signer.getAddress(), rcLimit: 50_000_000n }) });
 ```
