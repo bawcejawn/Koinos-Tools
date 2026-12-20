@@ -8,12 +8,12 @@ import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
   ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, TEMPLATE_SHA256, TERMS, UPGRADE_CODES, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
-  checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
+  checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus, wouldPay,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana,
+  ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -21,7 +21,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0 };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0, payCheckSeq: 0 };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -190,8 +190,12 @@ if (PATH_GOAL[params.get('path')]) choosePath(params.get('path'), { picked: true
 else choosePath('get');
 
 async function tokenInfo(address) {
-  if (!state.tokens.has(address)) state.tokens.set(address, readToken(conn().provider, address).catch(() => null));
-  return state.tokens.get(address);
+  if (!state.tokens.has(address)) {
+    // A failed read is not remembered (a busy node is not a finding): the next call asks again.
+    state.tokens.set(address, readToken(conn().provider, address).catch((e) => { state.tokens.delete(address); return { failed: true, error: e }; }));
+  }
+  const t = await state.tokens.get(address);
+  return t?.failed ? null : t;
 }
 
 // ---------- wallet ----------
@@ -247,6 +251,7 @@ function forgetStation() {
   for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
   $('prices').replaceChildren();
   $('ways').replaceChildren();
+  fillAppHelp();
   showPricesEmpty(true, 'Pick a station above to see its prices.');
   updateTotal();
 }
@@ -297,7 +302,7 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
-    $('tank-mana').textContent = `${manaText(rc)} Mana`;
+    $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
     $('tank-note').textContent = read.info.paused ? 'Paused: it pays for nothing right now.'
@@ -375,6 +380,7 @@ async function showOwnerTools() {
     $('op-hour').value = o.hourPct ? String(o.hourPct) : '';
     $('op-targets').value = targetsText(o.targets);
   }
+  fillAppHelp();
   $('owner-todo').replaceChildren(...ownerTodo({ rc: state.rc ?? 0n, rules: r, prices: state.read.prices, open: state.open }).map((t) => {
     const item = document.createElement('li');
     item.className = t.done ? 'done' : 'todo';
@@ -459,6 +465,49 @@ $('g-save').addEventListener('click', async () => {
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
 
+// ---------- use this station in your app ----------
+
+// The prompt, the code and the contract list of "Will the station pay?", for the open station (empty without one).
+function fillAppHelp() {
+  const station = state.read ? state.station : '';
+  const targets = station ? (state.open?.targets ?? []) : [];
+  const maxRc = station ? state.read.info.rules.maxRc : 0n;
+  const network = $('network').value === 'mainnet' ? 'mainnet' : 'a test network, not mainnet';
+  const openOn = Boolean(state.open?.on);
+  $('app-prompt').textContent = station ? appPrompt(station, { targets, maxRc, network, openOn }) : 'Open a station first.';
+  $('app-snippet').textContent = station ? appSnippet(station, { maxRc }) : 'Open a station first.';
+  $('pc-target').replaceChildren(...(targets.length
+    ? targets.map((t, k) => option(String(k), `${t.contract}${t.entryPoint ? ` (method 0x${t.entryPoint.toString(16).padStart(8, '0')})` : ' (any method)'}`))
+    : [option('', 'No covered contracts: type one below')]));
+  if (!$('pc-wallet').value && me()) $('pc-wallet').value = me();
+  $('pc-result').textContent = '';
+}
+
+$('pc-check').addEventListener('click', async () => {
+  const station = state.station;
+  const seq = state.readSeq;
+  const ask = ++state.payCheckSeq; // only the newest question's answer is shown
+  const current = () => ask === state.payCheckSeq && seq === state.readSeq && station === state.station;
+  try {
+    if (!state.read || !station) throw new Error('Open a station first.');
+    const sender = $('pc-wallet').value.trim();
+    if (!ADDRESS.test(sender)) throw new Error('Wallet: type a Koinos address (1...).');
+    const typed = $('pc-contract').value.trim();
+    const picked = (state.open?.targets ?? [])[Number($('pc-target').value)];
+    const contract = typed || picked?.contract || '';
+    if (!ADDRESS.test(contract)) throw new Error('Contract: pick one, or type a contract address (1...).');
+    const method = parseMethod($('pc-method').value);
+    const entryPoint = method || (!typed && picked ? picked.entryPoint : 0);
+    const rc = manaUnits($('pc-mana').value, 'Mana for the transaction');
+    say('pc-result', 'Asking the station…');
+    const r = await wouldPay(conn().provider, station, { sender, rc, contract, entryPoint });
+    if (!current()) return; // another question, or another station, came meanwhile
+    say('pc-result', payCheckText(r, { noMethod: entryPoint === 0 }), r.ok ? 'good' : 'bad');
+  } catch (e) {
+    if (current()) say('pc-result', plainError(e), 'bad');
+  }
+});
+
 // Opens the owner job that holds the element, on the owner's tab, and scrolls to it.
 function openJob(id) {
   choosePath('run', { picked: true });
@@ -513,6 +562,25 @@ $('op-save').addEventListener('click', () => {
 
 $('ob-save').addEventListener('click', () => ownerAction('set_open_block', { wallet: $('ob-address').value.trim(), blocked: !$('ob-allow').checked }));
 
+// The payment token in plain words as the owner pastes it: its symbol on every price label, so "1 day, in UP".
+async function showPayToken() {
+  const token = $('p-token').value.trim();
+  const units = document.querySelectorAll('.p-unit');
+  const setUnits = (text) => units.forEach((u) => { u.textContent = text; });
+  const note = $('p-token-name');
+  note.classList.remove('bad');
+  if (!token) { setUnits('the token'); note.textContent = 'Paste the address of the token buyers pay with (for example UP or vUSDT).'; return; }
+  if (!ADDRESS.test(token)) { setUnits('the token'); note.textContent = 'That is not a Koinos address yet.'; note.classList.add('bad'); return; }
+  note.textContent = 'Reading the token…';
+  const t = await tokenInfo(token);
+  if ($('p-token').value.trim() !== token) return; // the box changed meanwhile
+  // A busy node and a wrong address look the same here, so say both; the next try reads again (failures aren't kept).
+  if (!t || !t.symbol) { setUnits('the token'); note.textContent = 'Could not read a token at this address. Check the address, or try again in a minute (the node may be busy).'; note.classList.add('bad'); return; }
+  setUnits(t.symbol);
+  note.textContent = `✅ Buyers pay in ${t.symbol} (${t.decimals} decimals). Type every price below in ${t.symbol}.`;
+}
+$('p-token').addEventListener('input', () => { showPayToken().catch(() => {}); });
+
 $('p-fill').addEventListener('click', () => {
   const net = $('network').value;
   if (!$('p-token').value.trim() && net === 'mainnet') $('p-token').value = MAINNET_TOKENS.vUSDT;
@@ -520,6 +588,7 @@ $('p-fill').addEventListener('click', () => {
   $('p-1d').value = show(DEFAULT_PRICES.price_1d); $('p-7d').value = show(DEFAULT_PRICES.price_7d); $('p-30d').value = show(DEFAULT_PRICES.price_30d);
   $('p-big').value = show(DEFAULT_PRICES.big_per_1000); $('p-bigmin').value = manaText(DEFAULT_PRICES.big_min_mana);
   $('p-max').value = $('p-token').value.trim() === MAINNET_TOKENS.vUSDC ? '100' : '500';
+  showPayToken().catch(() => {});
 });
 
 $('p-save').addEventListener('click', async () => {
@@ -528,7 +597,7 @@ $('p-save').addEventListener('click', async () => {
     const token = $('p-token').value.trim();
     if (!ADDRESS.test(token)) throw new Error('Payment token: its address.');
     const t = await tokenInfo(token);
-    if (!t) throw new Error('That address is not a token (it does not answer symbol and decimals).');
+    if (!t) throw new Error('Could not read a token at this address. Check the address, or try again in a minute (the node may be busy).');
     const amount = (id) => ($(id).value.trim() ? parseAmount($(id).value, t.decimals) : 0n);
     await ownerAction('set_price', {
       token, price_1d: amount('p-1d'), price_7d: amount('p-7d'), price_30d: amount('p-30d'), big_per_1000: amount('p-big'),
