@@ -40,7 +40,7 @@ test('the station card: paused, Mana, caps, where payments go', () => {
 
 test('prices in words: Carl\'s starting prices', () => {
   const row = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
-  assert.equal(priceLine(row, usd), 'vUSDT: 1,000 Mana a day: 1 day 0.03 vUSDT, 7 days 0.2 vUSDT, 30 days 0.75 vUSDT; big upload 0.05 vUSDT per 1,000 Mana (at least 5000 Mana).');
+  assert.equal(priceLine(row, usd), 'vUSDT: 1,000 Mana a day: 1 day 0.03 vUSDT, 7 days 0.2 vUSDT, 30 days 0.75 vUSDT; big upload 0.05 vUSDT per 1,000 Mana (at least 5,000 Mana).');
   assert.match(priceLine({ ...row, active: false, price7d: 0n }, usd), /^\(not on sale\) .*1 day 0.03 vUSDT, 30 days/);
 });
 
@@ -49,7 +49,7 @@ test('prices as a card (the page, Carl 2026-12-19): one tile per plan length, sm
   assert.deepEqual(priceCard(row, usd), {
     title: 'Pay with vUSDT', active: true,
     tiles: [{ label: '1 day', price: '0.03 vUSDT' }, { label: '7 days', price: '0.2 vUSDT' }, { label: '30 days', price: '0.75 vUSDT' }],
-    notes: ['Big upload: 0.05 vUSDT per 1,000 Mana (at least 5000 Mana)'],
+    notes: ['Big upload: 0.05 vUSDT per 1,000 Mana (at least 5,000 Mana)'],
   });
   const card = priceCard({ ...row, active: false, price7d: 0n, bigPer1000: 0n, maxPerPurchase: 5n * 10n ** 8n }, null);
   assert.equal(card.title, `Pay with ${B}`);
@@ -78,7 +78,7 @@ test('check before you sign: buying says the price, the owner gets it, no refund
   assert.match(lines, /10 Mana, for 7 day\(s\)/);
   assert.match(lines, /You pay: 0.002 vUSDT, straight to the station's owner. No refunds./);
   assert.match(lines, /exactly 0.002 vUSDT/);
-  assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /5000 Mana.*own contract/);
+  assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /5,000 Mana.*own contract/);
   assert.match(bigReview({ station: B, wallet: A, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd }).join('\n'), /exactly 0.25 vUSDT, then buy/);
 });
 
@@ -164,17 +164,17 @@ test('open mode in words: the owner\'s box, the station card, a wallet not on th
   const lines = ownerReview('set_open', on, { station: B }).join('\n');
   assert.match(lines, /ANY wallet is paid for, with no sign-up/);
   assert.match(lines, /20 Mana a day, 100 Mana a week \(weeks start Monday 00:00 UTC\)/);
-  assert.match(lines, /20000 Mana a day, at most 10% of that in one hour/);
+  assert.match(lines, /20,000 Mana a day, at most 10% of that in one hour/);
   assert.ok(lines.includes(`${A} (any method); ${B} (method 0x12ab34cd)`));
   assert.match(lines, /must sign its own transaction/);
   assert.match(ownerReview('set_open', { on: false }, { station: B }).join('\n'), /Open mode OFF/);
-  assert.match(ownerReview('set_open', { ...on, walletWeek: 0n, hourPct: 0 }, { station: B }).join('\n'), /no weekly limit\.\n.*20000 Mana a day\./);
+  assert.match(ownerReview('set_open', { ...on, walletWeek: 0n, hourPct: 0 }, { station: B }).join('\n'), /no weekly limit\.\n.*20,000 Mana a day\./);
 
   const day = Math.floor(NOW / 86_400_000);
   const open = normalizeOpen({ rules: { on: true, wallet_day: String(20n * MANA), wallet_week: String(100n * MANA), pool_day: String(20_000n * MANA), hour_pct: 10, targets: [{ contract: A }] }, counters: { day: String(day), used_day: String(500n * MANA), hour: String(Math.floor(NOW / 3_600_000)), used_hour: String(200n * MANA) } });
-  assert.match(openLines(open, NOW).join('\n'), /Any wallet gets 20 Mana a day and 100 Mana a week[\s\S]*500 Mana of 20000 Mana/);
-  assert.deepEqual(openGauges(open, NOW).map((g) => g.text), ['500 Mana of 20000 Mana', '200 Mana of 2000 Mana']);
-  assert.deepEqual(openGauges(open, NOW + 86_400_000).map((g) => g.text), ['0 Mana of 20000 Mana', '0 Mana of 2000 Mana']); // a new day
+  assert.match(openLines(open, NOW).join('\n'), /Any wallet gets 20 Mana a day and 100 Mana a week[\s\S]*500 Mana of 20,000 Mana/);
+  assert.deepEqual(openGauges(open, NOW).map((g) => g.text), ['500 Mana of 20,000 Mana', '200 Mana of 2,000 Mana']);
+  assert.deepEqual(openGauges(open, NOW + 86_400_000).map((g) => g.text), ['0 Mana of 20,000 Mana', '0 Mana of 2,000 Mana']); // a new day
   assert.deepEqual(openLines(normalizeOpen({}), NOW), ['🌐 Open mode: off (only wallets on the list are paid for).']);
   assert.deepEqual(openGauges(normalizeOpen({}), NOW), []);
   const w = normalizeOpenWallet({ wallet: A, day: String(day), used_day: String(5n * MANA), week: String(Math.floor((day + 3) / 7)), used_week: String(30n * MANA) });
@@ -246,4 +246,53 @@ test('the Check before you sign box says where the money goes on a /4 station', 
   const withFee = planReview({ ...base, fee: 200_000n }).join('\n');
   assert.match(withFee, /You pay: 0\.02 vUSDT\. 0\.002 vUSDT \(10%\) goes to Koinos Tools \(199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB\) and 0\.018 vUSDT to the station's owner\. No refunds\./);
   assert.match(bigReview({ station: A, wallet: B, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd, fee: 2_500_000n }).join('\n'), /0\.025 vUSDT \(10%\) goes to Koinos Tools/);
+});
+
+test('use this station in your app: code, AI prompt, method numbers, the would-pay answer in plain words', async () => {
+  const { appPrompt, appSnippet, parseMethod, payCheckText } = await import('../src/mana-sponsor.js');
+  const S = '18VkxffUCmCc23zS51mkrbijn7ibLNZXHN';
+  const code = appSnippet(S, { maxRc: 450_000_000n });
+  assert.match(code, new RegExp(`const STATION = '${S}'`));
+  assert.match(code, /payer: STATION, payee: playerAddress, rcLimit: '450000000' \}, \/\/ at most 4\.5 Mana/);
+  assert.match(appSnippet(S), /rcLimit: '100000000'/); // 1 Mana when the limit isn't known
+  assert.throws(() => appSnippet('nope'), /Station/);
+  const p = appPrompt(S, { targets: [{ contract: '1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm', entryPoint: 0 }, { contract: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', entryPoint: 0xdc6f17bb }], maxRc: 450_000_000n });
+  assert.match(p, new RegExp(`Mana Station address \\(mainnet\\): ${S}`));
+  assert.match(p, /- 1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm \(any method\)\n- 1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz \(only method 0xdc6f17bb\)/);
+  assert.match(p, /never above 4\.5 Mana \(450000000 in rc_limit units\)/);
+  assert.match(p, /must still sign it in their own wallet/);
+  assert.match(p, /Never put token transfers, approvals or burns/);
+  assert.match(p, /send the same transaction again with the user as payer/);
+  assert.match(appPrompt(S), /covers no contracts in open mode yet/);
+  assert.match(appPrompt(S, { targets: [{ contract: S, entryPoint: 0 }], openOn: false }), /open mode is OFF/);
+  assert.match(appPrompt(S, { network: 'a test network, not mainnet' }), /Mana Station address \(a test network, not mainnet\)/);
+  assert.equal(parseMethod(''), 0);
+  assert.equal(parseMethod(' 0xdc6f17bb '), 0xdc6f17bb);
+  assert.throws(() => parseMethod('dc6f17bb'), /not a method number/);
+  assert.throws(() => parseMethod('0x0'), /not a method/);
+  assert.throws(() => parseMethod('0x123456789'), /not a method number/);
+  assert.equal(payCheckText({ ok: true, kind: 'open', leftToday: 60n * MANA, leftWeek: 420n * MANA }),
+    '✅ Yes, through open mode (free play). After it, this wallet has 60 Mana left today, 420 Mana this week. The wallet must sign the transaction itself.');
+  assert.match(payCheckText({ ok: true, kind: 'sender', leftToday: 5n * MANA, leftWeek: 0n }), /through its list of wallets\. After it, this wallet has 5 Mana left today\. /);
+  assert.equal(payCheckText({ ok: false, reason: 'contract not covered.' }), '❌ No, the station would not pay: contract not covered.');
+  assert.match(payCheckText({ ok: false, reason: '' }), /no reason given\.$/);
+  assert.match(payCheckText({ ok: true, kind: 'open', leftToday: MANA, leftWeek: 0n }, { noMethod: true }), /no method: a transfer, approve or burn is never paid for/);
+});
+
+test('Mana for people to read: grouped, no long tail of decimals (Carl, Dec 20: "100144.39485184")', async () => {
+  const { manaEasy } = await import('../src/mana-sponsor.js');
+  assert.equal(manaEasy(10_014_439_485_184n), '100,144');
+  assert.equal(manaEasy(2_000_000_000_000n), '20,000');
+  assert.equal(manaEasy(450_000_000n), '4.5');
+  assert.equal(manaEasy(25_000_000n), '0.25');
+  assert.equal(manaEasy(9_999_000_000n), '99.99');
+  assert.equal(manaEasy(10_000_000_000n), '100');
+  assert.equal(manaEasy(0n), '0');
+  assert.equal(manaEasy(-150_000_000n), '-1.5');
+  // "Check before you sign" keeps every decimal (review finding): only meters round.
+  const { manaExact, ownerReview } = await import('../src/mana-sponsor.js');
+  assert.equal(manaExact(15_050_000_000n), '150.5');
+  assert.equal(manaExact(500_025_000_000n), '5,000.25');
+  assert.equal(manaExact(400_000n), '0.004');
+  assert.match(ownerReview('set_sender', { sender: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', manaPerDay: 250_500_000n }, { station: '18VkxffUCmCc23zS51mkrbijn7ibLNZXHN' }).join('\n'), /2\.505 Mana/);
 });

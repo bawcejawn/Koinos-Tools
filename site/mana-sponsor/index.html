@@ -249,6 +249,38 @@
               </div>
             </details>
             <details class="job">
+              <summary><span aria-hidden="true">🔌</span> Use this station in your app</summary>
+              <p>Your app (a website or game) makes the station pay by sending each player's transaction with the station as the payer. The player still signs in their own wallet. Your contracts don't change.</p>
+              <ol class="steps">
+                <li>Copy the prompt below and give it to the AI helper that builds your app (Claude or another), or give the code to your developer.</li>
+                <li>Test it: use "Will the station pay?" below with a player's wallet and one of your contracts.</li>
+                <li>Watch "Today at your station" fill up as players play.</li>
+              </ol>
+              <p class="small"><strong>Prompt for your AI helper</strong> (your station's address and covered contracts are filled in)</p>
+              <div class="code"><button type="button" class="copy" data-copy="app-prompt">Copy</button><pre id="app-prompt"></pre></div>
+              <p class="small"><strong>Code</strong> (koilib)</p>
+              <div class="code"><button type="button" class="copy" data-copy="app-snippet">Copy</button><pre id="app-snippet"></pre></div>
+              <p class="small">Your own wallets: add them under "Add or change a free wallet". Kondor's own Send button still pays with your Mana: the station pays only when an app sends with the station as payer.</p>
+            </details>
+            <details class="job">
+              <summary><span aria-hidden="true">✅</span> Will the station pay? Test a wallet and a contract</summary>
+              <p>Asks the station, without sending anything: would it pay for this wallet calling this contract right now?</p>
+              <div class="form">
+                <label for="pc-wallet">Wallet (a player, or yours)</label>
+                <input id="pc-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+                <label for="pc-target">Contract</label>
+                <select id="pc-target"></select>
+                <label for="pc-contract">Or another contract</label>
+                <input id="pc-contract" type="text" placeholder="1... (leave empty to use the one picked above)" autocomplete="off" spellcheck="false" maxlength="40">
+                <label for="pc-method">Method number (needed when the contract is covered for one method only)</label>
+                <input id="pc-method" type="text" placeholder="0x12ab34cd" autocomplete="off" spellcheck="false" maxlength="10">
+                <label for="pc-mana">Mana for the transaction</label>
+                <input id="pc-mana" type="text" inputmode="decimal" value="1" autocomplete="off" maxlength="12">
+                <button id="pc-check" type="button" class="secondary">Ask the station</button>
+              </div>
+              <p id="pc-result" class="result" role="status" aria-live="polite"></p>
+            </details>
+            <details class="job">
               <summary><span aria-hidden="true">📏</span> Limits</summary>
               <div class="form">
                 <label for="l-maxrc">Most Mana per transaction</label><input id="l-maxrc" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
@@ -268,12 +300,13 @@
               <div class="form">
                 <label for="p-token">Payment token</label>
                 <input id="p-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-                <label for="p-1d">1 day</label><input id="p-1d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-                <label for="p-7d">7 days</label><input id="p-7d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-                <label for="p-30d">30 days</label><input id="p-30d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
-                <label for="p-big">Big upload, per 1,000 Mana</label><input id="p-big" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <p id="p-token-name" class="ms-token-name" aria-live="polite">Paste the address of the token buyers pay with (for example UP or vUSDT).</p>
+                <label for="p-1d">1 day, in <span class="p-unit">the token</span></label><input id="p-1d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-7d">7 days, in <span class="p-unit">the token</span></label><input id="p-7d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-30d">30 days, in <span class="p-unit">the token</span></label><input id="p-30d" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-big">Big upload, per 1,000 Mana, in <span class="p-unit">the token</span></label><input id="p-big" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
                 <label for="p-bigmin">Smallest ticket (Mana)</label><input id="p-bigmin" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
-                <label for="p-max">Most one purchase may cost (0 = no limit)</label><input id="p-max" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
+                <label for="p-max">Most one purchase may cost, in <span class="p-unit">the token</span> (0 = no limit)</label><input id="p-max" type="text" inputmode="decimal" autocomplete="off" maxlength="20">
                 <label><input id="p-active" type="checkbox" checked> On sale</label>
                 <button id="p-fill" type="button" class="secondary">Fill in the starting prices</button>
                 <button id="p-save" type="button">Check before you sign</button>

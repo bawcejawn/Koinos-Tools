@@ -5,7 +5,25 @@ import { formatAmount } from '../../token-launch/src/settings.js';
 import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
-const mana = (v) => `${manaText(v)} Mana`;
+/** Mana for people to read: 100,144 (whole above 100), 2.5 or 0.25 below; never a long tail of decimals. */
+export function manaEasy(v) {
+  const n = BigInt(v ?? 0);
+  const neg = n < 0n;
+  const a = neg ? -n : n;
+  const whole = a / 100_000_000n;
+  const group = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  let frac = '';
+  if (whole < 100n) frac = ((a % 100_000_000n) / 1_000_000n).toString().padStart(2, '0').replace(/0+$/, '');
+  return `${neg ? '-' : ''}${group}${frac ? `.${frac}` : ''}`;
+}
+/** Exact Mana, every decimal kept, the whole part grouped (5,000.25): what "Check before you sign" shows. */
+export function manaExact(v) {
+  const t = manaText(v);
+  const [w, f] = t.replace(/^-/, '').split('.');
+  return `${t.startsWith('-') ? '-' : ''}${w.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${f ? `.${f}` : ''}`;
+}
+const mana = (v) => `${manaExact(v)} Mana`;
+const manaShort = (v) => `${manaEasy(v)} Mana`; // meters and the would-pay answer only
 const money = (v, t) => `${formatAmount(v, t?.decimals ?? 8)} ${t?.symbol ?? ''}`.trim();
 
 /** The station in a few lines. info: normalizeInfo(); rc: its Mana now (base units). */
@@ -52,7 +70,7 @@ export function walletGauge(plan, nowMs = Date.now()) {
 function gauge(icon, label, used, cap) {
   const u = used < 0n ? 0n : used;
   const permille = cap > 0n ? Number(u >= cap ? 1000n : (u * 1000n) / cap) : 0;
-  return { icon, label, used: u, cap, permille, text: cap > 0n ? `${mana(u)} of ${mana(cap)}` : 'off' };
+  return { icon, label, used: u, cap, permille, text: cap > 0n ? `${manaShort(u)} of ${manaShort(cap)}` : 'off' };
 }
 
 /** One price row in words. token: { symbol, decimals } or null. */
@@ -369,3 +387,76 @@ export const STARTING_RULES = Object.freeze({
   max_rc: 2n * 100_000_000n, free_day_cap: 100n * 100_000_000n, gift_day_cap: 100n * 100_000_000n, sell_cap: 500n * 100_000_000n,
   min_plan_mana: 10n * 100_000_000n, big_cap: 10_000n * 100_000_000n, keep_mana: 100n * 100_000_000n,
 });
+
+// ---------- use this station in your app ----------
+
+const methodHex = (ep) => `0x${Number(ep).toString(16).padStart(8, '0')}`;
+
+/** The few lines an app adds so this station pays: payer = station, payee = the player, who signs. */
+export function appSnippet(station, { maxRc = 0n } = {}) {
+  if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
+  const rc = maxRc > 0n ? maxRc : 100_000_000n;
+  return [
+    "import { Transaction } from 'koilib';",
+    '',
+    `const STATION = '${station}'; // pays the Mana`,
+    '',
+    '// The player signs in their own wallet; the station pays for it.',
+    'const tx = new Transaction({',
+    '  signer: playerSigner,',
+    '  provider,',
+    `  options: { payer: STATION, payee: playerAddress, rcLimit: '${rc}' }, // at most ${manaText(rc)} Mana`,
+    '});',
+    'await tx.pushOperation(operation); // a call to one of the covered contracts',
+    'const receipt = await tx.send();',
+    '// Refused (out of today\'s Mana, not covered, paused)? Send it again with the player paying:',
+    '// options: { payer: playerAddress, rcLimit }',
+  ].join('\n');
+}
+
+/** A plain prompt for an AI helper (Claude, ChatGPT) that changes an app to use this station. */
+export function appPrompt(station, { targets = [], maxRc = 0n, network = 'mainnet', openOn = true } = {}) {
+  if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');
+  const covered = !openOn
+    ? '- (open mode is OFF on this station: only wallets on its list are paid for. Ask its owner.)'
+    : targets.length
+    ? targets.map((t) => `- ${t.contract}${t.entryPoint ? ` (only method ${methodHex(t.entryPoint)})` : ' (any method)'}`).join('\n')
+    : '- (the station covers no contracts in open mode yet: ask its owner)';
+  const cap = maxRc > 0n ? `${manaText(maxRc)} Mana (${maxRc} in rc_limit units)` : 'the station\'s limit per transaction';
+  return [
+    'Change my Koinos app so a Mana Station pays the Mana (network fees) for my users\' transactions.',
+    '',
+    `Mana Station address (${network}): ${station}`,
+    'Covered contracts (the station only pays for calls to these):',
+    covered,
+    '',
+    'Rules:',
+    `1. For every user transaction to a covered contract, set the header payer to ${station} and payee to the user's own address.`,
+    `2. Set rc_limit close to what the call needs, never above ${cap}. The whole rc_limit counts against the user's daily allowance.`,
+    '3. The user must still sign it in their own wallet (Kondor or another). The station never signs; it answers through its own authorize.',
+    '4. Never put token transfers, approvals or burns in a sponsored transaction: the station refuses them.',
+    '5. If the station refuses (out of today\'s Mana, contract not covered, paused, low on Mana), send the same transaction again with the user as payer, and tell the user in plain words.',
+    '6. Optional: before sending, call the station\'s read-only would_pay method (ABI: tools/mana-sponsor/src/abi.js in github.com/bawcejawn/Koinos-Tools) to show "free: X Mana left today".',
+    '',
+    'koilib example: new Transaction({ signer, provider, options: { payer: STATION, payee: userAddress, rcLimit } }).',
+    'Show me the changes and test them on a local chain or with one small real transaction.',
+  ].join('\n');
+}
+
+/** "0x12ab34cd" or empty -> the method number (0 = no method given). */
+export function parseMethod(text) {
+  const s = String(text ?? '').trim();
+  if (!s) return 0;
+  if (!/^0x[0-9a-fA-F]{1,8}$/.test(s)) throw new Error(`"${s}" is not a method number (like 0x12ab34cd).`);
+  const n = Number.parseInt(s, 16);
+  if (n === 0) throw new Error('0x0 is not a method.');
+  return n;
+}
+
+/** would_pay's answer in one plain line. r: wouldPay(). */
+export function payCheckText(r, { noMethod = false } = {}) {
+  if (!r.ok) return `❌ No, the station would not pay: ${String(r.reason || 'no reason given').replace(/[.\s]+$/, '')}.`;
+  const how = r.kind === 'open' ? 'open mode (free play)' : r.kind === 'ticket' ? 'a big-upload ticket' : 'its list of wallets';
+  const week = r.kind === 'open' && r.leftWeek > 0n ? `, ${manaShort(r.leftWeek)} this week` : '';
+  return `✅ Yes, through ${how}. After it, this wallet has ${manaShort(r.leftToday)} left today${week}.${noMethod ? ' (Checked with no method: a transfer, approve or burn is never paid for.)' : ''} The wallet must sign the transaction itself.`;
+}

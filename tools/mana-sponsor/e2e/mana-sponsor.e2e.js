@@ -764,6 +764,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await statusIs('look-status', /Station read/);
     // One page (Carl, 2026-12-19): the dashboard, then Get Mana open until the owner connects.
     assert.ok(await page.isVisible('#tank-mana'));
+    assert.match(await page.textContent('#tank-mana'), /^\d{1,3}(,\d{3})*(\.\d{1,2})? Mana$/, 'an easy number, no long decimals');
     assert.ok(await page.isVisible('#panel-get') && await page.isHidden('#panel-run') && await page.isHidden('#panel-new'));
     assert.match(await page.textContent('#station-facts'), /Owner: /);
     assert.match(await page.textContent('#prices'), /1 day/);
@@ -817,6 +818,46 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(opened.targets, [{ contract: TKN, entryPoint: 0 }, { contract: KOIN, entryPoint: 0x5c721497 }]);
     await statusIs('station-facts', /Open mode: on\. Any wallet gets 3 Mana a day and 10 Mana a week/);
     assert.equal(await page.inputValue('#op-targets'), `${TKN}\n${KOIN} 0x5c721497`);
+
+    // Prices job: the payment token named on every price label as the owner pastes it.
+    await page.click('summary:has-text("Prices")');
+    const sym = (await chain.token.functions.symbol()).result.value;
+    await page.fill('#p-token', TKN);
+    await statusIs('p-token-name', new RegExp(`Buyers pay in ${sym} \\(8 decimals\\)`));
+    assert.equal(await page.textContent('label[for="p-1d"] .p-unit'), sym);
+    await page.fill('#p-token', 'nope');
+    await statusIs('p-token-name', /not a Koinos address/);
+    await page.fill('#p-token', '');
+    await statusIs('p-token-name', /Paste the address/);
+
+    // Use this station in your app: the prompt and code carry this station and its covered contracts.
+    await page.click('summary:has-text("Use this station in your app")');
+    const prompt = await page.textContent('#app-prompt');
+    assert.match(prompt, new RegExp(`Mana Station address \\(a test network, not mainnet\\): ${STATION}`));
+    assert.match(prompt, new RegExp(`- ${TKN} \\(any method\\)\\n- ${KOIN} \\(only method 0x5c721497\\)`));
+    assert.match(await page.textContent('#app-snippet'), new RegExp(`const STATION = '${STATION}'`));
+    // Will the station pay? Asked of the station itself, nothing sent.
+    await page.click('summary:has-text("Will the station pay?")');
+    const guestWallet = fresh().getAddress();
+    await page.fill('#pc-wallet', guestWallet);
+    await page.selectOption('#pc-target', '0');
+    await page.click('#pc-check');
+    await statusIs('pc-result', /Yes, through open mode \(free play\)\. After it, this wallet has 2 Mana left today, 9 Mana this week/);
+    await page.selectOption('#pc-target', '1'); // KOIN, covered for balanceOf only: the method comes from the list
+    await page.click('#pc-check');
+    await statusIs('pc-result', /^✅ Yes/);
+    await page.fill('#pc-method', '0x27f576ca'); // KOIN transfer: never paid for
+    await page.click('#pc-check');
+    await statusIs('pc-result', /^❌ No, the station would not pay/);
+    await page.fill('#pc-method', '');
+    await page.fill('#pc-contract', OWNER); // not a covered contract
+    await page.click('#pc-check');
+    await statusIs('pc-result', /^❌ No/);
+    await page.fill('#pc-contract', '');
+    await page.fill('#pc-mana', '5'); // more than the 3 a day it has
+    await page.click('#pc-check');
+    await statusIs('pc-result', /^❌ No/);
+    await page.fill('#pc-mana', '1');
 
     // A shopper sees no owner tools, and buys 5 Mana a day for 1 day for their own wallet.
     await page.selectOption('#wallet', shopper.getAddress());

@@ -93,3 +93,31 @@ test('the set-up panel says what Koinos Tools gets: 50 KOIN once and 10% of sale
   assert.match(panel, /Put about 170 KOIN in the new account first\.<\/strong> 50 KOIN is the set-up fee\./);
   assert.doesNotMatch(panel, /Free to set up/);
 });
+
+test('owner tab: use this station in your app (prompt + code with Copy) and the would-pay check', () => {
+  assert.match(page, /<summary><span aria-hidden="true">🔌<\/span> Use this station in your app<\/summary>/);
+  assert.match(page, /data-copy="app-prompt">Copy<\/button><pre id="app-prompt"><\/pre>/);
+  assert.match(page, /data-copy="app-snippet">Copy<\/button><pre id="app-snippet"><\/pre>/);
+  for (const id of ['pc-wallet', 'pc-target', 'pc-contract', 'pc-method', 'pc-mana', 'pc-check', 'pc-result']) assert.match(page, new RegExp(`id="${id}"`));
+  // Filled for the open station (and emptied when it is forgotten), using its own limit and covered contracts.
+  assert.match(app, /function fillAppHelp\(\)/);
+  assert.match(app, /function forgetStation\(\) \{[^}]*fillAppHelp\(\);/);
+  assert.match(app, /appPrompt\(station, \{ targets, maxRc, network, openOn \}\)/);
+  // The check asks the station (read only), and drops an answer for a station that is no longer open.
+  assert.match(app, /await wouldPay\(conn\(\)\.provider, station, \{ sender, rc, contract, entryPoint \}\)/);
+  assert.match(app, /const ask = \+\+state\.payCheckSeq;/);
+  assert.match(app, /const current = \(\) => ask === state\.payCheckSeq && seq === state\.readSeq && station === state\.station;/);
+  assert.match(app, /if \(current\(\)\) say\('pc-result', plainError\(e\), 'bad'\);/);
+  // A failed token read is not kept (a busy node is not a finding).
+  assert.match(app, /catch\(\(e\) => \{ state\.tokens\.delete\(address\);/);
+});
+
+test('prices job names the payment token on every price, and the tank shows an easy number', () => {
+  assert.match(page, /<p id="p-token-name" class="ms-token-name" aria-live="polite">/);
+  for (const id of ['p-1d', 'p-7d', 'p-30d', 'p-big', 'p-max']) assert.match(page, new RegExp(`<label for="${id}">[^<]*, in <span class="p-unit">the token</span>`));
+  assert.match(app, /setUnits\(t\.symbol\);/);
+  assert.match(app, /\$\('p-token'\)\.addEventListener\('input'/);
+  assert.match(app, /\$\('tank-mana'\)\.textContent = `\$\{manaEasy\(rc\)\} Mana`/);
+  const css = read('site/assets/style.css');
+  assert.doesNotMatch(css.match(/\.ms-tank \{[^}]*\}/)[0], /color: #fff/, 'the Mana card is light, with dark text');
+});
