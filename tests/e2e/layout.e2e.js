@@ -10,7 +10,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { rootOf } from '../../site/assets/families.js';
 import { createSiteServer } from '../../scripts/serve.js';
 import { buildSite } from '../../scripts/build-site.js';
 
@@ -132,73 +131,72 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
   }
 });
 
-test('hub: every tool once, search hides what does not match, jump links go to their group', async () => {
-  // A live upgrade has no card of its own: it lives on the page of the tool it upgrades.
-  // Tools that work together are one card for their page of tabs (fix 20): only the first tab has a card.
-  const allTools = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((t) => t.status !== 'removed' && typeof t.site !== 'string' && !(t.kind === 'upgrade' && t.status === 'live'));
-  const tools = allTools.filter((t) => t.status !== 'live' || rootOf(t.id) === t.id);
+test('hub: the tool browser shows real tools at once, tabs switch groups, search finds tools and coming soon (Carl, 2026-12-20)', async () => {
+  const registry = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8'));
+  const live = registry.tools.filter((t) => t.status === 'live' && t.page && t.kind !== 'upgrade');
+  const soon = registry.tools.filter((t) => (t.status === 'planned' || t.status === 'building') && typeof t.site !== 'string');
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   try {
     await page.goto(base);
     await page.waitForSelector('#hub-search');
-    // Carl, 2026-12-09: the home page shows group cards; every tool's card waits folded until a search
-    assert.equal(await page.locator('#all-tools-fold[open]').count(), 0);
-    assert.equal(await page.locator('.tool-card:visible').count(), 0);
-    assert.ok(await page.locator('.group-card').count() >= 5);
     assert.equal(await page.locator('a.pocket-link[href="https://pocket-signer.pages.dev/"]').count(), 1);
     // The guides sit together at the top of Home, and not in the top bar (Carl, 2026-12-09)
     assert.equal(await page.locator('.hero-banners a.book-banner').count(), 2);
     assert.equal(await page.locator('.site-guides, a.site-guide').count(), 0);
-    const ids = await page.$$eval('.tool-card', (cards) => cards.map((c) => c.dataset.id));
-    assert.equal(ids.length, tools.length);
-    assert.equal(new Set(ids).size, tools.length);
+    // Mana Station has its own spot above the tool list
+    assert.equal(await page.locator('a.mana-spot[href="./mana-sponsor/"]').isVisible(), true);
+    // "Most used" is open: real tool cards show with no click, Mana Station among them
+    const home = page.locator('#tool-browser');
+    assert.equal(await home.locator('.tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'popular');
+    const shown = await home.locator('.tb-panel:not([hidden]) .tb-card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
+    assert.ok(shown.length >= 8 && shown.includes('mana-sponsor'), shown.join());
+    // a tab opens its group: only that panel shows, and every one of its cards links to a live page
+    await home.locator('.tb-tab[data-tab="network"]').click();
+    assert.equal(await home.locator('.tb-panel:not([hidden])').count(), 1);
+    assert.equal(await home.locator('.tb-panel:not([hidden])').getAttribute('data-tab'), 'network');
+    for (const href of await home.locator('.tb-panel:not([hidden]) a.tb-main').evaluateAll((as) => as.map((a) => new URL(a.href).pathname))) {
+      assert.ok(live.some((t) => href.endsWith(`/${t.page}/`)), href);
+    }
+    // arrow keys move between tabs
+    await home.locator('.tb-tab[data-tab="network"]').press('ArrowDown');
+    assert.equal(await home.locator('.tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'developer');
+    // every live page is somewhere in the browser (its card, or a tab of its family's card)
+    const all = await home.locator('.tb-panel a').evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
+    for (const t of live) assert.ok(all.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is on Home`);
+    // search: matches replace the tabs; nothing found says so; clearing brings the tabs back
     await page.fill('#hub-search', 'mana');
-    const shown = await page.$$eval('.tool-card:not([hidden])', (cards) => cards.map((c) => c.dataset.id));
-    assert.ok(shown.includes('mana-calculator'));
-    assert.ok(shown.length < tools.length);
-    assert.ok(await page.locator('.tool-card[data-id="allowances"]').isHidden());
-    // The count is of tools, every tab of a family included, like the tool count at the top of Home.
-    const count = (await page.textContent('#hub-count')).match(/Showing (\d+) of (\d+) tools/);
-    assert.ok(count, 'a count of tools');
-    assert.equal(Number(count[2]), allTools.length);
-    assert.ok(Number(count[1]) > 0 && Number(count[1]) < allTools.length);
+    assert.ok(await home.locator('.tb-results .tb-card[data-id="mana-sponsor"]').isVisible());
+    assert.ok(await home.locator('.tb-results .tb-card[data-id="mana-calculator"]').isVisible());
+    assert.equal(await home.locator('.tb-wrap').isVisible(), false);
+    assert.match(await page.textContent('#hub-count'), /^\d+ tools? match/);
     await page.fill('#hub-search', 'qqqq-nothing');
-    assert.match(await page.textContent('#hub-count'), /No tools match/);
-    assert.equal(await page.locator('.group:visible').count(), 0);
-    assert.equal(await page.locator('.jump a:visible').count(), 0);
+    assert.match(await page.textContent('#hub-count'), /No tool matches/);
+    assert.equal(await home.locator('.tb-results .tb-card').count(), 0);
     await page.fill('#hub-search', '');
-    // with no search, every live tool shows; tools not live yet wait in the folded "Coming soon"
-    const live = tools.filter((t) => t.status === 'live');
-    assert.equal(await page.locator('.tool-card:visible').count(), live.length);
-    const soon = tools.find((t) => t.status !== 'live');
-    if (soon) {
-      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isHidden());
-      await page.fill('#hub-search', soon.name);
-      assert.ok(await page.locator(`.tool-card[data-id="${soon.id}"]`).isVisible(), 'a search opens "Coming soon"');
+    assert.equal(await home.locator('.tb-wrap').isVisible(), true);
+    // tools not live yet: their own tab, and a search finds them, never as a link
+    if (soon.length) {
+      await home.locator('.tb-tab[data-tab="soon"]').click();
+      assert.equal(await home.locator('.tb-panel:not([hidden]) .tb-card.soon').count(), soon.length);
+      assert.equal(await home.locator('.tb-panel:not([hidden]) .tb-card.soon a.tb-main').count(), 0);
+      await page.fill('#hub-search', soon[0].name);
+      assert.ok(await home.locator(`.tb-results .tb-card.soon[data-id="${soon[0].id}"]`).isVisible(), 'a search finds a tool coming soon');
       await page.fill('#hub-search', '');
     }
-    // the "What do you want to do?" tiles each go to a live page or a group
+    // an address goes to its profile
+    await page.fill('#hub-search', '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB');
+    assert.match(await home.locator('.tb-results a.tb-main').first().getAttribute('href'), /wallet-profile\/\?address=199cBBMx/);
+    // the "What do you want to do?" tiles each go to a live page or a group page
     for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
-      if (href.startsWith('#')) assert.ok(await page.locator(href).count(), href);
-      else if (href.startsWith('contents/?group=')) assert.ok(await page.locator(`.group-card[data-group="${href.split('=')[1]}"]`).count(), href);
+      if (href.startsWith('contents/?group=')) assert.ok(registry.tools.some((t) => t.category === href.split('=')[1]), href);
       else assert.ok(live.some((t) => href === `./${t.page}/`), href);
     }
     // a search can come in the link
     await page.goto(`${base}?q=price`);
     await page.waitForSelector('#hub-search');
     assert.equal(await page.inputValue('#hub-search'), 'price');
-    assert.ok((await page.locator('.tool-card:visible').count()) < tools.length);
-    // a jump link scrolls to its group, below the sticky search bar
-    await page.goto(base);
-    await page.waitForSelector('.jump a');
-    const last = page.locator('.jump a').last();
-    const group = (await last.getAttribute('href')).slice(1);
-    await last.click();
-    await page.waitForTimeout(300);
-    const top = await page.$eval(`#${group}`, (el) => el.getBoundingClientRect().top);
-    const bar = await page.$eval('.hub-bar', (el) => el.getBoundingClientRect().bottom);
-    assert.ok(top >= bar - 2 || (await page.evaluate(() => window.innerHeight + window.scrollY >= document.body.scrollHeight - 2)), `group top ${top} hidden under the bar ending at ${bar}`);
+    assert.ok((await home.locator('.tb-results .tb-card').count()) > 0);
   } finally {
     await context.close();
   }
@@ -455,7 +453,8 @@ test('table of contents: parts and numbered sections, filter, links from the top
     await page.goto(`${base}contents/`);
     await page.waitForSelector('.toc-part');
     assert.match(await page.locator('.toc-part h2').first().innerText(), /^1\. .*Wallet/);
-    assert.ok(await page.locator('.toc-section h3', { hasText: '1.2 Stay safe' }).count() === 1);
+    assert.ok(await page.locator('.toc-section h3', { hasText: '1.3 Stay safe' }).count() === 1);
+    assert.ok(await page.locator('.toc-section h3', { hasText: '1.2 Mana' }).count() === 1, 'Mana has its own section (Carl, 2026-12-20)');
     assert.match(await page.textContent('#contents-count'), /^\d+ tools in \d+ parts\.$/);
     await page.fill('#contents-filter', 'airdrop');
     assert.match(await page.textContent('#contents-count'), /^[1-9]\d* of \d+ tools match\.$/);
@@ -468,26 +467,27 @@ test('table of contents: parts and numbered sections, filter, links from the top
     await page.waitForSelector('body.shell-ready');
     assert.equal(await page.locator('.site-menu-link[href$="contents/"]').count(), 1);
     await page.click('.site-menu >> nth=0 >> summary');
-    assert.ok(await page.locator('.site-menu[open] .site-menu-head', { hasText: 'Stay safe' }).isVisible());
+    // the All tools menu opens on this page's own group (Wallet), with its sections
+    assert.equal(await page.locator('.site-menu[open] .tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'wallet');
+    assert.ok(await page.locator('.site-menu[open] .tb-head', { hasText: 'Stay safe' }).isVisible());
+    assert.ok(await page.locator('.site-menu[open] .tb-panel:not([hidden]) .tb-card[data-id="mana-sponsor"]').isVisible(), 'Mana Station is in Wallet');
+    // a mouse resting on a group opens it
+    await page.locator('.site-menu[open] .tb-tab[data-tab="play"]').hover();
+    assert.equal(await page.locator('.site-menu[open] .tb-panel:not([hidden])').getAttribute('data-tab'), 'play');
     // one All tools menu: every live tool (or its family's tabs) is in it, so every page is two clicks away
     const inMenu = await page.$$eval('.site-menu[open] a', (links) => links.map((a) => new URL(a.href).pathname));
     for (const t of JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((x) => x.status === 'live' && x.page)) {
       assert.ok(inMenu.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is in the All tools menu`);
     }
     assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.pages.dev/"]').count(), 1);
-    await page.click('.site-menu[open] .mega-group >> nth=0');
+    await page.locator('.site-menu[open] .tb-tab[data-tab="wallet"]').click();
+    await page.click('.site-menu[open] .tb-panel:not([hidden]) .tb-group-link');
     await page.waitForURL(/contents\/\?group=wallet$/);
     // a group's own page: only that group, its name as the title
     await page.waitForSelector('.toc-part');
     assert.match(await page.textContent('h1'), /Wallet/);
     assert.equal(await page.locator('.toc-part:visible:not(#part-more)').count(), 1);
     assert.equal(await page.locator('#part-wallet').isVisible(), true);
-    // the hub: section headings, and a search hides a section with no match
-    await page.goto(base);
-    await page.waitForSelector('.hub-topic', { state: 'attached' });
-    await page.fill('#hub-search', 'portfolio');
-    await page.waitForFunction(() => document.querySelector('.hub-topic-block[data-topic="safe"]').hidden);
-    assert.equal(await page.locator('.hub-topic-block[data-topic="see"]').isVisible(), true);
   } finally {
     await page.close();
   }
@@ -501,7 +501,7 @@ test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables sa
     await page.click('.site-menu-toggle');
     // every group is open: tool links show without a second tap
     assert.equal(await page.locator('details.site-menu:not([open])').count(), 0);
-    assert.ok(await page.locator('a.site-menu-item:visible').count() >= 20);
+    assert.ok(await page.locator('.mega-panel a.tb-main:visible').count() >= 20);
     await page.click('.site-menu-toggle');
     assert.equal(await page.locator('details.site-menu[open]').count(), 0);
     // the wallet tabs wrap instead of hiding tabs off the edge

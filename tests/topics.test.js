@@ -65,10 +65,10 @@ test('table of contents: numbered parts, each live tool once, coming soon by par
   assert.match(html, /<script type="module" src="\.\.\/assets\/wallet\.js"><\/script>/);
 });
 
-test('the hub shows section headings inside big groups, and links the table of contents', async () => {
-  const { renderGroups } = await import('../site/assets/registry.js');
-  const html = renderGroups(registry);
-  assert.match(html, /<h3 class="hub-topic">Stay safe<\/h3>/);
+test('the tool browser shows section headings inside big groups, and Home links the table of contents', async () => {
+  const { browserTabs } = await import('../site/assets/shell.js');
+  const wallet = browserTabs().find((g) => g.id === 'wallet');
+  assert.ok(wallet.sections.some((sec) => sec.label === 'Stay safe'));
   assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /href="contents\/"/);
-  assert.match(readFileSync(new URL('../site/assets/hub.js', import.meta.url), 'utf8'), /hub-topic-block/);
+  assert.match(readFileSync(new URL('../site/assets/shell.js', import.meta.url), 'utf8'), /class: 'tb-head', text: sec\.label/);
 });

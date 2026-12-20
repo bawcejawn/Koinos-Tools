@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FAMILIES, familyOf, oneEntryPerFamily, rootOf, tabsOf } from '../site/assets/families.js';
-import { filterHub, renderHub } from '../site/assets/registry.js';
+import { browserSearch, browserTabs } from '../site/assets/shell.js';
+import { TOOLS } from '../site/assets/site-map.js';
 
 const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
 const live = registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade');
@@ -44,16 +45,18 @@ test('the tab strip of a family page marks the page it is on', () => {
   assert.deepEqual(tabsOf('wallet-scanner', live), []);
 });
 
-test('the hub shows one card per family, and a search for a tab or the family name finds that card', () => {
-  const html = renderHub(registry);
+test('the tool browser shows one card per family, and a search for a tab or the family name finds it', () => {
+  const cards = browserTabs().filter((g) => g.id !== 'popular').flatMap((g) => g.sections.flatMap((sec) => sec.tools.map((t) => t.id)));
   for (const f of FAMILIES) {
     const [root, ...rest] = f.tabs.map(([id]) => id);
-    assert.equal(html.split(`data-id="${root}"`).length - 1, 1, `${root} card`);
-    for (const id of rest) assert.ok(!html.includes(`data-id="${id}"`), `${id} has its own card`);
+    assert.equal(cards.filter((id) => id === root).length, 1, `${root} card`);
+    for (const id of rest) assert.ok(!cards.includes(id), `${id} has its own card`);
   }
-  assert.ok(filterHub(registry, 'tip jar').ids.has('pay-links'));
-  assert.ok(filterHub(registry, 'check a token').ids.has('token-report-card'));
-  assert.ok(filterHub(registry, 'koincity').ids.has('portfolio'));
+  const ids = (q) => browserSearch(q).map((t) => t.id);
+  assert.ok(ids('tip jar').includes('tip-jar'));
+  assert.ok(ids('check a token').includes('token-report-card'));
+  assert.ok(ids('koincity').includes('koincity-stakes'));
+  assert.ok(TOOLS.length > 0);
 });
 
 test('a family that already has its own tab bar (the wallet pages) gets no second strip, and every one of its pages has that bar', () => {
