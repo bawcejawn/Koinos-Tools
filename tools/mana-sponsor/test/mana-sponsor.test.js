@@ -239,3 +239,11 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
   assert.match(done[0].text, /200 Mana ready/);
   assert.match(done[2].text, /1 covered contract\./);
 });
+
+test('the Check before you sign box says where the money goes on a /4 station', () => {
+  const base = { station: A, wallet: B, manaPerDay: 10n * MANA, days: 7, price: 2_000_000n, until: NOW, token: usd };
+  assert.match(planReview(base).join('\n'), /You pay: 0\.02 vUSDT, straight to the station's owner\. No refunds\./);
+  const withFee = planReview({ ...base, fee: 200_000n }).join('\n');
+  assert.match(withFee, /You pay: 0\.02 vUSDT\. 0\.002 vUSDT \(10%\) goes to Koinos Tools \(199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB\) and 0\.018 vUSDT to the station's owner\. No refunds\./);
+  assert.match(bigReview({ station: A, wallet: B, manaAmount: 5000n * MANA, price: 25_000_000n, until: NOW, token: usd, fee: 2_500_000n }).join('\n'), /0\.025 vUSDT \(10%\) goes to Koinos Tools/);
+});

@@ -7,8 +7,8 @@ import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
-  ADDRESS, DEFAULT_PRICES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
-  checkRules, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
+  ADDRESS, DEFAULT_PRICES, FEE_BPS, FEE_TEMPLATES, KNOWN_STATIONS, MAINNET_KOIN, MAINNET_TOKENS, OPEN_TEMPLATES, TEMPLATE_CODE, TEMPLATE_SHA256, TERMS, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation,
+  checkRules, feeFor, listSenders, manaText, manaUnits, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, senderStatus,
   sendStationOperations, setupStation,
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
@@ -279,7 +279,7 @@ async function openStation({ asked = false } = {}) {
     if (!read.isStation || !read.proven) throw new Error(read.reason ?? 'That is not a Mana station.');
     const rc = BigInt(await provider.getAccountRc(address));
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
-    const open = read.knownTemplate === TEMPLATE ? await readOpen(provider, address)
+    const open = OPEN_TEMPLATES.includes(read.knownTemplate) ? await readOpen(provider, address)
       : { on: false, targets: [], walletDay: 0n, walletWeek: 0n, poolDay: 0n, hourPct: 0, old: true };
     const tokens = await Promise.all(read.prices.map((p) => tokenInfo(p.token)));
     let mineRead = null;
@@ -310,6 +310,7 @@ async function openStation({ asked = false } = {}) {
       if (isSelling(p)) for (const sel of ['plan-token', 'big-token']) $(sel).append(option(p.token, t?.symbol ? `${t.symbol} (${p.token})` : p.token));
     });
     $('prices').replaceChildren(...read.prices.map((p, i) => priceItem(priceCard(p, tokens[i]))));
+    $('fee-note').hidden = !FEE_TEMPLATES.includes(read.knownTemplate);
     const selling = read.prices.some(isSelling);
     showPricesEmpty(!selling, 'This station is not selling plans yet: its owner has not set prices. You can still get Mana by free play or a free spot (above).');
     const known = KNOWN_STATIONS.mainnet.find((k) => k.address === address && conn().net.network === 'mainnet');
@@ -538,6 +539,15 @@ $('p-save').addEventListener('click', async () => {
 
 // ---------- buying ----------
 
+// Koinos Tools' share of a sale on this station (template /4; 0 on older stations), worked out like the contract.
+const hasFee = () => FEE_TEMPLATES.includes(state.read?.knownTemplate);
+function stationFee(amount) {
+  if (!hasFee()) return 0n;
+  const info = state.read.info;
+  return feeFor(amount, { buyer: me(), treasury: info.rules.treasury || info.owner });
+}
+const FEE_PCT = `${Number(FEE_BPS) / 100}%`;
+
 // The plan's price as the person types (from the prices already read; the station quotes it again before Sign).
 async function updateTotal() {
   try { await showTotal(); } catch { $('plan-total').textContent = '-'; $('plan-total-detail').textContent = ''; }
@@ -552,7 +562,9 @@ async function showTotal() {
     : row && !t ? { ok: false, text: 'The token did not load: the station will quote the price before you sign.' }
       : planTotal(row, manaPerDay, $('plan-days').value, t);
   $('plan-total').textContent = total.ok ? total.text : '-';
-  $('plan-total-detail').textContent = total.ok ? total.detail : (state.prices?.some(isSelling) ? total.text : '');
+  const fee = total.ok ? stationFee(total.price) : 0n;
+  $('plan-total-detail').textContent = total.ok ? `${total.detail}${fee ? `. ${FEE_PCT} of it goes to Koinos Tools, the rest to the owner.` : ''}`
+    : (state.prices?.some(isSelling) ? total.text : '');
 }
 for (const id of ['plan-mana', 'plan-days', 'plan-token']) $(id).addEventListener(id === 'plan-mana' ? 'input' : 'change', () => { updateTotal(); });
 for (const chip of document.querySelectorAll('.ms-chips [data-mana]')) {
@@ -572,7 +584,7 @@ $('plan-quote').addEventListener('click', async () => {
     if (!q.ok) throw new Error(`The station says: ${q.reason}.`);
     const t = await tokenInfo(token);
     const operations = await buildBuyPlan({ station: state.station, buyer: me(), sender: me(), manaPerDay, days, token, price: q.price, label: $('plan-label').value });
-    review({ lines: planReview({ station: state.station, wallet: me(), manaPerDay, days, price: q.price, until: q.until, token: t }), operations, payment: { token }, terms: q.terms || TERMS });
+    review({ lines: planReview({ station: state.station, wallet: me(), manaPerDay, days, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
     say('buy-status', plainError(e), 'bad');
   }
@@ -590,7 +602,7 @@ $('big-quote').addEventListener('click', async () => {
     if (!q.ok) throw new Error(`The station says: ${q.reason}.`);
     const t = await tokenInfo(token);
     const operations = await buildBuyBigUpload({ station: state.station, buyer: me(), payee: me(), mana: manaAmount, token, price: q.price });
-    review({ lines: bigReview({ station: state.station, wallet: me(), manaAmount, price: q.price, until: q.until, token: t }), operations, payment: { token }, terms: q.terms || TERMS });
+    review({ lines: bigReview({ station: state.station, wallet: me(), manaAmount, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
     say('buy-status', plainError(e), 'bad');
   }

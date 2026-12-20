@@ -120,6 +120,8 @@ export const MESSAGES = {
     [6, 'used_total', 'uint64'], [7, 'tx_count', 'uint64'], [8, 'first_at', 'uint64'], [9, 'blocked', 'bool'],
   ],
   open_block_args: [[1, 'wallet', 'address'], [2, 'blocked', 'bool']],
+  // Koinos Tools' share of every sale (template /4): basis points (1,000 = 10%) and where it goes.
+  fee_info: [[1, 'fee_bps', 'uint32'], [2, 'fee_to', 'address']],
   paused_args: [[1, 'paused', 'bool']],
   withdraw_args: [[1, 'to', 'address'], [2, 'value', 'uint64']],
   // KCS-4 token messages it uses (same field numbers as KOIN and every KCS-4 token).
@@ -147,6 +149,7 @@ export const METHODS = [
   ['would_pay', 'check_args', 'check_result', true, 'Would the station pay for this wallet\'s call right now (a sender, a ticket or open mode), why not, and Mana left today and this week'],
   ['get_open', 'empty_object', 'open_info', true, 'Open mode: its limits, covered contracts, and what all open wallets used today and this hour'],
   ['get_open_wallet', 'address_arg', 'open_wallet', true, 'Open mode: what one wallet used today and this week'],
+  ['get_fee', 'empty_object', 'fee_info', true, 'Koinos Tools\' share of every plan and ticket sale (basis points) and the address it goes to'],
   ['quote_plan', 'quote_args', 'quote_result', true, 'What a plan costs, and whether it can be bought now'],
   ['quote_big_upload', 'quote_big_args', 'quote_result', true, 'What a big-upload ticket costs, and whether it can be bought now'],
   ['buy_plan', 'buy_plan_args', 'plan', false, 'Buy (or extend) a plan: the station pays a sender\'s Mana up to a daily amount for 1, 7 or 30 days'],

@@ -2,7 +2,7 @@
 // sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
 
 import { formatAmount } from '../../token-launch/src/settings.js';
-import { ADDRESS, DAY_MS, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
+import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 const mana = (v) => `${manaText(v)} Mana`;
@@ -160,22 +160,30 @@ export function walletLines(plan, ticket, nowMs = Date.now()) {
 }
 
 /** "Check before you sign" lines for buying a plan. */
-export function planReview({ station, wallet, manaPerDay, days, price, until, token }) {
+// Who gets the money: all to the owner, or (a /4 station) Koinos Tools' share first and the rest to the owner.
+function payLine(price, token, fee, extra) {
+  if (!fee) return `You pay: ${money(price, token)}, straight to the station's owner. ${extra}`;
+  return `You pay: ${money(price, token)}. ${money(fee, token)} (${feePct()}) goes to Koinos Tools (${FEE_TO}) and ${money(price - fee, token)} to the station's owner. ${extra}`;
+}
+const feePct = () => `${Number(FEE_BPS) / 100}%`;
+
+/** fee: Koinos Tools' share of the price on this station (0n when the station has none). */
+export function planReview({ station, wallet, manaPerDay, days, price, until, token, fee = 0n }) {
   return [
     `Station: ${station}`,
     `For your wallet: ${wallet} (you pay and agree with one signature)`,
     `Mana a day: ${mana(manaPerDay)}, for ${days} day(s), until ${when(until)}`,
-    `You pay: ${money(price, token)}, straight to the station's owner. No refunds.`,
+    payLine(price, token, fee, 'No refunds.'),
     `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
   ];
 }
 
-export function bigReview({ station, wallet, manaAmount, price, until, token }) {
+export function bigReview({ station, wallet, manaAmount, price, until, token, fee = 0n }) {
   return [
     `Station: ${station}`,
     `Ticket for your wallet: ${wallet}`,
     `Mana: ${mana(manaAmount)}, for uploading or calling your wallet's own contract, until ${when(until)}`,
-    `You pay: ${money(price, token)}, straight to the station's owner. No refunds; unused Mana ends with the ticket.`,
+    payLine(price, token, fee, 'No refunds; unused Mana ends with the ticket.'),
     `Two steps in one transaction: allow the station to take exactly ${money(price, token)}, then buy.`,
   ];
 }

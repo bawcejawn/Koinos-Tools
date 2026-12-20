@@ -43,6 +43,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_open_wallet(Protobuf.decode<sponsor.address_arg>(call.args, sponsor.address_arg.decode)), sponsor.open_wallet.encode);
     break;
   }
+  case 0xf4cc539a: { // get_fee
+    out = Protobuf.encode(contract.get_fee(), sponsor.fee_info.encode);
+    break;
+  }
   case 0x4f3a3a12: { // quote_plan
     out = Protobuf.encode(contract.quote_plan(Protobuf.decode<sponsor.quote_args>(call.args, sponsor.quote_args.decode)), sponsor.quote_result.encode);
     break;

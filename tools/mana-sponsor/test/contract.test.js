@@ -69,7 +69,8 @@ test('the rules the contract promises are in its code', () => {
   assert.match(authorize, /return new authority\.authorize_result\(false\);/); // never an upload
   const decide = body('decide') + body('senderPays') + body('ticketPays');
   assert.match(body('paysFor'), /getCaller\(\)\.caller\.length != 0\) return false/);
-  assert.match(body('pay'), /after - before == amount/);
+  assert.match(body('send'), /after - before == amount/); // each part of a payment (owner, Koinos Tools' share) must arrive in full
+  assert.match(body('pay'), /this\.send\(token, from, to, amount - fee\)/);
   for (const rule of ['gift_day_cap', 'giftPart', 'i.paused', 'MAX_OPS', 'r.max_rc', 's.contracts', 'allow_transfers', 'TRANSFER', 'APPROVE', 'BURN', 'free_day_cap', 'keep_mana', 'big_open', 'this.contractId']) {
     assert.ok(decide.includes(rule), rule);
   }
@@ -223,4 +224,29 @@ test('open mode settings are checked like the contract does', async () => {
   assert.equal(openWeek(monday).week, openWeek(monday + 6 * 86_400_000 + 86_399_999).week);
   assert.equal(openWeek(monday - 1).week, openWeek(monday).week - 1);
   assert.equal(openWeek(monday + 3 * 86_400_000).nextStart, Date.UTC(2026, 11, 21));
+});
+
+test('Koinos Tools\' share of each sale (template /4, Carl 2026-12-20): the contract and the page agree', async () => {
+  const { utils } = await import('koilib');
+  const { FEE_BPS, FEE_TO, FEE_TEMPLATES, OPEN_TEMPLATES, TEMPLATE_V3, feeFor, feeOf } = await import('../src/sponsor.js');
+  const src = readFileSync(new URL('../contract/assembly/ManaSponsor.ts', import.meta.url), 'utf8');
+  assert.equal(src.match(/const FEE_BPS: u32 = ([\d_]+);/)[1].replace(/_/g, ''), String(FEE_BPS));
+  const bytes = src.match(/const FEE_TO: u8\[\] = \[([\d, ]+)\];/)[1].split(',').map((n) => Number(n.trim()));
+  assert.deepEqual(bytes, [...utils.decodeBase58(FEE_TO)], 'FEE_TO bytes are Carl\'s fee address');
+  assert.equal(FEE_TO, '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB');
+  assert.equal(FEE_BPS, 1_000n);
+  // Rounded down, like the contract; exact for big amounts.
+  assert.equal(feeOf(20_000_000n), 2_000_000n);
+  assert.equal(feeOf(9n), 0n);
+  assert.equal(feeOf(10_009n), 1_000n);
+  assert.equal(feeOf(18_446_744_073_709_551_615n), 1_844_674_407_370_955_161n);
+  // No fee when the buyer or the treasury is the fee address.
+  assert.equal(feeFor(1000n, { buyer: FEE_TO }), 0n);
+  assert.equal(feeFor(1000n, { treasury: FEE_TO }), 0n);
+  assert.equal(feeFor(1000n, { buyer: '1abc', treasury: '1def' }), 100n);
+  // Carl's own /3 station keeps open mode and pays no fee; /4 has both.
+  assert.ok(OPEN_TEMPLATES.includes(TEMPLATE_V3) && OPEN_TEMPLATES.includes(TEMPLATE));
+  assert.deepEqual([...FEE_TEMPLATES], [TEMPLATE]);
+  assert.equal(TEMPLATE_CODE.d4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261, TEMPLATE_V3);
+  assert.match(src, /pay\(i: sponsor\.station_info[\s\S]*?const fee: u64 = Arrays\.equal\(from, feeTo\) \|\| Arrays\.equal\(to, feeTo\) \? 0 : feeOf\(amount\);/);
 });

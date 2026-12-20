@@ -1,4 +1,4 @@
-// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/2"), also called a Mana Station. MIT licensed.
+// Koinos Tools Mana sponsor (template "koinos-tools-mana-sponsor/4"), also called a Mana Station. MIT licensed.
 // Built from Carl's Mana Station design (bawcejawn/mana-station), cut down to what a station needs.
 //
 // The station is a contract account that holds KOIN; its Mana comes from that KOIN and refills by itself. It pays
@@ -32,6 +32,11 @@
 // approvals or burns, and only when the transaction is signed by the wallet it is counted against (so nobody signs
 // for many wallets to get round the per-wallet limits). Every other rule above holds for them too.
 //
+// PLATFORM FEE (template /4, Carl 2026-12-20: "cut of each plan sale"): of every plan and big-upload ticket sold,
+// FEE_BPS (10%) goes to Koinos Tools' fee address (FEE_TO, fixed in this code) and the rest to the owner's treasury,
+// in the same purchase. The buyer pays the same quoted price; get_fee says the share and the address. The fee
+// address only receives. No fee when the buyer or the treasury is the fee address itself.
+//
 // Uploaded with all three "authorizes" switches on; after set up the station address's key can do nothing, and the
 // contract only lets itself move its own KOIN (in withdraw). New code: only by the shared upgrade rule (Upgrade.ts,
 // Carl 2026-12-16): an upgrade wallet set at set up announces the new code's sha256 on chain, and only that code,
@@ -41,7 +46,11 @@ import { System, Storage, Protobuf, Arrays, Crypto, authority, value, protocol }
 import { sponsor } from "./proto";
 import { Upgrade } from "./Upgrade";
 
-export const TEMPLATE = "koinos-tools-mana-sponsor/3";
+export const TEMPLATE = "koinos-tools-mana-sponsor/4";
+// Koinos Tools' share of every sale, in basis points (1,000 = 10%), and where it goes: Carl's fee address
+// 199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB (its 25 address bytes; a test checks them against the base58 form).
+const FEE_BPS: u32 = 1_000;
+const FEE_TO: u8[] = [0, 89, 97, 178, 109, 207, 128, 100, 147, 197, 31, 216, 9, 117, 14, 120, 7, 44, 86, 218, 247, 220, 216, 212, 42];
 export const TERMS = "Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender's Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.";
 
 const MANA: u64 = 100_000_000;                  // 1 Mana in base units
@@ -79,6 +88,12 @@ const TRANSFER: u32 = 0x27f576ca;
 const APPROVE: u32 = 0x74e21680;
 const BURN: u32 = 0x859facc5;
 const BALANCE_OF: u32 = 0x5c721497;
+
+// The fee on a sale, rounded down; no overflow for any u64 amount.
+function feeOf(amount: u64): u64 {
+  const bps = <u64>FEE_BPS;
+  return (amount / 10_000) * bps + ((amount % 10_000) * bps) / 10_000;
+}
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -599,7 +614,7 @@ export class ManaSponsor {
     return r;
   }
 
-  // Pulls the price from the buyer to the treasury. The buyer approves the station for exactly the price in the same
+  // Pulls the price from the buyer to the treasury (Koinos Tools' share to its fee address, template /4). The buyer approves the station for exactly the price in the same
   // transaction (the helper adds that). Any failure stops the whole purchase.
   // The treasury's balance must rise by exactly the price: a token that answers "false" without reverting, or takes
   // a fee on transfers, is refused.
@@ -607,6 +622,29 @@ export class ManaSponsor {
     if (amount == 0) return;
     const to = this.treasury(i);
     System.require(!Arrays.equal(to, from), "the station's treasury can't buy from itself: the owner adds wallets for free");
+    const feeTo = this.feeTo();
+    // Koinos Tools' share first, then the rest to the treasury; each must arrive in full.
+    const fee: u64 = Arrays.equal(from, feeTo) || Arrays.equal(to, feeTo) ? 0 : feeOf(amount);
+    if (fee > 0) this.send(token, from, feeTo, fee);
+    this.send(token, from, to, amount - fee);
+  }
+
+  feeTo(): Uint8Array {
+    const a = new Uint8Array(FEE_TO.length);
+    for (let k = 0; k < FEE_TO.length; k++) a[k] = FEE_TO[k];
+    return a;
+  }
+
+  get_fee(): sponsor.fee_info {
+    const f = new sponsor.fee_info();
+    f.fee_bps = FEE_BPS;
+    f.fee_to = this.feeTo();
+    return f;
+  }
+
+  // Moves exactly amount of the token from a wallet (that approved the station) to another, or stops the purchase.
+  send(token: Uint8Array, from: Uint8Array, to: Uint8Array, amount: u64): void {
+    if (amount == 0) return;
     const before = this.balanceOf(token, to);
     const t = new sponsor.transfer_args();
     t.from = from;

@@ -149,6 +149,7 @@
                 <button id="go-prices" type="button" hidden>Set your prices now</button>
               </div>
               <p class="small">A price is for 1,000 Mana a day, for the whole plan. Paid in a token, straight to the station's owner. <strong>No refunds.</strong></p>
+              <p id="fee-note" class="small" hidden>10% of each sale here goes to Koinos Tools, which keeps these tools free; the rest goes to the station's owner.</p>
             </div>
             <div class="ms-order">
               <h3>Buy a plan for your wallet</h3>
@@ -263,7 +264,7 @@
             </details>
             <details class="job">
               <summary><span aria-hidden="true">🏷️</span> Prices</summary>
-              <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold.</p>
+              <p>Per 1,000 Mana a day, for the whole term, in the payment token. A new price counts only for new purchases. 0 = not sold. Stations set up from this page since Dec 20 give Koinos Tools 10% of each sale.</p>
               <div class="form">
                 <label for="p-token">Payment token</label>
                 <input id="p-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
@@ -315,6 +316,7 @@
               <div class="row"><button id="setup" type="button" disabled>Set up the station</button></div></div></li>
             <li><span class="n" aria-hidden="true">6</span><div><strong>Fill it with KOIN.</strong> Each KOIN in the station gives up to 1 Mana, refilled in about 5 days. You can take KOIN out again any time (Run my station).</div></li>
           </ol>
+          <p class="ms-fee-line">💜 <strong>Free to set up.</strong> When your station sells plans, you keep 90% and 10% goes to Koinos Tools, which keeps these tools free. It is built into the station's code and paid in the same purchase.</p>
           <ul class="facts" aria-label="Starting limits"><li>2 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
           <p class="small">You can change every limit any time in Run my station. The new account's own key can do nothing after the set-up.</p>
           <details class="advanced">

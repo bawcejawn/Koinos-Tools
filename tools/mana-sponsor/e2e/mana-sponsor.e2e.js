@@ -22,7 +22,7 @@ import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import {
-  DEFAULT_PRICES, MANA, MANA_SPONSOR_ABI, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
+  DEFAULT_PRICES, FEE_TO, MANA, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
   sponsoredOptions, wouldPay,
 } from '../src/sponsor.js';
@@ -222,12 +222,14 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await ownerDoes('set_rules', { rules });
   });
 
-  await t.test('buying a plan: the sender must agree, the price goes straight to the owner, the station holds none', async () => {
+  await t.test('buying a plan: the sender must agree, the price goes straight to the owner (Koinos Tools\' 10% to its fee address), the station holds none', async () => {
+    assert.deepEqual(await readFee(provider, STATION), { bps: 1000, to: FEE_TO });
     const q = await quotePlan(provider, STATION, { sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN });
     const ops = await buildBuyPlan({ station: STATION, buyer: B, sender: P.getAddress(), manaPerDay: 10n * MANA, days: 7, token: TKN, price: q.price, label: 'my app' });
     // Without the sender's signature: refused.
     await assert.rejects(sendStationOperations({ provider, signer: buyer, station: STATION, operations: ops, payment: { token: TKN }, network: 'test' }), /authority|reverted/i);
     const ownerBefore = await tokenOf(OWNER);
+    const feeBefore = await tokenOf(FEE_TO);
     // Buyer and sender both sign (the buyer pays the Mana for this purchase).
     const tx = new Transaction({ signer: buyer, provider, options: { payer: B, rcLimit: String(10n * MANA) } });
     for (const o of ops) await tx.pushOperation(o);
@@ -237,7 +239,10 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const receipt = await provider.sendTransaction(tx.transaction, true).then((r) => r.receipt);
     assert.ok(!receipt.reverted, (receipt.logs || []).join('; '));
     await provider.wait(tx.transaction.id, 'byBlock', 60_000);
-    assert.equal(await tokenOf(OWNER), ownerBefore + q.price);
+    const fee = feeOf(q.price);
+    assert.ok(fee > 0n && fee === q.price / 10n, `10% of ${q.price}`);
+    assert.equal(await tokenOf(FEE_TO), feeBefore + fee, 'Koinos Tools got its share');
+    assert.equal(await tokenOf(OWNER), ownerBefore + q.price - fee, 'the owner got the rest');
     assert.equal(await tokenOf(STATION), 0n);
     const p = await readSender(provider, STATION, P.getAddress());
     assert.ok(p.paid);
@@ -292,6 +297,19 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   let U; // holds a big-upload ticket (used again below)
+  await t.test('a station whose payments go to the fee address itself: the whole price arrives once, no split', async () => {
+    await ownerDoes('set_rules', { rules: { ...rules, treasury: FEE_TO } });
+    const self = await funded('20', '10');
+    const q = await quotePlan(provider, STATION, { sender: self.getAddress(), manaPerDay: MANA, days: 1, token: TKN });
+    assert.ok(q.ok, q.reason);
+    const [feeBefore, ownerBefore] = [await tokenOf(FEE_TO), await tokenOf(OWNER)];
+    const ops = await buildBuyPlan({ station: STATION, buyer: self.getAddress(), sender: self.getAddress(), manaPerDay: MANA, days: 1, token: TKN, price: q.price });
+    await sendStationOperations({ provider, signer: self, station: STATION, operations: ops, payment: { token: TKN }, network: 'test' });
+    assert.equal(await tokenOf(FEE_TO), feeBefore + q.price);
+    assert.equal(await tokenOf(OWNER), ownerBefore);
+    await ownerDoes('set_rules', { rules });
+  });
+
   await t.test('big-upload ticket: pays only for the payee\'s own contract, up to what was bought', async () => {
     U = await funded('0'); // an account with no KOIN that will hold its own contract
     const q = await quoteBigUpload(provider, STATION, { payee: U.getAddress(), mana: 100n * MANA, token: TKN });
@@ -301,6 +319,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(q2.ok, q2.reason);
     assert.equal(q2.price, 500_000n); // 100 Mana at $0.05 per 1,000 = $0.005
     const ops = await buildBuyBigUpload({ station: STATION, buyer: B, payee: U.getAddress(), mana: 100n * MANA, token: TKN, price: q2.price });
+    const [ownerBefore, feeBefore] = [await tokenOf(OWNER), await tokenOf(FEE_TO)];
     const tx = new Transaction({ signer: buyer, provider, options: { payer: B, rcLimit: String(10n * MANA) } });
     for (const o of ops) await tx.pushOperation(o);
     await tx.prepare();
@@ -311,6 +330,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await provider.wait(tx.transaction.id, 'byBlock', 60_000);
     let ticket = await readTicket(provider, STATION, U.getAddress());
     assert.equal(ticket.remaining, 100n * MANA);
+    // A ticket's price is split the same way: 10% to Koinos Tools, the rest to the owner.
+    assert.equal(await tokenOf(FEE_TO), feeBefore + 50_000n);
+    assert.equal(await tokenOf(OWNER), ownerBefore + 450_000n);
     // Upload U's own contract with the station paying (Mana limit over max_rc: the ticket pays).
     const code = readFileSync(TOKEN_WASM);
     const upload = { upload_contract: { contract_id: U.getAddress(), bytecode: utils.encodeBase64url(code), abi: '' } };

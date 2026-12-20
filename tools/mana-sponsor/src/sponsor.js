@@ -22,7 +22,8 @@ import { ENTRY, MANA_SPONSOR_ABI } from './abi.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 
-export const TEMPLATE = 'koinos-tools-mana-sponsor/3';
+export const TEMPLATE = 'koinos-tools-mana-sponsor/4';
+export const TEMPLATE_V3 = 'koinos-tools-mana-sponsor/3';
 // SHA-256 of every station build this repo published -> template. Keep old ones once used on mainnet.
 export const TEMPLATE_CODE = Object.freeze({
   // /3 (Carl, 2026-12-18): open mode (set_open): any wallet, no sign-up, per-wallet day and week limits, a daily pool
@@ -30,8 +31,22 @@ export const TEMPLATE_CODE = Object.freeze({
   // upgrade rule (tools/kit/src/upgrade.js): Carl's own station gets an upgrade wallet (2-day notice before new code);
   // every station other people make is sealed for good. /1 (cc594256…) and /2 (dddd549f…) were never on mainnet, so
   // they are dropped.
-  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE,
+  'd4533ced21d504f6dc047e322b73fbef7b4d234311b181728f8ff4d7df821261': TEMPLATE_V3, // Carl's own station (Dec 19)
+  // /4 (Carl, 2026-12-20: "cut of each plan sale"): /3 plus Koinos Tools' share of every plan and ticket sale (FEE_BPS
+  // to FEE_TO, fixed in the code). Every new station is set up from /4.
+  'c334690172ec199922e5be2a25f03704c99bdd269670357838320cbcf0648815': TEMPLATE,
 });
+// Templates with open mode, and templates that pay Koinos Tools a share of each sale.
+export const OPEN_TEMPLATES = Object.freeze([TEMPLATE_V3, TEMPLATE]);
+export const FEE_TEMPLATES = Object.freeze([TEMPLATE]);
+// Koinos Tools' share of every sale on a /4 station: 1,000 basis points = 10%, to Carl's fee address. The contract
+// holds the same numbers (FEE_BPS, FEE_TO bytes); a test checks they match.
+export const FEE_BPS = 1_000n;
+export const FEE_TO = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
+/** The fee on a sale (rounded down), exactly as the contract works it out. */
+export const feeOf = (amount) => (BigInt(amount) / 10_000n) * FEE_BPS + ((BigInt(amount) % 10_000n) * FEE_BPS) / 10_000n;
+/** The fee on a sale from buyer to treasury: none when either is the fee address itself. */
+export const feeFor = (amount, { buyer = '', treasury = '' } = {}) => (buyer === FEE_TO || treasury === FEE_TO ? 0n : feeOf(amount));
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const MANA = 100_000_000n;
@@ -329,6 +344,12 @@ export function normalizeOpenWallet(w = {}) {
 /** Open mode: its limits, covered contracts and what all open wallets used today and this hour. */
 export async function readOpen(provider, station) {
   return normalizeOpen((await stationContract(station, provider).functions.get_open({})).result ?? {});
+}
+
+/** Koinos Tools' share of each sale on a /4 station: { bps, to } as the station itself says. */
+export async function readFee(provider, station) {
+  const r = (await stationContract(station, provider).functions.get_fee({})).result ?? {};
+  return { bps: Number(r.fee_bps ?? 0), to: r.fee_to ?? '' };
 }
 
 /** Open mode: what one wallet used today and this week (all 0 before its first paid transaction). */

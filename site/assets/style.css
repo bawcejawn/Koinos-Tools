@@ -1421,6 +1421,7 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .ms-review #sign { font-size: 1.05rem; padding: .6rem 1.6rem; margin-top: .5rem; }
 #ms-card > #status { margin: .7rem 0 0; }
 #ms-card > #status:empty { display: none; }
+.ms-fee-line { margin: .4rem 0 .8rem; padding: .7rem .9rem; border-radius: 12px; background: var(--soft); }
 #station-pick { width: 100%; }
 #station-other { margin-top: .45rem; }
 #station-other[hidden] { display: none; }
