@@ -320,7 +320,7 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   // An allowance the address's key gave BEFORE the set-up survives it (the station's code refuses new ones after), and
   // its spender could take the station's KOIN, and so its Mana, or anything sent to it. Our set-up refuses such an
   // address, but a station set up by hand may have one (audit 2026-12-22).
-  const allowances = await checkStationAllowances(provider, address, { info, prices, mainnet: isMainnetChainId(upgradeChain) });
+  const allowances = await checkStationAllowances(provider, address, { info, prices, mainnet: isMainnetChainId(chainId) });
   if (allowances.rows.length) return { ...base, info, upgrade, reason: allowanceDanger(allowances.rows) };
   const allowanceWarning = allowances.complete ? '' : ALLOWANCE_UNCHECKED;
   return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level, allowanceWarning };

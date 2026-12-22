@@ -337,3 +337,11 @@ test('station allowance check: reads history only up to the set-up, includes KOI
   assert.match(allowanceDanger([row, row]), new RegExp(`gave ${T} permission to move its KOIN \\(and 1 more\\)`));
   assert.match(ALLOWANCE_UNCHECKED, /Don't buy a plan/);
 });
+
+test('readStation only uses chain ids it declares (a merge once left a renamed one behind)', () => {
+  const src = readFileSync(new URL('../src/sponsor.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export async function readStation('), src.indexOf('export const ALLOWANCE_UNCHECKED'));
+  const used = new Set([...body.matchAll(/isMainnetChainId\((\w+)\)/g)].map((m) => m[1]));
+  assert.ok(used.size > 0);
+  for (const name of used) assert.match(body, new RegExp(`(const|let) ${name}\\b|\\b${name} = `), `${name} is declared in readStation`);
+});
