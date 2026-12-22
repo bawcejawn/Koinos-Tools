@@ -144,7 +144,12 @@ test('a fresh tester on the local test chain kit (developer tools review, 2026-1
 
 test('a station whose allowance check did not finish shows a warning and sells nothing (audit 2026-12-22)', () => {
   const app = read('site/mana-sponsor/app.js');
-  assert.match(app, /read\.allowanceWarning \? \[li\(`⚠️ \$\{read\.allowanceWarning\}`\)\]/);
+  // In sight at the top of the station's card, before the first fold.
+  assert.match(app, /const notices = stationNotices\(read\);/);
+  const html = read('site/mana-sponsor/index.html');
+  const card = html.slice(html.indexOf('id="station-card"'));
+  assert.ok(card.indexOf('id="station-notices"') > 0 && card.indexOf('id="station-notices"') < card.indexOf('id="tank-mana"'));
+  assert.ok(card.indexOf('id="station-notices"') < card.indexOf('<details'), 'never inside a fold');
   assert.equal(app.match(/needStation\(\);\n\s+if \(state\.exitOnly\) throw new Error\(EXIT_ONLY\);\n\s+if \(state\.read\?\.allowanceWarning\) throw new Error\(state\.read\.allowanceWarning\);/g)?.length, 2);
   // A flagged station opens only for its owner, and the page signs nothing for it but Withdraw (checked before review and Sign).
   assert.match(app, /const exitOnly = !read\.proven && read\.flagged === true && Boolean\(me\(\)\) && me\(\) === read\.info\?\.owner;/);

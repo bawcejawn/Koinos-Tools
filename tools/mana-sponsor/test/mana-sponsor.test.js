@@ -355,3 +355,19 @@ test('a station is never read as good when the node will not say which chain it 
   const mainnet = await station(async () => MAINNET_CHAIN_ID_B64URL);
   assert.match(mainnet.reason, /KOIN contract that is not the real one/);
 });
+
+test('station notices: announced code with its date, and a check that did not finish; silent otherwise', async () => {
+  const { stationNotices } = await import('../src/mana-sponsor.js');
+  const { ALLOWANCE_UNCHECKED, TEMPLATE_SHA256 } = await import('../src/sponsor.js');
+  const upgrade = { pendingHash: TEMPLATE_SHA256, readyAt: BigInt(Date.UTC(2026, 11, 25, 21, 30)), expiresAt: BigInt(Date.UTC(2027, 0, 1, 21, 30)) };
+  const [announced, ...none] = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: '' });
+  assert.equal(none.length, 0);
+  assert.match(announced, /^🔧 New code is announced for this station: .*It can go in from 2026-12-25 21:30 UTC \(\w{3}, Dec 2[56], \d{1,2}:\d{2}\s[AP]M your time\)\. Until then the station keeps the code it has\.$/);
+  assert.ok(announced.includes(`${TEMPLATE} (fingerprint ${TEMPLATE_SHA256.slice(0, 12)}…), published by Koinos Tools`));
+  assert.match(stationNotices({ upgradeLevel: 'ready', upgrade })[0], /at any moment now, until 2027-01-01 21:30 UTC \(.* your time\)\./);
+  const both = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: ALLOWANCE_UNCHECKED });
+  assert.equal(both.length, 2);
+  assert.match(both[0], /^⚠️ This node could not check .*Don't buy a plan or send it KOIN/, 'the warning about money comes first');
+  for (const upgradeLevel of ['upgradeable', 'sealed']) assert.deepEqual(stationNotices({ upgradeLevel, upgrade, allowanceWarning: '' }), []);
+  assert.deepEqual(stationNotices(null), []);
+});
