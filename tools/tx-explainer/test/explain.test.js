@@ -325,6 +325,14 @@ test('a token\'s own name warnings show up: a disguised symbol is a danger, neve
     assert.equal(w[0].level, level);
     assert.equal(r.verdict.level, 'danger', 'the verdict is never calmer than the warning');
   }
+  // A symbol with a right-to-left override: no hidden character reaches any warning line, and the symbol's own
+  // words never pick the level.
+  {
+    const symbol = 'USD\u202eT hidden characters';
+    const chain = { contracts: { [T]: { codeSha256: hex('t'), flags: {} } }, tokens: { [T]: { symbol, decimals: 2 } } };
+    const r = await explainTransaction({ transaction: tx(A, [await call('kcs4', T, 'transfer', { from: A, to: B, value: '250' })]) }, online(chain));
+    for (const w of r.operations[0].warnings) assert.doesNotMatch(w.text, /[\u202a-\u202e\u2066-\u2069\u200b]/, w.text);
+  }
   // A plain new name keeps only the calm note.
   const chain = { contracts: { [T]: { codeSha256: hex('t'), flags: {} } }, tokens: { [T]: { symbol: 'NEW', decimals: 2 } } };
   const r = await explainTransaction({ transaction: tx(A, [await call('kcs4', T, 'transfer', { from: A, to: B, value: '250' })]) }, online(chain));

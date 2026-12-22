@@ -24,7 +24,7 @@ import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRp
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
-import { tokenText } from '../../kit/src/text.js';
+import { plainText, tokenText } from '../../kit/src/text.js';
 import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
@@ -274,9 +274,11 @@ function tokenWarnings(token, address) {
   // hide a look-alike past what the check reads); others are a warning. Each is said once.
   if (c && c.status !== 'known-lookalike') {
     for (const w of c.warnings ?? []) {
-      const text = String(w).slice(0, 300);
-      if (out.some((x) => x.text === text)) continue;
-      out.push({ level: /other alphabets|hidden characters|characters long/.test(text) ? 'danger' : 'warning', text });
+      // One plain line (a symbol inside it can carry hidden or right-to-left characters), cut whole characters only.
+      const text = [...plainText(w)].slice(0, 300).join('');
+      if (!text || out.some((x) => x.text === text)) continue;
+      // The level comes from which warning it is (the list's own opening words), never from the symbol inside it.
+      out.push({ level: /^Its symbol (uses letters from other alphabets|is [\d,]+ characters long)/.test(text) ? 'danger' : 'warning', text });
     }
   }
   return out;
