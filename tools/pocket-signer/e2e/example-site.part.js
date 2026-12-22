@@ -208,6 +208,19 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     await answered(before);
   });
 
+  await t.test('a readable call we have no sentence for: the fixed line, the details open, and the green line points to them', async () => {
+    const { operation } = await pool.functions.transfer_shares({ from: me.getAddress(), to: me.getAddress(), token_a: KOIN_MAINNET, token_b: VHP, shares: '1' }, { onlyOperation: true });
+    const before = await ask(await prepared(me.getAddress(), operation));
+    const box = await readBox();
+    assert.equal(box.headline, 'Pocket Signer cannot put this into plain words. Read Every detail below.');
+    assert.equal(box.open, true);
+    const verdict = await popup.textContent('#verdict');
+    assert.doesNotMatch(verdict, /addresses above/, 'never points up at a line with no amounts');
+    assert.match(verdict, /^Nothing worrying found .*under Every detail below\.$/, verdict);
+    await popup.click('#cancel');
+    await answered(before);
+  });
+
   await t.test('several actions: one numbered sentence each', async () => {
     const koin = new Contract({ id: KOIN_MAINNET, abi: utils.tokenAbi });
     const send = (await koin.functions.transfer({ from: me.getAddress(), to: other, value: '250000000' }, { onlyOperation: true })).operation;
