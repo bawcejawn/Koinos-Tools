@@ -396,6 +396,21 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.match(await page.textContent('#where'), /Koinos mainnet/);
       assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
     }
+    // a shared link never opens on the choices with its answer hidden
+    for (const [link, k] of [['airdrop-claims/?id=3', 0], ['airdrop-claims/?address=1BadAddress', 0], ['multisig/?wallet=1BadAddress', 0],
+      ['token-lock/?lock=1BadAddress', 0], ['community-polls/?poll=1BadAddress', 0], ['community-polls/?poll=1BadAddress&item=3', 1]]) {
+      await page.goto(`${base}${link}`);
+      await page.waitForSelector('nav.wizard-nav');
+      assert.deepEqual(await shown(), [k], link);
+    }
+    // Connect Kondor and the network are in sight in every job that signs with them
+    await page.goto(`${base}token-launch/`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+    for (const [job, sees] of [['launch', true], ['manage', true], ['pool', true], ['split', false]]) {
+      await page.click(`nav.jobs [data-name="${job}"]`);
+      assert.equal(await page.isVisible('#connect'), sees, `${job}: Connect Kondor`);
+      assert.equal(await page.isVisible('#where'), sees, `${job}: the mainnet line`);
+    }
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [2], 'a link to a token opens Manage a token');

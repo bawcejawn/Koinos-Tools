@@ -67,11 +67,19 @@
       <button type="button" class="path-tile" data-mode="bracket" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏆</span><strong>Bracket</strong><span>Who plays whom in a tournament</span></button>
     </div>
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where good">✅ <strong>Free, with real Koinos blocks.</strong> No wallet, nothing to set up.</p>
+    <p id="where" class="where good">✅ <strong>Free, with real Koinos blocks.</strong> No wallet, nothing to set up.</p>
     <section class="step-card">
     <h3>1. The entries</h3>
     <p><button type="button" id="sample-draw" class="secondary">▶ Watch a sample draw first</button> <span class="hint">8 made-up names, 2 winners, a few seconds.</span></p>
     <p id="sample-status" class="result" role="status" aria-live="polite"></p>
+    <figure class="sample" id="sample-box" hidden>
+      <span class="sample-tag">Sample, not a real draw</span>
+      <table>
+        <thead><tr><th>Pick</th><th>Entry</th></tr></thead>
+        <tbody id="sample-picks"></tbody>
+      </table>
+      <p>These blocks already existed, so a sample proves nothing. In your giveaway you lock the list first, and the blocks come after.</p>
+    </figure>
     <div class="form">
       <label for="entries">Entries, one per line</label>
       <textarea id="entries" rows="8" spellcheck="false" autocomplete="off" placeholder="alice&#10;bob&#10;carol"></textarea>
@@ -139,7 +147,6 @@
       <button type="button" id="draw">Draw</button>
     </div>
     <p id="draw-status" class="result" role="status" aria-live="polite"></p>
-    <p id="sample-note" class="notice" hidden>👀 This was only a sample. It used blocks that already existed, so it proves nothing. In your giveaway you lock the list first, and the blocks come after.</p>
     <div id="result-box" hidden>
       <table>
         <thead><tr><th>Pick</th><th>Entry</th></tr></thead>

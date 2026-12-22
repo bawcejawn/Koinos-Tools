@@ -111,19 +111,26 @@ globalThis.document?.addEventListener('click', (e) => {
 
 /**
  * Keeps the line that says where a page runs true: on a test network it says so, and the folded network choice opens.
- * network: the network <select>; line: the page's #where line, which describes mainnet.
+ * network: the network <select>; line: the page's #where line, which describes mainnet; words: { local, custom } for a
+ * page that needs its own. A page where "another node" may be mainnet passes `custom` (never "fake coins" before the node
+ * has said its chain id) and calls the answer with 'mainnet' or 'test' once it knows.
  */
-export function networkLine(network, line) {
+export function networkLine(network, line, words = {}) {
   const own = [line.className, ...line.childNodes];
-  const show = () => {
+  const local = words.local ?? '🧪 Practice: you are on a test chain with fake coins, not on Koinos mainnet.';
+  const show = (found) => {
     const mainnet = network.value === 'mainnet';
     line.className = mainnet ? own[0] : 'where unsure';
-    line.replaceChildren(...(mainnet ? own.slice(1) : ['🧪 Practice: you are on a test chain with fake coins, not on Koinos mainnet.']));
+    let text = local;
+    if (network.value === 'custom' && words.custom && found !== 'test') text = found === 'mainnet' ? REAL_NODE : words.custom;
+    line.replaceChildren(...(mainnet ? own.slice(1) : [text]));
     if (!mainnet) network.closest('details')?.setAttribute('open', '');
   };
-  network.addEventListener('change', show);
+  network.addEventListener('change', () => show());
   show();
+  return show;
 }
+const REAL_NODE = '⚠️ Your node is on Koinos mainnet: what you send here is real and can not be undone.';
 
 /**
  * Shows a message right under the button that was pressed. On a page with steps the status line can be in another step,

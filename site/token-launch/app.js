@@ -175,11 +175,11 @@ function fillAccounts() {
 
 $('connect').addEventListener('click', async () => {
   if (!walletReady()) {
-    say('launch-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    say('connect-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
   setBusy(true);
-  say('launch-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
+  say('connect-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
   try {
     const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
@@ -189,11 +189,11 @@ $('connect').addEventListener('click', async () => {
     fillAccounts();
     payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
-    say('launch-status', state.accounts.length < 2
+    say('connect-status', state.accounts.length < 2
       ? 'Only one account was shared. Share both your main wallet and a NEW account for the token (Connect again).'
       : 'Connected. Pick the token account and your main wallet, then press Review.', state.accounts.length < 2 ? 'bad' : 'ok');
   } catch (e) {
-    say('launch-status', describeError(e, 'connect'), 'bad');
+    say('connect-status', describeError(e, 'connect'), 'bad');
   } finally {
     setBusy(false);
   }
@@ -513,7 +513,7 @@ function showLiquidity() {
   const token = state.token;
   if (pickNetwork().network !== 'mainnet') {
     box.className = 'answer unsure';
-    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" under "Advanced: network" in the Launch step, then read your token in "Manage my token".' }));
+    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" under "Advanced: network" at the top, then read your token in "Manage a token".' }));
     return;
   }
   if (!token || token.network !== 'mainnet') {

@@ -97,6 +97,9 @@ function updateStart() {
   for (const r of document.querySelectorAll('input[name="deliver"]')) r.disabled = state.busy || Boolean(state.plan?.saved?.progress?.some((x) => x) || loadClaim(state.plan?.id)?.progress?.some((x) => x));
 }
 
+// The top line says which network this is. Your own node may be mainnet: it says so once the node has told its chain id.
+const showNetwork = networkLine($('network'), $('where'), { custom: '❓ Your own node. Check a token first: then this line says if it is Koinos mainnet or a test chain.' });
+
 // Which node and network the person picked. For "another node", its chain id decides.
 async function pickNode() {
   const choice = $('network').value;
@@ -110,11 +113,13 @@ async function pickNode() {
   const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  showNetwork(network);
   return { provider, url: urls[0], network, chainId, custom: choice === 'custom' };
 }
 
 // Anything that depends on the network starts over when it changes.
 function resetFromNetwork() {
+  showNetwork();
   state.node = null;
   state.audit = null;
   state.plan = null;
@@ -897,7 +902,7 @@ if (linked && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(linked)) $('token').value = 
 if (params.get('network') === 'local') $('network').value = 'local';
 // A browser may restore the form after a reload: show the fields that go with what is picked.
 $('custom-row').hidden = $('network').value !== 'custom';
-networkLine($('network'), $('where'));
+showNetwork();
 {
   const holders = document.querySelector('input[name="source"]:checked')?.value === 'holders';
   $('list-box').hidden = holders;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { manaWords, payerPicker, sayAt, signSteps } from '../site/assets/setup-help.js';
+import { manaWords, networkLine, payerPicker, sayAt, signSteps } from '../site/assets/setup-help.js';
 
 const [MAIN, NEW, THIRD] = ['1Main', '1New', '1Third'];
 const E8 = 10n ** 8n;
@@ -92,6 +92,33 @@ test('every "set up your own" page has the payer picker, a way in from step 1 an
       assert.match(app, /networkLine\(\$\('network'\), \$\('where'\)\)/, `${id}: the top line says which network, also on a test chain`);
     }
   }
+});
+
+test('networkLine: your own node is never called a test chain before it has said so (it may be mainnet)', () => {
+  const line = { className: 'where good', childNodes: ['Works on Koinos mainnet.'], replaceChildren(...c) { this.childNodes = c; } };
+  const network = { value: 'mainnet', closest: () => null, addEventListener(_, f) { this.changed = f; } };
+  const text = () => line.childNodes.join('');
+  const pick = (v) => { network.value = v; network.changed({ type: 'change' }); };
+  const show = networkLine(network, line, { custom: 'Your own node: check a token first.' });
+  assert.equal(text(), 'Works on Koinos mainnet.');
+  pick('local');
+  assert.match(text(), /fake coins/);
+  pick('custom');
+  assert.equal(text(), 'Your own node: check a token first.');
+  show('mainnet');
+  assert.match(text(), /on Koinos mainnet: what you send here is real/);
+  assert.doesNotMatch(text(), /fake|test chain/);
+  show('test');
+  assert.match(text(), /fake coins/);
+  show(); // another address typed: unknown again
+  assert.equal(text(), 'Your own node: check a token first.');
+  pick('mainnet');
+  assert.equal(text(), 'Works on Koinos mainnet.');
+  assert.equal(line.className, 'where good');
+  // every page where "another node" may be mainnet passes its own words
+  const airdrop = readFileSync(new URL('../site/airdrop/app.js', import.meta.url), 'utf8');
+  assert.match(airdrop, /networkLine\(\$\('network'\), \$\('where'\), \{ custom: /);
+  assert.match(airdrop, /showNetwork\(network\);/);
 });
 
 test('sayAt: a message about a pressed button shows in the step the person is on, never only in another step', () => {

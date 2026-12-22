@@ -5,6 +5,7 @@
 import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
 import { BLOCK_MS, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { networkLine } from '../assets/setup-help.js';
 import { linkWithList, listFromHash, unpackList } from '../lib/tools/raffle/src/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,7 +107,6 @@ function changed() {
   stopWaiting();
   $('announce-box').hidden = true;
   $('result-box').hidden = true;
-  $('sample-note').hidden = true;
   say('lock-status', '');
   say('draw-status', '');
 }
@@ -211,8 +211,7 @@ $('download').addEventListener('click', () => {
 
 // ---------- draw ----------
 
-function showResult(r, blocks, net, start) {
-  const body = $('picks');
+function fillPicks(body, r) {
   body.replaceChildren();
   const row = (label, id) => {
     const tr = document.createElement('tr');
@@ -225,6 +224,10 @@ function showResult(r, blocks, net, start) {
   };
   r.winners.forEach((w, i) => row(r.winners.length === 1 ? 'Winner' : `Winner ${i + 1}`, w));
   r.alternates.forEach((a, i) => row(`Alternate ${i + 1}`, a));
+}
+
+function showResult(r, blocks, net, start) {
+  fillPicks($('picks'), r);
   const made = new Date(blocks[0].time).toUTCString();
   $('result').textContent = `${resultText(r, { start, heights: blocks.map((b) => b.height), networkLabel: net.label })}\nBlock ${start} was made ${made}: the fingerprint must have been posted before that.`;
   $('result-box').hidden = false;
@@ -276,37 +279,29 @@ $('draw').addEventListener('click', () => {
 
 // ---------- a sample draw ----------
 
-// Shows how a draw looks, with made-up names and blocks that are already final. The page says it proves nothing.
+// Shows how a draw looks, with made-up names and blocks that are already final. It has a box of its own, with nothing
+// to copy: it never touches the list, the fingerprint or the result of a real raffle.
 const SAMPLE = ['Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
-const SAMPLE_BACK = 10; // blocks before the newest final one, so all five deciding blocks are final
+const SAMPLE_BACK = 10; // blocks before the newest final one, so all the deciding blocks are final
 
 $('sample-draw').addEventListener('click', async () => {
   if (state.busy) return;
-  const own = $('entries').value.trim();
-  if (own && own !== SAMPLE.join('\n')) {
-    say('sample-status', 'You already have a list below. Empty it first, so the sample does not replace it.', 'bad');
-    return;
-  }
-  changed();
   setBusy(true);
+  $('sample-box').hidden = true;
   say('sample-status', 'Drawing…');
   try {
     const net = pickNetwork();
     const head = await readHead(net.rpc);
     const start = head.irreversible - SAMPLE_BACK;
     if (start < 1) throw new Error('This chain is too new for a sample draw. Try again in a few minutes.');
-    $('entries').value = SAMPLE.join('\n');
-    $('winners').value = '2';
-    showCount();
-    $('hash').value = (await hashEntries(entries())).hashHex;
-    $('start').value = String(start);
-    await tryDraw();
-    $('sample-note').hidden = false;
+    const blocks = await readDecidingBlocks(net.rpc, start);
+    if (!blocks.ready) throw new Error('The blocks for the sample are not final yet. Try again in a minute.');
+    const { hashHex } = await hashEntries(SAMPLE);
+    const r = await draw({ ids: SAMPLE, blockIds: blocks.blocks.map((b) => b.id), publishedHash: hashHex, winners: 2 });
+    fillPicks($('sample-picks'), r);
+    $('sample-box').hidden = false;
     say('sample-status', '');
-    window.location.hash = 'sample-note'; // the step guide opens the step that holds it
-    history.replaceState(null, '', window.location.pathname + window.location.search);
   } catch (e) {
-    $('result-box').hidden = true;
     say('sample-status', nodeError(e), 'bad');
   } finally {
     setBusy(false);
@@ -330,6 +325,10 @@ if (linkNode || params.get('network') === 'local') {
   const network = $('network');
   network.closest('details')?.setAttribute('open', '');
 }
+networkLine($('network'), $('where'), {
+  local: '🧪 Practice: a raffle with blocks of a test chain, not Koinos mainnet.',
+  custom: '🧪 Your own node, for a test chain raffle. These are not the official Koinos mainnet blocks.',
+});
 const packed = listFromHash(window.location.hash);
 if (params.get('hash')) {
   const load = packed

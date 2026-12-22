@@ -423,7 +423,7 @@ $('open-item').addEventListener('click', async () => {
     if (r.item) {
       $('item-id').value = String(r.item.id);
       await showItems([r.item], state.poll);
-      say('open-status', `Done: question ${r.item.id} is open for votes (block ${r.blockNumber}). Share the link in step 2.`, 'ok');
+      say('open-status', `Done: question ${r.item.id} is open for votes (block ${r.blockNumber}). Share the link shown under it.`, 'ok');
     } else {
       say('open-status', `Sent (block ${r.blockNumber}). Press Newest questions to see it.`, 'ok');
     }
@@ -497,6 +497,7 @@ ownerButton('cancel-upgrade', 'cancel_upgrade');
 // ---------- make a new poll ----------
 
 function unreviewDeploy() {
+  $('new-share-box').hidden = true;
   state.deployReviewed = null;
   $('deploy-review').replaceChildren();
   $('deploy-review').className = '';
@@ -559,9 +560,9 @@ $('deploy').addEventListener('click', async () => {
     forgetPoll();
     await openPoll();
     await showItems([], state.poll);
-    $('share-link').textContent = shareLink(net, r.poll);
-    $('share-box').hidden = false;
-    say('deploy-status', `Done: the poll is at ${r.poll} (block ${r.blockNumber}). Its address is filled in above. Ask your first question in step 3.`, 'ok');
+    $('new-share-link').textContent = shareLink(net, r.poll); // here, so the step and its "Done" stay in sight
+    $('new-share-box').hidden = false;
+    say('deploy-status', `Done: the poll is at ${r.poll} (block ${r.blockNumber}). Share the link below with your community, and pick Ask a question at the top to ask the first one.`, 'ok');
   } catch (e) {
     say('deploy-status', describeError(e, step), 'bad');
     unreviewDeploy();
@@ -595,7 +596,10 @@ $('custom-row').hidden = $('network').value !== 'custom';
 networkLine($('network'), $('where'));
 showPaused();
 if (ADDRESS.test(params.get('poll') ?? '')) $('poll').value = params.get('poll');
-if (/^\d{1,19}$/.test(params.get('item') ?? '')) $('item-id').value = params.get('item');
+if (/^\d{1,19}$/.test(params.get('item') ?? '')) {
+  $('item-id').value = params.get('item');
+  $('poll-step').removeAttribute('data-wizard-param'); // a link to one question opens the questions
+}
 loadTokenList();
 if ($('poll').value) {
   // A link to someone else's node is not opened by itself (it would tell that node you visited): press Open.

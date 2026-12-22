@@ -68,7 +68,29 @@
       <button type="button" class="path-tile" data-name="pool" data-steps="3 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">💧</span><strong>Let people trade it</strong><span>Add it to a pool</span></button>
       <button type="button" class="path-tile" data-name="split" data-steps="5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🔀</span><strong>Split the tax</strong><span>Share it out by fixed rules</span></button>
     </nav>
-    <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
+    <p id="where" data-job="launch manage pool" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
+    <div data-job="launch manage pool">
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <p id="connect-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <details class="advanced">
+      <summary>Advanced: network</summary>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses this if the node turns out to be mainnet. Use only a node you
+          trust, such as your own.</p>
+      </div>
+    </details>
     <section class="step-card">
     <h3>Your token</h3>
     <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by your main wallet: hold about 70 KOIN there on mainnet (checking today's price…). 1 KOIN gives up to 1 Mana. Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days. <a href="../mana-calculator/">What is Mana?</a></p>
@@ -162,10 +184,6 @@
       <label><input id="lock-code" type="checkbox" checked> Lock the code forever (recommended)</label>
       <p class="hint">Nobody can ever change the token's code, not even you. Buyers trust this most. You can also lock
         it later.</p>
-      <div class="row">
-        <button type="button" id="connect">Connect Kondor</button>
-        <span id="connected" class="hint"></span>
-      </div>
       <label for="token-account">Token account (a new, empty account)</label>
       <select id="token-account"><option value="">Connect Kondor first</option></select>
       <label for="owner">Owner (your main wallet: gets every token, manages the taxes)</label>
@@ -173,21 +191,6 @@
       <label for="setup-payer">Who pays the Mana</label>
       <select id="setup-payer"><option value="">Connect Kondor first</option></select>
       <p class="result" id="mana-need" role="status" aria-live="polite"></p>
-      <details class="advanced">
-        <summary>Advanced: network</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-          <option value="custom">Another test node…</option>
-        </select>
-        <div id="custom-row" hidden>
-          <label for="custom-url">Node address</label>
-          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-          <p class="hint">Test chains only: the page refuses this if the node turns out to be mainnet. Use only a node you
-            trust, such as your own.</p>
-        </div>
-      </details>
       <p class="hint">Launching needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="row">
         <button type="button" id="review" class="secondary">Review</button>
@@ -342,6 +345,7 @@
       <li>⏱️ Runs once an hour, by anyone</li>
       <li>🔒 Sealed, no owner</li>
     </ul>
+    <p class="hint">Made for tokens launched on this page. A token that takes a fee on every send does not fit: wallets would get less than their share, and a staking part would stop the runs.</p>
     <p class="where">Set-up on mainnet opens after the contract audit; test chains work now. Reading and running a splitter work everywhere.</p>
     <div class="form" id="split-form">
       <label for="split-token">Your token's address</label>
