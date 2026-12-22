@@ -16,6 +16,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { createReader } from '../../kit/src/chain-read.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { RAW_PLANTER_ABI } from '../../escrow/e2e/contracts/raw-planter/abi.js';
 import { GAME_KIT_ABI } from '../src/abi.js';
 import { SHORT_DAY_MS, buildAttackContract, buildShortDayGame } from './build-test-contracts.js';
 import { TEMPLATE_SHA256, badgeIds, readBadges, readBoard, readGame, readPlayer, readScore } from '../src/game-kit.js';
@@ -93,7 +94,7 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.game, G);
     t.diagnostic(`make a game used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 0n, maxScore: 0n });
+    assert.deepEqual(d.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/2', setupTransaction: utils.encodeBase64url(Buffer.from(d.transactionId.slice(2), 'hex')), setupHeight: BigInt(d.blockNumber), ownerScores: false, players: 0n, maxScore: 0n });
     await assert.rejects(deployGame({ provider, reader, signer: gameKey, bytecode, network: 'test', form }), /already has a contract/);
   });
 
@@ -119,12 +120,15 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }
   });
 
-  await t.test('a game uploaded the unsealed way is refused by the reader', async () => {
+  await t.test('a game uploaded the unsealed way can\'t be set up, and the reader refuses it', async () => {
     const other = await chain.newAccount({ koin: '500', token: '0' });
     other.provider = provider;
     const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsealed', owner: O, owner_scores: false });
+    for (const s of ['authorizes_call_contract', 'authorizes_transaction_application', 'authorizes_upload_contract']) {
+      assert.match(await raw(other, [{ upload_contract: { ...ops[0].upload_contract, [s]: false } }, ops[1]]), /all three 'authorizes' options on/, s);
+    }
     ops[0].upload_contract.authorizes_upload_contract = false;
-    assert.equal(await raw(other, ops), 'ok');
+    assert.equal(await raw(other, [ops[0]]), 'ok');
     const r = await readGame(reader, other.getAddress());
     assert.equal(r.ok, false);
     assert.match(r.reason, /sealed way/);
@@ -145,6 +149,38 @@ test('game kit on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const out = (await koin.functions.transfer({ from: G, to: O, value: '1' }, { onlyOperation: true })).operation;
     assert.notEqual(await raw(gameKey, [out]), 'ok');
     assert.ok(BigInt((await koin.functions.balanceOf({ owner: G })).result?.value ?? '0') > 0n, 'the game account still holds its KOIN');
+  });
+
+  await t.test('set up refuses an address that already holds records, in any space; on an empty one it passes the set-up check', async () => {
+    const planter = utils.encodeBase64url(buildAttackContract('raw-planter'));
+    const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(v)); return b; };
+    const who = Buffer.from(utils.decodeBase58(alice.getAddress()));
+    const num = (field, v) => Uint8Array.from([field << 3, v]);
+    const start = async (records) => {
+      const key = await chain.newAccount({ koin: '900', token: '0' });
+      key.provider = provider;
+      const id = key.getAddress();
+      if (records.length) {
+        const c = new Contract({ id, abi: RAW_PLANTER_ABI });
+        const ops = [{ upload_contract: { contract_id: id, bytecode: planter, abi: '{}' } }];
+        for (const [space, k, v] of records) ops.push((await c.functions.plant({ space, key: utils.encodeBase64url(k), value: utils.encodeBase64url(v) }, { onlyOperation: true })).operation);
+        assert.equal(await raw(key, ops), 'ok');
+      }
+      return { id, status: await raw(key, await buildDeployOperations(id, bytecode, { name: 'Clean', owner: O, owner_scores: false })) };
+    };
+    for (const [space, k, v] of [[1, who, num(1, 9)], [2, Uint8Array.from([5]), num(1, 5)], [3, Buffer.concat([u64(7), who]), num(2, 9)], [4, u64(7), num(1, 7)], [5, Buffer.concat([u64(7), u64(1), u64(1), who]), num(1, 1)]]) {
+      const r = await start([[space, k, v]]);
+      assert.match(r.status, /already holds data from other code/, `space ${space}`);
+      assert.equal((await readGame(reader, r.id)).ok, false);
+    }
+    // settings left by other code: set-up says it is done, and the reader refuses it (no real set-up transaction)
+    const fake = await start([[0, new Uint8Array(0), Uint8Array.from([18, 25, ...who])]]);
+    assert.match(fake.status, /already set up/);
+    const clean = await start([]);
+    assert.equal(clean.status, 'ok');
+    const g = await readGame(reader, clean.id);
+    assert.equal(g.ok, true, g.reason);
+    assert.ok(g.settings.setupHeight > 0n && g.settings.setupTransaction);
   });
 
   await t.test('check-ins: once a day, signed by the player; the first one counts a new player', async () => {

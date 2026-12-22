@@ -140,3 +140,18 @@ test('the top 10 in plain JavaScript: the same steps as the contract, most damag
   assert.ok(src.includes('if (i == pos) top.push(makeEntry(args.player, total));'));
   assert.ok(src.includes('if (pos == kept.length && top.length < TOP_SIZE) top.push(makeEntry(args.player, total));'));
 });
+
+test('set up only from a clean start: every record space is checked empty, all three switches on, and the transaction is saved', () => {
+  const clean = src.slice(src.indexOf('  _requireCleanStart('), src.indexOf('\n  }\n', src.indexOf('  _requireCleanStart(')));
+  const maps = [...src.matchAll(/^ {2}(\w+): Storage\.Map</gm)].map((m) => m[1]);
+  assert.equal(maps.length, 3);
+  for (const m of maps) assert.ok(clean.includes(`this.${m}.getNext(empty) == null`), m);
+  for (const s of ['call_contract', 'transaction_application', 'upload_contract']) assert.ok(clean.includes(`meta!.authorizes_${s}`), s);
+  const b = body('initialize');
+  assert.match(b, /this\._requireCleanStart\(\);/);
+  assert.match(b, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;\s*n\.setup_height = this\._height\(\);\s*this\.settings\.put\(n\);/);
+  assert.match(b, /const n = new \w+\.settings\(\);/, 'starts from new settings');
+  assert.match(clean, /this\.boss\.get\(\)!\.round == 0/);
+  assert.match(b, /const b = new bossraid\.boss\(\);/);
+  assert.ok(!TEMPLATE_CODE['459b218f34921d207f236714e1503964ebbc9906bc77443cf7919a0687d6e0b1'], 'build /2 is not accepted');
+});
