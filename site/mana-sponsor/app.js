@@ -45,7 +45,8 @@ function choosePath(path, { picked = false, scroll = false } = {}) {
   if (picked) state.picked = true;
   for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === path));
   for (const panel of document.querySelectorAll('.ms-panel')) panel.hidden = !ALL_PANELS && panel.dataset.panel !== path;
-  if (scroll) $(`panel-${path}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // No wallet yet? The next thing to do is the station and wallet row, above the panel.
+  if (scroll) (path !== 'new' && !$('wallet').value ? $('station-row').parentElement : $(`panel-${path}`)).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // A new tab drops a box made on another tab: Sign never sits under a panel it did not come from.

@@ -3,7 +3,7 @@
 
 import {
   KOIN, MAINNET_CHAIN_ID, VENUE, candidates, changes, describeDrop, findDrops, formatKoin, parseHistory, parseLatest,
-  poolName, readChainId, readDepth, short, wholeKoin, sellBeforeDrop, arrangePools,
+  poolName, readChainId, readDepth, short, wholeKoin, sellBeforeDrop, arrangePools, verdict,
 } from '../lib/tools/pool-depth/src/depth.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
@@ -104,7 +104,7 @@ async function showPublished() {
     if (!latest) throw new Error('no data');
     history = hist;
     const pools = latest.pools;
-    render({ pools, drops: latest.drops, checkedAt: latest.checkedAt, changes: changes(history, pools.map((p) => ({ ...p, koin: BigInt(p.koin) * 100_000_000n })), latest.checkedAt), source: 'published', onMainnet: true });
+    render({ pools, drops: latest.drops, checkedAt: latest.checkedAt, changes: changes(history, pools.map((p) => ({ ...p, koin: BigInt(p.koin) * 100_000_000n })), latest.checkedAt), source: 'published', onMainnet: true, unread: latest.unread });
     say(`Newest check: ${ago(latest.checkedAt)}. Nothing was signed or sent.`, 'ok');
     if (Date.now() - latest.checkedAt > OLD_CHECK_MS) await checkNow();
   } catch {
@@ -191,7 +191,7 @@ function card(p, change, dropped, onMainnet, biggest = p.koin) {
 
 function render(data) {
   lastShown = data;
-  const { pools: all, drops, checkedAt, changes: ch, source, onMainnet, problems = [] } = data;
+  const { pools: all, drops, checkedAt, changes: ch, source, onMainnet, problems = [], unread = 0 } = data;
   const pools = all;
   const shown = arrangePools(all, { filter: ui.filter?.value ?? '', order: ui.order?.value ?? 'koin' });
   const biggest = Math.max(1, ...all.map((p) => p.koin));
@@ -206,17 +206,13 @@ function render(data) {
   const total = pools.reduce((s, p) => s + p.koin, 0);
   const afp = pools.filter((p) => p.venue === 'afp');
   const kdx = pools.filter((p) => p.venue === 'koindx');
-    // "No pool was drained" is only said when the day before is known for most pools; a missing history is never good news.
-  const known = pools.filter((p) => ch[p.id] && ch[p.id].ms >= 20 * 3600_000).length;
-  const verdict = drops.length ? 'Look before you swap: a pool lost a lot of KOIN.'
-    : known >= pools.length / 2 && !problems.length ? 'No pool lost a big part of its KOIN in the last day.'
-      : 'Here is what the pools hold now. There is not enough history yet to say what changed in a day.';
+  const answer = verdict({ pools, drops, changes: ch, unread: problems.length + unread, checkedAt, now: Date.now() });
   ui.summary.replaceChildren(
-    el('p', { class: 'answer-big' }, el('strong', { text: verdict })),
+    el('p', { class: 'answer-big' }, el('strong', { text: answer.text })),
     el('p', {}, el('strong', { text: `${pools.length} KOIN pool${pools.length === 1 ? '' : 's'} hold ${formatKoin(total)}.` })),
     el('p', { text: `${VENUE.afp}: ${afp.length} pool${afp.length === 1 ? '' : 's'}, ${formatKoin(afp.reduce((s, p) => s + p.koin, 0))}. ${VENUE.koindx}: ${kdx.length}, ${formatKoin(kdx.reduce((s, p) => s + p.koin, 0))}.` }),
     el('p', { class: 'hint', text: `Checked ${ago(checkedAt)}.` }));
-  ui.summary.className = `answer ${drops.length ? 'unsure' : known >= pools.length / 2 && !problems.length ? 'good' : ''}`.trim();
+  ui.summary.className = answer.level === 'unknown' ? 'answer' : `answer ${answer.level}`;
   const dropOf = (id) => drops.find((d) => d.id === id);
   const afpShown = shown.filter((p) => p.venue === 'afp');
   const kdxShown = shown.filter((p) => p.venue === 'koindx');
