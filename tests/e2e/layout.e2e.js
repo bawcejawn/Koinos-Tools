@@ -402,7 +402,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     assert.deepEqual(await shown(), [1]);
     assert.equal(await page.locator('.wizard-missing').count(), 0);
     await page.goto(`${base}dao-voting/?proposal=1`);
-    await page.waitForSelector('nav.wizard-nav');
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step');
     assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: /, 'and picks the Vote job');
     // a page with jobs asks first, then shows only that job's steps

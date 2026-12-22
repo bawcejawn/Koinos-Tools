@@ -92,17 +92,6 @@
             <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
           </div>
         </div>
-        <details class="advanced">
-          <summary>Advanced: network (default: Koinos mainnet)</summary>
-          <label for="network">Network</label>
-          <select id="network">
-            <option value="mainnet">Koinos mainnet</option>
-            <option value="local">Local test chain (this computer)</option>
-            <option value="custom">Another node</option>
-          </select>
-          <p id="custom-row" hidden><label for="custom-url">Node address</label>
-            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200"></p>
-        </details>
 
         <div id="station-card" class="ms-dash" hidden>
           <div id="station-notices" class="ms-more" role="status" hidden></div>
@@ -132,6 +121,17 @@
           <span aria-hidden="true">⛽</span>
           <p><strong>No station open yet.</strong> Pick a station above (or "Another station" to type its address) to see its Mana, its prices and what it gives your wallet.</p>
         </div>
+        <details class="advanced">
+          <summary>Advanced: network (default: Koinos mainnet)</summary>
+          <label for="network">Network</label>
+          <select id="network">
+            <option value="mainnet">Koinos mainnet</option>
+            <option value="local">Local test chain (this computer)</option>
+            <option value="custom">Another node</option>
+          </select>
+          <p id="custom-row" hidden><label for="custom-url">Node address</label>
+            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200"></p>
+        </details>
 
         <div id="panel-get" class="ms-panel" data-panel="get">
           <div class="ms-shop">

@@ -167,3 +167,8 @@ test('an answer that comes late never fills the check box: every ask is numbered
   assert.match(app, /if \(address !== state\.station\) \{ clearReview\(\);/);
   assert.match(app, /function forgetStation\(\) \{[\s\S]*?clearReview\(\);/);
 });
+
+test('no local name hides current(), the check for a late answer (it did in the gift step)', () => {
+  const app = read('site/mana-sponsor/app.js');
+  assert.equal(app.match(/\b(?:const|let|var) current\b/g)?.length, 1);
+});
