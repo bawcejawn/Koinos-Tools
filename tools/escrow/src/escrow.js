@@ -27,7 +27,7 @@ import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 export const TEMPLATE = 'koinos-tools-escrow/2';
 export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
 // SHA-256 of every escrow build this repo published -> template name. The newest must equal
-// contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
+// contract/wasm.sha256 (a test checks it), so the page never offers code that is not the published build.
 // Version 1 is the live mainnet escrow (DEPLOYMENTS.mainnet): kept so its deals can still be taken, cancelled and
 // returned. Version 2 (audit 2026-12-08): only deal numbers it handed out (AB-101), the taker gets exactly the amount on a take
 // (AB-105), cancel_to (AB-106), a named taker no longer fills that wallet's deal list (AB-111).

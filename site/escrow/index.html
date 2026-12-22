@@ -197,8 +197,8 @@
     <details>
       <summary>For developers</summary>
       <p>The escrow is an AssemblyScript contract (<code>koinos-tools-escrow/2</code>; the live mainnet escrow runs version 1), MIT licensed. Code fingerprint
-        (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible:
-        CI rebuilds it and checks that fingerprint on every change.</p>
+        (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
+        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Rules in the code: <code>create</code> pulls exactly <code>give_amount</code> from the maker (a token that
         delivers less is refused); <code>take</code> sends exactly <code>get_amount</code> from the taker straight to
         the maker and releases the deal's tokens to the taker, in one call; <code>cancel</code> returns the tokens to

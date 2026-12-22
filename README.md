@@ -31,7 +31,7 @@ already has, and link to it or build on it rather than copy it.
 
 | Order | # | Item | Group | Kind | Status |
 |---|---|---|---|---|---|
-| 0 | – | Repo setup: README, rules, tests, CI, website hub | – | setup | done |
+| 0 | – | Repo setup: README, rules, tests, website hub | – | setup | done |
 | 1 | 12 | Local test chain kit: one command starts a private Koinos test chain (Windows friendly) with test tokens. [Guide](https://koinos-tools.pages.dev/local-chain/), [code](tools/local-chain/) | Developer | tool | live |
 | 2 | 11 | koilib fixes: a timeout on node calls and better mana estimates, then offered upstream. [Guide](https://koinos-tools.pages.dev/koilib-fixes/), [code](tools/koilib-fixes/) | Developer | tool | live |
 | 3 | 3 | Allowance checker and revoke: see and cancel KCS-4 allowances a wallet has given, signing in your own wallet. [Page](https://koinos-tools.pages.dev/allowances/), [code](tools/allowances/) | Wallet | tool | live |

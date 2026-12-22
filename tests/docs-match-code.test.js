@@ -84,3 +84,13 @@ test('README.md: every file it links to and every npm script it names exists', (
 test('README.md sends beginners straight to the picture book\'s own site', () => {
   assert.match(read('README.md'), /\[Sam's Big Koinos Day\]\(https:\/\/sams-koinos-book\.pages\.dev\/\)/);
 });
+
+test('contract pages do not claim a CI rebuilds the code (there is none), and do refuse any other build', () => {
+  for (const id of ['community-polls', 'dao-voting', 'escrow', 'multisig', 'token-launch', 'token-lock']) {
+    assert.doesNotMatch(read(`site/${id}/index.html`), /\bCI\b/, id);
+    assert.match(read(`site/${id}/index.html`), /refuses to upload any other code/, id);
+    assert.match(read(`site/${id}/app.js`), /await sha256Hex\(\w+\) !== TEMPLATE_SHA256/, id);
+    assert.match(read(`tools/${id}/e2e/${id}.e2e.js`), /assert\.equal\(got, TEMPLATE_SHA256\)/, `${id}: the end-to-end test checks the rebuilt code`);
+  }
+  assert.doesNotMatch(read('site/tools.json'), /\bour CI\b/);
+});

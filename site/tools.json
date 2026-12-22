@@ -50,7 +50,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch by our CI.",
+      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch.",
       "page": "source-verification"
     },
     {
