@@ -859,11 +859,19 @@ function unconfirmed(id, retryNote, cause) {
 }
 
 // While the transaction is handed over, only the chain's own refusal means it will not land. A timeout ("context deadline
-// exceeded"), a broken answer or words we don't know may still land. A contract may name its own deadline: that is a refusal.
+// exceeded"), a broken answer or words we don't know may still land.
 const REFUSALS = new Set(['mana_reserved', 'rc_limit_over_mana', 'rc_limit_too_low', 'out_of_mana', 'koin_locked', 'nonce', 'reverted']);
+// The chain's own codes for a transaction it did not take (koinos-proto koinos/chain/error.proto; -206 is the limit of
+// waiting transactions). Not here: internal and rpc failures (100, -1000 to -1011, -32603), which say nothing about it.
+const isRefusalCode = (c) => (c >= 101 && c <= 108) || (c >= -206 && c <= -200) || (c >= -1014 && c <= -1012);
 function chainRefused(error) {
   const text = String(error?.message ?? error);
-  return !/deadline exceeded|time[ds]?[ -]?out/i.test(text) && REFUSALS.has(explainError(error)?.kind);
+  let said;
+  try { said = JSON.parse(text); } catch { /* plain words */ }
+  // a contract may use words like "timed out" or "deadline exceeded" itself: its log makes it a refusal
+  if (said?.code === 1 && Array.isArray(said.logs) && said.logs.some((l) => /^transaction reverted/i.test(String(l)))) return true;
+  if (/deadline exceeded|time[ds]?[ -]?out/i.test(text)) return false;
+  return isRefusalCode(said?.code) || REFUSALS.has(explainError(error)?.kind);
 }
 
 // The chain ran it and refused it: nothing moved, but it was sent and its Mana is spent.

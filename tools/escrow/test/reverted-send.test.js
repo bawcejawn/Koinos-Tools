@@ -86,12 +86,19 @@ for (const [what, send] of Object.entries(SENDS)) {
 }
 
 const LOST = ['request timed out', 'rpc failed, context deadline exceeded', 'Unexpected token \'r\', "rpc failed"... is not valid JSON', 'undefined error', '{"error":"rpc failed, context deadline exceeded","code":-32603}',
-  '{"error":"insufficient rc: request timed out","code":1}'];
+  '{"error":"insufficient rc: request timed out","code":1}', '{"error":"rpc failure","code":-1008}', '{"error":"internal error","code":-32603}', '{"error":"internal error","code":100}'];
 const REFUSED = {
   '{"error":"insufficient pending account resources","code":104}': /still held for an earlier transaction.*Nothing was sent/,
   '{"error":"invalid transaction nonce","code":108}': /was not accepted/,
   // a contract that names its deadline refused it: not a timeout
   '{"error":"this deal\'s deadline has passed","code":1,"logs":["transaction reverted: this deal\'s deadline has passed"]}': /refused this transaction: this deal's deadline has passed/,
+  '{"error":"the auction timed out","code":1,"logs":["transaction reverted: the auction timed out"]}': /refused this transaction: the auction timed out/,
+  '{"error":"swap deadline exceeded","code":1,"logs":["transaction reverted: swap deadline exceeded"]}': /refused this transaction: swap deadline exceeded/,
+  // refusals known by the chain's code alone
+  '{"error":"pending transaction limit exceeded","code":-206,"logs":[]}': /pending transaction limit exceeded/,
+  '{"error":"signature is not valid","code":-202}': /signature is not valid/,
+  '{"error":"network bandwidth limit exceeded","code":-1012}': /network bandwidth limit exceeded/,
+  '{"error":"not allowed","code":103}': /not allowed/,
 };
 for (const [name, send] of Object.entries({ escrow: signAndSend, 'every other tool': landed })) {
   test(`${name}: a send the node answered with a timeout or a broken answer may have gone through`, async () => {
