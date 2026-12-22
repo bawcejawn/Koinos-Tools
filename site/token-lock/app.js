@@ -7,10 +7,9 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, depositStyle, tokenHasApprove, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
-  UNVERIFIED_RISK, unverifiedActionTokens,
+  UNVERIFIED_RISK, unverifiedActionTokens, hasBlockKey,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
-import { hasBlockKey } from '../lib/tools/allowances/src/sealed.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';

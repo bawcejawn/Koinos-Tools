@@ -934,3 +934,4 @@ export function describeError(error, step) {
 }
 
 export { ENTRY, TOKEN_LOCK_ABI };
+export { hasBlockKey } from '../../allowances/src/sealed.js';
