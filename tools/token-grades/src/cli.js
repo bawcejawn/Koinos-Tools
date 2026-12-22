@@ -155,6 +155,10 @@ async function cardWithin(card, args, { until, fetchFn, requestMs }) {
   }
 }
 
+// No token can be graded in this little time. A timer may also fire a millisecond before the clock reaches the
+// deadline: without this, the next token would get that millisecond and be marked as failed.
+const LAST_CALL_MS = 50;
+
 /**
  * Grades up to `max` tokens from `file`, stopping when `deadline` (ms, on `now`'s clock) passes, even in the
  * middle of a token's card. Every token is tried on the nodes in order; every node request has `requestMs`.
@@ -166,7 +170,7 @@ export async function gradeBatch(file, { max, deadline, nodes = NODES, files = {
   const nameOf = (address) => (byAddress.get(address)?.symbol ? `${byAddress.get(address).symbol} (${address})` : address);
   const batch = pickBatch(file, max);
   for (const [i, address] of batch.entries()) {
-    if (now() >= deadline) {
+    if (deadline - now() < LAST_CALL_MS) {
       log(`Time is up for this run: ${batch.length - i} token(s) wait for the next one (next: ${nameOf(address)}).`);
       break;
     }
