@@ -128,11 +128,14 @@ test('readLaunchToken + describeLaunchToken: an honest locked token with taxes',
   assert.match(text, /The code is locked: nobody/);
   assert.match(text, /can't prove how many existed when it launched/);
   assert.doesNotMatch(text, /Fixed supply|locked forever|no more can ever/);
+  assert.match(text, /spending permissions were set before/);
+  assert.doesNotMatch(text, /move anyone's tokens/, 'not promised by a build that can\'t prove its launch');
   assert.equal(d.level, 'warning');
   // A build that proves its own set-up may say it plainly.
   const proven = describeLaunchToken({ ...info, proven: true });
   assert.match(proven.lines.join(' '), /Fixed supply: .*no more can ever be made.*locked forever/);
   assert.equal(proven.level, 'info');
+  assert.match(proven.lines.join(' '), /can't make new tokens, raise taxes, freeze anyone or move anyone's tokens/);
 });
 
 test('describeLaunchToken never claims more than the chain shows', async () => {

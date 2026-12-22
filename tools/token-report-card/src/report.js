@@ -221,10 +221,10 @@ export function codeReason(contract, launch) {
   return { id: 'code', level: 'warn', title: 'Code: nobody has checked it here', detail: 'Its source is not verified, so it could hold rules you can\'t see, like making more tokens or blocking sales.' };
 }
 
-/** Supply of a launch template token: a build that can't prove its set-up never earns the top grade. */
+/** Supply of a launch template token: a build that can't prove its set-up is at most a C. */
 export function supplyReason(launch) {
   if (!launch?.isLaunchToken || !launch.knownTemplate || launch.notSetUp || supplyCertain(launch)) return null;
-  return { id: 'supply', level: 'warn', noTop: true, title: 'Supply: can\'t be fully confirmed', detail: SUPPLY_NOTE };
+  return { id: 'supply', level: 'warn', cap: 'C', title: 'Supply: can\'t be fully confirmed', detail: SUPPLY_NOTE };
 }
 
 /** Changes: who may replace the code. */
@@ -374,7 +374,9 @@ export function grade(reasons) {
   const score = Math.max(0, 100 - reasons.reduce((s, r) => s + (GRADING.points[r.level] ?? 0), 0));
   const unchecked = reasons.filter((r) => r.level === 'unknown').length;
   let letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
-  if (letter === 'A' && (unchecked >= GRADING.uncheckedCap || reasons.some((r) => r.noTop))) letter = 'B';
+  if (letter === 'A' && unchecked >= GRADING.uncheckedCap) letter = 'B';
+  // A reason can set the best grade by itself (a launch token whose supply can't be confirmed).
+  if (['A', 'B'].includes(letter) && reasons.some((r) => r.cap === 'C')) letter = 'C';
   // Too little known AND something to warn about can't be a B either (audit AB-131): unread code or one-key upgrades
   // with powers and taxes unchecked is at most a C.
   if (['A', 'B'].includes(letter) && unchecked >= GRADING.uncheckedCap && reasons.some((r) => r.level === 'warn' || r.level === 'bad')) letter = 'C';

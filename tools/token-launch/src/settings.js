@@ -48,7 +48,7 @@ const PROMISE_ONLY = new Set([
 export const isPromiseOnly = (sha) => PROMISE_ONLY.has(sha);
 // No launch build so far records its own set-up, so nobody can confirm from the chain alone how many tokens existed at
 // launch. A token counts as certain only when its reader says so (info.proven), which no build can earn yet.
-export const SUPPLY_NOTE = 'The code can\'t make more tokens, but this version of it can\'t prove how many existed when it launched. Don\'t treat the supply as certain: trust it only as far as you trust the team.';
+export const SUPPLY_NOTE = 'The code can\'t make more tokens, but this version of it can\'t prove how many existed when it launched, or that no spending permissions were set before then. Don\'t treat either as certain: trust the token only as far as you trust the team.';
 export const supplyCertain = (info) => info?.proven === true;
 /** False while the newest build may not launch mintable, team share or unlocked tokens on mainnet. */
 export const ALL_OPTIONS_ON_MAINNET = !isPromiseOnly(TEMPLATE_SHA256);
@@ -383,7 +383,7 @@ export function describeLaunchToken(info, nowMs = Date.now()) {
   }
   if (!certain && s.mint_cap > 0n) {
     raise('warning');
-    lines.push('This version of the code can\'t prove how many tokens existed when it launched: don\'t treat the supply as certain.');
+    lines.push('This version of the code can\'t prove how many tokens existed when it launched, or that no spending permissions were set before then: don\'t treat either as certain.');
   }
   if (promiseOnly && s.mint_cap > 0n) {
     raise('warning');
@@ -398,7 +398,7 @@ export function describeLaunchToken(info, nowMs = Date.now()) {
     }
   }
   if (s.owner) {
-    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses${v2 ? ' (they also skip the launch limits)' : ''} and change the tax wallet.${v2 && !(promiseOnly && (s.mint_cap > 0n || s.team_amount > 0n)) ? ' Every other option can only move in holders\' favour.' : ''} The owner can't ${promiseOnly && s.mint_cap > 0n ? '' : mintOpen ? 'pass the mint cap, ' : 'make new tokens, '}raise taxes, freeze anyone or move anyone's tokens.`);
+    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses${v2 ? ' (they also skip the launch limits)' : ''} and change the tax wallet.${v2 && !(promiseOnly && (s.mint_cap > 0n || s.team_amount > 0n)) ? ' Every other option can only move in holders\' favour.' : ''} The owner can't ${promiseOnly && s.mint_cap > 0n ? '' : mintOpen ? 'pass the mint cap, ' : 'make new tokens, '}raise taxes${certain ? ', freeze anyone or move anyone\'s tokens' : ' or freeze anyone'}.`);
     if (info.codeSha256 === FIRST_BUILD) {
       raise('warning');
       lines.push('It uses the first build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');

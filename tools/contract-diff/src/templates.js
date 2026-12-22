@@ -8,7 +8,7 @@ import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
 const LAUNCH_BASE = [
   'Buy and sell tax of at most 10%, only ever lowered; buys and sells only with pools the owner marks (contracts only).',
   'The owner can list tax-free addresses, change the tax wallet, lock the code, hand over or give up ownership.',
-  'No pause, no blacklist, no freezing, and nobody can move anyone else\'s tokens.',
+  'No pause, no blacklist, no freezing.',
 ];
 
 export const TEMPLATE_OPTIONS = Object.freeze({

@@ -117,12 +117,14 @@ test('powers: from the code audit; hidden functions are bad, mint/pause/block wa
   assert.match(known.detail, /2 other contracts/);
 });
 
-test('a launch token whose build can\'t prove its set-up never gets an A', () => {
+test('a launch token whose build can\'t prove its set-up is at most a C', () => {
   const launch = { isLaunchToken: true, knownTemplate: 'koinos-tools-launch-token/2', settings: {} };
   const r = supplyReason(launch);
   assert.equal(r.level, 'warn');
   assert.match(r.detail, /can't prove how many existed/);
-  assert.equal(grade([{ id: 'code', level: 'good' }, r]).letter, 'B');
+  assert.match(r.detail, /spending permissions/);
+  assert.equal(grade([{ id: 'code', level: 'good' }, r]).letter, 'C');
+  assert.equal(grade([r, { level: 'bad' }, { level: 'bad' }]).letter, 'F', 'the cap never lifts a lower grade');
   assert.equal(supplyReason({ ...launch, proven: true }), null);
   assert.equal(supplyReason({ ...launch, knownTemplate: null }), null, 'unknown code already gets its own reason');
   assert.equal(supplyReason({ isLaunchToken: false }), null);
