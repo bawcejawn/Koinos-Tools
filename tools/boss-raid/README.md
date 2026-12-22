@@ -6,8 +6,9 @@ Page: https://koinos-tools.pages.dev/boss-raid/
 
 ## How it works
 
-- `contract/`: the raid contract (template `koinos-tools-boss-raid/2`), one per raid, sealed for good, with no owner.
-  Set up once in its deploy transaction (signed by the raid address): name, boss health (up to 1,000,000,000,000) and
+- `contract/`: the raid contract (template `koinos-tools-boss-raid/3`), one per raid, sealed for good, with no owner.
+  Set up once in its deploy transaction (signed by the raid address), on an address with no records; the settings keep
+  that transaction's id and block height. It sets the name, boss health (up to 1,000,000,000,000) and
   the biggest hit. A day's hit is two transactions (audit AB-137): `aim` uses up the day's turn and records the id and
   height of the block it lands in (no damage is rolled), then `hit` must land within `STRIKE_BLOCKS` (40) blocks
   after it. Each is signed and paid by the player, from a plain wallet (no contract code), directly, as the only
@@ -20,7 +21,8 @@ Page: https://koinos-tools.pages.dev/boss-raid/
   write). Messages and methods live in `contract/messages.js`; `node scripts/contract-codegen.js tools/boss-raid/contract`
   writes the rest. `contract/wasm.sha256` is the build the reader accepts.
 - `src/boss-raid.js`: reads a raid through the starter kit's read-only client and decodes with fixed code: `readRaid`
-  (checks the code fingerprint and the seal), `readPlayer`, `readRound`, `readDamage`, `rollDamage` (check a hit
+  (checks the code fingerprint, the seal, and that its set-up transaction on the chain is a clean one:
+  `tools/kit/src/setup-proof.js`), `readPlayer`, `readRound`, `readDamage`, `rollDamage` (check a hit
   yourself), plain words.
 - `src/send.js`: `sendHit` (checks, then the aim and the hit through the escrow's checked sending, signed in the
   person's own wallet: the wallet asks twice; if an aim is already waiting, only the hit) and

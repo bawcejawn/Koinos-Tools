@@ -23,7 +23,7 @@ export const TEMPLATES = Object.freeze([
   { sha: '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: '09cda1df989c4732e8d399f362e7aa098d593e7a57ce6c13712cd72b342ff6d1', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: 'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0', id: 'community-polls', name: 'Community poll', method: 'get_settings', field: 2, page: 'community-polls', param: 'poll' },
-  { sha: 'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189', id: 'game-kit', name: 'Game kit', method: 'get_settings', field: 2, page: 'game-kit', param: 'game' },
+  { sha: '18e30f002a76c8db9f6accb9715343c7f7b45e78ccb191991dafd715c4c5320e', id: 'game-kit', name: 'Game kit', method: 'get_settings', field: 2, page: 'game-kit', param: 'game' },
   { sha: '3665d17f6ebfcf0e125f1d9d401d7f7bfc6ad2a902542a90103549c153e1a550', id: 'egg-hunt', name: 'Egg basket', method: 'get_settings', field: 2, page: 'egg-hunt', param: 'basket' },
   { sha: '6b1eac376a11a56eeb739cfdf3b5614a658a58a9ba50a8fc016b6c5b71efaf0d', id: 'multisig', name: '2-of-3 shared wallet', method: 'get_info', field: 3, list: true, page: 'multisig', param: 'wallet' },
 ]);

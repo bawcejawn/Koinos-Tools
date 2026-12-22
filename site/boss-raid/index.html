@@ -126,7 +126,7 @@ console.log(await rollDamage('0x1220...aim' + '1220...hit', '1...wallet', 20431,
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/2</code>): nobody can change its code, and it
+        <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/3</code>): nobody can change its code, and it
           has no owner. Its name, boss health and biggest hit are set once, when it is put on the chain.</li>
         <li>A wallet hits once per UTC day, in two steps. The <strong>aim</strong> uses up the day's turn and records the block
           it lands in; no damage is rolled then. The <strong>hit</strong> must land in one of the next 40 blocks. Damage = 1 +
