@@ -42,6 +42,9 @@ node (`--node http://127.0.0.1:8080` where the command takes it), so it doesn't 
 | Token grades (`pages.yml`) | `npm run token-grades -- --grade 20` | Carl's PC runner, `site` job (every 30 min, before each publish), 20 a run |
 | Egg hunt eggs (`pages.yml`) | `npm run egg-hunt:eggs` | Carl's PC runner, `site` job (every 30 min, before each publish) |
 | This week on Koinos (`pages.yml`) | `npm run this-week -- --out site/this-week/data` | Carl's PC runner, `site` job (every 30 min, before each publish) |
+| Scam reports (runner step added 2026-12-22) | `npm run scam-reports -- --github` | Carl's PC runner, `site` job (every 30 min, before each publish): reports confirmed on GitHub (label `scam-confirmed`) |
+| Supporters wall (runner step added 2026-12-22) | `npm run supporters-wall` | Carl's PC runner, `site` job (every 30 min, before each publish) |
+| Weekly challenge (runner step added 2026-12-22) | `npm run weekly-challenge` | Carl's PC runner, `site` job, after This week; skipped when This week failed or its file is not from this week |
 | Governance proposals and issues (`governance.yml`, every 6 hours) | `npm run governance` | By hand for now; a runner lane when Carl wants alerts again |
 | Upgrade watcher (`upgrades.yml`, daily) | `npm run upgrades:recheck` | Carl's PC runner, `upgrade-check` job (daily 07:41 UTC) |
 | Token list (`token-list.yml`, weekly) | `npm run token-list:recheck`, `npm run token-list:discover` | Carl's node, weekly |
@@ -55,25 +58,20 @@ node (`--node http://127.0.0.1:8080` where the command takes it), so it doesn't 
 | Top tokens week prices (new, 2026-12-11) | `node tools/top-tokens/src/cli.js --file data\koinos-tools\top-tokens\snapshots.json` | Carl's PC runner job `koinos-tools/top-tokens`, daily 06:27 UTC, 5-minute cap. The file lives only under `data\` (a fresh code copy can't reset it); `publish.mjs` copies it into `site/top-tokens/snapshots.json` before every publish. The repo's own file stays the empty seed tests use |
 | Producer report cards (new, 2026-12-11) | nothing new: the health check above now keeps each check's producers in `history.json` | Same as node health |
 
-Also run by hand, the same way: supporters wall (`npm run supporters-wall`), sponsor spots
-(`npm run sponsor-spots -- --issues <file>`), the weekly challenge target (`npm run weekly-challenge`, after This week)
-and the weekly social posts (`npm run auto-post`): none of them has a GitHub workflow.
+For scam reports, the supporters wall and the weekly challenge, the runner keeps its last good files
+(`data\koinos-tools\stage\kept`) and uses those when a step fails, so a failed read never stops a publish.
+
+Also run by hand, the same way: sponsor spots (`npm run sponsor-spots -- --issues <file>`) and the weekly social posts
+(`npm run auto-post`): none of them has a GitHub workflow.
 
 ## Saved data that nothing refreshes (checked 2026-12-22)
 
-Compared with the runner's `publish.mjs` (the copy from 2026-12-12) and `scripts/publish-steps.json`:
+Compared with the runner's `publish.mjs` (changed 2026-12-22 with Carl's yes) and `scripts/publish-steps.json`:
 
 | Page | File | What people see meanwhile |
 |---|---|---|
-| Report a scam | `site/report-scam/reports.json` | Only a hand-made `npm run build:pages` runs `scam-reports`; the runner does not. A report confirmed on GitHub (label `scam-confirmed`) does not appear on the page |
-| Tip jar, supporters wall | `site/tip-jar/supporters.json` | Empty until someone runs `npm run supporters-wall`, so a tip never shows |
-| Weekly challenge | `site/weekly-challenge/data/challenge.json` | Never written. The page works the goal out itself, but past weeks stay empty |
 | Sponsor spots | `site/sponsor-spots/spots.json` | Nothing to refresh while bookings are closed (no price set) |
 | Known contracts, KoinDX pairs, token list, ABI registry, price feed pools | `mainnet.json`, `koindx-pairs.json`, `registry.json` | The checked files of 2026-12-05 to 2026-12-16, dated on the page. The weekly rechecks in the table above have no runner job: run them by hand |
-
-The first three need one step each in the runner's `publish.mjs` (Carl's PC, with his OK): `scam-reports --github
---keep-on-fail`, `supporters-wall --out site/tip-jar/supporters.json`, and after This week `weekly-challenge --out
-site/weekly-challenge/data` with the published file as `--previous`.
 
 The runner starts each step without npm, so it only accepts scripts of the form `node <file> ...` in `package.json` and
 skips any other: `tests/runner-steps.test.js` keeps the ones it runs that way.

@@ -1,0 +1,102 @@
+// A block can hold a transaction and still revert it. An escrow or swap send must then say it failed, and say "sent, not
+// confirmed" when nobody can tell: never "Done". Pretend nodes and random keys only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Signer } from 'koilib';
+import { SubmitUnknownError } from '../../koilib-fixes/src/index.js';
+import { buildCancelOperations, describeError, signAndSend } from '../src/escrow.js';
+import { buildKoinosClaimOperations, buildKoinosRefundOperations } from '../../cross-chain-swap/src/koinos.js';
+
+const CHAIN = Buffer.from([0x12, 0x20, ...new Array(32).fill(7)]).toString('base64url');
+const newSigner = () => new Signer({ privateKey: randomBytes(32).toString('hex') });
+const CONTRACT = newSigner().getAddress();
+const LOG = 'transaction reverted: insufficient rc';
+
+// answer: 'good' | 'reverted' | 'missing' (no receipt in the block) | 'down' (the block can't be read) | 'no block' |
+// 'late' (the first two reads fail, then good) | 'late reverted' | 'refused' (the submit itself says reverted) |
+// 'silent' (the node dies while the transaction is handed over)
+function node(answer) {
+  const sent = [];
+  let reads = 0;
+  return {
+    sent,
+    getChainId: async () => CHAIN,
+    getNextNonce: async () => 'KAE=',
+    getNonce: async () => 0,
+    getAccountRc: async () => '1000000000',
+    getHeadInfo: async () => ({ head_topology: { id: '0xhead', height: '9' } }),
+    call: async (method, params) => {
+      if (!method.startsWith('block_store.')) return {};
+      reads += 1;
+      if (answer === 'down' || (answer.startsWith('late') && reads === 1)) throw new Error('timeout');
+      if (answer === 'missing' || (answer.startsWith('late') && reads === 2)) return { block_items: [{}] };
+      assert.equal(params.ancestor_start_height, 9);
+      const reverted = answer.endsWith('reverted');
+      return { block_items: [{ receipt: { transaction_receipts: [{ id: '0xsomeone-else', reverted: !reverted }, ...sent.map((id) => ({ id, reverted, logs: reverted ? [LOG] : [] }))] } }] };
+    },
+    sendTransaction: async (transaction, broadcast = true) => {
+      if (broadcast) sent.push(transaction.id);
+      if (broadcast && answer === 'silent') throw new SubmitUnknownError('no answer. It may still have gone through. Check for it before sending it again.', { txId: transaction.id });
+      const wait = async () => { if (answer === 'no block') throw new Error('Transaction not mined after 1000 ms'); return { blockId: '0xblock', blockNumber: 9 }; };
+      return { transaction: { ...transaction, wait }, receipt: { id: transaction.id, rc_used: '1000', reverted: broadcast && answer === 'refused', events: [], logs: ['not enough mana'] } };
+    },
+  };
+}
+
+async function run(answer, operations, more = {}) {
+  const provider = node(answer);
+  const signer = newSigner();
+  const options = { provider, signer, chainId: CHAIN, network: 'test', payer: signer.getAddress(), operations: await operations(), waitMs: 1000, onStep: () => {}, ...more };
+  const out = await signAndSend(options).then((result) => ({ result }), (error) => ({ error }));
+  assert.equal(provider.sent.length, 1, 'it really was sent');
+  return { ...out, id: provider.sent[0] };
+}
+
+const SENDS = {
+  'an escrow cancel': [() => buildCancelOperations(CONTRACT, { id: 7n })],
+  'a swap refund': [() => buildKoinosRefundOperations(CONTRACT, 7n)],
+  'a swap claim (fixed Mana limit)': [() => buildKoinosClaimOperations(CONTRACT, 7n, '0x' + 'ab'.repeat(32)), { rcLimit: 1000n }],
+};
+for (const [what, send] of Object.entries(SENDS)) {
+  test(`${what} the block reverted is a failure with its reason, not "Done"`, async () => {
+    for (const answer of ['reverted', 'late reverted', 'refused']) {
+      const { error } = await run(answer, ...send);
+      assert.equal(error?.revertedInBlock, true, answer);
+      for (const step of ['wait', 'sign']) assert.match(describeError(error, step), /^It failed on chain, so nothing changed .*(insufficient rc|not enough mana)$/);
+    }
+  });
+  test(`${what} nobody could confirm is "sent, not confirmed", with its id`, async () => {
+    await Promise.all(['missing', 'down', 'no block', 'silent'].map(async (answer) => {
+      const { error, id } = await run(answer, ...send);
+      assert.equal(error?.unconfirmed, true, answer);
+      assert.equal(error.revertedInBlock, undefined);
+      for (const step of ['wait', 'sign']) assert.equal(describeError(error, step), `It was sent (transaction ${id}), but the result is not confirmed. Look it up in a minute before trying again.`);
+    }));
+  });
+  test(`${what} that worked is done, also when the node needs a moment`, async () => {
+    for (const answer of ['good', 'late']) assert.equal((await run(answer, ...send)).result?.blockNumber, 9, answer);
+  });
+}
+
+test('out of Mana in the block is never called "Nothing was sent"', async () => {
+  const error = Object.assign(new Error('It failed on chain, so nothing changed: not enough mana'), { revertedInBlock: true });
+  assert.doesNotMatch(describeError(error, 'wait'), /Nothing was sent/);
+});
+
+test('a claim nobody could confirm is told to claim again, not to wait', async () => {
+  const koinos = readFileSync(new URL('../../cross-chain-swap/src/koinos.js', import.meta.url), 'utf8');
+  const [, note] = /retryNote: '([^']+)'/.exec(koinos) ?? [];
+  assert.match(String(note), /Claiming again is safe/);
+  assert.match(koinos, /const claimOptions = action === 'claim' \|\| action === 'claim_to' \? \{[\s\S]*?retryNote[\s\S]*?\} : \{\};/);
+  const { error, id } = await run('missing', ...SENDS['a swap claim (fixed Mana limit)'].slice(0, 1), { rcLimit: 1000n, retryNote: note });
+  assert.equal(describeError(error, 'wait'), `It was sent (transaction ${id}), but the result is not confirmed. ${note}`);
+});
+
+test('escrow and swap code wait for a block in one place only, and that place reads the receipt', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.equal((read('../src/escrow.js').match(/\.wait\(/g) ?? []).length, 1);
+  assert.match(read('../src/escrow.js'), /async function waitUntilLanded[\s\S]*?\.wait\('byBlock'[\s\S]*?blockReceipt\(/);
+  assert.equal((read('../../cross-chain-swap/src/koinos.js').match(/\.wait\(/g) ?? []).length, 0);
+});

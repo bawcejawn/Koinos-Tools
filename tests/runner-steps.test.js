@@ -7,7 +7,6 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
-// The last three are not in the runner yet, and must be ready for it.
 const RUNNER_STEPS = ['build:site', 'book:forward', 'health-board', 'mana-costs', 'pool-depth', 'chain-memory:refresh', 'ai-facts',
   'token-list:same-names', 'token-grades', 'egg-hunt:eggs', 'new-on-koinos', 'this-week', 'search-previews', 'top-tokens', 'upgrades:recheck',
   'scam-reports', 'supporters-wall', 'weekly-challenge'];

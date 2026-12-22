@@ -53,7 +53,7 @@ test('the taker locks only for one of their own wallets, after the payment check
   assert.match(app, /const role = isMaker \? 'maker' : isMine\(give, offer\.takerReceive\) \? 'taker' : 'viewer';/);
   assert.match(app, /if \(!isMine\(s\.give, s\.offer\.takerReceive\)\)/);
   assert.match(app, /take: async \(\) => \{\s*riskAccepted\(\);/);
-  assert.match(app, /'claim-want': async \(\) => \{\s*riskAccepted\(\);/);
+  assert.match(app, /'claim-want': async \(\) => \{[^}]*?let sent = false;[\s\S]*?try \{\s*riskAccepted\(\);/);
   assert.match(page, /id="risk-box" hidden/);
   const take = app.slice(app.indexOf('take: async () => {'), app.indexOf("'claim-want': async"));
   assert.ok(take.indexOf('payableProblems(') < take.indexOf('lockOn('), 'fix 3: a frozen receiver is caught before locking');
@@ -142,7 +142,7 @@ test('deploy: the published builds come from this site; the Koinos one is checke
 
 test('review 2 and 3: "a claim was sent" is kept in memory only, and set only once the claim left the wallet', () => {
   assert.match(app, /claimTried: isMaker && state\.claimsSent\.has\(offer\.hashlock\)/);
-  assert.match(app, /const mark = \(\) => \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); \};/);
+  assert.match(app, /const mark = \(\) => \{ sent = true; state\.claimsSent\.add\(offer\.hashlock\); s\.claimTried = true; \};/);
   assert.match(app, /if \(x === 'send' \|\| x === 'wait'\) mark\(\);/);
   // EVM: once the wallet was asked, anything but a clear "no" counts as sent (review 2.3)
   assert.match(app, /if \(!sent && asked && !\/You said no in your wallet\/\.test\(walletError\(e\)\)/);
@@ -202,4 +202,66 @@ test('AB-148: the page may reach every mainnet second node (CSP)', async () => {
   const html = readFileSync(new URL('../../../site/cross-chain-swap/index.html', import.meta.url), 'utf8');
   const csp = html.match(/connect-src ([^;]+);/)[1].split(' ');
   for (const url of Object.values(SECOND_RPC)) assert.ok(csp.includes(new URL(url).origin), url);
+});
+
+test('a claim that failed after it was sent: the next press is a retry', () => {
+  const claim = app.slice(app.indexOf("'claim-want': async"), app.indexOf("'claim-give': async"));
+  assert.match(claim, /const mark = \(\) => \{[^}]*state\.claimsSent\.add\(offer\.hashlock\);[^}]*s\.claimTried = true;/);
+  // a lock its block refused leaves no "you already sent your lock" note
+  assert.match(app, /e\?\.revertedInBlock\) forgetLockSent\(offer\.hashlock\)/);
+});
+
+test('a maker who already sent a claim keeps the warning whatever fails next, and sees a claim that landed after all', () => {
+  const claim = app.slice(app.indexOf("'claim-want': async"), app.indexOf("'claim-give': async"));
+  // the lock is read inside the try, so a node that is down on the second press can't replace the warning
+  assert.ok(claim.indexOf('try {') < claim.indexOf('await readLock('));
+  assert.match(claim, /if \(!sent && !before\) throw e;/);
+  assert.match(claim, /if \(fresh\.state === 2\) return paid\(fresh\.payout === 2\);/);
+  assert.match(app, /what === 'claim-want' && state\.swap\?\.claimTried \? ' Do it right away/);
+  // a lock whose send got no answer may be on the chain: the "already sent" note is kept for it too
+  assert.match(app, /if \(e\?\.unconfirmed\) onLockSent\(\); throw e;/);
+});
+
+// The page's real claim step, run with stand-ins for the chains and the wallet.
+async function pressClaim({ tried = false, claimError = null, sentSteps = [], lock = {}, nodeDown = false, risk = null, now = 1000 } = {}) {
+  const body = app.slice(app.indexOf("'claim-want': async"), app.indexOf("'claim-give': async"));
+  const offer = { hashlock: '0xh', makerReceive: '1Me', want: { contract: 'c' } };
+  const s = { offer, want: { kind: 'koinos' }, takerLock: { id: 1, state: 1, deadline: 9_000_000 }, claimTried: tried, secret: 'x' };
+  const down = () => { throw new Error('Failed to fetch'); };
+  const env = {
+    s, offer, state: { claimsSent: new Set() }, step: () => {}, riskAccepted: () => { if (risk) throw new Error(risk); },
+    readLock: async () => (nodeDown ? down() : { ...s.takerLock, ...lock }), nowOn: async () => (nodeDown ? down() : now),
+    planActions: () => ({ actions: [{ id: 'claim-want' }], warnings: [] }), secretMayBePublic: (x) => x.claimTried, backupOffer: () => null,
+    claim: async (c, k, i, x, r, marking) => { for (const y of sentSteps) marking(y); if (claimError) throw new Error(claimError); return { payout: 'paid' }; },
+    walletError: (e) => e.message, timeLeft: () => '2 h',
+  };
+  const run = new Function(...Object.keys(env), `return ({ ${body} })['claim-want'];`)(...Object.values(env));
+  try { return { said: await run(), s }; } catch (e) { return { error: e.message, s }; }
+}
+
+test('the claim step, run: once a claim was sent, every later failure keeps "press Claim again"', async () => {
+  const again = /secret may be public now: press Claim again right away/;
+  const no = 'You said no in your wallet. Nothing was sent.';
+  const first = await pressClaim({ sentSteps: ['sign', 'send'], claimError: 'It failed on chain.' });
+  assert.match(first.error, again);
+  assert.equal(first.s.claimTried, true);
+  // a first press that never left the wallet is a plain error
+  assert.equal((await pressClaim({ sentSteps: ['sign'], claimError: no })).error, no);
+  // later presses: a wallet "no", a node that is down, the risk box, a node that lags and says "no such lock"
+  assert.match((await pressClaim({ tried: true, claimError: no })).error, again);
+  const down = await pressClaim({ tried: true, nodeDown: true });
+  assert.match(down.error, again);
+  assert.doesNotMatch(down.error, /no longer open|\(2 h left\)/, 'nothing is claimed about time from this device\'s clock');
+  assert.match((await pressClaim({ tried: true, risk: 'Tick the box first. Nothing was sent.' })).error, again);
+  assert.match((await pressClaim({ tried: true, lock: { state: 0, deadline: 0 }, claimError: 'no such lock' })).error, again);
+});
+
+test('the claim step, run: a claim that landed says Done, and a closed lock never says "press Claim again"', async () => {
+  assert.match((await pressClaim({ tried: true, lock: { state: 2 } })).said, /^Done: you got the coins at 1Me/);
+  assert.match((await pressClaim({ tried: true, lock: { state: 2, payout: 2 } })).said, /^Claimed: .*refused to pay you right now/);
+  for (const o of [{ lock: { state: 3 } }, { now: 9_000_000 }]) {
+    const r = await pressClaim({ tried: true, claimError: 'closed', ...o });
+    assert.match(r.error, /no longer open to claim/);
+    assert.doesNotMatch(r.error, /press Claim again/);
+  }
 });
