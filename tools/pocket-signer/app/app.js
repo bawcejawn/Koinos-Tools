@@ -801,7 +801,8 @@ $('sign').addEventListener('click', async () => {
   try {
     const r = await p.send();
     $('check-card').hidden = true;
-    say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
+    if (r.blockChecked) say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
+    else say('send-status', `In block ${r.blockNumber}, but the node could not show the block's result, so it may still have failed. Check your balance or history before sending again. Transaction ${r.transactionId}`, 'bad');
     if (p.network === 'mainnet') {
       $('explorer-link').href = EXPLORER_TX(r.transactionId);
       $('send-done').hidden = false;

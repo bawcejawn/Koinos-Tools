@@ -271,3 +271,37 @@ test('AB-133: a send to an address with a one-letter typo is refused before the 
   await assert.rejects(prepareSend({ provider: node, session: s, token: KOIN_MAINNET, to: typo(newKey().address), raw: 1n }), /typo|checksum/);
   assert.deepEqual(asked, []);
 });
+
+test('a send the block reverted is an error, never "Sent"; a node that cannot show the block says so', async () => {
+  const s = newKey();
+  const to = newKey().address;
+  const withBlock = (receipts) => ({
+    ...fakeNode(),
+    getHeadInfo: async () => ({ head_topology: { id: '0xhead', height: '8' } }),
+    call: async (method, params) => {
+      assert.equal(method, 'block_store.get_blocks_by_height');
+      assert.equal(params.ancestor_start_height, 7, 'the block wait() named');
+      return { block_items: [{ receipt: { transaction_receipts: receipts() } }] };
+    },
+  });
+  // Reverted in the block, after the node's first check said yes.
+  let id;
+  const bad = withBlock(() => [{ id, reverted: true, rc_used: '900', logs: ['insufficient rc \u0007'] }]);
+  const p = await prepareSend({ provider: bad, session: s, token: KOIN_MAINNET, to, raw: 5n });
+  id = p.transaction.id;
+  await assert.rejects(p.send(), (e) => /block refused it/.test(e.message) && /insufficient rc/.test(e.message) && !/\u0007/.test(e.message));
+  assert.equal(bad.sent.length, 1, 'it really was sent');
+  // Landed: checked, with the block's Mana.
+  const good = withBlock(() => [{ id, reverted: false, rc_used: '420' }]);
+  const q = await prepareSend({ provider: good, session: s, token: KOIN_MAINNET, to, raw: 5n });
+  id = q.transaction.id;
+  const r = await q.send();
+  assert.equal(r.blockChecked, true);
+  assert.equal(r.rcUsed, 420n);
+  // Another transaction's receipt only, or no block store: not checked, never an error, never "Sent".
+  const other = withBlock(() => [{ id: '0x1220' + '0'.repeat(64), reverted: true }]);
+  const u = await prepareSend({ provider: other, session: s, token: KOIN_MAINNET, to, raw: 5n });
+  assert.equal((await u.send()).blockChecked, false);
+  const none = await (await prepareSend({ provider: fakeNode(), session: s, token: KOIN_MAINNET, to, raw: 5n })).send();
+  assert.equal(none.blockChecked, false);
+});
