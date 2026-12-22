@@ -276,6 +276,8 @@ fieldset.choice label, .form label input[type="checkbox"] { font-weight: 400; }
 /* Checkboxes and radio buttons keep their own size and sit next to their label. */
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin: 0 .45rem 0 0; vertical-align: middle; }
 .form label:has(> input[type="checkbox"]), .form label:has(> input[type="radio"]) { display: flex; align-items: center; font-weight: normal; }
+.form .row input[type="checkbox"], .form .row input[type="radio"] { flex: none; } /* the box keeps its size, its words sit next to it */
+.form > a.button { justify-self: start; } /* a link that looks like a button is as wide as its words, like a button */
 
 /* Tool pages: the header and footer line up with the page's text column, with no big gap. */
 body:has(> main.guide) > header, body:has(> main.guide) > footer { max-width: 760px; }
@@ -1311,6 +1313,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
   .hub header.hero { padding-top: 1.1rem; padding-bottom: 0; }
   .hub main { padding-top: .6rem; }
   .hub a.task { padding: .65rem .8rem; }
+  main.guide.with-side { padding-top: .9rem; }
+  main.guide.with-side .about-box { margin-top: 0; }
   header.hero .facts, body.shell > header.page-hero .facts, .family-tabs, .wizard-chips {
     background: linear-gradient(to right, var(--bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
       linear-gradient(to left, var(--bg) 30%, transparent) right / 1.5rem 100% no-repeat local,

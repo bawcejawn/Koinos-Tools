@@ -574,3 +574,27 @@ test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables sa
     await page.close();
   }
 });
+
+test('small things on forms and the About panel: boxes keep their size, link buttons fit their words, "How to use it" is never empty', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}health-board/`);
+    assert.ok((await page.locator('#watch').boundingBox()).width < 30, 'the Keep watching box is a small box');
+    await page.goto(`${base}bug-bounty/`);
+    assert.ok((await page.locator('#post').boundingBox()).width < 220, 'Post a bounty is as wide as its words');
+    for (const id of ['local-chain', 'koilib-fixes', 'fast-tx-research']) {
+      await page.goto(`${base}${id}/`);
+      await page.waitForSelector('.about-box', { state: 'attached' });
+      const lonely = await page.evaluate(() => [...document.querySelectorAll('.about-box > h2')].some((h) => /^How to use it/.test(h.textContent) && !h.nextElementSibling?.matches('ol.steps')));
+      assert.equal(lonely, false, `${id}: the panel has no heading without its steps`);
+    }
+    await page.goto(`${base}token-report-card/`);
+    assert.match(await page.textContent('.try-line'), /^Just looking\?/);
+    await page.goto(`${base}wallet-profile/`);
+    assert.match(await page.textContent('.try-line'), /^No wallet handy\?/);
+  } finally {
+    await context.close();
+  }
+});

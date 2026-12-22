@@ -146,7 +146,7 @@ function closeMenus(except) {
 
 function searchBox() {
   const box = make('div', { class: 'site-search', role: 'search' });
-  const input = make('input', { type: 'search', placeholder: 'Find a tool, or paste an address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
+  const input = make('input', { type: 'search', placeholder: 'Tool name or address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
   const list = make('div', { class: 'site-search-results', hidden: true });
   const status = make('span', { class: 'sr-only', role: 'status' }); // read out by a screen reader as you type
   const draw = () => {
@@ -455,10 +455,13 @@ function toolFirst(main) {
   if (!intro) return;
   const side = [intro];
   const how = [...main.querySelectorAll(':scope > h2')].find((h) => /^How to use it/.test(h.textContent.trim()));
+  // The heading moves only with its steps. On a page whose steps are the tool itself (tabs), it stays above them.
   if (how) {
-    side.push(how);
+    const steps = [];
     let n = how.nextElementSibling;
-    while (n && (n.matches('ol.steps, p.notice.safe, p.mana-line, div.afp-cta'))) { side.push(n); n = n.nextElementSibling; }
+    while (n && (n.matches('ol.steps, p.notice.safe, p.mana-line, div.afp-cta'))) { steps.push(n); n = n.nextElementSibling; }
+    if (steps.some((x) => x.matches('ol.steps'))) side.push(how);
+    side.push(...steps);
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
   const about = make('details', { class: 'about-box', open: true },

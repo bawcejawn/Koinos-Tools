@@ -1141,7 +1141,7 @@
       "kind": "guide",
       "category": "developer",
       "status": "live",
-      "summary": "36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
+      "summary": "Tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
       "page": "code-cookbook"
     },
     {
