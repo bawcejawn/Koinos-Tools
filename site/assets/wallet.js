@@ -169,6 +169,10 @@ export function cancelKondorAsk() {
   else cancelEarly = true;
 }
 
+function cancelPendingAsk() {
+  stopAsk?.();
+}
+
 function hideKondorWait() {
   document.getElementById('kondor-wait')?.remove();
 }
@@ -187,7 +191,8 @@ function showKondorWait(anchor) {
   cancelEarly = false;
   pocketEarly = null;
   const box = make('span', { id: 'kondor-wait', class: 'kondor-wait' });
-  const text = make('span', { id: 'kondor-wait-text', class: 'hint' }, onPhone() ? 'Waiting for Kondor… On a phone, use Pocket Signer instead. ' : 'Waiting for Kondor… ');
+  const kondorOnly = 'kondorOnly' in anchor.dataset;
+  const text = make('span', { id: 'kondor-wait-text', class: 'hint' }, onPhone() && !kondorOnly ? 'Waiting for Kondor… On a phone, use Pocket Signer instead. ' : 'Waiting for Kondor… ');
   const cancel = make('button', { type: 'button', id: 'kondor-cancel', class: 'secondary' }, 'Cancel');
   const link = make('a', { id: 'kondor-install', href: KONDOR_URL, rel: 'noopener', target: '_blank', hidden: '' }, 'Install Kondor');
   cancel.addEventListener('click', (event) => {
@@ -197,8 +202,8 @@ function showKondorWait(anchor) {
     hideKondorWait();
   });
   box.append(text);
-  // The header's own row has this button already.
-  if (!anchor.closest('.wallet-row')) {
+  // The header's own row has this button already. A page Pocket Signer can't sign for says data-kondor-only.
+  if (!anchor.closest('.wallet-row') && !kondorOnly) {
     const pocket = make('button', { type: 'button', id: 'kondor-pocket', class: onPhone() ? '' : 'secondary', title: 'Open your own key on Pocket Signer\'s own site, in its own tab' }, 'Use Pocket Signer');
     pocket.addEventListener('click', (event) => {
       event.preventDefault();
@@ -255,16 +260,12 @@ function askKondor(kondor) {
     const viaPocket = (answer) => finish(null, { pocket: answer });
     stopAsk = cancel;
     answerWithPocket = viaPocket;
-    if (pocketEarly) {
-      const early = pocketEarly;
-      pocketEarly = null;
-      queueMicrotask(() => viaPocket(early));
-    }
     if (cancelEarly) {
       cancelEarly = false;
       queueMicrotask(cancel);
     }
-    const timer = setTimeout(() => finish(new Error(KONDOR_SLOW)), CONNECT_WAIT_MS);
+    const slow = document.querySelector('[data-kondor-only]') ? KONDOR_SLOW.replace(' On a phone, or without Kondor, press Use Pocket Signer.', '') : KONDOR_SLOW;
+    const timer = setTimeout(() => finish(new Error(slow)), CONNECT_WAIT_MS);
     Promise.resolve(kondor.getAccounts()).then(
       (value) => finish(null, value),
       (error) => finish(error instanceof Error ? error : new Error('Kondor did not answer.')),
@@ -288,11 +289,18 @@ function watchConnectClicks() {
 let tryingPocket = false;
 const pocketAsked = () => tryingPocket || usingPocket();
 
+// Most pages stop waiting for a wallet after 2 minutes; Pocket Signer gives the person 10 (opening a backup takes
+// a while). After this long the page has given up, so its Connect button is pressed again, answered from memory.
+const PAGE_GAVE_UP_MS = 110_000;
+
 // Pocket Signer is saved as the wallet only once it shared an address.
 async function keepPocket(answer) {
+  const asked = Date.now();
   const list = remember('koinos', await answer);
   if (list.length) useWallet('pocket');
   if (list.length) connected('koinos', list[0]);
+  const own = pageButton('koinos');
+  if (list.length && own && Date.now() - asked > PAGE_GAVE_UP_MS) setTimeout(() => pressQuietly('koinos', own, { byPerson: true }), 0);
   return list.map((address) => ({ address, name: '' }));
 }
 
@@ -307,13 +315,21 @@ export async function kondorAccounts() {
     }
   }
   if (pocketAsked()) {
+    cancelPendingAsk(); // a late Kondor answer never replaces the address Pocket Signer shares
     hideKondorWait();
     return keepPocket(pocketAccounts());
   }
-  const kondor = await loadKondor().catch((error) => { hideKondorWait(); throw error; });
-  const accounts = await askKondor(kondor);
+  // "Use Pocket Signer" counts while Kondor's script is still loading, and when it can't load at all.
+  const chosen = new Promise((yes) => {
+    answerWithPocket = (answer) => { answerWithPocket = null; yes({ pocket: answer }); };
+    if (pocketEarly) answerWithPocket(pocketEarly);
+    pocketEarly = null;
+  });
+  const kondor = await Promise.race([chosen, loadKondor()]).catch((error) => { answerWithPocket = null; hideKondorWait(); throw error; });
+  const accounts = kondor.pocket ? kondor : await askKondor(kondor);
   if (accounts?.pocket) return keepPocket(accounts.pocket);
   const list = remember('koinos', (Array.isArray(accounts) ? accounts : []).map((a) => a?.address));
+  if (list.length) useWallet('kondor'); // the address and the wallet that signs for it always belong together
   if (list.length) connected('koinos', list[0]);
   return accounts;
 }

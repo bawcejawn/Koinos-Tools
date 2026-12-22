@@ -24,7 +24,7 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
   const port = server.address().port;
   const site = `http://127.0.0.1:${port}/`;
 
-  async function open() {
+  async function open(path = 'allowances/') {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -38,7 +38,7 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
       }
       return url.startsWith(site) ? route.continue() : route.abort('internetdisconnected');
     });
-    await page.goto(`${site}allowances/`);
+    await page.goto(`${site}${path}`);
     return { page, errors };
   }
 
@@ -90,6 +90,21 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
       assert.equal(page.context().pages().length, 2);
       assert.deepEqual(errors, []);
       await popup.close();
+      await page.close();
+    });
+  }
+
+  for (const [path, button] of [['wallet-proof/?steps=all', '#connect'], ['cross-chain-swap/?steps=all', '#connect-kondor']]) {
+    await t.test(`${path.split('/')[0]}: only Kondor can sign there, so Pocket Signer is not offered in its waiting box`, async () => {
+      const { page, errors } = await open(path);
+      await page.clock.install();
+      await page.evaluate((id) => document.querySelector(id).click(), button);
+      await page.waitForSelector('#kondor-wait', { state: 'attached' });
+      assert.equal(await page.locator('#kondor-pocket').count(), 0);
+      await page.clock.fastForward(10_000);
+      await page.waitForFunction(() => /Kondor did not answer/.test(document.querySelector('main').textContent));
+      assert.doesNotMatch(await page.textContent('main'), /press Use Pocket Signer/);
+      assert.deepEqual(errors, []);
       await page.close();
     });
   }

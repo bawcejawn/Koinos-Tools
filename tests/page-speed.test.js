@@ -48,6 +48,7 @@ test('a made-up page: every script named once, libraries deferred in the same or
 
 test('every real page keeps its scripts and their order, and every script named up front exists', () => {
   let pages = 0;
+  let maps = 0;
   for (const d of readdirSync(SITE, { withFileTypes: true })) {
     const file = join(SITE, d.name, 'index.html');
     if (!d.isDirectory() || ['lib', 'assets', 'book'].includes(d.name) || !existsSync(file)) continue;
@@ -57,8 +58,16 @@ test('every real page keeps its scripts and their order, and every script named 
     assert.equal(fast.replace(new RegExp(`\\n {2}${START}[\\s\\S]*?${END}`), '').replaceAll('<script defer ', '<script '), html.replaceAll('<script defer ', '<script '), `${d.name}: nothing else changed`);
     for (const [, href] of fast.matchAll(/modulepreload" href="([^"]+)"/g)) assert.ok(existsSync(resolve(dirname(file), href)), `${d.name}: ${href}`);
     if (/assets\/wallet\.js/.test(html)) assert.match(fast, /href="\.\.\/assets\/shell\.js"/, d.name);
+    // Older browsers ignore an import map that comes after a module or a preload: the page would never start.
+    const map = fast.indexOf('type="importmap"');
+    if (map >= 0) {
+      maps += 1;
+      assert.ok(map < fast.indexOf('rel="modulepreload"'), `${d.name}: the import map comes before every preload`);
+      assert.ok(map < fast.indexOf('type="module"'), `${d.name}: the import map comes before every module`);
+    }
     pages += 1;
   }
+  assert.ok(maps > 20, `${maps} pages with an import map`);
   assert.ok(pages > 80, `${pages} pages`);
   assert.ok(moduleGraph(SITE, [join(SITE, 'assets/wallet.js')]).length >= 8);
 });

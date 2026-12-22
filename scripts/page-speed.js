@@ -61,7 +61,10 @@ export function speedUp(html, file, site) {
     return `  <link rel="modulepreload" href="${path.startsWith('.') ? path : `./${path}`}" data-page-speed>`;
   });
   if (!links.length) return deferred;
-  const at = deferred.search(/\n[ \t]*<script\b/);
+  // An import map must come before any module or preload: older browsers ignore the map otherwise, and the page's own
+  // script never runs. So on a page with one, the names go right after it.
+  const map = /<script\b[^>]*\btype="importmap"[^>]*>[\s\S]*?<\/script>/.exec(deferred);
+  const at = map ? map.index + map[0].length : deferred.search(/\n[ \t]*<script\b/);
   if (at < 0) return deferred;
   return `${deferred.slice(0, at)}\n  ${START}\n${links.join('\n')}\n  ${END}${deferred.slice(at)}`;
 }
