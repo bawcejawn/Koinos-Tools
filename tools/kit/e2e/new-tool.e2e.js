@@ -37,7 +37,8 @@ function allFiles(dir, out = []) {
 test('a new tool from the kit passes every guard test and its own browser test', { timeout: 20 * 60_000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'kit-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  cpSync(ROOT, dir, { recursive: true, filter: (src) => !SKIP.has(relative(ROOT, src).split(/[\\/]/)[0]) });
+  // With .git: some guard tests list the repo's files or read a pinned commit with git.
+  cpSync(ROOT, dir, { recursive: true, filter: (src) => { const top = relative(ROOT, src).split(/[\\/]/)[0]; return top === '.git' || !SKIP.has(top); } });
   symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), 'dir');
   const kit = (...argv) => execFileSync(process.execPath, ['tools/kit/scaffold/new-tool.js', ...argv], { cwd: dir, encoding: 'utf8' });
 
