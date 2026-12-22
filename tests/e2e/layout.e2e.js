@@ -413,7 +413,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     assert.deepEqual(await shown(), [], 'nothing until a job is picked');
     assert.equal(await page.isVisible('nav.wizard-nav'), false);
     // not on mainnet yet: the example and one button, no form that cannot work
-    assert.equal(await page.isVisible('nav.jobs'), false);
+    await page.waitForSelector('nav.jobs', { state: 'hidden' }); // app.js hides them a moment after wizard.js draws
     assert.equal(await page.isVisible('section.app-card .sample'), true);
     assert.match(await page.textContent('#practise-step'), /not open on Koinos mainnet yet.*Practise on a test chain/);
     await page.click('#practise');

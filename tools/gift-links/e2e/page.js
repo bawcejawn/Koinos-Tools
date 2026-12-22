@@ -33,6 +33,8 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const signed = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
+    // named in the log, so a failure from another lane's Docker dropping the page's files is known for what it is (full-check.js)
+    page.on('requestfailed', (r) => { if (/NETWORK_CHANGED/.test(r.failure()?.errorText)) t.diagnostic(`${r.failure().errorText}: ${r.url()}`); });
     page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
     page.on('request', (r) => {
       const u = new URL(r.url());
@@ -237,8 +239,10 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     if (lost) {
       await status(page, 'open-status', /^It was sent \(transaction 0x\w+\), but the result is not confirmed.*Reload this page/);
       assert.doesNotMatch(await page.textContent('#open-status'), /Nothing was sent/);
-      // pressed again after the block: the page reads the gift again and shows it is claimed
-      await new Promise((done) => { setTimeout(done, 8000); });
+      // Pressed again once the claim is in a block: the page reads the gift again and shows it is claimed. A busy computer
+      // makes that block late, and a press before it changes nothing, so wait for the chain, not for a number of seconds.
+      for (const until = Date.now() + 60_000; await balance(newcomer) === 0n && Date.now() < until;) await new Promise((done) => { setTimeout(done, 500); });
+      await page.waitForFunction(() => !/Reading the gift/.test(document.getElementById('gift-box').textContent));
       if (!await page.isDisabled('#claim')) await page.click('#claim');
       await page.waitForFunction((to) => document.getElementById('gift-box').textContent.includes(`went to ${to}`), newcomer);
       assert.equal(await page.isDisabled('#claim'), true);
