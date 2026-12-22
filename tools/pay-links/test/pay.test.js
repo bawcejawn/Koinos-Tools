@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KOIN } from '../src/request.js';
-import { arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction } from '../src/pay.js';
+import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallSent, rememberSent, withMyPayments } from '../src/pay.js';
 import { checkRequest, MAINNET_CHAIN_ID } from '../src/request.js';
 import { payEntry } from './helpers.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
@@ -88,5 +88,52 @@ test('payRequest stops when the receiver\'s history is too long to check, unless
   await assert.rejects(payRequest(base), /Only the newest 10 entries .* Nothing was sent/);
   // With the box ticked it goes on (and here stops at the next step, before anything is signed).
   await assert.rejects(payRequest({ ...base, allowUnchecked: true }), (e) => !/Only the newest/.test(e.message));
-  await assert.rejects(payRequest({ ...base, due: 5n * E8, readOptions: { fetchFn } }), /amount left to pay just changed/);
+  await assert.rejects(payRequest({ ...base, due: 5n * E8, readOptions: { fetchFn } }), /another amount is left to pay .* Nothing was sent/);
+});
+
+test('withMyPayments: while the history is behind, a payment just sent is counted or waited for, never asked for again', () => {
+  const none = { status: 'unpaid', paid: 0n, payments: [], complete: true };
+  const some = { status: 'part', paid: 1n * E8, payments: [{ txId: '0xold', arrived: 1n * E8 }], complete: true };
+  const raw = 5n * E8;
+  const kept = { txId: '0xme', at: 0, blockNumber: 9 };
+  assert.deepEqual(withMyPayments(none, raw, []), { result: none, sent: [], counted: null, waiting: null });
+  assert.equal(withMyPayments(none, raw, [{ ...kept, arrived: raw }]).result.status, 'paid');
+  const fee = withMyPayments(none, raw, [{ ...kept, arrived: 4n * E8 }]);
+  assert.deepEqual([fee.result.status, fee.result.paid, fee.waiting], ['part', 4n * E8, null], 'a token that keeps a fee: only the rest is left');
+  assert.equal(withMyPayments(some, raw, [{ ...kept, arrived: 4n * E8 }]).result.status, 'paid', 'part paid before, the rest now');
+  const two = withMyPayments(none, raw, [{ ...kept, arrived: 4n * E8 }, { txId: '0xme2', at: 0, blockNumber: 10, arrived: E8 / 2n }]);
+  assert.equal(two.result.paid, 4n * E8 + E8 / 2n, 'both count');
+  for (const seen of [none, some]) {
+    assert.ok(withMyPayments(seen, raw, [{ ...kept, arrived: null }], HOLD_MS * 99).waiting, 'in a block, amount unknown: never offered again');
+    const lost = { txId: '0xlost', at: 1000 };
+    assert.equal(withMyPayments(seen, raw, [lost], 1000 + HOLD_MS - 1).waiting, lost, 'it may still land');
+    assert.deepEqual(withMyPayments(seen, raw, [lost], 1000 + HOLD_MS), { result: seen, sent: [], counted: null, waiting: null }, 'it never landed: Pay comes back');
+    const both = withMyPayments(seen, raw, [{ ...kept, arrived: E8 }, lost], 1000 + HOLD_MS);
+    assert.deepEqual([both.result.paid, both.sent.length], [seen.paid + E8, 1], 'the first payment is not forgotten with the lost one');
+  }
+  const listed = { ...some, payments: [...some.payments, { txId: '0xme', arrived: 1n }] };
+  const seen = withMyPayments(listed, raw, [{ txId: '0xme', at: 0 }]);
+  assert.deepEqual([seen.result, seen.counted, seen.waiting], [listed, null, null], 'listed: counted once');
+  assert.equal(withMyPayments(some, raw, seen.sent, HOLD_MS * 99).result.paid, 1n * E8 + 1n, 'listed once, then an older answer: still counted');
+});
+
+test('rememberSent and recallSent: a reload keeps what was sent for this very request; blocked storage and junk give []', () => {
+  const kept = new Map();
+  const storage = () => ({ setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k) });
+  const req = { id: 'AbCdEfGh1234', to: SAM, token: KOIN };
+  const txId = `0x1220${'ab'.repeat(32)}`;
+  const sent = [{ txId, at: 5, blockNumber: 9, arrived: 4n * E8 }, { txId: `0x1220${'cd'.repeat(32)}`, at: 6, blockNumber: undefined, arrived: null }];
+  rememberSent(storage, 'mainnet', req, sent);
+  assert.deepEqual(recallSent(storage, 'mainnet', req), sent);
+  for (const [network, other] of [['local', req], ['mainnet', { ...req, to: MIA }], ['mainnet', { ...req, token: MIA }], ['mainnet', { ...req, id: 'x' }]]) {
+    assert.deepEqual(recallSent(storage, network, other), [], 'another request');
+  }
+  rememberSent(storage, 'mainnet', req, []);
+  assert.equal(kept.size, 0);
+  const off = () => { throw new Error('storage is blocked'); };
+  rememberSent(off, 'mainnet', req, sent);
+  assert.deepEqual(recallSent(off, 'mainnet', req), []);
+  const recall = (text) => recallSent(() => ({ getItem: () => text }), 'mainnet', req, 100);
+  for (const junk of ['{', 'null', '{}', '[null]', '[{"txId":"<b>","at":5}]', `[{"txId":"${txId}"}]`]) assert.deepEqual(recall(junk), [], junk);
+  assert.deepEqual(recall(`[{"txId":"${txId}","at":9999,"blockNumber":"<b>","arrived":"-5"}]`), [{ txId, at: 100, blockNumber: undefined, arrived: null }]);
 });

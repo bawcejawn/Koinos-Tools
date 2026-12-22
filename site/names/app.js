@@ -304,6 +304,7 @@ $('create').addEventListener('click', async () => {
     state.checked = null;
     say('create-status', `Done: @${result.name} is yours (block ${result.blockNumber}, transaction ${result.transactionId}).`, 'ok');
   } catch (e) {
+    if (e?.unconfirmed) state.checked = null; // it may have gone out: check the name again first
     say('create-status', describeError(e, step), 'bad');
   } finally {
     setBusy(false);

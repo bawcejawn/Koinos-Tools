@@ -86,7 +86,7 @@ test('pay me links on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const other = await ask('10');
     assert.equal((await findPayment(url, other, 10n * E8)).status, 'unpaid');
     // Paying the link now sends only the 6 KOIN that are left, and refuses if the page showed another amount.
-    await assert.rejects(pay(req, 10n * E8, jo, { due: 10n * E8 }), /amount left to pay just changed/);
+    await assert.rejects(pay(req, 10n * E8, jo, { due: 10n * E8 }), /another amount is left to pay/);
     const before = await balance(sam);
     const r = await pay(req, 10n * E8, jo, { due: 6n * E8 });
     assert.equal(r.sent, 6n * E8);

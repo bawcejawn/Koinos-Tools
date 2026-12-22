@@ -16,6 +16,7 @@ import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } 
 import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, findPayment, memoFor } from './request.js';
 import { decodeTokenEvent } from '../../wallet-history/src/history.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
@@ -90,9 +91,11 @@ async function checkNetwork(provider, network) {
 /**
  * Pays `request` (checked, from request.js) from `payer`, signed by `signer` (the payer's wallet), sent
  * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
- * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), status, paid, rcUsed, confirmedBy }.
+ * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), arrived (raw, or null when
+ * the node could not say), status, paid, rcUsed, confirmedBy }. Once the block kept the payment it never throws.
+ * onSending(id) is called just before the signed payment is handed over.
  */
-export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, onSending = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (signer.getAddress() !== payer) throw new Error('The connected wallet is not the wallet that pays. Nothing was sent.');
   onStep('check');
@@ -105,7 +108,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   // Part paid already: send only what is left. The page shows that amount first (due); if the chain now
   // says something else, stop so the person sees the new amount before signing.
   const due = BigInt(raw) - before.paid;
-  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check, read the box again, then pay. Nothing was sent.');
+  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The node now says another amount is left to pay (its list may be a minute behind). Press Check again in a minute, read the box, then pay. Nothing was sent.');
   const target = { token: request.token, from: payer, to: request.to, raw: due, id: request.id };
 
   const operation = await buildPayOperation(target);
@@ -134,29 +137,87 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockId, blockNumber } = await transaction.wait('byBlock', waitMs);
+  onSending(id); // from here on it may be out
+  const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check again in a minute: pay again only if it still says unpaid.' });
   onStep('confirm');
   // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
   let after;
   for (let i = 0; i < confirmTries; i += 1) {
-    after = await findPayment(nodeUrl, request, raw, readOptions);
-    if (after.status === 'paid') break;
+    after = await findPayment(nodeUrl, request, raw, readOptions).catch(() => after);
+    if (after?.status === 'paid') break;
     if (i + 1 < confirmTries) await sleep(confirmPauseMs);
   }
   const result = { transactionId: transaction.transaction.id, blockNumber, sent: due, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
-  if (after.status === 'paid' || after.payments.some((p) => p.txId === result.transactionId)) {
-    return { ...result, status: after.status, paid: after.paid, confirmedBy: 'history' };
-  }
+  const mine = after?.payments.find((p) => p.txId === result.transactionId);
+  if (mine) return { ...result, arrived: mine.arrived, status: after.status, paid: after.paid, confirmedBy: 'history' };
   // The receipt the block itself holds (not the one from sending, which the mempool made).
-  const inBlock = await blockReceipt(provider, blockId, result.transactionId);
-  if (inBlock?.reverted) throw new Error(`The block reverted the payment, so nothing was paid (the Mana it used is still spent): ${(inBlock.logs ?? []).join('; ') || 'no reason given'}`);
-  const paid = before.paid + arrivedInReceipt(inBlock, target);
-  const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
-  return { ...result, status, paid, confirmedBy: 'block' };
+  const inBlock = await blockReceipt(provider, blockId, result.transactionId).catch(() => null);
+  const arrived = arrivedInReceipt(inBlock, target) || null; // the block kept it, so "nothing" only means nobody could say
+  const paid = (after ?? before).paid + (arrived ?? 0n);
+  return { ...result, arrived, status: statusOf(paid, raw), paid, confirmedBy: 'block' };
+}
+
+const statusOf = (paid, raw) => (paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid');
+
+/** How long a payment nobody could confirm keeps Pay off: by then it is in a block, or it never will be. */
+export const HOLD_MS = 10 * 60_000;
+
+/**
+ * What a look at the history (findPayment's answer) means when this page sent payments itself: a node's history can be
+ * minutes behind its blocks, and the same money must not be asked for twice. sent = [{ txId, at (ms), blockNumber (when
+ * its block kept it), arrived (raw, or null) }]. Returns { result (with my payments counted in), sent (without those
+ * that clearly never landed), counted (one that counts though it is not listed, or null), waiting (one nobody can say
+ * anything about yet, or null: then it is not known what is left to pay) }.
+ */
+export function withMyPayments(found, raw, sent, now = Date.now()) {
+  let extra = 0n;
+  let counted = null;
+  let waiting = null;
+  const keep = [];
+  for (const mine of sent) {
+    // Listed: still remembered, because the next answer may come from a machine that is behind.
+    const entry = found.payments.find((p) => p.txId === mine.txId);
+    if (entry) {
+      keep.push({ ...mine, arrived: entry.arrived || mine.arrived || null });
+    } else if (mine.arrived) {
+      extra += mine.arrived;
+      counted = mine;
+      keep.push(mine);
+    } else if (mine.blockNumber || now - mine.at < HOLD_MS) {
+      waiting = mine;
+      keep.push(mine);
+    }
+  }
+  const paid = found.paid + extra;
+  return { result: extra ? { ...found, paid, status: statusOf(paid, raw) } : found, sent: keep, counted, waiting };
+}
+
+// One request on one network: a link with the same number but another receiver or token is another request.
+const sentKey = (network, { id, to, token }) => `koinos-tools:paid:${network}:${id}:${to}:${token}`;
+
+/** Remembers in this tab what this page sent for a request (only public facts: transaction, time, block, amount). */
+export function rememberSent(storage, network, request, sent) {
+  try {
+    const key = sentKey(network, request);
+    if (sent.length) storage().setItem(key, JSON.stringify(sent.map((m) => ({ ...m, arrived: m.arrived ? String(m.arrived) : null }))));
+    else storage().removeItem(key);
+  } catch { /* storage is off or full: it is still remembered until a reload */ }
+}
+
+/** What rememberSent kept; [] when there is nothing, or nothing that makes sense. */
+export function recallSent(storage, network, request, now = Date.now()) {
+  try {
+    return JSON.parse(storage().getItem(sentKey(network, request)))
+      .filter((m) => /^0x1220[0-9a-f]{64}$/.test(m?.txId) && Number.isFinite(m.at))
+      .map((m) => ({
+        txId: m.txId,
+        at: Math.min(m.at, now),
+        blockNumber: Number.isSafeInteger(m.blockNumber) && m.blockNumber > 0 ? m.blockNumber : undefined,
+        arrived: /^[1-9]\d{0,19}$/.test(m.arrived) ? BigInt(m.arrived) : null,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 /** The receipt of transaction `id` as stored with block `blockId`, or null. */
@@ -182,6 +243,7 @@ export function arrivedInReceipt(receipt, { token, from, to, raw }) {
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
   if (error?.name === 'SubmitUnknownError') return message;
+  if (error?.unconfirmed || error?.revertedInBlock) return message; // sent: these words say what happened and what to do
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted/i.test(message)) {
     return 'The payment was sent, but the node did not confirm it in time. Press Check again in a minute before paying again.';

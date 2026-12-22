@@ -15,6 +15,7 @@
 import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { NodeError, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 import { tokenText } from '../../kit/src/text.js'; // no hidden or right-to-left characters next to a Cancel button
 
 // A uint64 allowance of 2^64 - 1 means "no limit": the spender can take everything.
@@ -483,12 +484,7 @@ export async function revokeAllowances({ provider, signer, owner, items, network
   // The wallet hands back what it signed: it must be exactly what was built, before it is sent.
   await verifyTransaction(transaction.transaction, owner, checked, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error('The transaction is not the cancel that was built (the wallet changed its id). Nothing was sent.');
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The transaction was refused by the chain: ${(receipt.logs ?? []).join('; ')}`);
-
-  onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check allowances again in a minute, before cancelling again.' });
   onStep('confirm');
   const confirmed = [];
   for (const { token, spender } of checked) {
@@ -615,6 +611,7 @@ export async function verifyTransaction(tx, owner, items, expect = {}) {
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
   if (error?.name === 'SubmitUnknownError') return message;
+  if (error?.unconfirmed || error?.revertedInBlock) return message; // sent: these words say what happened and what to do
   if (/not the cancel that was built/.test(message)) return `Stopped for your safety: ${message}`;
   if ((step === 'wait' || step === 'confirm') && !/reverted|refused/i.test(message)) {
     return 'The cancel was sent, but the node did not confirm it in time. Click "Check allowances" again before cancelling again.';

@@ -628,7 +628,6 @@ $('send-now').addEventListener('click', async () => {
   state.busy = true;
   $('send-now').disabled = true;
   let step = 'start';
-  let sentId = null;
   const steps = {
     check: 'Checking the network…',
     estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
@@ -642,7 +641,6 @@ $('send-now').addEventListener('click', async () => {
     const r = await sendGift({
       provider: new TimeoutProvider([url]), signer: kondorSigner(g.from, g.token), from: g.from, to: g.to, token: g.token, raw: g.raw, note: g.note, network,
       onStep: (s) => { step = s; say('send-status', steps[s] ?? s); },
-      onSent: (id) => { sentId = id; },
     });
     const box = $('send-status');
     box.className = 'result ok';
@@ -657,13 +655,9 @@ $('send-now').addEventListener('click', async () => {
     $('send-note').value = '';
     lookAgain();
   } catch (e) {
-    if (sentId && !e?.revertedInBlock && (step === 'wait' || step === 'confirm')) {
-      // The node took it: do not send it again before looking.
-      hidePreview();
-      say('send-status', `It was most likely sent (transaction ${sentId}), but the node did not confirm it in time. Look in your wallet history before sending again.`, 'warn');
-    } else {
-      say('send-status', describeError(e, step), 'bad');
-    }
+    // It may have gone out, or did: no Send button here, so one more press can't give twice.
+    if (e?.unconfirmed || step === 'confirm') hidePreview();
+    say('send-status', describeError(e, step), e?.unconfirmed ? 'warn' : 'bad');
   } finally {
     state.busy = false;
     $('send-now').disabled = Boolean(sendState.gift?.danger && !$('send-danger-ok').checked);

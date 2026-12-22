@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { findPayment, readRequestLink } from '../src/request.js';
+import { findPayment, newRequestId, readRequestLink } from '../src/request.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PAGE_NODE = 'http://127.0.0.1:8280';
@@ -137,6 +137,98 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await page.waitForSelector('#contacts-row:not([hidden])');
     await page.selectOption('#contacts', sam.getAddress());
     assert.equal(await page.inputValue('#to'), sam.getAddress());
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('the node takes a payment and loses its answer: the page says it was sent, and Pay stays off until Check again', async () => {
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    const { page, problems, context } = await open(again.search, jo);
+    let sends = 0;
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const sent = JSON.parse(route.request().postData());
+      if (sent.method !== 'chain.submit_transaction' || sent.params.broadcast === false) return route.fallback();
+      sends += 1;
+      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: sent.id, error: { code: -32603, message: 'rpc failed, context deadline exceeded' } }) });
+    });
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    await page.click('#pay-now');
+    await page.waitForFunction(() => /^It was sent \(transaction 0x1220[0-9a-f]+\), but the result is not confirmed\. Press Check again in a minute/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true, 'no second payment before looking');
+    for (let i = 0; i < 30 && !/✅ Paid/.test(await page.textContent('#paid-status')); i += 1) {
+      await new Promise((r) => { setTimeout(r, 1000); });
+      await page.click('#check');
+      await page.waitForFunction(() => !/Looking/.test(document.getElementById('paid-status').textContent));
+    }
+    assert.match(await page.textContent('#paid-status'), /✅ Paid: 2\.5 /);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    assert.equal(sends, 1);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  for (const [blind, lost] of [[false, false], [true, false], [false, true], [false, 'reload']]) await t.test(`${lost === 'reload' ? 'a reload while the payment is on its way' : lost ? 'a payment whose answer got lost' : 'a payment its block kept'}, while the node's history is behind${blind ? ' and its amount cannot be read' : ''}: Pay never comes back for the same money`, async () => {
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    const { page, problems, context } = await open(again.search, jo);
+    let sends = 0;
+    let behind = false;
+    const reply = (route, id, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, ...body }) });
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const { id, method, params } = JSON.parse(route.request().postData());
+      if (method === 'chain.submit_transaction' && params.broadcast !== false) {
+        sends += 1;
+        behind = true;
+        if (lost) {
+          await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+          if (lost === 'reload') return undefined; // no answer at all: the page still says Sending
+          return reply(route, id, { error: { code: -32603, message: 'rpc failed, context deadline exceeded' } });
+        }
+      }
+      if (behind && method === 'account_history.get_account_history') return reply(route, id, { result: {} });
+      if (behind && blind && method === 'block_store.get_blocks_by_id') return reply(route, id, { error: { code: -32603, message: 'busy' } });
+      return route.fallback();
+    });
+    const paidLine = () => page.textContent('#paid-status');
+    const look = async () => {
+      await page.click('#check');
+      await page.waitForFunction(() => !/Looking/.test(document.getElementById('paid-status').textContent));
+    };
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    await page.click('#pay-now');
+    if (lost === 'reload') {
+      await page.waitForFunction(() => /^Sending/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
+      while (!sends) await new Promise((r) => { setTimeout(r, 50); });
+      await page.reload();
+    } else if (lost) {
+      await page.waitForFunction(() => /^It was sent/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
+      assert.equal(await page.isDisabled('#pay-now'), true);
+      await look();
+    }
+    const expected = lost ? /^Your payment is not listed yet\. It may still arrive, so Pay stays off for 10 minutes/ : blind ? /^Your payment is in block \d+, but the node does not list it yet\. Do not pay again/ : /^✅ Paid: 2\.5 \S+ arrived \(in block \d+; the history list catches up/;
+    await page.waitForFunction((src) => new RegExp(src).test(document.getElementById('paid-status').textContent), expected.source, { timeout: 90_000 });
+    if (!lost) assert.match(await page.textContent('#pay-status'), /^Paid 2\.5 \S+ \(block \d+\)/);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    await look();
+    assert.match(await paidLine(), expected, 'the same after Check again');
+    assert.equal(await page.isDisabled('#pay-now'), true, 'and Pay is still off');
+    await page.reload();
+    await page.waitForFunction((src) => new RegExp(src).test(document.getElementById('paid-status').textContent), expected.source, { timeout: 30_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true, 'a reload does not forget it');
+    behind = false;
+    for (let i = 0; i < 30 && !/first from/.test(await paidLine()); i += 1) {
+      await look();
+      await new Promise((r) => { setTimeout(r, 1000); });
+    }
+    assert.match(await paidLine(), /✅ Paid: 2\.5 \S+ arrived \(first from /, 'the history caught up');
+    assert.equal(await page.isVisible('#receipt-box'), true);
+    assert.equal(sends, 1);
     assert.deepEqual(problems, []);
     await context.close();
   });
