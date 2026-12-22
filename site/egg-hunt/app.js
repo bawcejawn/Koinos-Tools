@@ -5,6 +5,7 @@
 // Only the ABI built into this repo (tools/egg-hunt/src/abi.js) is given to koilib.
 
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   BASKETS, TEMPLATE_CODE, TEMPLATE_SHA256, describeEggSave, describeFind, describeMove, describeRule, nextReward, plain, readBasket, readEgg,
@@ -60,9 +61,8 @@ function pickNetwork() {
   if ($('network').value === 'mainnet') return { key: 'mainnet', rpc: 'https://api.koinos.io', network: 'mainnet', label: 'Koinos mainnet' };
   let rpc = 'http://127.0.0.1:8280';
   const custom = params.get('rpc');
-  if (custom) {
+  if (isLocalNode(custom)) { // a stranger's node named in a link is ignored: it is not a local test chain
     const u = new URL(custom);
-    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw new Error('The node address in the link is not a plain http(s) address.');
     rpc = `${u.origin}${u.pathname}`.replace(/\/+$/, '');
   }
   return { key: 'local', rpc, network: 'test', label: 'Local test chain' };

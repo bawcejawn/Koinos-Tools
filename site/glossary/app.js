@@ -66,7 +66,9 @@ show();
 
 // glossary/#mana: open on that word, and light it up.
 function jump() {
-  const w = wordById(decodeURIComponent(location.hash.slice(1)));
+  let id = '';
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* a damaged link: no word to open */ }
+  const w = wordById(id);
   if (!w) return;
   if (ui.q.value || topic) { ui.q.value = ''; topic = null; show(); }
   for (const old of document.querySelectorAll('.glossary-here')) old.classList.remove('glossary-here');

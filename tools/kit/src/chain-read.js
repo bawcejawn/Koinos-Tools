@@ -292,20 +292,27 @@ export function createReader({
   async function once(url, method, params) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await ask(url, method, params, controller.signal);
+    } finally {
+      clearTimeout(timer); // only now: an answer that starts and then stalls is timed too
+    }
+  }
+
+  async function ask(url, method, params, signal) {
+    const late = () => new ChainError(`No answer within ${Math.round(timeoutMs / 1000)} seconds from ${url}.`, 'timeout');
     let res;
     try {
       res = await fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-        signal: controller.signal,
+        signal,
       });
     } catch (e) {
-      throw controller.signal.aborted
-        ? new ChainError(`No answer within ${Math.round(timeoutMs / 1000)} seconds from ${url}.`, 'timeout')
+      throw signal.aborted
+        ? late()
         : new ChainError(`Could not reach ${url} (${e?.message ?? 'network error'}).`, 'network');
-    } finally {
-      clearTimeout(timer);
     }
     if (!res.ok) {
       const e = new ChainError(`${url} answered HTTP ${res.status}.`, 'http');
@@ -317,6 +324,7 @@ export function createReader({
     try {
       json = await res.json();
     } catch {
+      if (signal.aborted) throw late();
       throw new ChainError(`${url} did not answer with JSON.`, 'bad-answer');
     }
     if (json?.error) throw new ChainError(`The node said: ${String(json.error.message ?? json.error.data ?? 'error').slice(0, 300)}`, 'chain');
@@ -345,18 +353,22 @@ export function createReader({
     }
     return slot(async () => {
       let failed = [];
+      let strange = null;
       for (let attempt = 0; ; attempt += 1) {
         failed = [];
+        strange = null;
         let wait = 0;
         for (const url of list) {
           try {
             return await once(url, method, params);
           } catch (e) {
-            if (e.kind === 'chain' || e.kind === 'bad-answer') throw e;
+            if (e.kind === 'chain') throw e;
+            if (e.kind === 'bad-answer') strange = e; // a broken node: the next one may be fine
             failed.push(e.message);
             wait = Math.max(wait, e.retryAfterMs ?? 0);
           }
         }
+        if (strange) throw strange;
         if (attempt >= retries) break;
         await sleep(wait || retryWait(attempt, random));
       }
@@ -383,7 +395,9 @@ export function createReader({
     async accountRc(address) {
       await addressBytes(address);
       const r = await call('chain.get_account_rc', { account: String(address).trim() });
-      return BigInt(/^\d{1,20}$/.test(String(r?.rc ?? '0')) ? (r.rc ?? '0') : '0');
+      const rc = String(r?.rc ?? '0'); // left out when 0
+      if (!/^\d{1,20}$/.test(rc)) throw new ChainError('The node sent back a bad Mana number.', 'bad-answer');
+      return BigInt(rc);
     },
     /** Calls a contract's read function. args: Uint8Array (protobuf). Returns the answer's bytes. */
     async readContract(contractId, entryPoint, args = new Uint8Array()) {
