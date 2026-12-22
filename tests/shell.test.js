@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { siteMapSource } from '../scripts/site-map.js';
+import { MENU_NAMES, siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
 import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, POPULAR, browserSearch, browserTabs, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
 import { pickedGroup } from '../site/assets/contents.js';
@@ -209,4 +209,12 @@ test('every place that counts tools counts the same ones: the Home headline, the
   const { live } = toolTotals(registry);
   assert.equal(TOOLS.length, live, 'site-map.js lists every live tool once');
   assert.equal(menuOf().reduce((sum, g) => sum + g.count, 0), live, 'the groups add up to the headline');
+});
+
+test('menus call a tool what its own page calls it, never by a standard\'s name', () => {
+  for (const [id, name] of Object.entries(MENU_NAMES)) {
+    assert.equal(TOOLS.find((t) => t.id === id)?.name, name, id);
+    const h1 = readFileSync(new URL(`../site/${id}/index.html`, import.meta.url), 'utf8').match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1];
+    assert.ok(h1.includes(name), `${id}: ${h1}`);
+  }
 });
