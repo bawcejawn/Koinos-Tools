@@ -6,11 +6,14 @@ import {
   KOINOS_ADDRESS, compareStates, flagWords, isWebLink, mapLimit, noticeHours, noticeStatus, readContractState,
   readTxTime, readUploads, shortSha, upgradeRule, validateNotices, validateWatchlist, RECOMMENDED_NOTICE_HOURS,
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { sealedCodes } from '../lib/tools/contract-audit/src/lookup.js';
+import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { addContractPicker } from '../assets/token-picker.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
+const options = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const TX_EXPLORER = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
@@ -52,13 +55,19 @@ const shortAddr = (a) => `${a.slice(0, 6)}…${a.slice(-5)}`;
 // Live chain reads are shared: each address is read once per page load.
 const stateCache = new Map();
 function stateOf(address) {
-  if (!stateCache.has(address)) stateCache.set(address, readContractState(MAINNET_NODE, address));
+  if (!stateCache.has(address)) stateCache.set(address, readContractState(MAINNET_NODE, address, options));
   return stateCache.get(address);
 }
 
 let tokenLinks = new Map(); // address -> [{ name, url }]
 let verified = new Map(); // codeSha256 -> source verification record summary
 let watched = new Map(); // address -> watch list entry
+// Which codes refuse every upload (a short list made from the code audit). If it does not load,
+// those contracts just show as "Own rules".
+const sealed = getJson('../known-contracts/sealed-codes.json', true).then(sealedCodes).catch(() => new Set());
+async function ruleOf(state) {
+  return upgradeRule(state, { sealed: Boolean(state.flags?.upload) && (await sealed).has(state.codeSha256) });
+}
 
 function verifiedNote(codeSha256) {
   const record = verified.get(codeSha256);
@@ -67,7 +76,7 @@ function verifiedNote(codeSha256) {
     el('a', { href: '../source-verification/', text: `(${record.name})` }));
 }
 
-// ---- Coming up ----
+// ---- Announced upgrades ----
 
 function noticeCard(n, status) {
   const kind = n.kind === 'new-contract' ? 'New contract' : 'Upgrade';
@@ -129,12 +138,12 @@ async function showNotices(file) {
 // The short label for who can change a contract. The legend on the page explains each one once.
 const RULE_BADGE = {
   system: { text: 'Governance vote', cls: 'badge badge-good' },
+  sealed: { text: 'Sealed', cls: 'badge badge-good' },
   'own-rules': { text: 'Own rules', cls: 'badge' },
   'one-key': { text: 'Owner key', cls: 'badge badge-warn' },
   none: { text: 'No contract', cls: 'badge' },
 };
-function ruleBadge(state) {
-  const rule = upgradeRule(state);
+function ruleBadge(rule) {
   const b = RULE_BADGE[rule.level];
   return el('span', { class: b.cls, title: rule.text, text: b.text });
 }
@@ -172,7 +181,7 @@ async function fillWatchedCard(card, c) {
   const status = card.querySelector('.watch-status');
   try {
     const state = await stateOf(c.address);
-    card.querySelector('.watch-head .badge').replaceWith(ruleBadge(state));
+    card.querySelector('.watch-head .badge').replaceWith(ruleBadge(await ruleOf(state)));
     const changes = compareStates(c.known, state);
     const codeOnly = changes.length > 0 && changes.every((ch) => ch.startsWith('code changed'));
     const parts = [];
@@ -183,17 +192,31 @@ async function fillWatchedCard(card, c) {
     if (verified.has(state.codeSha256)) parts.push(' · ', el('a', { href: '../source-verification/', text: 'source verified' }));
     status.replaceChildren(...parts);
     if (c.updatesOften) lastUpdate(status, c.address);
+    if (c.known && changes.length && !(c.updatesOften && codeOnly)) return 'changed';
+    return c.known && changes.length ? 'updated' : 'same';
   } catch (e) {
     status.replaceChildren(el('span', { class: 'warn', text: isNetworkError(e) ? 'Could not reach a node right now.' : `Could not read it right now (${e.message}).` }));
+    return 'unread';
   }
+}
+
+// One line for the whole list: did anything change that nobody expected?
+function summarize(results) {
+  const n = (kind) => results.filter((r) => r === kind).length;
+  const parts = [];
+  if (n('changed')) parts.push(el('span', { class: 'bad', text: `⚠ ${n('changed')} changed since we last looked: see the ⚠ cards below.` }));
+  else if (n('unread') < results.length) parts.push(el('span', { class: 'ok', text: '✓ Nothing unexpected changed.' }));
+  if (n('updated')) parts.push(` ${n('updated')} that update${n('updated') === 1 ? 's' : ''} often ${n('updated') === 1 ? 'has' : 'have'} a new version.`);
+  if (n('unread')) parts.push(el('span', { class: 'warn', text: ` ${n('unread')} could not be read right now. Reload the page to try again.` }));
+  $('watch-summary').replaceChildren(...parts);
 }
 
 // The date of the newest code upload (for contracts that are updated often).
 async function lastUpdate(status, address) {
   try {
-    const { uploads } = await readUploads(MAINNET_NODE, address, { pages: 1, pageSize: 50 });
+    const { uploads } = await readUploads(MAINNET_NODE, address, { pages: 1, pageSize: 50, ...options });
     if (!uploads.length) return;
-    const t = await readTxTime(MAINNET_NODE, uploads[0].tx);
+    const t = await readTxTime(MAINNET_NODE, uploads[0].tx, options);
     if (t?.time) status.append(el('span', { class: 'hint-inline', text: ` · last update ${day(new Date(t.time).toISOString().slice(0, 10))}` }));
   } catch { /* the date is extra: leave it out */ }
 }
@@ -221,7 +244,17 @@ async function showWatched(list) {
       : el('section', { class: 'watch-group', 'data-group': g.key }, el('h3', { text: heading }), el('p', { class: 'hint', text: g.hint }), grid));
   }
   box.replaceChildren(...sections);
-  await mapLimit([...cards.keys()], 3, (c) => fillWatchedCard(cards.get(c), c));
+  let read = 0;
+  const all = [...cards.keys()];
+  const results = await mapLimit(all, 3, async (c) => {
+    const result = await fillWatchedCard(cards.get(c), c);
+    read += 1;
+    if (read < all.length) $('watch-summary').textContent = `Checking each one now… ${read} of ${all.length}`;
+    return result;
+  });
+  summarize(results);
+  // A changed contract is never left inside a folded group.
+  all.forEach((c, i) => { if (results[i] === 'changed') cards.get(c).closest('details')?.setAttribute('open', ''); });
 }
 
 // ---- Check a contract ----
@@ -252,10 +285,11 @@ async function check(address) {
     show('unsure', 'No contract runs at this address. It is a plain wallet, or nothing was uploaded to it.');
     return;
   }
-  const rule = upgradeRule(state);
+  const rule = await ruleOf(state);
+  if (run !== checking) return;
   const entry = watched.get(address);
   const parts = [];
-  parts.push(el('p', { class: 'watch-head' }, el('strong', { text: entry ? entry.name : shortAddr(address) }), ruleBadge(state)));
+  parts.push(el('p', { class: 'watch-head' }, el('strong', { text: entry ? entry.name : shortAddr(address) }), ruleBadge(rule)));
   parts.push(el('p', {}, rule.text));
   const code = el('p', {}, 'Code ', el('span', { class: 'addr', title: state.codeSha256, text: shortSha(state.codeSha256) }), ' ', copyButton(state.codeSha256));
   const v = verifiedNote(state.codeSha256);
@@ -276,7 +310,7 @@ async function check(address) {
   show(rule.level === 'one-key' ? 'unsure' : 'good', ...parts);
 
   try {
-    const found = await readUploads(MAINNET_NODE, address, { pages: 2, pageSize: 100, oldest: true });
+    const found = await readUploads(MAINNET_NODE, address, { pages: 2, pageSize: 100, oldest: true, ...options });
     if (run !== checking) return;
     const partly = found.complete ? '' : ' Its history is long: only the newest and oldest parts were read, so an upgrade in between is not listed.';
     if (!found.uploads.length) {
@@ -288,7 +322,7 @@ async function check(address) {
       const item = el('li', {}, `Code ${u.codeSha256 ? shortSha(u.codeSha256) : '(unknown)'}${u.codeSha256 === state.codeSha256 ? ' (running now)' : ''} · `,
         link(TX_EXPLORER(u.tx), 'transaction'));
       list.append(item);
-      readTxTime(MAINNET_NODE, u.tx).then((t) => { if (t?.time) item.prepend(el('strong', { text: `${when(t.time)}: ` })); }).catch(() => {});
+      readTxTime(MAINNET_NODE, u.tx, options).then((t) => { if (t?.time) item.prepend(el('strong', { text: `${when(t.time)}: ` })); }).catch(() => {});
     }
     uploads.replaceChildren(el('p', {}, el('strong', { text: 'Code uploads (newest first):' })), list);
     // What changed between versions is on the contract diff page, not repeated here.
@@ -315,6 +349,15 @@ document.addEventListener('click', (event) => {
   if (demo.dataset.check) $('address').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+// A link to one contract (?address=1...), once the lists that name it are here.
+let linked = new URLSearchParams(location.search).get('address');
+function openLinked() {
+  if (!linked) return;
+  $('address').value = linked.trim().slice(0, 40);
+  linked = null;
+  check($('address').value);
+}
+
 // ---- start ----
 
 (async () => {
@@ -332,7 +375,10 @@ document.addEventListener('click', (event) => {
   for (const r of records?.records ?? []) if (typeof r?.codeSha256 === 'string' && typeof r.name === 'string') verified.set(r.codeSha256, r);
   watched = new Map((list.contracts ?? []).map((c) => [c.address, c]));
   $('updated').textContent = `Announcements updated ${day(notices.updated)} · watch list updated ${day(list.updated)}.`;
+  openLinked();
   await Promise.all([showNotices(notices), showWatched(list)]);
 })().catch((e) => {
+  openLinked(); // one contract can still be read without the lists
+  $('watched').replaceChildren(el('p', { class: 'bad', text: 'The watch list did not load. Reload the page to try again.' }));
   $('notices').replaceChildren(el('p', { class: 'bad', text: `Could not load the page's data: ${e.message}` }));
 });

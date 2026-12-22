@@ -29,6 +29,7 @@ import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { readAfpPool } from '../../pool-depth/src/depth.js';
 import { AFP_POOL_CONTRACT } from '../../twap-price/src/sources.js';
 import { readKoinUsd } from '../../koin-usd-price/src/price.js';
+import { spamReasons } from './spam.js';
 
 export { MAINNET_CHAIN_ID, formatAmount };
 
@@ -212,8 +213,12 @@ const isCopy = (row) => row.check?.status === 'known-lookalike' || row.check?.st
  *   impactPct, usd (number or null), counted (in the total?), notes: [{ level, text }].
  * totals = { koin (bigint), sellKoin (bigint: selling each counted token alone, now), usd (number|null),
  *           uncounted (number of rows left out) }.
+ *
+ * Anyone can make a token, send it to a wallet and give it a tiny pool with any price they like. So an unverified
+ * token counts for what selling all of it would really pay, never for the pool price; and junk (spam.js: fake names,
+ * web addresses, bait words, scam reports) counts for nothing unless the person said "Not junk" (notSpam).
  */
-export function valueHoldings(holdings, prices = null) {
+export function valueHoldings(holdings, prices = null, { reports = new Map(), notSpam = new Set() } = {}) {
   const rows = [];
   let koinTotal = 0n;
   let sellTotal = 0n;
@@ -236,6 +241,14 @@ export function valueHoldings(holdings, prices = null) {
       rows.push(row);
       continue;
     }
+    if (!notSpam.has(h.address) && spamReasons(h, { reports }).length) {
+      row.notes.push({ level: 'info', text: 'Looks like junk, so it is not counted.' });
+      uncounted += 1;
+      rows.push(row);
+      continue;
+    }
+    // No check at all means the token list did not load: then nothing is known to be real, so nothing counts as if it were.
+    const verified = h.address === KOIN || h.check?.status === 'verified';
     if (h.address === KOIN) {
       row.koinValue = h.total;
       row.sellKoin = h.total;
@@ -257,6 +270,7 @@ export function valueHoldings(holdings, prices = null) {
         }
       }
       if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its ${venueName(pool)} pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
+      if (!verified && row.sellKoin < row.koinValue) row.koinValue = row.sellKoin;
     } else if (!(prices && MAINNET.dollarTokens.includes(h.address))) {
       row.notes.push({ level: 'info', text: prices ? 'No pool with KOIN on A Few Pools or KoinDX, so no price.' : 'No prices on this network.' });
     }
@@ -271,7 +285,7 @@ export function valueHoldings(holdings, prices = null) {
       sellTotal += row.sellKoin ?? 0n;
       if (row.usd !== null) usdTotal += row.usd;
       else if (row.koinValue > 0n) usdMissing = true;
-      if (h.check && h.check.status !== 'verified' && h.address !== KOIN) row.notes.push({ level: 'info', text: 'Not a verified token: its price comes from a pool anyone can make.' });
+      if (!verified) row.notes.push({ level: 'info', text: 'Not a verified token: its price comes from a pool anyone can make, so it counts for what selling all of it would pay.' });
     } else if (row.usd !== null) {
       // A dollar coin with no KOIN pool: it still counts in the dollar total.
       row.counted = true;
@@ -291,7 +305,7 @@ export function valueHoldings(holdings, prices = null) {
  * scanner). Prices are read only on Koinos mainnet. Returns
  * { chainId, owners, rows, totals, koinUsd, coverage, notes }.
  */
-export async function readPortfolio({ url, owners, files = {}, notes = [], extraTokens = [], chainId, onProgress = () => {}, fetchFn = globalThis.fetch, timeoutMs = 15_000 }) {
+export async function readPortfolio({ url, owners, files = {}, notes = [], notSpam = new Set(), extraTokens = [], chainId, onProgress = () => {}, fetchFn = globalThis.fetch, timeoutMs = 15_000 }) {
   if (!Array.isArray(owners) || !owners.length || owners.length > LIMITS.owners) throw new Error(`Give 1 to ${LIMITS.owners} wallets.`);
   for (const o of owners) await addressBytes(o);
   const options = { fetchFn, timeoutMs };
@@ -319,8 +333,13 @@ export async function readPortfolio({ url, owners, files = {}, notes = [], extra
     if (!c.available) out.notes.push(`This node keeps no wallet history, so only well-known and typed-in tokens were checked for ${c.owner}.`);
     else if (!c.complete) out.notes.push(`Only the newest ${c.scanned} history entries of ${c.owner} were read to find its tokens. Type in any token that is missing.`);
   }
-  const valued = valueHoldings(holdings, prices);
-  return { ...out, rows: valued.rows, totals: valued.totals, koinUsd: prices?.koinUsd ?? null, reports: knowledge.reports };
+  return revalue({ ...out, holdings, prices, koinUsd: prices?.koinUsd ?? null, reports: knowledge.reports }, notSpam);
+}
+
+/** The same portfolio with its rows and totals worked out again (after "Not junk"): nothing is read from the node. */
+export function revalue(portfolio, notSpam = new Set()) {
+  const { rows, totals } = valueHoldings(portfolio.holdings, portfolio.prices, { reports: portfolio.reports, notSpam });
+  return { ...portfolio, rows, totals };
 }
 
 // ---- small helpers for pages ----

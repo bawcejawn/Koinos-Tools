@@ -4,8 +4,10 @@
 import { MAINNET, MAINNET_CHAIN_ID, describeSources, formatDollars, formatUsd, readChainId, readKoinUsd, testPools } from '../lib/tools/koin-usd-price/src/price.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
+import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
+const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
@@ -87,10 +89,10 @@ async function show() {
   ui.show.disabled = true;
   try {
     say('Reading the pools…');
-    const chainId = await readChainId(url);
+    const chainId = await readChainId(url, nodeOptions);
     if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
-    const r = await readKoinUsd({ url, ...setup });
+    const r = await readKoinUsd({ url, ...setup, ...nodeOptions });
     render(r, choice);
     say(`Read ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {

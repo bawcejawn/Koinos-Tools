@@ -4,9 +4,10 @@
 
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import {
-  CLUES, SCAN_TOP, STORE_KEY, answerOf, blockFacts, isRight, makeHunt, readProgress, shareLine, solve, weekOf, weekStart,
+  CLUES, SCAN_TOP, STORE_KEY, answerOf, blockFacts, hintFor, isRight, makeHunt, readProgress, shareLine, solve, weekOf, weekStart,
 } from '../lib/tools/scavenger-hunt/src/scavenger-hunt.js';
 import { plainError } from '../assets/errors.js';
+import { confetti, dayKey, loadResults, nextDaily, pop, shareButton, sound, soundButton } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -15,7 +16,8 @@ if (params.get('network') === 'local') {
   network.value = 'local';
   network.closest('details')?.setAttribute('open', '');
 }
-const state = { week: null, clues: [], progress: null, reader: null, head: null, facts: new Map() };
+const state = { week: null, clues: [], progress: null, reader: null, head: null, facts: new Map(), misses: new Map() };
+const KIND = { block: '🧱 Block', token: '🪙 Token', contract: '📦 Contract', knowledge: '💡 Koinos word' };
 
 function say(text, kind = '') {
   $('status').textContent = text;
@@ -39,6 +41,12 @@ function drawProgress() {
   const badges = state.progress.badges.length;
   $('badges').textContent = badges ? `Badges earned in this browser: ${'🏅'.repeat(Math.min(badges, 12))}${badges > 12 ? ` (${badges})` : ''}` : '';
   $('share').textContent = shareLine(state.progress);
+  const share = shareButton(() => $('share').textContent);
+  const daily = nextDaily(loadResults(), dayKey(Date.now()), null);
+  const more = document.createElement('a');
+  more.className = 'button secondary';
+  if (daily) { more.href = `../${daily.id}/`; more.textContent = `A quick daily game: ${daily.icon} ${daily.name} →`; }
+  $('after').replaceChildren(...[share, daily ? more : null].filter(Boolean));
   $('end').hidden = found === 0;
   $('final').textContent = found === CLUES ? 'All ten found! This week\'s badge is yours. 🏅' : `${found} of ${CLUES} found so far.`;
   say(found === CLUES ? '' : `${found} of ${CLUES} found. New clues every Monday (UTC).`);
@@ -51,6 +59,10 @@ function drawClue(clue) {
   li.dataset.clue = String(clue.n);
   const h = document.createElement('h3');
   h.textContent = `${found ? '✅' : '🔎'} Clue ${clue.n}`;
+  const kind = document.createElement('small');
+  kind.className = 'hunt-kind';
+  kind.textContent = KIND[clue.kind] ?? '';
+  h.append(' ', kind);
   const text = document.createElement('p');
   text.className = 'hunt-text';
   text.textContent = clue.text;
@@ -88,13 +100,51 @@ function drawClue(clue) {
   input.spellcheck = false;
   const go = document.createElement('button');
   go.type = 'button';
+  go.className = 'hunt-check';
   go.textContent = 'Check';
   const check = () => answer(clue, input, go, out);
   go.addEventListener('click', check);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
   form.append(label, input, go);
+  if (clue.kind === 'block') li.append(blockLook(clue));
   li.append(form, out);
   return li;
+}
+
+// "Show the block": the block's own card, read from the chain, so the answer is one careful look away.
+function blockLook(clue) {
+  const box = document.createElement('div');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'secondary hunt-look';
+  b.textContent = `Show block ${clue.height.toLocaleString('en-US')}`;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Reading the block…';
+    try {
+      const f = await factsFor(clue);
+      const dl = document.createElement('dl');
+      dl.className = 'hunt-block';
+      for (const [k, v] of [['Block', f.height.toLocaleString('en-US')], ['Made on (UTC)', f.day], ['Made by', f.signer], ['Transactions', f.txs], ['Block id', f.id]]) {
+        const dt = document.createElement('dt');
+        dt.textContent = k;
+        const dd = document.createElement('dd');
+        dd.textContent = String(v);
+        dl.append(dt, dd);
+      }
+      box.replaceChildren(dl);
+      box.parentElement?.querySelector('input')?.focus({ preventScroll: true });
+    } catch (e) {
+      b.disabled = false;
+      b.textContent = 'Show the block again';
+      const p = document.createElement('p');
+      p.className = 'hunt-say bad';
+      p.textContent = `The block did not load: ${plainError(e, '')}`;
+      box.replaceChildren(b, p);
+    }
+  });
+  box.append(b);
+  return box;
 }
 
 function drawClues() {
@@ -122,13 +172,21 @@ async function answer(clue, input, go, out) {
     answerOf(clue, facts);
     if (!isRight(clue, input.value, facts)) {
       out.className = 'hunt-say bad';
-      out.textContent = 'Not quite. Look again and try once more.';
+      const misses = (state.misses.get(clue.n) ?? 0) + 1;
+      state.misses.set(clue.n, misses);
+      out.textContent = `Not quite. ${hintFor(clue, facts, misses) || 'Look again and try once more.'}`;
+      pop(input, 'is-shake');
+      sound('wrong');
       return;
     }
     state.progress = solve(state.progress, clue.n);
     save();
     drawClues();
-    document.querySelector(`[data-clue="${clue.n + 1}"] input`)?.focus();
+    pop(document.querySelector(`[data-clue="${clue.n}"]`), 'is-pop');
+    if (state.progress.solved.length === CLUES) { confetti(120); sound('win'); $('end').scrollIntoView({ block: 'center' }); } else sound('right');
+    // on to the next clue still open
+    const open = state.clues.map((c) => c.n).filter((n) => !state.progress.solved.includes(n));
+    document.querySelector(`[data-clue="${open.find((n) => n > clue.n) ?? open[0]}"] input`)?.focus();
   } catch (e) {
     out.className = 'hunt-say bad';
     out.textContent = `The block did not load: ${plainError(e, '')} Press Check to try again.`;
@@ -141,9 +199,11 @@ async function start() {
   state.week = weekOf(Date.now());
   state.progress = load(state.week);
   state.facts = new Map();
+  state.misses = new Map();
   $('week').textContent = `This week: from Monday ${weekStart(state.week)} (UTC)`;
   $('clues').replaceChildren();
   $('end').hidden = true;
+  $('retry').hidden = true;
   say('Reading the clues…');
   try {
     state.reader = createReader({ network: network.value });
@@ -155,9 +215,12 @@ async function start() {
     state.clues = makeHunt({ week: state.week, tokenList, known, maxHeight });
     drawClues();
   } catch (e) {
-    say(`The hunt did not load: ${plainError(e, '')} Reload to try again.`, 'bad');
+    say(`The hunt did not load: ${plainError(e, '')}`, 'bad');
+    $('retry').hidden = false;
   }
 }
 
+$('hunt').prepend(soundButton());
+$('retry').addEventListener('click', start);
 network.addEventListener('change', start);
 start();

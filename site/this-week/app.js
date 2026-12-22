@@ -1,8 +1,9 @@
 // This week on Koinos: the page. READ ONLY: it reads two files published on this site (data/week.json, made by the
-// Pages build, and New on Koinos' new.json for the new-contract counts). It never reads the chain, signs or sends.
+// site job, and New on Koinos' new.json for the new-contract counts). It never reads the chain, signs or sends.
 // Everything from the files is shown as text (textContent), never as HTML.
 
 import { PLAN_WORDS, summarizeWeek, validateWeek, voteUrl } from '../lib/tools/this-week/src/this-week.js';
+import { ageWords } from '../lib/tools/kit/src/age.js';
 import { afpSwap, report } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,7 @@ function el(tag, props = {}, ...kids) {
   return node;
 }
 
+const LOST = 'This week\'s numbers are not here right now. Try again later.';
 const num = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
 const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 const usd = (x) => `$${num(x)}`;
@@ -112,19 +114,19 @@ async function load() {
     data = await getJson('data/week.json');
     if (validateWeek(data).length) throw new Error('damaged');
   } catch {
-    ui.status.textContent = 'This week\'s numbers did not load. Reload the page to try again in a few minutes.';
+    ui.status.textContent = LOST;
     ui.status.className = 'result bad';
     return;
   }
   let w;
   try { w = summarizeWeek(data, Date.now()); } catch { w = undefined; }
   if (w === undefined) {
-    ui.status.textContent = 'This week\'s numbers did not load. Reload the page to try again in a few minutes.';
+    ui.status.textContent = LOST;
     ui.status.className = 'result bad';
     return;
   }
   if (!w) {
-    ui.status.textContent = 'No numbers yet: the first week is still being read. Check back in an hour.';
+    ui.status.textContent = 'No numbers yet: the first week is still being read. Check back tomorrow.';
     ui.status.className = 'result';
     return;
   }
@@ -140,8 +142,9 @@ async function load() {
     says: [top ? `The busiest contract was ${top.label || short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',
   });
-  ui.status.textContent = `${day(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ' These numbers are more than 3 days old.' : ''}`;
+  ui.status.textContent = `${day(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ` These numbers are old: last read ${ageWords(w.to)}.` : ''}`;
   ui.status.className = w.stale ? 'result bad' : 'result';
+  $('week').hidden = false;
   drawFund(w);
   drawBusy(w);
   let verified = null;

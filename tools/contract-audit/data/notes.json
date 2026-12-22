@@ -41,6 +41,22 @@
       "source": { "name": "Koinos Tools: the KoinCity token code, read by hand", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/research/koincity-token-template.md" },
       "summary": "The token code UP and 200+ KoinCity-made tokens run. Read by hand: it made its coins once at launch, its name is set once, transfer takes no tax, and it has no authorize function, so nobody can replace its code.",
       "facts": { "mint": "once", "info": "once", "taxes": "none", "upgrade": "never" }
+    },
+    "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b": {
+      "name": "BUN (picture book reward token)",
+      "kind": "token",
+      "project": "Koinos Tools",
+      "source": { "name": "Koinos Tools: RewardToken.ts (same fingerprint when built)", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/book-rewards/contract/assembly/RewardToken.ts" },
+      "summary": "The picture book's reward token. Coins are made only when a wallet claims one of its fixed airdrops, once each. No owner and no tax, and nobody can replace its code.",
+      "facts": { "mint": "claims", "info": "once", "taxes": "none", "upgrade": "never" }
+    },
+    "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e": {
+      "name": "FLOUR (picture book taxed token)",
+      "kind": "token",
+      "project": "Koinos Tools",
+      "source": { "name": "Koinos Tools: FlourToken.ts (same fingerprint when built)", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/book-flour/contract/assembly/FlourToken.ts" },
+      "summary": "The picture book's taxed token. Coins are made only by airdrop claims. Swaps in marked pools pay a tax; its owner can lower it, never raise it, and picks which pools count. Nobody can replace its code.",
+      "facts": { "mint": "claims", "info": "once", "upgrade": "never" }
     }
   }
 }

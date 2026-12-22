@@ -4,7 +4,7 @@
 //  - each tool page shows What it is / Why it matters / How to use it first.
 // Nothing leaves this computer: every request to another site is answered "offline" (pages must
 // cope with a node that does not answer). Run: npm run test:layout (needs Playwright's Chromium).
-import { test, before, after } from 'node:test';
+import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -38,31 +38,34 @@ after(async () => {
   server?.close();
 });
 
-for (const [size, width, height] of SIZES) {
-  for (const path of pages) {
-    test(`${path || 'hub'} at ${size} width: no sideways scroll, no blocked or broken script`, async () => {
-      const context = await browser.newContext({ viewport: { width, height } });
-      await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
-      const page = await context.newPage();
-      const problems = [];
-      page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
-      page.on('pageerror', (e) => problems.push(String(e)));
-      try {
-        await page.goto(base + path, { waitUntil: 'load' });
-        await page.waitForTimeout(800);
-        const { overflow, headings } = await page.evaluate(() => ({
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          headings: [...document.querySelectorAll('main h2')].slice(0, 3).map((h) => h.textContent.trim()),
-        }));
-        assert.deepEqual(problems, []);
-        assert.ok(overflow <= 1, `the page scrolls sideways by ${overflow}px`);
-        if (toolPages.has(path.replace(/\/$/, ''))) assert.deepEqual(headings, ['What it is', 'Why it matters', 'How to use it']);
-      } finally {
-        await context.close();
-      }
-    });
+// Four pages at a time: most of each check is waiting for the page to settle.
+describe('every page', { concurrency: 4 }, () => {
+  for (const [size, width, height] of SIZES) {
+    for (const path of pages) {
+      test(`${path || 'hub'} at ${size} width: no sideways scroll, no blocked or broken script`, async () => {
+        const context = await browser.newContext({ viewport: { width, height } });
+        await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+        const page = await context.newPage();
+        const problems = [];
+        page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
+        page.on('pageerror', (e) => problems.push(String(e)));
+        try {
+          await page.goto(base + path, { waitUntil: 'load' });
+          await page.waitForTimeout(800);
+          const { overflow, headings } = await page.evaluate(() => ({
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            headings: [...document.querySelectorAll('main h2')].slice(0, 3).map((h) => h.textContent.trim()),
+          }));
+          assert.deepEqual(problems, []);
+          assert.ok(overflow <= 1, `the page scrolls sideways by ${overflow}px`);
+          if (toolPages.has(path.replace(/\/$/, ''))) assert.deepEqual(headings, ['What it is', 'Why it matters', 'How to use it']);
+        } finally {
+          await context.close();
+        }
+      });
+    }
   }
-}
+});
 
 test('phone: a long address in a heading or a message wraps instead of pushing the page sideways', async () => {
   // Found 2026-12-16: the playground's contract heading ("KOIN · 19GYj...") and the address book's "Saved" message.
@@ -331,7 +334,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
     await page.goto(`${base}dao-voting/?proposal=1`);
     await page.waitForSelector('nav.wizard-nav');
-    assert.deepEqual(await shown(), [1], 'a link to a vote opens the votes step');
+    assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step (after Make a new DAO)');
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');

@@ -102,9 +102,10 @@ test('a carriage return inside a CSV cell cannot start a new row (and with it a 
 test('a node named in a link opens by itself only when it is on this computer', () => {
   for (const u of ['http://127.0.0.1:8280', 'http://localhost:8080/', 'https://localhost']) assert.equal(isLocalNode(u), true, u);
   for (const u of ['https://node.example', 'http://127.0.0.1.evil.example', 'http://localhost@evil.example', 'http://localhost.evil.example', 'http://a:b@127.0.0.1', 'file:///localhost', '', null, 'nonsense']) assert.equal(isLocalNode(u), false, String(u));
-  for (const [page, open] of [['token-lock', 'openLocker'], ['multisig', 'openWallet']]) {
+  for (const [page, open] of [['token-lock', 'openLocker'], ['multisig', 'openWallet'], ['mana-sponsor', 'openStation']]) {
     assert.match(read(`site/${page}/app.js`), new RegExp(`if \\(!params\\.get\\('rpc'\\) \\|\\| isLocalNode\\(\\$\\('custom-url'\\)\\.value\\)\\) ${open}\\(\\);\\n  else say\\(`), page);
   }
+  assert.match(read('site/egg-hunt/app.js'), /if \(isLocalNode\(custom\)\) \{[^\n]*\n\s+const u = new URL\(custom\)/);
 });
 
 test('a damaged # in a link breaks no page', () => {

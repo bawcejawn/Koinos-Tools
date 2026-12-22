@@ -2,7 +2,8 @@
 // on Koinos's counts from mainnet blocks) and never reads a node, signs, sends or saves anything. Everything is shown
 // as text (textContent), never as HTML.
 
-import { goalById, progress, said, setChallenge, shareLine, weekDates } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
+import { goalById, paceOf, progress, said, setChallenge, shareLine, weekDates } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
+import { confetti, shareButton } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,6 +41,12 @@ function draw(p) {
   $('says').textContent = `Goal: ${p.target.toLocaleString('en-US')} ${p.goal.says}.`;
   const pct = Math.floor(p.share * 100);
   $('fill').style.width = `${pct}%`;
+  $('runner').textContent = p.met ? '🏆' : '🏃';
+  $('runner').style.left = `clamp(0px, calc(${pct}% - 1rem), calc(100% - 1.9rem))`;
+  const pace = p.wrongWeek ? null : paceOf(p);
+  $('due').hidden = !pace;
+  if (pace) $('due').style.left = `${pace.due * 100}%`;
+  $('pace').textContent = pace?.says ?? '';
   $('fill').className = p.met ? 'is-met' : '';
   $('bar').setAttribute('aria-valuenow', String(pct));
   $('bar').setAttribute('aria-label', `${pct}% of the goal`);
@@ -49,6 +56,7 @@ function draw(p) {
     + (p.stale ? ' The count is behind; it catches up on its own.' : '');
   $('help').replaceChildren(...p.goal.help.flatMap((h, i) => (i ? [' ', link(h)] : [link(h)])));
   $('share').textContent = shareLine(p);
+  $('after').replaceChildren(...[shareButton(() => shareLine(p))].filter(Boolean));
   const past = [...p.results].reverse().map((r) => {
     const li = document.createElement('li');
     const g = goalById(r.goal);
@@ -62,9 +70,11 @@ function draw(p) {
   }
   $('past').replaceChildren(...past);
   $('goal').hidden = false;
+  if (p.met && !p.wrongWeek) confetti(80);
 }
 
 async function start() {
+  $('retry').hidden = true;
   try {
     const weekFile = await getJson('../this-week/data/week.json');
     // No goal file published yet (live 2026-12-16: the runner never made one): set this week's goal here, the same
@@ -74,8 +84,10 @@ async function start() {
     draw(p);
     say(p.wrongWeek ? 'A new week has started: its goal is being set and shows here within about 30 minutes.' : '', p.wrongWeek ? 'warn' : '');
   } catch {
-    say('This week\'s challenge did not load. Try again in a minute.', 'bad');
+    say('This week\'s challenge did not load.', 'bad');
+    $('retry').hidden = false;
   }
 }
 
+$('retry').addEventListener('click', start);
 start();

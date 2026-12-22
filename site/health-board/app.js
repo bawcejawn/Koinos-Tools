@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const STORE_NODES = 'health-board:my-nodes';
 const STORE_PRODUCERS = 'health-board:my-producers';
 const WATCH_EVERY_MS = 60_000;
-const OLD_GITHUB_MS = 2 * 3600_000;
+const OLD_CHECK_MS = 2 * 3600_000;
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
 let list = null;
@@ -58,7 +58,7 @@ function loadSaved(key, check) {
 }
 // Saves a list; returns a plain problem, or null when it was saved.
 function saveList(key, items) {
-  if (items.length > MAX_SAVED) return `You can add up to ${MAX_SAVED}. Remove some with "Clear mine" first.`;
+  if (items.length > MAX_SAVED) return `You can add up to ${MAX_SAVED}. Press "Forget my nodes and producers" to start over.`;
   try {
     localStorage.setItem(key, JSON.stringify(items));
     return null;
@@ -84,7 +84,7 @@ function setStatus(text, cls = '') {
 
 // --- The scheduled check (run on the site owner's computer, published with the site) -------------------------------------------------
 
-async function loadGithub() {
+async function loadScheduled() {
   const box = $('github');
   box.replaceChildren();
   let latest = null;
@@ -102,8 +102,8 @@ async function loadGithub() {
   const age = Date.now() - latest.checkedAt;
   box.append(el('p', {}, 'The scheduled check last ran ', el('strong', { text: ago(age) }), ` (${new Date(latest.checkedAt).toLocaleString()}).`,
     history ? ` ${history.entries.length} checks kept, back to ${history.entries.length ? new Date(history.entries[0].t).toLocaleDateString() : '–'}.` : ''));
-  if (age > OLD_GITHUB_MS) {
-    box.append(el('p', { class: 'notice', text: 'This check is old: It was made a while ago. Press "Check now" for a fresh answer.' }));
+  if (age > OLD_CHECK_MS) {
+    box.append(el('p', { class: 'notice', text: `This check is old (${ago(age)}). The live check at the top is newer: your browser asks the nodes itself.` }));
   }
   const alerts = Array.isArray(latest.alerts) ? latest.alerts.filter((a) => a && typeof a.text === 'string').slice(0, 20) : [];
   if (alerts.length) {
@@ -356,7 +356,7 @@ async function start() {
   $('blocks').value = String(Math.min(500, LIMITS.maxBlocks));
   setupForms();
   await loadNames();
-  await loadGithub();
+  await loadScheduled();
   await checkNow();
 }
 

@@ -42,7 +42,8 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     });
     for (const url of ['https://api.koinos.io', 'http://127.0.0.1:8280']) {
       await page.route(`${url}/**`, async (route) => {
-        const answer = await node.fetchFn(url, { body: route.request().postData() });
+        const answer = await node.fetchFn(url, { body: route.request().postData() }).catch(() => null);
+        if (!answer) return route.abort('internetdisconnected');
         return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(await answer.json()) });
       });
     }
@@ -66,7 +67,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#summary'), /3 KOIN pools hold 7,400 KOIN\./);
     const afp = page.locator('#afp-pools .card');
     assert.equal(await afp.count(), 2);
-    assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*A day ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
+    assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*20 hours ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
     assert.match(await afp.nth(1).textContent(), /KOIN \/ imgsrcxonerr900/, 'a symbol keeps letters and digits only');
     assert.equal(await page.locator('#results img').count(), 0);
     assert.equal(await afp.nth(0).locator('a:has-text("Swap on A Few Pools")').getAttribute('href'), `https://afewpools.com/swap.html?from=${KOIN}&to=${VUSDT}&ref=tools`);
@@ -81,6 +82,21 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(node.calls.length, 0, 'the published check needs no node');
     assert.deepEqual(errors, []);
     await page.close();
+  });
+
+  await t.test('a published check from days ago: the page reads the chain itself, and says how old the numbers are if it cannot', async () => {
+    const t0 = Date.now() - 3 * 86_400_000;
+    const latest = latestFile({ t: t0, pools: [{ id: `afp:${VUSDT}`, venue: 'afp', contract: MAINNET.afp, token: VUSDT, koin: 4_000n * E8, other: 60n * E8 }], problems: [], drops: [], symbols: { [VUSDT]: 'vUSDT' } });
+    const { page, errors, node } = await open('', { files: { 'latest.json': latest } });
+    await page.waitForFunction(() => /^Read /.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.equal(await page.locator('#afp-pools .card').count(), 5);
+    assert.ok(node.calls.length > 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+    const down = await open('', { files: { 'latest.json': latest }, node: { calls: [], fetchFn: async () => { throw new Error('down'); } } });
+    await down.page.waitForFunction(() => /The numbers below are from 3 days ago/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    assert.equal(await down.page.locator('#afp-pools .card').count(), 1);
+    await down.page.close();
   });
 
   await t.test('nothing published yet: it reads mainnet itself from the verified token list', async () => {

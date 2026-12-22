@@ -1,10 +1,11 @@
 // New on Koinos: the page. READ ONLY: it reads one list from this site (new.json) and never reads the chain,
 // signs or sends anything. Everything from the list is shown as text (textContent), never as HTML.
 
-import { FLAGS, byDay, countKinds, pickItems, validateNewList } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
+import { ageWords, isOld } from '../lib/tools/kit/src/age.js';
+import { FLAGS, byDay, foldUpgrades, countKinds, pickItems, validateNewList } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
 
 const $ = (id) => document.getElementById(id);
-const ui = { counts: $('counts'), status: $('status'), feed: $('feed'), warnings: $('warnings') };
+const ui = { counts: $('counts'), status: $('status'), feed: $('feed'), warnings: $('warnings'), old: $('old') };
 const ICONS = { token: '🪙', contract: '📜', pool: '💧', upgrade: '🔄' };
 const KIND_WORDS = { token: 'New token', contract: 'New contract', pool: 'New pool share', upgrade: 'Upgrade' };
 const state = { file: null, kind: 'all', hours: 168 };
@@ -29,6 +30,7 @@ if (['24', '168', '720'].includes(params.get('hours'))) state.hours = Number(par
 if (params.get('warnings') === '1') ui.warnings.checked = true;
 
 function card(x) {
+  const again = x.more ? ` · ${x.more + 1} uploads that day` : '';
   const flags = x.flags.map((f) => el('li', { class: 'pill why-warn', text: FLAGS[f] }));
   if (x.grade === 'D' || x.grade === 'F') flags.unshift(el('li', { class: 'pill why-bad', text: `Graded ${x.grade} on its report card` }));
   const maker = x.maker
@@ -42,7 +44,7 @@ function card(x) {
     el('div', { class: 'new-head' },
       el('span', { class: 'new-icon', 'aria-hidden': 'true', text: ICONS[x.kind] }),
       el('div', { class: 'grade-name' },
-        el('span', { class: 'hint', text: `${KIND_WORDS[x.kind]}${x.kind === 'upgrade' && x.uploads ? ` (upload ${x.uploads})` : ''} · ${x.about ? 'about ' : ''}${clock(x.time)}` }),
+        el('span', { class: 'hint', text: `${KIND_WORDS[x.kind]}${x.kind === 'upgrade' && x.uploads ? ` (upload ${x.uploads})` : ''} · ${x.about ? 'about ' : ''}${clock(x.time)}${again}` }),
         el('strong', { text: x.title }),
         el('code', { class: 'grade-address', text: x.address })),
       x.grade ? el('span', { class: `grade-badge grade-${x.grade}`, text: x.grade, title: `Grade ${x.grade}` }) : null),
@@ -60,9 +62,12 @@ function draw() {
     [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
   ].map(([n, label, tone]) => el('div', { class: `stat stat-${tone}` }, el('span', { class: 'stat-value', text: n.toLocaleString('en-US') }), el('span', { class: 'stat-label', text: label }))));
   const items = pickItems(state.file, { kind: state.kind, hours: state.hours, warnings: ui.warnings.checked });
-  const groups = byDay(items, Date.now());
+  const groups = byDay(foldUpgrades(items), Date.now());
   ui.feed.replaceChildren(...groups.map((g) => el('section', { class: 'new-day' }, el('h3', { text: g.day }), el('ol', { class: 'new-list' }, ...g.items.map(card)))));
-  const asOf = new Date(state.file.asOf).toLocaleString();
+  const asOf = `${new Date(state.file.asOf).toLocaleString()}, ${ageWords(state.file.asOf)}`;
+  // An old list says so first, so nobody takes "last week" for this week.
+  ui.old.hidden = !isOld(state.file.asOf);
+  ui.old.textContent = `This list is from ${ageWords(state.file.asOf)}, so anything newer is missing. "Last day", "week" and "month" count back from ${new Date(state.file.asOf).toLocaleDateString()}.`;
   ui.status.textContent = items.length
     ? `${items.length} shown · up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`
     : `Nothing ${ui.warnings.checked ? 'risky ' : ''}new here in this time. Try a longer time or "Everything". Up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`;

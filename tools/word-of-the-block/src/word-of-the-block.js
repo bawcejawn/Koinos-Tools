@@ -217,8 +217,25 @@ export function record(rec, game) {
 /** The streak that still counts on `today` (0 once a day was missed). */
 export const liveStreak = (rec, today) => (rec.lastDay !== null && today - rec.lastDay <= 1 ? rec.streak : 0);
 
+/** The best mark each letter has so far, for the letter keys: { a: 'right' | 'near' | 'no' }. */
+export function keyMarks(guesses, answer) {
+  const rank = { no: 0, near: 1, right: 2 };
+  const out = {};
+  for (const g of guesses) {
+    score(g, answer).forEach((m, i) => { if (!(g[i] in out) || rank[m] > rank[out[g[i]]]) out[g[i]] = m; });
+  }
+  return out;
+}
+
+/** How many of the saved wins took 1, 2, ... TRIES guesses. */
+export function winCounts(rec) {
+  const out = Array(TRIES).fill(0);
+  for (const g of Object.values(rec.games)) if (g.won && g.guesses.length) out[g.guesses.length - 1] += 1;
+  return out;
+}
+
 /** The share line: squares only, never the letters. */
 export function shareLine(game, answer) {
   const rows = game.guesses.map((g) => score(g, answer).map((c) => ({ right: '🟩', near: '🟨', no: '⬜' })[c]).join(''));
-  return `Word of the block ${dateOf(game.day)}: ${game.won ? game.guesses.length : 'X'}/${TRIES}\n${rows.join('\n')}`;
+  return `Word of the block ${dateOf(game.day)}: ${game.won ? game.guesses.length : 'X'}/${TRIES}\n${rows.join('\n')}\nhttps://koinos-tools.pages.dev/word-of-the-block/`;
 }

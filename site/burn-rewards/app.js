@@ -134,7 +134,8 @@ async function work() {
     status.textContent = '';
     box.className = 'answer good';
     box.append(
-      el('p', {}, el('strong', { text: `About ${koin(e.rewardPerDay)} a day, ${koin(e.rewardPerYear)} a year (${formatPpm(e.yieldPpm)} a year).` })),
+      el('p', {}, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
+      el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
       el('p', { text: `With ${vhp(e.mine)}${held ? ` (${vhp(held)} you hold${burn ? ` + ${koin(burn)} burned` : ''})` : ''} you would hold ${formatPpm(e.sharePpm, 4)} of the VHP making blocks.` }),
       el('p', { text: e.blocksPerDay >= 1
         ? `You would make about ${e.blocksPerDay.toFixed(1)} blocks a day: one every ${formatWait(e.msBetweenBlocks)} on average.`

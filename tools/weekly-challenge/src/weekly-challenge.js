@@ -169,6 +169,18 @@ export function progress({ challenge, weekFile, now = Date.now() }) {
   };
 }
 
+/**
+ * Is the community on time? due: where the bar should be by now to finish on Sunday (0..1, from the last block
+ * counted), says: a plain line. Null once the goal is met or while nothing is counted for this week.
+ */
+export function paceOf(p) {
+  if (p.met || !p.counted) return null;
+  const start = (p.week * 7 - 3) * DAY_MS;
+  const due = (Date.parse(p.counted) - start) / (7 * DAY_MS);
+  if (due <= 0 || due >= 1) return null;
+  return { due, says: p.share >= due ? 'Ahead of the pace: keep it going!' : 'A little behind the pace: every one counts today.' };
+}
+
 /** One plain line about where the community stands. */
 export function said(p) {
   const n = (x) => x.toLocaleString('en-US');
@@ -181,5 +193,5 @@ export function said(p) {
 /** A line to share: the goal and the bar, nothing about anyone's wallet. */
 export function shareLine(p) {
   const filled = Math.round(p.share * 10);
-  return `Koinos weekly challenge: ${p.goal.title} ${p.goal.icon}\n${'🟩'.repeat(filled)}${'⬜'.repeat(10 - filled)} ${Math.floor(p.share * 100)}% (${p.total.toLocaleString('en-US')} of ${p.target.toLocaleString('en-US')} ${p.goal.unit})`;
+  return `Koinos weekly challenge: ${p.goal.title} ${p.goal.icon}\n${'🟩'.repeat(filled)}${'⬜'.repeat(10 - filled)} ${Math.floor(p.share * 100)}% (${p.total.toLocaleString('en-US')} of ${p.target.toLocaleString('en-US')} ${p.goal.unit})\nhttps://koinos-tools.pages.dev/weekly-challenge/`;
 }

@@ -108,7 +108,7 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await tt.test('local chain: two wallets, balances only', async () => {
       const { page, problems, calls } = await open();
       await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(tokenList) }));
-      await page.goto(`${base}/portfolio/?address=${A},${B},not-an-address`);
+      await page.goto(`${base}/portfolio/?network=local&address=${A},${B},not-an-address`);
       assert.equal(await page.inputValue('#owners'), `${A}\n${B}`, 'only valid addresses from the link are filled in');
       assert.equal(calls.length, 0, 'nothing is read before Show portfolio is clicked');
       await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced

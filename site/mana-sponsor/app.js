@@ -4,6 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
@@ -114,9 +115,9 @@ function pickNetwork() {
   if (choice === 'mainnet') return { label: NETWORKS.mainnet.label, rpc: NETWORKS.mainnet.nodes[0], nodes: [...NETWORKS.mainnet.nodes], network: 'mainnet' };
   let url;
   try {
-    url = new URL(choice === 'local' ? 'http://127.0.0.1:8080' : $('custom-url').value.trim());
+    url = new URL(choice === 'local' ? NETWORKS.local.nodes[0] : $('custom-url').value.trim());
   } catch {
-    throw new Error('Type the node address, like http://127.0.0.1:8080.');
+    throw new Error(`Type the node address, like ${NETWORKS.local.nodes[0]}.`);
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
   const rpc = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
@@ -169,8 +170,26 @@ if (params.get('network') === 'local' || params.get('rpc')) {
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+// Test chains: their KOIN contract is not fixed, so set-up asks for it (a link may give it as ?koin=). On this
+// computer's local test chain kit, the kit's helper says it (GET /info; it answers pages on this computer only).
+const KIT_INFO = 'http://127.0.0.1:8281/info';
+async function showSetupKoin() {
+  const test = $('network').value !== 'mainnet';
+  $('setup-koin-row').hidden = !test;
+  if (!test || $('setup-koin').value.trim()) return;
+  if (params.get('koin')) { $('setup-koin').value = params.get('koin'); return; }
+  if ($('network').value !== 'local') return;
+  try {
+    const info = await (await fetch(KIT_INFO)).json();
+    const koin = String(info?.koin?.address ?? '');
+    if (ADDRESS.test(koin) && !$('setup-koin').value.trim()) $('setup-koin').value = koin;
+  } catch { /* not running, or a page not on this computer: the box stays for typing */ }
+}
+showSetupKoin();
 function networkChanged() {
   $('custom-row').hidden = $('network').value !== 'custom';
+  $('setup-koin').value = '';
+  showSetupKoin();
   showWhere();
   // Another network: the last station is not on it. Forget it and offer that network's stations.
   state.readSeq++;
@@ -281,7 +300,9 @@ async function openStation({ asked = false } = {}) {
   try {
     const { provider, nodeUrl } = conn();
     // Read everything first; then, if no newer read has started, fill the page in one go.
-    const read = await readStation({ provider, nodeUrl }, address);
+    // ?legacy=<address>: a local rehearsal's stand-in for Koinos Tools' own fee-free station (readStation ignores it on mainnet).
+    const legacy = ADDRESS.test(params.get('legacy') ?? '') ? [params.get('legacy')] : undefined;
+    const read = await readStation({ provider, nodeUrl, legacy }, address);
     if (!read.isStation || !read.proven) throw new Error(read.reason ?? 'That is not a Mana station.');
     const rc = BigInt(await provider.getAccountRc(address));
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
@@ -354,7 +375,9 @@ $('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSta
 // A link can name a station (?station=1...); on mainnet the page opens the first known station by itself.
 if (ADDRESS.test(params.get('station') ?? '')) {
   fillStationPick(params.get('station'));
-  openStation();
+  // A stranger's node named in the link is never opened by itself: it could describe a real station falsely.
+  if (!params.get('rpc') || isLocalNode($('custom-url').value)) openStation();
+  else say('look-status', 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.', 'bad');
 } else if (knownStations().length) {
   fillStationPick(knownStations()[0].address);
   openStation();
@@ -756,7 +779,8 @@ $('setup').addEventListener('click', async () => {
     if (account === owner) throw new Error('The owner must be your main wallet, not the new station account.');
     state.busy = true;
     const { provider, nodeUrl, net } = conn();
-    const koin = net.network === 'mainnet' ? MAINNET_KOIN : (params.get('koin') ?? '');
+    const koin = net.network === 'mainnet' ? MAINNET_KOIN : $('setup-koin').value.trim();
+    if (net.network !== 'mainnet' && !ADDRESS.test(koin)) throw new Error('Test chain: type its KOIN contract address in the box above Set up ("npm run chain" prints it as "Test KOIN").');
     const done = await setupStation({
       provider, nodeUrl, signer: signerFor(account), bytecode: state.bytecode, network: net.network,
       settings: { koin, owner, rules: { ...STARTING_RULES }, upgrader: $('setup-upgrader').value.trim() }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),

@@ -101,9 +101,10 @@ function draw() {
   ui.more.hidden = picked.length <= state.shown;
   const graded = state.tokens.filter((t) => t.letter).length;
   const filter = state.letters.size || ui.find.value.trim() || ui.pool.checked;
+  const newest = Math.max(0, ...state.tokens.map((t) => (t.letter ? Number(t.checkedAt) || 0 : 0)));
   ui.status.textContent = picked.length === 0
     ? 'No token matches. Clear the search or tap a lit grade to see more.'
-    : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded.toLocaleString('en-US')} graded so far.`;
+    : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded.toLocaleString('en-US')} graded so far${newest ? `, the newest ${ago(newest, state.now)}` : ''}.`;
   ui.status.className = 'result';
 }
 

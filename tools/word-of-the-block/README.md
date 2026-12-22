@@ -12,7 +12,8 @@ Page: https://koinos-tools.pages.dev/word-of-the-block/
     It waits until the day's first block is irreversible, so the pick never changes.
   - `answerFor(blockId)`: the first 4 bytes of sha256("koinos-word v1" ++ block id bytes) pick one of `WORDS` (228 plain
     everyday words; changing the list or its order changes every word, so a new list needs a new `PICK` version).
-  - `score`, `play`, `readGuess`, `record`, `readRecord`, `liveStreak`, `shareLine` (squares only, never letters).
+  - `score`, `play`, `readGuess`, `record`, `readRecord`, `liveStreak`, `shareLine` (squares only, never letters),
+    `keyMarks` (colours for the letter keys), `winCounts` (the bars at the end).
 - Reads go through the starter kit's read-only client (`chain.get_head_info`, `block_store.get_blocks_by_height`). Nothing
   is signed or sent. The page keeps the streak and the last 14 games in this browser only (`koinos-tools.word-of-the-block.v1`).
 - Anyone can work out the word once the block exists: it is fair, not secret.

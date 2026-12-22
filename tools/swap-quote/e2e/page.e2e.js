@@ -25,12 +25,12 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     server.close();
   });
 
-  const open = async ({ nodeDown = false, koindxDisagrees = false, koindxDelayMs = 0 } = {}) => {
+  const open = async ({ nodeDown = false, koindxDisagrees = false, koindxDelayMs = 0, afp = false } = {}) => {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    const node = fixtureNode();
+    const node = fixtureNode({ afp });
     const seen = [];
     // Every request leaving the page is either this site or the two mainnet nodes, nothing else.
     await page.route('**/*', async (route) => {
@@ -60,6 +60,8 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('demo: a quote with steps, other ways and a valid shared-format quote', async () => {
     const { page, errors, seen } = await open();
     await page.waitForSelector('#from option', { state: 'attached' });
+    assert.match(await page.textContent('#mode-note'), /Real prices/, 'real prices come first');
+    await page.click('#mode-demo');
     assert.match(await page.textContent('#mode-note'), /made-up/);
     assert.ok(await page.isVisible('#market'), 'demo pools are listed');
     await page.fill('#amount', '100000');
@@ -88,6 +90,12 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', 'lots');
     await page.click('#go');
     assert.match(await page.textContent('#status'), /type an amount like 25/);
+    await page.fill('#amount', '0.00000001');
+    await page.click('#go');
+    assert.match(await page.textContent('#status'), /that amount is too small to get any USDT back/);
+    await page.fill('#amount', '25.1234567');
+    await page.click('#go');
+    await page.waitForFunction(() => /for 25\.1234567 KOIN/.test(document.querySelector('#headline').textContent));
     assert.deepEqual(errors, []);
     assert.deepEqual(seen, [], 'demo mode makes no network calls');
     await page.close();
@@ -96,7 +104,7 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('live: reads the (recorded) mainnet pools and checks the first step against KoinDX', async () => {
     const { page, errors, seen } = await open();
     await page.click('#mode-live');
-    assert.match(await page.textContent('#mode-note'), /real KoinDX pools/);
+    assert.match(await page.textContent('#mode-note'), /Real prices on Koinos mainnet: A Few Pools and KoinDX/);
     // 1 KOIN: the recorded node holds KoinDX's own answer for exactly this step, so the check can run.
     await page.fill('#amount', '1');
     await page.selectOption('#from', { label: 'KOIN' });
@@ -114,6 +122,20 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /Checked: KoinDX's own contract gives the same amount/.test(document.querySelector('#facts').textContent));
     assert.deepEqual(errors, []);
     assert.ok(seen.every((o) => o === 'https://api.koinos.io'), seen.join());
+    await page.close();
+  });
+
+  await t.test('live: A Few Pools pools are read too, listed first, and can win', async () => {
+    const { page, errors } = await open({ afp: true });
+    await page.fill('#amount', '100');
+    await page.click('#go');
+    await page.waitForSelector('#answer:not([hidden])');
+    assert.equal((await page.$$('#venues tr')).length, 10, '4 A Few Pools pools, 5 KoinDX pairs, 1 market');
+    assert.match(await page.textContent('#venues tr:first-child'), /^A Few Pools/);
+    assert.match(await page.textContent('#others'), /on A Few Pools/);
+    assert.match(await page.getAttribute('#facts a.button', 'href'), /^https:\/\/afewpools\.com\/swap\.html\?/);
+    assert.deepEqual(validateQuote(JSON.parse(await page.textContent('#json'))), []);
+    assert.deepEqual(errors, []);
     await page.close();
   });
 
@@ -148,8 +170,8 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors } = await open({ nodeDown: true });
     await page.click('#mode-live');
     await page.click('#go');
-    await page.waitForFunction(() => /Could not get a quote/.test(document.querySelector('#status').textContent));
-    assert.match(await page.textContent('#status'), /HTTP 502/);
+    await page.waitForFunction(() => /did not answer/.test(document.querySelector('#status').textContent));
+    assert.match(await page.textContent('#status'), /Koinos nodes did not answer/);
     await page.click('#mode-demo');
     await page.click('#go');
     await page.waitForSelector('#answer:not([hidden])');

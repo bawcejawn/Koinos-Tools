@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { EVERYDAY_ROUNDS, MESSAGES, everydayResult, makeEverydayRounds } from '../src/everyday.js';
 
 test('every message is made up, short, and says why', () => {
-  assert.ok(MESSAGES.length >= 16);
-  assert.ok(MESSAGES.filter((m) => !m.scam).length >= 4, 'enough real ones to mix in');
+  assert.ok(MESSAGES.length >= 40);
+  assert.ok(MESSAGES.filter((m) => !m.scam).length >= 12, 'enough real ones to mix in');
   for (const m of MESSAGES) {
     assert.ok(['text', 'email', 'dm'].includes(m.channel), m.from);
     assert.ok(m.body.length >= 30 && m.body.length <= 220, m.body);
@@ -28,13 +28,13 @@ test('phone numbers in the messages are from the ranges set aside for fiction', 
   }
 });
 
-test('ten rounds: no repeats, 2 to 4 real ones, same seed same rounds', () => {
+test('ten rounds: no repeats, 3 to 5 real ones, same seed same rounds', () => {
   for (const seed of [1, 2, 3, 20261210, 9_999_999]) {
     const rounds = makeEverydayRounds({ seed });
     assert.equal(rounds.length, EVERYDAY_ROUNDS);
     assert.equal(new Set(rounds.map((r) => r.message.body)).size, 10);
     const real = rounds.filter((r) => r.options[1].real).length;
-    assert.ok(real >= 2 && real <= 4, `seed ${seed}: ${real} real`);
+    assert.ok(real >= 3 && real <= 5, `seed ${seed}: ${real} real`);
     for (const r of rounds) {
       assert.equal(r.options.filter((o) => o.real).length, 1, 'exactly one right answer');
       assert.match(r.clue, /Scam or real\?$/);

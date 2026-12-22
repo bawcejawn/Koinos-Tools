@@ -32,40 +32,43 @@ export function decimalsOf(tokenList) {
 }
 
 /**
- * One row per token from the pools read now (readDepth's pools): price in KOIN (all its KOIN pools together),
- * KOIN in its pools, where it trades. koinUsd: dollars per KOIN, or null.
+ * One row per token from the pools read now (readDepth's pools): price in KOIN (its deepest KOIN pool's, so a small
+ * forgotten pool never bends it), KOIN in all its pools, where it trades. koinUsd: dollars per KOIN, or null.
  */
 export function boardRows(pools, { symbols = {}, decimals = {}, koinUsd = null, koin = KOIN } = {}) {
   const by = new Map();
   for (const p of pools ?? []) {
     if (!p || p.token === koin || typeof p.koin !== 'bigint' || typeof p.other !== 'bigint' || p.koin <= 0n || p.other <= 0n) continue;
-    const r = by.get(p.token) ?? { token: p.token, symbol: cleanSymbol(symbols[p.token]), koinRaw: 0n, otherRaw: 0n, venues: [] };
+    const r = by.get(p.token) ?? { token: p.token, symbol: cleanSymbol(symbols[p.token]), koinRaw: 0n, main: null, venues: [] };
     r.koinRaw += p.koin;
-    r.otherRaw += p.other;
+    if (!r.main || p.koin > r.main.koin) r.main = p;
     if (!r.venues.includes(p.venue)) r.venues.push(p.venue);
     by.set(p.token, r);
   }
   return [...by.values()].map((r) => {
     const dec = decimals[r.token] ?? 8;
     const depth = Number(r.koinRaw) / 1e8;
-    const price = depth / (Number(r.otherRaw) / 10 ** dec);
+    const mainKoin = Number(r.main.koin) / 1e8;
+    const price = mainKoin / (Number(r.main.other) / 10 ** dec);
     return {
       token: r.token, symbol: r.symbol, price, usd: Number.isFinite(koinUsd) ? price * koinUsd : null, depth,
-      pools: r.venues.length, venues: r.venues, thin: depth < RULES.thinKoin, week: null,
+      pools: r.venues.length, venues: r.venues, from: r.main.venue, thin: mainKoin < RULES.thinKoin, week: null,
     };
   });
 }
 
-/** A snapshot of the board for the file: { t, prices: { token: KOIN price }, depth: { token: KOIN } }. */
+/** A snapshot of the board for the file: { t, prices: { token: KOIN price }, depth: { token: KOIN }, from: { token: venue } }. */
 export function snapshotOf(rows, t) {
   const prices = {};
   const depth = {};
+  const from = {}; // whose pool each price came from
   for (const r of rows) {
     if (!Number.isFinite(r.price) || r.price <= 0) continue;
     prices[r.token] = Number(r.price.toPrecision(8));
     depth[r.token] = Math.round(r.depth);
+    from[r.token] = r.from;
   }
-  return { t, prices, depth };
+  return { t, prices, depth, from };
 }
 
 export function emptySnapshots() {
@@ -82,7 +85,9 @@ export function parseSnapshots(data) {
     for (const [k, v] of Object.entries(s.prices)) if (ADDRESS.test(k) && Number.isFinite(v) && v > 0) prices[k] = v;
     const depth = {};
     for (const [k, v] of Object.entries(s.depth ?? {})) if (ADDRESS.test(k) && Number.isFinite(v) && v >= 0) depth[k] = v;
-    snapshots.push({ t: s.t, prices, depth });
+    const from = {};
+    for (const [k, v] of Object.entries(s.from ?? {})) if (ADDRESS.test(k) && ['afp', 'koindx'].includes(v)) from[k] = v;
+    snapshots.push({ t: s.t, prices, depth, from });
   }
   snapshots.sort((a, b) => a.t - b.t);
   return { format: SNAPSHOT_FORMAT, snapshots };
@@ -129,20 +134,25 @@ export function snapshotsStale(file, now, rules = RULES) {
 export function weekNote({ since, readyAt, saved, stale = false }) {
   if (since) return `This week = since ${new Date(since).toLocaleString()}. Biggest movers leave out thin pools.`;
   const day = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  if (stale) return 'This week: the saved prices are out of date (no new price was saved for over a week), so that column shows –. The rest of the board is live now.';
-  if (readyAt) return `Collecting prices: the This week column fills in about ${day(readyAt)}, once a week of saved prices exists. The rest of the board is live now.`;
+  if (stale) return 'This week: the saved prices are out of date (no new price was saved for over a week), so that column is left out. The rest of the board is live now.';
+  if (readyAt) return `Collecting prices: the This week column appears about ${day(readyAt)}, once a week of saved prices exists. The rest of the board is live now.`;
   return saved
-    ? 'Collecting prices: the This week column fills in once a week of saved prices exists. The rest of the board is live now.'
-    : 'Collecting prices: no prices are saved yet. The This week column fills in a week after the first one. The rest of the board is live now.';
+    ? 'Collecting prices: the This week column appears once a week of saved prices exists. The rest of the board is live now.'
+    : 'Collecting prices: no prices are saved yet. The This week column appears a week after the first one. The rest of the board is live now.';
 }
 
-/** Rows with week = price change in percent since a week ago (null when that token had no price then). */
+/**
+ * Rows with week = price change in percent since a week ago. null when that token had no price then, or when the two
+ * prices come from different pools (one did not load, or another became the deepest): that is not a price move.
+ */
 export function withWeek(rows, file, now) {
   const then = weekAgo(file, now);
   return {
     since: then?.t ?? null,
     rows: rows.map((r) => {
-      const old = then?.prices[r.token];
+      const was = then?.from[r.token];
+      const samePool = was ? was === r.from : r.pools === 1; // files from before 2026-12-22 do not name the pool
+      const old = samePool ? then?.prices[r.token] : null;
       return { ...r, week: old ? ((r.price - old) / old) * 100 : null };
     }),
   };
