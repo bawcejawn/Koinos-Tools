@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-$c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/token-list/scan.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '1b8a29802b20be56c484084fca69035ef539a73866196c7854fb019dc00d0218') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61' -Port 8080
+$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/token-list/scan.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '1b8a29802b20be56c484084fca69035ef539a73866196c7854fb019dc00d0218') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '096778162624cc795dc6cd3277938e3d9e1ea1f47443199a865a4a57e09ab570' -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
