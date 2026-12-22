@@ -12,15 +12,16 @@ by the contract key and its direct-call check (tools/game-kit), and the escrow's
 was copied from anywhere.
 
 **How it is built.** One sealed contract per raid with no owner, so nobody can change the rules after set-up. The damage
-comes from the id of the block the hit lands in, the wallet and the UTC day, so a player cannot pick it by changing their
+comes from the ids of the aim's block and the block right after it, the wallet and the UTC day, so a player cannot pick it by changing their
 transaction, and anyone can recompute it from the hit event (`rollDamage`). The independent review found that code
 running in the same transaction can see that block id too, work out the roll and fail the transaction to try again next
-block (a second operation, a smart wallet's authorize, a calling or paying contract). Contracts can't read an older
-block's id, so commit-then-reveal is not possible here; instead a hit must be the only operation, from a plain wallet
+block (a second operation, a smart wallet's authorize, a calling or paying contract). A contract can only
+read the id of its own block and the one before it. So a hit must be the only operation, from a plain wallet
 that pays for itself, with no other payee, called directly, and with a Mana limit of at least the raid's `min_rc`
-(so a limit that only the cheaper outcomes fit in can't undo the others). A second review found one path left: an
-earlier transaction by the same player in the same block sees the same block id and can drain the wallet's Mana so the
-hit fails. It can't be closed without an older block's id, so it is listed among the honest limits. The first plan gave the slayer a game kit
+(so a limit that only the cheaper outcomes fit in can't undo the others). A later review (December 2026)
+showed that a separate transaction just before the hit could still make a low hit fail, to try again in the next block. Build
+`/4` fixes each aim to one roll, set by the block right after it, and makes any later hit a fixed glancing blow (a
+quarter of the biggest hit), so trying again brings nothing. The first plan gave the slayer a game kit
 badge; that would make the raid call another contract and need an owner, so the slayer is recorded in the raid itself
 (round record and the player's `slain` count) instead. Limits are stated on the page: many wallets per person, and block
 producers choosing blocks.

@@ -22,8 +22,9 @@ import { RAW_PLANTER_ABI } from '../../escrow/e2e/contracts/raw-planter/abi.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { BOSS_RAID_ABI } from '../src/abi.js';
-import { SHORT_DAY_MS, buildAttackContract, buildShortDayRaid } from './build-test-contracts.js';
-import { TEMPLATE_SHA256, decodeHitEvent, readDamage, readPlayer, readRaid, readRound, rollDamage } from '../src/boss-raid.js';
+import { DODGER_ABI } from './contracts/dodger/abi.js';
+import { SHORT_DAY_MS, buildAttackContract, buildDodger, buildShortDayRaid } from './build-test-contracts.js';
+import { TEMPLATE_SHA256, decodeHitEvent, glancingDamage, readDamage, readPlayer, readRaid, readRound, rollDamage } from '../src/boss-raid.js';
 import { buildAimOperations, buildDeployOperations, buildHitOperations, deployRaid, sendHit } from '../src/send.js';
 
 const PROJECT = 'koinos-tools-boss-raid-test';
@@ -83,11 +84,34 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }
   };
   const raw = async (signer, ops, opts) => (await send(signer, ops, opts)).status;
-  // Both steps by hand: aim, then hit (the next block at the earliest). Resolves with the hit's { status, blockId, id, aim }.
-  const aimThenHit = async (signer, raid) => {
-    const aim = await send(signer, await buildAimOperations(raid, signer.getAddress()));
-    if (aim.status !== 'ok') return { status: `aim: ${aim.status}` };
-    return { ...await send(signer, await buildHitOperations(raid, signer.getAddress())), aim };
+  // Sends operations and makes one block for them (automatic blocks are paused), so a test picks each block itself.
+  const inNextBlock = async (signer, ops) => {
+    const tx = new Transaction({ signer, provider, options: { rcLimit: '300000000' } });
+    for (const o of ops) await tx.pushOperation(o);
+    try {
+      await tx.prepare();
+      await signer.signTransaction(tx.transaction);
+      await provider.sendTransaction(tx.transaction);
+      await chain.advanceBlocks(1);
+      const { transactions } = await provider.getTransactionsById([tx.transaction.id]);
+      const blockId = transactions?.[0]?.containing_blocks?.[0];
+      return { status: blockId ? 'ok' : 'left out of the block', blockId, id: tx.transaction.id };
+    } catch (e) {
+      return { status: String(e.message) };
+    }
+  };
+  // Both steps by hand, block by block: the aim, `gap` empty blocks, then the hit. Resolves with the hit's
+  // { status, blockId, id, aim }.
+  const aimThenHit = async (signer, raid, gap = 0) => {
+    await chain.pauseBlocks();
+    try {
+      const aim = await inNextBlock(signer, await buildAimOperations(raid, signer.getAddress()));
+      if (aim.status !== 'ok') return { status: `aim: ${aim.status}` };
+      if (gap) await chain.advanceBlocks(gap);
+      return { ...await inNextBlock(signer, await buildHitOperations(raid, signer.getAddress())), aim };
+    } finally {
+      chain.resumeBlocks();
+    }
   };
   // The hit event as stored with its block, and that block's time.
   const hitInBlock = async ({ blockId, id }) => {
@@ -131,7 +155,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.raid, R);
     t.diagnostic(`make a raid used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/3', setupTransaction: utils.encodeBase64url(Buffer.from(d.transactionId.slice(2), 'hex')), setupHeight: BigInt(d.blockNumber), strikeBlocks: 40, health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
+    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/4', setupTransaction: utils.encodeBase64url(Buffer.from(d.transactionId.slice(2), 'hex')), setupHeight: BigInt(d.blockNumber), strikeBlocks: 40, health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
     const r = await readRaid(reader, R);
     assert.equal(r.boss.round, 1n);
     assert.equal(r.boss.left, 5n);
@@ -219,7 +243,9 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const steps = [];
     const r = await sendHit({ provider, reader, signer: alice, raid: R, network: 'test', onStep: (s) => steps.push(s) });
     t.diagnostic(`a hit used ${r.rcUsed} rc`);
-    assert.deepEqual(steps.filter((s) => s === 'aim' || s === 'hit'), ['aim', 'hit'], 'two wallet requests: aim, then hit');
+    assert.deepEqual(steps.filter((s) => s === 'aim' || s === 'hit'), ['hit', 'aim'], 'two wallet requests, both before anything is sent');
+    assert.ok(steps.indexOf('send') > steps.lastIndexOf('aim'), 'nothing leaves before the wallet signed both');
+    assert.equal(r.hit.glancing, false, 'the hit followed its aim in time to keep its roll');
     assert.ok(r.aim?.transactionId);
     assert.ok(r.hit.damage >= 1n && r.hit.damage <= 5n);
     assert.equal(r.hit.round, 1n, 'the result comes from the hit event stored with its block');
@@ -235,7 +261,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const sent = await aimThenHit(bob, R);
     assert.equal(sent.status, 'ok');
     const { event, time } = await hitInBlock(sent);
-    assert.equal(`0x${event.seed}`, sent.blockId, 'the seed is the id of the block the hit landed in');
+    assert.equal(`0x${event.seed}`, sent.blockId, 'here the hit landed in the block right after its aim');
     assert.equal(`0x${event.aimSeed}`, sent.aim.blockId, 'the aim seed is the id of the block the aim landed in');
     assert.notEqual(event.seed, event.aimSeed);
     assert.equal(event.player, B);
@@ -275,6 +301,88 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(p.aims, 1n);
     // a player still counts once they have aimed
     assert.ok((await readRaid(reader, R)).settings.players >= 3n);
+  });
+
+  await t.test('one roll per aim, set by the block right after it: kept for two blocks, then a glancing blow; the aim\'s own block too', async () => {
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const T = key.getAddress();
+    await deployRaid({ provider, reader, signer: key, bytecode, network: 'test', form: { name: 'One roll', health: '1000000000000', maxHit: '1000', minRc: '0.1' } });
+    for (const [i, gap] of [0, 1, 2, 5].entries()) {
+      const sent = await aimThenHit(players[i], T, gap);
+      assert.equal(sent.status, 'ok', `gap ${gap}`);
+      const { event } = await hitInBlock(sent);
+      assert.equal(event.glancing, gap > 1, `gap ${gap}`);
+      if (event.glancing) {
+        assert.equal(event.damage, 250n);
+        assert.equal(event.damage, glancingDamage(1000n));
+        assert.equal(event.seed, '');
+      } else {
+        // the block right after the aim, wherever the hit landed
+        const aimBlock = (await provider.getBlocksById([sent.aim.blockId])).block_items[0];
+        const next = (await provider.getBlocks(Number(aimBlock.block_height) + 1, 1))[0];
+        assert.equal(`0x${event.seed}`, next.block_id, `gap ${gap}`);
+        assert.equal(event.damage, await rollDamage(event.aimSeed + event.seed, event.player, event.day, 1000n));
+      }
+    }
+    // checked by the node at the aim's own height (as when it is sent right behind the aim) it is a glancing blow, not refused
+    await chain.pauseBlocks();
+    const last = players[5];
+    assert.equal((await inNextBlock(last, await buildAimOperations(T, last.getAddress()))).status, 'ok');
+    const tx = new Transaction({ signer: last, provider, options: { rcLimit: '300000000' } });
+    for (const o of await buildHitOperations(T, last.getAddress())) await tx.pushOperation(o);
+    await tx.prepare();
+    await last.signTransaction(tx.transaction);
+    const { receipt } = await provider.sendTransaction(tx.transaction, false); // checked only, not sent
+    const ev = decodeHitEvent(utils.decodeBase64url(receipt.events.find((e) => e.name === 'bossraid.hit_event').data));
+    assert.equal(ev.glancing, true);
+    assert.equal(ev.damage, 250n);
+    chain.resumeBlocks();
+  });
+
+  await t.test('throwing away a low roll brings no new roll: a helper makes the hit fail, and only a glancing blow is left', async () => {
+    const mk = async (koin) => { const k = await chain.newAccount({ koin, token: '0' }); k.provider = provider; return k; };
+    const [raid, dodgerKey, helper] = [await mk('500'), await mk('100'), await mk('500')];
+    const T = raid.getAddress();
+    const D = dodgerKey.getAddress();
+    await deployRaid({ provider, reader, signer: raid, bytecode, network: 'test', form: { name: 'Dodged', health: '1000000000000', maxHit: '1000', minRc: '1' } });
+    assert.equal(await raw(dodgerKey, [{ upload_contract: { contract_id: D, bytecode: utils.encodeBase64url(buildDodger()), abi: '{}', authorizes_call_contract: true } }]), 'ok');
+    const dodger = new Contract({ id: D, abi: DODGER_ABI, provider });
+    const dop = async (fn, args) => (await dodger.functions[fn](args, { onlyOperation: true })).operation;
+    let rc = 100000000; // each a little different, so a hit sent again is a new transaction
+    const queue = async (signer, ops, also) => {
+      rc += 1;
+      const tx = new Transaction({ signer, provider, options: { rcLimit: String(rc) } });
+      for (const o of ops) await tx.pushOperation(o);
+      await tx.prepare();
+      await signer.signTransaction(tx.transaction);
+      if (also) await also.signTransaction(tx.transaction);
+      await provider.sendTransaction(tx.transaction);
+    };
+    const victims = [];
+    for (let i = 0; i < 4; i += 1) victims.push(await mk('200'));
+    const amount = '19950000000'; // of 200 KOIN: too little Mana is left for a hit
+    await chain.pauseBlocks();
+    t.after(() => chain.resumeBlocks());
+    for (const p of victims) {
+      const P = p.getAddress();
+      assert.equal((await inNextBlock(p, await buildAimOperations(T, P))).status, 'ok');
+      const aim = await readPlayer(reader, T, P);
+      // the helper first, then the hit, in the block that sets the roll
+      const dodge = (atLeast) => dop('dodge', { koin: info.koin.address, player: P, amount, aim_seed: `0x${aim.aimSeed}`, day: String(aim.aimDay), max_hit: '1000', at_least: atLeast });
+      await queue(helper, [await dodge('1001')], p); // no roll is high enough: every one is thrown away
+      await queue(p, await buildHitOperations(T, P));
+      await chain.advanceBlocks(1);
+      assert.equal((await readPlayer(reader, T, P)).hits, 0n, 'the hit was left out of the block');
+      await queue(helper, [await dop('give_back', { koin: info.koin.address, player: P, amount })]);
+      await chain.advanceBlocks(2);
+      await queue(p, await buildHitOperations(T, P));
+      await chain.advanceBlocks(1);
+      const after = await readPlayer(reader, T, P);
+      assert.equal(after.hits, 1n);
+      assert.equal(after.damage, 250n, 'a quarter of the biggest hit, never a new roll');
+    }
+    chain.resumeBlocks();
   });
 
   await t.test('slaying: the last hit is the slayer, a new boss appears, each boss keeps its top 10', async () => {
@@ -467,7 +575,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.waitForSelector('#review-box:not([hidden])');
     const lines = await page.textContent('#review-lines');
     assert.match(lines, /Local test chain/);
-    assert.match(lines, new RegExp(`Kondor asks twice: first to AIM \\(uses up today's turn, as ${P}\\), then to HIT boss ${before.boss.round}`));
+    assert.match(lines, new RegExp(`Kondor asks twice, as ${P}: first for the HIT on boss ${before.boss.round}, then for the AIM`));
     assert.match(lines, /No tokens move/);
     await page.click('#sign');
     await waitFor('status', /You hit boss \d+ for \d+|SLEW boss/);

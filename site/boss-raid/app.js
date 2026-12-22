@@ -9,7 +9,7 @@ import { describeError } from '../lib/tools/kit/src/landed.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { BOSS_RAID_ABI, checkHit, sendHit } from '../lib/tools/boss-raid/src/send.js';
 import {
-  dayOf, describeHit, describePlayer, healthShare, plain, readPlayer, readRaid, readRound,
+  dayOf, describeHit, describePlayer, glancingDamage, healthShare, plain, readPlayer, readRaid, readRound,
 } from '../lib/tools/boss-raid/src/boss-raid.js';
 import { confetti, pop, sound } from '../assets/play.js';
 import './practice.js';
@@ -197,9 +197,9 @@ $('review').addEventListener('click', async () => {
       `Network: ${net().label}.`,
       `Raid: ${plain(raid.settings.name, 40)} (${state.raid.address}).`,
       next === 'aim'
-        ? `Kondor asks twice: first to AIM (uses up today's turn, as ${me}), then to HIT boss ${n(raid.boss.round)}. Approve the hit within about ${raid.settings.strikeBlocks} blocks (2 minutes) or today's turn is lost.`
-        : `Your aim is waiting: Kondor asks once, to HIT boss ${n(raid.boss.round)} as ${me}.`,
-      `The damage (1 to ${n(raid.settings.maxHit)}) comes from the blocks your aim and your hit land in; ${n(raid.boss.left)} health is left.`,
+        ? `Kondor asks twice, as ${me}: first for the HIT on boss ${n(raid.boss.round)}, then for the AIM (it uses up today's turn). Nothing is sent until you approve both; then the aim goes first and the hit follows by itself. Keep this page open until it is done.`
+        : `Your aim is waiting: Kondor asks once, to HIT boss ${n(raid.boss.round)} as ${me}. This late it is a glancing blow: ${n(glancingDamage(raid.settings.maxHit))} damage.`,
+      `The damage (1 to ${n(raid.settings.maxHit)}) comes from your aim's block and the one after it. If the hit gets there late, it is a glancing blow: ${n(glancingDamage(raid.settings.maxHit))}. ${n(raid.boss.left)} health is left.`,
       `No tokens move. This wallet pays a little Mana, which refills; it needs at least ${formatUnits(raid.settings.minRc, 8)} KOIN of Mana free (a limit, not what is used).`,
     ];
     $('review-lines').replaceChildren(...lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
@@ -228,8 +228,8 @@ $('sign').addEventListener('click', async () => {
       network: $('network').value === 'mainnet' ? 'mainnet' : 'test',
       onStep: (s) => {
         if (s === 'aim' || s === 'hit') state.step = s;
-        const signing = state.step === 'hit' ? 'Step 2 of 2: approve the HIT in Kondor now…' : 'Step 1 of 2: approve the AIM in Kondor…';
-        say('status', { check: 'Checking…', aim: 'Aiming…', hit: 'Aimed. Now the hit…', estimate: 'Working out the Mana…', sign: signing, send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…');
+        const signing = state.step === 'aim' ? 'Approve the AIM in Kondor: then both are sent…' : 'Approve the HIT in Kondor (nothing is sent yet)…';
+        say('status', { check: 'Checking…', aim: 'Hit ready. Now the aim…', hit: 'Getting the hit ready…', follow: 'Aimed! The hit follows by itself…', estimate: 'Working out the Mana…', sign: signing, send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…');
       },
     });
     say('status', `${describeHit(r.hit)} Transaction ${r.transactionId}.`, 'ok');

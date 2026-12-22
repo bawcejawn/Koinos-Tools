@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { base58Decode, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
 import {
-  TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, healthShare, plain,
+  TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, STRIKE_BLOCKS, glancingDamage, healthShare, plain,
   readDamage, readPlayer, readRaid, readRound, rollDamage, strikeWindow,
 } from '../src/boss-raid.js';
 import { checkHit, readSetupForm, wholeNumber } from '../src/send.js';
@@ -66,7 +66,8 @@ test('decoding: settings, boss, player, round and hit event, field by field', as
   assert.equal(decodeRound(new Uint8Array()).slayer, '');
   const seed = Uint8Array.from([0x12, 0x20, ...Array(32).fill(7)]);
   const ev = decodeHitEvent(concatBytes(bytesField(1, ab(A)), uint64Field(2, 3), uint64Field(3, 20431), uint64Field(4, 42), uint64Field(5, 8), uint64Field(6, 1), bytesField(7, seed), bytesField(8, aimSeedBytes)));
-  assert.deepEqual(ev, { player: A, round: 3n, day: 20431, damage: 42n, left: 8n, slain: true, seed: `1220${'07'.repeat(32)}`, aimSeed: `1220${'09'.repeat(32)}` });
+  assert.deepEqual(ev, { player: A, round: 3n, day: 20431, damage: 42n, left: 8n, slain: true, seed: `1220${'07'.repeat(32)}`, aimSeed: `1220${'09'.repeat(32)}`, glancing: false });
+  assert.equal(decodeHitEvent(uint64Field(9, 1)).glancing, true);
   assert.throws(() => decodeRound(bytesField(2, new Uint8Array(5))), /cannot read/);
 });
 
@@ -156,6 +157,8 @@ test('plain words: health share, a player\'s day, a hit', () => {
   assert.match(describeHit({ round: 2n, damage: 40n, left: 10n, slain: false }), /hit boss 2 for 40\. It has 10 health left/);
   assert.equal(describeHit({ round: 2n, damage: 40n, left: null, slain: false }), 'You hit boss 2 for 40.');
   assert.match(describeHit({ round: 2n, damage: 10n, left: 0n, slain: true }), /SLEW boss 2/);
+  assert.match(describeHit({ round: 2n, damage: 25n, left: null, slain: false, glancing: true }), /for 25 \(a glancing blow/);
+  assert.deepEqual([1000n, 7n, 3n, 1n].map(glancingDamage), [250n, 1n, 1n, 1n]);
   assert.equal(describeHit({ round: null, damage: 3n, left: null, slain: false }), 'You hit the boss for 3.');
   assert.equal(plain('a‮b<img>', 5), 'a?b<i');
 });
@@ -174,6 +177,18 @@ test('checks before the wallet opens', () => {
   assert.throws(() => checkHit({ raid, me: R, player: null, today }), /raid itself/);
   assert.throws(() => checkHit({ raid, me: A, player: null, today, meHasCode: true }), /Only a plain wallet/);
   assert.throws(() => checkHit({ raid: { address: R, boss: { left: 0n } }, me: A, player: null, today }), /no boss/);
+});
+
+test('throwing away low rolls: with one roll per aim the best a cheat can average is a hair above fair, not almost the most', () => {
+  const M = 1000;
+  const fair = (M + 1) / 2;
+  let sum = 0;
+  for (let roll = 1; roll <= M; roll += 1) sum += Math.max(roll, Number(glancingDamage(M)));
+  assert.ok(sum / M < fair * 1.07, String(sum / M));
+  // build /3: a new roll in each of the 40 blocks (best stopping): almost the biggest hit every day
+  let best = fair;
+  for (let i = 1; i < STRIKE_BLOCKS; i += 1) { let t = 0; for (let roll = 1; roll <= M; roll += 1) t += Math.max(roll, best); best = t / M; }
+  assert.ok(best > 940, String(best));
 });
 
 test('the make-a-raid form', () => {

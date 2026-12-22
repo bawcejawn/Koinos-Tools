@@ -8,6 +8,7 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
 import { signAndSend } from '../../kit/src/landed.js';
+import { decodeNonce, encodeNonce } from '../../fast-tx-research/src/back-to-back.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
@@ -67,7 +68,7 @@ export async function buildAimOperations(raid, player) {
   return clone([operation]);
 }
 
-/** Step 2 (the hit itself), for the player, in one of the STRIKE_BLOCKS blocks after the aim. */
+/** Step 2 (the hit itself), for the player: right after the aim, or a glancing blow up to STRIKE_BLOCKS blocks later. */
 export async function buildHitOperations(raid, player) {
   const { operation } = await raidContract(raid).functions.hit({ player }, { onlyOperation: true });
   return clone([operation]);
@@ -96,12 +97,45 @@ export function checkHit({ raid, me, player, today, height = 0, meHasCode = fals
 
 // ---------- sending ----------
 
+// Sends the aim and resolves as soon as it reads back from the raid (every half second, so the hit can follow in the very
+// next block), not a block or two later when the usual wait notices it.
+async function sendAim(options, landed) {
+  let transactionId = '';
+  let sent = false;
+  const signer = {
+    ...options.signer,
+    getAddress: () => options.signer.getAddress(),
+    signTransaction: async (tx) => {
+      const signed = await options.signer.signTransaction(tx);
+      transactionId = (signed ?? tx).id;
+      return signed;
+    },
+  };
+  const whole = signAndSend({ ...options, signer, onStep: (s) => { if (s === 'wait') sent = true; options.onStep(s); } });
+  let over = false;
+  const seen = (async () => {
+    while (!over) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      if (sent && await landed().catch(() => false)) return;
+    }
+  })();
+  try {
+    await Promise.race([whole, seen]);
+  } finally {
+    over = true;
+    whole.catch(() => {}); // once the aim reads back, what the slower wait says no longer matters
+  }
+  return { transactionId };
+}
+
 /**
- * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (step 1, uses up
- * today's turn, no damage rolled), then, once the aim is in a block, the hit (step 2, the damage). The wallet asks
- * twice. If an aim is already waiting (a page reload), only the hit is sent. reader: createReader(...) from the kit
- * (same chain as provider). onStep also gets 'aim' and 'hit' before each wallet request.
- * Returns { transactionId, blockNumber, rcUsed, aim: { transactionId } | null, hit: { round, damage, slain, left }, player, raid }.
+ * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (uses up today's turn,
+ * no damage rolled), then the hit. The hit keeps its roll only in the two blocks after the aim, so the wallet signs BOTH
+ * before anything is sent (first the hit, then the aim: a "no" to either sends nothing), the aim goes out, and the hit
+ * follows by itself the moment the aim is in a block. If an aim is already waiting (a page reload), only the hit is
+ * signed and sent: most likely a glancing blow. reader: createReader(...) from the kit (same chain as provider).
+ * onStep also gets 'hit' and 'aim' before each wallet request, and 'follow' when the hit goes out behind its aim.
+ * Returns { transactionId, blockNumber, rcUsed, aim: { transactionId } | null, hit: { round, damage, slain, left, glancing }, player, raid }.
  */
 export async function sendHit({ provider, reader, signer, raid, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
@@ -118,15 +152,28 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const strikeBlocks = r.settings.strikeBlocks || STRIKE_BLOCKS;
   const next = checkHit({ raid: { address: raid, boss: r.boss, strikeBlocks }, me, player: before, today, height, meHasCode: (await reader.contractCode(me)).exists });
   // the raid refuses a transaction whose Mana limit is below its min_rc: ask for exactly that (only a limit; each step uses far less)
+  const common = { provider, signer, chainId, network, payer: me, waitMs, rcLimit: r.settings.minRc };
   let aim = null;
+  let hitStep = {};
   if (next === 'aim') {
-    onStep('aim');
-    aim = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildAimOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
-    const aimed = await readPlayer(reader, raid, me);
-    if (!aimed.aimHeight) throw new Error(`The aim was sent (transaction ${aim.transactionId}) but does not read back yet. Open the page again and press Hit within ${strikeBlocks} blocks.`);
+    const nonce = await provider.getNextNonce(me);
+    hitStep = {
+      nonce: encodeNonce(decodeNonce(nonce) + 1n),
+      beforeSend: async () => {
+        onStep('aim');
+        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep }, async () => (await readPlayer(reader, raid, me)).aimHeight > 0n);
+        onStep('follow');
+      },
+    };
   }
   onStep('hit');
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildHitOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
+  let sent;
+  try {
+    sent = await signAndSend({ ...common, operations: await buildHitOperations(raid, me), onStep, ...hitStep });
+  } catch (e) {
+    if (aim) e.message = `Your aim landed, but the hit did not: ${e.message} Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
+    throw e;
+  }
   onStep('confirm');
   const player = await readPlayer(reader, raid, me);
   const after = await readRaid(reader, raid);
@@ -138,9 +185,9 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
     ev = await readHitEvent(reader, raid, sent.transactionId).catch(() => null);
   }
   const hit = ev
-    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, aimSeed: ev.aimSeed, day: ev.day }
-    : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null };
-  return { ...sent, aim: aim ? { transactionId: aim.transactionId } : null, hit, player, raid: after };
+    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, aimSeed: ev.aimSeed, day: ev.day, glancing: ev.glancing }
+    : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null, glancing: false };
+  return { ...sent, aim, hit, player, raid: after };
 }
 
 /**
