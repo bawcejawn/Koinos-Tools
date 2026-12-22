@@ -133,10 +133,13 @@ function checkTools() {
   return problems;
 }
 
-/** A copy of the repo as it is now (edits included) for one lane, so two tests never build into the same folder. */
-function makeLane(base, n) {
+/**
+ * A copy of the repo as it is now (edits included) for one lane, so two tests never build into the same folder.
+ * Its own .git comes along, because some tests ask git which files the repo has.
+ */
+export function makeLane(base, n) {
   const dir = join(base, `lane-${n}`);
-  const skip = /(^|[\\/])(\.git|test-results|e2e-cache|local-chain-data)$/;
+  const skip = /[\\/]\.git$|(^|[\\/])(test-results|e2e-cache|local-chain-data)$/;
   cpSync(ROOT, dir, { recursive: true, filter: (src) => { const r = relative(ROOT, src); return r !== 'node_modules' && !skip.test(r); } });
   symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   return dir;
