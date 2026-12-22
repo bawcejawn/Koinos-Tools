@@ -157,7 +157,18 @@ test('a fake token cannot quiet the explainer by publishing its own description,
   // An NFT's transfer has the token's entry point but a token id where the amount would be: never shown as an amount.
   const nft = await explain({ call_contract: { contract_id: unknownApp, entry_point: 670398154, args: bytesToBase64url(encodeMessage([[1, await addressBytes(ME)], [2, await addressBytes(wallet)], [3, new Uint8Array([1, 2])]])) } });
   assert.match(nft.operations[0].text, /^Calls claim on/);
-  assert.notEqual(nft.verdict.level, 'danger');
+  assert.equal(nft.verdict.level, 'warning', 'what moves could not be read: said, not guessed');
+  // The amount written in a way decoders read and a shape check does not: never calm, and the reported address is named.
+  const [from, to, bad] = await Promise.all([ME, wallet, badWallet].map(addressBytes));
+  const amount = [0x1a, 9, 0x18, 1, 1, 1, 1, 1, 1, 1, 1].map(Number);
+  for (const who of [to, bad]) {
+    const r = await explain({ call_contract: { contract_id: unknownApp, entry_point: 670398154, args: bytesToBase64url(Uint8Array.from([...encodeMessage([[1, from], [2, who]]), ...amount])) } });
+    assert.equal(r.verdict.level, who === bad ? 'danger' : 'warning');
+  }
+  // The same for any other function: a published description is no reason to be calmer than none.
+  const plain = await explain({ call_contract: { contract_id: unknownApp, entry_point: 77, args: '' } });
+  assert.equal(plain.verdict.level, 'warning');
+  assert.equal((await explain({ call_contract: { contract_id: fakeKoin, entry_point: 77, args: '' } })).verdict.level, 'danger');
 });
 
 test('a transaction paid by, or for, a reported address is a danger; cancelling only skips the spender', async () => {
@@ -177,7 +188,7 @@ test('any list that holds red warnings did not load: a warning where people sign
   const empty = await loadSiteFiles('https://site.example/', { fetchFn: site });
   assert.equal(empty.notes.length, 1, 'an empty file is not a list');
   const op = await call('kcs4', KOIN, 'transfer', { from: ME, to: wallet, value: '1' });
-  for (const [files_, notes, what] of [[empty.files, empty.notes, /The token list did not load/], [{ ...files, sameNames: { standard: 'x' } }, [], /tokens that share a name did not load/], [{ ...files, codeAudit: { standard: 'x' } }, [], /code audit did not load/]]) {
+  for (const [files_, notes, what] of [[files, ['Could not read the ABI kcs4 (HTTP 503).'], /description of token calls did not load/], [empty.files, empty.notes, /The token list did not load/], [{ ...files, sameNames: { standard: 'x' } }, [], /tokens that share a name did not load/], [{ ...files, codeAudit: { standard: 'x' } }, [], /code audit did not load/]]) {
     const r = await explainTransaction({ transaction: tx(ME, [op]) }, makeContext({ files: files_, notes, registry, abis, chain: { url, fetchFn } }));
     assert.equal(r.verdict.level, 'warning');
     assert.ok(r.findings.some((f) => what.test(f.text)), String(what));

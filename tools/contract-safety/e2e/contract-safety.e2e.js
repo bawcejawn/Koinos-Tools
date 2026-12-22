@@ -83,7 +83,7 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click(`[data-demo="${KOIN}"]`);
     await page.waitForFunction(() => /Only by vote/.test(document.querySelector('#answers').textContent));
     assert.match(await page.textContent('#next'), /chain memory/);
-    for (const c of n.calls) assert.equal(c.method, 'chain.invoke_system_call');
+    for (const c of n.calls) assert.ok(['chain.invoke_system_call', 'chain.read_contract'].includes(c.method), c.method); // the code, and the name of one we have no name for
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();

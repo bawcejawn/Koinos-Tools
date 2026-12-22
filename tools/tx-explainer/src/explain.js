@@ -247,6 +247,7 @@ const MISSING_LIST = [
   ['The list of reported scams', /report-scam\/reports\.json|scam report list/],
   ['The list of tokens that share a name', /same-names\.json|same-name token list/],
   ['The token list', /token-list\/mainnet\.json|The token list could not/],
+  ['Our description of token calls', /Could not read the ABI registry|The ABI registry could not|(the|The) ABI "?kcs4/],
   ['The code audit', /code-audit\.json|code audit file/],
 ];
 const TOKEN_METHODS = new Set(['transfer', 'approve', 'mint', 'burn']);
@@ -346,7 +347,7 @@ async function addressesInBytes(bytes, out, depth = 0) {
     if (!(value instanceof Uint8Array)) continue;
     const address = await addressFrom(value);
     if (address) out.add(address);
-    else if (depth < 4) await addressesInBytes(value, out, depth + 1);
+    else if (depth < 12) await addressesInBytes(value, out, depth + 1);
   }
 }
 
@@ -437,11 +438,12 @@ async function explainCallOnly(ctx, op, payer, named) {
     // older than 7.5.5 (CVE-2026-41242: crafted type names run code). So only the function's name is
     // shown, not its inputs.
     const m = findMethod(abi, Number(call.entry_point));
-    if (tokenCall) {
-      const token = await tokenFor(ctx, call.contract_id);
-      if (token.symbol !== undefined || token.check?.status === 'known-lookalike') out.warnings.push(...tokenWarnings(token, call.contract_id));
-      if (std.name === 'approve') out.warnings.push({ level: 'warning', text: 'This gives a spending right we could not read. Do not sign unless you know what it does.' });
-    }
+    const token = await tokenFor(ctx, call.contract_id);
+    if (token.symbol !== undefined || token.unread || token.check?.status === 'known-lookalike') out.warnings.push(...tokenWarnings(token, call.contract_id));
+    // A token call in an odd shape: an NFT's transfer looks like that, and so does one written to be misread.
+    if (tokenCall) out.warnings.push({ level: 'warning', text: std.name === 'approve' ? 'This gives a spending right we could not read. Do not sign unless you know what it does.' : `We could not read what this ${std.name} moves, or to whom (an NFT uses the same function). Only sign it if you started it yourself.` });
+    // An unchecked description is no reason to be calmer than with none at all.
+    else if (standing === 'unknown') out.warnings.push({ level: 'warning', text: 'We cannot show the inputs of this call, and this contract is on none of our lists. Only sign it if you trust the app that made it.' });
     out.warnings.push({ level: 'info', text: 'The function name comes from the description its uploader attached on chain. Nobody checked that it matches the code, so its inputs are not shown.' });
     if (!m) {
       out.text = `Calls function ${out.entryPoint} of ${label(who)}, which its description does not list.`;

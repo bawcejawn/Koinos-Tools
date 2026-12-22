@@ -181,7 +181,7 @@ test('findReport: the site itself, any part of it, and an address; never a site 
   for (const t of ['fake-koin.com', 'app.fake-koin.com', 'https://a.b.fake-koin.com/claim', 'Fake-Koin.com.', 'www.fake-koin.com.']) assert.equal(findReport(index, t)?.issue, 6, t);
   assert.equal(findReport(index, ` ${SCAM} `)?.issue, 5);
   // On a site many people share, a report is about one account or page, never everyone there.
-  for (const [typed, target] of [['https://t.me/Scammer?x=1', 't.me/scammer'], ['t.me/s/scammer/12', 't.me/s/scammer'], ['github.com/bad/repo', 'github.com/bad'], ['https://chromewebstore.google.com/detail/fake/abc', 'chromewebstore.google.com/detail/fake/abc'], ['scam.pages.dev/x', 'scam.pages.dev'], ['t.me', null], ['github.io', null], ['https://pages.dev/', null]]) {
+  for (const [typed, target] of [['https://t.me/Scammer?x=1', 't.me/scammer'], ['t.me/s/scammer/12', 't.me/scammer'], ['t.me/%73cammer', 't.me/scammer'], ['https://mobile.twitter.com/Bad', 'x.com/bad'], ['sites.google.com/view/fake-koin', 'sites.google.com/view/fake-koin'], ['t.me/%', null], ['github.com/bad/repo', 'github.com/bad'], ['https://chromewebstore.google.com/detail/fake/abc', 'chromewebstore.google.com/detail/fake/abc'], ['scam.pages.dev/x', 'scam.pages.dev'], ['t.me', null], ['github.io', null], ['https://pages.dev/', null]]) {
     assert.equal(cleanTarget('site', typed), target, typed);
     if (target) assert.equal(cleanTarget('site', target), target, 'cleaning twice changes nothing');
   }
