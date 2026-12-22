@@ -2,7 +2,7 @@
 // sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
 
 import { formatAmount } from '../../token-launch/src/settings.js';
-import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus } from './sponsor.js';
+import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus, UPGRADE_CODES } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 /** Mana for people to read: 100,144 (whole above 100), 2.5 or 0.25 below; never a long tail of decimals. */
@@ -118,6 +118,23 @@ export function waysToGetMana({ open, prices = [], ownerShort = '' } = {}) {
       ? { icon: '🏷️', title: 'Buy a plan', state: 'on', text: `From ${selling.length === 1 ? 'one token' : `${selling.length} tokens`}: pick Mana a day and how long below.` }
       : { icon: '🏷️', title: 'Buy a plan', state: 'off', text: 'Not selling plans yet: the owner has not set prices.' },
   ];
+}
+
+/**
+ * What to know before buying at a station or sending it KOIN, for the top of its card: [] when there is nothing.
+ * read: readStation's answer. An announcement that was dropped, ran out or already landed is no news (upgradeLevel).
+ */
+export function stationNotices(read) {
+  const out = [];
+  if (read?.allowanceWarning) out.push(`⚠️ ${read.allowanceWarning}`);
+  const u = read?.upgrade;
+  if (read?.upgradeLevel === 'announced' || read?.upgradeLevel === 'ready') {
+    const code = `${UPGRADE_CODES[u.pendingHash]} (fingerprint ${u.pendingHash.slice(0, 12)}…)`;
+    out.push(read.upgradeLevel === 'announced'
+      ? `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in from ${when(u.readyAt)}. Until then the station keeps the code it has.`
+      : `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in at any moment now, until ${when(u.expiresAt)}.`);
+  }
+  return out;
 }
 
 /** The owner's to-do list for a station: Mana in it, prices, open mode. Each item: { done, job, text }. */
