@@ -137,7 +137,7 @@ test('the chain\'s own refusal of the send keeps its reason and is never "maybe 
   for (const m of ['{"error":"insufficient pending account resources","code":104}', '{"error":"invalid transaction nonce","code":108}', '{"error":"not signed by the upgrade wallet","code":1,"logs":["transaction reverted: not signed by the upgrade wallet"]}']) {
     await assert.rejects(run(node(ACTIONS.announce, { block: new Error(m) }), 'announce'), (e) => e.message === m && !e.unconfirmed);
   }
-  await assert.rejects(run(node(ACTIONS.announce, { block: 'refused' }), 'announce'), (e) => /^The contract refused it .*insufficient rc/.test(e.message) && e.revertedInBlock === true);
+  await assert.rejects(run(node(ACTIONS.announce, { block: 'refused' }), 'announce'), (e) => /^It failed on chain, so nothing changed .*insufficient rc/.test(e.message) && e.revertedInBlock === true);
 });
 
 test('nothing is sent for a step that already holds: the same offer, or code that is already in', async () => {
