@@ -122,7 +122,11 @@ export async function plainAction(op, { me, tokens, network }) {
     } else if (place && op.method === 'remove_liquidity') {
       fromMe(a.from);
       if (!AMOUNT.test(a.shares)) return null;
-      text = `Take your coins out of a pool on ${place}: ${a.shares} pool shares, for at least ${amount(a.min_a, a.token_a)} and ${amount(a.min_b, a.token_b)}. ${goesTo(a.from, 'coins')}`;
+      // The minimum amounts stay under Every detail: which minimum goes with which token is the pool's own rule.
+      amount('0', a.token_a);
+      amount('0', a.token_b);
+      const name = (t) => tokens.get(t)?.symbol ?? 'a token we do not know';
+      text = `Take coins out of the ${name(a.token_a)} and ${name(a.token_b)} pool on ${place}: ${a.shares} pool shares. ${goesTo(a.from, 'coins')}`;
     }
     if (!text) return null;
     for (const t of unknown) flags.push({ level: 'warning', text: `We do not know the token ${t}: its amount is shown in raw units, not as coins.` });

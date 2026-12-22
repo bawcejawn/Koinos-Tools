@@ -201,7 +201,7 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     const before = await ask(await prepared(me.getAddress(), operation));
     const box = await readBox();
     assert.doesNotMatch(box.headline, /A Few Pools/);
-    assert.match(box.headline, /cannot put this one into plain words/);
+    assert.equal(box.headline, 'Pocket Signer cannot put this into plain words. Read Every detail below.', 'a fixed line, never a name the contract chose');
     assert.equal(box.open, true, 'a call we cannot say plainly opens the details');
     await popup.click('#cancel');
     await answered(before);

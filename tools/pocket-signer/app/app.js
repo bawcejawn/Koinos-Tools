@@ -757,7 +757,8 @@ async function showCheck(prepared, url) {
       const many = r.operations.length > 1;
       $('check-headline').replaceChildren(...p.lines.map((line, i) => {
         const n = many ? `${i + 1}. ` : '';
-        const item = li(line ? `${n}${line.text}` : `${n}${r.operations[i].text} (Pocket Signer cannot put this one into plain words: see Every detail.)`);
+        // No sentence: a fixed line, never the explainer's text (it can carry a name a token's creator chose).
+        const item = li(line ? `${n}${line.text}` : `${many ? `Action ${i + 1}: ` : ''}Pocket Signer cannot put this into plain words. Read Every detail below.`);
         if (!line || line.flags.some((f) => f.level === 'danger') || r.operations[i].warnings.some((w) => w.level === 'danger')) item.classList.add('bad');
         return item;
       }));
@@ -786,6 +787,7 @@ async function showCheck(prepared, url) {
   prepared.blocked = blocked;
   prepared.opDanger = opDanger;
   if (blocked) {
+    $('check-details').open = true;
     $('sign').textContent = 'Cannot sign';
     say('check-status', 'What would be signed does not match what is shown, or it could not be checked. Nothing was signed.', 'bad');
     return;
