@@ -8,6 +8,7 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
 import { GAME_KIT_ABI } from './abi.js';
+import { sendSetup } from '../../token-lock/src/setup-send.js';
 import {
   BOARD_SIZE, MAX_BADGE, STREAK_MARKS, TEMPLATE_CODE, dayOf, readBadges, readBoard, readGame, readPlayer, readScore,
 } from './game-kit.js';
@@ -189,11 +190,12 @@ export async function sendGameAction({ provider, reader, signer, game, network, 
 
 /**
  * Puts a new game on the chain from a NEW, empty account (its address becomes the game's), sealed for good, with its
- * name, owner, score rule and highest score, in one transaction. That account pays the Mana, and once sealed nothing
- * can ever move out of it: give it only the KOIN the Mana needs (whatever is left there is stuck for good).
+ * name, owner, score rule and highest score, in one transaction. payerSigner: your main wallet, which pays the Mana, so
+ * the new account needs no KOIN. Without it the new account pays, and whatever KOIN it holds is stuck there for good
+ * (once sealed, nothing can ever move out of it).
  * form: { name, owner, ownerScores, maxScore }. Returns { game, transactionId, blockNumber, rcUsed, settings }.
  */
-export async function deployGame({ provider, reader, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
+export async function deployGame({ provider, reader, signer, payerSigner, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer || !bytecode) throw new TypeError('provider, reader, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -206,7 +208,7 @@ export async function deployGame({ provider, reader, signer, bytecode, network, 
   if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
   if ((await reader.contractCode(game)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the game. Nothing was sent.');
   const operations = await buildDeployOperations(game, bytecode, args);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: game, operations, waitMs, onStep });
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const g = await readGame(reader, game);
   if (!g.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the game does not read back as expected yet: ${g.reason}`);
