@@ -51,7 +51,7 @@ A **leg** (one swap on one venue):
 
 | Field | Meaning |
 |---|---|
-| `venue` | Short lowercase name: `koindx`, `tradekoinos`, or the venue's own name. |
+| `venue` | Short lowercase name: `afp` (A Few Pools), `koindx`, `tradekoinos`, or the venue's own name. |
 | `kind` | `cpmm` (constant-product pool) or `orderbook`. |
 | `contract` | The pool or order book contract the leg trades with. |
 | `tokenIn`, `tokenOut` | The two tokens of this step. |

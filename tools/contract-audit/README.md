@@ -20,7 +20,7 @@ family": every contract running the same wasm), with:
 
 How it is made:
 
-1. `.github/workflows/contract-audit.yml` (read only, monthly and on changes) runs `src/fetch-code.js`: for each
+1. `src/fetch-code.js` (read only, run by hand: [data refresh](../../docs/ops/data-refresh.md)): for each
    family it reads one upload from a public node (`block_store.get_blocks_by_height` only), keeps the wasm only if
    its sha256 is the family's fingerprint, with the attached ABI and switches. `src/public-builds.js` hashes every
    wasm published on npm by known Koinos packages and in Koinos GitHub repos (files and releases).
@@ -31,7 +31,8 @@ How it is made:
    Tools templates, the watch list, known contracts, the token list, then published builds) and writes the file.
 
 ```sh
-npm run contract-audit -- build --code <folder from the workflow>   # the workflow log holds the folder as base64
+npm run contract-audit -- build --code <folder fetch-code.js wrote>
+npm run contract-audit -- add --wasm <built.wasm> --abi <abi.json>   # a contract newer than chain memory
 npm run contract-audit -- check
 ```
 
@@ -41,7 +42,11 @@ const index = indexAudit(await loadAudit('https://koinos-tools.pages.dev/'));
 console.log(describeFamily(familyOf(index, { address: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz' })).lines);
 ```
 
-Used by: the wallet safety scanner (what held tokens' and unknown spenders' code can do), the token report card
+`add` is for a contract put on mainnet after the last whole-chain read, whose code we can build ourselves: the
+built wasm's fingerprint must have a source verification record with its mainnet address, and the watch list must
+hold that address with the same fingerprint. It is kept in `data/later.json` until chain memory reaches it.
+
+Used by: the upgrades page ("Sealed": `neverUpgrades`), the wallet safety scanner (what held tokens' and unknown spenders' code can do), the token report card
 ("Powers" line, known code), contract diff ("What it is" per version), the known contracts page (any mainnet
 address), and the token list tests (every same-name token is listed as verified or a look-alike) and ABI registry
 tests (every listed function is answered by the code).

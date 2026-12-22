@@ -66,6 +66,17 @@ test('a sealed KoinCity token: made its coins once, and nobody can replace its c
   assert.equal(changeAnswer({ switches: { authorizesUploadContract: true } }).answer, 'contract');
 });
 
+test('BUN and FLOUR: nobody can replace their code, and coins come only from airdrop claims', () => {
+  for (const symbol of ['BUN', 'FLOUR']) {
+    const f = auditFile.families.find((x) => x.symbols?.includes(symbol) && x.project === 'Koinos Tools');
+    const r = checkContract({ address: f.addresses[0], live: live(f.codeSha256, { authorizesCallContract: true, authorizesTransactionApplication: true, authorizesUploadContract: true }), audit });
+    assert.equal(answer(r, 'change').answer, 'never', symbol);
+    assert.notEqual(answer(r, 'mint').answer, 'yes', symbol);
+    assert.equal(r.level, 'ok', symbol);
+    assert.match(verdictLine(r), /only claims of its fixed airdrops/, symbol);
+  }
+});
+
 test('a staking pool that can be paused', () => {
   const r = checkContract({ address: POOL, live: live(shaOf(POOL)), audit });
   assert.equal(answer(r, 'pause').answer, 'yes');
@@ -173,4 +184,17 @@ test('a typo in the address is caught before any request', async () => {
   await assert.rejects(checkAddress(reader, `${EGG.slice(0, -1)}J`), /typo/);
   await assert.rejects(checkAddress(reader, 'hello'), /not a Koinos address/);
   assert.equal(calls.length, 0);
+});
+
+test('code that makes its coins once, at an address we have not seen set up: the supply is not called certain', () => {
+  const sealed = { authorizesUploadContract: true };
+  const seen = checkContract({ address: EGG, live: live(shaOf(EGG), sealed), memory: { codeSha256: shaOf(EGG), uploads: 1 }, audit });
+  assert.equal(seen.supplyUnproven, false);
+  assert.doesNotMatch(verdictLine(seen), /can't confirm/);
+  const unseen = checkContract({ address: POOL, live: live(shaOf(EGG), sealed), audit });
+  assert.equal(unseen.supplyUnproven, true);
+  assert.match(verdictLine(unseen), /can't confirm how this token was set up/);
+  assert.match(unseen.notes.join(' '), /don't treat its supply as certain/);
+  const replaced = checkContract({ address: EGG, live: live(shaOf(EGG), sealed), memory: { codeSha256: shaOf(EGG), uploads: 2 }, audit });
+  assert.equal(replaced.supplyUnproven, true);
 });

@@ -7,12 +7,15 @@ import {
 } from '../lib/tools/pool-depth/src/depth.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { plainError } from '../assets/errors.js';
+import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
+const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
 };
+const OLD_CHECK_MS = 3 * 3600_000; // an older published check is only shown until the live read is in
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}&ref=tools`;
 
@@ -103,6 +106,7 @@ async function showPublished() {
     const pools = latest.pools;
     render({ pools, drops: latest.drops, checkedAt: latest.checkedAt, changes: changes(history, pools.map((p) => ({ ...p, koin: BigInt(p.koin) * 100_000_000n })), latest.checkedAt), source: 'published', onMainnet: true });
     say(`Newest check: ${ago(latest.checkedAt)}. Nothing was signed or sent.`, 'ok');
+    if (Date.now() - latest.checkedAt > OLD_CHECK_MS) await checkNow();
   } catch {
     history = parseHistory(null);
     await checkNow();
@@ -125,7 +129,7 @@ async function checkNow() {
   ui.check.disabled = true;
   try {
     say('Connecting to the node…');
-    const chainId = await readChainId(url);
+    const chainId = await readChainId(url, nodeOptions);
     if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const onMainnet = isMainnetChainId(chainId);
@@ -135,14 +139,15 @@ async function checkNow() {
       setup = { koin: KOIN, afp: undefined, afpTokens: c.afpTokens, koindxPairs: c.koindxPairs, symbols: c.symbols };
     }
     const { koin, afp, afpTokens, koindxPairs, symbols } = setup;
-    const r = await readDepth({ url, koin, ...(afp !== undefined ? { afp } : {}), afpTokens, koindxPairs, onProgress: ({ done, total }) => say(`Reading the pools… ${done} of ${total}`) });
+    const r = await readDepth({ url, koin, ...(afp !== undefined ? { afp } : {}), afpTokens, koindxPairs, ...nodeOptions, onProgress: ({ done, total }) => say(`Reading the pools… ${done} of ${total}`) });
     const t = Date.now();
     const hist = onMainnet ? history : parseHistory(null);
     const pools = r.pools.map((p) => ({ id: p.id, venue: p.venue, contract: p.contract, token: p.token, symbol: symbols[p.token] ?? null, koin: wholeKoin(p.koin) }));
     render({ pools, drops: findDrops(hist, r.pools, t), checkedAt: t, changes: changes(hist, r.pools, t), source: choice, onMainnet, problems: r.problems });
     say(`Read ${new Date(t).toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
-    say(plainError(error, 'Could not read the pools: '), 'bad');
+    const shown = lastShown ? ` The numbers below are from ${ago(lastShown.checkedAt)}.` : '';
+    say(`${plainError(error, 'Could not read the pools: ')}${shown}`, 'bad');
   } finally {
     busy = false;
     ui.check.disabled = false;

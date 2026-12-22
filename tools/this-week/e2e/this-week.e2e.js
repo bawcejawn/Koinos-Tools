@@ -107,9 +107,10 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
   });
 
   await t.test('no file yet, a damaged file, and an empty week: one plain message each', async () => {
-    for (const [file, re] of [[404, /did not load/], ['not json', /did not load/], [{ standard: 'x' }, /did not load/], [emptyState(), /first week is still being read/]]) {
+    for (const [file, re] of [[404, /not here right now/], ['not json', /not here right now/], [{ standard: 'x' }, /not here right now/], [emptyState(), /first week is still being read/]]) {
       const { page } = await open(file);
       assert.match(await page.textContent('#status'), re);
+      assert.ok(await page.isHidden('#fund'), 'no empty tables under the message');
       await page.close();
     }
   });

@@ -123,7 +123,9 @@ test('items 58, 59: the contract audit names families and lists their functions'
   const named = namedFamilies(index, families);
   assert.equal(named.total, 329);
   assert.equal(named.known + named.likely + named.unknown, 329);
-  assert.equal(named.known, audit.families.filter((f) => f.confidence === 'known').length);
+  // Codes put on chain after this scan (contract-audit's later.json) are in the audit but not in the chain memory yet.
+  const scanned = new Set(index.contracts.map((c) => c.codeSha256));
+  assert.equal(named.known, audit.families.filter((f) => f.confidence === 'known' && scanned.has(f.codeSha256)).length);
   // Our own lists win over an audit name; audit "known" names label their addresses.
   const withAudit = knownLabels({ known: read('site/known-contracts/mainnet.json'), tokenList: read('site/token-list/mainnet.json'), audit });
   assert.match(withAudit.get(LIVE_KOIN).name, /verified token/);

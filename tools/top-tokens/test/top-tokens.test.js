@@ -168,13 +168,12 @@ test('This week column while prices are still being collected: a plain date, nev
   const now = Date.UTC(2026, 11, 14, 12);
   const at = weekReadyAt(file, now);
   assert.equal(at, first + R.weekMs - R.weekSlackMs);
-  assert.match(weekNote({ since: null, readyAt: at, saved: true }), /^Collecting prices: the This week column fills in about \w{3}, Dec 1[67]/);
+  assert.match(weekNote({ since: null, readyAt: at, saved: true }), /^Collecting prices: the This week column appears about \w{3}, Dec 1[67]/);
   assert.equal(weekReadyAt({ snapshots: [] }, now), null);
   assert.match(weekNote({ since: null, readyAt: null, saved: false }), /no prices are saved yet/);
   assert.match(weekNote({ since: first, readyAt: null, saved: true }), /^This week = since/);
   const page = (await import('node:fs')).readFileSync(new URL('../../../site/top-tokens/app.js', import.meta.url), 'utf8');
-  assert.match(page, /state\.collecting/);
-  assert.match(page, /'Soon'/);
+  assert.match(page, /state\.noWeek/, 'the column is left out while it has nothing to show');
 });
 
 test('saved prices that stopped over a week ago: the note says they are out of date, no "Soon" forever', async () => {

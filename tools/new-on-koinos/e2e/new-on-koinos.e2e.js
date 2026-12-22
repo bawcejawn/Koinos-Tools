@@ -23,10 +23,10 @@ const MAKER = '1HGN9h47CzoFwU2bQZwe6BYoX4TM6pXc4b';
 const LIST = {
   standard: NEW_STANDARD, chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', scannedTo: 41700000, asOf: NOW, days: 30,
   items: [
-    { kind: 'upgrade', address: A.plain, height: 41699000, time: NOW - 1 * H, title: 'A contract with code nobody else runs', uploads: 3, sameCode: 0, flags: [] },
+    { kind: 'upgrade', address: A.plain, height: 41699000, time: NOW - 1 * H, title: 'Contract with one-off code', uploads: 3, sameCode: 0, flags: [] },
     { kind: 'token', address: A.copy, height: 41698000, time: NOW - 2 * H, title: 'Ether (ETH)', symbol: 'ETH', grade: 'F', maker: MAKER, makerMade: 1, sameCode: 4, flags: ['copied-name', 'famous-name', 'new-maker'] },
     { kind: 'token', address: A.token, height: 41600000, time: NOW - 3 * 24 * H, about: true, title: 'Bun token (BUN)', symbol: 'BUN', grade: 'A', maker: MAKER, makerMade: 5, sameCode: 10, flags: [] },
-    { kind: 'contract', address: A.old, height: 41000000, time: NOW - 20 * 24 * H, title: 'A contract with code nobody else runs', sameCode: 0, flags: ['new-code'] },
+    { kind: 'contract', address: A.old, height: 41000000, time: NOW - 20 * 24 * H, title: 'Contract with one-off code', sameCode: 0, flags: ['new-code'] },
   ],
 };
 
@@ -94,6 +94,22 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('an old list says so before the cards; a fresh one does not; uploads of one day are one card', async () => {
+    const fresh = await open();
+    assert.ok(await fresh.page.isHidden('#old'));
+    await fresh.page.close();
+    const back = 16 * 24 * H;
+    const first = { ...LIST.items[0], time: NOW - back - 1000 };
+    const old = { ...LIST, asOf: NOW - back, items: [first, { ...first, height: first.height - 1, time: first.time - 1000 }] };
+    const { page, seen } = await open('', old);
+    assert.match(await page.textContent('#old'), /This list is from 16 days ago, so anything newer is missing/);
+    assert.match(await page.textContent('#status'), /16 days ago/);
+    assert.deepEqual(await shown(page), [A.plain]);
+    assert.match(await page.textContent('#feed'), /2 uploads that day/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('pick the time, the kind and only warning signs', async () => {
     const { page } = await open();
     await page.click('[data-hours="24"]');
@@ -142,10 +158,10 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
-  await t.test('email alerts are paused (no GitHub timers, 2026-12-10): the page says so and offers no recipe', async () => {
+  await t.test('no email alerts (no GitHub timers, 2026-12-10): the page says so and offers no recipe', async () => {
     const { page } = await open();
     assert.equal(await page.locator('#alert-recipe').count(), 0);
-    assert.match(await page.textContent('main'), /Email alerts are not available right now/);
+    assert.match(await page.textContent('main'), /There are no email alerts/);
     assert.doesNotMatch(await page.textContent('main'), /gh issue create/);
     await page.close();
   });

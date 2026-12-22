@@ -109,6 +109,10 @@ test('powers: from the code audit; hidden functions are bad, mint/pause/block wa
   assert.equal(calm.level, 'good');
   assert.match(calm.detail, /unusual names can't be judged/);
   assert.equal(powersReason(c({ ...fam, level: 'watch', unnamed: 2, powers: [] })).level, 'warn');
+  const claims = { ...fam, level: 'note', powers: [{ ...mint, level: 'note' }], facts: { mint: 'claims', upgrade: 'never' } };
+  assert.equal(powersReason(c(claims)).level, 'info', 'more coins, but only through fixed airdrops');
+  assert.match(powersReason(c(claims)).title, /only through its airdrops/);
+  assert.equal(powersReason(c({ ...claims, hidden: ['drain'] })).level, 'bad', 'a hidden function still counts');
   const copied = codeReason(c({ ...fam, confidence: 'known', namedBy: 'address', name: 'vUSDT token', source: [{ url: 'https://x' }] }));
   assert.equal(copied.level, 'warn', 'a name a list gave one address is not "known code"');
   const known = codeReason(c({ ...fam, confidence: 'known', name: 'Discover Koinos token template', source: [{ where: 'therexdev/discover-koinos', url: 'https://github.com/therexdev/discover-koinos' }] }));

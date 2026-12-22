@@ -5,6 +5,7 @@ import {
   DEMO_TOKENS, MAINNET, bestRoute, buildQuote, demoVenues, describeRoutes, findPaths, formatAmount, formatBps,
   headHeight, koindxAmountOut, loadVenues, parseAmount, priceWarning, rpc, sides, validateQuote, venueName,
 } from '../lib/tools/swap-quote/src/index.js';
+import { isNetworkError, plainError } from '../assets/errors.js';
 import { afpUrl } from '../assets/viewer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ const el = {
   venues: $('venues'),
 };
 const LIVE_TTL_MS = 30_000;
-const state = { mode: 'demo', live: null, busy: false, shown: 0 }; // shown: number of the quote on screen
+const state = { mode: 'live', live: null, busy: false, shown: 0 }; // shown: number of the quote on screen
 
 function text(tag, content, className) {
   const node = document.createElement(tag);
@@ -49,11 +50,11 @@ function setMode(mode) {
   state.shown++;
   say('');
   if (mode === 'demo') {
-    el.note.textContent = 'Demo: made-up pools and an order book, so you can see how routing works. These are not real prices.';
+    el.note.textContent = 'Practice: made-up pools and an order book, so you can see how routing works. These are not real prices.';
     fillTokens(DEMO_TOKENS, 1); // KOIN to USDT
     showMarket(demoVenues(), Object.fromEntries(DEMO_TOKENS.map((t) => [t.address, t])), 'Made-up numbers for the demo.');
   } else {
-    el.note.textContent = 'Live: real KoinDX pools and Trade Koinos orders on Koinos mainnet, read when you press Get quote. Left out: A Few Pools (it quotes its own pools: use the Swap on A Few Pools button with your answer) and exchanges outside Koinos.';
+    el.note.textContent = 'Real prices on Koinos mainnet: A Few Pools and KoinDX pools. Order books count only if you tick them under More choices.';
     fillTokens(MAINNET.tokens, 2); // KOIN to vUSDT
   }
 }
@@ -122,7 +123,9 @@ async function quote() {
     say(state.mode === 'live' ? 'Done. Prices change all the time: a real wallet gets a fresh quote right before you swap.' : 'Done (demo numbers).', 'ok');
     if (live) checkAgainstKoindx(best, live, number).catch(() => {});
   } catch (e) {
-    say(`Could not get a quote: ${String(e.message || e).slice(0, 200)}`, 'bad');
+    // A node that answers with an HTTP error is a busy or broken node: same advice as no answer.
+    const down = isNetworkError(e) || /HTTP \d{3}/.test(String(e?.message));
+    say(down ? 'The Koinos nodes did not answer. Try again in a minute. Your amount is fine.' : plainError(e, 'Could not get a quote: '), 'bad');
   } finally {
     state.busy = false;
     el.go.disabled = false;
@@ -168,7 +171,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     link.rel = 'noopener';
     link.target = '_blank';
     link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals).replace(/,/g, '') });
-    link.textContent = '🏊 Swap on A Few Pools (compare its price)';
+    link.textContent = '🏊 Swap on A Few Pools';
     const li = document.createElement('li');
     li.append(link);
     el.facts.append(li);
@@ -209,4 +212,4 @@ $('flip').addEventListener('click', () => {
 el.amount.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') quote();
 });
-setMode('demo');
+setMode(new URLSearchParams(location.search).get('mode') === 'demo' ? 'demo' : 'live');

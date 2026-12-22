@@ -134,7 +134,8 @@ for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
     <details>
       <summary>More details: how the grade is made, what already exists</summary>
       <h3>How the grade is made</h3>
-      <p>Every token starts at 100. Each reason takes points off: red 35, amber 15, grey (unknown or not on a list) 5, green nothing.
+      <p>Every token starts at 100. Each reason takes points off: red 30, amber 10, grey (like not being on a list) 2, green nothing.
+        A check that could not be made costs nothing, but two or more keep the grade below A.
         A is 90 or more, B 75, C 60, D 40, below that F. A copy of a famous token, or an address that is not a token, is always F.</p>
       <ul>
         <li><strong>Name</strong>: the <a href="../token-list/">verified token list</a> and its look-alike check (like <code>KOlN</code> with a small L).</li>

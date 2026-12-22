@@ -38,6 +38,7 @@ export function formatBps(bps) {
 }
 
 const VENUE_NAMES = {
+  afp: 'A Few Pools',
   koindx: 'KoinDX',
   tradekoinos: 'Trade Koinos order book',
   'demo-dex-a': 'Demo DEX A',

@@ -129,11 +129,11 @@ export function snapshotsStale(file, now, rules = RULES) {
 export function weekNote({ since, readyAt, saved, stale = false }) {
   if (since) return `This week = since ${new Date(since).toLocaleString()}. Biggest movers leave out thin pools.`;
   const day = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  if (stale) return 'This week: the saved prices are out of date (no new price was saved for over a week), so that column shows –. The rest of the board is live now.';
-  if (readyAt) return `Collecting prices: the This week column fills in about ${day(readyAt)}, once a week of saved prices exists. The rest of the board is live now.`;
+  if (stale) return 'This week: the saved prices are out of date (no new price was saved for over a week), so that column is left out. The rest of the board is live now.';
+  if (readyAt) return `Collecting prices: the This week column appears about ${day(readyAt)}, once a week of saved prices exists. The rest of the board is live now.`;
   return saved
-    ? 'Collecting prices: the This week column fills in once a week of saved prices exists. The rest of the board is live now.'
-    : 'Collecting prices: no prices are saved yet. The This week column fills in a week after the first one. The rest of the board is live now.';
+    ? 'Collecting prices: the This week column appears once a week of saved prices exists. The rest of the board is live now.'
+    : 'Collecting prices: no prices are saved yet. The This week column appears a week after the first one. The rest of the board is live now.';
 }
 
 /** Rows with week = price change in percent since a week ago (null when that token had no price then). */

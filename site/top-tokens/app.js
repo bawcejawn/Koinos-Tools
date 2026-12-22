@@ -12,6 +12,7 @@ import {
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
 
+const phone = matchMedia('(max-width: 640px)');
 const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const VENUE = { afp: 'A Few Pools', koindx: 'KoinDX' };
 const SORT_KEYS = ['symbol', 'price', 'usd', 'depth', 'week', 'pools'];
@@ -25,7 +26,7 @@ const ui = {
 const params = new URLSearchParams(location.search);
 const state = {
   rows: [],
-  collecting: false, // no price from a week ago saved yet: the This week column says "Soon"
+  noWeek: false, // no price from a week ago saved: the This week column is left out, and the note says why
   key: SORT_KEYS.includes(params.get('sort')) ? params.get('sort') : 'depth',
   dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
   busy: false,
@@ -91,7 +92,6 @@ async function mainnetNode() {
 }
 
 function changeCell(row) {
-  if (state.collecting) return el('td', { class: 'num change hint', text: 'Soon', title: 'Still collecting a week of prices' });
   const kind = !Number.isFinite(row.week) ? '' : row.week > 0 ? ' up' : row.week < 0 ? ' down' : '';
   return el('td', { class: `num change${kind}`, text: formatChange(row.week) });
 }
@@ -105,17 +105,18 @@ function starButton(row) {
 
 function rowOf(row) {
   const links = tokenLinks(row);
+  const usd = Number.isFinite(row.usd) ? `$${formatPrice(row.usd)}` : '–';
   return el('tr', {},
     el('th', { scope: 'row' },
       starButton(row),
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its pools: one trade can move the price a lot.`, text: 'thin' }) : null),
-    el('td', { class: 'num', text: formatPrice(row.price) }),
-    el('td', { class: 'num', text: Number.isFinite(row.usd) ? `$${formatPrice(row.usd)}` : '–' }),
+    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
+    phone.matches ? null : el('td', { class: 'num', text: usd }),
     el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
-    changeCell(row),
-    el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }),
+    state.noWeek ? null : changeCell(row),
+    phone.matches ? null : el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }),
     el('td', { class: 'links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')));
 }
 
@@ -125,11 +126,16 @@ function moverItem(row) {
 }
 
 function draw() {
+  ui.board.querySelector('[data-sort="depth"]').textContent = phone.matches ? 'In pools' : 'KOIN in pools';
   for (const b of ui.board.querySelectorAll('button[data-sort]')) {
     const on = b.dataset.sort === state.key;
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
   }
+  // Phones: dollars sit under the KOIN price and "Where" is left out, so the board fits without sideways scrolling.
+  ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches;
+  ui.board.querySelector('[data-sort="pools"]').closest('th').hidden = phone.matches;
+  ui.board.querySelector('[data-sort="week"]').closest('th').hidden = state.noWeek;
   const shown = starredFirst(sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir), state.stars);
   ui.rows.replaceChildren(...(shown.length ? shown.map(rowOf) : [el('tr', {}, el('td', { colspan: '7', class: 'hint', text: 'No token matches that search.' }))]));
   ui.board.hidden = false;
@@ -163,7 +169,7 @@ async function load() {
     const { since, rows } = withWeek(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list), koinUsd: usd?.price ?? null }), snaps, now);
     state.rows = rows;
     const stale = snapshotsStale(snaps, now);
-    state.collecting = !since && !stale;
+    state.noWeek = !since;
     draw();
     drawMovers();
     ui.weekNote.textContent = weekNote({ since, readyAt: weekReadyAt(snaps, now), saved: snaps.snapshots.length > 0, stale });
@@ -188,4 +194,5 @@ ui.board.addEventListener('click', (e) => {
 });
 ui.search.addEventListener('input', () => { if (state.rows.length) draw(); });
 ui.refresh.addEventListener('click', load);
+phone.addEventListener('change', () => { if (state.rows.length) draw(); });
 load();

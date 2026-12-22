@@ -28,7 +28,7 @@ import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/sr
 import { readKoindxPair, readKoindxReserves, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
-import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
+import { describeFamily, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, setUpSeen } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
@@ -237,7 +237,7 @@ export function changesReason(contract, launch) {
  * Powers: what its code lets someone do, from the code audit of every code on mainnet
  * (tools/contract-audit). Skipped for system tokens and the launch template, whose rules are read above.
  */
-export function powersReason(contract, launch, { auditLoaded = true, info = null } = {}) {
+export function powersReason(contract, launch, { auditLoaded = true, info = null, address = null } = {}) {
   if (!contract?.isContract || contract.state?.system || launch?.isLaunchToken) return null;
   const family = contract.audit;
   if (!auditLoaded) return { id: 'powers', level: 'unknown', title: 'Powers: not checked', detail: 'The code audit file could not be read, or this is not Koinos mainnet.' };
@@ -247,8 +247,12 @@ export function powersReason(contract, launch, { auditLoaded = true, info = null
   if (mintsOnce(family) && info) {
     if (BigInt(info.totalSupply ?? 0) === 0n) return { id: 'powers', level: 'warn', title: 'Powers: its coins can still be made', detail: 'Its code makes coins once, while none exist yet, and none exist yet: whoever mints first decides the supply.' };
     if (!(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
+      if (!setUpSeen(family, address)) return { id: 'powers', level: 'warn', noTop: true, title: 'Powers: its supply can\'t be fully confirmed', detail: 'Its code refuses to mint again, but we have not seen how this token was set up, so don\'t treat its supply as certain.' };
       return { id: 'powers', level: 'good', title: 'Powers: no more coins can ever be made', detail: 'Its code made all its coins once, at launch, and refuses to mint again ("the token supply is already minted"). No pause or block found.' };
     }
+  }
+  if (mintsByClaims(family) && !(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
+    return { id: 'powers', level: 'info', title: 'Powers: more coins only through its airdrops', detail: 'Its supply grows when wallets claim its fixed airdrops, and in no other way: its mint always fails. No pause or block found.' };
   }
   const watch = (family.powers ?? []).filter((p) => p.level === 'watch');
   const hidden = family.hidden ?? [];
@@ -543,7 +547,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
       nameReason(knowledge.tokenList, token, info),
       codeReason(contract, launch),
       changesReason(contract, launch),
-      powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info }),
+      powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info, address: token }),
       taxReason(contract.state.system ? { isLaunchToken: false } : launch, contract.audit),
       poolReason(token, pools, { koinPerStable: ratio, held, totalSupply: info.totalSupply }),
     ].filter(Boolean),

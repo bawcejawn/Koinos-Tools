@@ -30,14 +30,14 @@ test('the node reader only knows read calls', () => {
   assert.match(lib, /if \(!READ_METHODS\.includes\(method\)\) throw/);
 });
 
-test('scripts come only from this site, and the page may only talk to itself and the official node', () => {
+test('scripts come only from this site, and the page may only talk to itself and the public nodes', () => {
   const srcs = [...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(srcs, ['../assets/copy.js', 'app.js', '../assets/wallet.js']);
   assert.equal([...page.matchAll(/<script(?![^>]*src=)[^>]*>/g)].length, 0);
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'self';/);
-  assert.match(csp, /connect-src 'self' https:\/\/api\.koinos\.io;/);
+  assert.match(csp, /connect-src 'self' https:\/\/api\.koinos\.io https:\/\/api\.koinosblocks\.com;/);
   assert.match(csp, /base-uri 'none'/);
   assert.match(app, /const MAINNET_NODE = 'https:\/\/api\.koinos\.io';/);
   assert.match(app, /from '\.\.\/lib\/tools\/upgrade-transparency\/src\/upgrades\.js'/);
@@ -61,7 +61,7 @@ test('the hub lists this tool as live, pointing at this page', () => {
 });
 
 test('the page explains each "who can change it" label once, and groups contracts', () => {
-  for (const label of ['Governance vote', 'Own rules', 'Owner key']) {
+  for (const label of ['Governance vote', 'Sealed', 'Own rules', 'Owner key']) {
     assert.match(page, new RegExp(`<span class="badge[^"]*">${label}</span>`), `legend: ${label}`);
     assert.match(app, new RegExp(`text: '${label}'`), `badge: ${label}`);
   }
@@ -76,4 +76,26 @@ test('a contract with more than one upload links to the contract diff page inste
   assert.match(app, /if \(found\.uploads\.length > 1\) \{\s+const diff = new URL\('\.\.\/contract-diff\/', location\.href\);\s+diff\.searchParams\.set\('a', address\);/);
   // the address was checked before anything was read
   assert.match(app, /if \(!KOINOS_ADDRESS\.test\(address\)\)/);
+});
+
+test('a sealed contract says so: BUN and FLOUR refuse every upload, by the code we read', async () => {
+  const { indexAudit, familyOf, neverUpgrades } = await import('../../contract-audit/src/lookup.js');
+  const { upgradeRule } = await import('../src/upgrades.js');
+  const index = indexAudit(JSON.parse(read('site/known-contracts/code-audit.json')));
+  for (const name of ['BUN', 'FLOUR']) {
+    const c = watchlist.contracts.find((x) => x.name.includes(name) && x.group === 'token');
+    assert.ok(c, name);
+    const family = familyOf(index, { codeSha256: c.known.codeSha256 });
+    assert.ok(neverUpgrades(family), name);
+    assert.equal(upgradeRule({ exists: true, system: false, flags: c.known.flags }, { sealed: true }).level, 'sealed');
+  }
+  assert.match(app, /sealed: Boolean\(family && neverUpgrades\(family\)\)/);
+});
+
+test('checking a contract comes first, a link can open one, and the list says in one line if anything changed', () => {
+  const at = (text) => page.indexOf(text);
+  assert.ok(at('<h2>Check a contract</h2>') < at('<h2>Watched contracts') && at('<h2>Watched contracts') < at('<h2>Announced upgrades</h2>'));
+  assert.match(page, /id="watch-summary"/);
+  assert.match(app, /URLSearchParams\(location\.search\)\.get\('address'\)/);
+  assert.match(app, /fetchFn: backupFetch\(\)/);
 });
