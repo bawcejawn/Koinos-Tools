@@ -316,6 +316,8 @@ test('a token\'s own name warnings show up: a disguised symbol is a danger, neve
   for (const [symbol, level, words] of [
     ['K\u0401N', 'danger', /other alphabets|hidden characters/], // a letter from another alphabet that is no look-alike
     ['NEW\u200b', 'danger', /other alphabets|hidden characters/],
+    ['A'.repeat(70), 'danger', /is 70 characters long/], // a giant symbol that pushes the real name off a phone screen
+    [' '.repeat(40) + 'KO|N', 'danger', /KOIN/], // padding no longer hides a look-alike of KOIN
   ]) {
     const chain = { contracts: { [T]: { codeSha256: hex('t'), flags: {} } }, tokens: { [T]: { symbol, decimals: 2 } } };
     const t = tx(A, [await call('kcs4', T, 'transfer', { from: A, to: B, value: '250' })]);
