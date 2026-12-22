@@ -64,6 +64,8 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     const n = await pretendNode(page, { site, answers: node(codes) });
     await page.goto(base);
     await page.waitForFunction(() => document.querySelectorAll('#address-tokens option').length > 3); // pick a verified token by name
+    // The first example must be one that answers: real KOIN runs code our audit has not read yet (2026-12-22).
+    assert.match(await page.textContent('[data-demo]'), /vUSDT/);
     await page.click(`[data-demo="${VUSDT}"]`);
     await page.waitForSelector('#result:not([hidden]) .safety-q');
     assert.match(await page.textContent('#verdict'), /someone can make more coins/);

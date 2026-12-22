@@ -189,20 +189,33 @@ function render(view) {
   el.table.hidden = !view.rows.length;
   // Some reads failed, were cut short or are not possible on this node: never a green "nothing to do".
   const gaps = coverageGaps(view);
+  // The answer first, big; the numbers behind it come after.
+  const who = spenders === 1 ? 'One app or wallet' : `${spenders} apps or wallets`;
+  const [answer, more] = !open.length && gaps.any
+    ? ['Nothing found so far, but not everything could be checked.', gaps.retry ? 'Click Check allowances again in a minute.' : 'See the notes below for what is missing.']
+    : !open.length ? ['No app or wallet can spend tokens from this wallet.', 'Nothing to do.']
+    : [unlimited ? `${who} can spend from this wallet, ${unlimited === open.length ? 'with no limit' : 'some with no limit'}.` : `${who} can spend tokens from this wallet.`,
+      `They never have to ask again.${unlimited ? ' No limit means they can take all of that token.' : ''}${gaps.any ? ' Not everything could be checked, so there may be more.' : ''} ${otherWallet ? 'This is not the wallet you connected, so you can look but not cancel.' : 'Cancel the ones you no longer use: it costs only a little Mana.'}`];
   report(el.report, {
     items: [
       { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length || gaps.any ? 'warn' : 'good' },
       { value: unlimited, label: 'unlimited (can take everything)', tone: unlimited ? 'bad' : 'good' },
       { value: view.checked.length, label: 'tokens checked', tone: 'info' },
     ],
-    says: !open.length && gaps.any ? `Nothing found so far, but not everything could be checked. ${gaps.retry ? 'Click Check allowances again in a minute.' : 'See the notes below for what is missing.'}`
-      : !open.length ? 'No app or wallet can spend tokens from this wallet. Nothing to do.'
-      : `${spenders === 1 ? 'One app or wallet' : `${spenders} apps or wallets`} can spend tokens from this wallet without asking again.${unlimited ? ' Unlimited means it can take all of that token.' : ''} ${otherWallet ? 'This is not the wallet you connected, so you can look but not cancel.' : 'Cancel the ones you no longer use: it costs only a little Mana.'}`,
-    mood: unlimited ? 'bad' : open.length || gaps.any ? 'warn' : 'good',
     next: otherWallet ? [{ label: '👛 Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
       ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [], // not connected: the Connect button right below
   });
+  const colour = unlimited ? 'danger' : open.length || gaps.any ? 'unsure' : 'good';
+  for (const c of ['danger', 'unsure', 'good']) el.report.classList.toggle(c, c === colour);
+  const big = document.createElement('p');
+  big.className = 'answer-big';
+  const strong = document.createElement('strong');
+  strong.textContent = answer;
+  big.append(strong);
+  const rest = document.createElement('p');
+  rest.textContent = more;
+  el.report.prepend(big, ' ', rest);
   if (state.busy) el.report.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   for (const [i, row] of view.rows.entries()) {
     const tr = document.createElement('tr');
