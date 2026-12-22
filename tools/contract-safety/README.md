@@ -11,6 +11,8 @@ Page: https://koinos-tools.pages.dev/contract-safety/
 - `checkContract({ address, live, memory, audit })` (pure) answers five questions from the contract audit's powers
   (`site/known-contracts/code-audit.json`) and the live switches; `verdictLine(result)` gives one plain line;
   `checkAddress(reader, address, { audit, memoryIndex })` does both.
+- `src/alerts.js`: `listAlerts(result, knowledge, { symbol })` adds what this site's lists say (checked scam reports, code
+  shared with a reported scam, copied names), and `moodOf` picks the colour. Code one key can replace is never green.
 - Fails closed: unread code, or no audit, gives `unknown`, never "not found". It never signs or sends anything.
 
 ## Tests

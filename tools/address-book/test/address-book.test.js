@@ -12,7 +12,7 @@ import {
 
 const root = new URL('../../../', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, root), 'utf8'));
-const files = { tokenList: json('site/token-list/mainnet.json'), sourceIndex: json('site/source-verification/records/index.json'), watchlist: json('site/upgrade-transparency/watchlist.json') };
+const files = { tokenList: json('site/token-list/mainnet.json'), sourceIndex: json('site/source-verification/records/index.json'), watchlist: json('site/upgrade-transparency/watchlist.json'), scamReports: json('site/report-scam/reports.json') };
 const knowledge = makeKnowledge({ chainId: MAINNET_CHAIN_ID, files });
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 
@@ -190,6 +190,11 @@ test('check: an address with a checked scam report is red, and says why (item 71
   assert.ok(r.findings.some((f) => f.level === 'danger' && /Reported as a scam: it takes coins.*#9.*Do not send anything here/.test(f.text)));
   const clean = await checkAddress(NEW, { url: 'http://node', knowledge: k, fetchFn: node({ history: {} }) });
   assert.equal(clean.facts.report, null);
+  assert.equal(clean.facts.reportsMissing, false);
+  // Without the list, "no reports" would be a guess: amber, and said.
+  const blind = await checkAddress(SCAM, { url: 'http://node', knowledge: makeKnowledge({ chainId: MAINNET_CHAIN_ID, files: { ...files, scamReports: undefined } }), fetchFn: node({ history: {} }) });
+  assert.equal(blind.facts.reportsMissing, true);
+  assert.ok(blind.findings.some((f) => f.level === 'warning' && /list of reported scams did not load/.test(f.text)));
 });
 
 test('check: a look-alike of a saved address is red, and says which one', async () => {

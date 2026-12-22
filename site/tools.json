@@ -1141,7 +1141,7 @@
       "kind": "guide",
       "category": "developer",
       "status": "live",
-      "summary": "36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
+      "summary": "Tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.",
       "page": "code-cookbook"
     },
     {
@@ -1342,7 +1342,7 @@
       "number": 119,
       "name": "Spot the fake",
       "icon": "🕵️",
-      "tagline": "Can you tell the real token from the copy?",
+      "tagline": "Real or fake? Learn the tricks scammers use",
       "kind": "tool",
       "category": "play",
       "status": "live",

@@ -247,8 +247,7 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
 
   await t.test('wallet scanner: a busy node gives one calm "scan again" line, not orange findings', async () => {
     busy = 'busy';
-    const { page } = await open(`wallet-scanner/?address=${a1}`);
-    await page.click('#scan');
+    const { page } = await open(`wallet-scanner/?address=${a1}`); // a link with an address scans by itself
     await page.waitForSelector('#findings li', { timeout: 120_000 });
     const text = await page.innerText('#findings');
     assert.match(text, /Not loaded/);

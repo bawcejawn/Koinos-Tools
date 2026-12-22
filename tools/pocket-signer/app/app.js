@@ -4,7 +4,7 @@
 
 import { KOIN_MAINNET, isMainnetChainId, IDLE_MS, ADDRESS, SaidHere, idleTimer, newKey, openKey, prepareSend, toRaw } from './lib/tools/pocket-signer/src/pocket.js';
 import { TimeoutProvider, explainError } from './lib/tools/koilib-fixes/src/index.js';
-import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, makeContext } from './lib/tools/tx-explainer/src/explain.js';
+import { checkIntegrity, checkTransaction, explainTransaction, loadAbiRegistry, makeContext, verdictOf } from './lib/tools/tx-explainer/src/explain.js';
 import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, readTokenInfo } from './lib/tools/wallet-scanner/src/scanner.js';
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
@@ -227,12 +227,21 @@ function setBusy(busy) {
 // `forget`: the person pressed Disconnect, so the linked site must ask for the address again next time. The
 // quiet-time disconnect keeps the tab's "address shared" note (src/share-memory.js): the same key, opened again
 // in this tab, is shared again without the Share step.
+let needsBackup = false;
+const BACKUP_FIRST = '⚠️ New key made. Save its backup file now (below): until then its address is not shared or copied, because coins sent to it would be lost if this tab closes. Then you can save it with your fingerprint.';
+let disconnectArmed = 0;
 function disconnect(why = '', { forget = false } = {}) {
   generation += 1;
   if (forget) forgetShare();
   hideBack();
   session?.disconnect();
   session = null;
+  needsBackup = false;
+  disconnectArmed = 0;
+  $('backup-first').hidden = true;
+  $('backup-first').textContent = BACKUP_FIRST;
+  document.body.classList.remove('needs-backup');
+  $('copy-address').disabled = false;
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'Pocket Signer was disconnected. Nothing was signed.' });
   pending = null;
   idle?.stop();
@@ -277,9 +286,28 @@ async function showBalance() {
   }
 }
 
-function connect(newSession, note = '') {
+// A key made here has no copy anywhere until its backup file is saved (security review 2026-12-22): until then its
+// address is not shared or copied (coins sent to it would be lost with the tab), and Disconnect asks twice.
+function showBackupNeed() {
+  $('backup-first').hidden = !(session && needsBackup);
+  // Until the backup is saved, only the backup is shown: no fingerprint save, Send or proof to get lost in.
+  document.body.classList.toggle('needs-backup', Boolean(session && needsBackup));
+  $('copy-address').disabled = Boolean(session && needsBackup);
+  $('idle-note').textContent = session && needsBackup
+    ? 'This new key has no backup yet. If this tab closes, stays quiet for 5 minutes, or is left in the background for more than a minute, the key is gone for good.'
+    : 'Disconnects by itself after 5 minutes with no taps.';
+  showShare();
+}
+function backedUp() {
+  needsBackup = false;
+  showBackupNeed();
+  say('fingerprint-status', 'Backup saved. Now you can save this key with your fingerprint for one-touch opening.', 'good');
+}
+
+function connect(newSession, note = '', { fresh = false } = {}) {
   disconnect();
   session = newSession;
+  needsBackup = fresh;
   lastActivity = Date.now();
   hiddenAt = null;
   $('address').textContent = session.address;
@@ -291,7 +319,7 @@ function connect(newSession, note = '') {
   showTokenInfo();
   // The same key, shared with this same site earlier in this tab: no Share step again.
   if (LINK.origin && sharedBefore(LINK.origin, session.address)) shareNow({ again: true });
-  showShare();
+  showBackupNeed();
 }
 
 // Each Disconnect starts a new "generation": a key still being opened when the page was left is dropped.
@@ -402,7 +430,7 @@ $('save-fingerprint').addEventListener('click', async () => {
   }
   delete $('save-fingerprint').dataset.replace;
   $('save-fingerprint').disabled = true;
-  say('fingerprint-status', 'Follow your phone: touch the fingerprint reader…');
+  say('fingerprint-status', 'Follow your phone: it asks twice, once to make the passkey and once to check it opens your key…');
   try {
     await saveWithFingerprint(s);
     if (session === s) say('fingerprint-status', ''); // the "saved" note says it
@@ -432,7 +460,8 @@ $('save-locked-backup').addEventListener('click', async () => {
     download(text, `koinos-key-${s.address.slice(0, 8)}-locked.txt`);
     $('backup-password').value = '';
     $('backup-password2').value = '';
-    say('backup-status', 'Saved. Keep the password somewhere safe: without it the file cannot be opened.', 'ok');
+    say('backup-status', 'Saved. Check the file is in your Downloads, and keep the password somewhere safe: without it the file cannot be opened.', 'ok');
+    backedUp();
   } catch (e) {
     if (session === s) say('backup-status', plain(e), 'bad');
   } finally {
@@ -464,10 +493,23 @@ $('key-file').addEventListener('change', async () => {
   tryOpen(await file.text());
 });
 $('new-key').addEventListener('click', () => {
-  connect(newKey(), 'New key made. Save its backup file now (under "Save a backup of this key"), then save it with your fingerprint for one-touch opening.');
+  connect(newKey(), '', { fresh: true });
   $('backup-box').open = true;
 });
-$('disconnect').addEventListener('click', () => disconnect('Disconnected. Your key is no longer in this tab.', { forget: true }));
+$('disconnect').addEventListener('click', () => {
+  if (session && needsBackup && Date.now() - disconnectArmed > 10_000) {
+    disconnectArmed = Date.now();
+    $('backup-first').textContent = '⚠️ This new key has no backup. Disconnect wipes it for good. Save a backup first (below), or press Disconnect again within 10 seconds to wipe it.';
+    const armed = disconnectArmed;
+    setTimeout(() => {
+      if (disconnectArmed === armed && session && needsBackup) $('backup-first').textContent = BACKUP_FIRST;
+    }, 10_000);
+    $('backup-box').open = true;
+    return;
+  }
+  disconnectArmed = 0;
+  disconnect('Disconnected. Your key is no longer in this tab.', { forget: true });
+});
 $('copy-address').addEventListener('click', () => navigator.clipboard?.writeText(session?.address ?? ''));
 $('backup-ok').addEventListener('change', () => {
   $('save-backup').disabled = !$('backup-ok').checked;
@@ -477,10 +519,19 @@ $('save-backup').addEventListener('click', () => {
   download(session.backupText(), `koinos-key-${session.address.slice(0, 8)}.txt`);
   $('backup-ok').checked = false;
   $('save-backup').disabled = true;
+  say('backup-status', 'Saved. Check the file is in your Downloads, then move it somewhere private.', 'ok');
+  backedUp();
 });
 // Leaving the page wipes the key too. Phones pause timers in background tabs, so the quiet time is also
 // checked by the clock whenever the tab comes back, and before every signature.
 window.addEventListener('pagehide', () => disconnect());
+// A new key with no backup: the browser asks before the tab is closed or reloaded.
+window.addEventListener('beforeunload', (e) => {
+  if (session && needsBackup) {
+    e.preventDefault();
+    e.returnValue = ''; // older browsers ask only when this is set
+  }
+});
 // Linked to Koinos Tools, the person goes back to its tab after each signature: the 5 quiet minutes still count.
 const hiddenLimit = () => (LINK.origin ? IDLE_MS : HIDDEN_MS);
 function tooQuiet() {
@@ -535,6 +586,23 @@ async function explainForBox(tx, url) {
   const [site, abi] = await lists;
   const ctx = makeContext({ chainId: tx.header.chain_id, files: site.files, notes: [...site.notes, ...abi.notes], registry: abi.registry, abis: abi.abis, chain: { url } });
   return explainTransaction({ transaction: tx }, ctx);
+}
+
+// One action in the check box: its sentence, then every detail it carries (names and values, as plain text).
+// For a send built here the summary above already says it in plain words, so only a site's request lists details.
+function opItem(op, details) {
+  const item = li(op.text);
+  if (details && Array.isArray(op.args) && op.args.length) {
+    const list = document.createElement('ul');
+    list.className = 'op-args';
+    for (const a of op.args.slice(0, 40)) list.append(li(`${String(a.name).slice(0, 60)}: ${String(a.value).slice(0, 400)}`));
+    const units = document.createElement('li');
+    units.className = 'hint';
+    units.textContent = 'Amounts here are in the token\'s smallest units (for KOIN, 100000000 = 1 KOIN).';
+    list.append(units);
+    item.append(list);
+  }
+  return item;
 }
 
 function li(text, level) {
@@ -624,9 +692,29 @@ async function showCheck(prepared, url) {
     const r = await explainForBox(tx, url);
     if (pending !== prepared) return;
     opDanger = r.operations.some((op) => op.warnings.some((w) => w.level === 'danger'));
-    $('verdict').className = `verdict ${r.verdict.level}`;
-    $('verdict').textContent = r.verdict.text;
-    $('check-ops').replaceChildren(...r.operations.map((op) => li(op.text)));
+    if (prepared.kind === 'app') {
+      // A page's action Pocket Signer cannot fully read (no description, an unknown function, details that do not
+      // match it, or a description that names the function but whose details were not read) could do anything your
+      // key allows: Sign waits for the extra tick (security review 2026-12-22).
+      const unread = r.operations.filter((op) => !op.method || !Array.isArray(op.args));
+      if (unread.length) {
+        opDanger = true;
+        r.findings.push({ level: 'danger', text: `Pocket Signer cannot read ${unread.length === 1 ? 'one action' : `${unread.length} actions`} in this request, so it cannot tell you what ${unread.length === 1 ? 'it does' : 'they do'}. Sign only if you fully trust ${LINK.name}.` });
+      }
+      // A contract on no list and with no checked code is worth a look, however readable the call.
+      for (const op of r.operations) {
+        if (!op.contractName && !op.warnings.some((w) => w.level === 'danger' || w.level === 'warning')) {
+          op.warnings.push({ level: 'warning', text: 'This contract is not on any list here and its code is not checked. It runs with your signature: sign only if you trust the site.' });
+        }
+      }
+    }
+    // The verdict counts everything above, so it never reads calmer than the warnings under it.
+    const verdict = prepared.kind === 'app' ? verdictOf([...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false) : r.verdict;
+    $('verdict').className = `verdict ${verdict.level}`;
+    $('verdict').textContent = verdict.text;
+    // Every detail the box could read, under each action (security review 2026-12-22): for a pool swap or a game
+    // call, who gets the coins and how many is in these details, not in the one-line text.
+    $('check-ops').replaceChildren(...r.operations.map((op) => opItem(op, prepared.kind === 'app')));
     const own = prepared.tokenWarnings ?? [];
     opDanger ||= own.some((w) => w.level === 'danger');
     const warnings = [...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
@@ -749,8 +837,9 @@ function reply(id, type, more = {}) {
 function showShare() {
   const asking = LINK.asks.length > 0;
   $('share-card').hidden = !asking;
-  $('share-yes').disabled = !session;
-  $('share-needs-key').hidden = Boolean(session);
+  $('share-yes').disabled = !session || needsBackup;
+  $('share-needs-key').hidden = Boolean(session) && !needsBackup;
+  $('share-needs-key').textContent = session && needsBackup ? 'Save this new key\'s backup first (under "Save a backup of this key"), then share.' : 'Open your key below first.';
 }
 
 function hello() {
@@ -819,6 +908,7 @@ async function showRequest(m) {
       summary: [
         `${LINK.name} (${LINK.origin}) asks you to sign this.`,
         'Each signature is a real transaction this site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
+        `Mana paid by: ${tx.header.payer}${tx.header.payer === s.address ? ' (you)' : ''}.`,
       ],
     });
     await showCheck(item, c.url);
@@ -872,7 +962,7 @@ function onLinkMessage(event) {
 // Share the open key's address with the linked site, and remember it for this tab (src/share-memory.js).
 // `again`: the same key was shared with this site earlier in this tab, so no Share step this time.
 function shareNow({ again = false } = {}) {
-  if (!session || !LINK.origin) return;
+  if (!session || !LINK.origin || needsBackup) return;
   LINK.shared = true;
   rememberShare(LINK.origin, session.address);
   for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });

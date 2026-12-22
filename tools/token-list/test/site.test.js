@@ -72,7 +72,7 @@ test('the hub lists this tool as live, pointing at this page', () => {
 });
 
 test('the page explains every tier, including what was NOT checked, and has a table for each', () => {
-  assert.match(page, /<h2>What the tiers mean<\/h2>/);
+  assert.match(page, /<summary>What the tiers mean<\/summary>/);
   for (const tier of ['Verified', 'Known code', 'Unreviewed']) assert.match(page, new RegExp(`<strong[^>]*>${tier}</strong>`));
   assert.match(page, /What we did <em>not<\/em> check/);
   assert.match(page, /Nobody pays to be listed/);

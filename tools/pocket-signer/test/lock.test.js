@@ -17,7 +17,7 @@ function memoryStorage() {
 }
 
 // A stand-in phone: each passkey has its own secret; the prf output is HMAC-like (secret mixed with the salt).
-function phone({ prfOnCreate = true, prf = true, refuse = false } = {}) {
+function phone({ prfOnCreate = true, prf = true, refuse = false, oddOnCreate = false } = {}) {
   const keys = new Map();
   const calls = [];
   const out = async (secret, salt) => new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...secret, ...new Uint8Array(salt)])));
@@ -32,7 +32,7 @@ function phone({ prfOnCreate = true, prf = true, refuse = false } = {}) {
         const id = crypto.getRandomValues(new Uint8Array(16));
         const secret = crypto.getRandomValues(new Uint8Array(32));
         keys.set(Buffer.from(id).toString('hex'), secret);
-        const results = prfOnCreate ? await out(secret, publicKey.extensions.prf.eval.first) : null;
+        const results = !prfOnCreate ? null : oddOnCreate ? crypto.getRandomValues(new Uint8Array(32)) : await out(secret, publicKey.extensions.prf.eval.first);
         return { rawId: id.buffer, getClientExtensionResults: ext(results) };
       },
       async get({ publicKey }) {
@@ -74,6 +74,18 @@ test('fingerprint: save, then one touch opens the same wallet; storage holds onl
   const get = nav.calls.at(-1)[1];
   assert.equal(get.userVerification, 'required');
   assert.equal(get.allowCredentials.length, 1);
+  again.disconnect();
+  s.disconnect();
+});
+
+test('fingerprint: a phone that gives a different secret when the passkey is made still opens the saved key (review 2026-12-22)', async () => {
+  const s = newKey();
+  const nav = phone({ oddOnCreate: true });
+  const storage = memoryStorage();
+  await saveWithFingerprint(s, { nav, storage, rpId: 'pocket-signer.pages.dev' });
+  assert.deepEqual(nav.calls.map((c) => c[0]), ['create', 'get'], 'the secret comes from a real check of the new passkey');
+  const again = await openWithFingerprint({ nav, storage, rpId: 'pocket-signer.pages.dev' });
+  assert.equal(again.address, s.address);
   again.disconnect();
   s.disconnect();
 });
