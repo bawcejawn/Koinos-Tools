@@ -123,10 +123,12 @@ export async function plainAction(op, { me, tokens, network }) {
       fromMe(a.from);
       if (!AMOUNT.test(a.shares)) return null;
       // The minimum amounts stay under Every detail: which minimum goes with which token is the pool's own rule.
-      amount('0', a.token_a);
-      amount('0', a.token_b);
-      const name = (t) => tokens.get(t)?.symbol ?? 'a token we do not know';
-      text = `Take coins out of the ${name(a.token_a)} and ${name(a.token_b)} pool on ${place}: ${a.shares} pool shares. ${goesTo(a.from, 'coins')}`;
+      for (const t of [a.token_a, a.token_b]) {
+        if (!ADDRESS.test(t)) throw new Error('unreadable');
+        if (!tokens.has(t)) flags.push({ level: 'warning', text: `We do not know the token ${t}.` });
+      }
+      const name = (t) => tokens.get(t)?.symbol ?? `a token we do not know (${t})`;
+      text = `Take coins out of a pool on ${place} (${name(a.token_a)} and ${name(a.token_b)}): ${a.shares} pool shares. ${goesTo(a.from, 'coins')}`;
     }
     if (!text) return null;
     for (const t of unknown) flags.push({ level: 'warning', text: `We do not know the token ${t}: its amount is shown in raw units, not as coins.` });

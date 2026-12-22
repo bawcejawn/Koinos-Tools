@@ -769,7 +769,8 @@ async function showCheck(prepared, url) {
     const verdict = verdictOf([...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false);
     $('verdict').className = `verdict ${verdict.level}`;
     // In this box the plain sentence (the amounts and addresses) sits above the verdict, not below it.
-    $('verdict').textContent = verdict.text.replace(/the amounts and addresses below\.$/, 'the amounts and addresses above.');
+    // (When an action has no sentence, they are below, under Every detail, which then opens.)
+    $('verdict').textContent = plainAll ? verdict.text.replace(/the amounts and addresses below\.$/, 'the amounts and addresses above.') : verdict.text.replace(/the amounts and addresses below\.$/, 'the amounts and addresses under Every detail below.');
     // Every detail the box could read, under each action (security review 2026-12-22): for a pool swap or a game
     // call, who gets the coins and how many is in these details, not in the one-line text.
     $('check-ops').replaceChildren(...r.operations.map((op) => opItem(op, prepared.kind === 'app')));

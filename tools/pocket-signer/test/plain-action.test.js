@@ -64,7 +64,10 @@ test('liquidity in and out', async () => {
   const add = await plainAction(op(AFP_POOL, 'add_liquidity', { from: ME, token_a: KOIN, token_b: UP, amount_a: '200000000', amount_b: '5', min_shares: '1', shares_to: ME }), ctx);
   assert.equal(add.text, 'Add up to 2 KOIN and 0.00000005 UP to a pool on A Few Pools, for at least 1 pool shares. The pool shares go to you.');
   const out = await plainAction(op(AFP_POOL, 'remove_liquidity', { from: ME, token_a: KOIN, token_b: UP, shares: '77', min_a: '0', min_b: '0' }), ctx);
-  assert.equal(out.text, 'Take coins out of the KOIN and UP pool on A Few Pools: 77 pool shares. The coins go to you.');
+  assert.equal(out.text, 'Take coins out of a pool on A Few Pools (KOIN and UP): 77 pool shares. The coins go to you.');
+  const odd = await plainAction(op(AFP_POOL, 'remove_liquidity', { from: ME, token_a: STRANGE, token_b: KOIN, shares: '5', min_a: '0', min_b: '0' }), ctx);
+  assert.equal(odd.text, `Take coins out of a pool on A Few Pools (a token we do not know (${STRANGE}) and KOIN): 5 pool shares. The coins go to you.`);
+  assert.deepEqual(odd.flags, [{ level: 'warning', text: `We do not know the token ${STRANGE}.` }]);
 });
 
 test('several actions: one sentence each, and `all` only when every one could be said', async () => {
