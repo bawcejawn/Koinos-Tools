@@ -480,7 +480,7 @@ export class DaoWallet {
       // before the end only the voter can do this, and the vote goes too (the proposer's bond stays); never in
       // the last hour, so a free vote-then-withdraw loop can't keep moving the end
       System.require(amount > 0, "nothing locked on this proposal");
-      System.require(now + LATE_MS <= p.end, "in the last hour of a vote, locked tokens stay until it ends");
+      System.require(now + LATE_MS < p.end, "in the last hour of a vote, locked tokens stay until it ends");
       this._requireAuthority(args.voter, "voter");
       this._untally(p, b.choice, b.weight);
       if (b.weight > 0) p.voters -= 1;
@@ -488,9 +488,10 @@ export class DaoWallet {
       b.weight = 0;
     } else {
       // a passed vote keeps every vote and the bond locked until the waiting time ends; a vote that can no longer
-      // pass (only NO can be added after the end) frees them at once. Then anyone may send them back to their
+      // pass (only NO can be added after the end) frees YES and abstain votes and the bond at once. Then anyone may send them back to their
       // owner (the vote stays counted). A NO cast in the waiting time keeps its own, later time.
-      System.require(now >= this._waitEnds(p, s) || !this._passes(p, s), "tokens stay locked until the waiting time after the vote is over");
+      // NO votes always wait for the waiting time, so borrowed tokens can't veto and leave at the end
+      System.require(now >= this._waitEnds(p, s) || (!this._passes(p, s) && b.choice != NO), "tokens stay locked until the waiting time after the vote is over");
       System.require(now >= b.locked_until, "a vote cast in the waiting time stays locked for the waiting time again");
       if (Arrays.equal(args.voter, p.proposer) && p.bond > 0) {
         amount += p.bond;

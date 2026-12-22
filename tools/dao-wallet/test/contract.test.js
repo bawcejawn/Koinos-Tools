@@ -69,9 +69,9 @@ test('the rules set-up allows, and the early attack notes (Dec 22) stay fixed', 
   assert.match(init, /month_cap_bps >= args\.cap_bps/);
   // 1: votes and the bond stay locked through the waiting time; a late flip moves the end
   const w = body('withdraw');
-  assert.match(w, /now >= this\._waitEnds\(p, s\) \|\| !this\._passes\(p, s\), "tokens stay locked until the waiting time/);
+  assert.match(w, /now >= this\._waitEnds\(p, s\) \|\| \(!this\._passes\(p, s\) && b\.choice != NO\), "tokens stay locked until the waiting time/);
   assert.match(w, /now >= b\.locked_until/);
-  assert.match(w, /now \+ LATE_MS <= p\.end, "in the last hour of a vote/);
+  assert.match(w, /now \+ LATE_MS < p\.end, "in the last hour of a vote/, 'strict: right after a late flip moved the end, still the last hour');
   assert.match(body('vote'), /b\.locked_until = until;/);
   assert.match(body('vote'), /if \(open\) this\._lateFlip\(p, before, this\._passes\(p, s\), now\);/);
   assert.match(src, /const MAX_EXTEND_MS: u64 = 72 \* HOUR_MS;/);

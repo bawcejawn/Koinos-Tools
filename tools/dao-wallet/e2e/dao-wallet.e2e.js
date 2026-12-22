@@ -231,7 +231,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.equal(stage(q, info2, await now()), 'rejected');
     assert.match(await vote(carol, ids.blocked, 2, 10n * E8), /only a passed vote can still get NO votes/, 'no more votes once it is rejected');
     // a NO cast in the waiting time stays locked for the waiting time again (borrowed tokens can't veto and leave)
-    assert.match(await withdraw(carol, ids.blocked), /stays locked for the waiting time again/);
+    assert.match(await withdraw(carol, ids.blocked), /stay locked until the waiting time|stays locked for the waiting time again/);
     assert.equal((await readBallot({ provider, address: W, id: ids.blocked, voter: C })).lockedUntil > (await now()) + 23 * HOUR, true);
     // a vote that can no longer pass frees the other tokens at once: here alice's bond
     const a = await balance(TKN, A);
@@ -309,13 +309,19 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.ok(p1.end > p0.end, 'the end moved');
     assert.equal(p1.firstEnd, p0.end);
     assert.ok(p1.end - (await now()) <= HOUR && p1.end - (await now()) > 50 * 60_000, 'to about an hour from now');
+    // right after a flip moved the end, it is still the last hour: no free vote-then-withdraw in one transaction
+    const flipBack = await raw(alice, [await approve(alice, TKN, 400n * E8), await op('vote', { proposal: String(id), voter: A, choice: 1, add: String(400n * E8) }), await op('withdraw', { proposal: String(id), voter: A })]);
+    assert.match(flipBack, /last hour of a vote/);
     // a vote that does not flip it leaves the end alone
     assert.equal(await vote(carol, id, 2, 10n * E8), 'ok');
     assert.equal((await readProposal({ provider, address: W, id })).end, p1.end);
     await chain.skipTime(2 * HOUR);
     assert.match(await vote(alice, id, 1, 500n * E8), /voting has ended/);
+    // it was rejected: yes votes come back at the end, NO votes only after the waiting time (no free veto)
+    assert.equal(await withdraw(alice, id), 'ok');
+    assert.match(await withdraw(bob, id), /stay locked until the waiting time/);
     await chain.skipTime(DAY);
-    for (const k of [alice, bob, carol]) assert.equal(await withdraw(k, id), 'ok');
+    for (const k of [bob, carol]) assert.equal(await withdraw(k, id), 'ok');
   });
 
   await t.test('attack tokens: a callback into pay, a fee, a sender tax; the contract key can move nothing', async () => {

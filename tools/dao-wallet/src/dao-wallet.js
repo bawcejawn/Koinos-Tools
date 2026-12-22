@@ -22,7 +22,7 @@ import { DAO_WALLET_ABI, ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-dao-wallet/1';
 // SHA-256 of every DAO wallet build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  'b1ed6f7e6a9d9c0046ff44cdaf4c2bb42e73012707e159870003fd689abec6bc': TEMPLATE,
+  '86e44e63d12985fae8696e51e5e1d8611404b249a436e48a40ddfe34c08db0c2': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // Mainnet stays off until the contract passed its audits and Carl says so (Carl, 2026-12-22). Until then the page
@@ -156,8 +156,8 @@ export function passes(p, info) {
 }
 
 export const waitEnds = (p, info) => p.end + info.delayHours * HOUR_MS;
-/** When tokens locked on an ended vote can come back: a passed vote after its waiting time, one that can no longer pass at once, and a vote cast in the waiting time at its own time. */
-export const unlocksAt = (p, info, ballot) => Math.max(passes(p, info) ? waitEnds(p, info) : p.end, Number(ballot?.lockedUntil ?? 0));
+/** When tokens locked on an ended vote can come back: a passed vote after its waiting time; one that can no longer pass at once, except NO votes (after the waiting time); a vote cast in the waiting time at its own time. */
+export const unlocksAt = (p, info, ballot) => Math.max(passes(p, info) || ballot?.choice === 'no' ? waitEnds(p, info) : p.end, Number(ballot?.lockedUntil ?? 0));
 export const payEnds = (p, info) => waitEnds(p, info) + info.payWindowDays * DAY_MS;
 
 /**
@@ -426,7 +426,7 @@ export function checkAction({ action, network, verified = [], allowUnverified = 
     const bond = me === proposal.proposer ? proposal.bond : 0n;
     if (now < proposal.end) {
       if (!ballot || ballot.locked === 0n) throw new Error(`You have no vote tokens locked on this proposal${bond ? ' (your bond comes back once the vote is over)' : ''}. Nothing was sent.`);
-      if (now + HOUR_MS > proposal.end) throw new Error(`In the last hour of a vote, locked tokens stay until it ends, in ${timeLeft(proposal.end - now)}. Nothing was sent.`);
+      if (now + HOUR_MS >= proposal.end) throw new Error(`In the last hour of a vote, locked tokens stay until it ends, in ${timeLeft(proposal.end - now)}. Nothing was sent.`);
       return 0;
     }
     const free = unlocksAt(proposal, info, ballot);

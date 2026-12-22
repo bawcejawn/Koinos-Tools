@@ -113,6 +113,8 @@ test('checks before the wallet opens: vote, withdraw and pay at each stage', () 
   assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + DAY_MS + 1 }), /stay locked for/);
   // a vote that can no longer pass frees tokens at the end; a NO cast in the waiting time keeps its own time
   assert.equal(checkAction({ ...base, action: 'withdraw', proposal: proposal({ no: 200n * E8 }), ballot, now: T0 + DAY_MS + 1 }), 0);
+  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: proposal({ no: 200n * E8 }), ballot: { ...ballot, choice: 'no' }, now: T0 + DAY_MS + 1 }), /stay locked for/, 'NO votes wait for the waiting time');
+  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + DAY_MS - HOUR_MS }), /last hour of a vote/, 'exactly an hour before the end counts as the last hour');
   assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: proposal({ no: 200n * E8 }), ballot: { ...ballot, lockedUntil: T0 + 3 * DAY_MS }, now: T0 + 2 * DAY_MS }), /stay locked for/);
   assert.equal(checkAction({ ...base, action: 'withdraw', proposal: p, ballot: { locked: 0n }, now: T0 + 3 * DAY_MS }), 0, 'the bond alone');
   assert.throws(() => checkAction({ ...base, me: KOIN, action: 'withdraw', proposal: p, ballot: { locked: 0n }, now: T0 + 3 * DAY_MS }), /no tokens locked/);

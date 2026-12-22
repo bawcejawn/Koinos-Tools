@@ -268,7 +268,7 @@ async function proposalCard(p, ctx) {
     }
   }
   let ballot = { choice: 'none', locked: 0n };
-  const mine = ctx.viewer === p.proposer && p.bond > 0n;
+  const mine = ctx.viewer === p.proposer && p.bond > 0n; // the bond is still locked
   if (ctx.viewer) {
     ballot = await readBallot({ provider: provider(net), address, id: p.id, voter: ctx.viewer }).catch(() => ballot);
     const amount = meta ? `${formatAmount(ballot.locked, meta.decimals)} ${meta.symbol}` : `${ballot.locked} base units`;
@@ -284,7 +284,7 @@ async function proposalCard(p, ctx) {
     const amount = el('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: ballot.locked > 0n ? 'more tokens (optional)' : 'tokens to lock', autocomplete: 'off', maxlength: '30', 'aria-label': 'Tokens to lock' });
     row.append(choice, amount, actionButton('Vote', 'vote', p, ctx, () => ({ choice: choice.value, amount: amount.value.trim() })));
   }
-  const unlocked = ctx.now < p.end ? ctx.now + HOUR_MS <= p.end : ctx.now >= unlocksAt(p, info, ballot);
+  const unlocked = ctx.now < p.end ? ctx.now + HOUR_MS < p.end : ctx.now >= unlocksAt(p, info, ballot);
   if (ctx.viewer && unlocked && (ballot.locked > 0n || (mine && ctx.now >= p.end))) row.append(actionButton('Take tokens back', 'withdraw', p, ctx, () => ({})));
   else if (ctx.viewer && (ballot.locked > 0n || mine) && ctx.now >= p.end) card.append(el('p', { class: 'hint', text: `Your tokens can come back in ${timeLeftWords(unlocksAt(p, info, ballot) - ctx.now)}.` }));
   if (ctx.viewer && w.stage === 'payable') row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
