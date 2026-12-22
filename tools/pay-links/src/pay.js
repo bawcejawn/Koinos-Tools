@@ -93,8 +93,9 @@ async function checkNetwork(provider, network) {
  * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
  * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), arrived (raw, or null when
  * the node could not say), status, paid, rcUsed, confirmedBy }. Once the block kept the payment it never throws.
+ * onSending(id) is called just before the signed payment is handed over.
  */
-export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, onSending = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
   if (signer.getAddress() !== payer) throw new Error('The connected wallet is not the wallet that pays. Nothing was sent.');
   onStep('check');
@@ -136,6 +137,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
+  onSending(id); // from here on it may be out
   const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check again in a minute: pay again only if it still says unpaid.' });
   onStep('confirm');
   // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
@@ -161,42 +163,60 @@ const statusOf = (paid, raw) => (paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'par
 export const HOLD_MS = 10 * 60_000;
 
 /**
- * What a look at the history (findPayment's answer) means when this page just sent a payment itself: a node's history
- * can be minutes behind its blocks, and the same money must not be asked for twice. mine = { txId, at (ms), blockNumber
- * (when its block kept it), arrived (raw, or null) }. Returns { result (with my payment counted in), mine (null once it is
- * clear that it never landed), listed (the history shows it), waiting (true: nobody can say yet what is left to pay) }.
+ * What a look at the history (findPayment's answer) means when this page sent payments itself: a node's history can be
+ * minutes behind its blocks, and the same money must not be asked for twice. sent = [{ txId, at (ms), blockNumber (when
+ * its block kept it), arrived (raw, or null) }]. Returns { result (with my payments counted in), sent (without those
+ * that clearly never landed), counted (one that counts though it is not listed, or null), waiting (one nobody can say
+ * anything about yet, or null: then it is not known what is left to pay) }.
  */
-export function withMyPayment(found, raw, mine, now = Date.now()) {
-  if (!mine) return { result: found, mine: null, listed: false, waiting: false };
-  // Listed: still remembered, because the next answer may come from a machine that is behind.
-  const entry = found.payments.find((p) => p.txId === mine.txId);
-  if (entry) return { result: found, mine: { ...mine, arrived: entry.arrived || mine.arrived || null }, listed: true, waiting: false };
-  if (mine.arrived) {
-    const paid = found.paid + mine.arrived;
-    return { result: { ...found, paid, status: statusOf(paid, raw) }, mine, listed: false, waiting: false };
+export function withMyPayments(found, raw, sent, now = Date.now()) {
+  let extra = 0n;
+  let counted = null;
+  let waiting = null;
+  const keep = [];
+  for (const mine of sent) {
+    // Listed: still remembered, because the next answer may come from a machine that is behind.
+    const entry = found.payments.find((p) => p.txId === mine.txId);
+    if (entry) {
+      keep.push({ ...mine, arrived: entry.arrived || mine.arrived || null });
+    } else if (mine.arrived) {
+      extra += mine.arrived;
+      counted = mine;
+      keep.push(mine);
+    } else if (mine.blockNumber || now - mine.at < HOLD_MS) {
+      waiting = mine;
+      keep.push(mine);
+    }
   }
-  if (!mine.blockNumber && now - mine.at >= HOLD_MS) return { result: found, mine: null, listed: false, waiting: false };
-  return { result: found, mine, listed: false, waiting: true };
+  const paid = found.paid + extra;
+  return { result: extra ? { ...found, paid, status: statusOf(paid, raw) } : found, sent: keep, counted, waiting };
 }
 
-const SENT_KEY = (id) => `koinos-tools:paid:${id}`;
+// One request on one network: a link with the same number but another receiver or token is another request.
+const sentKey = (network, { id, to, token }) => `koinos-tools:paid:${network}:${id}:${to}:${token}`;
 
-/** Remembers in this tab (only public facts: the transaction, its time, block and amount) what this page sent for a request. */
-export function rememberMine(storage, id, mine) {
+/** Remembers in this tab what this page sent for a request (only public facts: transaction, time, block, amount). */
+export function rememberSent(storage, network, request, sent) {
   try {
-    if (mine) storage().setItem(SENT_KEY(id), JSON.stringify({ ...mine, arrived: mine.arrived ? String(mine.arrived) : null }));
-    else storage().removeItem(SENT_KEY(id));
+    const key = sentKey(network, request);
+    if (sent.length) storage().setItem(key, JSON.stringify(sent.map((m) => ({ ...m, arrived: m.arrived ? String(m.arrived) : null }))));
+    else storage().removeItem(key);
   } catch { /* storage is off or full: it is still remembered until a reload */ }
 }
 
-/** What rememberMine kept, or null. */
-export function recallMine(storage, id) {
+/** What rememberSent kept; [] when there is nothing, or nothing that makes sense. */
+export function recallSent(storage, network, request, now = Date.now()) {
   try {
-    const { txId, at, blockNumber, arrived } = JSON.parse(storage().getItem(SENT_KEY(id)));
-    if (!/^0x1220[0-9a-f]{64}$/.test(txId) || !Number.isFinite(at)) return null;
-    return { txId, at, blockNumber: Number(blockNumber) || undefined, arrived: arrived ? BigInt(arrived) : null };
+    return JSON.parse(storage().getItem(sentKey(network, request)))
+      .filter((m) => /^0x1220[0-9a-f]{64}$/.test(m?.txId) && Number.isFinite(m.at))
+      .map((m) => ({
+        txId: m.txId,
+        at: Math.min(m.at, now),
+        blockNumber: Number.isSafeInteger(m.blockNumber) && m.blockNumber > 0 ? m.blockNumber : undefined,
+        arrived: /^[1-9]\d{0,19}$/.test(m.arrived) ? BigInt(m.arrived) : null,
+      }));
   } catch {
-    return null;
+    return [];
   }
 }
 

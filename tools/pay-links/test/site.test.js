@@ -31,8 +31,8 @@ test('no key or seed fields; the payment is signed only in the wallet', () => {
 
 test('the address book is read and written in one place, under its own key; never the guest wallet', () => {
   assert.equal([...code(app).matchAll(/localStorage/g)].length, 1);
-  // sessionStorage holds one thing: the payment this tab just sent, through recallMine and rememberMine (pay.js)
-  assert.deepEqual([...code(app).matchAll(/(\w+)\(\(\) => window\.sessionStorage,/g)].map((m) => m[1]), ['recallMine', 'rememberMine']);
+  // sessionStorage holds one thing: the payment this tab just sent, through recallSent and rememberSent (pay.js)
+  assert.deepEqual([...code(app).matchAll(/(\w+)\(\(\) => window\.sessionStorage,/g)].map((m) => m[1]), ['recallSent', 'rememberSent']);
   assert.equal([...code(app).matchAll(/sessionStorage/g)].length, 2);
   assert.doesNotMatch(code(app), /guest/i);
   assert.match(app, /from '\.\.\/lib\/tools\/address-book\/src\/address-book\.js'/);

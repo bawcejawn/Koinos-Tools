@@ -10,7 +10,7 @@ import {
   readRequestLink, readRequestToken, requestLink, typedAmount,
 } from '../lib/tools/pay-links/src/request.js';
 import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
-import { NETWORKS, describeError, payRequest, recallMine, rememberMine, withMyPayment } from '../lib/tools/pay-links/src/pay.js';
+import { NETWORKS, describeError, payRequest, recallSent, rememberSent, withMyPayments } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addTimes } from '../lib/tools/wallet-history/src/history.js';
@@ -24,7 +24,7 @@ import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, mine: null }; // mine: the payment this page just sent (withMyPayment)
+const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, sent: [] }; // sent: the payments this page sent (withMyPayments)
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -161,7 +161,7 @@ function drawQr(text) {
 
 async function openRequest(req) {
   state.request = req;
-  state.mine = recallMine(() => window.sessionStorage, req.id); // paid from this tab before a reload
+  state.sent = recallSent(() => window.sessionStorage, $('network').value, req); // paid from this tab before a reload
   $('make').hidden = true;
   $('pay').hidden = false;
   const { rpc: url } = net();
@@ -210,11 +210,12 @@ async function showPayeeChecks(url, chainId, req) {
   }
 }
 
-// The payment this page just sent (withMyPayment), kept for this tab so a reload does not forget it.
-function keepMine(mine) {
-  state.mine = mine;
-  rememberMine(() => window.sessionStorage, state.request.id, mine);
+// The payments this page sent for this request (withMyPayments), kept for this tab so a reload does not forget them.
+function keepSent(sent) {
+  state.sent = sent;
+  rememberSent(() => window.sessionStorage, $('network').value, state.request, sent);
 }
+const othersSent = (txId) => state.sent.filter((m) => m.txId !== txId);
 
 async function refreshPaid() {
   const req = state.request;
@@ -228,23 +229,23 @@ async function refreshPaid() {
     seen.payments.forEach((p, i) => { p.time = found[i].time ?? null; });
   }
   // A payment this page just sent counts before the history lists it, so nobody is asked for the same money twice.
-  const { result: r, mine, listed, waiting } = withMyPayment(seen, state.token.raw, state.mine);
-  keepMine(mine);
+  const { result: r, sent, counted, waiting } = withMyPayments(seen, state.token.raw, state.sent);
+  keepSent(sent);
   state.paid = waiting ? null : r;
   const t = state.token;
   if (waiting) {
-    say('paid-status', mine.blockNumber
-      ? `Your payment is in block ${mine.blockNumber}, but the node does not list it yet. Do not pay again: press Check again in a minute.`
+    say('paid-status', waiting.blockNumber
+      ? `Your payment is in block ${waiting.blockNumber}, but the node does not list it yet. Do not pay again: press Check again in a minute.`
       : 'Your payment is not listed yet. It may still arrive, so Pay stays off for 10 minutes after you sent it. Press Check again in a minute.', 'warn');
   } else if (r.status === 'paid') {
-    say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (${mine && !listed ? `${mine.blockNumber ? `in block ${mine.blockNumber}` : 'in its block'}; the history list catches up in a minute` : `first from ${r.payments[0].from}`}).`, 'ok');
+    say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (${counted ? `${counted.blockNumber ? `in block ${counted.blockNumber}` : 'in its block'}; the history list catches up in a minute` : `first from ${r.payments[0].from}`}).`, 'ok');
   } else if (r.status === 'part') {
     say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${req.amount} ${t.symbol} so far.`, 'warn');
   } else {
     say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
   drawReceipt(seen);
-  $('unchecked-row').hidden = r.complete || r.status === 'paid' || waiting;
+  $('unchecked-row').hidden = r.complete || r.status === 'paid' || Boolean(waiting);
   if ($('unchecked-row').hidden) $('unchecked-ok').checked = false;
   updatePayButton();
 }
@@ -363,6 +364,7 @@ $('pay-now').addEventListener('click', async () => {
   state.busy = true;
   $('pay-now').disabled = true;
   let step = 'start';
+  let sending = null; // the payment's id, once it is handed to the node
   const t = state.token;
   const wallet = usingPocket() ? 'Pocket Signer' : 'Kondor';
   const steps = {
@@ -379,13 +381,14 @@ $('pay-now').addEventListener('click', async () => {
       provider: new TimeoutProvider([url]), nodeUrl: url, signer: kondorSigner(state.connected, state.request.token),
       payer: state.connected, request: state.request, raw: t.raw, due: t.raw - state.paid.paid, allowUnchecked: $('unchecked-ok').checked, network,
       onStep: (s) => { step = s; say('pay-status', steps[s] ?? s); },
+      onSending: (txId) => { sending = txId; keepSent([...othersSent(txId), { txId, at: Date.now() }]); },
     });
     const box = $('pay-status');
     box.className = 'result ok';
     box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
-    keepMine({ txId: r.transactionId, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived });
+    keepSent([...othersSent(sending), { txId: sending, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived }]);
     try {
       await refreshPaid();
     } catch {
@@ -393,8 +396,8 @@ $('pay-now').addEventListener('click', async () => {
       say('paid-status', 'Your payment is in its block, but the node did not answer the last look. Press Check again in a minute.', 'warn');
     }
   } catch (e) {
-    if (e?.unconfirmed) keepMine({ txId: e.transactionId, at: Date.now() });
     if (e?.unconfirmed || step === 'confirm') state.paid = null; // it may have gone out: Pay stays off until Check again has looked
+    else if (sending) keepSent(othersSent(sending)); // the chain said no: nothing was paid
     say('pay-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;

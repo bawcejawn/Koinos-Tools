@@ -171,7 +171,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await context.close();
   });
 
-  for (const [blind, lost] of [[false, false], [true, false], [false, true]]) await t.test(`${lost ? 'a payment whose answer got lost' : 'a payment its block kept'}, while the node's history is behind${blind ? ' and its amount cannot be read' : ''}: Pay never comes back for the same money`, async () => {
+  for (const [blind, lost] of [[false, false], [true, false], [false, true], [false, 'reload']]) await t.test(`${lost === 'reload' ? 'a reload while the payment is on its way' : lost ? 'a payment whose answer got lost' : 'a payment its block kept'}, while the node's history is behind${blind ? ' and its amount cannot be read' : ''}: Pay never comes back for the same money`, async () => {
     const again = new URL(link);
     again.searchParams.set('id', newRequestId());
     const { page, problems, context } = await open(again.search, jo);
@@ -185,6 +185,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
         behind = true;
         if (lost) {
           await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+          if (lost === 'reload') return undefined; // no answer at all: the page still says Sending
           return reply(route, id, { error: { code: -32603, message: 'rpc failed, context deadline exceeded' } });
         }
       }
@@ -201,7 +202,11 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await page.click('#connect');
     await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
     await page.click('#pay-now');
-    if (lost) {
+    if (lost === 'reload') {
+      await page.waitForFunction(() => /^Sending/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
+      while (!sends) await new Promise((r) => { setTimeout(r, 50); });
+      await page.reload();
+    } else if (lost) {
       await page.waitForFunction(() => /^It was sent/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
       assert.equal(await page.isDisabled('#pay-now'), true);
       await look();
