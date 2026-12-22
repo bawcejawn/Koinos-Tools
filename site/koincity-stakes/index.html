@@ -62,6 +62,9 @@
     <nav class="wallet-tabs" data-current="koincity-stakes" aria-label="Your wallet"></nav>
     <h2>See stakes</h2>
     <div class="form">
+      <label for="owner">Wallet address</label>
+      <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1... or @name" spellcheck="false" autocomplete="off">
+      <button id="show" type="button">Show stakes</button>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -82,9 +85,6 @@
           <input id="locks" type="text" placeholder="1..." autocomplete="off" spellcheck="false">
         </div>
       </details>
-      <label for="owner">Wallet address</label>
-      <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
-      <button id="show" type="button">Show stakes</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

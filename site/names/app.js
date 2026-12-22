@@ -112,7 +112,15 @@ async function lookup(text) {
     }
     if (!result.address) {
       box.className = 'answer unsure';
-      box.append(el('p', {}, el('strong', { text: `Nobody has @${name}.` }), ' You could create it below.'));
+      box.append(el('p', {}, el('strong', { text: `Nobody has @${name}.` }), ' It can be yours.'));
+      const get = el('button', { type: 'button', class: 'secondary', text: `Get @${name}` });
+      get.addEventListener('click', () => {
+        $('new-name').value = name;
+        $('create-warnings').replaceChildren();
+        $('new-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('check-name').click();
+      });
+      box.append(el('p', { class: 'actions' }, get));
       box.append(warningList(warnings) ?? '');
       return;
     }
@@ -181,7 +189,7 @@ function withTimeout(promise, ms, message) {
 
 $('connect').addEventListener('click', async () => {
   if (!walletReady()) {
-    say('create-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    say('create-status', 'Kondor was not found. On a computer, install the Kondor extension (link above) and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
     return;
   }
   setBusy(true);

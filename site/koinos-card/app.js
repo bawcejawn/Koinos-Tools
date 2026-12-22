@@ -80,7 +80,9 @@ async function showCard(card) {
 
 function pay() {
   try {
-    const link = payLink(state.card, $('pay-amount').value, { nick: state.nick, base: new URL('../pay-links/', location.href).href });
+    const made = payLink(state.card, $('pay-amount').value, { nick: state.nick, base: new URL('../pay-links/', location.href).href });
+    // A card opened on the test chain is paid on the test chain.
+    const link = networkName() === 'local' ? made.replace('?', '?network=local&') : made;
     window.open(link, '_blank', 'noopener,noreferrer');
     say('pay-status', 'Opened the Pay me page in a new tab. Your own wallet signs there.', 'ok');
   } catch (e) {

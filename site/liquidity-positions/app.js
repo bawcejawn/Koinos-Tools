@@ -2,6 +2,7 @@
 // from the chain (symbols) is shown with textContent, never as HTML.
 
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, readChainId, readPositions } from '../lib/tools/liquidity-positions/src/positions.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { actions, afpSwap, afpUrl, report } from '../assets/viewer.js';
@@ -71,13 +72,18 @@ async function show() {
   let url;
   let venues = MAINNET;
   try {
-    owner = await checkAddress(ui.owner.value);
     url = nodeUrl(choice);
+    if (choice === 'mainnet' && ui.owner.value.trim().startsWith('@')) {
+      say('Looking up the @name…');
+      ui.owner.value = (await resolveInput(ui.owner.value, { url, chainId: MAINNET_CHAIN_ID })).address;
+    }
+    owner = await checkAddress(ui.owner.value);
     if (choice !== 'mainnet') venues = await testVenues();
   } catch (error) {
     say(error.message, 'bad');
     return;
   }
+  if (busy) return; // pressed twice while the @name was looked up
   busy = true;
   ui.show.disabled = true;
   ui.results.hidden = true;

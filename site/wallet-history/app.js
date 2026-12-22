@@ -6,11 +6,12 @@ import { dayLabel } from '../lib/tools/wallet-history/src/days.js';
 import { EXPLORERS, LIMITS, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { keepNodes, report } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { NOT_SPAM_KEY, isSpamItem, readNotSpam } from '../lib/tools/portfolio/src/spam.js';
+import { isSpamItem } from '../lib/tools/portfolio/src/spam.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -90,13 +91,6 @@ ui.showSpam.addEventListener('change', () => render());
 
 async function start() {
   if (busy) return;
-  const owner = ui.owner.value.trim();
-  try {
-    await addressBytes(owner);
-  } catch {
-    say('Type or paste a valid Koinos wallet address (it starts with 1). Check for a typo.', 'bad');
-    return;
-  }
   const choice = ui.network.value;
   let url;
   try {
@@ -105,6 +99,24 @@ async function start() {
     say(error.message, 'bad');
     return;
   }
+  let owner = ui.owner.value.trim();
+  try {
+    if (owner.startsWith('@') && choice === 'mainnet') {
+      say('Looking up the @name…');
+      owner = (await resolveInput(owner, { url, chainId: MAINNET_CHAIN_ID })).address;
+      ui.owner.value = owner;
+    }
+  } catch (error) {
+    say(plainError(error), 'bad');
+    return;
+  }
+  try {
+    await addressBytes(owner);
+  } catch {
+    say('Type or paste a valid Koinos wallet address (it starts with 1) or an @name. Check for a typo.', 'bad');
+    return;
+  }
+  if (busy) return; // pressed twice while the @name was looked up
   busy = true;
   ui.show.disabled = true;
   ui.results.hidden = true;
@@ -176,7 +188,7 @@ function render() {
   ui.items.replaceChildren();
   let shown = 0;
   // Spam token filter (item 141): junk airdrops are hidden unless the box is ticked.
-  const spamOpts = { reports: state.ctx.knowledge.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) };
+  const spamOpts = { reports: state.ctx.knowledge.reports };
   let junk = 0;
   let lastDay = '';
   for (const item of state.items) {

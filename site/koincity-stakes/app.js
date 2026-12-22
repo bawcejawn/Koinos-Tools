@@ -4,6 +4,7 @@
 // titles, token names, symbols) is shown with textContent, never as HTML.
 
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, formatAmount, readChainId, readKoinCity } from '../lib/tools/koincity-stakes/src/stakes.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, nice, report } from '../assets/viewer.js';
@@ -70,8 +71,12 @@ async function show() {
   let url;
   let contracts = MAINNET;
   try {
-    owner = await checkAddress(ui.owner.value);
     url = nodeUrl(choice);
+    if (choice === 'mainnet' && ui.owner.value.trim().startsWith('@')) {
+      say('Looking up the @name…');
+      ui.owner.value = (await resolveInput(ui.owner.value, { url, chainId: MAINNET_CHAIN_ID })).address;
+    }
+    owner = await checkAddress(ui.owner.value);
     if (choice !== 'mainnet') {
       contracts = {
         staking: await checkAddress(ui.staking.value).catch(() => { throw new Error('Paste the address of your test copy of the staking contract (under Advanced).'); }),
@@ -82,6 +87,7 @@ async function show() {
     say(error.message, 'bad');
     return;
   }
+  if (busy) return; // pressed twice while the @name was looked up
   busy = true;
   ui.show.disabled = true;
   ui.results.hidden = true;
@@ -129,10 +135,13 @@ function render(v, choice, onMainnet) {
   const sums = new Map();
   for (const st of v.stakes) {
     if (st.rewards <= 0n || st.words.flag.level === 'danger' || st.rewardsToken.decimals === null) continue;
-    const key = `${st.rewardsToken.symbol}|${st.rewardsToken.decimals}`;
-    sums.set(key, (sums.get(key) ?? 0n) + st.rewards);
+    // By address: two different tokens can share a name.
+    const key = st.rewardsToken.address ?? st.rewardsToken.symbol;
+    const sum = sums.get(key) ?? { token: st.rewardsToken, raw: 0n };
+    sum.raw += st.rewards;
+    sums.set(key, sum);
   }
-  const waitingText = [...sums].map(([k, raw]) => { const [sym, dec] = k.split('|'); return `${nice(formatAmount(raw, Number(dec)))} ${sym}`; });
+  const waitingText = [...sums.values()].map(({ token, raw }) => `${nice(formatAmount(raw, token.decimals))} ${token.symbol}`);
   const stakedTotal = v.stakes.filter((st) => st.staked > 0n).length;
   const items = [
     { value: waitingText.length ? waitingText.join(' + ') : '0', label: 'rewards waiting to claim', tone: waitingText.length ? 'good' : 'info' },
@@ -147,7 +156,7 @@ function render(v, choice, onMainnet) {
     mood = 'good';
   } else if (stakedTotal) says = 'Your tokens are staked and working. No rewards are waiting yet: check back later.';
   if (copies) { says += ` Careful: ${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token, so those rewards are likely worthless.`; mood = 'warn'; }
-  const firstReward = [...sums.keys()][0]?.split('|')[0];
+  const firstReward = [...sums.values()][0]?.token.symbol;
   report(ui.summary, {
     items, says, mood,
     next: [
@@ -276,7 +285,7 @@ async function run(item) {
     return;
   }
   if (!walletReady()) {
-    say('Kondor was not found. Install the Kondor extension, reload this page, and try again.', 'bad');
+    say('Kondor was not found. On a computer, install the Kondor extension and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
     return;
   }
   busy = true;

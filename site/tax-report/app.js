@@ -3,10 +3,11 @@
 // chain is shown as text (textContent); CSV cells that look like formulas are made harmless (csvCell).
 
 import { addTimes, loadAbiNames, loadHistory, makeContext } from '../lib/tools/wallet-history/src/history.js';
-import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { MAINNET_CHAIN_ID, loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { LIMITS, TYPE_WORDS, collectYear, koinlyCsv, plainCsv, summary, taxRows, unreadRows } from '../lib/tools/tax-report/src/tax-report.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { report } from '../assets/viewer.js';
 
@@ -105,14 +106,24 @@ function show() {
 
 async function make() {
   if (state.busy) return;
-  const owner = ui.address.value.trim();
+  let owner = ui.address.value.trim();
+  const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
+  try {
+    if (owner.startsWith('@') && choice === 'mainnet') {
+      say('Looking up the @name…');
+      owner = (await resolveInput(owner, { url: NODES.mainnet, chainId: MAINNET_CHAIN_ID })).address;
+      ui.address.value = owner;
+    }
+  } catch (e) {
+    return say(plainError(e), 'bad');
+  }
   try {
     await addressBytes(owner);
   } catch {
-    return say('Paste a Koinos wallet address (it starts with 1), or press Connect wallet. Check for a typo.', 'bad');
+    return say('Paste a Koinos wallet address (it starts with 1) or an @name, or press Connect wallet. Check for a typo.', 'bad');
   }
   const year = Number(ui.year.value);
-  const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
+  if (state.busy) return; // pressed twice while the @name was looked up
   state.busy = true;
   ui.make.disabled = true;
   ui.result.hidden = true;

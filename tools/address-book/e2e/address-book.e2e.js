@@ -147,6 +147,10 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.deepEqual(saved.entries.map((e) => e.address), [A]);
     await page.click('#entries button:has-text("Remove")');
     assert.match(await page.textContent('#entries'), /No addresses saved yet/);
+    await page.click('#book-status button:has-text("Undo")');
+    await page.waitForFunction(() => /is back/.test(document.querySelector('#book-status').textContent));
+    assert.match(await page.textContent('#entries'), /Alice/, 'a slip is undone');
+    await page.click('#entries button:has-text("Remove")');
     await page.setInputFiles('#import', file);
     await page.waitForFunction(() => /Added 1 address/.test(document.querySelector('#book-status')?.textContent ?? ''));
     assert.match(await page.textContent('#entries'), /Alice/);

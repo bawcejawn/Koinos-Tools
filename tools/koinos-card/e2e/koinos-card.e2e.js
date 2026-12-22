@@ -90,6 +90,7 @@ test('koinos-card page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(u.searchParams.get('to'), ME);
     assert.equal(u.searchParams.get('amount'), '5');
     assert.match(u.searchParams.get('id'), /^[1-9A-HJ-NP-Za-km-z]{12}$/);
+    assert.equal(u.searchParams.get('network'), null, 'mainnet needs no word in the link');
     await popup.close();
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);

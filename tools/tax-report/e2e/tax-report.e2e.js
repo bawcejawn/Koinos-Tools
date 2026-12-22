@@ -11,6 +11,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { base58Decode, bytesToBase64url } from '../../upgrade-transparency/src/upgrades.js';
 import { encodeMessage, MAINNET_CHAIN_ID } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
+import { NICKNAMES_MAINNET } from '../../names/src/names.js';
 import { KOINLY_COLUMNS } from '../src/tax-report.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -62,6 +63,8 @@ function answer(method, params, calls) {
   }
   if (method === 'chain.read_contract') {
     const text = { 0xb76a7ca1: 'FREE.top', 0x82a3537f: 'claim at free.top' }[params.entry_point];
+    // The Nicknames contract: @my-shop is this wallet.
+    if (params.contract_id === NICKNAMES_MAINNET) return { result: bytesToBase64url(encodeMessage([[1, base58Decode(ME)]])) };
     if (params.contract_id !== FAKE) throw new Error('not needed');
     return { result: bytesToBase64url(encodeMessage(text ? [[1, new TextEncoder().encode(text)]] : [[1, 8n]])) };
   }
@@ -126,6 +129,16 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(csv[3], new RegExp(`^${Y}-11-20 12:00:00,10,KOIN,2,UP:${UP},,,,,,`));
     const [plain] = await Promise.all([page.waitForEvent('download'), page.click('#save-plain')]);
     assert.match(readFileSync(await plain.path(), 'utf8'), /Swap or trade/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await t.test('an @name works too: it becomes its address', async () => {
+    const { page, errors, context } = await open(`?year=${Y}`);
+    await page.fill('#address', '@my-shop');
+    await page.click('#make');
+    await page.waitForSelector('#result:not([hidden])', { timeout: 60_000 });
+    assert.equal(await page.inputValue('#address'), ME);
     assert.deepEqual(errors, []);
     await context.close();
   });
