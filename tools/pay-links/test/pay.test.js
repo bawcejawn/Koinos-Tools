@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KOIN } from '../src/request.js';
-import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, withMyPayment } from '../src/pay.js';
+import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallMine, rememberMine, withMyPayment } from '../src/pay.js';
 import { checkRequest, MAINNET_CHAIN_ID } from '../src/request.js';
 import { payEntry } from './helpers.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
@@ -88,7 +88,7 @@ test('payRequest stops when the receiver\'s history is too long to check, unless
   await assert.rejects(payRequest(base), /Only the newest 10 entries .* Nothing was sent/);
   // With the box ticked it goes on (and here stops at the next step, before anything is signed).
   await assert.rejects(payRequest({ ...base, allowUnchecked: true }), (e) => !/Only the newest/.test(e.message));
-  await assert.rejects(payRequest({ ...base, due: 5n * E8, readOptions: { fetchFn } }), /amount left to pay just changed/);
+  await assert.rejects(payRequest({ ...base, due: 5n * E8, readOptions: { fetchFn } }), /another amount is left to pay .* Nothing was sent/);
 });
 
 test('withMyPayment: while the history is behind, a payment just sent is counted or waited for, never asked for again', () => {
@@ -96,7 +96,7 @@ test('withMyPayment: while the history is behind, a payment just sent is counted
   const some = { status: 'part', paid: 1n * E8, payments: [{ txId: '0xold', arrived: 1n * E8 }], complete: true };
   const raw = 5n * E8;
   const kept = { txId: '0xme', at: 0, blockNumber: 9 };
-  assert.deepEqual(withMyPayment(none, raw, null), { result: none, mine: null, waiting: false });
+  assert.deepEqual(withMyPayment(none, raw, null), { result: none, mine: null, listed: false, waiting: false });
   assert.equal(withMyPayment(none, raw, { ...kept, arrived: raw }).result.status, 'paid');
   const fee = withMyPayment(none, raw, { ...kept, arrived: 4n * E8 });
   assert.deepEqual([fee.result.status, fee.result.paid, fee.waiting], ['part', 4n * E8, false], 'a token that keeps a fee: only the rest is left');
@@ -105,8 +105,29 @@ test('withMyPayment: while the history is behind, a payment just sent is counted
     assert.equal(withMyPayment(seen, raw, { ...kept, arrived: null }, HOLD_MS * 99).waiting, true, 'in a block, amount unknown: never offered again');
     const lost = { txId: '0xme', at: 1000 };
     assert.equal(withMyPayment(seen, raw, lost, 1000 + HOLD_MS - 1).waiting, true, 'it may still land');
-    assert.deepEqual(withMyPayment(seen, raw, lost, 1000 + HOLD_MS), { result: seen, mine: null, waiting: false }, 'it never landed: Pay comes back');
+    assert.deepEqual(withMyPayment(seen, raw, lost, 1000 + HOLD_MS), { result: seen, mine: null, listed: false, waiting: false }, 'it never landed: Pay comes back');
   }
   const listed = { ...some, payments: [...some.payments, { txId: '0xme', arrived: 1n }] };
-  assert.deepEqual(withMyPayment(listed, raw, { ...kept, arrived: 4n * E8 }), { result: listed, mine: null, waiting: false }, 'listed: counted once');
+  const seen = withMyPayment(listed, raw, { txId: '0xme', at: 0 });
+  assert.deepEqual([seen.result, seen.listed, seen.waiting], [listed, true, false], 'listed: counted once');
+  assert.equal(withMyPayment(some, raw, seen.mine, HOLD_MS * 99).result.paid, 1n * E8 + 1n, 'listed once, then an older answer: still counted');
+});
+
+test('rememberMine and recallMine: a reload keeps the payment just sent; blocked storage and junk give null, never an error', () => {
+  const kept = new Map();
+  const storage = () => ({ setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k) });
+  const txId = `0x1220${'ab'.repeat(32)}`;
+  for (const mine of [{ txId, at: 5, blockNumber: 9, arrived: 4n * E8 }, { txId, at: 5, blockNumber: undefined, arrived: null }]) {
+    rememberMine(storage, 'AbCdEfGh1234', mine);
+    assert.deepEqual(recallMine(storage, 'AbCdEfGh1234'), mine);
+    assert.equal(recallMine(storage, 'another'), null);
+  }
+  rememberMine(storage, 'AbCdEfGh1234', null);
+  assert.equal(kept.size, 0);
+  const off = () => { throw new Error('storage is blocked'); };
+  rememberMine(off, 'x', { txId, at: 5 });
+  assert.equal(recallMine(off, 'x'), null);
+  for (const junk of ['{', 'null', '{"txId":"<b>","at":5}', `{"txId":"${txId}"}`, `{"txId":"${txId}","at":5,"arrived":"x"}`]) {
+    assert.equal(recallMine(() => ({ getItem: () => junk }), 'x'), null, junk);
+  }
 });

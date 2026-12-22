@@ -107,7 +107,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   // Part paid already: send only what is left. The page shows that amount first (due); if the chain now
   // says something else, stop so the person sees the new amount before signing.
   const due = BigInt(raw) - before.paid;
-  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check again, read the box, then pay. Nothing was sent.');
+  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The node now says another amount is left to pay (its list may be a minute behind). Press Check again in a minute, read the box, then pay. Nothing was sent.');
   const target = { token: request.token, from: payer, to: request.to, raw: due, id: request.id };
 
   const operation = await buildPayOperation(target);
@@ -163,17 +163,41 @@ export const HOLD_MS = 10 * 60_000;
 /**
  * What a look at the history (findPayment's answer) means when this page just sent a payment itself: a node's history
  * can be minutes behind its blocks, and the same money must not be asked for twice. mine = { txId, at (ms), blockNumber
- * (when its block kept it), arrived (raw, or null) }. Returns { result (with my payment counted in), mine (null once the
- * history shows it, or it never landed), waiting (true: nobody can say yet what is left to pay) }.
+ * (when its block kept it), arrived (raw, or null) }. Returns { result (with my payment counted in), mine (null once it is
+ * clear that it never landed), listed (the history shows it), waiting (true: nobody can say yet what is left to pay) }.
  */
 export function withMyPayment(found, raw, mine, now = Date.now()) {
-  if (!mine || found.payments.some((p) => p.txId === mine.txId)) return { result: found, mine: null, waiting: false };
+  if (!mine) return { result: found, mine: null, listed: false, waiting: false };
+  // Listed: still remembered, because the next answer may come from a machine that is behind.
+  const entry = found.payments.find((p) => p.txId === mine.txId);
+  if (entry) return { result: found, mine: { ...mine, arrived: entry.arrived || mine.arrived || null }, listed: true, waiting: false };
   if (mine.arrived) {
     const paid = found.paid + mine.arrived;
-    return { result: { ...found, paid, status: statusOf(paid, raw) }, mine, waiting: false };
+    return { result: { ...found, paid, status: statusOf(paid, raw) }, mine, listed: false, waiting: false };
   }
-  if (!mine.blockNumber && now - mine.at >= HOLD_MS) return { result: found, mine: null, waiting: false };
-  return { result: found, mine, waiting: true };
+  if (!mine.blockNumber && now - mine.at >= HOLD_MS) return { result: found, mine: null, listed: false, waiting: false };
+  return { result: found, mine, listed: false, waiting: true };
+}
+
+const SENT_KEY = (id) => `koinos-tools:paid:${id}`;
+
+/** Remembers in this tab (only public facts: the transaction, its time, block and amount) what this page sent for a request. */
+export function rememberMine(storage, id, mine) {
+  try {
+    if (mine) storage().setItem(SENT_KEY(id), JSON.stringify({ ...mine, arrived: mine.arrived ? String(mine.arrived) : null }));
+    else storage().removeItem(SENT_KEY(id));
+  } catch { /* storage is off or full: it is still remembered until a reload */ }
+}
+
+/** What rememberMine kept, or null. */
+export function recallMine(storage, id) {
+  try {
+    const { txId, at, blockNumber, arrived } = JSON.parse(storage().getItem(SENT_KEY(id)));
+    if (!/^0x1220[0-9a-f]{64}$/.test(txId) || !Number.isFinite(at)) return null;
+    return { txId, at, blockNumber: Number(blockNumber) || undefined, arrived: arrived ? BigInt(arrived) : null };
+  } catch {
+    return null;
+  }
 }
 
 /** The receipt of transaction `id` as stored with block `blockId`, or null. */
