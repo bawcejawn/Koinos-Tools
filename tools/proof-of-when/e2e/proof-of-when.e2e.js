@@ -179,7 +179,7 @@ test('proof of when on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.waitForSelector('#check-match.bad');
     assert.match(await page.textContent('#check-answer'), /NOT the stamped file/);
     await page.setInputFiles('#check-file', songFile);
-    await page.waitForSelector('#check-match.good');
+    await page.waitForFunction(() => /^Same file/.test(document.getElementById('check-match').textContent));
     assert.match(await page.textContent('#check-answer .answer-big'), /^🕒 This is the stamped file, from \w+ \d+, \d{4}, .* UTC, but not final yet$/);
 
     // Another file picked, or none: the last file's answer does not stay.

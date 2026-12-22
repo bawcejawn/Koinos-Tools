@@ -93,6 +93,8 @@ test('checkProof: a real final stamp, matching or not, and every way it can fail
   assert.doesNotMatch(proofWords({ ...ok, final: false }).big, /Proven/, 'a block that can still be dropped proves nothing yet');
   assert.equal(proofWords({ ...ok, final: false }).level, 'warn');
   assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: ok }).level, 'good');
+  assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: { ...ok, final: false } }).level, 'warn', 'not green before the block is final');
+  assert.doesNotMatch(proofWords({ ...ok, final: false }).text, /Proven/);
   assert.equal(fileWords({ sha: 'c'.repeat(64), linkSha: SHA, result: ok }).level, 'bad');
   assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: null }).level, 'warn', 'the stamp was not read');
   assert.match(fileWords({ sha: SHA, linkSha: SHA, result: { ok: false } }).text, /proves nothing/, 'a changed link');

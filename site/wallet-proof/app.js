@@ -5,7 +5,8 @@
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
 import {
-  challengeLink, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof, verifyProof,
+  LIMITS, challengeLink, cleanText, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof,
+  verifyProof,
 } from '../lib/tools/wallet-proof/src/proof.js';
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
 import { kondorAccounts, usingPocket } from '../assets/wallet.js';
@@ -159,13 +160,15 @@ $('make-challenge').addEventListener('click', () => {
 
 async function check() {
   const expect = $('expect').value.trim();
-  const name = $('expect-name').value.trim();
+  const name = cleanText($('expect-name').value, LIMITS.asker); // the same cleaning the check uses: blanks are no name
   const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: name });
+  const missing = [name ? '' : 'your name', expect ? '' : 'the code you gave'].filter(Boolean).join(' and ');
+  const todo = r.proof?.asker && r.proof?.challenge ? `Type ${missing} below.` : 'It names nobody or has no code: ask for a new one with a challenge link.';
   // Green only with your own challenge code AND your own name in it: without the code a proof could be an old one
   // someone copied; without the name, someone could have passed your code on to the real owner (AB-140).
   const [kind, words] = !r.ok ? ['danger', '❌ Do not trust this proof']
     : r.fresh && name ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
-      : ['unsure', `⚠️ Signed by this wallet, but not yet proof it was made for you. Type ${r.fresh ? 'your name' : 'your name and the code you gave'} below.`];
+      : ['unsure', `⚠️ Signed by this wallet, but not yet proof it was made for you. ${todo}`];
   $('verdict').className = `answer ${kind}`;
   $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
   const p = r.proof;
@@ -190,6 +193,14 @@ async function check() {
   $('details').replaceChildren(...rows.map(([k, v]) => el('li', {}, el('strong', { text: `${k}: ` }), v)));
 }
 $('recheck').addEventListener('click', () => check());
+// A verdict is about the name and code it was checked with: other words need a new check.
+for (const id of ['expect-name', 'expect']) {
+  $(id).addEventListener('input', () => {
+    if (!$('verdict').classList.contains('good')) return;
+    $('verdict').className = 'answer unsure';
+    $('verdict').replaceChildren(el('p', {}, el('strong', { text: 'You changed the name or code. Press Check again.' })));
+  });
+}
 
 // ---- start ----
 

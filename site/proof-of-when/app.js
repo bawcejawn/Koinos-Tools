@@ -113,6 +113,7 @@ ui.file.addEventListener('change', async () => {
     state.fileName = file.name;
     say(ui.fileStatus, `Fingerprint: ${sha}`, 'good');
   } catch (e) {
+    if (ui.file.files?.[0] !== file) return; // another file was picked meanwhile
     say(ui.fileStatus, e.message, 'bad');
   }
 });
@@ -259,6 +260,7 @@ if (proof) {
         say(ui.checkMatch, f.text, f.level);
       }
     } catch (e) {
+      if (ui.checkFile.files?.[0] !== file) return; // another file was picked meanwhile
       say(ui.checkMatch, e.message, 'bad');
     }
   });

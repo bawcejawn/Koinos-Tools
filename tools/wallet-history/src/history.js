@@ -491,8 +491,10 @@ export async function describe(item, owner, ctx) {
   } else if (sent.length) {
     out.tags.push('sent');
     const to = [...new Set(sent.map((s) => (s.burned ? null : s.other)).filter(Boolean))];
-    if (sent.every((s) => s.burned)) out.title = `Burned ${list(sent)}`;
-    else out.title = `Sent ${list(sent)} to ${to.length === 1 ? nameOf(ctx, to[0], owner) : `${to.length} addresses`}`;
+    if (sent.every((s) => s.burned)) {
+      out.tags.push('token-burn');
+      out.title = `Burned ${list(sent)}`;
+    } else out.title = `Sent ${list(sent)} to ${to.length === 1 ? nameOf(ctx, to[0], owner) : `${to.length} addresses`}`;
     if (got.length) {
       // Someone else's transaction moved tokens both ways, like a trade bot or a limit order: say both halves.
       out.tags.push('exchange');
@@ -692,7 +694,7 @@ const some = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n ===
  */
 export function happened(words, { all = false, read = words.length } = {}) {
   if (!read) return '';
-  const n = { block: 0, trade: 0, pool: 0, burn: 0, others: 0, in: 0, out: 0, failed: 0, gave: 0, other: 0 };
+  const n = { block: 0, trade: 0, pool: 0, burn: 0, tokenBurn: 0, others: 0, in: 0, out: 0, failed: 0, gave: 0, other: 0 };
   for (const w of words) {
     const has = (tag) => w.tags.includes(tag);
     const ways = new Set(w.moves.map((m) => m.direction));
@@ -701,6 +703,7 @@ export function happened(words, { all = false, read = words.length } = {}) {
     else if (has('block')) n.block += 1;
     else if (has('liquidity')) n.pool += 1;
     else if (has('burn')) n.burn += 1;
+    else if (has('token-burn')) n.tokenBurn += 1;
     else if (has('swap')) n.trade += 1;
     else if (ways.has('in')) n.in += 1;
     else if (ways.has('out')) n.out += 1;
@@ -709,11 +712,14 @@ export function happened(words, { all = false, read = words.length } = {}) {
   }
   const parts = [
     n.in ? some(n.in, 'payment in', 'payments in') : '', n.out ? some(n.out, 'payment out', 'payments out') : '',
-    n.trade ? some(n.trade, 'swap') : '', n.pool ? some(n.pool, 'pool move') : '', n.burn ? some(n.burn, 'burn for VHP', 'burns for VHP') : '',
+    n.trade ? some(n.trade, 'swap') : '', n.pool ? some(n.pool, 'pool move') : '', n.burn ? some(n.burn, 'burn for VHP', 'burns for VHP') : '', n.tokenBurn ? some(n.tokenBurn, 'token burn') : '',
     n.block ? some(n.block, 'block made', 'blocks made') : '', n.other ? some(n.other, 'other action') : '',
   ].filter(Boolean);
-  const said = [parts.length ? `${parts.join(', ')}.` : words.length ? 'No coins sent, received or swapped.' : 'Only junk tokens sent to this wallet.'];
+  const said = [];
+  // First, because it matters most: coins that left without this wallet asking.
   if (n.others) said.push(`${some(n.others, 'entry', 'entries')} moved coins out without this wallet sending it: look at ${n.others === 1 ? 'it' : 'them'} below.`);
+  if (parts.length) said.push(`${parts.join(', ')}.`);
+  else if (!n.others) said.push(words.length ? 'No coins sent, received or swapped.' : 'Only junk tokens sent to this wallet.');
   if (n.gave) said.push(`${some(n.gave, 'entry', 'entries')} gave an app the right to spend tokens: check ${n.gave === 1 ? 'it' : 'them'} on Approvals.`);
   if (n.failed) said.push(`${some(n.failed, 'transaction')} failed (Mana may still have been used).`);
   return `${all ? '' : `In the newest ${some(read, 'entry', 'entries')}: `}${said.join(' ')}`;

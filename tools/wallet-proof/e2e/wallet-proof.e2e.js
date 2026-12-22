@@ -130,6 +130,9 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#checked').textContent));
     assert.match(await page.textContent('#verdict'), /✅ Proven/);
     assert.equal(await page.locator('#findings li').count(), 0, 'nothing to watch out for: only the big line');
+    await page.fill('#expect-name', 'Bo');
+    assert.match(await page.textContent('#verdict'), /Press Check again/, 'green does not stay for other words');
+    await page.fill('#expect-name', 'Bob');
     await page.fill('#expect', code === 'Zz9yXw8v' ? 'Yy8xWv7u' : 'Zz9yXw8v');
     await page.click('#recheck');
     await page.waitForFunction(() => /Do not trust/.test(document.querySelector('#verdict').textContent));

@@ -158,7 +158,7 @@ export function proofWords(r) {
       : { big: `A real stamp from ${day}${r.final ? '' : ', not final yet'}`, note: `Drop the file below to see that it is the stamped one. ${by}${soon}`, details };
   const sure = r.final ? 'good' : 'warn'; // green only once nobody can change it
   if (r.matches === false) return { ...short, level: 'bad', text: `This is NOT the stamped file: its fingerprint differs from the stamp (a real stamp from ${when}, for another file).` };
-  if (r.matches === true) return { ...short, level: sure, text: `Proven: this exact file existed by ${when}, stamped by ${r.from}.` };
+  if (r.matches === true) return { ...short, level: sure, text: `${r.final ? 'Proven: this exact file existed by' : 'The stamped file, from'} ${when}, stamped by ${r.from}.` };
   return { ...short, level: sure, text: `A real stamp from ${when}, by ${r.from}. Drop the file to see that it is the same one.` };
 }
 
@@ -168,6 +168,6 @@ export function proofWords(r) {
  */
 export function fileWords({ sha, linkSha, result }) {
   if (sha !== (result?.ok ? result.sha : linkSha)) return { level: 'bad', text: `❌ Not the same file: its fingerprint is not the one in ${result?.ok ? 'the stamp' : 'this link'}.` };
-  if (result?.ok) return { level: 'good', text: '✅ Same file: its fingerprint matches the stamp.' };
-  return { level: 'warn', text: `This file fits the link, but ${result ? 'the link does not fit a real stamp: this proves nothing' : 'the stamp itself is not read yet, so this proves nothing yet'}.` };
+  if (result?.ok) return { level: result.final ? 'good' : 'warn', text: `${result.final ? '✅ ' : ''}Same file: its fingerprint matches the stamp.` };
+  return { level: 'warn', text: `This file fits the link, but ${result ? 'no stamp was confirmed (see above)' : 'the stamp itself is not read yet'}, so this proves nothing yet.` };
 }

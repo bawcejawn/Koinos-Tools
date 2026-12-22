@@ -358,7 +358,9 @@ test('what happened, in a sentence: every entry counted once, and never more cla
     'In the newest 4 entries: 1 swap, 2 blocks made, 1 other action.', 'a swap is not also a payment in and out');
   assert.equal(happened([w(['liquidity', 'liquidity-in'], ['in', 'out']), w(['burn'], ['in', 'out'])], { all: true }), '1 pool move, 1 burn for VHP.');
   assert.equal(happened([w(['sent', 'by-others'], ['out'])], { all: true }),
-    'No coins sent, received or swapped. 1 entry moved coins out without this wallet sending it: look at it below.');
+    '1 entry moved coins out without this wallet sending it: look at it below.', 'never "no coins sent" beside coins that left');
+  assert.match(happened([w(['received'], ['in']), w(['sent', 'by-others'], ['out'])], { all: true }), /^1 entry moved coins out .* below\. 1 payment in\.$/, 'and it comes first');
+  assert.equal(happened([w(['sent', 'token-burn'], ['out'])], { all: true }), '1 token burn.');
   assert.equal(happened([w(['approval'])], { all: true }), 'No coins sent, received or swapped.', 'cancelling a right is not giving one');
   assert.match(happened([w(['sent', 'approval', 'gave-approval'], ['out'], true)], { all: true }), /1 transaction failed \(Mana may still have been used\)\.$/);
   // Junk is left out of the words but counted as read, and a part of the history always says so.
