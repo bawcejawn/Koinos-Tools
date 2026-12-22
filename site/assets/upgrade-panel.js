@@ -128,8 +128,11 @@ export function mountUpgradePanel(root, opts) {
       result.textContent = `Done (block ${r.blockNumber}).`;
       await refresh();
     } catch (e) {
+      // After a send, the words come from the sender itself: "check your internet, try again" would invite a second one.
+      const wasSent = e?.revertedInBlock || e?.unconfirmed;
       result.className = 'result bad';
-      result.textContent = plainError(e);
+      result.textContent = wasSent ? e.message : plainError(e);
+      if (wasSent) await refresh();
     } finally {
       busy.on = false;
     }

@@ -12,7 +12,8 @@ import { Contract, utils } from 'koilib';
 import { isKoinosAddress } from './address.js';
 import { isMainnetChainId } from './chain-id.js';
 import { base58Encode, readFields } from './chain-read.js';
-import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from './landed.js';
 
 export const NOTICE_MS = 2 * 24 * 3600 * 1000;
 export const WINDOW_MS = 7 * 24 * 3600 * 1000;
@@ -205,22 +206,62 @@ export async function checkUpgradeAction(u, { action, signerAddress, hash = '', 
   return {}; // seal: the page asks the person to type SEAL first
 }
 
+// What the contract's own answer must show once an action really worked.
+const TOOK_EFFECT = {
+  announce: (u, { sha }) => u.pendingHash === sha,
+  cancel: (u) => u.pendingHash === '',
+  upload: (u, { sha }) => u.currentHash === sha,
+  offer: (u, { upgrader }) => u.offeredUpgrader === upgrader,
+  accept: (u, { signerAddress }) => u.upgrader === signerAddress,
+  seal: (u) => u.sealed,
+};
+
+// A send nobody could confirm: it may have worked, so the words never invite a second try before a look.
+function unconfirmed(txId, cause) {
+  const error = new Error(`It was sent${txId ? ` (transaction ${txId})` : ''}, but the result is not confirmed. Reload the page and read the contract's upgrade line before you try again.`, { cause });
+  error.unconfirmed = true;
+  return error;
+}
+
 /**
  * Sends one upgrade action, signed by the connected wallet (the upgrade wallet, or the offered one for accept),
- * which also pays its Mana. Reads the rule fresh from the chain first, checks the action, and checks the result.
- * Returns { transactionId, blockNumber, rcUsed, upgrade }.
+ * which also pays its Mana. Reads the rule fresh from the chain first, checks the action, and checks the result:
+ * it returns only when the block kept the transaction AND the contract itself shows the change.
+ * Returns { transactionId, blockNumber, rcUsed, upgrade }. Errors after the send carry `revertedInBlock` (it failed,
+ * final) or `unconfirmed` (it may have worked: look first). confirmTries, confirmPauseMs: how long to wait for a
+ * node that is a block behind.
  */
-export async function sendUpgradeAction({ provider, signer, contract, abi, network, action, hash, upgrader, bytecode, codes, waitMs = 90_000, onStep = () => {} }) {
+export async function sendUpgradeAction({
+  provider, signer, contract, abi, network, action, hash, upgrader, bytecode, codes, waitMs = 90_000, onStep = () => {}, confirmTries = 6, confirmPauseMs = 2000,
+}) {
   if (!provider || !signer || !contract || !abi) throw new TypeError('provider, signer, contract and abi are required');
-  onStep('check');
+  let step;
+  const tell = (s) => { step = s; onStep(s); };
+  tell('check');
   const chainId = await checkNetwork(provider, network);
   const before = await readUpgrade({ provider, contract, abi });
   const chainNow = Number((await provider.getHeadInfo()).head_block_time);
   const signerAddress = signer.getAddress();
-  await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract, mainnet: isMainnetChainId(chainId) });
+  const { sha } = await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract, mainnet: isMainnetChainId(chainId) });
   const operations = await buildUpgradeOperations(contract, abi, action, { hash, upgrader, bytecode });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: signerAddress, operations, waitMs, onStep });
-  onStep('confirm');
-  const after = await readUpgrade({ provider, contract, abi });
-  return { ...sent, upgrade: after };
+  let sent;
+  try {
+    sent = await signAndSend({ provider, signer, chainId, network, payer: signerAddress, operations, waitMs, onStep: tell });
+  } catch (error) {
+    if (error?.revertedInBlock) throw Object.assign(new Error(describeError(error, step), { cause: error }), { revertedInBlock: true });
+    if (step === 'wait' || error?.name === 'SubmitUnknownError') throw unconfirmed(error?.txId, error);
+    throw error;
+  }
+  tell('confirm');
+  let lost;
+  for (let i = 0; i < confirmTries; i++) {
+    if (i > 0) await new Promise((done) => { setTimeout(done, confirmPauseMs); });
+    try {
+      const after = await readUpgrade({ provider, contract, abi });
+      if (TOOK_EFFECT[action](after, { sha, upgrader, signerAddress })) return { ...sent, upgrade: after };
+    } catch (error) {
+      lost = error;
+    }
+  }
+  throw unconfirmed(sent.transactionId, lost);
 }
