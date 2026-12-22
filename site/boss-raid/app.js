@@ -28,6 +28,9 @@ if (params.get('network') === 'local') {
 }
 if (ADDRESS.test(params.get('raid') ?? '')) $('raid').value = params.get('raid');
 
+// The shared raid stays folded while there is none on mainnet, unless the link asks for one.
+$('real').open = ['raid', 'network', 'step', 'steps'].some((k) => params.has(k));
+
 const net = () => NETWORKS[$('network').value];
 const reader = () => createReader({ network: $('network').value });
 const provider = () => new TimeoutProvider([...net().nodes]);

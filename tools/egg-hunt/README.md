@@ -4,6 +4,12 @@ Eggs hidden around the site hold real tokens that the owner can top up at any ti
 own wallet, and the reward can shrink with every find.
 Page: https://koinos-tools.pages.dev/egg-hunt/
 
+## Practice meadow
+
+`src/practice.js` and `site/egg-hunt/practice.js`: three eggs under twelve plants, with warm and cold hints, so anyone can
+play with no wallet. It reads no node, sends nothing, wins nothing and saves nothing. The real hunt is folded under it until
+`BASKETS.mainnet` is set, and opens by itself for a link with `egg`, `basket`, `network`, `rpc`, `owner`, `step` or `steps`.
+
 ## How it works
 
 - `contract/`: the basket contract (AssemblyScript, template `koinos-tools-egg-hunt/2`). `contract/messages.js` is the

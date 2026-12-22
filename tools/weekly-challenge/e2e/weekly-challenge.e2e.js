@@ -91,7 +91,7 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
     await o.context.close();
   });
 
-  await t.test('the first week shows a plain note under past weeks; a missing file: one plain message', async () => {
+  await t.test('the first week shows a plain note under past weeks; a missing file: the goal and its buttons still show, with no made-up count', async () => {
     const fresh = setChallenge({ previous: null, weekFile: null, now: NOW });
     let o = await open(browser, site, { challenge: fresh, week: weekFile(1) });
     await o.page.waitForSelector('#goal:not([hidden])');
@@ -108,9 +108,14 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
 
     for (const files of [{ challenge, week: null }, { challenge: { standard: 'nope' }, week: weekFile(1) }]) {
       o = await open(browser, site, files);
-      await o.page.waitForFunction(() => /did not load/.test(document.querySelector('#status').textContent));
-      assert.ok(await o.page.locator('#goal').isHidden());
+      await o.page.waitForSelector('#goal:not([hidden])');
+      assert.equal(await o.page.textContent('#title'), 'A Few Pools week');
+      assert.match(await o.page.textContent('#no-count'), /The count did not load/);
+      assert.ok(await o.page.locator('#help a').count() >= 1);
+      for (const id of ['#bar', '#share', '#past']) assert.ok(await o.page.locator(id).isHidden(), id);
+      assert.doesNotMatch(await o.page.textContent('#says'), /\d/); // no number we don't know
       assert.ok(await o.page.locator('#retry').isVisible());
+      assert.equal(await o.page.locator('#next li').count(), 3);
       await o.context.close();
     }
   });

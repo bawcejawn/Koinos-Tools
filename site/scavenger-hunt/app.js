@@ -16,7 +16,7 @@ if (params.get('network') === 'local') {
   network.value = 'local';
   network.closest('details')?.setAttribute('open', '');
 }
-const state = { week: null, clues: [], progress: null, reader: null, head: null, facts: new Map(), misses: new Map() };
+const state = { open: null, week: null, clues: [], progress: null, reader: null, head: null, facts: new Map(), misses: new Map() };
 const KIND = { block: '🧱 Block', token: '🪙 Token', contract: '📦 Contract', knowledge: '💡 Koinos word' };
 
 function say(text, kind = '') {
@@ -57,24 +57,31 @@ function drawClue(clue) {
   const found = state.progress.solved.includes(clue.n);
   li.className = `hunt-clue${found ? ' is-found' : ''}`;
   li.dataset.clue = String(clue.n);
+  li.classList.toggle('is-shut', state.open !== clue.n);
   const h = document.createElement('h3');
-  h.textContent = `${found ? '✅' : '🔎'} Clue ${clue.n}`;
+  const opener = document.createElement('button');
+  opener.type = 'button';
+  opener.className = 'hunt-open';
+  opener.setAttribute('aria-expanded', String(state.open === clue.n));
+  opener.textContent = `${found ? '✅' : '🔎'} Clue ${clue.n}`;
+  opener.addEventListener('click', () => openClue(state.open === clue.n ? null : clue.n));
   const kind = document.createElement('small');
   kind.className = 'hunt-kind';
   kind.textContent = KIND[clue.kind] ?? '';
-  h.append(' ', kind);
+  opener.append(' ', kind);
+  h.append(opener);
   const text = document.createElement('p');
   text.className = 'hunt-text';
   text.textContent = clue.text;
   const where = document.createElement('p');
   where.className = 'hunt-where';
-  where.append('Where to look: ');
   if (clue.link) {
     const a = document.createElement('a');
+    a.className = 'button secondary';
     a.href = clue.link;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.textContent = clue.where;
+    a.textContent = `👀 Look here: ${clue.where} ↗`;
     where.append(a);
   } else where.append(clue.where);
   li.append(h, text, where);
@@ -109,6 +116,16 @@ function drawClue(clue) {
   if (clue.kind === 'block') li.append(blockLook(clue));
   li.append(form, out);
   return li;
+}
+
+// One clue open at a time: ten open forms look like homework.
+function openClue(n) {
+  state.open = n;
+  for (const li of $('clues').children) {
+    const on = li.dataset.clue === String(n);
+    li.classList.toggle('is-shut', !on);
+    li.querySelector('.hunt-open').setAttribute('aria-expanded', String(on));
+  }
 }
 
 // "Show the block": the block's own card, read from the chain, so the answer is one careful look away.
@@ -147,6 +164,12 @@ function blockLook(clue) {
   return box;
 }
 
+// The next clue not found yet, after clue `from` and going round. Null when all ten are found.
+function nextOpen(from = 0) {
+  const left = state.clues.map((c) => c.n).filter((n) => !state.progress.solved.includes(n));
+  return left.find((n) => n > from) ?? left[0] ?? null;
+}
+
 function drawClues() {
   $('clues').replaceChildren(...state.clues.map(drawClue));
   drawProgress();
@@ -154,6 +177,7 @@ function drawClues() {
 
 async function factsFor(clue) {
   if (clue.kind !== 'block') return null;
+  state.head ??= await state.reader.headInfo();
   if (!state.facts.has(clue.height)) state.facts.set(clue.height, await blockFacts(state.reader, state.head.id, clue.height));
   return state.facts.get(clue.height);
 }
@@ -181,12 +205,12 @@ async function answer(clue, input, go, out) {
     }
     state.progress = solve(state.progress, clue.n);
     save();
+    state.open = nextOpen(clue.n);
     drawClues();
     pop(document.querySelector(`[data-clue="${clue.n}"]`), 'is-pop');
     if (state.progress.solved.length === CLUES) { confetti(120); sound('win'); $('end').scrollIntoView({ block: 'center' }); } else sound('right');
     // on to the next clue still open
-    const open = state.clues.map((c) => c.n).filter((n) => !state.progress.solved.includes(n));
-    document.querySelector(`[data-clue="${open.find((n) => n > clue.n) ?? open[0]}"] input`)?.focus();
+    document.querySelector(`[data-clue="${state.open}"] input`)?.focus();
   } catch (e) {
     out.className = 'hunt-say bad';
     out.textContent = `The block did not load: ${plainError(e, '')} Press Check to try again.`;
@@ -207,12 +231,12 @@ async function start() {
   say('Reading the clues…');
   try {
     state.reader = createReader({ network: network.value });
-    const [tokenList, known, head] = await Promise.all([
-      list('../token-list/mainnet.json'), list('../known-contracts/mainnet.json'), state.reader.headInfo(),
-    ]);
-    state.head = head;
-    const maxHeight = network.value === 'mainnet' ? SCAN_TOP : head.lastIrreversible;
+    // On mainnet the clues need no node, so the hunt opens at once; the first block clue reads the chain's head.
+    state.head = network.value === 'mainnet' ? null : await state.reader.headInfo();
+    const [tokenList, known] = await Promise.all([list('../token-list/mainnet.json'), list('../known-contracts/mainnet.json')]);
+    const maxHeight = network.value === 'mainnet' ? SCAN_TOP : state.head.lastIrreversible;
     state.clues = makeHunt({ week: state.week, tokenList, known, maxHeight });
+    state.open = nextOpen();
     drawClues();
   } catch (e) {
     say(`The hunt did not load: ${plainError(e, '')}`, 'bad');

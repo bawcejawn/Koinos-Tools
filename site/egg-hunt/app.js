@@ -14,6 +14,7 @@ import { ADDRESS, EGG_HUNT_ABI, MAINNET_READY, deployBasket, describeError, send
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { confetti, sound } from '../assets/play.js';
+import './practice.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, pending: null, metas: {}, bytecode: null };
@@ -99,10 +100,12 @@ function showWhere() {
     : '.');
 }
 // The first thing a visitor wants to know: can I play now?
-$('egg-open').textContent = BASKETS.mainnet ? 'Eggs are hiding right now!' : 'The basket opens soon';
+$('egg-open').textContent = BASKETS.mainnet ? 'Real eggs are hiding right now!' : 'The real hunt is not open yet';
 $('egg-open-words').textContent = BASKETS.mainnet
   ? 'Look around the site for a small 🥚, or press Show the eggs in step 2 for the clues.'
-  : 'No eggs are hidden yet. Until then, the five daily games at the top need no wallet at all.';
+  : 'No real eggs are hidden yet. When they are, this is how it goes:';
+// The real hunt stays folded while there is nothing to find, unless the link asks for it.
+$('real').open = Boolean(BASKETS.mainnet) || ['egg', 'basket', 'network', 'rpc', 'owner', 'step', 'steps'].some((k) => params.has(k));
 $('network').addEventListener('change', () => { showWhere(); forget(); });
 $('basket').addEventListener('change', forget);
 showWhere();

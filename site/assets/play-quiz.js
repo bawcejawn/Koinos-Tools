@@ -2,7 +2,7 @@
 // streak, the last week and the rounds that were missed. Text only (textContent); results stay in this browser
 // (play.js).
 
-import { confetti, dayKey, gameStreak, loadResults, pop, saveResult, showAfter, sound, weekStrip } from './play.js';
+import { beatOf, beatWords, confetti, dayKey, gameStreak, loadResults, pop, saveResult, showAfter, sound, weekStrip, withBeat } from './play.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,12 +41,24 @@ export function streakWords(game) {
   return results[game]?.[today] === undefined ? `🔥 ${days(n)} in a row. Play today to keep it.` : `🔥 ${days(n)} in a row`;
 }
 
+/** Opened from a friend's "beat my score" link: says what to beat above the Start buttons. */
+export function showBeat(total) {
+  const beat = beatOf(location.search, total);
+  if (beat === null) return;
+  const p = document.createElement('p');
+  p.className = 'play-beat';
+  p.id = 'beat';
+  p.textContent = `🤝 A friend got ${beat} of ${total}. Can you beat it?`;
+  $('start-box').prepend(p);
+}
+
 /**
  * The end screen. game: the key results are kept under; daily: this was today's set (kept once a day); replay: it is
  * only being shown again; startedAt: when the set was started (ms), so one finished after midnight UTC counts for its
- * own day, not the new one; r: { right, total, words, share }; missed: [{ title, why }]; next: words for the countdown.
+ * own day, not the new one; r: { right, total, words, share }; missed: [{ title, why }]; next: words for the countdown;
+ * dared: a friend's score in the link is for this set.
  */
-export function showEnd({ game, ticksAs = game, daily, replay = false, startedAt, answers, r, missed = [], next }) {
+export function showEnd({ game, ticksAs = game, daily, replay = false, startedAt, answers, r, missed = [], next, dared = true }) {
   if (daily && !replay) {
     saveResult(game, answers, { now: startedAt });
     if (ticksAs !== game) saveResult(ticksAs, answers, { now: startedAt });
@@ -55,8 +67,11 @@ export function showEnd({ game, ticksAs = game, daily, replay = false, startedAt
   $('play').hidden = true;
   $('final').textContent = `${r.right} of ${r.total}`;
   $('squares').textContent = answers.map((a) => (a ? '🟩' : '🟥')).join('');
-  $('final-words').textContent = replay ? `You played today. ${r.words}` : r.words;
-  $('share').textContent = r.share;
+  const against = beatWords(r.right, daily && dared ? beatOf(location.search, r.total) : null);
+  $('final-words').textContent = `${against ? `${against} ` : ''}${replay ? `You played today. ${r.words}` : r.words}`;
+  // Only today's set is the same for a friend, so only that one dares them.
+  const share = daily ? withBeat(r.share, r.right) : r.share;
+  $('share').textContent = share;
   $('end-streak').textContent = daily ? streakWords(game) : '';
   $('week').replaceChildren(weekStrip(game, (x) => (Array.isArray(x) ? `${x.filter(Boolean).length}/${x.length}` : String(x))));
   const box = $('missed');
@@ -70,7 +85,7 @@ export function showEnd({ game, ticksAs = game, daily, replay = false, startedAt
     return li;
   }));
   $('end').hidden = false;
-  showAfter($('after'), { game: ticksAs, next, share: () => r.share });
+  showAfter($('after'), { game: ticksAs, next, share: () => share });
   if (replay) return;
   pop($('end'), 'is-pop');
   $('final').tabIndex = -1;
