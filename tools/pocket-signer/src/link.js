@@ -5,7 +5,7 @@
 //
 // This file holds the rules both sides follow, so they can be tested without a browser.
 
-import { Transaction } from 'koilib';
+import { Transaction, utils } from 'koilib';
 import { checkIntegrity } from '../../tx-explainer/src/explain.js';
 import { ADDRESS, SaidHere } from './pocket.js';
 import { sameChainId } from '../../kit/src/chain-id.js';
@@ -72,6 +72,49 @@ export function readMessage(data, types) {
   return data;
 }
 
+const MAX_UINT64 = (1n << 64n) - 1n;
+const only = (obj, keys) => Object.keys(obj).every((k) => keys.includes(k));
+// Bytes as base64url, written the one way koilib writes them back (an optional '=' padding is allowed).
+function canonicalBytes(text) {
+  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*={0,2}$/.test(text)) return false;
+  try {
+    return utils.encodeBase64url(utils.decodeBase64url(text)).replace(/=+$/, '') === text.replace(/=+$/, '');
+  } catch {
+    return false;
+  }
+}
+// An address written the one way it encodes back.
+function canonicalAddress(text) {
+  if (!ADDRESS.test(String(text ?? ''))) return false;
+  try {
+    return utils.encodeBase58(utils.decodeBase58(text)) === text;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Every field of a page's transaction must be written exactly as it is signed (security review, 2026-12-22): the
+ * signature covers the encoded bytes, and the check box must read the very same values. So: no unknown fields,
+ * numbers whole and in range, bytes and addresses in their one true spelling.
+ */
+function canonicalProblem(tx) {
+  if (!only(tx, ['id', 'header', 'operations', 'signatures'])) return 'The page sent a transaction with extra fields. Nothing was signed.';
+  const h = tx.header;
+  if (!only(h, ['chain_id', 'rc_limit', 'nonce', 'operation_merkle_root', 'payer', 'payee'])) return 'The transaction header has extra fields. Nothing was signed.';
+  if (!canonicalBytes(h.chain_id) || !canonicalBytes(h.nonce) || (h.operation_merkle_root !== undefined && !canonicalBytes(h.operation_merkle_root))) return 'The transaction header is written in an odd way. Nothing was signed.';
+  if (typeof h.rc_limit !== 'string' || !/^[1-9]\d{0,19}$/.test(h.rc_limit) || BigInt(h.rc_limit) > MAX_UINT64) return 'The transaction has an odd Mana limit. Nothing was signed.';
+  if (!canonicalAddress(h.payer) || (h.payee !== undefined && h.payee !== '' && !canonicalAddress(h.payee))) return 'The transaction names an odd account. Nothing was signed.';
+  for (const op of tx.operations) {
+    const c = op.call_contract;
+    if (!only(c, ['contract_id', 'entry_point', 'args'])) return 'An action has extra fields. Nothing was signed.';
+    if (!canonicalAddress(c.contract_id)) return 'An action names an odd contract address. Nothing was signed.';
+    if (typeof c.entry_point !== 'number' || !Number.isInteger(c.entry_point) || c.entry_point < 0 || c.entry_point > 0xffffffff) return 'An action names an odd function number. Nothing was signed.';
+    if (c.args !== undefined && !canonicalBytes(c.args)) return 'An action\'s details are written in an odd way. Nothing was signed.';
+  }
+  return '';
+}
+
 /**
  * Checks a transaction a page asks Pocket Signer to sign, and returns a plain copy of it. Throws (our own words)
  * unless all of this holds:
@@ -103,6 +146,8 @@ export async function checkRequestedTransaction(transaction, { address, chainIds
     if (keys.length === 1 && keys[0] === 'upload_contract') throw new SaidHere('The page asked to upload a contract to your account. Pocket Signer never does that for a page: setting up a contract takes Kondor. Nothing was signed.');
     if (keys.length !== 1 || !ACTION_KINDS.includes(keys[0]) || !isObject(op[keys[0]])) throw new SaidHere('The page sent an action Pocket Signer does not sign. Nothing was signed.');
   }
+  const odd = canonicalProblem(tx);
+  if (odd) throw new SaidHere(odd);
   const h = tx.header;
   if (!Array.isArray(chainIds) || !chainIds.some((c) => sameChainId(c, h.chain_id))) throw new SaidHere('This transaction is for another network. Pocket Signer signs only on Koinos mainnet. Nothing was signed.');
   if (!ADDRESS.test(String(h.payer ?? ''))) throw new SaidHere('The transaction does not say who pays its Mana. Nothing was signed.');

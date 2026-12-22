@@ -73,6 +73,36 @@ test('a page\'s transaction is signed only when it is this key\'s, on mainnet, a
   noRoot.id = Transaction.computeTransactionId(noRoot.header);
   await refuse(noRoot, /fingerprint/);
 
+  // Security review 2026-12-22: every field written exactly as it is signed. Each odd one is re-prepared, so its id
+  // and fingerprint match: only the canonical check stops it.
+  const prepared = async (change) => {
+    const t = structuredClone(tx);
+    delete t.id;
+    change(t);
+    await Transaction.prepareTransaction(t).catch(() => {});
+    if (!t.id) t.id = tx.id;
+    return t;
+  };
+  const ep = tx.operations[0].call_contract.entry_point;
+  await refuse(await prepared((t) => { t.operations[0].call_contract.entry_point = ep + 2 ** 32; }), /odd function number/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.entry_point = -1; }), /odd function number/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.entry_point = ep + 0.5; }), /odd function number/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.entry_point = String(ep); }), /odd function number/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.extra = 1; }), /extra fields/);
+  await refuse({ ...structuredClone(tx), header: { ...tx.header, extra: 'x' } }, /extra fields/);
+  await refuse(await prepared((t) => { t.extra = 'x'; }), /extra fields/);
+  await refuse(await prepared((t) => { t.header.rc_limit = '018446744073709551615'; }), /odd Mana limit/);
+  await refuse(await prepared((t) => { t.header.rc_limit = '18446744073709551616'; }), /odd Mana limit/);
+  await refuse(await prepared((t) => { t.header.rc_limit = 100000000; }), /odd Mana limit/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.args += '!'; }), /odd way/);
+  await refuse(await prepared((t) => { t.header.nonce = 'KAE+'; }), /odd way/);
+  await refuse({ ...structuredClone(tx), header: { ...tx.header, chain_id: tx.header.chain_id.replace(/_/g, '/') } }, /odd way/);
+  await refuse({ ...structuredClone(tx), header: { ...tx.header, operation_merkle_root: `${tx.header.operation_merkle_root}!` } }, /odd way/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.args = 12; }), /odd way/);
+  await refuse(await prepared((t) => { t.operations[0].call_contract.contract_id = `${t.operations[0].call_contract.contract_id}0`; }), /odd contract address/);
+  await refuse({ ...structuredClone(tx), header: { ...tx.header, payer: 'not-an-address' } }, /odd account/);
+  await refuse({ ...structuredClone(tx), header: { ...tx.header, payee: `${s.address}0` } }, /odd account|another wallet/);
+
   // One kind per action: two kinds in one action (the chain keeps only one), unknown kinds, system settings
   const two = structuredClone(tx);
   two.operations[0].upload_contract = { contract_id: s.address, bytecode: 'AA' };
