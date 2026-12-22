@@ -101,6 +101,18 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('the KoinDX pool list does not load: the answer says so and is not green', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers });
+    await page.route(/koindx-pairs\.json/, (route) => route.abort());
+    await page.goto(`${base}?token=${T}`);
+    await page.waitForSelector('#result:not([hidden])');
+    assert.match(await page.textContent('#summary'), /The list of KoinDX pools did not load/);
+    assert.doesNotMatch(await page.textContent('#summary'), /No big rush/);
+    assert.equal(await page.locator('#summary .meaning-warn').count(), 1);
+    await page.close();
+  });
+
   await t.test('not a token, and no node: plain words', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site, answers: { ...answers, 'chain.read_contract': () => { throw new Error('contract not found'); } } });

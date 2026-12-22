@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
+  ownerTodo, stationLines, stationNotices, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -145,7 +145,7 @@ function showWhere() {
   try { label = pickNetwork().label; } catch { /* shown when used */ }
   const strong = document.createElement('strong');
   strong.textContent = label;
-  $('where').replaceChildren('🔌 Runs on ', strong, '. Open any station by its address, or start your own.');
+  $('where').replaceChildren('🔌 Runs on ', strong, '.');
 }
 
 // ---------- which station (a pick list of known ones, or any address) ----------
@@ -376,6 +376,10 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
+    // Before anyone buys here or sends it KOIN: at the top of the station, never inside a fold.
+    const notices = [...(exitOnly ? [`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`] : []), ...stationNotices(read)];
+    $('station-notices').replaceChildren(...notices.map((text) => Object.assign(document.createElement('p'), { className: 'answer unsure', textContent: text })));
+    $('station-notices').hidden = !notices.length;
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
@@ -394,8 +398,9 @@ async function openStation({ asked = false } = {}) {
     const selling = read.prices.some(isSelling);
     showPricesEmpty(!selling, 'This station is not selling plans yet: its owner has not set prices. You can still get Mana by free play or a free spot (top of the page).');
     $('station-name').textContent = stationName(address);
-    // A flagged station is open to its owner for Withdraw only: it offers nobody anything.
-    state.offer = exitOnly ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet });
+    // A flagged station is open to its owner for Withdraw only, and one whose permissions are unchecked sells nothing:
+    // neither offers anybody anything.
+    state.offer = exitOnly || read.allowanceWarning ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet });
     showOffer();
     const owner = read.info.owner;
     $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));

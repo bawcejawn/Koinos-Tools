@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createReader } from '../../kit/src/chain-read.js';
 import { base58Decode, bytesToBase64url } from '../../upgrade-transparency/src/upgrades.js';
 import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
-import { AFP_POOL, ENTRY, bigMoves, kindOf, movesOf, newState, poolsOf, readMoves, readToken, shareOf, tally, addTimes } from '../src/big-holder-moves.js';
+import { AFP_POOL, ENTRY, bigMoves, kindOf, movesOf, newState, poolsOf, poolsUnread, readMoves, readToken, shareOf, tally, addTimes } from '../src/big-holder-moves.js';
 import { run } from '../src/cli.js';
 
 const T = '1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg';
@@ -105,4 +105,11 @@ test('lost reads are errors: decimals are never guessed as 0, and missing histor
   state.next = 700;
   await assert.rejects(readMoves(gap, state), /no older history, but there is more/);
   assert.equal(state.done, false);
+});
+
+test('a KoinDX pool list that did not load is said, never counted as "sold none"', () => {
+  assert.match(poolsUnread(true, undefined), /KoinDX pools did not load/);
+  assert.match(poolsUnread(true, {}), /did not load/);
+  assert.equal(poolsUnread(true, { pairs: {} }), '');
+  assert.equal(poolsUnread(false, undefined), '', 'a test chain has no KoinDX list');
 });

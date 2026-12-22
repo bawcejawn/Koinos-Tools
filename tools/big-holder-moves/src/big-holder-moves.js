@@ -153,3 +153,7 @@ export async function addTimes(reader, moves, { max = LIMITS.times } = {}) {
   }
   return moves;
 }
+
+/** Why sells may be missing from what the page counts, or '' when every pool list was read. */
+export const poolsUnread = (onMainnet, koindxPairs) => (onMainnet && !koindxPairs?.pairs
+  ? 'The list of KoinDX pools did not load, so a sell or buy there shows as wallet to wallet. Reload the page to count them.' : '');

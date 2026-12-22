@@ -5,7 +5,7 @@
 import { addTokenPicker } from '../assets/token-picker.js';
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { KIND_WORDS, addTimes, bigMoves, kindOf, newState, poolsOf, readMoves, readToken, shareOf, tally } from '../lib/tools/big-holder-moves/src/big-holder-moves.js';
+import { KIND_WORDS, addTimes, bigMoves, kindOf, newState, poolsOf, poolsUnread, readMoves, readToken, shareOf, tally } from '../lib/tools/big-holder-moves/src/big-holder-moves.js';
 import { loadSiteFiles } from '../lib/tools/token-report-card/src/report.js';
 import { buildKnowledge } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { tierOf } from '../lib/tools/token-list/src/token-list.js';
@@ -65,13 +65,13 @@ function draw() {
   report(ui.summary, {
     items: [
       { value: nice(String(big.length)), label: `Big moves in the last ${nice(String(state.read.read))} history entries` },
-      { value: nice(String(t.sell)), label: 'Into a pool (sells)', tone: t.sell ? 'bad' : 'good' },
+      { value: nice(String(t.sell)), label: 'Into a pool (sells)', tone: t.sell ? 'bad' : state.unread ? 'warn' : 'good' },
       { value: nice(String(t.buy)), label: 'Out of a pool (buys)', tone: t.buy ? 'good' : undefined },
     ],
     says: big.length
-      ? `${t.sell || t.buy ? `Big holders sold ${part('sell')} of ${coins} into pools and bought ${part('buy')}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, but sold none into a pool.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : 'No big rush to sell.'} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
+      ? `${t.sell || t.buy ? `Big holders sold ${part('sell')} of ${coins} into pools and bought ${part('buy')}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
       : `No move of ${min * 100}% or more of all the coins in what was read. Try a smaller size, or read further back.`,
-    mood: rush ? 'warn' : 'info',
+    mood: rush || state.unread ? 'warn' : 'info',
     next: [],
   });
   ui.rows.replaceChildren(...big.slice(0, 200).map((m) => {
@@ -117,6 +117,7 @@ async function check() {
     Object.assign(state, {
       reader, token, info, read: newState(token),
       pools: poolsOf(token, isMainnetChainId(chainId) ? lists.files.koindxPairs : null),
+      unread: poolsUnread(isMainnetChainId(chainId), lists.files.koindxPairs),
       names: knowledge.names,
     });
     say('Reading the token\'s recent moves…');

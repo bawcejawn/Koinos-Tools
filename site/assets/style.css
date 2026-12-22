@@ -1687,3 +1687,6 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .dw-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0 0 1rem; }
 .dw-paths a.path-tile { text-decoration: none; }
 @media (max-width: 640px) { .dw-paths { grid-template-columns: 1fr; } }
+
+/* A tool whose contract is not on mainnet yet: the example and one button, until the person asks to practise. */
+.app-card.not-open > :not(.where, .sample, .actions) { display: none; }

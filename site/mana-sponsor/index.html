@@ -61,7 +61,7 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
 
     <section class="app-card steps-app" id="ms-app" aria-label="The tool">
-      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. Open any station by its address, or start your own.</p>
+      <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>.</p>
       <section class="step-card" id="ms-card">
         <h2 class="ms-ask">What do you want to do?</h2>
         <p class="hint">Sending on Koinos uses Mana. A station is a tank of Mana that pays for other wallets, so they can send with no KOIN.</p>
@@ -105,6 +105,7 @@
         </details>
 
         <div id="station-card" class="ms-dash" hidden>
+          <div id="station-notices" class="ms-more" role="status" hidden></div>
           <div class="ms-tank">
             <p id="station-name" class="ms-station-name"></p>
             <div class="ms-tank-head"><span class="ms-tank-icon" aria-hidden="true">⚡</span><p class="tank-label">Mana in the station now</p><span id="tank-state" class="ms-pill"></span></div>

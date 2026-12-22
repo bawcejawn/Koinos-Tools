@@ -410,6 +410,12 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [], 'nothing until a job is picked');
     assert.equal(await page.isVisible('nav.wizard-nav'), false);
+    // not on mainnet yet: the example and one button, no form that cannot work
+    assert.equal(await page.isVisible('nav.jobs'), false);
+    assert.equal(await page.isVisible('section.app-card .sample'), true);
+    await page.click('#practise');
+    assert.equal(await page.inputValue('#network'), 'local');
+    assert.equal(await page.isVisible('#practise'), false);
     for (const [name, last, picksDao] of [['vote', 2, true], ['ask', 3, true], ['make', 1, false]]) {
       await page.click(`nav.jobs [data-name="${name}"]`);
       assert.equal(await page.getAttribute(`nav.jobs [data-name="${name}"]`, 'aria-pressed'), 'true');

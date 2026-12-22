@@ -250,17 +250,31 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
 test('one line says what a station gives, and never promises Mana it can not pay', async () => {
   const { stationOffer } = await import('../src/mana-sponsor.js');
   const price = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
-  const open = { on: true, walletDay: 60n * MANA, targets: [{}] };
+  const open = { on: true, walletDay: 60n * MANA, poolDay: 100n * MANA, targets: [{}] };
+  const day = Math.floor(NOW / 86_400_000);
+  const row = (r) => normalizePlan({ sender: B, ...r });
+  const paid = (n) => row({ mana_per_day: String(BigInt(n) * MANA), until: String(NOW + 864e5) });
   const base = { info: { paused: false, rules: { keepMana: 100n * MANA } }, rc: 500n * MANA, prices: [price], open };
   assert.match(stationOffer(base), /^Any wallet can use 60 Mana a day free here, in the apps this station covers\.$/);
-  assert.match(stationOffer({ ...base, plan: { manaPerDay: 5n * MANA } }), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, plan: paid(5) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
   assert.match(stationOffer({ ...base, open: { on: true, walletDay: MANA, targets: [] } }), /buy Mana by the day/, 'open mode that covers no app gives nothing');
   assert.match(stationOffer({ ...base, open: { on: false } }), /buy Mana by the day/);
   assert.match(stationOffer({ ...base, open: { on: false }, prices: [{ ...price, active: false }] }), /only to wallets its owner adds/);
-  for (const plan of [null, { manaPerDay: 5n * MANA }]) {
-    assert.match(stationOffer({ ...base, plan, info: { ...base.info, paused: true } }), /paused/);
-    assert.match(stationOffer({ ...base, plan, rc: 100n * MANA }), /no Mana to give/);
+  for (const plan of [null, paid(5)]) {
+    assert.match(stationOffer({ ...base, plan, info: { ...base.info, paused: true } }, NOW), /paused/);
+    assert.match(stationOffer({ ...base, plan, rc: 100n * MANA }, NOW), /no Mana to give/);
   }
+  // What is true for this wallet today wins (review of PR 338): never a plan that ended, nor free play it can't use.
+  const gift = { gift_per_day: String(5n * MANA), gift_until: String(NOW + 864e5) };
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(500n * MANA), until: String(NOW - 1), ...gift }) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, open: { on: false }, prices: [], plan: row(gift) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, plan: row({ ...gift, day: String(day), used_today: String(5n * MANA), gift_used_today: String(5n * MANA) }) }, NOW), /has used its 5 Mana for today/);
+  assert.match(stationOffer({ ...base, plan: { ...paid(5), contracts: [A] } }, NOW), /only for the contracts its owner picked/);
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(5n * MANA), until: String(NOW - 1) }) }, NOW), /^Any wallet can use/, 'an ended plan gives nothing');
+  assert.match(stationOffer({ ...base, openWallet: { wallet: B, blocked: true } }, NOW), /^The owner stopped free Mana for your wallet\. You can buy/);
+  assert.match(stationOffer({ ...base, open: { ...open, day, usedDay: 100n * MANA } }, NOW), /^Today's free Mana is used up here/);
+  assert.match(stationOffer({ ...base, open: { ...open, day: day - 1, usedDay: 100n * MANA } }, NOW), /^Any wallet can use/, 'yesterday does not count');
+  assert.match(stationOffer({ ...base, openWallet: { wallet: B, day, usedDay: 60n * MANA } }, NOW), /has used its free 60 Mana for today/);
 });
 
 test('the Check before you sign box says where the money goes on a /4 station', () => {
@@ -370,4 +384,20 @@ test('a station is never read as good when the node will not say which chain it 
   assert.match(silent.reason, /did not say which chain/);
   const mainnet = await station(async () => MAINNET_CHAIN_ID_B64URL);
   assert.match(mainnet.reason, /KOIN contract that is not the real one/);
+});
+
+test('station notices: announced code with its date, and a check that did not finish; silent otherwise', async () => {
+  const { stationNotices } = await import('../src/mana-sponsor.js');
+  const { ALLOWANCE_UNCHECKED, TEMPLATE_SHA256 } = await import('../src/sponsor.js');
+  const upgrade = { pendingHash: TEMPLATE_SHA256, readyAt: BigInt(Date.UTC(2026, 11, 25, 21, 30)), expiresAt: BigInt(Date.UTC(2027, 0, 1, 21, 30)) };
+  const [announced, ...none] = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: '' });
+  assert.equal(none.length, 0);
+  assert.match(announced, /^🔧 New code is announced for this station: .*It can go in from 2026-12-25 21:30 UTC \(\w{3}, Dec 2[56], \d{1,2}:\d{2}\s[AP]M your time\)\. Until then the station keeps the code it has\.$/);
+  assert.ok(announced.includes(`${TEMPLATE} (fingerprint ${TEMPLATE_SHA256.slice(0, 12)}…), published by Koinos Tools`));
+  assert.match(stationNotices({ upgradeLevel: 'ready', upgrade })[0], /at any moment now, until 2027-01-01 21:30 UTC \(.* your time\)\./);
+  const both = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: ALLOWANCE_UNCHECKED });
+  assert.equal(both.length, 2);
+  assert.match(both[0], /^⚠️ This node could not check .*Don't buy a plan or send it KOIN/, 'the warning about money comes first');
+  for (const upgradeLevel of ['upgradeable', 'sealed']) assert.deepEqual(stationNotices({ upgradeLevel, upgrade, allowanceWarning: '' }), []);
+  assert.deepEqual(stationNotices(null), []);
 });

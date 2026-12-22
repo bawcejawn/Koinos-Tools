@@ -356,11 +356,17 @@ export function formatUsdPrice(n) {
   return n >= 1 ? formatUsd(n) : `$${Number(n.toPrecision(3))}`;
 }
 
+/** Thousands commas for people to read: "123733.4333 KOIN" -> "123,733.4333 KOIN". */
+export const withCommas = (text) => String(text).replace(/^\d+/, (whole) => BigInt(whole).toLocaleString('en-US'));
+
+/** A dollar value for a big tile: no cents from $1,000, so it fits one line on a phone. */
+export const formatUsdShort = (n) => (n >= 1000 ? `$${Math.round(n).toLocaleString('en-US')}` : formatUsd(n));
+
 // KOIN raw units -> short text (at most 4 decimals, more for tiny amounts).
 export function formatKoin(raw) {
   if (raw === null || raw === undefined) return '–';
   const v = BigInt(raw);
   if (v > 0n && v < E8 / 10000n) return `${formatAmount(v, 8)} KOIN`;
   const rounded = (v + 5000n) / 10000n; // to 4 decimals
-  return `${formatAmount(rounded, 4)} KOIN`;
+  return withCommas(`${formatAmount(rounded, 4)} KOIN`);
 }

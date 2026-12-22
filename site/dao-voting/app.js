@@ -80,6 +80,10 @@ function fillContract() {
     $('where').className = 'where good';
     $('where').textContent = 'Votes are recorded on Koinos mainnet. You approve each step in your own wallet.';
   }
+  // Nothing can be sent on mainnet yet: show what a vote looks like and one button, not a form that cannot work.
+  const waiting = mainnet && !DEPLOYMENTS.mainnet && !state.practising;
+  document.querySelector('section.app-card').classList.toggle('not-open', waiting);
+  $('practise-row').hidden = !waiting;
   $('contract-fold').querySelector('details').open = !mainnet || !DEPLOYMENTS.mainnet; // folded only once there is nothing to pick or paste
   $('contract-note').textContent = mainnet
     ? DEPLOYMENTS.mainnet ? '' : 'The shared DAO contract is not on Koinos mainnet yet. Pick the local test chain above to practise.'
@@ -657,6 +661,12 @@ for (const id of ['dao-contract', 'dao', 'custom-url', 'wallet']) $(id).addEvent
 for (const id of ['dao-contract', 'custom-url', 'wallet']) $(id).addEventListener('input', unreviewCreate);
 for (const id of ['title', 'link', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
 for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'create-unverified-ok']) $(id).addEventListener('input', unreviewCreate);
+$('practise').addEventListener('click', () => {
+  state.practising = true; // the steps stay, whichever network is picked next
+  $('network').value = 'local';
+  $('network').dispatchEvent(new Event('change', { bubbles: true }));
+  document.querySelector('nav.jobs').scrollIntoView({ block: 'start' });
+});
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 // ?network=local or ?rpc=http://127.0.0.1:port; ?contract=1... (test chains); ?dao=3; ?proposal=3 opens a vote.

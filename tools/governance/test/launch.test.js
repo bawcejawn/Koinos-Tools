@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Writer, fromBase58, fromBase64, toBase64url, toHex } from '../src/proto.js';
 import {
   CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, headline, meaning, launchOf, readLaunchedCode, sameChanges, summarize,
-  twinsOf, voteConfig,
+  twinsOf, voteConfig, votesPct,
 } from '../src/governance.js';
 import { issueBody, report } from '../src/cli.js';
 import { NOTES_STANDARD, noteFor, validateNotes } from '../src/notes.js';
@@ -174,4 +174,13 @@ test('issue and terminal report: note, twins and the block producer lines', () =
   const out = report({ head, proposals: [a, b], url: 'https://n.example', notes });
   assert.match(out, /In plain words: It upgrades KOIN\./);
   assert.match(out, /Same changes as 0x122001010101…0101: if either passes/);
+});
+
+test('the share of yes votes is rounded down: 100% only once every vote is there', () => {
+  assert.equal(votesPct({ tally: 0, threshold: 60 }), '0%');
+  assert.equal(votesPct({ tally: 59, threshold: 60 }), '98%');
+  assert.equal(votesPct({ tally: 99_999, threshold: 100_000 }), '99%');
+  assert.equal(votesPct({ tally: 60, threshold: 60 }), '100%');
+  assert.equal(votesPct({ tally: 70, threshold: 60 }), '100%');
+  assert.equal(votesPct({ tally: 5, threshold: 0 }), '0%');
 });
