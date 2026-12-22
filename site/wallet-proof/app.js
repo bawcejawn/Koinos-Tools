@@ -158,10 +158,14 @@ $('make-challenge').addEventListener('click', () => {
 
 // ---- check ----
 
+let round = 0; // a check only speaks for the name and code it started with
 async function check() {
+  if (!state.proof) return; // a damaged link: the red line above says so
+  const mine = ++round;
   const expect = $('expect').value.trim();
   const name = cleanText($('expect-name').value, LIMITS.asker); // the same cleaning the check uses: blanks are no name
   const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: name });
+  if (mine !== round) return; // the name or code changed meanwhile
   const missing = [name ? '' : 'your name', expect ? '' : 'the code you gave'].filter(Boolean).join(' and ');
   const todo = r.proof?.asker && r.proof?.challenge ? `Type ${missing} below.` : 'It names nobody or has no code: ask for a new one with a challenge link.';
   // Green only with your own challenge code AND your own name in it: without the code a proof could be an old one
@@ -196,7 +200,9 @@ $('recheck').addEventListener('click', () => check());
 // A verdict is about the name and code it was checked with: other words need a new check.
 for (const id of ['expect-name', 'expect']) {
   $(id).addEventListener('input', () => {
-    if (!$('verdict').classList.contains('good')) return;
+    round += 1;
+    if (!state.proof) return;
+    for (const old of ['findings', 'checked']) $(old).replaceChildren();
     $('verdict').className = 'answer unsure';
     $('verdict').replaceChildren(el('p', {}, el('strong', { text: 'You changed the name or code. Press Check again.' })));
   });

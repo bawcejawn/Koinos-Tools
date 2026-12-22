@@ -19,7 +19,9 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
+import { createReader } from '../../kit/src/chain-read.js';
 import { POLLS_ABI } from '../src/abi.js';
+import { countAgain } from '../src/recount.js';
 import { buildAttackContract } from './build-test-contracts.js';
 import {
   NEW_POLLS_ON_MAINNET, RESULTS_NOTE, TEMPLATE_SHA256, buildDeployOperations, buildOpenOperations, buildVoteOperations, deployPoll, listItems, readItem, readPoll, readVote,
@@ -236,6 +238,12 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     // alice moves 400 TKN to carol: her vote still counts 1000 until someone recounts
     await transfer(alice, C, 400n * E8);
     assert.equal((await readItem({ provider, address: P, id: 2n })).up, 1000n * E8);
+    // counting everyone again shows the true count without a transaction, and the poll itself stays as it was
+    const again = () => countAgain({ reader: createReader({ network: 'custom', nodes: [nodeUrl] }), poll: P, readItem: () => readItem({ provider, address: P, id: 2n }) });
+    let counted = await again();
+    assert.deepEqual([counted.up, counted.down, counted.voters], [600n * E8, 10n * E8, 2]);
+    assert.deepEqual(counted.changed, [{ voter: A, choice: 'up', was: 1000n * E8, now: 600n * E8 }]);
+    assert.equal((await readItem({ provider, address: P, id: 2n })).up, 1000n * E8);
     const rc = await act(carol, { action: 'recount', id: 2n, voter: A });
     t.diagnostic(`recount used ${rc.rcUsed} rc`);
     q = await readItem({ provider, address: P, id: 2n });
@@ -252,6 +260,9 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await transfer(carol, A, 10n * E8);
     await act(carol, { action: 'vote', id: 2n, choice: 'down' });
     assert.deepEqual(await readVote({ provider, address: P, id: 2n, voter: C }), { choice: 'down', weight: 400n * E8 });
+    // bob's vote is gone, carol voted twice: each counts once
+    counted = await again();
+    assert.deepEqual([counted.up, counted.down, counted.voters], [610n * E8, 400n * E8, 2]);
     await assert.rejects(act(alice, { action: 'recount', id: 1n, voter: A }), /Only token-weighted/);
     await assert.rejects(act(alice, { action: 'recount', id: 2n, voter: B }), /no vote/);
     assert.match(await raw(alice, [await op(P, 'recount', { item: '1', voter: A })]), /only token-weighted/);
@@ -400,7 +411,6 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
     await page.selectOption('#wallet', A);
-    await page.click('summary:has-text("Make a new poll")');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.selectOption('#new-owner', A);
     await page.selectOption('#deploy-account', NEW);
@@ -417,6 +427,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await waitFor(page, 'about', /community poll/);
     assert.equal(await page.locator('#about b').count(), 0, 'names are text, never HTML');
     assert.match(await page.textContent('#about'), /<b>Page club<\/b>/);
+    assert.equal(await page.locator('#poll-sample').count(), 0, 'the example leaves once a real poll is open');
     if (!NEW_POLLS_ON_MAINNET) assert.ok((await page.textContent('#about')).includes(RESULTS_NOTE));
 
     // 2. ask a question
@@ -458,5 +469,27 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     q = await readItem({ provider, address: NEW, id: 1n });
     assert.deepEqual([q.up, q.down, q.voters], [1n, 0n, 1]);
     assert.deepEqual(voter.errors, []);
+
+    // 5. a question that counts a token: never called final, and anyone can count everyone again without a wallet
+    const looker = await openPage([]);
+    await looker.page.goto(`${base}/community-polls/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&poll=${P}&item=2`);
+    await waitFor(looker.page, 'items', /Not a final result/);
+    await looker.page.click('#items .count-again');
+    await waitFor(looker.page, 'items', /Counted again just now: 👍 610 .*👎 400 /);
+    assert.match(await looker.page.textContent('#items'), new RegExp(`1 vote is out of date\\.\\s*Go by this count, not the total above\\..*${A}: counted 600 .*holds 610 `));
+    assert.equal(await looker.page.locator('#items .recounted button:text-is("Correct it")').count(), 1);
+    // a first press before a new count is forgotten: the fresh button asks again
+    await looker.page.click('#items .recounted button');
+    await waitFor(looker.page, 'vote-status', /Press it again/);
+    await looker.page.click('#items .count-again');
+    await looker.page.waitForFunction(() => document.getElementById('vote-status').textContent === '' && document.querySelector('#items .recounted button'));
+    await looker.page.click('#items .recounted button');
+    await waitFor(looker.page, 'vote-status', /Press it again/);
+    // a vote cast after the question was shown: the page says so and never calls its old total right
+    await act(alice, { action: 'vote', id: 2n, choice: 'down' });
+    await looker.page.click('#items .count-again');
+    await waitFor(looker.page, 'items', /Votes changed since this question was shown\..*Go by this count/);
+    assert.doesNotMatch(await looker.page.textContent('#items .recounted'), /was right/);
+    assert.deepEqual(looker.errors, []);
   });
 });

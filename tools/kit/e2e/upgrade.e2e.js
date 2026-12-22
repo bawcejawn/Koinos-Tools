@@ -32,6 +32,8 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { fileURLToPath } from 'node:url';
 
+const GET_ALLOWANCES = 0x8fa16456; // KCS-4 get_allowances
+
 const PROJECT = 'koinos-tools-upgrade-rule-test';
 const RPC_PORT = 8760;
 const DAY = 24 * 3600 * 1000;
@@ -401,6 +403,21 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await panelButton('announce').click();
       await textIs('#upgrade-panel', /Done \(block \d+\)/);
       assert.equal((await readUpgrade({ provider, contract: S, abi: MANA_SPONSOR_ABI })).pendingHash, station.TEMPLATE_SHA256);
+      // Anyone who opens the station now sees the announcement and its date, with nothing to unfold.
+      const visitor = await browser.newPage();
+      await visitor.goto(url);
+      await visitor.waitForFunction(() => /Station read/.test(document.getElementById('look-status').textContent), null, { timeout: 60_000 });
+      const { readyAt } = await readUpgrade({ provider, contract: S, abi: MANA_SPONSOR_ABI });
+      const day = new Date(Number(readyAt)).toISOString().replace('T', ' ').slice(0, 16);
+      assert.ok(await visitor.isVisible('#station-notices p'));
+      assert.match(await visitor.textContent('#station-notices'), new RegExp(`New code is announced .*It can go in from ${day} UTC`));
+      // A node that can't check the station's permissions: its warning is in sight too, and nothing is sold.
+      await visitor.route(nodeUrl.replace(/\/?$/, '/**'), (route) => (route.request().postData()?.includes(`"entry_point":${GET_ALLOWANCES}`) ? route.abort() : route.fallback()));
+      await visitor.goto(url);
+      await visitor.waitForFunction(() => /Station read/.test(document.getElementById('look-status').textContent), null, { timeout: 60_000 });
+      assert.equal(await visitor.locator('#station-notices p:visible').count(), 2);
+      assert.match(await visitor.textContent('#station-notices'), /could not check whether .*Don't buy a plan or send it KOIN/);
+      await visitor.close();
       // Too early: the page says so, nothing changes.
       await panelButton('upload').click();
       await textIs('#upgrade-panel', /notice/i);
@@ -408,6 +425,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await chain.skipTime(Number(NOTICE_MS) + 60_000);
       await page.goto(url);
       await textIs('#look-status', /Station read/);
+      await textIs('#station-notices', /New code is announced .*at any moment now/);
       await page.click('#connect');
       await page.selectOption('#wallet', O);
       await page.click('summary:has-text("Upgrades")');
@@ -427,6 +445,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await page.goto(url);
       await textIs('#look-status', /Station read/);
       await textIs('#station-facts', /Free stakes: off/);
+      assert.ok(await page.isHidden('#station-notices'), 'the new code is in: no news left');
       await page.click('#connect');
       await page.selectOption('#wallet', O);
       await page.waitForFunction(() => !document.getElementById('owner-tools').hidden);

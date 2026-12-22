@@ -51,44 +51,36 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Have the tokens and some Mana in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>. In <strong>1. Your wallet</strong> click <strong>Connect Kondor</strong>.</li>
-      <li>In <strong>2. The token</strong>, paste its address and click <strong>Check the token</strong>. Every line must show ✓.</li>
-      <li>In <strong>3. Who gets it</strong>, paste <code>address, amount</code> lines, upload a .csv, or pick <strong>Holders of a token</strong>. Click <strong>Check the list</strong>.</li>
-      <li>In <strong>4. Send or let people claim</strong>, pick one and accept in Kondor (a free test run first).</li>
+      <li>In <strong>Which token?</strong>, paste its address and click <strong>Check the token</strong>. Every line must show ✓.</li>
+      <li>In <strong>Who gets it?</strong>, paste <code>address, amount</code> lines, upload a .csv, or pick <strong>Holders of a token</strong>.</li>
+      <li>Click <strong>Connect Kondor</strong> (<a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">get it here</a>), with the tokens and some Mana in that wallet, then <strong>Check the list</strong>.</li>
+      <li>In <strong>Send</strong>, press <strong>Start the airdrop</strong> and accept in Kondor (a free test run first).</li>
       <li>When done, click <strong>Download the report</strong>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. How much depends on your token and how many wallets: the free test run tells you before anything is sent. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Sent tokens cannot be taken back: check the list first.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Every token is checked before anything is sent. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+    <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> Every token is checked first, and you approve every step in your own wallet.</p>
     <section class="step-card">
-    <h2>1. Your wallet</h2>
-    <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
-      </div>
-      <label for="sender">Sending wallet</label>
-      <div class="row">
-        <input id="sender" type="text" placeholder="Click Connect Kondor" autocomplete="off" spellcheck="false" maxlength="40" readonly>
-        <button id="connect" type="button" class="secondary">Connect Kondor</button>
-      </div>
-    </div>
-    </section>
-
-    <section class="step-card">
-    <h2>2. The token</h2>
+    <h2>1. Which token?</h2>
     <div class="form">
       <label for="token">Token address</label>
       <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       <button id="audit" type="button">Check the token</button>
+      <details class="advanced">
+        <summary>Advanced: network</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
+        </div>
+      </details>
     </div>
     <div id="audit-box" class="answer" hidden>
       <p id="audit-verdict"></p>
@@ -98,7 +90,7 @@
     </section>
 
     <section class="step-card">
-    <h2>3. Who gets it</h2>
+    <h2>2. Who gets it?</h2>
     <div class="form">
       <fieldset class="choice">
         <legend>Send to</legend>
@@ -134,6 +126,11 @@
         <label><input id="skip-contracts" type="checkbox" checked> Leave out contracts (pools, exchanges and apps)</label>
       </div>
 
+      <label for="sender">Wallet that sends the tokens</label>
+      <div class="row">
+        <input id="sender" type="text" placeholder="Click Connect Kondor" autocomplete="off" spellcheck="false" maxlength="40" readonly>
+        <button id="connect" type="button" class="secondary">Connect Kondor</button>
+      </div>
       <button id="plan" type="button">Check the list</button>
     </div>
     <section id="plan-box" hidden>
@@ -148,9 +145,9 @@
     </section>
 
     <section class="step-card">
-    <h2>4. Send or let people claim</h2>
+    <h2>3. Send</h2>
     <div class="form">
-      <fieldset class="choice">
+      <fieldset class="choice" id="deliver-choice">
         <legend>How people get the tokens</legend>
         <label><input type="radio" name="deliver" value="send" checked> Send to everyone now (you pay all the Mana)</label>
         <label><input type="radio" name="deliver" value="claim"> Let people claim them (not live on mainnet yet)</label>
