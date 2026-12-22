@@ -64,3 +64,6 @@ ul.partners .partner-goal { font-size: 1.15rem; font-weight: 800; margin: 0 0 .1
 /* The invoice's heading in the picture: a plain line, because it is not a real invoice yet. */
 .paper .paper-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 .25rem; }
 .try-it .result:empty { display: none; }
+/* On a phone the one column never grows wider than the page, however long an address or transaction id in it is. */
+.try-it { grid-template-columns: minmax(0, 1fr); }
+.try-it .result { overflow-wrap: anywhere; }

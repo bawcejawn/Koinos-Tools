@@ -146,6 +146,13 @@ test('phone: the message of a press shows right by its button', async () => {
       }, [button, message]);
       assert.ok(gap !== null, `${id}: the message is on screen, not in a folded part`);
       assert.ok(gap >= 0 && gap < 200, `${id}: the message is ${Math.round(gap)}px below its button`);
+      // A transaction id in the message, and the picture gone (as after an answer): still no wider than the phone.
+      const wide = await page.evaluate((m) => {
+        document.querySelector(m).textContent = `Sent in transaction 0x1220${'ab12'.repeat(20)}.`;
+        for (const s of document.querySelectorAll('.sample')) s.hidden = true;
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      }, message);
+      assert.ok(wide <= 1, `${id}: a long message makes the page ${wide}px too wide`);
     }
   } finally {
     await context.close();
