@@ -307,15 +307,19 @@ async function loadCode() {
 }
 
 // The set-up box says, from the chain's live prices, how much KOIN the new basket account needs (like gift links).
+let costRead = 0; // review 2026-12-22: a slow answer for a network no longer picked must not land last
 async function showDeployCost() {
   const net = pickNetwork();
+  const mine = ++costRead;
   $('deploy-cost').textContent = '⚡ Mana: reading the upload price…';
   try {
     if (!state.bytecode) state.bytecode = await loadCode();
     const need = await basketUploadKoin(net.rpc, state.bytecode);
+    if (mine !== costRead) return;
     $('deploy-cost').textContent = `⚡ Mana: the upload needs about ${formatUnits(need, 8)} KOIN on the NEW basket account (from ${net.label}'s prices right now). `
       + 'Send that, plus a little if you like: what is left after the set-up stays on the basket as its free KOIN. If Kondor says there is not enough Mana, add 1 KOIN and press again: a refused try costs nothing.';
   } catch (e) {
+    if (mine !== costRead) return;
     $('deploy-cost').textContent = `⚡ Mana: could not read the price right now (${describeError(e)}). Close and open this section to try again.`;
   }
 }

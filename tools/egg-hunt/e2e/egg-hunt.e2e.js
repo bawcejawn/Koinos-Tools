@@ -91,6 +91,33 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('upload price: a slow answer for a network no longer picked never lands last (review 2026-12-22)', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: {
+      'chain.get_resource_limits': async () => {
+        await new Promise((r) => setTimeout(r, 1500));
+        return { resource_limit_data: { disk_storage_cost: '61006', network_bandwidth_cost: '9233', compute_bandwidth_cost: '47' } };
+      },
+    } });
+    await page.goto(`${base}?steps=all`);
+    await page.click('summary:text("Make a new basket (once)")');
+    await page.waitForFunction(() => /reading the upload price/.test(document.getElementById('deploy-cost').textContent));
+    // switch to the local test chain while mainnet's slow answer is still coming (the local node is not there: it fails fast)
+    await page.evaluate(() => {
+      const s = document.getElementById('network');
+      s.value = 'local';
+      s.dispatchEvent(new Event('change'));
+    });
+    await page.waitForFunction(() => /could not read the price/.test(document.getElementById('deploy-cost').textContent));
+    await page.waitForTimeout(2500); // mainnet's answer has come back by now
+    assert.match(await page.textContent('#deploy-cost'), /could not read the price/);
+    assert.doesNotMatch(await page.textContent('#deploy-cost'), /Koinos mainnet's prices/);
+    // the only error is the blocked local node itself
+    assert.deepEqual(seen.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)), []);
+    await page.close();
+  });
+
   await t.test('a wallet that says no: a plain message, nothing breaks', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
