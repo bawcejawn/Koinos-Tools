@@ -7,6 +7,7 @@
 // nobody else runs, a brand-new maker). The page reads only that file.
 
 import { auditFamilies, hasFingerprint } from '../../chain-memory/src/summary.js';
+import { sameNameGroup } from '../../token-list/src/same-names.js';
 
 export const NEW_STANDARD = 'koinos-new-on-chain/1';
 export const DAYS = 30;
@@ -53,8 +54,7 @@ export function timeKeeper(index, uploads) {
 }
 
 function sameNameFlags(sameNames, address, symbol) {
-  const look = String(symbol ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const group = look ? sameNames?.names?.find((n) => n.look === look) : null;
+  const group = sameNameGroup(sameNames?.names ?? [], symbol);
   if (!group) return [];
   const flags = [];
   if (group.tokens.some((a) => a !== address) && group.verified !== address) flags.push('copied-name');
