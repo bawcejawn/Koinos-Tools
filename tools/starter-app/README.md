@@ -22,6 +22,10 @@ Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and ch
 ## How it works
 
 - `template/`: the app a builder copies (its own README, `npm start`, `npm test`, `npm run build`).
+  - `npm run practice` (`practice.js`, `practice-wallet.js`): the same app on the local test chain kit with a throwaway key and
+    fake coins. Refuses mainnet, and is never in `npm run build`.
+  - `send.js`: any contract call through the preview, the wallet, who pays the Mana, and the block's receipt.
+    `mana-station.js`: asks a Mana Station if it pays (`would_pay`), before the person signs.
   - `config.js` settings; `app.js` the page; `koinos.js` tested helpers (amounts, addresses, Mana limit, plain errors);
     `connect-button-kit.js` an exact copy of [the kit](../connect-button-kit/); `serve.js` serves only the app's files on
     127.0.0.1 and writes `dist/`.
@@ -40,4 +44,5 @@ Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and ch
   the site's library versions, the kit and the preview hash (`test/`).
 - `npm run test:starter-app` (Playwright's Chromium): the page and the demo in a browser.
 - `npm run test:starter-app-chain` (Docker): the template on a local chain: connect, balances, a send through the real
-  preview box and a stand-in Kondor, Cancel, the wallet saying no, a wallet that hands back another transaction, no preview box, typos and too-big amounts stopped first.
+  preview box and a stand-in Kondor, Cancel, the wallet saying no, a wallet that hands back another transaction, no preview box, typos and too-big amounts stopped first, a Mana Station paying or refusing,
+  a lost answer after sending, and practice mode.

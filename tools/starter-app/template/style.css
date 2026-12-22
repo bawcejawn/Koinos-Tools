@@ -21,3 +21,4 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .status.bad, [data-tone="bad"] { color: #b3261e; background: #fde8e6; padding: .3rem .5rem; border-radius: 6px; }
 [hidden] { display: none !important; }
 footer { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #56607a; font-size: .9rem; }
+#messages { margin: .75rem 0 0; padding-left: 1.25rem; overflow-wrap: anywhere; }

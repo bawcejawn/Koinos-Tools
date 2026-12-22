@@ -32,4 +32,7 @@ test('start adds the name service, so set-ups that look up "koin" work on `npm r
   const start = source.slice(source.indexOf('async function start('), source.indexOf('async function fund('));
   assert.match(start, /await chain\.installNameService\(\)/);
   assert.match(start, /Name service:/);
+  // Ctrl+C must not wait for it, and a busy faucet port leaves nothing running.
+  assert.doesNotMatch(start, /starting = chain\.installNameService/);
+  assert.match(start, /faucetPort = await listen\([^\n]*\n  \} catch \(error\) \{\n    await chain\.stop\(\)/);
 });

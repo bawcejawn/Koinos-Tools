@@ -15,7 +15,7 @@ See whether the code a Koinos contract runs was built from public source code.
 2. A **record** names a public commit, a Docker image pinned by digest, and the install and build
    commands. Records live in `site/source-verification/records/<fingerprint>.json`.
 3. Anyone can rebuild every record from scratch in Docker (`npm run verify-source -- rebuild-all`, by hand: it downloads
-   the public sources, so it is not a CI job, audit AB-144) and
+   the public sources, so it never runs by itself, audit AB-144) and
    fails if any fingerprint differs. So every published record is proven.
 4. The page (and `checkContract`) reads a contract's fingerprint and looks for a record with
    exactly that fingerprint: **verified**, **not verified**, or **code changed** (the address was
@@ -90,7 +90,7 @@ const result = await checkContract({ provider, address, records: registry() });
   characters). The image must be pinned by digest. Builds may use the network, because Koinos
   builds download the protobuf compiler; that also means they could reach network services
   running on your computer (on Windows and Mac, through `host.docker.internal`). They cannot read
-  any of your files except the downloaded source. Stop other local services, or rebuild in CI, if
+  any of your files except the downloaded source. Stop other local services, or rebuild on another computer, if
   that matters to you.
 - Git downloads only commits that are on a branch or tag of the named repository (GitHub also
   serves commits that exist only in a fork through the main address; those are refused), never asks
@@ -113,8 +113,8 @@ const result = await checkContract({ provider, address, records: registry() });
 - `npm run test:source-verification` (needs Docker and git) starts a local chain, checks the
   fingerprints the chain gives for KOIN, TKN and the `get_contract_metadata` contract, rebuilds a tiny
   contract from a git repository in Docker, deploys it, checks it is verified, upgrades it and checks
-  it is reported as changed, then drives the page in a real browser (Chromium). CI runs it on Linux.
-- `rebuild-all` rebuilds every published record (by hand; never in CI, since it downloads sources).
+  it is reported as changed, then drives the page in a real browser (Chromium).
+- `rebuild-all` rebuilds every published record (by hand only, since it downloads sources).
 
 ## The first records, and what we found
 

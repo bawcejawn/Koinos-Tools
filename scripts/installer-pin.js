@@ -130,6 +130,18 @@ export const SHOWN_IN = Object.freeze([
   'tools/local-chain/README.md', 'site/local-chain/index.html', 'site/local-chain/install-koinos-test-chain.cmd',
   'docs/mainnet-readiness.md', 'tools/token-list/README.md', 'tools/starter-app/src/starter-app.js',
   'tools/starter-app/README.md', 'site/starter-app/index.html',
+  // The developer pages' "npm install github:…#<commit>" line (tests/developer-examples.test.js).
+  'tools/koilib-fixes/README.md', 'site/koilib-fixes/index.html',
+  'site/abi-registry/index.html',
+  'site/contract-finder/index.html',
+  'site/known-contracts/index.html',
+  'site/contract-diff/index.html',
+  'site/fast-tx-research/index.html',
+  'site/event-decoder/index.html',
+  'site/mana-budget/index.html',
+  'site/game-kit/index.html',
+  'site/fair-game-helpers/index.html',
+  'site/predeploy-check/index.html',
 ]);
 const htmlEscape = (s) => s.replaceAll('&', '&amp;');
 

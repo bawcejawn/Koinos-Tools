@@ -9,7 +9,7 @@ Page: https://koinos-tools.pages.dev/game-kit/
   upload new code to it or act as it. It never calls another contract and holds no tokens.
   `contract/messages.js` is the one place its messages and methods are written; `node scripts/contract-codegen.js
   tools/game-kit/contract` writes the .proto, the ABI, the entry code and `src/abi.js`. `contract/wasm.sha256` is the
-  fingerprint of the build CI makes.
+  fingerprint of the published build (`npm run build:game-kit-contract` makes the same).
   - `check_in(player)`: once per UTC day, signed by the player. The next day grows the streak; a gap restarts it.
     Streaks of 3, 7, 30 and 100 days earn badges 1 to 4.
   - `post_score(board, player, score)`: higher than the player's best on that board. By the player, or by the owner
