@@ -88,7 +88,8 @@ test('every "set up your own" page has the payer picker, a way in from step 1 an
     assert.match(app, /payerSigner: payer \? kondorSigner\(payer/, id);
     if (id !== 'dao-voting') {
       assert.match(html, /data-open-box="setup-box"/, id);
-      assert.match(html, /<details id="setup-box">/, id);
+      assert.match(html, /<section class="step-card" id="setup-box">/, id);
+      assert.match(app, /networkLine\(\$\('network'\), \$\('where'\)\)/, `${id}: the top line says which network, also on a test chain`);
     }
   }
 });

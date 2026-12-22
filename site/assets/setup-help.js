@@ -91,12 +91,16 @@ export function signSteps(separate, fingerprint = '') {
   };
 }
 
-// Buttons with data-open-box="<id of a <details>>" open that box and bring it into view; data-press="<id>" presses
+// Buttons with data-open-box="<id>" bring that box into view: a <details> opens, a step opens in the step guide
+// (wizard.js follows the #id). data-press="<id>" presses
 // another button of the page (Connect Kondor sits in step 1, far from a box at the bottom).
 globalThis.document?.addEventListener('click', (e) => {
   const open = e.target.closest?.('[data-open-box]');
   const box = open && document.getElementById(open.dataset.openBox);
-  if (box) {
+  if (box?.matches('.step-card')) {
+    if (location.hash === `#${box.id}`) history.replaceState(null, '', location.pathname + location.search);
+    location.hash = box.id;
+  } else if (box) {
     box.open = true;
     box.scrollIntoView({ block: 'start', behavior: 'smooth' });
     box.querySelector('summary')?.focus({ preventScroll: true });
@@ -104,6 +108,22 @@ globalThis.document?.addEventListener('click', (e) => {
   const press = e.target.closest?.('[data-press]');
   if (press) document.getElementById(press.dataset.press)?.click();
 });
+
+/**
+ * Keeps the line that says where a page runs true: on a test network it says so, and the folded network choice opens.
+ * network: the network <select>; line: the page's #where line, which describes mainnet.
+ */
+export function networkLine(network, line) {
+  const own = [line.className, ...line.childNodes];
+  const show = () => {
+    const mainnet = network.value === 'mainnet';
+    line.className = mainnet ? own[0] : 'where unsure';
+    line.replaceChildren(...(mainnet ? own.slice(1) : ['🧪 Practice: you are on a test chain with fake coins, not on Koinos mainnet.']));
+    if (!mainnet) network.closest('details')?.setAttribute('open', '');
+  };
+  network.addEventListener('change', show);
+  show();
+}
 
 /**
  * Shows a message right under the button that was pressed. On a page with steps the status line can be in another step,

@@ -458,7 +458,6 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
     await page.selectOption('#wallet', A);
-    await page.click('summary:has-text("Make a new poll")');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.selectOption('#new-owner', A);
     await page.selectOption('#deploy-account', NEW);

@@ -772,7 +772,6 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
     await page.selectOption('#wallet', ALICE);
-    await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
     assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
     await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });

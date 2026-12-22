@@ -8,7 +8,7 @@ import {
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -592,6 +592,7 @@ if (params.get('rpc')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 showPaused();
 if (ADDRESS.test(params.get('poll') ?? '')) $('poll').value = params.get('poll');
 if (/^\d{1,19}$/.test(params.get('item') ?? '')) $('item-id').value = params.get('item');

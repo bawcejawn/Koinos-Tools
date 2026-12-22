@@ -310,7 +310,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
   const page = await context.newPage();
   const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
   try {
-    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'raffle/', 'cross-chain-swap/']) {
+    for (const path of ['airdrop/', 'token-launch/', 'raffle/', 'cross-chain-swap/']) {
       await page.goto(`${base}${path}`);
       await page.waitForSelector('nav.wizard-nav');
       const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
@@ -358,12 +358,48 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.goto(`${base}dao-voting/?steps=all`);
     await page.waitForTimeout(200);
     assert.equal((await shown()).length, 4, '?steps=all shows every step');
+    // the other "make your own" pages: each job shows its own steps, and only what that job needs
+    const JOBS = {
+      'multisig/': { approve: [0, 1, 3], send: [0, 2, 3], make: [0, 4] },
+      'token-lock/': { lock: [0, 1, 4], find: [0, 2, 4], stake: [0, 3, 4], make: [0, 5] },
+      'community-polls/': { vote: [0, 1], ask: [0, 2], make: [0, 3] },
+    };
+    const ASKS = { 'multisig/': '#ms-address', 'token-lock/': '#locker', 'community-polls/': '#poll' };
+    for (const [path, list] of Object.entries(JOBS)) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+      assert.deepEqual(await shown(), [], `${path}: nothing until a job is picked`);
+      for (const [name, steps] of Object.entries(list)) {
+        await page.click(`nav.jobs [data-name="${name}"]`);
+        assert.equal(await page.isVisible(ASKS[path]), name !== 'make', `${path} ${name}: asks for an address only when it needs one`);
+        for (const [at, k] of steps.entries()) {
+          assert.deepEqual(await shown(), [k], `${path} ${name}`);
+          assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step ${at + 1} of ${steps.length}: `));
+          if (at < steps.length - 1) await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+        }
+      }
+      // "Set one up" beside the empty address box opens the set-up step, also a second time
+      for (let i = 0; i < 2; i += 1) {
+        await page.click('nav.jobs button >> nth=0');
+        await page.click('[data-open-box="setup-box"]');
+        await page.waitForSelector('#setup-box:visible');
+        assert.equal(await page.getAttribute('nav.jobs [data-name="make"]', 'aria-pressed'), 'true', path);
+      }
+      // a test network says so on the top line and opens the folded choice
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
+      await page.goto(`${base}${path}?network=local&step=1`);
+      await page.waitForFunction(() => /you are on a test chain/.test(document.getElementById('where').textContent));
+      assert.equal(await page.isVisible('#network'), true);
+      await page.selectOption('#network', 'mainnet');
+      assert.match(await page.textContent('#where'), /Koinos mainnet/);
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
+    }
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');
     // a result filled in after a click opens the step that holds it
     await page.goto(`${base}token-lock/`);
-    await page.waitForSelector('nav.wizard-nav');
+    await page.click('nav.jobs [data-name="lock"]');
     await page.click('.wizard-chips li:nth-child(2) button');
     await page.$eval('#review', (box) => { box.textContent = 'You are about to: lock 5 test tokens'; });
     await page.waitForFunction(() => !document.querySelector('#review').closest('section.step-card').hidden);
@@ -654,7 +690,7 @@ test('a jump inside a page stops below the top bar; the footer is one row of gro
       await page.goto(`${base}multisig/?steps=all`);
       await page.waitForSelector('.site-foot', { state: 'attached' });
       const { bar, top } = await page.evaluate(() => {
-        const fold = [...document.querySelectorAll('main details > summary')].find((s) => /Set up a new multisig/.test(s.textContent));
+        const fold = document.querySelector('#setup-box h3');
         fold.scrollIntoView({ block: 'start' });
         return { bar: document.querySelector('.site-bar').getBoundingClientRect().bottom, top: fold.getBoundingClientRect().top };
       });

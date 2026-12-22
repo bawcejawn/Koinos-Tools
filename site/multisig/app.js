@@ -10,7 +10,7 @@ import {
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -517,6 +517,7 @@ if (params.get('rpc')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 setBusy(false);
 loadCode();
 if (ADDRESS.test(params.get('wallet') ?? '')) {

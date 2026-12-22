@@ -686,7 +686,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
     // The way in for someone with no multisig yet: the button in step 1 opens the set-up box.
     await page.click('[data-open-box="setup-box"]');
-    await page.waitForSelector('#setup-box[open]');
+    await page.waitForSelector('#setup-box #setup-name:visible');
     await page.selectOption('#setup-account', PAGE_MS);
     assert.equal(await page.inputValue('#setup-payer'), await page.inputValue('#me'), 'the wallet in use pays by default');
     assert.notEqual(await page.inputValue('#setup-payer'), '');
