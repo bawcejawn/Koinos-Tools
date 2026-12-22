@@ -442,8 +442,9 @@ $('claim').addEventListener('click', async () => {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
   } catch (e) {
     say('open-status', describeError(e, step), 'bad');
-    // a free try that failed is used up: offer Kondor from now on
-    if (state.gift && state.link) state.free = await freeClaimReady({ provider: provider(), contract: state.link.contract, gift: state.gift }).catch(() => ({ ok: false, reason: '' }));
+    // Read the gift again: a claim whose answer got lost may have worked, and a free try that failed is used up.
+    if (state.link) await openLink(state.link);
+    say('open-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;
     updateClaimButton();

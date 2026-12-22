@@ -5,13 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { Signer } from 'koilib';
+import { Signer, Transaction } from 'koilib';
 import { describeActionError, runAction } from '../../koincity-stakes/src/actions.js';
 import { sendStamp } from '../../proof-of-when/src/stamp.js';
 import { createName, describeError as nameError } from '../../names/src/create.js';
 import { sendGift } from '../../gift-links/src/direct.js';
-import { assertFreeClaimLanded, buildTakeBackOperations, describeError as giftError } from '../../gift-links/src/gifts.js';
+import { buildTakeBackOperations, describeError as giftError, sendFreeClaim } from '../../gift-links/src/gifts.js';
 import { signAndSend } from '../../kit/src/landed.js';
+import { describeError as launchError } from '../../token-launch/src/launch.js';
+import { describeError as lockError, signAndSend as lockPipeline } from '../../token-lock/src/lock.js';
+import { SubmitUnknownError } from '../src/index.js';
 import { describeError as payError, payRequest } from '../../pay-links/src/pay.js';
 import { checkRequest } from '../../pay-links/src/request.js';
 
@@ -86,16 +89,64 @@ test('the words people read name the failure, never "it may still go through"', 
 });
 
 test('a free gift claim the block reverted is never "Claimed!": it says the free try is used up', async () => {
-  const bad = node(true);
-  bad.sent.push('0xclaim');
-  await assert.rejects(assertFreeClaimLanded(bad, '0xclaim', 9), (e) => {
+  await assert.rejects(freeClaim(node(true)), (e) => {
     // what the page shows, not "raise the Mana limit" (nobody can) or "did not confirm it in time" (it did fail)
     assert.match(giftError(e, 'confirm'), /^The free claim was sent but failed \(transaction reverted: insufficient rc\), so the gift's free try is used up/);
     return true;
   });
-  const good = node(false);
-  good.sent.push('0xclaim');
-  await assertFreeClaimLanded(good, '0xclaim', 9);
+  assert.equal((await freeClaim(node(false))).blockNumber, 9);
+});
+
+// The node took the transaction, but its answer to the send is `error`.
+function lossy(error) {
+  const p = node(false);
+  const { sendTransaction } = p;
+  p.sendTransaction = async (transaction, broadcast = true) => { const r = await sendTransaction(transaction, broadcast); if (broadcast) throw error; return r; };
+  return p;
+}
+const built = async (provider, sign = true) => {
+  const signer = newSigner();
+  const tx = new Transaction({ signer, provider, options: { chainId: CHAIN, payer: signer.getAddress(), rcLimit: '1000', nonce: 'KAE=' } });
+  for (const o of await buildTakeBackOperations(TOKEN, '7')) await tx.pushOperation(o);
+  await tx.prepare();
+  if (sign) await tx.sign();
+  return tx;
+};
+const freeClaim = async (provider) => sendFreeClaim({ transaction: await built(provider), provider, waitMs: 1000 });
+const lockSend = async (provider) => lockPipeline(await built(provider, false), () => {}, () => {}, 1000);
+const LOST = ['request timed out', 'Unexpected token \'r\', "rpc failed"... is not valid JSON', '{"error":"rpc failed, context deadline exceeded","code":-32603}'];
+
+test('a gift\'s free claim whose answer got lost is never "Nothing was sent": it says to look first', async () => {
+  const noBlock = node(false);
+  noBlock.call = async (method) => { if (method.startsWith('block_store.')) throw new Error('timeout'); return {}; };
+  for (const p of [...LOST.map((m) => lossy(new Error(m))), lossy(new SubmitUnknownError('no answer', { txId: 'x' })), noBlock]) {
+    await assert.rejects(freeClaim(p), (e) => {
+      const words = giftError(e, 'send');
+      assert.equal(e.unconfirmed, true);
+      assert.ok(words.startsWith(`It was sent (transaction ${p.sent[0]}), but the result is not confirmed.`), words);
+      assert.match(words, /Reload this page.*only ever paid out once/);
+      assert.doesNotMatch(words, /Nothing was sent/);
+      return true;
+    });
+    assert.equal(p.sent.length, 1);
+  }
+});
+
+test('a free claim the chain itself refused still says why, and that nothing was sent', async () => {
+  const refusal = '{"error":"transfers are frozen","code":1,"logs":["transaction reverted: transfers are frozen"]}';
+  await assert.rejects(freeClaim(lossy(new Error(refusal))), (e) => !e.unconfirmed && /^The free claim was refused \(transfers are frozen\)\. Nothing was sent/.test(giftError(e, 'send')));
+});
+
+test('token locks, launches and multisig: a lost answer is "sent, not confirmed", a refusal keeps its reason, a revert is final', async () => {
+  for (const words of [lockError, launchError]) {
+    for (const m of LOST) {
+      const p = lossy(new Error(m));
+      await assert.rejects(lockSend(p), (e) => e.unconfirmed === true && words(e, 'send') === `It was sent (transaction ${p.sent[0]}), but the result is not confirmed. Look it up in a minute before trying again.`);
+    }
+    await assert.rejects(lockSend(lossy(new Error('{"error":"insufficient pending account resources","code":104}'))), (e) => !e.unconfirmed && /still held for an earlier transaction/.test(words(e, 'send')));
+    await assert.rejects(lockSend(node(true)), (e) => /^It failed on chain, so nothing changed .*insufficient rc/.test(words(e, 'wait')));
+  }
+  assert.equal((await lockSend(node(false))).blockNumber, 9);
 });
 
 test('the shared sending pipeline (gift links, polls, DAO votes, games, egg hunt) says a reverted send failed', async () => {
@@ -127,6 +178,12 @@ test('no tool sends through the escrow pipeline without that last look', () => {
     }
   }
   assert.deepEqual(wrong, [], 'use tools/kit/src/landed.js');
+});
+
+test('the escrow, token lock, multisig and gift code send in one place only: sendAndWait', () => {
+  const sends = (f) => (readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').match(/\.send\(|\.wait\(/g) ?? []).length;
+  assert.equal(sends('escrow/src/escrow.js'), 2, 'one send, one wait');
+  for (const f of ['token-lock/src/lock.js', 'multisig/src/multisig.js', 'gift-links/src/gifts.js']) assert.equal(sends(f), 0, f);
 });
 
 test('a stamp whose block could not be read says it was sent, with its id, so nobody pays twice', async () => {

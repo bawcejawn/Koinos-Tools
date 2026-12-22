@@ -115,6 +115,15 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await host.page.inputValue('#network'), 'mainnet');
     await host.page.selectOption('#network', 'custom');
     assert.equal(await host.page.inputValue('#custom-url'), nodeUrl);
+    // the sample draw: made-up names, blocks that are already final, and it says it proves nothing
+    await host.page.click('#sample-draw');
+    await host.page.waitForSelector('#sample-box:visible', { timeout: 60_000 });
+    assert.equal(await host.page.locator('#sample-picks tr').count(), 4, '2 winners and 2 alternates');
+    assert.match(await host.page.textContent('#sample-box'), /Example, not a real draw/);
+    for (const id of ['entries', 'hash', 'start']) assert.equal(await host.page.inputValue(`#${id}`), '', `the sample never fills ${id}`);
+    assert.equal(await host.page.inputValue('#winners'), '1');
+    assert.equal(await host.page.isVisible('#result-box'), false, 'no result to post by mistake');
+    assert.match(await host.page.textContent('#where'), /not the official Koinos mainnet/);
     await host.page.fill('#entries', ENTRIES.join('\n'));
     await waitFor(host.page, 'entries-status', /40 entries/);
     await host.page.fill('#winners', '2');

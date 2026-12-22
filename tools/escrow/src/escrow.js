@@ -858,6 +858,22 @@ function unconfirmed(id, retryNote, cause) {
   return error;
 }
 
+// While the transaction is handed over, only the chain's own refusal means it will not land. A timeout ("context deadline
+// exceeded"), a broken answer or words we don't know may still land.
+const REFUSALS = new Set(['mana_reserved', 'rc_limit_over_mana', 'rc_limit_too_low', 'out_of_mana', 'koin_locked', 'nonce', 'reverted']);
+// The chain's own codes for a transaction it did not take (koinos-proto koinos/chain/error.proto; -206 is the limit of
+// waiting transactions). Not here: internal and rpc failures (100, -1000 to -1011, -32603), which say nothing about it.
+const isRefusalCode = (c) => (c >= 101 && c <= 108) || (c >= -206 && c <= -200) || (c >= -1014 && c <= -1012);
+function chainRefused(error) {
+  const text = String(error?.message ?? error);
+  let said;
+  try { said = JSON.parse(text); } catch { /* plain words */ }
+  // a contract may use words like "timed out" or "deadline exceeded" itself: its log makes it a refusal
+  if (said?.code === 1 && Array.isArray(said.logs) && said.logs.some((l) => /^transaction reverted/i.test(String(l)))) return true;
+  if (/deadline exceeded|time[ds]?[ -]?out/i.test(text)) return false;
+  return isRefusalCode(said?.code) || REFUSALS.has(explainError(error)?.kind);
+}
+
 // The chain ran it and refused it: nothing moved, but it was sent and its Mana is spent.
 function failedOnChain(logs) {
   const list = Array.isArray(logs) ? logs.map(String) : [];
@@ -878,7 +894,7 @@ function within(ms, promise) {
  * the block can still have reverted it, so nothing moved. Returns the block number only when the block kept it. Throws
  * an error with `revertedInBlock` (nothing changed in that block) or `unconfirmed` (it may have worked).
  */
-async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
+async function waitUntilLanded({ transaction, provider, waitMs, retryNote, refused }) {
   const { id } = transaction.transaction;
   let blockNumber;
   try { ({ blockNumber } = await transaction.wait('byBlock', waitMs)); } catch (e) { throw unconfirmed(id, retryNote, e); }
@@ -890,9 +906,27 @@ async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
     try { r = await within(end - Date.now(), blockReceipt(provider, id, blockNumber)); } catch (e) { cause = e; continue; }
     if (!r.found) continue;
     if (!r.reverted) return blockNumber;
-    throw failedOnChain(r.logs);
+    throw refused(r.logs);
   }
   throw unconfirmed(id, retryNote, cause);
+}
+
+/**
+ * Sends a signed, checked transaction and waits until its block kept it: { receipt, blockNumber }. The one place that
+ * tells three endings apart: the chain's own refusal of the send (thrown as it is: nothing was sent), an error with
+ * `revertedInBlock` (final; refused(logs) makes it), or one with `unconfirmed` (it may have worked; retryNote says what
+ * to do). Used by signAndSend below, by the token lock's (tools/token-lock/src/lock.js) and by a gift's free claim.
+ */
+export async function sendAndWait({ transaction, provider, waitMs, onStep, retryNote = LOOK_FIRST, refused = failedOnChain }) {
+  onStep('send');
+  let receipt;
+  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
+    if (chainRefused(e)) throw e;
+    throw unconfirmed(transaction.transaction.id, retryNote, e); // it may have gone through
+  }
+  if (receipt?.reverted) throw refused(receipt.logs);
+  onStep('wait');
+  return { receipt, blockNumber: await waitUntilLanded({ transaction, provider, waitMs, retryNote, refused }) };
 }
 
 // Builds, dry-runs, signs, checks, sends, waits, and checks the block kept it. Returns { transactionId, blockNumber, rcUsed }.
@@ -934,16 +968,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   const wantId = rcChanged ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id : id;
   if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   if (beforeSend) await beforeSend();
-  onStep('send');
-  let receipt;
-  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
-    // the node went silent while it was handed over: it may have gone through
-    if (e?.name === 'SubmitUnknownError') throw unconfirmed(transaction.transaction.id, retryNote, e);
-    throw e;
-  }
-  if (receipt?.reverted) throw failedOnChain(receipt.logs);
-  onStep('wait');
-  const blockNumber = await waitUntilLanded({ transaction, provider, waitMs, retryNote });
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote });
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
 }
 

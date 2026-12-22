@@ -857,6 +857,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.goto(`${base}/token-launch/?steps=all`);
     for (const id of ['opt-team', 'opt-mint', 'lock-code']) assert.equal(await page.isDisabled(`#${id}`), !ALL_OPTIONS_ON_MAINNET, id);
     assert.equal(await page.isChecked('#lock-code'), true);
+    await page.click('#extras > summary');
     assert.equal(await page.isVisible('#paused-note'), !ALL_OPTIONS_ON_MAINNET);
     await page.goto(`${base}/token-launch/?steps=all&network=local&rpc=${encodeURIComponent(url)}`);
     for (const id of ['opt-team', 'opt-mint', 'lock-code']) assert.equal(await page.isDisabled(`#${id}`), false, id);
@@ -864,6 +865,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.fill('#name', 'Page Token');
     await page.fill('#symbol', 'PAGE');
     await page.fill('#supply', '5000');
+    await page.click('#extras > summary');
     await page.fill('#buy-tax', '2');
     await page.fill('#sell-tax', '4');
     await page.click('#burn-tax');

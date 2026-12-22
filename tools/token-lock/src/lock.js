@@ -12,12 +12,12 @@
 // the Mana; what the wallet signed is compared, field by field, with what was built; then it is sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, assertNoBlockKey, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
-import { APPROVE_ENTRY, MAX_DECIMALS, TOKEN_APPROVE_ABI, safeSymbol } from '../../escrow/src/escrow.js';
+import { APPROVE_ENTRY, MAX_DECIMALS, TOKEN_APPROVE_ABI, safeSymbol, sendAndWait } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
@@ -822,12 +822,7 @@ export async function signAndSend(transaction, verify, onStep, waitMs, room = { 
   if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   // The same bytes as checked, written our way (the node reads base64url).
   transaction.transaction = { ...transaction.transaction, header: { ...wantHeader } };
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
-  await assertNotRevertedInBlock(transaction.provider, transaction.transaction.id, blockNumber);
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider: transaction.provider, waitMs, onStep });
   const usage = { disk: BigInt(receipt?.disk_storage_used ?? 0), network: BigInt(receipt?.network_bandwidth_used ?? 0), compute: BigInt(receipt?.compute_bandwidth_used ?? 0) };
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), usage, receipt };
 }
@@ -945,6 +940,8 @@ export async function sendAction({ provider, nodeUrl, signer, locker, built, net
 
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
+  // it was sent: these say so themselves, and must never become "Nothing was sent"
+  if (error?.name === 'SubmitUnknownError' || error?.revertedInBlock || error?.unconfirmed) return message;
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if (error?.name === 'ManaError' || /out_of_mana|not enough mana/i.test(message)) {
     return 'The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.';

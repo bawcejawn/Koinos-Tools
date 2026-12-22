@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
+  ownerTodo, stationLines, stationNotices, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -332,7 +332,11 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []), ...(exitOnly ? [li(`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`)] : []));
+    // Before anyone buys here or sends it KOIN: at the top of the station, never inside a fold.
+    const notices = stationNotices(read);
+    $('station-notices').replaceChildren(...notices.map((text) => Object.assign(document.createElement('p'), { className: 'answer unsure', textContent: text })));
+    $('station-notices').hidden = !notices.length;
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(exitOnly ? [li(`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';

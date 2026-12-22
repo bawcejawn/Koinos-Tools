@@ -91,12 +91,16 @@ export function signSteps(separate, fingerprint = '') {
   };
 }
 
-// Buttons with data-open-box="<id of a <details>>" open that box and bring it into view; data-press="<id>" presses
+// Buttons with data-open-box="<id>" bring that box into view: a <details> opens, a step opens in the step guide
+// (wizard.js follows the #id). data-press="<id>" presses
 // another button of the page (Connect Kondor sits in step 1, far from a box at the bottom).
 globalThis.document?.addEventListener('click', (e) => {
   const open = e.target.closest?.('[data-open-box]');
   const box = open && document.getElementById(open.dataset.openBox);
-  if (box) {
+  if (box?.matches('.step-card')) {
+    if (location.hash === `#${box.id}`) history.replaceState(null, '', location.pathname + location.search);
+    location.hash = box.id;
+  } else if (box) {
     box.open = true;
     box.scrollIntoView({ block: 'start', behavior: 'smooth' });
     box.querySelector('summary')?.focus({ preventScroll: true });
@@ -104,6 +108,29 @@ globalThis.document?.addEventListener('click', (e) => {
   const press = e.target.closest?.('[data-press]');
   if (press) document.getElementById(press.dataset.press)?.click();
 });
+
+/**
+ * Keeps the line that says where a page runs true: on a test network it says so, and the folded network choice opens.
+ * network: the network <select>; line: the page's #where line, which describes mainnet; words: { local, custom } for a
+ * page that needs its own. A page where "another node" may be mainnet passes `custom` (never "fake coins" before the node
+ * has said its chain id) and calls the answer with 'mainnet' or 'test' once it knows.
+ */
+export function networkLine(network, line, words = {}) {
+  const own = [line.className, ...line.childNodes];
+  const local = words.local ?? '🧪 Practice: you are on a test chain with fake coins, not on Koinos mainnet.';
+  const show = (found) => {
+    const mainnet = network.value === 'mainnet';
+    line.className = mainnet ? own[0] : 'where unsure';
+    let text = local;
+    if (network.value === 'custom' && words.custom && found !== 'test') text = found === 'mainnet' ? REAL_NODE : words.custom;
+    line.replaceChildren(...(mainnet ? own.slice(1) : [text]));
+    if (!mainnet) network.closest('details')?.setAttribute('open', '');
+  };
+  network.addEventListener('change', () => show());
+  show();
+  return show;
+}
+const REAL_NODE = '⚠️ Your node is on Koinos mainnet: what you send here is real and can not be undone.';
 
 /**
  * Shows a message right under the button that was pressed. On a page with steps the status line can be in another step,
@@ -122,6 +149,28 @@ export function sayAt(button, status, text, kind = '') {
   line.setAttribute('role', 'status');
   line.textContent = text;
   (button.closest('.row') ?? button).after(line);
+}
+
+/**
+ * "Next" waits until a step has what the next one needs, and says in one line what is missing. The step buttons at the
+ * top still go anywhere. inside: the id of something in that step; missing(job): the line, or '' when all is there.
+ */
+export function nextNeeds(inside, missing) {
+  const card = document.getElementById(inside)?.closest('.step-card');
+  card?.addEventListener('click', (e) => {
+    const next = e.target.closest?.('.wizard-buttons .next');
+    if (!next) return;
+    clearSaidAt();
+    const text = missing(document.querySelector('nav.jobs [aria-pressed="true"]')?.dataset.name ?? '');
+    if (!text) return;
+    e.stopPropagation();
+    const line = document.createElement('p');
+    line.className = 'result bad';
+    line.dataset.saidAt = '';
+    line.setAttribute('role', 'alert');
+    line.textContent = text;
+    next.closest('.wizard-buttons').before(line);
+  }, true); // before wizard.js hears it
 }
 
 /** Takes away the messages sayAt put into the steps. */

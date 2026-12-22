@@ -52,50 +52,73 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, pick the network below and press <strong>Connect Kondor</strong>.</li>
-      <li>Paste a token lock address and press <strong>Open</strong> (or set up your own at the bottom).</li>
+      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, pick what you want to do and press <strong>Connect Kondor</strong>.</li>
+      <li>Paste a token lock address and press <strong>Open</strong> (or pick <strong>Set up my own</strong>).</li>
       <li><strong>Lock:</strong> fill in <strong>Lock tokens</strong>, press <strong>Review</strong>, then <strong>Send</strong>. Kondor opens twice.</li>
-      <li><strong>Check or claim:</strong> paste a token under <strong>Find locks</strong>; press <strong>Claim</strong> when it unlocks.</li>
+      <li><strong>Check or claim:</strong> paste a token under <strong>Check or claim a lock</strong>; press <strong>Claim</strong> when it unlocks.</li>
       <li><strong>Stake:</strong> pick a pool under <strong>Staking pools</strong> and press <strong>Stake</strong>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 4 KOIN for a lock; setting up a new lock contract needs about 70 in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Never send tokens to the token lock by hand: always use this page, which sends them and records them in one transaction.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
-    <section class="step-card">
-    <h3>1. Network, wallet and token lock</h3>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="lock" data-steps="1 2 5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🔒</span><strong>Lock tokens</strong><span>Until a date, or bit by bit</span></button>
+      <button type="button" class="path-tile" data-name="find" data-steps="1 3 5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🔎</span><strong>Check or claim a lock</strong><span>See when it opens, take what is yours</span></button>
+      <button type="button" class="path-tile" data-name="stake" data-steps="1 4 5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🌱</span><strong>Staking pool</strong><span>Stake, or reward people who do</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 6" aria-pressed="false"><span class="path-icon" aria-hidden="true">🧰</span><strong>Set up my own</strong><span>A lock contract for your project</span></button>
+    </nav>
+    <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
+    <section class="step-card" data-wizard-param="lock">
+    <h3>Your wallet</h3>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another test node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
-      </div>
+      <p class="notice" data-job="lock">🔒 Tokens are locked inside a <strong>token lock</strong>, which each project sets up once. First time? <button type="button" class="secondary" data-open-box="setup-box">Set up my own</button> Already have its address? Go on here.</p>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
       </div>
+      <div data-job="lock find stake">
       <label for="wallet">Your wallet</label>
       <select id="wallet"><option value="">Connect Kondor first</option></select>
-      <label for="locker">Token lock address</label>
+      <label for="locker">Token lock address <span class="hint">(in the link the project shared)</span></label>
       <div class="row">
         <input id="locker" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open" class="secondary">Open</button>
       </div>
-      <p class="hint">No token lock address? <button type="button" class="secondary" data-open-box="setup-box">Set up your own</button></p>
+      <p class="hint" data-job="find stake">No token lock address? <button type="button" class="secondary" data-open-box="setup-box">Set up your own</button></p>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another test node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+          <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
+        </div>
+      </details>
     </div>
     <p id="lock-status" class="result" role="status" aria-live="polite"></p>
     <ul id="lock-safety" class="findings"></ul>
+    <figure class="sample" id="lock-sample" data-job="lock find">
+      <figcaption class="sample-tag">Example, not a real lock</figcaption>
+      <p><strong>Team tokens: 1,000 CLUB</strong></p>
+      <p><progress max="100" value="25" aria-label="25 of 100 percent unlocked"></progress> 25% unlocked</p>
+      <ul>
+        <li><span>Ready to take now</span><span>250 CLUB</span></li>
+        <li><span>Still locked</span><span>750 CLUB</span></li>
+      </ul>
+      <p>The rest unlocks bit by bit. Nobody can take it out early.</p>
+    </figure>
     </section>
 
     <section class="step-card">
-    <h3>2. Lock tokens</h3>
+    <h3>Lock tokens</h3>
     <div class="form">
       <label for="lk-token">Token (or pool share, for a liquidity lock)</label>
       <input id="lk-token" type="text" placeholder="1... token address" autocomplete="off" spellcheck="false" maxlength="40">
@@ -127,7 +150,7 @@
     </section>
 
     <section class="step-card">
-    <h3>3. Find locks</h3>
+    <h3>Check or claim a lock</h3>
     <div class="form">
       <label for="find-token">Locks of a token or pool share</label>
       <div class="row">
@@ -144,7 +167,7 @@
     </section>
 
     <section class="step-card">
-    <h3>4. Staking pools</h3>
+    <h3>Staking pools</h3>
     <ul id="pools-list" class="findings"></ul>
     <details>
       <summary>Start a staking pool</summary>
@@ -188,7 +211,7 @@
     </section>
 
     <section class="step-card">
-    <h3>5. Review and send</h3>
+    <h3>Review and send</h3>
     <div id="act-fields" class="form" data-wizard-go hidden>
       <p id="act-title" class="hint"></p>
       <div id="act-amount-row" hidden>
@@ -227,11 +250,10 @@
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     </section>
-    </section>
 
-    <details id="setup-box">
-      <summary>Set up a new token lock</summary>
-      <p>Most people should use a token lock that is already set up (paste its address above). To set up your own:</p>
+    <section class="step-card" id="setup-box">
+    <h3>Set up my own token lock</h3>
+      <p>You do this once for your project. Then lock tokens and start staking pools in it as often as you like.</p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>, never used before. Its address becomes the token lock's address.</li>
         <li>Press <strong>Connect Kondor</strong> and share both the new account and your main wallet. Your main wallet
@@ -254,7 +276,8 @@
         </div>
       </div>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>
-    </details>
+    </section>
+    </section>
 
     <details>
       <summary>For developers</summary>

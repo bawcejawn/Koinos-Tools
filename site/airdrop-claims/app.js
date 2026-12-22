@@ -2,6 +2,7 @@
 // shows when each ends, and claims with the person's own Kondor wallet. This file never sees a private
 // key. Everything from the chain or the person is shown with textContent, never as HTML.
 
+import { networkLine } from '../assets/setup-help.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { MAINNET_CHAIN_ID, NETWORKS, parseNodeUrl } from '../lib/tools/allowances/src/allowances.js';
 import { assertSameCode, auditToken, loadSiteFiles } from '../lib/tools/airdrop/src/audit.js';
@@ -78,6 +79,7 @@ async function pickNode() {
   const info = await checkClaimsContract(urls[0], claimsId, provider, { network, exitOnly: true });
   // who can upgrade the claims contract, for everyone to see (Carl, 2026-12-16)
   $('upgrade-note').textContent = info.upgradeText ? `${info.exitOnly ? '⚠️' : '🔧'} ${info.upgradeText}` : '';
+  $('upgrade-note').hidden = !info.upgradeText;
   $('upgrade-note').className = info.exitOnly ? 'bad' : 'hint';
   return { provider, url: urls[0], network, chainId, claimsId, firstCome: info.firstCome === true };
 }
@@ -200,6 +202,7 @@ async function find() {
   try {
     const n = await node();
     state.address = address;
+    $('claims-sample')?.remove(); // a real answer from here on
     const r = await readClaims(n.provider, n.claimsId, address);
     await showOpen().catch(() => {});
     state.claims = r.claims;
@@ -339,6 +342,7 @@ async function showCampaign(id) {
     const t = await tokenFacts(c.token);
     const now = await headTime();
     const e = describeExpiry(c, now);
+    $('claims-sample')?.remove();
     $('campaign-box').hidden = false;
     $('campaign-title').textContent = `Airdrop #${c.id}${c.title && t.pass ? `: "${c.title}" (name chosen by the sender)` : ''}`;
     const left = c.total - c.claimed - c.burned;
@@ -704,6 +708,11 @@ if (linkedAddress && ADDRESS.test(linkedAddress)) $('address').value = linkedAdd
 const linkedId = params.get('id');
 state.linkedId = linkedId && /^[1-9]\d{0,18}$/.test(linkedId) ? linkedId : null;
 showRows();
+if (CLAIMS_CONTRACTS.mainnet) { // once the contract is up, the top line says so by itself
+  $('where').className = 'where good';
+  $('where').textContent = '✅ Works on Koinos mainnet. Looking needs no wallet; you approve a claim in your own.';
+}
+networkLine($('network'), $('where'));
 if ($('network').value !== 'custom') {
   (async () => {
     if (state.linkedId) await showCampaign(state.linkedId);

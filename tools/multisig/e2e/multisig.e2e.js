@@ -683,6 +683,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('ms-status', /Team/, 30_000);
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));
+    assert.equal(await page.locator('#ms-sample').count(), 0, 'the example leaves once a real wallet is open');
     // The list fills one proposal at a time, newest first: wait for the oldest (#1) to be shown.
     await statusIs('proposals-list', /Pay Dave/, 60_000);
     assert.match(await page.textContent('#proposals-list'), new RegExp(`Send 100 TKN \\(token ${TKN}\\) to ${DAVE}`));
@@ -693,7 +694,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
     // The way in for someone with no multisig yet: the button in step 1 opens the set-up box.
     await page.click('[data-open-box="setup-box"]');
-    await page.waitForSelector('#setup-box[open]');
+    await page.waitForSelector('#setup-box #setup-name:visible');
     await page.selectOption('#setup-account', PAGE_MS);
     assert.equal(await page.inputValue('#setup-payer'), await page.inputValue('#me'), 'the wallet in use pays by default');
     assert.notEqual(await page.inputValue('#setup-payer'), '');
