@@ -12,6 +12,7 @@ import { EGG_HUNT_ABI } from './abi.js';
 import { UPGRADERS, checkUpgraderChoice } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
@@ -152,12 +153,14 @@ export async function sendEggAction({ provider, reader, signer, basket, network,
   };
   let operations;
   let readBack;
+  let tokenIn = ''; // a token this action puts in, or keeps in, an egg
   if (action === 'add_egg' || action === 'set_egg') {
     const egg = action === 'set_egg' ? await eggOf(args.id) : null;
     const form = { ...args.form, ...(egg ? { token: egg.token } : {}) };
     const { args: a, word, keepWord, problems } = readEggForm(form, args.decimals ?? 8);
     checkEggAction({ ...base, egg, args: { ...a, problems } });
     const codeHash = word ? await wordHash(word) : (keepWord && egg ? egg.codeHash : '');
+    tokenIn = a.token;
     if (action === 'add_egg') {
       operations = await buildAddEggOperations(basket, a, codeHash);
       const next = b.settings.eggs + 1n;
@@ -171,6 +174,7 @@ export async function sendEggAction({ provider, reader, signer, basket, network,
     const amount = args.amount;
     const tokenInfo = egg && action === 'fund' ? await readTokenInfo(reader, basket, egg.token) : null;
     checkEggAction({ ...base, egg, tokenInfo, args: { amount } });
+    if (action !== 'unfund') tokenIn = egg.token;
     if (action === 'refill') operations = await buildRefillOperations(basket, { token: egg.token, owner: me, id: egg.id, amount });
     else if (action === 'fund') operations = await buildFundOperations(basket, egg.id, amount);
     else operations = await buildUnfundOperations(basket, egg.id, amount);
@@ -195,6 +199,9 @@ export async function sendEggAction({ provider, reader, signer, basket, network,
     operations = await buildOwnerOperations(basket, action, value);
     readBack = async () => (await readBasket(reader, basket)).settings;
   }
+  // audit 2026-12-22: a basket set up by hand from an account that first gave a token permission keeps it, so that
+  // spender could take what goes in: refuse before any token goes into an egg
+  if (tokenIn) await assertNoAllowances(provider, basket, [tokenIn], { network });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep });
   onStep('confirm');
   return { ...sent, result: await readBack() };
@@ -232,6 +239,8 @@ export async function deployBasket({ provider, reader, signer, bytecode, network
   if (owner === basket) problems.push('The owner must be your own wallet, not the new basket account.');
   if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
   if ((await reader.contractCode(basket)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the basket. Nothing was sent.');
+  // the basket account must be new: a token permission it gave before the set-up would survive the seal
+  await checkSetupAccount(provider, basket, { network });
   const operations = await buildDeployOperations(basket, bytecode, { name, owner, upgrader });
   const sent = await signAndSend({ provider, signer, chainId, network, payer: basket, operations, waitMs, onStep });
   onStep('confirm');
