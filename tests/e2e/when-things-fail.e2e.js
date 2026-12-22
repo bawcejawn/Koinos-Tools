@@ -44,6 +44,7 @@ test('pages say plainly what went wrong', { timeout: 5 * 60_000 }, async (t) => 
   for (const [name, init] of [['blocked', BLOCKED], ['full', FULL]]) {
     await t.test(`storage ${name}: the savings goal works, and is never said to be saved`, async () => {
       const { page, errors } = await open('portfolio/', { init });
+      await page.click('#goal > summary');
       await page.fill('#goal-name', 'Reach 500');
       await page.fill('#goal-target', '500');
       await page.click('#goal-save');

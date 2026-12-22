@@ -134,3 +134,8 @@ test('the page keeps mainnet set-up off until the audit', () => {
   assert.match(page, /const MAINNET_SETUP_READY = false;/);
   assert.match(page, /net\.network === 'mainnet' && !MAINNET_SETUP_READY/);
 });
+
+test('the page: every box of a tax part has a visible name', () => {
+  const page = readFileSync(new URL('../../../site/token-launch/split.js', import.meta.url), 'utf8');
+  for (const name of ['What this part does', 'Wallet', 'Pool number', 'Paid out over (days)', 'Share in %']) assert.ok(page.includes(`field('${name}'`), name);
+});

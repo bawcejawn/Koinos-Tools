@@ -26,6 +26,45 @@ async function readNonce(provider, account) {
   return Number(await provider.getNonce(account));
 }
 
+// The proof-of-burn system contract (mainnet), and its get_public_key(producer).
+export const POB = '159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv';
+const GET_PUBLIC_KEY = 0x96634f68;
+const VHP = MAINNET_TOKENS.find((t) => t.symbol === 'VHP').address;
+
+/**
+ * Whether an address has a block-producing key registered on mainnet. Like an old allowance, one registered before a
+ * sealed contract was set up stays, and VHP held there could be used with it. Returns true or false; throws when the
+ * node gives no clear answer. The contract refuses the call ("no public key record") for an address without a key.
+ */
+export async function hasBlockKey(provider, address) {
+  let answer;
+  try {
+    const a = utils.decodeBase58(address);
+    answer = await provider.readContract({ contract_id: POB, entry_point: GET_PUBLIC_KEY, args: utils.encodeBase64url(new Uint8Array([0x0a, a.length, ...a])) });
+  } catch (e) {
+    if (/no public key record/i.test(String(e?.message ?? e))) return false;
+    throw e;
+  }
+  if (!answer || typeof answer !== 'object') throw new Error('the node sent no answer');
+  return Boolean(answer.result);
+}
+
+/**
+ * Refuses an address that has a block-producing key, or whose key can't be read. Mainnet only (test chains have no such
+ * contract). unclearIsFine (set-up only, where the person holds the address's key): refuse only when a key is found.
+ */
+export async function assertNoBlockKey(provider, address, { network = 'test', unclearIsFine = false, deps = {} } = {}) {
+  if (network !== 'mainnet') return;
+  let found;
+  try {
+    found = await (deps.hasBlockKey ?? hasBlockKey)(provider, address);
+  } catch {
+    if (unclearIsFine) return;
+    throw new Error('Could not check whether this address has a block-producing key (the node did not give a clear answer). Try again in a minute. Nothing was sent.');
+  }
+  if (found) throw new Error('This address has a block-producing key, so VHP kept here is not safe. Don\'t use this address for it. Nothing was sent.');
+}
+
 const DEFAULTS = { checkWallet, listAllowances, answersAllowance, readNonce };
 
 /**
@@ -54,8 +93,8 @@ export async function checkSetupAccount(provider, account, { network = 'test', t
 
 /**
  * Before putting tokens into a sealed contract: the contract's own address must have no allowance on them (plus
- * KOIN and VHP on mainnet). A token that keeps allowances but can't list them is refused too. Throws in plain
- * words (nothing sent).
+ * KOIN and VHP on mainnet). A token that keeps allowances but can't list them is refused too. For VHP on mainnet the
+ * address must also have no block-producing key. Throws in plain words (nothing sent).
  */
 export async function assertNoAllowances(provider, contract, tokens, { network = 'test', deps = {} } = {}) {
   const d = { ...DEFAULTS, ...deps };
@@ -72,6 +111,7 @@ export async function assertNoAllowances(provider, contract, tokens, { network =
         + 'if it keeps failing, don\'t use this token here. Nothing was sent.');
     }
   }
+  if (tokens.includes(VHP)) await assertNoBlockKey(provider, contract, { network, deps });
 }
 
 /**
