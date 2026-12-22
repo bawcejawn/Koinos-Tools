@@ -202,3 +202,11 @@ test('Carl 2026-12-20: Mana Station is easy to find: Most used, its own Mana sec
   assert.match(home, /<a class="spotlight mana-spot" href="\.\/mana-sponsor\/">/);
   assert.ok(home.indexOf('mana-spot') < home.indexOf('id="tool-browser"'), 'above the tool list');
 });
+
+test('every place that counts tools counts the same ones: the Home headline, the menu tabs and the table of contents groups (T1)', async () => {
+  const { toolTotals } = await import('../site/assets/registry.js');
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  const { live } = toolTotals(registry);
+  assert.equal(TOOLS.length, live, 'site-map.js lists every live tool once');
+  assert.equal(menuOf().reduce((sum, g) => sum + g.count, 0), live, 'the groups add up to the headline');
+});

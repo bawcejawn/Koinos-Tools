@@ -96,6 +96,16 @@ test('phone: Home shows "What do you want to do?" on the first screen, and a fam
     await page.goto(base);
     const top = await page.evaluate(() => document.getElementById('start-title').getBoundingClientRect().top);
     assert.ok(top < 844 - 60, `"What do you want to do?" starts at ${Math.round(top)}px, below the first screen`);
+    const second = await page.evaluate(() => document.querySelectorAll('a.task')[2].getBoundingClientRect().bottom);
+    assert.ok(second < 844, `two rows of buttons fit on the first screen (the second ends at ${Math.round(second)}px)`);
+    await page.goto(`${base}koilib-fixes/`);
+    const box = await page.evaluate(() => {
+      const code = [...document.querySelectorAll('.code')].find((c) => c.offsetWidth && c.querySelector('button.copy'));
+      const [b, p] = [code.querySelector('button.copy'), code.querySelector('pre')].map((n) => n.getBoundingClientRect());
+      return { gap: p.top - b.bottom, unused: code.getBoundingClientRect().width - p.width };
+    });
+    assert.ok(box.gap >= 0, 'Copy sits above the code, never on top of it');
+    assert.ok(box.unused <= 1, 'the code uses the full width');
     await page.goto(`${base}pay-links/`);
     await page.waitForSelector('.family-tabs');
     const cut = await page.evaluate(() => { const t = document.querySelector('.family-tabs'); return t.scrollWidth - t.clientWidth; });

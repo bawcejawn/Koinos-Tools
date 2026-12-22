@@ -125,6 +125,12 @@ input[type="text"] { font: inherit; padding: .35rem .5rem; border-radius: 6px; b
 .code { position: relative; margin: .5rem 0; }
 .code pre { margin: 0; padding-right: 5.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code button.copy { position: absolute; top: .45rem; right: .45rem; }
+/* Phones: Copy sits above the code, so the code gets the full width and never runs under the button. */
+@media (max-width: 600px) {
+  .code { display: flex; flex-direction: column; gap: .35rem; }
+  .code pre { padding-right: .8rem; }
+  .code button.copy { position: static; order: -1; align-self: flex-end; }
+}
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; max-width: 560px; }
 .form label { font-weight: 600; margin-top: .4rem; }
 .form .row { display: flex; gap: .5rem; }
@@ -1301,6 +1307,10 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
   .hero-banners.guides .book-banner strong { font-size: .98rem; }
   .hero-banners.guides .book-banner span.sub { display: none; }
   header.hero .book-share { display: none; }
+  /* The first buttons sit higher, so three rows of them show on the first screen. */
+  .hub header.hero { padding-top: 1.1rem; padding-bottom: 0; }
+  .hub main { padding-top: .6rem; }
+  .hub a.task { padding: .65rem .8rem; }
   header.hero .facts, body.shell > header.page-hero .facts, .family-tabs, .wizard-chips {
     background: linear-gradient(to right, var(--bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
       linear-gradient(to left, var(--bg) 30%, transparent) right / 1.5rem 100% no-repeat local,
