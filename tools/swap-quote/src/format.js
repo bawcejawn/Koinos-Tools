@@ -52,8 +52,12 @@ export const venueName = (id) => VENUE_NAMES[id] || String(id).slice(0, 40);
 export function describeRoutes(result, tokens) {
   const sym = (a) => tokens[a]?.symbol || '?';
   const amt = (raw, a) => `${formatAmount(raw, tokens[a]?.decimals ?? 8)} ${sym(a)}`;
-  return result.routes.map((r) => {
-    const share = result.amountIn > 0n ? Number((r.amountIn * 1000n) / result.amountIn) / 10 : 0;
+  // Whole tenths of a percent that always add up to 100: the last part takes what rounding left.
+  let left = 1000;
+  return result.routes.map((r, i) => {
+    const tenths = result.amountIn <= 0n ? 0 : i === result.routes.length - 1 ? left : Math.min(left, Number((r.amountIn * 2000n + result.amountIn) / (result.amountIn * 2n)));
+    left -= tenths;
+    const share = tenths / 10;
     return {
       share,
       steps: r.legs.map((l) => `${amt(l.amountIn, l.tokenIn)} → ${amt(l.amountOut, l.tokenOut)} on ${venueName(l.venue.venue)}${l.exact ? '' : ' (estimate)'}`),
@@ -63,7 +67,7 @@ export function describeRoutes(result, tokens) {
 
 // ---- the price impact warning (item 94) ----
 
-// A swap that moves the price this much (fees included) gets a warning; this much or more asks the person to
+// A swap that gets this much less than the current price (pool fees included) gets a warning; this much or more asks the person to
 // confirm before signing. In basis points (100 = 1%).
 export const IMPACT = Object.freeze({ warnBps: 100, stopBps: 500 });
 
@@ -81,8 +85,8 @@ export function priceWarning(quoteOrBps) {
   if (bps === null || !Number.isFinite(bps) || bps < 0) {
     return { level: 'unknown', bps: null, confirm: false, text: 'The price impact could not be worked out for this route. Check the least you get before you sign.' };
   }
-  const moves = `This swap moves the price ${impactPct(bps)}: you get ${impactPct(bps)} less than the current price, fees included.`;
-  if (bps >= IMPACT.stopBps) return { level: 'stop', bps, confirm: true, text: `${moves} That is a big loss, usually from a thin pool. Try a smaller amount, or split it over time.` };
-  if (bps >= IMPACT.warnBps) return { level: 'warn', bps, confirm: false, text: `${moves} A smaller amount moves it less.` };
-  return { level: 'ok', bps, confirm: false, text: bps === 0 ? 'Price impact: none worth noting.' : `Price impact, fees included: ${impactPct(bps)}.` };
+  const moves = `You get ${impactPct(bps)} less than the current price: the pool fees plus how far this swap moves the price.`;
+  if (bps >= IMPACT.stopBps) return { level: 'stop', bps, confirm: true, text: `${moves} That is a big loss, usually from a thin pool. A smaller amount moves the price less, but the fees stay.` };
+  if (bps >= IMPACT.warnBps) return { level: 'warn', bps, confirm: false, text: `${moves} A smaller amount moves the price less, but the fees stay.` };
+  return { level: 'ok', bps, confirm: false, text: bps === 0 ? 'Fees and price impact: none worth noting.' : `Fees and price impact: ${impactPct(bps)}.` };
 }

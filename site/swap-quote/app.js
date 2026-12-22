@@ -111,6 +111,9 @@ async function quote() {
     const amount = parseAmount(el.amount.value, tokens[from].decimals);
     const includeEstimates = el.books.checked;
     const best = bestRoute(venues, from, to, amount, { includeEstimates });
+    // Nothing for this amount, but one whole token would swap: the amount is too small, not the pools empty.
+    const one = 10n ** BigInt(tokens[from].decimals);
+    if (!best && amount < one && bestRoute(venues, from, to, one, { includeEstimates })) throw new RangeError(`that amount is too small to get any ${tokens[to].symbol} back. Type a bigger one`);
     if (!best) throw new RangeError(`no pool${includeEstimates ? ' or order book' : ''} can swap that right now`);
     const slippageBps = Number(el.slippage.value);
     // Stamped with when the chain was read (live data may be up to 30 seconds old), not with now.
@@ -136,7 +139,7 @@ function render(best, q, venues, tokens, includeEstimates) {
   const out = tokens[best.tokenOut];
   const inn = tokens[best.tokenIn];
   el.headline.replaceChildren(text('strong', `You get about ${formatAmount(best.amountOut, out.decimals)} ${out.symbol}`),
-    document.createTextNode(` for ${formatAmount(best.amountIn, inn.decimals)} ${inn.symbol}.`));
+    document.createTextNode(` for ${formatAmount(best.amountIn, inn.decimals, inn.decimals)} ${inn.symbol}.`));
   el.facts.replaceChildren(
     text('li', `At least ${formatAmount(BigInt(q.minAmountOut), out.decimals)} ${out.symbol}, or the swap is refused (you allowed ${formatBps(q.slippageBps)}).`),
     impactLine(best.priceImpactBps),
@@ -170,7 +173,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     link.className = 'button';
     link.rel = 'noopener';
     link.target = '_blank';
-    link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals).replace(/,/g, '') });
+    link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals, inn.decimals).replace(/,/g, '') });
     link.textContent = '🏊 Swap on A Few Pools';
     const li = document.createElement('li');
     li.append(link);

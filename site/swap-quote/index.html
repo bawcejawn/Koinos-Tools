@@ -125,7 +125,7 @@ console.log(buildQuote(best, { tokenIn: info[KOIN], tokenOut: info[VUSDT], netwo
 
 const w = priceWarning(quote); // { level: 'ok' | 'warn' | 'stop' | 'unknown', text, confirm }
 showNote(w.text);
-if (w.confirm &amp;&amp; !(await askFirst(w.text))) return; // "This swap moves the price 12%: ..."
+if (w.confirm &amp;&amp; !(await askFirst(w.text))) return; // "You get 12% less than the current price: ..."
 // ...then build the calls and sign in the person's own wallet</pre></div>
     </details>
   </main>

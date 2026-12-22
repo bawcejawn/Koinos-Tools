@@ -111,7 +111,7 @@ function rowOf(row) {
       starButton(row),
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
-      row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its pools: one trade can move the price a lot.`, text: 'thin' }) : null),
+      row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null),
     el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
     phone.matches ? null : el('td', { class: 'num', text: usd }),
     el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),

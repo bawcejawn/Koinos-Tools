@@ -139,7 +139,7 @@ should prefer exact routes and show estimates as such. The reference router leav
    low on purpose, with a loose minimum to match, which would let someone trade around the swap.
 4. Show the person, in plain words: what they give, the least they get (`minAmountOut`), the price impact,
    each step, and whether it is an estimate. At a `priceImpactBps` of 100 (1%) or more, say so as a warning
-   ("this swap moves the price 12%"); at 500 (5%) or more, ask the person to confirm before the signing screen.
+   ("you get 12% less than the current price"); at 500 (5%) or more, ask the person to confirm before the signing screen.
    When `priceImpactBps` is null, say the impact is unknown. The reference library's `priceWarning(quote)` gives
    this in plain words (`level`, `text`, `confirm`).
 5. Build the calls for each route in order, approving exactly each amount if the pool pulls tokens with an

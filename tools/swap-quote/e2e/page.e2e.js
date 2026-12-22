@@ -90,6 +90,12 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', 'lots');
     await page.click('#go');
     assert.match(await page.textContent('#status'), /type an amount like 25/);
+    await page.fill('#amount', '0.00000001');
+    await page.click('#go');
+    assert.match(await page.textContent('#status'), /that amount is too small to get any USDT back/);
+    await page.fill('#amount', '25.1234567');
+    await page.click('#go');
+    await page.waitForFunction(() => /for 25\.1234567 KOIN/.test(document.querySelector('#headline').textContent));
     assert.deepEqual(errors, []);
     assert.deepEqual(seen, [], 'demo mode makes no network calls');
     await page.close();

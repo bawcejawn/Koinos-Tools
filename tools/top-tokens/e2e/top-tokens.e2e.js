@@ -127,7 +127,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await ready(first.page);
     const usdtPrice = Number((await first.page.locator('#rows tr', { has: first.page.locator('a', { hasText: /^vUSDT$/ }) }).locator('td').first().textContent()).replace(/,/g, ''));
     await first.page.close();
-    const snapshots = { format: SNAPSHOT_FORMAT, snapshots: [{ t: now - 7 * 24 * 3600_000, prices: { [VUSDT]: usdtPrice / 2 }, depth: {} }] };
+    const snapshots = { format: SNAPSHOT_FORMAT, snapshots: [{ t: now - 7 * 24 * 3600_000, prices: { [VUSDT]: usdtPrice / 2 }, depth: {}, from: { [VUSDT]: 'afp' } }] };
     const { page, errors } = await open('?sort=week', { snapshots });
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });

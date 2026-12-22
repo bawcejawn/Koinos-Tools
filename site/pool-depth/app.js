@@ -161,6 +161,13 @@ function bar(koin, biggest, bad) {
   return el('div', { class: `depth-bar${bad ? ' depth-bar-bad' : ''}`, 'aria-hidden': 'true' }, fill);
 }
 
+// How long ago the first number is really from: the history can be younger than a day.
+function sinceWords(ms) {
+  if (ms >= 23 * 3600_000) return 'A day ago';
+  if (ms >= 90 * 60_000) return `${Math.round(ms / 3600_000)} hours ago`;
+  return `${Math.max(1, Math.round(ms / 60_000))} minutes ago`;
+}
+
 function card(p, change, dropped, onMainnet, biggest = p.koin) {
   const name = poolName(p);
   const where = onMainnet
@@ -169,7 +176,7 @@ function card(p, change, dropped, onMainnet, biggest = p.koin) {
   let changeText = 'No change known yet (the history fills in over a day).';
   if (change) {
     const pct = change.from > 0 ? Math.round(((change.to - change.from) / change.from) * 100) : 0;
-    changeText = `A day ago: ${formatKoin(change.from)} (${pct > 0 ? '+' : ''}${pct}%).`;
+    changeText = `${sinceWords(change.ms)}: ${formatKoin(change.from)} (${pct > 0 ? '+' : ''}${pct}%).`;
   }
   return el('div', { class: 'card' },
     el('h3', { text: name }),

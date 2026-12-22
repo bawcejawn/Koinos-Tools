@@ -67,7 +67,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#summary'), /3 KOIN pools hold 7,400 KOIN\./);
     const afp = page.locator('#afp-pools .card');
     assert.equal(await afp.count(), 2);
-    assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*A day ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
+    assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*20 hours ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
     assert.match(await afp.nth(1).textContent(), /KOIN \/ imgsrcxonerr900/, 'a symbol keeps letters and digits only');
     assert.equal(await page.locator('#results img').count(), 0);
     assert.equal(await afp.nth(0).locator('a:has-text("Swap on A Few Pools")').getAttribute('href'), `https://afewpools.com/swap.html?from=${KOIN}&to=${VUSDT}&ref=tools`);

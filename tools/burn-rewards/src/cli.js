@@ -44,7 +44,7 @@ export function report(data, { vhp = 0n, mainnet = true } = {}) {
   if (vhp > 0n) {
     const e = estimate(net, { vhp });
     lines.push(`With ${amt(vhp, 'VHP')}: ${formatPpm(e.sharePpm, 4)} of producing VHP, about ${e.blocksPerDay.toFixed(1)} blocks a day (one every ${formatWait(e.msBetweenBlocks)}),`
-      + ` ${amt(e.rewardPerYear)} a year (${amt(e.rewardPerDay)} a day)`);
+      + ` ${amt(e.rewardPerDay)} a day now; over a year ${amt(e.rewardFirstYear)} if you never burn again, ${amt(e.rewardPerYear)} if you burn again what turns back`);
   }
   const ok = check.checked > 0 && check.matched >= Math.ceil(check.checked * 0.9);
   lines.push(check.checked
