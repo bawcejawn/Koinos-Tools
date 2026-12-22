@@ -35,8 +35,8 @@ Page: https://koinos-tools.pages.dev/egg-hunt/
 - `src/send.js`: builds every action, checks it before the wallet opens (`checkEggAction`), and sends through the
   escrow's checked pipeline (what the wallet signed must be what was built). `deployBasket` refuses mainnet while
   `MAINNET_READY` is false (it waits for its audits).
-- `src/eggs-file.js`: writes `site/egg-hunt/eggs.json` (eggs that hide on a page and can be found now). The Pages build
-  runs it every hour (read only). `site/assets/egg-spots.js`, loaded on every page by `wallet.js`, draws a small
+- `src/eggs-file.js`: writes `site/egg-hunt/eggs.json` (eggs that hide on a page and can be found now). A job on the
+  owner's computer runs it before each site update (read only). `site/assets/egg-spots.js`, loaded on every page by `wallet.js`, draws a small
   egg from that file: no node read, no wallet read.
 
 ## Tests

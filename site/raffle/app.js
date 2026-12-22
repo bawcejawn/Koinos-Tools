@@ -167,7 +167,7 @@ $('lock').addEventListener('click', async () => {
     ids = entries();
     n = winners();
   } catch (e) {
-    say('lock-status', nodeError(e), 'bad');
+    say('lock-status', `${nodeError(e)} (Fix it in step 1, The entries.)`, 'bad');
     return;
   }
   setBusy(true);
@@ -285,13 +285,18 @@ if (params.get('network') === 'local') $('network').value = 'local';
 const rpcParam = params.get('rpc');
 const linkNode = Boolean(rpcParam && /^https?:\/\/[^\s@]{1,190}$/.test(rpcParam));
 if (linkNode) $('custom-url').value = rpcParam;
+// The network choice is under Advanced: open it when the link is about another network.
+if (linkNode || params.get('network') === 'local') {
+  const network = $('network');
+  network.closest('details')?.setAttribute('open', '');
+}
 const packed = listFromHash(window.location.hash);
 if (params.get('hash')) {
   const load = packed
     ? 'This link has the entry list inside. Press Draw to see the winners. Check the fingerprint matches the one the host posted before the start block.'
-    : 'Load the entry list from the post (paste it, or open the file in section 1), then press Draw.';
+    : 'Load the entry list from the post (paste it, or open the file in step 1), then come back here and press Draw.';
   say('draw-status', linkNode
-    ? `⚠️ This link names its own node (${rpcParam.slice(0, 80)}). A host's own node could send made-up blocks and "prove" a rigged draw, so this page checks with the official Koinos mainnet node. Pick "Another node" only for a test chain raffle. ${load}`
+    ? `⚠️ This link names its own node (${rpcParam.slice(0, 80)}). A host's own node could send made-up blocks and "prove" a rigged draw, so this page checks with the official Koinos mainnet node. Pick "Another node" (step 1, Advanced) only for a test chain raffle. ${load}`
     : load, linkNode ? 'bad' : '');
 }
 

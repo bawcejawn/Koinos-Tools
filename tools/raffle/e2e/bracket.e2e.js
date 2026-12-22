@@ -12,7 +12,7 @@ import { seedPlayers } from '../src/bracket.js';
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PLAYERS = ['Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'];
 const idAt = (h) => `0x1220${Number(h).toString(16).padStart(64, '0')}`;
-const BLOCKS = [1020, 1021, 1022, 1023, 1024].map(idAt);
+const BLOCKS = [1060, 1061, 1062, 1063, 1064].map(idAt);
 
 test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -45,6 +45,10 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers });
     await page.goto(base);
+    assert.ok(await page.locator('#bracket').isHidden(), 'the raffle shows first');
+    await page.click('[data-mode="bracket"]');
+    assert.ok(await page.locator('section.app-card').isHidden());
+    assert.match(page.url(), /mode=bracket/);
     await page.fill('#bracket-players', 'Ana');
     await page.click('#bracket-lock');
     await page.waitForFunction(() => /at least 2/.test(document.querySelector('#bracket-lock-status').textContent));
@@ -53,9 +57,9 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#bracket-lock-box:not([hidden])');
     const message = await page.textContent('#bracket-message');
     assert.match(message, /^Bracket for 6 players/);
-    assert.match(message, /Fingerprint: [0-9a-f]{64}\nStart block: 1020\n/);
+    assert.match(message, /Fingerprint: [0-9a-f]{64}\nStart block: 1060\n/);
     await page.click('#bracket-make');
-    await page.waitForFunction(() => /Not yet: the 5 blocks from block 1020/.test(document.querySelector('#bracket-status').textContent));
+    await page.waitForFunction(() => /Not yet: the 5 blocks from block 1060/.test(document.querySelector('#bracket-status').textContent));
     assert.ok(await page.locator('#bracket-view').isHidden());
     lib = 1100;
     await page.click('#bracket-make');
@@ -81,7 +85,7 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('.bracket-round:nth-child(1) .bracket-match button.won');
     assert.ok(await page.locator('#bracket-champion').isHidden());
     await page.reload();
-    await page.waitForFunction(() => /Your last bracket: 6 players, start block 1020/.test(document.querySelector('#bracket-lock-status').textContent));
+    await page.waitForFunction(() => /Your last bracket: 6 players, start block 1060/.test(document.querySelector('#bracket-lock-status').textContent));
     assert.deepEqual(new Set(node.calls.map((c) => c.method)), new Set(['chain.get_head_info', 'block_store.get_blocks_by_height']));
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
@@ -95,7 +99,7 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(share);
     await page.waitForSelector('#bracket-champion:not([hidden])');
     assert.ok(await page.locator('#bracket-organizer').isHidden());
-    assert.match(await page.textContent('#bracket-status'), /Seeded from blocks 1020 to 1024/);
+    assert.match(await page.textContent('#bracket-status'), /Seeded from blocks 1060 to 1064/);
     const firstRound = await page.$$eval('.bracket-round:nth-child(1) .bracket-match', (ms) => ms.map((m) => m.textContent));
     assert.equal(firstRound.length, 4);
     await page.goto(`${base}?bracket=1#bracket=not!a!link`);

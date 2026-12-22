@@ -90,6 +90,7 @@
         <input id="poll" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open-poll" class="secondary">Open</button>
       </div>
+      <p class="hint">No poll yet? <button type="button" class="secondary" data-open-box="setup-box">Make one</button></p>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
@@ -145,25 +146,29 @@
     </section>
     </section>
 
-    <details>
+    <details id="setup-box">
       <summary>Make a new poll</summary>
       <p>Each community gets its own poll. Try it on the local test chain first.</p>
       <p id="paused-note" class="notice" role="status" hidden></p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>: its address becomes the poll's address.</li>
-        <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the poll account for good</strong> (nobody can
-          move it, by design). <strong>Keep this account in Kondor</strong>: its key is the second key any future code
-          upgrade needs.</li>
-        <li>Press <strong>Connect Kondor</strong> above and share both accounts. Your own wallet becomes the owner (the
-          one who asks questions). Pick the new account below, press <strong>Review</strong>, then <strong>Make the poll</strong>.</li>
+        <li>In Kondor, add a <strong>new account</strong>, never used before: its address becomes the poll's address.
+          <strong>Keep it in Kondor</strong>: its key is the second key any future code upgrade needs.</li>
+        <li>Press <strong>Connect Kondor</strong> and share both the new account and your own wallet. Your wallet pays the
+          Mana (the new account needs no KOIN) and becomes the owner, who asks the questions.</li>
+        <li>Fill in the form, press <strong>Review</strong>, then <strong>Make the poll</strong>.</li>
       </ol>
+      <p class="hint">Needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="form">
+        <div class="row"><button type="button" class="secondary" data-press="connect">Connect Kondor</button></div>
         <label for="new-name">Name</label>
         <input id="new-name" type="text" placeholder="My Club polls" autocomplete="off" maxlength="40">
         <label for="new-owner">Owner (asks the questions)</label>
         <select id="new-owner"><option value="">Connect Kondor first</option></select>
         <label for="deploy-account">New account (becomes the poll)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
         <div id="deploy-review"></div>
         <div class="row"><button type="button" id="deploy">Review</button></div>
@@ -205,8 +210,8 @@
     <details>
       <summary>For developers</summary>
       <p>The poll is an AssemblyScript contract (<code>koinos-tools-polls/1</code>), MIT licensed, one per community.
-        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is
-        reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
+        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
+        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Rules in the code: <code>initialize</code> runs once, in the deploy transaction, and needs the poll address's
         own signature. Only the owner calls <code>open_item</code> and <code>set_rule</code>; a question's rule can't
         change after its first vote. <code>vote</code> needs the voter's signature, as a direct call or from the

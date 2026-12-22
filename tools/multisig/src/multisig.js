@@ -24,6 +24,8 @@ import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
+import { MAX_DECIMALS, safeSymbol } from '../../escrow/src/escrow.js';
+import { sendSetup, verifySetup } from '../../token-lock/src/setup-send.js';
 import { ENTRY, MULTISIG_ABI } from './abi.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
@@ -177,12 +179,18 @@ export { checkAccountAllowances as checkAllowances };
 export async function readToken(provider, token) {
   if (!ADDRESS.test(String(token))) throw new Error('That is not a Koinos address.');
   const fns = tokenContract(token, provider).functions;
+  let symbol;
+  let decimals;
   try {
     const [{ result: s }, { result: d }] = await Promise.all([fns.symbol(), fns.decimals()]);
-    return { symbol: s?.value ?? '', decimals: Number(d?.value ?? 0) };
+    symbol = s?.value ? safeSymbol(s.value) : ''; // AB-117: a symbol must never read like the page's own words in the review
+    decimals = Number(d?.value ?? 0);
   } catch {
     throw new Error('That address is not a token (it does not answer symbol and decimals).');
   }
+  // A token can say anything: a huge number of decimals would freeze the page.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error('This token says it has more decimals than any real token.');
+  return { symbol, decimals };
 }
 
 export async function readBalance(provider, token, owner) {
@@ -383,7 +391,7 @@ export async function buildAction(kind, params, ctx) {
       }
       const more = (ctx.allowances ?? []).length - rows.length;
       return propose(calls, title(params.title, 'Cancel allowances'), [
-        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol || 'token'} (${r.token.address}).`),
+        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol ? safeSymbol(r.token.symbol) : 'token'} (${r.token.address}).`),
         ...(more > 0 ? [`${more} more allowance(s) need another proposal after this one.`] : []),
       ]);
     }
@@ -408,18 +416,10 @@ export const ACTIONS = Object.freeze(['propose_send', 'propose_swap_owner', 'pro
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Throws unless tx is exactly the set-up that was built: upload + initialize, paid by the new address. */
-export function verifySetupTransaction(tx, { wallet, operations }, expect = {}) {
-  checkHeader(tx?.header ?? {}, wallet, expect, refuser);
-  const ops = tx?.operations;
-  if (!Array.isArray(ops) || ops.length !== 2) refuser('it must have exactly two operations: upload and set up');
-  const up = ops[0]?.upload_contract;
-  if (!up || Object.keys(ops[0]).length !== 1) refuser('the first operation is not the upload');
-  if (up.contract_id !== wallet) refuser('it uploads to another address');
-  if (up.authorizes_call_contract !== true || up.authorizes_transaction_application !== true || up.authorizes_upload_contract !== true) {
-    refuser('a safety switch is off: the address\'s key could still act for the multisig');
-  }
-  if (!same(ops, operations)) refuser('the operations were changed');
+/** Throws unless tx is exactly the set-up that was built: upload + initialize, paid by `payer` (default: the new address). */
+export function verifySetupTransaction(tx, { wallet, payer = wallet, operations }, expect = {}) {
+  if (tx?.operations?.length !== 2) refuser('it must have exactly two operations: upload and set up');
+  verifySetup(tx, { contract: wallet, payer, operations }, expect);
 }
 
 /** Throws unless tx is exactly the action that was built: one call to the multisig, paid by the owner. */
@@ -463,11 +463,11 @@ export async function buildSetupOperations({ wallet, bytecode, name, owners }) {
 }
 
 /**
- * Sets up a new multisig. signer is a NEW, empty wallet account (it signs and pays the Mana; after this its
- * key can do nothing for the multisig). Refused when the account has given token allowances (checked: KOIN
+ * Sets up a new multisig. signer is a NEW, empty wallet account (it signs; after this its key can do nothing for the
+ * multisig). payerSigner (optional): another wallet that pays the Mana, so no KOIN has to go to the new account. Refused when the account has given token allowances (checked: KOIN
  * and VHP on mainnet, tokens its history shows approves for, and extraTokens). Returns { wallet, transactionId, blockNumber, rcUsed, usage, read }.
  */
-export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name, owners, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
+export async function setupMultisig({ provider, nodeUrl, signer, payerSigner, bytecode, name, owners, network, extraTokens = [], waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const wallet = signer.getAddress();
   onStep('check');
@@ -484,11 +484,7 @@ export async function setupMultisig({ provider, nodeUrl, signer, bytecode, name,
   if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the multisig's tokens without any owner. Create a NEW account in Kondor for the multisig. Nothing was sent.`);
   if (!allowances.complete) throw new Error('Could not check this account for token allowances on this node. Try again, or use a node with account history. Nothing was sent.');
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ wallet, bytecode, name, owners })));
-  const verify = (tx, extra) => verifySetupTransaction(tx, { wallet, operations }, { chainId, network, ...extra });
-  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: wallet } });
-  for (const o of operations) await transaction.pushOperation(o);
-  verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const read = await readMultisig({ provider, nodeUrl }, wallet);
   const want = owners.map((o) => String(o).trim());

@@ -83,7 +83,7 @@
     <h2>Code example</h2>
     <p>Add check-ins and a scoreboard to your own game (Node.js 22, or a browser app with a bundler such as Vite). The player signs in their own wallet.</p>
     <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
-    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ba8c6a735e1dba54b777561efba3f23aa13e0eb5</pre></div>
     <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from 'koinos-tools/tools/kit/src/chain-read.js';
 import { readBoard, weekBoard } from 'koinos-tools/tools/game-kit/src/game-kit.js';
@@ -104,7 +104,7 @@ console.log((await readBoard(reader, game, weekBoard(Date.now()))).entries);</pr
         <li>One contract per game (template koinos-tools-game-kit/2), put on the chain from a new, empty account with every "authorizes" switch on; the game keeps the id of that transaction, and this page reads it back to check it. Its authorize always says no, so nobody can upload new code or act as it. A new version is a new game.</li>
         <li>Check-ins: once per UTC day, signed by the player. The very next day grows the streak, a gap restarts it. Streaks of 3, 7, 30 and 100 days earn badges 1 to 4 for good; the owner names badges 5 to 63.</li>
         <li>Boards: any number the game picks. Each keeps every wallet's best and the top 10, best first; on a tie the earlier score stays ahead. Scores come from each player (just for fun) or only from the owner, fixed at set-up, with an optional highest score; the owner can take a cheat's score off.</li>
-        <li>The new game account pays its own set-up Mana and, once sealed, nothing can ever move out of it: give it only the KOIN the Mana needs.</li>
+        <li>Your main wallet can pay the set-up Mana (<code>payerSigner</code>), so the new game account needs no KOIN. Never send KOIN or tokens to a game's address: once sealed, nothing can ever move out of it.</li>
         <li>This page only reads: the code fingerprint and seal, then the game's read functions, decoded with fixed code. It never signs anything.</li>
         <li>Not on mainnet yet: every contract is audited several times before its first mainnet upload. Try it on the local test chain (Advanced).</li>
       </ul>

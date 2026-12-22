@@ -23,7 +23,7 @@ import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { buildTestContract } from './build-test-contracts.js';
 import {
   DEFAULT_PRICES, FEE_TO, MANA, SETUP_FEE, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
-  listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation,
+  listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation, buildSetupOperations,
   sponsoredOptions, wouldPay, readPairs, checkPairs, PAIR_TEMPLATES,
 } from '../src/sponsor.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
@@ -142,6 +142,36 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await tx.pushOperation(init);
     await assert.rejects(tx.send(), /authoriz|already holds data|reverted/i);
     await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: E8 }, stationKey), /authority|authoriz|reverted/i);
+  });
+
+  await t.test('a station set up by hand after its address gave an allowance is never shown as proven (audit 2026-12-22)', async () => {
+    const key = await funded('900', '10');
+    const id = key.getAddress();
+    const sendOps = async (ops, rc = 10n) => {
+      const tx = new Transaction({ signer: key, provider, options: { rcLimit: String(rc * MANA) } });
+      for (const o of ops) await tx.pushOperation(o);
+      const r = await tx.send();
+      assert.ok(!r?.reverted, 'sent');
+      await tx.wait('byBlock', 60_000);
+    };
+    // Before set-up, its key approves someone for a token (the local test KOIN has no approve; mainnet KOIN does, and
+    // is always checked there); then the usual set-up, sent by hand.
+    await sendOps([(await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: id, spender: OWNER, value: String(10n ** 12n) }, { onlyOperation: true })).operation]);
+    await sendOps(await buildSetupOperations({ wallet: id, bytecode, settings: { koin: KOIN, owner: OWNER, rules } }), 300n);
+    const read = await readStation({ provider, nodeUrl }, id);
+    assert.equal(read.isStation, true);
+    assert.equal(read.proven, false, 'not proven');
+    assert.match(read.reason, new RegExp(`gave ${OWNER} permission to move its`));
+    // Our own set-up refuses such an address before anything is sent.
+    const other = await funded('600');
+    const tx = new Transaction({ signer: other, provider, options: { rcLimit: String(10n * MANA) } });
+    await tx.pushOperation((await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: other.getAddress(), spender: OWNER, value: '1' }, { onlyOperation: true })).operation);
+    await tx.send(); await tx.wait('byBlock', 60_000);
+    await assert.rejects(setupStation({ provider, nodeUrl, signer: other, bytecode, settings: { koin: KOIN, owner: OWNER, rules }, network: 'test' }), /allowance/);
+    // The honest station still reads as proven, with no warning.
+    const honest = await readStation({ provider, nodeUrl }, STATION);
+    assert.ok(honest.proven, honest.reason);
+    assert.equal(honest.allowanceWarning, '');
   });
 
   const S1 = fresh(); // a brand-new wallet: no KOIN, no Mana

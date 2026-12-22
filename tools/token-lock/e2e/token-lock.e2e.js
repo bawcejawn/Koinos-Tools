@@ -22,6 +22,7 @@ import {
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX } from '../../local-chain/src/fuzz.js';
 import { launchToken } from '../../token-launch/src/launch.js';
+import { holderKinds } from '../../token-report-card/src/report.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 
 const PROJECT = 'koinos-tools-token-lock-test';
@@ -277,6 +278,36 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   let pool;
+  await t.test('the report card counts only tokens locked for 30 days or more; the rest is that contract\'s share', async () => {
+    const DAY = 86_400_000n;
+    // A token lock of its own, so the other steps' locks and pools stay out of it.
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const CARD = key.getAddress();
+    await setupTokenLock({ provider, nodeUrl, signer: key, bytecode, name: 'Card locks', network: 'test' });
+    const on = async (kind, params, ctx = {}) => {
+      const style = kind === 'create_lock' || kind === 'stake' ? await depositStyle(TEMPLATE, TKN, (x) => tokenHasApprove(provider, x)) : undefined;
+      const built = await buildAction(kind, params, { locker: CARD, wallet: ALICE, nowMs: Number(await headMs()), token: tknInfo, depositStyle: style, ...ctx });
+      return sendAction({ provider, nodeUrl, signer: alice, locker: CARD, built, network: 'test' });
+    };
+    const read = async () => {
+      const locks = {};
+      const kinds = await holderKinds(nodeUrl, TKN, [{ address: CARD, balance: String(await balance(CARD)) }], { locks });
+      const { ok, locked, soon, loose } = locks[CARD];
+      return [ok, kinds[CARD], locked, soon, loose];
+    };
+    const lockUntil = async (amount, days) => on('create_lock', { token: TKN, beneficiary: ALICE, amount, end: date(await headMs() + days * DAY), mode: 'once', title: 'Card' });
+    // Staked tokens can leave, so they are that contract's share.
+    await on('create_pool', { stakeToken: TKN, rewardToken: TKN, title: 'Card pool' });
+    const [cardPool] = await listPools(provider, CARD);
+    await on('stake', { amount: '50' }, { pool: cardPool });
+    assert.deepEqual(await read(), [true, 'staking', 0n, 0n, 50n * E8]);
+    await lockUntil('10', 1n);
+    assert.deepEqual(await read(), [true, 'lock', 0n, 10n * E8, 60n * E8]);
+    await lockUntil('40', 60n);
+    assert.deepEqual(await read(), [true, 'lock', 40n * E8, 10n * E8, 60n * E8]);
+  });
+
   await t.test('staking pool: rewards are shared by what each wallet stakes, over time', async () => {
     await act(alice, 'create_pool', { stakeToken: TKN, rewardToken: TKN, title: 'TKN staking' });
     [pool] = await listPools(provider, LOCKER);
@@ -752,7 +783,18 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }));
     const statusIs = (id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
 
+    // A link that names a stranger's node: nothing is asked of that node until the reader presses Open.
+    const asked = [];
+    await page.route('https://stranger.example/**', (r) => { asked.push(r.request().url()); return r.abort(); });
+    await page.goto(`${base}token-lock/?steps=all&rpc=https%3A%2F%2Fstranger.example&lock=${LOCKER}`);
+    await statusIs('lock-status', /This link names its own node/, 30_000);
+    assert.deepEqual(asked, []);
+
     // Read the token lock the test set up.
+    // Step by step, as people see it: a Review that can't go on says why in the step they are on.
+    await page.goto(`${base}token-lock/?step=2&network=local&rpc=${encodeURIComponent(nodeUrl)}`);
+    await page.click('#lk-review');
+    assert.match(await page.locator('.step-card:visible [data-said-at]').innerText(), /paste a Koinos token address/);
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
@@ -771,6 +813,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
     assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
+    await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });
     await page.fill('#setup-name', 'Page locks');
     await page.click('#setup');
     await statusIs('setup-status', /Done: your token lock is at/);

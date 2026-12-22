@@ -18,13 +18,14 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Signer, Transaction, utils } from 'koilib';
-import { getMana } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount, parseAmount, readTokenMeta,
-  sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, GIFTS_ABI } from './abi.js';
 import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
@@ -34,7 +35,7 @@ import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src
 
 export const TEMPLATE = 'koinos-tools-gifts/2';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
-// contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
+// contract/wasm.sha256 (a test checks it), so the page never offers code that is not the published build.
 export const TEMPLATE_CODE = Object.freeze({
   // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js): an upgrade wallet set at set up may
   // upload new code only after a 2-day notice on chain; no upgrade wallet = sealed for good. Includes every fix of
@@ -479,6 +480,23 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   return { ...sent, gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 
+// Final, and said as it is (describeError): the gift pays only one free try, whatever the reason it failed.
+function freeTryGone(logs) {
+  const error = new Error(`The free claim was sent but failed (${(logs ?? []).join('; ') || 'no reason given'}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  error.revertedInBlock = true;
+  return error;
+}
+
+/** After a free claim's block: an error when the block reverted it (the gift is still there, but its one free try is gone). */
+export async function assertFreeClaimLanded(provider, transactionId, blockNumber) {
+  try {
+    await assertNotRevertedInBlock(provider, transactionId, blockNumber);
+  } catch (e) {
+    if (!e?.revertedInBlock) throw e;
+    throw freeTryGone(e.logs);
+  }
+}
+
 /**
  * Claims a gift to `to` WITHOUT any KOIN: the gift contract pays the Mana from the KOIN its giver added, and the
  * gift key signs (the friend's wallet signs nothing). Works once per gift: if it fails, claim with claimGift.
@@ -531,10 +549,11 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
     try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
     throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
   }
-  if (receipt?.reverted) throw new Error(`The free claim was sent but failed (${(receipt.logs ?? []).join('; ')}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  if (receipt?.reverted) throw freeTryGone(receipt.logs);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');
+  await assertFreeClaimLanded(provider, transaction.transaction.id, blockNumber);
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0), gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 
@@ -592,4 +611,4 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   return { contract, ...sent };
 }
 
-export { describeError } from '../../escrow/src/escrow.js';
+export { describeError } from '../../kit/src/landed.js';

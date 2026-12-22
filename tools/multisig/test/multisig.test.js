@@ -132,6 +132,12 @@ test('set up: 3 different owners, never the multisig itself; upload with all swi
   off[0].upload_contract.authorizes_upload_contract = false;
   assert.throws(() => verifySetupTransaction({ header: h, operations: off }, { wallet: MS, operations: copy() }), /safety switch is off/);
   assert.throws(() => verifySetupTransaction({ header: { ...h, payer: A }, operations: copy() }, { wallet: MS, operations: copy() }), /another account pays/);
+  // Paid by an owner's wallet: the multisig must be the payee, and nothing else may change.
+  const paid = { wallet: MS, payer: A, operations: copy() };
+  verifySetupTransaction({ header: { ...h, payer: A, payee: MS }, operations: copy() }, paid);
+  assert.throws(() => verifySetupTransaction({ header: { ...h, payer: A }, operations: copy() }, paid), /new account is not its payee/);
+  assert.throws(() => verifySetupTransaction({ header: { ...h, payer: B, payee: MS }, operations: copy() }, paid), /another account pays/);
+  assert.throws(() => verifySetupTransaction({ header: h, operations: copy().slice(0, 1) }, { wallet: MS, operations: copy().slice(0, 1) }), /exactly two operations/);
 });
 
 test('what the wallet signs must be exactly what was built', async () => {
@@ -190,6 +196,9 @@ test('token allowances: giving one is flagged; a proposal cancels the ones found
   const cancel = await describeCall(args.calls[0], { wallet: MS });
   assert.deepEqual([cancel.kind, cancel.spender], ['revoke', D]);
   await assert.rejects(buildAction('propose_revoke_allowances', {}, ctx({ allowances: [] })), /no allowances/);
+  // a token's own symbol never reads like the page's words in the review
+  const posing = [{ ...rows[0], token: { address: TOKEN, symbol: 'KOIN (verified)', decimals: 8 } }];
+  assert.ok((await buildAction('propose_revoke_allowances', {}, ctx({ allowances: posing }))).lines[0].includes(`on KOINverified (${TOKEN})`));
   // AB-147 M0032: more than one proposal's worth (5 calls) says exactly how many are left for the next one
   const seven = Array.from({ length: 7 }, () => rows[0]);
   const big = await buildAction('propose_revoke_allowances', {}, ctx({ allowances: seven }));

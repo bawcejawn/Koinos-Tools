@@ -63,7 +63,7 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. A vote only records what holders decided: it does not move any money by itself.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+    <p class="where" id="mainnet-note">🔌 <strong>Not on Koinos mainnet yet.</strong> Try it with fake coins meanwhile: pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Network, DAO and wallet</h3>
     <div class="form">
@@ -177,14 +177,19 @@
       <summary>Put the shared DAO contract on a new chain (one time)</summary>
       <p>Only needed once per chain. On mainnet it is already done when the contract box above fills in by itself.</p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>: its address becomes the shared contract's address.</li>
-        <li>Send it KOIN for the upload's Mana. <strong>That KOIN stays in that account for good</strong> (nobody can
-          move it, by design).</li>
-        <li>Press <strong>Connect Kondor</strong> above and share the new account. Pick it below and press <strong>Upload</strong>.</li>
+        <li>In Kondor, add a <strong>new account</strong>, never used before: its address becomes the shared contract's address.</li>
+        <li>Press <strong>Connect Kondor</strong> and share both the new account and your main wallet. Your main wallet
+          pays the Mana, so the new account needs no KOIN.</li>
+        <li>Pick them below and press <strong>Upload</strong>. Kondor asks 4 times: a free test run, then the real one, each
+          for both accounts.</li>
       </ol>
       <div class="form">
+        <div class="row"><button type="button" class="secondary" data-press="connect">Connect Kondor</button></div>
         <label for="deploy-account">New account (becomes the shared contract)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
         <div class="row"><button type="button" id="deploy">Upload</button></div>
       </div>
@@ -195,7 +200,8 @@
       <summary>For developers</summary>
       <p>The DAO is an AssemblyScript contract (<code>koinos-tools-dao-voting/2</code>), MIT licensed, one shared
         contract that holds every community's DAO, each under its own number. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
-        The build is reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
+        The build is reproducible: its tests
+        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Rules in the code: <code>create_dao</code> needs its creator's signature, gives the DAO the next number and
         fixes its rules for good; the creator gets no powers. <code>propose</code> needs the proposer's signature and at least
         <code>proposal_threshold</code> tokens. <code>vote</code> pulls exactly <code>add</code> tokens from the voter

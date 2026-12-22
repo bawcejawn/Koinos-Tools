@@ -22,7 +22,7 @@ export const SANTA_SPEC = 'koinos-secret-santa v1';
 export const MIN_PEOPLE = 3;
 export const MAX_PEOPLE = 200;
 export const MAX_NAME = 60;
-export const START_DELAY = 20; // about a minute ahead at 3 seconds a block; the draw then waits for irreversible
+export const START_DELAY = 60; // about 3 minutes ahead at 3 seconds a block, time to post it; the draw then waits for irreversible
 const SECRET = /^[0-9a-f]{32}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -161,5 +161,6 @@ export function lockMessage({ fingerprint, start, people }) {
     `Fingerprint: ${fingerprint}`,
     `Start block: ${start}`,
     'Nobody can pick the matches: they come from blocks that do not exist yet. Your own link will show this same fingerprint and start block.',
+    'Posted after that block already exists? Then ask for a new draw.',
   ].join('\n');
 }

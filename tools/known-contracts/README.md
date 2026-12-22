@@ -23,8 +23,8 @@ console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name);
 **KoinDX pairs:** [`site/known-contracts/koindx-pairs.json`](../../site/known-contracts/koindx-pairs.json)
 (`koinos-koindx-pairs/1`) lists every KoinDX pair and its two tokens, so the token report card finds every pool
 of a token in one file. `npm run koindx-pairs -- --memory <chain memory folder> --out <file> --previous <url>`
-keeps the list and reads `get_tokens` (read only) only for new KoinDX pairs in chain memory; the Pages build
-runs it every 30 minutes. Code: `src/koindx-pairs.js`.
+keeps the list and reads `get_tokens` (read only) only for new KoinDX pairs in chain memory; run by
+hand ([docs/ops/data-refresh.md](../../docs/ops/data-refresh.md)). Code: `src/koindx-pairs.js`.
 
 To add a contract: add an entry (A Few Pools entries stay first), read its fingerprint with
 `npm run upgrades:recheck` or the page's "Check against the chain", and run `npm test`.

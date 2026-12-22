@@ -34,7 +34,7 @@ a node chosen by someone else could show a lock that does not exist.
 |---|---|
 | `contract/assembly/Htlc.ts` | Koinos lock contract (AssemblyScript, template `koinos-tools-htlc/3`; a sender locks with a hashlock only once). One shared contract per network; no owner, no fee, code can never change. |
 | `contract/messages.js` | Its messages, the single source. `node scripts/contract-codegen.js tools/cross-chain-swap/contract` writes the generated files and `src/abi.js`. |
-| `contract/wasm.sha256` | Fingerprint of the Koinos build (CI rebuilds and checks it). |
+| `contract/wasm.sha256` | Fingerprint of the Koinos build (`npm run test:cross-chain-swap` rebuilds and checks it). |
 | `evm/HtlcSwap.sol` | EVM lock contract (Solidity 0.8.28, template `koinos-tools-htlc/4`): native coin and ERC-20, no owner, fee-on-transfer tokens refused, reentrancy guard; a claim whose payment is refused still counts and the payment waits for `payOut`. |
 | `evm/build.js`, `evm/runtime.sha256`, `evm/creation.sha256` | Pinned solc build; fingerprints of the deployed code (pages accept only contracts whose code matches) and of the creation code the deploy step may send (AB-151). |
 | `src/chains.js` | Test networks and mainnets, Circle's USDC addresses, `DEPLOYMENTS` (empty until Carl deploys), and the `MAINNET` switch (off). |
@@ -56,7 +56,7 @@ npm run build:htlc-evm        # EVM contract with the pinned solc
 npm run test:cross-chain-swap # both local chains + the page in Chromium (needs Docker)
 ```
 
-Extra checks on the EVM contract (both run in CI on every pull request):
+Extra checks on the EVM contract (run both before merging a change to it):
 
 ```sh
 npm run test:evm-fuzz # random actions: 3,000 random locks, claims, refunds, payOuts, freezes, pauses and clock jumps

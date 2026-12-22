@@ -14,10 +14,12 @@ import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
+import { sendSetup } from '../../token-lock/src/setup-send.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
-  parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
+  parseAmount, readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { DAO_VOTING_ABI, ENTRY } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-dao-voting/2';
@@ -389,9 +391,10 @@ export async function createDao({ provider, nodeUrl, signer, contract, network, 
 
 /**
  * Puts the shared DAO contract on a chain, once, from a NEW, empty account (its address becomes the contract's).
- * The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
+ * payerSigner (optional): another wallet that pays the Mana, so no KOIN has to go to the new account, where it would
+ * stay for good. The code must be a build this repo published. Returns { contract, transactionId, blockNumber, rcUsed }.
  */
-export async function deployDaoContract({ provider, nodeUrl, signer, bytecode, network, waitMs = 90_000, onStep = () => {} }) {
+export async function deployDaoContract({ provider, nodeUrl, signer, payerSigner, bytecode, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -402,7 +405,7 @@ export async function deployDaoContract({ provider, nodeUrl, signer, bytecode, n
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the DAO contract. Nothing was sent.');
   await checkSetupAccount(provider, contract, { network });
   const operations = buildDeployOperations(contract, bytecode);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations, waitMs, onStep });
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const c = await readDaoContract({ nodeUrl, provider, address: contract });
   if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the DAO contract does not read back as expected yet: ${c.reason}`);

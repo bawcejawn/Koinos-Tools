@@ -183,3 +183,13 @@ test('the page offers no GitHub timer recipe, only the RSS feed (2026-12-10)', (
   assert.match(html, /There are no email alerts/);
   assert.match(html, /<a href="feed\.xml">the RSS feed<\/a>/);
 });
+
+test('two contracts whose code could not be read are not "the same code"', () => {
+  const { index, uploads } = memory();
+  const blank = { ...index, contracts: index.contracts.map((c) => ({ ...c, codeSha256: null })) };
+  const file = buildNewList({ index: blank, uploads, days: 30 });
+  assert.deepEqual(validateNewList(file), []);
+  assert.ok(file.items.length > 1);
+  assert.ok(file.items.every((i) => i.sameCode === 0 && !i.flags.includes('new-code')));
+  assert.ok(file.items.some((i) => i.title === 'A contract (code not read yet)'));
+});

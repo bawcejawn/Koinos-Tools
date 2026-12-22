@@ -44,6 +44,20 @@ test('read only and text only: no wallet, no key fields, nothing sent', () => {
   assert.match(read('site/raffle/rules.css'), /min-height: 44px/);
 });
 
+test('a link opens its own part: raffle, Secret Santa or bracket; a check link opens the Draw step', async () => {
+  const { modeOf } = await import('../../../site/raffle/modes.js');
+  assert.equal(modeOf(), 'raffle');
+  assert.equal(modeOf('?hash=abc&start=1'), 'raffle');
+  assert.equal(modeOf('?santa=1', '#santa=x'), 'santa');
+  assert.equal(modeOf('?bracket=1'), 'bracket');
+  assert.equal(modeOf('', '#bracket=x'), 'bracket');
+  assert.equal(modeOf('?mode=santa'), 'santa');
+  assert.equal(modeOf('?mode=constructor'), 'raffle');
+  for (const m of ['raffle', 'santa', 'bracket']) assert.match(page, new RegExp(`data-mode="${m}"`));
+  assert.match(page, /data-wizard-param="hash">\s*<h3>3\. Draw/);
+  assert.ok(page.indexOf('src="modes.js"') < page.indexOf('src="app.js"'), 'the right part is open before the other scripts scroll to it');
+});
+
 test('the list is checked against the fingerprint before waiting for blocks', () => {
   const body = app.slice(app.indexOf('async function tryDraw'), app.indexOf('async function run'));
   assert.ok(body.indexOf('hashHex !== a.hash') < body.indexOf('readDecidingBlocks('));

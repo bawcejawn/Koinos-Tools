@@ -6,9 +6,11 @@
 // wallet opens is in checkHit / readSetupForm, which read nothing (easy to test).
 
 import { Contract, utils } from 'koilib';
-import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
+import { sendSetup } from '../../token-lock/src/setup-send.js';
 import { DEFAULT_MIN_RC, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid, strikeWindow } from './boss-raid.js';
 
 const raidContract = (address, provider) => new Contract({ id: address, abi: BOSS_RAID_ABI, provider });
@@ -143,11 +145,12 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
 
 /**
  * Puts a new raid on the chain from a NEW, empty account (its address becomes the raid's), sealed for good, in one
- * transaction. That account pays the Mana, and once sealed nothing can ever move out of it: give it only the KOIN the
- * Mana needs (whatever is left there is stuck for good). form: { name, health, maxHit }.
+ * transaction. payerSigner: your main wallet, which pays the Mana, so the new account needs no KOIN. Without it the new
+ * account pays, and whatever KOIN it holds is stuck there for good (once sealed, nothing can ever move out of it).
+ * form: { name, health, maxHit, minRc }.
  * Returns { raid, transactionId, blockNumber, rcUsed, settings }.
  */
-export async function deployRaid({ provider, reader, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
+export async function deployRaid({ provider, reader, signer, payerSigner, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer || !bytecode) throw new TypeError('provider, reader, signer and bytecode are required');
   onStep('check');
   const chainId = await checkNetwork(provider, network);
@@ -159,7 +162,7 @@ export async function deployRaid({ provider, reader, signer, bytecode, network, 
   if (problems.length) throw new Error(`${problems.join(' ')} Nothing was sent.`);
   if ((await reader.contractCode(raid)).exists) throw new Error('This address already has a contract. Make a NEW, empty account for the raid. Nothing was sent.');
   const operations = await buildDeployOperations(raid, bytecode, args);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: raid, operations, waitMs, onStep });
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const r = await readRaid(reader, raid);
   if (!r.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the raid does not read back as expected yet: ${r.reason}`);

@@ -1,10 +1,10 @@
-// The scheduled health check (run by .github/workflows/pages.yml every hour, and by anyone):
+// The scheduled health check (run on the owner's computer before each site update, and by anyone):
 //   npm run health-board -- --out site/health-board/data [--previous <history.json URL or file>]
 //                           [--plan issue-plan.json] [--issue-open] [--blocks 1000] [--page-url <url>]
 //                           [--rpc-out site/rpc-nodes/data/rpc-nodes.json]
 // Checks every node in site/health-board/nodes.json, reads the newest blocks from the best one, and
 // writes latest.json and history.json into --out. With --plan it also writes what to do with the
-// alert issue (the workflow does it). READ ONLY: nothing is signed or sent to the chain.
+// alert issue (nothing opens one since 2026-12-12). READ ONLY: nothing is signed or sent to the chain.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

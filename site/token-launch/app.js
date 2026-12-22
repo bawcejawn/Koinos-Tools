@@ -2,10 +2,11 @@
 // it, checks what was signed, and sends it. Reads use plain JSON-RPC. This file never sees a private key.
 // Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
-import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
+import { payerPicker, signSteps } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
@@ -186,10 +187,11 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('launch-status', state.accounts.length < 2
       ? 'Only one account was shared. Share both your main wallet and a NEW account for the token (Connect again).'
-      : 'Connected. Pick the token account and the owner, then press Review.', state.accounts.length < 2 ? 'bad' : 'ok');
+      : 'Connected. Pick the token account and your main wallet, then press Review.', state.accounts.length < 2 ? 'bad' : 'ok');
   } catch (e) {
     say('launch-status', describeError(e, 'connect'), 'bad');
   } finally {
@@ -231,7 +233,7 @@ async function showLaunchCost() {
     const need = await estimateLaunchMana(net.rpc);
     const koin = Math.ceil(Number(String(need.koin).replace(/,/g, '')));
     if (!Number.isFinite(koin)) return;
-    $('launch-cost').textContent = `💡 You will need about ${koin.toLocaleString('en-US')} KOIN in the new token account: a launch uses about that much Mana on ${net.label} today, and 1 KOIN gives up to 1 Mana. That KOIN stays in the token account for good. `;
+    $('launch-cost').textContent = `💡 You will need about ${koin.toLocaleString('en-US')} KOIN in your main wallet: a launch uses about that much Mana on ${net.label} today, and 1 KOIN gives up to 1 Mana. Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days. `;
     $('launch-cost').append(Object.assign(document.createElement('a'), { href: '../mana-calculator/', textContent: 'What is Mana?' }));
   } catch {
     // The text in the page (about 70 KOIN) stays; the free test run checks the real need before anything is sent.
@@ -239,21 +241,19 @@ async function showLaunchCost() {
 }
 showLaunchCost();
 
-async function showManaNeed() {
-  const box = $('mana-need');
-  const token = $('token-account').value;
-  box.textContent = '';
-  if (!token) return;
-  try {
+// Who pays the launch's Mana (the owner's wallet unless another is picked), and whether it has enough. The new account
+// can pay too: only its code is locked, so its own key can still send its KOIN back out.
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('owner'), account: $('token-account'), cost: $('mana-need'),
+  after: 'its KOIN can be sent back out as its Mana refills, about 5 days for all of it',
+  readCost: async (payer) => {
     const net = pickNetwork();
-    const need = await estimateLaunchMana(net.rpc);
-    const have = BigInt(await new TimeoutProvider([net.rpc]).getAccountRc(token));
-    const enough = have >= need.mana;
-    box.textContent = `The launch needs about ${need.koin} Mana right now. The token account has ${formatAmount(have, 8)} Mana.${enough ? '' : ' Send it more KOIN in Kondor first (1 KOIN gives up to 1 Mana), then pick it again.'}`;
-  } catch {
-    box.textContent = 'Could not read the Mana needed from the node. The free test run will check it before anything is sent.';
-  }
-}
+    const [{ mana: need }, { available }] = await Promise.all([estimateLaunchMana(net.rpc), getMana(new TimeoutProvider([net.rpc]), payer)]);
+    return { need, available, enough: available >= need };
+  },
+});
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 // ---------- review and launch ----------
 
@@ -263,8 +263,10 @@ $('review').addEventListener('click', () => {
   const { args, problems } = readLaunchForm(values);
   if (!values.token) problems.unshift('Token account: connect Kondor and pick the NEW account for the token.');
   else if (values.token === values.owner) problems.unshift('The token account and the owner must be two different accounts.');
+  let payer = '';
   try {
     problems.push(...mainnetProblems(args, pickNetwork().network));
+    payer = payers.payer();
   } catch (e) {
     problems.push(e.message);
   }
@@ -273,11 +275,12 @@ $('review').addEventListener('click', () => {
     say('launch-status', problems.join(' '), 'bad');
     return;
   }
-  state.reviewed = { values, args };
+  state.reviewed = { values, args, payer };
   const box = $('summary');
   box.className = 'answer good';
   box.replaceChildren(el('p', {}, el('strong', { text: 'You are about to launch:' })),
     el('ul', {}, ...launchSummary(args).map((line) => el('li', { text: line }))),
+    el('p', { text: `Mana paid by: ${payer ? `${payer} (Kondor asks for both accounts)` : 'the new token account'}.` }),
     el('p', { text: `Token address: ${values.token}. Code fingerprint Kondor should show: ${TEMPLATE_SHA256}.` }));
   say('launch-status', 'Read the summary, then press Launch.', 'ok');
   updateButtons();
@@ -287,13 +290,12 @@ $('launch').addEventListener('click', async () => {
   if (!state.reviewed || state.busy) return;
   let step = 'start';
   setBusy(true);
-  const { values } = state.reviewed;
+  const { values, payer } = state.reviewed;
   try {
     const net = pickNetwork();
     const steps = {
       check: 'Checking the network and the token account…',
-      estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
-      sign: 'Kondor opens again: this is the real one. Check it says Upload contract with the fingerprint above, and accept…',
+      ...signSteps(Boolean(payer)),
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the new token back from the chain…',
@@ -302,6 +304,7 @@ $('launch').addEventListener('click', async () => {
       provider: new TimeoutProvider([net.rpc]),
       nodeUrl: net.rpc,
       signer: kondorSigner(values.token, values.token),
+      payerSigner: payer ? kondorSigner(payer, values.token) : undefined,
       bytecode: state.bytecode,
       form: values,
       network: net.network,
@@ -568,14 +571,14 @@ for (const id of ['name', 'symbol', 'decimals', 'supply', 'buy-tax', 'sell-tax',
   ...Object.keys(OPTIONS)]) {
   $(id).addEventListener('input', () => { updateTaxExample(); updateOptions(); unreview(); });
 }
-$('token-account').addEventListener('input', () => { unreview(); showManaNeed(); });
+for (const id of ['token-account', 'setup-payer']) $(id).addEventListener('input', unreview);
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
   // A token read on another network is forgotten: owner actions always go to the network it was read on.
   state.token = null;
   $('actions').hidden = true;
   $('token-report').replaceChildren();
-  showManaNeed();
+  payers.refresh();
   showLaunchCost();
   showLiquidity();
 });

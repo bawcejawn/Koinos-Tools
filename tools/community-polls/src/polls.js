@@ -12,10 +12,12 @@
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
-  readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
+  readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, POLLS_ABI } from './abi.js';
+import { sendSetup } from '../../token-lock/src/setup-send.js';
 
 export const TEMPLATE = 'koinos-tools-polls/1';
 // SHA-256 of every community polls build this repo published -> template name (the newest = contract/wasm.sha256).
@@ -313,10 +315,11 @@ export async function sendPollAction({
 
 /**
  * Puts a new poll on the chain from a NEW, empty account (its address becomes the poll's), with its name and owner,
- * in one transaction. Keep that account in your wallet: its key is the second key any future code upgrade needs.
+ * in one transaction. payerSigner (optional): another wallet that pays the Mana, so no KOIN has to go to the new
+ * account, where it would stay for good. Keep that account in your wallet: its key is the second key any future code upgrade needs.
  * Returns { poll, transactionId, blockNumber, rcUsed, settings }.
  */
-export async function deployPoll({ provider, nodeUrl, signer, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
+export async function deployPoll({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   if (network === 'mainnet' && !NEW_POLLS_ON_MAINNET) throw new Error(`${PAUSED_NOTE} Nothing was sent.`);
   onStep('check');
@@ -330,7 +333,7 @@ export async function deployPoll({ provider, nodeUrl, signer, bytecode, network,
   const state = await readContractState(nodeUrl, poll);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the poll. Nothing was sent.');
   const operations = await buildDeployOperations(poll, bytecode, args);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: poll, operations, waitMs, onStep });
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const p = await readPoll({ nodeUrl, provider, address: poll });
   if (!p.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the poll does not read back as expected yet: ${p.reason}`);

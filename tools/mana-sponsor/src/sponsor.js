@@ -299,6 +299,7 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   const info = normalizeInfo((await c.functions.get_station_info({})).result);
   if (!info.template) return { ...base, notSetUp: true, info, reason: 'This station is not set up yet.' };
   const chainId = await provider.getChainId().catch(() => '');
+  if (!chainId) return { ...base, info, reason: 'The node did not say which chain it is on. Try again.' }; // the KOIN check below needs it
   if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ...base, info, reason: `It was set up with a KOIN contract that is not the real one (${MAINNET_KOIN}). Do not use it.` };
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
@@ -313,12 +314,44 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
   const upgrade = await readUpgrade({ provider, contract: address, abi: MANA_SPONSOR_ABI });
   const head = await provider.getHeadInfo().catch(() => null);
-  const upgradeChain = await provider.getChainId().catch(() => '');
-  if (!upgradeChain) return { ...base, info, upgrade, reason: 'The node did not say which chain it is on. Try again.' };
-  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(upgradeChain) });
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(chainId) });
   if (said.level === 'danger') return { ...base, info, upgrade, reason: said.text };
   const prices = ((await c.functions.get_prices({})).result?.prices ?? []).map(normalizePrice);
-  return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level };
+  // An allowance the address's key gave BEFORE the set-up survives it (the station's code refuses new ones after), and
+  // its spender could take the station's KOIN, and so its Mana, or anything sent to it. Our set-up refuses such an
+  // address, but a station set up by hand may have one (audit 2026-12-22).
+  const allowances = await checkStationAllowances(provider, address, { info, prices, mainnet: isMainnetChainId(chainId) });
+  if (allowances.rows.length) return { ...base, info, upgrade, reason: allowanceDanger(allowances.rows) };
+  const allowanceWarning = allowances.complete ? '' : ALLOWANCE_UNCHECKED;
+  return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level, allowanceWarning };
+}
+
+export const ALLOWANCE_UNCHECKED = 'This node could not check whether the station\'s address gave anyone permission to move its tokens before its set-up. Don\'t buy a plan or send it KOIN until the check passes: read it again, or pick another node.';
+
+const toHexBytes = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const fromB64 = (text) => utils.decodeBase64url(String(text ?? '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+
+/**
+ * Token allowances the station's address gave before its set-up (KOIN and VHP on mainnet, the station's KOIN, its
+ * payment tokens, and every token its history shows an approve for). Only the history up to the set-up transaction
+ * is read: nothing can approve for the station after it. Returns { rows, complete }; a failed check is incomplete.
+ */
+export async function checkStationAllowances(provider, address, { info, prices = [], mainnet = false, deps = {} } = {}) {
+  const check = deps.checkAccountAllowances ?? checkAccountAllowances;
+  const untilTransaction = info?.setupTransaction ? `0x${toHexBytes(fromB64(info.setupTransaction))}` : undefined;
+  const extraTokens = [...new Set([info?.koin, ...prices.map((p) => p.token)].filter((t) => ADDRESS.test(String(t ?? ''))))];
+  try {
+    const r = await check(provider, address, { network: mainnet ? 'mainnet' : 'test', extraTokens, untilTransaction });
+    return { rows: r.rows ?? [], complete: Boolean(r.complete) && Boolean(untilTransaction) };
+  } catch {
+    return { rows: [], complete: false };
+  }
+}
+
+export function allowanceDanger(rows) {
+  const r = rows[0];
+  const token = r.token?.symbol || r.token?.address || 'a token';
+  return `Before its set-up, this station's address gave ${r.spender} permission to move its ${token}${rows.length > 1 ? ` (and ${rows.length - 1} more)` : ''}. That permission still works: the spender could take the station's KOIN, and so its Mana, or anything sent to it. Don't buy from it, fund it or take it over.`;
 }
 
 export async function readSender(provider, station, sender) {

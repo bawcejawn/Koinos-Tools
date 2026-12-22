@@ -1,6 +1,6 @@
 // Checks every pool in sources.js on Koinos mainnet: the pool exists, holds both tokens in the expected pair,
 // has started its running totals, and the totals move forward with time. READ ONLY: no key, nothing is signed or
-// sent. Run by .github/workflows/twap-price-mainnet.yml, or by hand:  npm run twap-price:check-mainnet
+// sent. Run by hand:  npm run twap-price:check-mainnet
 import { fileURLToPath } from 'node:url';
 import { TimeoutProvider } from '../../koilib-fixes/src/index.js';
 import { KNOWN_FEEDS } from './sources.js';

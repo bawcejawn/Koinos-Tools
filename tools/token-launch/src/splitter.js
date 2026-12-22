@@ -13,7 +13,7 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { readLaunchToken } from './settings.js';
 import {
-  checkHeader, checkNetwork, checkSetupProof, checkedSigner, readPool, readTokenLock, refuser, sha256Hex, signAndSend, twoSigner,
+  SETUP_ROOM, checkHeader, checkNetwork, checkSetupProof, checkedSigner, readPool, readTokenLock, refuser, sha256Hex, signAndSend, twoSigner,
   verifySetupTransaction,
 } from '../../token-lock/src/lock.js';
 import { ENTRY, TAX_SPLITTER_ABI } from './splitter-abi.js';
@@ -257,7 +257,7 @@ export async function setupSplitter({ provider, nodeUrl, signer, payerSigner, by
   const transaction = new Transaction({ signer: checkedSigner(signWith, (tx) => verify(tx, {})), provider, options });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await signAndSend(transaction, verify, onStep, waitMs, SETUP_ROOM);
   onStep('confirm');
   const read = await readSplitter({ provider, nodeUrl, network }, splitter);
   if (!read.isSplitter || !read.sealed || !read.proven || read.notSetUp || read.info.name !== args.name) {

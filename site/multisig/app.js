@@ -9,7 +9,10 @@ import {
   describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, runProposal, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, wallet: null, info: null, tokens: new Map(), built: null, verified: null, allowances: [] };
@@ -167,6 +170,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     if (state.info) await showWallet();
     else say('ms-status', 'Connected. Open your multisig.', 'ok');
@@ -317,7 +321,12 @@ $('me').addEventListener('change', () => { clearReview(); if (state.info) showWa
 
 // ---------- review and send ----------
 
+// The button pressed last: a message about it shows right there (sayAt), not only on the last step.
+let pressed = null;
+document.addEventListener('click', (e) => { pressed = e.target.closest?.('button') ?? null; }, true);
+
 function clearReview() {
+  clearSaidAt();
   state.built = null;
   $('review').replaceChildren();
   $('review').className = '';
@@ -326,7 +335,7 @@ function clearReview() {
   $('confirm-send').disabled = true;
 }
 
-async function review(kind, params, proposal = null, tokens = {}) {
+async function review(kind, params, proposal = null, tokens = {}, button = pressed) {
   clearReview();
   try {
     if (!state.wallet) throw new Error('Open the multisig first (step 1).');
@@ -348,25 +357,27 @@ async function review(kind, params, proposal = null, tokens = {}) {
     say('status', 'Read what will happen, then press Send. Kondor opens twice: a free test run, then the real one.', 'ok');
     box.scrollIntoView({ block: 'nearest' });
   } catch (e) {
-    say('status', e.message, 'bad');
+    sayAt(button, $('status'), e.message, 'bad');
   }
 }
 
 $('open-id-go').addEventListener('click', async () => {
   const list = $('proposals-list');
+  const button = $('open-id-go');
+  clearSaidAt();
   try {
-    if (!state.wallet) throw new Error('Open the multisig first.');
+    if (!state.wallet) throw new Error('Open the multisig first (step 1).');
     const id = String($('open-id').value).trim();
     if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > state.info.proposalCount) throw new Error(`Type a proposal number from 1 to ${state.info.proposalCount}.`);
     list.replaceChildren(await proposalItem(await readProposal(conn().provider, state.wallet, BigInt(id))));
   } catch (e) {
-    say('status', e.message, 'bad');
+    sayAt(button, $('status'), e.message, 'bad');
   }
 });
 
 $('send-koin').addEventListener('click', () => {
   if ($('network').value === 'mainnet') $('send-token').value = KOIN_MAINNET;
-  else say('status', 'On a test chain, paste that chain\'s KOIN address.', 'bad');
+  else sayAt($('send-koin'), $('status'), 'On a test chain, paste that chain\'s KOIN address.', 'bad');
 });
 $('send-review').addEventListener('click', () => review('propose_send', {
   token: $('send-token').value.trim(), to: $('send-to').value.trim(), amount: $('send-amount').value, title: $('send-title').value, days: $('send-days').value,
@@ -430,11 +441,30 @@ async function runIt(p) {
 
 // ---------- set up ----------
 
+// Who pays the set-up's Mana, and whether that wallet has enough (read from the chain, before Kondor opens).
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('me'), account: $('setup-account'), cost: $('setup-cost'),
+  after: 'its KOIN then belongs to the multisig: 2 owners can send it',
+  readCost: async (payer) => {
+    if (!state.bytecode) await loadCode();
+    return readSetupMana({ provider: conn().provider, payer, bytecode: state.bytecode, abi: MULTISIG_ABI });
+  },
+});
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
+
 $('setup').addEventListener('click', async () => {
   if (state.busy) return;
   const account = $('setup-account').value;
   if (!account) {
     say('setup-status', 'Connect Kondor, share a NEW account, and pick it.', 'bad');
+    return;
+  }
+  let payer;
+  try {
+    payer = payers.payer();
+  } catch (e) {
+    say('setup-status', e.message, 'bad');
     return;
   }
   let step = 'start';
@@ -443,19 +473,18 @@ $('setup').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the new account…',
-      estimate: 'Kondor opens for a free test run. Accept it…',
-      sign: 'Kondor opens again: the real one. Check it says Upload contract with the fingerprint below, and accept…',
+      ...signSteps(Boolean(payer), 'below'),
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the multisig back…',
     };
     const owners = ['setup-owner1', 'setup-owner2', 'setup-owner3'].map((id) => $(id).value.trim());
     const done = await setupMultisig({
-      provider, nodeUrl, signer: kondorSigner(account), bytecode: state.bytecode, name: $('setup-name').value, owners, network: net.network,
+      provider, nodeUrl, signer: kondorSigner(account), payerSigner: payer ? kondorSigner(payer) : undefined, bytecode: state.bytecode, name: $('setup-name').value, owners, network: net.network,
       extraTokens: await tokensToCheck(),
       onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); },
     });
-    say('setup-status', `Done: your multisig wallet is at ${done.wallet}. Send funds to this address, and share it with the other owners.`, 'ok');
+    say('setup-status', `Done: your multisig wallet is at ${done.wallet}. Next: send it your funds, with at least 10 KOIN among them (its own Mana pays when an approved send runs), and share the address with the other owners.`, 'ok');
     $('ms-address').value = done.wallet;
     await openWallet();
   } catch (e) {
@@ -479,12 +508,13 @@ async function loadCode() {
   setBusy(state.busy);
 }
 
-$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); });
+$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); payers.refresh(); });
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
+const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.';
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
-if (params.get('rpc')) {
+if (isLocalNode(params.get('rpc'))) { // a stranger's node is never picked, so nothing on the page reads from it
   $('network').value = 'custom';
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
@@ -493,5 +523,7 @@ setBusy(false);
 loadCode();
 if (ADDRESS.test(params.get('wallet') ?? '')) {
   $('ms-address').value = params.get('wallet');
-  openWallet();
+  // A stranger's node named in the link is never opened by itself: it could describe a real contract falsely.
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openWallet();
+  else say('ms-status', OTHER_NODE_LINK, 'bad');
 }

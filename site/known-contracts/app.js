@@ -2,7 +2,7 @@
 // each contract's code fingerprint (get_contract_metadata). Nothing is signed or sent. Every field is
 // shown with textContent, never as HTML.
 
-import { compareEntry, searchKnown, validateKnown } from '../lib/tools/known-contracts/src/known.js';
+import { checkSummary, compareEntry, searchKnown, validateKnown } from '../lib/tools/known-contracts/src/known.js';
 import { readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { describeFamily, familyOf, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
@@ -100,8 +100,9 @@ async function check() {
         results.set(c.address, { status: 'error', text: plainError(e) });
       }
     }
-    const changed = [...results.values()].filter((r) => r.status !== 'same').length;
-    say(`Done: ${changed ? `${changed} differ from the list (see below).` : 'every contract runs the listed code.'} Nothing was signed or sent.`, changed ? '' : 'ok');
+    // A contract that did not load is never counted as different, nor as the same.
+    const [line, kind] = checkSummary([...results.values()]);
+    say(line, kind);
     show();
   } finally {
     busy = false;

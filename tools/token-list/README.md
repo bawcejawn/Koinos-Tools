@@ -57,7 +57,7 @@ signed or sent, no node settings or containers touched. It stops unless the node
 On Windows, paste this one line into PowerShell (8080 is the node's JSON-RPC port):
 
 ```powershell
-$c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/token-list/scan.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '1b8a29802b20be56c484084fca69035ef539a73866196c7854fb019dc00d0218') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61' -Port 8080
+$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/token-list/scan.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '1b8a29802b20be56c484084fca69035ef539a73866196c7854fb019dc00d0218') { throw 'This is not the pinned scan.ps1. Nothing was run.' }; & ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '096778162624cc795dc6cd3277938e3d9e1ea1f47443199a865a4a57e09ab570' -Port 8080
 ```
 
 It installs Node.js if needed, downloads this repo to `%USERPROFILE%\Koinos-Tools-Scan`, keeps
@@ -72,8 +72,8 @@ to only check the node. Elsewhere: `npm run contract-scan -- --node http://127.0
 share, and every token named after a famous coin from another chain, built from
 [chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
 `checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
-look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
-rebuilds it every hour from the refreshed chain memory.
+look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. Each publish
+rebuilds it from the refreshed chain memory.
 
 ## Token logos (item 87)
 
@@ -90,8 +90,7 @@ rebuilds it every hour from the refreshed chain memory.
 
 - `npm run token-list:recheck` reads every listed token's symbol, decimals and code fingerprint
   from Koinos mainnet and compares them with the list. It is **read only**: no key, nothing signed or sent.
-- The **Token list mainnet check** GitHub workflow runs it on every pull request that changes the
-  list, every Monday, and on demand.
+  It is run by hand: [docs/ops/data-refresh.md](../../docs/ops/data-refresh.md) says where each check runs.
 - `npm test` checks the list's format, its sources, that no two verified symbols read the same,
   and the page. `npm run test:token-list` (needs Docker) tests the chain reader on the local test
   chain and the page in a real browser, with the page's mainnet calls answered by the local chain.

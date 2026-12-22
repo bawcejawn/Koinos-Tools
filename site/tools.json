@@ -50,7 +50,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch by our CI.",
+      "summary": "See whether the code a contract runs was built from public source code. Its fingerprint on chain must match a rebuild of the source, done from scratch.",
       "page": "source-verification"
     },
     {
@@ -110,7 +110,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, with email alerts. Also the ranked node list apps use to switch to a working node.",
+      "summary": "Is Koinos running well right now? Checks the public nodes and shows who is making blocks, with desktop alerts while the page is open. Also the ranked node list apps use to switch to a working node.",
       "page": "health-board"
     },
     {
@@ -134,7 +134,7 @@
       "kind": "tool",
       "category": "developer",
       "status": "live",
-      "summary": "See what a contract's functions are called and what they take. Checked ABIs for known contracts, tested weekly; any other contract's ABI is shown and marked unchecked.",
+      "summary": "See what a contract's functions are called and what they take. Checked ABIs for known contracts, each with the day it was tested; any other contract's ABI is shown and marked unchecked.",
       "page": "abi-registry"
     },
     {
@@ -182,7 +182,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when voting ends, in plain words. A GitHub issue for each new proposal, so you can get an email.",
+      "summary": "Every Koinos governance proposal now open: what it would change, its stage, its votes so far and when voting ends, in plain words. Read only.",
       "page": "governance"
     },
     {
@@ -612,11 +612,11 @@
       "number": 60,
       "name": "Chain memory keeps itself fresh",
       "icon": "🔄",
-      "tagline": "New contracts and upgrades added every day, by itself",
+      "tagline": "New contracts and upgrades added with each site update",
       "kind": "upgrade",
       "category": "developer",
       "status": "live",
-      "summary": "A refresh reads the newest irreversible blocks (read only, run by hand on a node, never on a GitHub timer) and adds new uploads and upgrades to Chain memory, so it doesn't go stale. Part of Chain memory.",
+      "summary": "A refresh reads the newest irreversible blocks (read only, on the owner's computer before each site update, never on a GitHub timer) and adds new uploads and upgrades to Chain memory. Part of Chain memory.",
       "page": "chain-memory",
       "upgrades": "chain-memory"
     },
@@ -654,7 +654,7 @@
       "kind": "upgrade",
       "category": "wallet",
       "status": "live",
-      "summary": "Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed every hour.",
+      "summary": "Every token on chain that shares a name (4 BTC, 4 ETH, 2 USDT, 7 TEST...) or borrows a famous coin's name is listed on the token list page and flagged by every page that checks a token: the wallet scanner, report card, portfolio, history and airdrop check. Refreshed with each site update.",
       "page": "token-list",
       "upgrades": "token-list"
     },
@@ -679,7 +679,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "A daily list of new contracts and tokens with plain labels and grades, plus an RSS feed, so people see new projects (and new scams) the same day.",
+      "summary": "A list of the newest contracts and tokens with plain labels and grades, plus an RSS feed, so people see new projects (and new scams) early.",
       "page": "new-on-koinos"
     },
     {
@@ -1214,7 +1214,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed by hand from a node, read only.",
+      "summary": "The last 7 days of Koinos in one page: transactions and active wallets, new and upgraded contracts, the busiest contracts, Koinos Fund proposals and their next payout, and the busiest KoinDX pairs. Refreshed with each site update, read only.",
       "page": "this-week"
     },
     {
@@ -1566,7 +1566,7 @@
       "kind": "tool",
       "category": "network",
       "status": "live",
-      "summary": "Shows when the biggest holders of a token move or sell, with an alert recipe. (Next-100 idea 25.)",
+      "summary": "Shows when the biggest holders of a token move or sell, with a command to check it yourself. (Next-100 idea 25.)",
       "page": "big-holder-moves"
     },
     {
@@ -1786,7 +1786,7 @@
       "kind": "upgrade",
       "category": "network",
       "status": "live",
-      "summary": "Every week a run on Carl's computer (never a GitHub Action) posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
+      "summary": "A command Carl runs on his computer (never a GitHub Action) posts \"This week on Koinos\" to a Koinos Tools Telegram channel and Discord server, with a link back. Carl sets the channel keys once; nobody else sees them.",
       "page": "this-week",
       "upgrades": "this-week"
     },

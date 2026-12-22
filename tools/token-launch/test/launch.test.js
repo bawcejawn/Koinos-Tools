@@ -95,6 +95,14 @@ test('verifyLaunchTransaction accepts exactly the built launch and refuses every
   t.operations[1].call_contract.args = 'AA';
   assert.throws(() => verifyLaunchTransaction(t, target, {}), /operations were changed/);
   assert.throws(() => verifyLaunchTransaction(tx, target, { network: 'test' }), /for mainnet/);
+  // Paid by the owner's wallet: only that wallet, and the token address must be the payee (its own turn number).
+  const paid = { ...target, payer: OWNER };
+  const p = structuredClone(tx);
+  Object.assign(p.header, { payer: OWNER, payee: TOKEN });
+  verifyLaunchTransaction(p, paid, { chainId: MAINNET_CHAIN_ID, network: 'mainnet', header: { ...p.header } });
+  assert.throws(() => verifyLaunchTransaction(tx, paid, {}), /another account pays/);
+  assert.throws(() => verifyLaunchTransaction({ ...p, header: { ...p.header, payee: undefined } }, paid, {}), /not its payee/);
+  assert.throws(() => verifyLaunchTransaction({ ...p, header: { ...p.header, payee: OTHER } }, paid, {}), /payee/);
 });
 
 test('buildOwnerAction checks the rules before the wallet opens', async () => {
@@ -165,7 +173,7 @@ test('launchToken and sendOwnerAction refuse before anything is signed', async (
 });
 
 test('describeError in plain words', () => {
-  assert.match(describeError(Object.assign(new Error('x'), { name: 'ManaError' }), 'estimate'), /send some KOIN to the NEW token account/);
+  assert.match(describeError(Object.assign(new Error('x'), { name: 'ManaError' }), 'estimate'), /not have enough Mana.*add KOIN to it/);
   assert.match(describeError(Object.assign(new Error('User rejected'), { fromWallet: true }), 'sign'), /You said no in Kondor/);
   assert.match(describeError(new Error('The transaction is not the one that was built (x). Nothing was sent.'), 'sign'), /^Stopped for your safety/);
   assert.match(describeError(new Error('timeout'), 'wait'), /did not confirm it in time/);
