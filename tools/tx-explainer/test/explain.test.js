@@ -310,3 +310,23 @@ test('an approval names the wallet that gave it, not the one that paid', async (
   const off = await call('koin', KOIN, 'approve', { owner: A, spender: B, value: '0' });
   assert.equal((await explainTransaction({ transaction: tx(B, [off]) }, offline())).operations[0].approvedBy, A);
 });
+
+test('a token\'s own name warnings show up: a disguised symbol is a danger, never just "not verified"', async () => {
+  const T = addr('disguised-token');
+  for (const [symbol, level, words] of [
+    ['K\u0401N', 'danger', /other alphabets|hidden characters/], // a letter from another alphabet that is no look-alike
+    ['NEW\u200b', 'danger', /other alphabets|hidden characters/],
+  ]) {
+    const chain = { contracts: { [T]: { codeSha256: hex('t'), flags: {} } }, tokens: { [T]: { symbol, decimals: 2 } } };
+    const t = tx(A, [await call('kcs4', T, 'transfer', { from: A, to: B, value: '250' })]);
+    const r = await explainTransaction({ transaction: t }, online(chain));
+    const w = r.operations[0].warnings.filter((x) => words.test(x.text));
+    assert.equal(w.length, 1, `${JSON.stringify(symbol)}: said once`);
+    assert.equal(w[0].level, level);
+    assert.equal(r.verdict.level, 'danger', 'the verdict is never calmer than the warning');
+  }
+  // A plain new name keeps only the calm note.
+  const chain = { contracts: { [T]: { codeSha256: hex('t'), flags: {} } }, tokens: { [T]: { symbol: 'NEW', decimals: 2 } } };
+  const r = await explainTransaction({ transaction: tx(A, [await call('kcs4', T, 'transfer', { from: A, to: B, value: '250' })]) }, online(chain));
+  assert.ok(!r.operations[0].warnings.some((x) => x.level === 'danger'));
+});

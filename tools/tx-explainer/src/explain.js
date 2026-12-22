@@ -269,6 +269,16 @@ function tokenWarnings(token, address) {
   if (c?.status === 'known-lookalike') out.push({ level: 'danger', text: `This token is a known copy${c.real ? ` of ${c.real.symbol}` : ''}, not the real one (${address}).` });
   else if (c?.status === 'lookalike') out.push({ level: 'danger', text: `This token's name reads like ${c.real.symbol}, but it is a different token. The real ${c.real.symbol} is at ${c.real.address}.` });
   else if (c && c.status !== 'verified') out.push({ level: 'info', text: 'This token is not verified. Trust its address, never its name.' });
+  // The token list's own warnings about this token's name (hidden letters, a giant symbol, other tokens with the
+  // same name): shown here too, as on the wallet pages. A disguised or giant symbol is a danger (a padded name can
+  // hide a look-alike past what the check reads); others are a warning. Each is said once.
+  if (c && c.status !== 'known-lookalike') {
+    for (const w of c.warnings ?? []) {
+      const text = String(w).slice(0, 300);
+      if (out.some((x) => x.text === text)) continue;
+      out.push({ level: /other alphabets|hidden characters|characters long/.test(text) ? 'danger' : 'warning', text });
+    }
+  }
   return out;
 }
 
