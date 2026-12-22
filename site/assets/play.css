@@ -1,19 +1,15 @@
 /* The game pages (site/assets/play.js): loaded after style.css, by game pages only. */
 
-/* Phones: the game comes first, the folded "About this tool" after it. */
+/* Phones: the game comes first, "How it works" after it. */
 @media (max-width: 900px) {
   main.guide.with-side { display: flex; flex-direction: column; }
   main.with-side > .play-bar { order: 0; }
   main.with-side > .tool-main { order: 1; width: 100%; }
-  main.with-side > .tool-side { order: 2; margin: 1rem 0 0; }
-}
-main.with-side > .play-bar { grid-column: 1 / -1; grid-row: 1; }
-@media (min-width: 901px) {
-  main.with-side:has(> .play-bar) > .tool-main, main.with-side:has(> .play-bar) > .tool-side { grid-row: 2; }
+  main.with-side > :not(.play-bar, .tool-main) { order: 2; }
 }
 
 /* the bar: streak, today's five, next game */
-.play-bar { flex-wrap: wrap; gap: .5rem 1rem; margin: 0; padding: .5rem .8rem; border-radius: 14px; }
+.play-bar { flex-wrap: wrap; gap: .5rem 1rem; margin: 0 0 1rem; padding: .5rem .8rem; border-radius: 14px; }
 .play-streak { font-size: .95rem; }
 .play-today { display: flex; gap: .35rem; list-style: none; margin: 0; padding: 0; }
 .play-today a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 3.6rem; min-height: 2.9rem; padding: .15rem .4rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none; line-height: 1.15; }

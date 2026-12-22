@@ -52,44 +52,54 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
-      <li><strong>New community?</strong> Make your own DAO in step 2: pick your token and the rules. One cheap transaction.</li>
-      <li>Type your community's DAO number (or open a shared link) and press <strong>Open</strong>. <strong>All DAOs</strong> lists them.</li>
+      <li>Pick what you want to do, install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li><strong>New community?</strong> Pick <strong>Set up voting</strong>: choose your token and the rules. One cheap transaction.</li>
+      <li>Type your community's number (or open a shared link) and press <strong>Open</strong>. <strong>Show the list</strong> finds it.</li>
       <li><strong>Vote:</strong> pick yes, no or abstain, type how many tokens to lock, press <strong>Vote</strong>.</li>
       <li><strong>When it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
-      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>.</li>
+      <li><strong>Something to decide?</strong> Pick <strong>Ask a question</strong>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote or a proposal in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. A vote only records what holders decided: it does not move any money by itself.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false"><span class="path-icon" aria-hidden="true">🗳️</span><strong>Vote</strong><span>Your community has a question open</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">🙋</span><strong>Ask a question</strong><span>Let the holders decide something</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏛️</span><strong>Set up voting</strong><span>For a token your community holds</span></button>
+    </nav>
+    <p id="where" class="where unsure">🧪 <strong>Practice only for now.</strong> Token votes are not open on Koinos mainnet yet. You can try everything with fake coins on a <a href="../local-chain/">test chain on your own computer</a>.</p>
     <section class="step-card">
-    <h3>1. Network, DAO and wallet</h3>
+    <h3>1. Your community and wallet</h3>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another test node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
-      </div>
-      <label for="dao-contract">Shared DAO contract</label>
-      <input id="dao-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <div id="contract-fold"><details class="advanced">
+        <summary>Advanced: network and voting contract</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another test node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+          <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+        </div>
+        <label for="dao-contract">Shared DAO contract</label>
+        <input id="dao-contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      </details></div>
       <p class="hint" id="contract-note"></p>
-      <label for="dao">DAO number</label>
+      <div data-job="vote ask">
+      <label for="dao">Your community's number <span class="hint">(in the link they shared, or find it in the list)</span></label>
       <div class="row">
         <input id="dao" type="text" inputmode="numeric" placeholder="1" autocomplete="off" maxlength="20">
         <button type="button" id="open-dao" class="secondary">Open</button>
-        <button type="button" id="list-daos" class="secondary">All DAOs</button>
+        <button type="button" id="list-daos" class="secondary">Show the list</button>
       </div>
       <div id="dao-list"></div>
-      <p class="hint">No DAO for your community yet? Connect your wallet below, then make one in step 2.</p>
       <p class="actions"><button type="button" id="older-daos" class="secondary" hidden>Older DAOs</button></p>
+      </div>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
@@ -155,7 +165,7 @@
     </section>
 
     <section class="step-card">
-    <h3>4. Start a vote</h3>
+    <h3>4. Ask your question</h3>
     <div class="form">
       <label for="title">Question or title</label>
       <input id="title" type="text" placeholder="Spend 1,000 TKN on a new website?" autocomplete="off" maxlength="100">

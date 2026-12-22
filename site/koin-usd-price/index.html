@@ -40,20 +40,21 @@
       <section class="why">
         <h2>Why it matters</h2>
         <p>One small pool can show a wrong price. Here thin or drained pools are skipped, and you see which pools gave the number.</p>
-        <p class="example"><strong>Example:</strong> you want to know what 1,000 KOIN is worth in dollars. Open this page and multiply by the price at the top.</p>
+        <p class="example"><strong>Example:</strong> you want to know what 1,000 KOIN is worth in dollars. Type 1000 and read the dollars.</p>
       </section>
     </div>
 
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Open the page. The price shows by itself in a few seconds.</li>
-      <li>Check the pools list: green ones were counted.</li>
+      <li>Type an amount of KOIN, or of dollars, to see the other.</li>
       <li>Amber means little money is in the pools, so the price can jump.</li>
       <li>To swap, click <strong>Swap on A Few Pools</strong>.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Not advice.</p>
 
-    <h2>The price</h2>
+    <h2 class="sr-only">The price</h2>
+    <div id="summary" class="price-now" aria-live="polite"><p class="price-label">1 KOIN is worth</p><p class="price-big">…</p></div>
     <div class="form">
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -84,15 +85,22 @@
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
-      <div id="summary" class="answer"></div>
-      <h3>The pools behind it</h3>
+      <div class="convert" role="group" aria-label="Work out an amount">
+        <div><label for="koin-amount">KOIN</label><input id="koin-amount" type="text" inputmode="decimal" value="1000" maxlength="18" autocomplete="off"></div>
+        <span aria-hidden="true">=</span>
+        <div><label for="usd-amount">US dollars</label><input id="usd-amount" type="text" inputmode="decimal" maxlength="18" autocomplete="off"></div>
+      </div>
+      <p class="hint" id="convert-note">Type in either box. A guide at today's price, not a quote: a big swap gets a little less.</p>
+      <details id="where-from">
+      <summary>Where this price comes from</summary>
       <div id="sources" class="cards"></div>
+      <ul id="notes" class="notes"></ul>
+      </details>
       <p class="actions">
         <a class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
         <a href="https://afewpools.com/pools.html?ref=tools" target="_blank" rel="noopener noreferrer">See the pools on A Few Pools</a>
       </p>
       <p class="hint">KoinDX pools are on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
-      <ul id="notes" class="notes"></ul>
     </section>
 
     <h2>Code example</h2>

@@ -55,7 +55,7 @@
 .skip-link { position: fixed; top: 6px; left: 6px; z-index: 60; padding: .6rem 1rem; border-radius: 10px; background: var(--card); color: var(--accent); border: 2px solid var(--accent); font-weight: 700; transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
 [tabindex="-1"]:focus { outline: none; } /* moved to by the page, never by Tab */
-main, .tool-main { scroll-margin-top: 72px; }
+main, .tool-main, .wizard-nav { scroll-margin-top: 80px; }
 /* Anything a link or button jumps to stops below the bar at the top, not under it (:where: a page's own rule wins). */
 :where(body.shell main :is(summary, h2, h3, [id])) { scroll-margin-top: 72px; }
 @media (prefers-reduced-motion: reduce) {
@@ -560,29 +560,79 @@ body:not(.book):not(.book-page) { padding-top: 56px; }
 .site-menu-toggle { display: none; }
 
 /* The hero band: the tool's name, tagline and facts on colour, the path above it. */
-body.shell > header.page-hero { max-width: none; margin: 0; padding: 1.4rem max(1.5rem, calc((100vw - 1200px) / 2 + 1.5rem)) 1.6rem; background: linear-gradient(135deg, var(--soft), color-mix(in srgb, var(--soft) 40%, var(--bg))); border-bottom: 1px solid var(--border); }
+body.shell > header.page-hero { max-width: none; margin: 0; padding: 1.4rem max(1.5rem, calc((100vw - var(--page, 1200px)) / 2 + 1.5rem)) 1.3rem; background: linear-gradient(120deg, color-mix(in srgb, var(--tint, var(--accent)) 20%, var(--bg)), color-mix(in srgb, var(--tint, var(--accent)) 5%, var(--bg))); border-bottom: 1px solid var(--border); }
 body.shell > header.page-hero .back { display: none; }
+/* A colour per group, so a person can tell where they are. */
+body[data-group="trading"] { --tint: #12a06a; }
+body[data-group="play"] { --tint: #f08a24; }
+body[data-group="create"] { --tint: #d6458f; }
+body[data-group="network"] { --tint: #2b7de0; }
+body[data-group="developer"] { --tint: #64748b; }
+body.shell > header.page-hero .tool-icon { background: var(--card); border-radius: 18px; box-shadow: 0 6px 18px rgba(40, 20, 90, .12); }
+body.shell > header.page-hero .tagline { font-size: 1.15rem; color: var(--text); }
 .crumbs { font-size: .88rem; color: var(--muted); margin-bottom: .4rem; }
 .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--accent); text-decoration: underline; }
 body.shell > header.page-hero .facts { margin-top: .8rem; }
 
-/* Tool first, the guide beside it. */
-body.shell:has(> main.with-side) > main, body.shell:has(> main.with-side) > footer { max-width: 1200px; }
-main.guide.with-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
-main.with-side > .tool-side { grid-column: 2; grid-row: 1; position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
-main.with-side > .tool-main { grid-column: 1; grid-row: 1; min-width: 0; }
+/* Tool first, at full width in a card of its own; "How it works" under it (shell.js toolFirst). */
+body.shell:has(> main.with-side) { --page: 1000px; }
+body.shell > main.guide.with-side { max-width: var(--page); padding-top: 1.4rem; }
+main.with-side > .tool-main { min-width: 0; margin-bottom: 1.2rem; }
+main.with-side > .tool-main:not(:has(> .app-card, > .viewer-app, > .game-card, > .cards)) { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 1.4rem 1.6rem 1.5rem; box-shadow: 0 10px 34px rgba(40, 20, 90, .07); }
+main.with-side > .tool-main > .app-card, main.with-side > .tool-main > .viewer-app { border-radius: 20px; margin: 0 0 1rem; box-shadow: 0 10px 34px rgba(40, 20, 90, .07); }
 main.with-side > .tool-main > h2:first-child, main.with-side > .tool-main > section:first-child { margin-top: 0; }
-.about-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: .4rem 1rem 1rem; }
-.about-box > summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
-.about-box .intro { display: grid; grid-template-columns: 1fr; gap: .6rem; margin: .4rem 0 0; }
-.about-box .intro section { padding: .7rem .8rem; }
-.about-box h2 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
-.about-box ol.steps li { font-size: .95rem; }
-.about-box .notice { font-size: .9rem; }
+main.with-side > .mana-line, main.with-side > .notice.safe { margin: 0 0 .7rem; font-size: .95rem; }
+.about-box { margin: 1.6rem 0 0; }
+.about-box > summary { cursor: pointer; font-weight: 800; font-size: 1.3rem; padding: .3rem 0; }
+.about-box .intro { margin: .6rem 0 0; }
+main.guide .about-box > h2 { font-size: 1.1rem; margin: 1.2rem 0 .5rem; }
+.how-link { background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 1rem; padding: .2rem .3rem; white-space: nowrap; }
+.how-link:hover { text-decoration: underline; }
+.code-fold { border: 1px solid var(--border); border-radius: 14px; padding: .7rem 1rem; margin: 1.2rem 0 0; background: var(--card); }
+.code-fold > summary { color: var(--muted); }
+
+/* One clear thing to do: roomy boxes and one big button. */
+main.with-side .tool-main .form { max-width: 640px; }
+main.with-side .tool-main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { padding: .65rem .8rem; border-radius: 12px; }
+main.with-side .tool-main .form > button:not(.secondary):not(.copy) { padding: .7rem 1.5rem; border-radius: 12px; font-weight: 700; font-size: 1.05rem; }
+
+/* One number people came for (KOIN price), and two boxes to work out an amount. */
+.price-now { text-align: center; padding: .4rem 0 1rem; }
+.price-label { margin: 0; color: var(--muted); font-size: 1.05rem; }
+.price-big { margin: 0; font-size: clamp(2.8rem, 12vw, 4.4rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.price-now.good .price-big { color: var(--good); }
+.price-now.unsure .price-big { color: var(--warn); }
+.convert { display: flex; align-items: end; justify-content: center; gap: .8rem; max-width: 520px; margin: 0 auto; }
+.convert[hidden] { display: none; }
+.convert > div { flex: 1; min-width: 0; }
+.convert label { font-weight: 600; color: var(--muted); }
+.convert > span { font-size: 1.6rem; padding-bottom: .5rem; }
+main.with-side .tool-main .price-now ~ .form { margin: 0 auto; justify-items: center; }
+.price-now ~ .form > button { justify-self: center; }
+.price-now ~ .result { text-align: center; }
+main.with-side .tool-main .convert input { font-size: 1.35rem; font-weight: 700; text-align: center; }
+.convert + .hint { text-align: center; margin: .6rem 0 1rem; }
+
+/* Pick what you came for (site/assets/wizard.js jobs). */
+.paths.jobs { display: flex; flex-wrap: wrap; margin: 0; }
+.jobs > .path-tile { flex: 1 1 200px; }
+main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
+@media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
+
+/* What the answer will look like, beside the box, until there is a real one. */
+.try-it { display: grid; gap: 1.4rem; }
+@media (min-width: 860px) { .try-it:has(> .sample:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); align-items: start; } }
+.sample { margin: 0; border: 2px dashed var(--border); border-radius: 18px; padding: 1rem 1.1rem; background: var(--bg); }
+.sample .sample-tag { display: inline-block; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 999px; padding: .1rem .7rem; font-size: .82rem; font-weight: 700; }
+.sample .sample-big { font-size: 1.9rem; font-weight: 800; margin: .5rem 0 0; line-height: 1.2; }
+.sample p { margin: .2rem 0; }
+.sample ul { list-style: none; margin: .7rem 0 0; padding: 0; }
+.sample li { display: flex; justify-content: space-between; gap: .8rem; padding: .45rem 0; border-top: 1px solid var(--border); }
+.sample li span:last-child { color: var(--muted); text-align: right; }
 
 /* More tools like this, and the footer with every group. */
-.more-tools { max-width: 1200px; margin: 1rem auto 0; padding: 0 1.5rem; }
+.more-tools { max-width: var(--page, 1200px); margin: 1rem auto 0; padding: 0 1.5rem; }
 .more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .7rem; }
 .more-card { display: flex; gap: .7rem; align-items: flex-start; padding: .9rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 14px; text-decoration: none; color: var(--text); transition: transform .12s, box-shadow .12s, border-color .12s; }
 .more-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .1); }
@@ -596,8 +646,6 @@ body.shell > footer { max-width: 1200px; }
 .site-foot a:hover { color: var(--accent); text-decoration: underline; }
 
 @media (max-width: 900px) {
-  main.guide.with-side { display: block; }
-  main.with-side > .tool-side { position: static; max-height: none; overflow: visible; margin-bottom: 1rem; }
   .site-menu-toggle { display: inline-block; margin-left: auto; padding: .4rem .8rem; border-radius: 10px; }
   .site-bar-main { display: none; }
   .site-bar.open .site-bar-main { display: flex; flex-direction: column; align-items: stretch; position: absolute; top: 56px; left: 0; right: 0; background: var(--card); border-bottom: 1px solid var(--border); padding: .6rem 1rem 1rem; max-height: calc(100vh - 56px); overflow-y: auto; box-shadow: 0 12px 30px rgba(20, 10, 60, .15); }
@@ -1316,8 +1364,11 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
   .hub header.hero { padding-top: 1.1rem; padding-bottom: 0; }
   .hub main { padding-top: .6rem; }
   .hub a.task { padding: .65rem .8rem; }
-  main.guide.with-side { padding-top: .9rem; }
-  main.guide.with-side .about-box { margin-top: 0; }
+  /* The tool starts on the first screen: no path, and the facts wait until "How it works". */
+  body.shell > header.page-hero { padding: .8rem 1rem .7rem; }
+  body.shell > header.page-hero .crumbs, body.shell > header.page-hero .facts { display: none; }
+  body.shell > main.guide.with-side { padding: .8rem .8rem 1rem; }
+  main.with-side > .tool-main:not(:has(> .app-card, > .viewer-app, > .game-card, > .cards)) { padding: 1rem; }
   /* The end fades out whatever is behind the row; the space at the end lets the last pill scroll clear of the fade. */
   header.hero .facts, body.shell > header.page-hero .facts, .wizard-chips {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);

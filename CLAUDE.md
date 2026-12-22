@@ -76,7 +76,10 @@ app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `secti
 `site/assets/wizard.js` (class `app-card steps-app`), which shows one step at a time with a progress
 bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
 opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
-`data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
+`data-wizard-go` on a review or share box opens its step when it fills after a click. A page where different people come for different jobs (vote, ask, set up) opens with `nav.paths.jobs` tiles
+(`data-name`, `data-steps="1 3"`; parts for some jobs only carry `data-job`), and shows only the picked job's steps. Show what a
+result looks like before there is one with a `.sample` card, always labelled as an example (`data-until="<id>"` hides it when the
+real one shows). Never say "Works on mainnet" when the contract is not there. Say a thing once:
 safety notices hold only the "never asks for a key" line and what is special to the page. Every page loads
 `site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
@@ -96,7 +99,8 @@ it, the open group's tools as cards with icon, name and tagline under their sect
 contents and Pocket Signer: every page two clicks from anywhere, Carl 2026-12-09),
 a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
 (`contents/?group=<id>`: that group's sections as cards); Home shows the guide banners, "What do you want to do?" tiles,
-the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How in a "How it works" strip under it
+(one press from the tagline; code for developers folded at the end; "Advanced: network" below the button; same on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
