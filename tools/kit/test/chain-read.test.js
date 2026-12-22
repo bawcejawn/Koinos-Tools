@@ -215,3 +215,28 @@ test('AB-146: parseUnits refuses an amount above u64 (it would wrap when written
   assert.equal(parseUnits('184467440737.09551615', 8), 2n ** 64n - 1n);
   for (const t of ['184467440737.09551616', '99999999999999999999']) assert.throws(() => parseUnits(t, 8), /more than a Koinos token can hold/);
 });
+
+test('a node that answers nonsense is skipped for the next one; nonsense from every node is an error', async () => {
+  const asked = [];
+  const reader = createReader({ nodes: ['https://a.example', 'https://b.example'], fetch: async (url) => {
+    asked.push(url);
+    return url.includes('//a.') ? new Response('<html>busy</html>') : ok({ chain_id: 'x' });
+  } });
+  assert.equal(await reader.chainId(), 'x');
+  assert.equal(asked.length, 2);
+  const none = createReader({ nodes: ['https://a.example', 'https://b.example'], fetch: async () => new Response('<html>') });
+  await assert.rejects(none.chainId(), (e) => e.kind === 'bad-answer');
+});
+
+test('an answer that starts and then stalls is timed out too', async () => {
+  const stall = (_url, { signal }) => Promise.resolve({ ok: true, json: () => new Promise((_r, reject) => { signal.addEventListener('abort', () => reject(new Error('aborted'))); }) });
+  const reader = createReader({ nodes: ['https://a.example'], timeoutMs: 20, retries: 0, fetch: stall });
+  await assert.rejects(reader.headInfo(), /No answer within/);
+});
+
+test('a strange Mana number is an error, never 0 Mana; a missing one is 0', async () => {
+  const of = (rc) => createReader({ nodes: ['https://a.example'], fetch: async () => ok(rc === undefined ? {} : { rc }) }).accountRc(KOIN);
+  assert.equal(await of('123'), 123n);
+  assert.equal(await of(undefined), 0n);
+  await assert.rejects(of('1e9'), /bad Mana number/);
+});

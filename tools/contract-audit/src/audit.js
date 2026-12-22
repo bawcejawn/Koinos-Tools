@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMemory } from '../../chain-memory/src/memory.js';
+import { hasFingerprint } from '../../chain-memory/src/summary.js';
 import { entryPointId, namesIn, parseWasm } from './wasm.js';
 import { TOKEN_BASICS, WATCH_NAMES, levelOf, powerNames, powersOf } from './powers.js';
 import { loadLists, namesFromLists } from './names.js';
@@ -280,7 +281,8 @@ export async function laterFamily({ wasm, abi, sourceIndex, watchlist, tokenList
 
 export async function buildAudit({ later = loadLater(), memory = loadMemory(), code = new Map(), builds = [], notes = new Map(), date = new Date().toISOString().slice(0, 10) } = {}) {
   const families = new Map();
-  for (const c of memory.index.contracts) families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
+  // a contract whose fingerprint a refresh could not read is in no family until it is read
+  for (const c of memory.index.contracts.filter(hasFingerprint)) families.set(c.codeSha256, [...(families.get(c.codeSha256) ?? []), c]);
   const names = new Map([...EXTRA_NAMES, ...powerNames()].map((n) => [n, []]));
   for (const { info } of code.values()) for (const m of abiMethods(info.abi) ?? []) if (!names.has(m)) names.set(m, []);
   const knownIds = await idsOf(names);
