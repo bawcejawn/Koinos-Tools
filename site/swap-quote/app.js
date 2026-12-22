@@ -138,6 +138,7 @@ async function quote() {
 function render(best, q, venues, tokens, includeEstimates) {
   const out = tokens[best.tokenOut];
   const inn = tokens[best.tokenIn];
+  el.headline.classList.add('answer-big');
   el.headline.replaceChildren(text('strong', `You get about ${formatAmount(best.amountOut, out.decimals)} ${out.symbol}`),
     document.createTextNode(` for ${formatAmount(best.amountIn, inn.decimals, inn.decimals)} ${inn.symbol}.`));
   el.facts.replaceChildren(
@@ -167,6 +168,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     tr.append(text('td', row.label), text('td', row.out === null ? 'cannot fill it' : `${formatAmount(row.out, out.decimals)} ${out.symbol}`));
     return tr;
   }));
+  document.getElementById('swap-now').replaceChildren();
   if (state.mode === 'live') {
     // A Few Pools first: the same swap, filled in, on A Few Pools (a link; nothing is sent from here).
     const link = document.createElement('a');
@@ -175,9 +177,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     link.target = '_blank';
     link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals, inn.decimals).replace(/,/g, '') });
     link.textContent = '🏊 Swap on A Few Pools';
-    const li = document.createElement('li');
-    li.append(link);
-    el.facts.append(li);
+    document.getElementById('swap-now').append(link);
   }
   el.json.textContent = JSON.stringify(q, null, 2);
   el.answer.hidden = false;

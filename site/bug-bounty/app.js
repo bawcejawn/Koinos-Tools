@@ -79,12 +79,15 @@ function card(b) {
   }
   const actions = el('p', '', 'row');
   if (b.status === 'open') actions.append(link('Report privately', b.contact));
+  if (b.status === 'open') actions.append(' · ');
   actions.append(link('The bounty on GitHub', `https://github.com/bawcejawn/Koinos-Tools/issues/${b.issue}`));
   box.append(actions);
   return box;
 }
 
 function draw() {
+  // A filter over an empty list is only noise.
+  ui.show.hidden = document.querySelector('label[for="show"]').hidden = !all.length;
   const shown = ui.show.value === 'all' ? all : all.filter((b) => b.status === 'open');
   ui.list.replaceChildren(...shown.map(card));
   $('example').hidden = shown.length > 0; // the example stands in only while there is no real one

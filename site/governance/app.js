@@ -63,7 +63,7 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
   if (anchor) card.id = anchor;
   const share = anchor ? copyButton(`${location.origin}${location.pathname}#${anchor}`, 'Copy link', 'copy') : null;
   card.append(
-    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ` · Proposal ${p.id ? shortId(p.id) : '(no id)'} `, p.id ? copyButton(p.id, 'Copy', 'copy') : null, share ? ' ' : null, share),
+    el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ' ', share),
     el('p', { class: 'lead', text: note ? note.title : e.summary }),
   );
 
@@ -72,49 +72,47 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
     return card;
   }
 
-  // In plain words: a reviewed note when there is one, else what the chain data says.
+  // In plain words: a reviewed note when there is one, else what the chain data says. The rest folds.
+  const more = el('details', { class: 'more' }, el('summary', { text: 'Everything this proposal changes' }));
+  const makers = el('details', { class: 'makers' }, el('summary', { text: 'For block producers: how to vote' }));
   if (note) {
+    const first = note.text.match(/^.+?[.!?](?=\s|$)/s)?.[0] ?? note.text;
     const noteSources = el('p', { class: 'hint' }, `Written by Koinos Tools on ${note.written}. Sources: `);
     note.sources.forEach((s, i) => noteSources.append(i ? ', ' : '', sourceLink(s)));
-    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), note.text), el('p', { class: 'hint', text: e.summary }), noteSources);
-  } else {
-    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), e.summary));
+    card.append(el('p', {}, el('strong', { text: 'In plain words: ' }), first));
+    more.append(el('p', { text: note.text.slice(first.length).trim() }), el('p', { class: 'hint', text: e.summary }), noteSources);
   }
   const sum = sourceSummary(p, { launched, sources });
   const src = sourceSentence(sum);
-  if (src) card.append(el('p', { class: 'notice' }, el('strong', { text: sum.notFound ? 'Warning, public source: ' : 'Public source: ' }), src));
+  // What it means for someone who only holds KOIN: true for every proposal, plus how far to trust this one.
+  card.append(el('p', { class: 'for-you' }, el('strong', { text: 'If you hold KOIN: ' }),
+    `there is nothing to sign or send. Block producers vote, not wallets. ${p.status === 'approved' ? 'It passed, so it changes Koinos for everyone by itself.' : 'If it passes, it changes Koinos for everyone by itself.'}${sum?.notFound ? ' Nobody has published the source of the new code yet, so ask your producer why they would vote yes.' : ''}`));
+  if (src) more.append(el('p', { class: 'notice' }, el('strong', { text: sum.notFound ? 'Warning, public source: ' : 'Public source: ' }), src));
   if (twins[p.id]?.length) {
     card.append(el('p', { class: 'notice', text: `Same changes as proposal ${twins[p.id].map(shortId).join(', ')}: if either one passes, the change happens.` }));
   }
 
-  // Votes.
+  // Votes, and the one date that matters now.
   if (p.status !== 'pending') {
-    const bar = el('progress', { max: String(e.votes.threshold), value: String(Math.min(e.votes.tally, e.votes.threshold)) });
+    const bar = el('progress', { max: String(e.votes.threshold), value: String(Math.min(e.votes.tally, e.votes.threshold)), 'aria-label': 'Yes votes' });
     card.append(
-      el('p', {}, el('strong', { text: 'Votes: ' }), `${e.votes.tally.toLocaleString('en-US')} yes blocks of ${e.votes.threshold.toLocaleString('en-US')} needed (${e.votes.thresholdPct}% of the voting blocks).`),
+      el('p', {}, el('strong', { text: 'Votes: ' }), `${pct(Math.min(1, e.votes.tally / e.votes.threshold))} of the yes votes it needs.`),
       bar,
     );
+    makers.append(el('p', { text: `${e.votes.tally.toLocaleString('en-US')} yes blocks of ${e.votes.threshold.toLocaleString('en-US')} needed (${e.votes.thresholdPct}% of the voting blocks).` }));
   }
   card.append(el('p', { text: e.outlook }));
+  if (e.next) card.append(el('p', {}, el('strong', { text: `${e.next.what}: ` }), `about ${new Date(e.next.time).toLocaleString()}`));
   if (p.status === 'active' && votes) {
     const recent = e.recent;
     if (recent) {
       const who = el('ul');
       for (const pr of recent.producers) who.append(el('li', {}, addressLink(pr.address), ` voted yes in ${pr.blocks} of these blocks`));
-      card.append(el('p', { text: `In the last ${votes.window.blocks.toLocaleString('en-US')} blocks, ${recent.blocks.toLocaleString('en-US')} voted yes (${pct(recent.share)}). Producers voting yes:` }), who);
+      makers.append(el('p', { text: `In the last ${votes.window.blocks.toLocaleString('en-US')} blocks, ${recent.blocks.toLocaleString('en-US')} voted yes (${pct(recent.share)}). Producers voting yes:` }), who);
     } else {
-      card.append(el('p', { text: `No yes votes in the last ${votes.window.blocks.toLocaleString('en-US')} blocks.` }));
+      makers.append(el('p', { text: `No yes votes in the last ${votes.window.blocks.toLocaleString('en-US')} blocks.` }));
     }
   }
-
-  // Dates.
-  const dates = el('ul');
-  dates.append(
-    el('li', { text: `Voting starts: ${when(e.timeline.voteStart)}` }),
-    el('li', { text: `Voting ends: ${when(e.timeline.voteEnd)}` }),
-    el('li', { text: `Applied if it passes: ${when(e.timeline.apply)}` }),
-  );
-  card.append(el('p', {}, el('strong', { text: 'Dates' })), dates);
 
   // What it would do, step by step (left out when the one-line summary already says it all).
   const described = p.operations.map((op, i) => describeOperation(op, { names, known, launched, currentMethods, sources, codeHash: codeHashes[i] ?? null }));
@@ -125,17 +123,26 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
       for (const line of d.details) li.append(el('br'), line);
       ops.append(li);
     }
-    card.append(el('p', {}, el('strong', { text: 'What it would do' })), ops);
+    more.append(ops);
   }
+  const dates = el('ul');
+  dates.append(
+    el('li', { text: `Voting starts: ${when(e.timeline.voteStart)}` }),
+    el('li', { text: `Voting ends: ${when(e.timeline.voteEnd)}` }),
+    el('li', { text: `Applied if it passes: ${when(e.timeline.apply)}` }),
+  );
+  more.append(el('p', {}, el('strong', { text: 'Dates' })), dates);
+  if (p.id) more.append(el('p', { class: 'hint' }, `Fee burned: ${e.fee} KOIN. Proposal id: `, el('span', { class: 'addr', text: p.id }), ' ', copyButton(p.id, 'Copy', 'copy copy-id')));
   // What a block producer adds to vote yes (only while it can still count).
   if (['pending', 'active'].includes(p.status)) {
     const lines = voteConfig([p.id]);
-    card.append(
-      el('p', {}, el('strong', { text: 'Block producers, to vote yes: ' }), 'add these lines inside the ', el('code', { text: 'block_producer:' }), ' section of your config.yml, then restart the block producer. To vote no, leave them out.'),
+    makers.append(
+      el('p', {}, el('strong', { text: 'To vote yes: ' }), 'add these lines inside the ', el('code', { text: 'block_producer:' }), ' section of your config.yml, then restart the block producer. To vote no, leave them out.'),
       el('div', { class: 'code' }, copyButton(lines, 'Copy', 'copy'), el('pre', { text: lines })),
     );
   }
-  card.append(el('p', { class: 'hint' }, `Fee burned: ${e.fee} KOIN. Id: `, el('span', { class: 'addr', text: p.id })));
+  card.append(more);
+  if (makers.childElementCount > 1) card.append(makers);
   return card;
 }
 

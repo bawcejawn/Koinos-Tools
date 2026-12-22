@@ -96,6 +96,7 @@
       <button type="button" id="measure">Check this price</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="live-verdict" hidden></div>
     <table id="live" hidden>
       <tr><th></th><th id="live-head">Price</th></tr>
       <tr><td>Right now</td><td id="live-spot"></td></tr>
@@ -118,10 +119,11 @@
       <div class="row">
         <button type="button" id="demo-wait" class="secondary">Wait 1 minute</button>
         <button type="button" id="demo-buyback" class="secondary">Buy it back</button>
-        <button type="button" id="demo-story" class="secondary">Play the whole story</button>
+        <button type="button" id="demo-story" class="secondary">Show the whole attack</button>
         <button type="button" id="demo-reset" class="secondary">Start over</button>
       </div>
     </div>
+    <p id="demo-note" class="answer good"></p>
     <table id="demo-table">
       <tr><th></th><th>Price of DEMO in USD</th></tr>
       <tr><td>Right now</td><td id="demo-spot">–</td></tr>
@@ -130,7 +132,7 @@
       <tr><td>Pretend clock</td><td id="demo-clock">–</td></tr>
     </table>
     <svg id="demo-chart" viewBox="0 0 600 200" role="img" aria-label="Chart: price right now and 30-minute average over time"></svg>
-    <p class="hint">Blue line: price right now. Green line: 30-minute average. <span id="demo-note"></span></p>
+    <p class="hint">Blue line: price right now. Green line: 30-minute average.</p>
 
     <details>
       <summary>For developers and pool builders</summary>

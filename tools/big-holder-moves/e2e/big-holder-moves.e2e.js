@@ -66,6 +66,9 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     ]);
     assert.match(rows[0][3], /A Few Pools/);
     assert.match(await page.textContent('#summary'), /1\s*Into a pool/);
+    assert.match(await page.textContent('#summary'), /Big holders sold [\d.]+% of all \S+ into pools and bought [\d.]+%\./, 'the answer in one line, first');
+    assert.match(await page.textContent('#summary > :first-child'), /^What this means: /, 'the answer in words comes before the numbers');
+    assert.equal(await page.getAttribute('#rows tr:first-child td:nth-child(3)', 'data-label'), 'Amount', 'on a phone each cell names its column');
     await page.selectOption('#min', '0.05');
     assert.equal(await page.locator('#rows tr').count(), 0);
     await page.selectOption('#min', '0.005');

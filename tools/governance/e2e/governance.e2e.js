@@ -296,7 +296,8 @@ test('governance tracker on a local chain', { timeout: 25 * 60_000 }, async (t) 
     if (process.env.GOVERNANCE_SCREENSHOT) await page.screenshot({ path: process.env.GOVERNANCE_SCREENSHOT, fullPage: true });
 
     // Copy gives the exact proposal id.
-    await page.click('#proposals article:first-child button.copy');
+    await page.click('#proposals article:first-child details.more > summary');
+    await page.click('#proposals article:first-child button.copy-id');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), shown.id);
     // Copy link gives a link to this proposal's card; opening it lights the card up.
     await page.click('#proposals article:first-child button.copy:text-is("Copy link")');

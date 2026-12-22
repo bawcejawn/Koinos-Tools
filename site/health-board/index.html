@@ -20,6 +20,7 @@
   <meta name="description" content="Is Koinos running well right now? Checks the public Koinos nodes and block producers, with alerts, and keeps the ranked public node list apps use to switch nodes.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="public-list.js"></script>
@@ -67,8 +68,10 @@
     </div>
     <p id="watch-note" class="hint" aria-live="polite"></p>
 
+    <details id="every">
+      <summary>See every node and producer</summary>
     <h3>Nodes</h3>
-    <table>
+    <table class="stack">
       <thead><tr><th>Node</th><th>Status</th><th>Newest block</th><th>Block made</th><th>Answer time</th><th>Up (2 weeks of checks)</th><th></th></tr></thead>
       <tbody id="nodes"></tbody>
     </table>
@@ -88,6 +91,7 @@
       address that made it, and a producer's share of blocks follows the VHP it holds, plus luck. Koinos has no fixed
       schedule, so no block is "missed": a card says "fewer blocks than its VHP suggests" only when the gap is bigger
       than normal luck. Two weeks of checks show how often it was making blocks.</p>
+    </details>
 
     <details>
       <summary>What the scheduled check found</summary>

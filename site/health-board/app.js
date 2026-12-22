@@ -3,6 +3,7 @@
 // data/history.json, published with the site). Everything from a node or a file is shown as text
 // (textContent), never as HTML. Nothing is signed or sent; no wallet is used.
 
+import { labelCells } from '../assets/stack-table.js';
 import { LIMITS, STATUS_TEXT, assess, checkNode, isAddress, normalizeNodeUrl, pickReadNode, producerStats, rateNodes, readRecentBlocks, validateNodeList } from '../lib/tools/health-board/src/health.js';
 import { LATEST_FORMAT, parseHistory, uptime } from '../lib/tools/health-board/src/history.js';
 import { CARD_RULES, VERDICT_TEXT, parseNames, producerCards, readVhp } from '../lib/tools/health-board/src/cards.js';
@@ -145,6 +146,7 @@ function renderNodes(rated) {
       el('td', {}, remove),
     ));
   }
+  labelCells(body);
 }
 
 const VERDICT_CLASS = { ahead: 'pill-ok', 'on-track': 'pill-ok', behind: 'pill-warning', silent: 'pill-danger', unsure: '' };
@@ -223,6 +225,7 @@ const ASKED_PRODUCER = (() => {
   return /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(v) ? v : null;
 })();
 let shownAsked = false;
+if (ASKED_PRODUCER) $('every').open = true; // a link to one producer opens the part that shows it
 let checkAgain = false; // something changed during a check: run one more when it ends
 
 export async function checkNow() {

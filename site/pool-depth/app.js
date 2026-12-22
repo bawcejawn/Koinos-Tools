@@ -219,10 +219,11 @@ function render(data) {
   const none = el('p', { class: 'hint', text: (ui.filter?.value ?? '').trim() ? 'No pool matches.' : 'No KOIN pools found.' });
   ui.afpPools.replaceChildren(...(afpShown.length ? afpShown.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet, biggest)) : [none]));
   ui.koindxPools.replaceChildren(...(kdxShown.length ? kdxShown.map((p) => card(p, ch[p.id], dropOf(p.id), onMainnet, biggest)) : [none.cloneNode(true)]));
-  ui.notes.replaceChildren(
+  ui.notes.replaceChildren(...[ // replaceChildren writes a null as the word "null", so leave it out
     el('li', { text: source === 'published' ? 'From the check published with this site. Check now reads the chain directly.' : `Node: ${source === 'custom' ? 'your node' : NODES[source].label}.` }),
     problems.length ? el('li', { text: `${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` }) : null,
-    el('li', { text: 'A warning needs a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last 24 hours.' }));
+    el('li', { text: 'A warning needs a pool that held at least 1,000 KOIN and now holds 30% less than its highest in the last 24 hours.' }),
+  ].filter(Boolean));
   ui.results.hidden = false;
 }
 

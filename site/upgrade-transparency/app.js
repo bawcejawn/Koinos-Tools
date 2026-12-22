@@ -143,6 +143,14 @@ const RULE_BADGE = {
   'one-key': { text: 'Owner key', cls: 'badge badge-warn' },
   none: { text: 'No contract', cls: 'badge' },
 };
+// The answer to "Can someone change this contract?", in one line.
+const SHORT_ANSWER = {
+  sealed: 'No. Nobody can ever change it.',
+  system: 'Only by a vote of the block producers.',
+  'own-rules': 'Maybe. Its own code decides who can.',
+  'one-key': 'Yes. Whoever holds its key can.',
+};
+
 function ruleBadge(rule) {
   const b = RULE_BADGE[rule.level];
   return el('span', { class: b.cls, title: rule.text, text: b.text });
@@ -290,11 +298,10 @@ async function check(address) {
   const entry = watched.get(address);
   const parts = [];
   parts.push(el('p', { class: 'watch-head' }, el('strong', { text: entry ? entry.name : shortAddr(address) }), ruleBadge(rule)));
-  parts.push(el('p', {}, rule.text));
+  parts.push(el('p', { class: 'answer-big' }, el('strong', { text: SHORT_ANSWER[rule.level] ?? '' })), el('p', {}, rule.text));
   const code = el('p', {}, 'Code ', el('span', { class: 'addr', title: state.codeSha256, text: shortSha(state.codeSha256) }), ' ', copyButton(state.codeSha256));
   const v = verifiedNote(state.codeSha256);
   if (v) code.append(' · ', v);
-  parts.push(code);
   if (entry?.known) {
     const changes = compareStates(entry.known, state);
     const expected = entry.updatesOften && changes.every((ch) => ch.startsWith('code changed'));
@@ -304,7 +311,7 @@ async function check(address) {
   }
   const flags = el('ul', { class: 'notes' });
   for (const f of ['upload', 'call', 'transaction']) flags.append(el('li', { text: flagWords(f, state.flags[f]) }));
-  parts.push(el('details', {}, el('summary', { text: 'Permission details' }), flags));
+  parts.push(el('details', { class: 'dev-details' }, el('summary', { text: 'For developers: permissions and code fingerprint' }), flags, code));
   const uploads = el('div', {}, el('p', { class: 'hint', text: 'Looking for code uploads in its history…' }));
   parts.push(uploads);
   show(rule.level === 'one-key' ? 'unsure' : 'good', ...parts);

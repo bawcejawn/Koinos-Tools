@@ -11,6 +11,7 @@ import { buildKnowledge } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { tierOf } from '../lib/tools/token-list/src/token-list.js';
 import { plainError } from '../assets/errors.js';
 import { nice, report } from '../assets/viewer.js';
+import { labelCells } from '../assets/stack-table.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { pick: $('pick'), address: $('address'), min: $('min'), check: $('check'), network: $('network'), status: $('status'), result: $('result'), summary: $('summary'), rows: $('rows'), more: $('more') };
@@ -57,6 +58,10 @@ function draw() {
   const min = Number(ui.min.value);
   const big = bigMoves(state.read.moves, info.supply, min);
   const t = tally(big, state.pools);
+  const share = (kind) => big.filter((m) => kindOf(m, state.pools) === kind).reduce((sum, m) => sum + shareOf(m.value, info.supply), 0);
+  const part = (kind) => `${(share(kind) * 100).toFixed(1)}%`;
+  const rush = share('sell') > share('buy') * 1.5;
+  const coins = `all ${info.symbol ?? 'the coins'}`;
   report(ui.summary, {
     items: [
       { value: nice(String(big.length)), label: `Big moves in the last ${nice(String(state.read.read))} history entries` },
@@ -64,9 +69,9 @@ function draw() {
       { value: nice(String(t.buy)), label: 'Out of a pool (buys)', tone: t.buy ? 'good' : undefined },
     ],
     says: big.length
-      ? `${t.sell > t.buy ? 'More big coins went into pools than came out: watch the price.' : 'No big rush into pools.'} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
+      ? `${t.sell || t.buy ? `Big holders sold ${part('sell')} of ${coins} into pools and bought ${part('buy')}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, but sold none into a pool.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : 'No big rush to sell.'} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
       : `No move of ${min * 100}% or more of all the coins in what was read. Try a smaller size, or read further back.`,
-    mood: t.sell > t.buy ? 'warn' : 'info',
+    mood: rush ? 'warn' : 'info',
     next: [],
   });
   ui.rows.replaceChildren(...big.slice(0, 200).map((m) => {
@@ -85,6 +90,7 @@ function draw() {
     tr.append(fromTo);
     return tr;
   }));
+  labelCells(ui.rows);
   ui.more.hidden = state.read.done;
   ui.result.hidden = false;
   return big;

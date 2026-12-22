@@ -21,6 +21,7 @@
   <link rel="alternate" type="application/rss+xml" title="This week on Koinos (RSS)" href="feed.xml">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -62,15 +63,15 @@
       <h3>Who the Koinos Fund pays next</h3>
       <p class="hint">KOIN and VHP holders back the proposals they like with a share of their balance. At noon UTC on the last day of each month the fund pays proposals in order of votes, each its monthly ask, until that payout's budget runs out.</p>
       <p id="fund-budget" class="hint"></p>
-      <table id="fund"><thead><tr><th>Proposal</th><th>Votes (KOIN)</th><th>Asks a month</th><th>Next payout</th></tr></thead><tbody></tbody></table>
+      <table class="stack" id="fund"><thead><tr><th>Proposal</th><th>Votes (KOIN)</th><th>Asks a month</th><th>Next payout</th></tr></thead><tbody></tbody></table>
 
       <h3>What people used most</h3>
       <p class="hint">The contracts transactions called most often in these 7 days. Names in quotes were picked by the contract itself, so check the address before you trust one.</p>
-      <table id="busy"><thead><tr><th>#</th><th>Contract</th><th>Calls</th></tr></thead><tbody></tbody></table>
+      <table class="stack" id="busy"><thead><tr><th>#</th><th>Contract</th><th>Calls</th></tr></thead><tbody></tbody></table>
 
       <h3>KoinDX trading</h3>
       <p id="koindx-sum" class="hint"></p>
-      <table id="koindx"><thead><tr><th>#</th><th>Pair</th><th>Traded</th><th>Trades</th><th>In the pool</th><th></th></tr></thead><tbody></tbody></table>
+      <table class="stack" id="koindx"><thead><tr><th>#</th><th>Pair</th><th>Traded</th><th>Trades</th><th>In the pool</th><th></th></tr></thead><tbody></tbody></table>
 
       <h3>New contracts and system changes</h3>
       <p id="new-sum" class="hint"></p>

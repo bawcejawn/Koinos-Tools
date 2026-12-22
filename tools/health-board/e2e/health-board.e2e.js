@@ -142,6 +142,7 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/health-board/`);
     // It checks by itself: both nodes work, one producer makes every block (amber warning).
+    await page.click('#every > summary');
     await page.waitForSelector('#nodes tr:nth-child(2)');
     await page.waitForSelector('#summary.answer');
     assert.equal(await page.locator('#nodes tr').count(), 2);
@@ -205,6 +206,7 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.route('**/health-board/data/latest.json', (route) => route.fulfill({ status: 404, body: 'not found' }));
     await page.reload();
     await page.waitForFunction(() => /No scheduled check has been published yet/.test(document.querySelector('#github')?.textContent ?? ''));
+    await page.click('#every > summary');
     await page.waitForSelector('#nodes tr:nth-child(2)');
 
     // A broken node list is reported, not used.

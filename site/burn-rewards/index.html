@@ -92,7 +92,8 @@
         are making blocks now.</li>
     </ol>
 
-    <h3>The network right now</h3>
+    <details id="network-fold">
+      <summary>The network right now: what producers earn, and who makes blocks</summary>
     <div id="network"><p class="hint">Reading the chain...</p></div>
     <p id="check" class="hint" aria-live="polite"></p>
     <table>
@@ -100,6 +101,7 @@
       <tbody id="producers"></tbody>
     </table>
     <p><button type="button" id="refresh" class="secondary">Read the chain again</button></p>
+    </details>
 
     <h2>Code example</h2>
     <p>The same numbers from the command line (Node.js 22, in the Koinos Tools folder; read only). Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/burn-rewards">the tool's README</a>.</p>

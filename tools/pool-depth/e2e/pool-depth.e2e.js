@@ -81,6 +81,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#pool-filter', '');
     assert.equal(await afp.count(), 2);
     assert.equal(node.calls.length, 0, 'the published check needs no node');
+    assert.ok(!(await page.textContent('main')).includes('null'), 'no stray "null" on the page');
     assert.deepEqual(errors, []);
     await page.close();
   });

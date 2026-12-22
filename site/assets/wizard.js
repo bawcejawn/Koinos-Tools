@@ -59,6 +59,7 @@ export function startWizard() {
     route.forEach((k, at) => { chipButtons[k].querySelector('.n').textContent = String(at + 1); });
     chipButtons.forEach((b, k) => { b.parentElement.hidden = !route.includes(k); });
     bar.max = route.length;
+    count.hidden = bar.hidden = chips.hidden = route.length < 2; // "Step 1 of 1" tells nobody anything
     rows.forEach((row, k) => {
       const at = route.indexOf(k);
       const buttons = [];
@@ -131,7 +132,8 @@ export function startWizard() {
   }
 
   const asked = Number.parseInt(params.get('step') ?? '', 10);
-  const linked = cards.findIndex((c) => (c.dataset.wizardParam ?? '').split(/\s+/).some((name) => name && params.has(name)));
+  // two parameters: the later step is the more specific one
+  const linked = cards.findLastIndex((c) => (c.dataset.wizardParam ?? '').split(/\s+/).some((name) => name && params.has(name)));
   const first = Number.isInteger(asked) && asked >= 1 ? asked - 1 : linked;
   pickJob(null);
   if (jobs.length && first < 0) cards.forEach((card) => { card.hidden = true; }); // the choices come first

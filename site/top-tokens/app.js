@@ -170,6 +170,8 @@ async function load() {
     state.rows = rows;
     const stale = snapshotsStale(snaps, now);
     state.noWeek = !since;
+    // Until a price from a week ago is saved, the page can only say what each token is worth now.
+    $('ask').textContent = since ? 'What is going up, and what is going down?' : 'What is each token worth?';
     draw();
     drawMovers();
     ui.weekNote.textContent = weekNote({ since, readyAt: weekReadyAt(snaps, now), saved: snaps.snapshots.length > 0, stale });

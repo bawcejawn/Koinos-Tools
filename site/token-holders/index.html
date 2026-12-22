@@ -63,6 +63,7 @@
       <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       <div class="row">
         <button type="submit" id="read">Read holders</button>
+        <button type="button" id="try" class="secondary">Try it with UP</button>
         <button type="button" id="more" class="secondary" hidden>Read further back</button>
         <button type="button" id="stop" class="secondary" hidden>Stop</button>
       </div>
@@ -88,14 +89,13 @@
     <div id="check"></div>
 
     <div id="results" hidden>
-      <h3>Summary</h3>
-      <p id="words"></p>
+      <div class="answer" id="big"><p class="answer-big"><strong id="big-line"></strong></p><p id="words"></p></div>
       <div class="cards" id="stats"></div>
       <div id="share-bar" class="share-bar" hidden></div>
       <p id="coverage" class="notes"></p>
 
       <h3>Largest holders</h3>
-      <table>
+      <table class="stack">
         <thead><tr><th>#</th><th>Account</th><th>Balance</th><th>Share of supply</th></tr></thead>
         <tbody id="holders"></tbody>
       </table>

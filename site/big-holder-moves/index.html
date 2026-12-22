@@ -20,6 +20,7 @@
   <meta name="description" content="Shows when the biggest holders of a token move or sell, with a command to check it yourself.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -91,7 +92,7 @@
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden>
         <div id="summary"></div>
-        <table class="table">
+        <table class="table stack">
           <thead><tr><th>When</th><th>What</th><th>Amount</th><th>From → to</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>

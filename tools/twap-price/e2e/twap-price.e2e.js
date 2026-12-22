@@ -246,6 +246,8 @@ test('reference price feed on a local chain', { timeout: 25 * 60_000 }, async (t
     await page.goto(`${base}/twap-price/`);
     await page.waitForFunction(() => document.querySelectorAll('#token-a-tokens option').length > 3 && document.querySelectorAll('#token-b-tokens option').length > 3);
 
+    assert.match(await page.textContent('#demo-note'), /^In the story, a 12-second push moved the price/, 'the whole attack is already on the chart');
+    await page.click('#demo-reset');
     assert.equal(await page.textContent('#demo-clock'), '0 min 0 s');
     await page.click('#demo-dump');
     for (let i = 0; i < 10; i++) await page.click('#demo-wait');

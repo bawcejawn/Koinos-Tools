@@ -52,7 +52,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('network numbers, producers and the check', async () => {
     const { page, errors, calls } = await open();
-    await page.waitForSelector('#producers tr');
+    await page.waitForSelector('#producers tr', { state: 'attached' });
     const net = await page.textContent('#network');
     assert.match(net, /Producers earn about \d+\.\d\d% a year/);
     assert.match(net, /to its producer and .* to the Koinos Fund/);
@@ -66,7 +66,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('KOIN to burn, own node and pool', async () => {
     const { page, errors } = await open();
-    await page.waitForSelector('#producers tr');
+    await page.waitForSelector('#producers tr', { state: 'attached' });
     await page.fill('#burn', '10000');
     await page.click('#calc button[type=submit]');
     const mine = await page.textContent('#mine');
@@ -95,7 +95,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('an address: uses its VHP, links the Mana calculator, catches typos', async () => {
     const { page, errors } = await open();
-    await page.waitForSelector('#producers tr');
+    await page.waitForSelector('#producers tr', { state: 'attached' });
     await page.click('#more-choices > summary');
     await page.fill('#who', PRODUCERS[2]);
     await page.click('#calc button[type=submit]');
@@ -115,14 +115,14 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('first node down: the second answers', async () => {
     const { page } = await open({ firstDown: true });
-    await page.waitForSelector('#producers tr');
+    await page.waitForSelector('#producers tr', { state: 'attached' });
     assert.match(await page.textContent('#check'), /^Checked/);
     await page.close();
   });
 
   await t.test('blocks that pay something else: a plain warning', async () => {
     const { page } = await open({ state: { ...DEFAULT_STATE, producerMint: 5n } });
-    await page.waitForSelector('#producers tr');
+    await page.waitForSelector('#producers tr', { state: 'attached' });
     assert.match(await page.textContent('#check'), /^Warning: 0 of 600/);
     await page.close();
   });

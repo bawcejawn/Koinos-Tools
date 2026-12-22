@@ -56,8 +56,8 @@ function card(x) {
 function draw() {
   for (const b of document.querySelectorAll('[data-hours]')) b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === state.hours));
   for (const b of document.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(b.dataset.kind === state.kind));
-  const inRange = pickItems(state.file, { hours: state.hours });
-  const c = countKinds(inRange);
+  // The tiles count what the list below shows, one per card.
+  const c = countKinds(foldUpgrades(pickItems(state.file, { hours: state.hours, warnings: ui.warnings.checked })));
   ui.counts.replaceChildren(...[
     [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
   ].map(([n, label, tone]) => el('div', { class: `stat stat-${tone}` }, el('span', { class: 'stat-value', text: n.toLocaleString('en-US') }), el('span', { class: 'stat-label', text: label }))));
@@ -69,7 +69,7 @@ function draw() {
   ui.old.hidden = !isOld(state.file.asOf);
   ui.old.textContent = `This list is from ${ageWords(state.file.asOf)}, so anything newer is missing. "Last day", "week" and "month" count back from ${new Date(state.file.asOf).toLocaleDateString()}.`;
   ui.status.textContent = items.length
-    ? `${items.length} shown · up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`
+    ? `${foldUpgrades(items).length} shown · up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`
     : `Nothing ${ui.warnings.checked ? 'risky ' : ''}new here in this time. Try a longer time or "Everything". Up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`;
   ui.status.className = 'result';
 }
