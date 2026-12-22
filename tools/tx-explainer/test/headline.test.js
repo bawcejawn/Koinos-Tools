@@ -59,3 +59,12 @@ test('a token symbol or name written to bend the sentence gives no big line', ()
     assert.equal(effectOf({ kind: 'call', text, warnings: [] }), null, String(text));
   }
 });
+
+test('without the token list nothing is said big: a fake KOIN could not be told from the real one', async () => {
+  const note = 'Could not read token-list/mainnet.json.';
+  for (const op of [await send(A, B, '500000000'), await approve(B, UNLIMITED)]) {
+    const r = await explainTransaction({ transaction: tx(A, [op]) }, makeContext({ files: { ...files, tokenList: null }, notes: [note], registry, abis }));
+    assert.ok(r.findings.some((f) => f.where === 'lists' && f.level === 'warning'), JSON.stringify(r.findings));
+    assert.equal(headline(r), null);
+  }
+});

@@ -44,6 +44,8 @@ export function headline(report, { sent = false } = {}) {
   const ops = report?.operations ?? [];
   const findings = report?.findings ?? [];
   if (!ops.length || findings.some((f) => f.where === 'result')) return null; // it failed: nothing it says happened
+  // A list did not load, so a copied token could look like the real one: no names or amounts in big letters.
+  if (findings.some((f) => f.where === 'lists' && f.level !== 'info')) return null;
   const worst = (op) => Math.min(RANK.length, ...(op.warnings ?? []).map((w) => RANK.indexOf(w.level)));
   const at = ops.reduce((best, op, i) => (worst(op) < worst(ops[best]) ? i : best), 0);
   // A red warning about anything else (the header, the accounts, another operation) must not hide behind this line.
