@@ -20,6 +20,7 @@
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
 import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
 import './egg-spots.js'; // a hidden 🥚 on pages where this site's egg basket has an egg (egg-hunt/eggs.json)
+import { stoppable } from './kondor-wait.js'; // "Stop waiting" when Kondor never answers a signing request
 import { POCKET_URL, openPocket, pocketAccounts, pocketSigner } from './pocket-link.js';
 
 export const KOINOS_ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -118,7 +119,7 @@ function useWallet(via, store = storage()) {
 export function walletSigner(address) {
   if (usingPocket()) return pocketSigner(address);
   if (!window.kondor?.getSigner) throw new Error('Kondor was not found. Install the Kondor extension, or use Pocket Signer (Connect wallet at the top), then reload this page.');
-  return window.kondor.getSigner(address);
+  return stoppable(window.kondor.getSigner(address));
 }
 
 /** True when a Koinos wallet can sign on this page: Pocket Signer chosen, or Kondor's script here. */

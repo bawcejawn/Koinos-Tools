@@ -478,6 +478,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: .4rem 0 .8rem; padding: .8rem 1rem; border-radius: 14px; background: var(--soft); border: 1px dashed var(--accent); }
 .connect-cta .connect-button { font-size: 1.05rem; padding: .65rem 1.2rem; }
 .connect-cta.connected { border-style: solid; background: var(--good-soft); border-color: var(--good); }
+@media (max-width: 480px) { .connect-cta .connect-button { font-size: .95rem; padding: .65rem .7rem; } }
 .connect-cta.connected .connect-button { background: var(--good-fill); border-color: var(--good-fill); color: #fff; }
 .report { display: grid; gap: .8rem; }
 .report[hidden] { display: none; }
@@ -616,7 +617,7 @@ main.with-side .tool-main .convert input { font-size: 1.35rem; font-weight: 700;
 .convert + .hint { text-align: center; margin: .6rem 0 1rem; }
 
 /* Pick what you came for (site/assets/wizard.js jobs). */
-.paths.jobs { display: flex; flex-wrap: wrap; margin: 0; }
+.paths.jobs { display: flex; flex-wrap: wrap; margin: 0 0 1.1rem; }
 .jobs > .path-tile { flex: 1 1 200px; }
 main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
@@ -1472,8 +1473,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .ms-empty p { margin: 0; }
 .ms-empty.small-empty { margin: 0; font-size: .95rem; }
 .ms-empty.small-empty > span { font-size: 1.3rem; }
-.ms-ask { margin: 1.5rem 0 .2rem; font-size: 1.15rem; }
-.ms-tabs { margin: .4rem 0 0; }
+.ms-ask { margin: 0 0 .2rem; }
+.ms-tabs { margin: .4rem 0 1rem; }
 .ms-tabs .path-tile { border-radius: 14px 14px 14px 14px; transition: transform .12s, box-shadow .12s; }
 .ms-tabs .path-tile:hover { transform: translateY(-2px); }
 .ms-tabs .path-tile[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 8px 20px rgba(74, 47, 176, .25); }
@@ -1572,10 +1573,14 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .small { color: var(--muted); font-size: .9rem; }
 
 /* Launch a token: the tax splitter's parts, one row each */
-.split-part { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .4rem; }
-.split-part select { flex: 2 1 12rem; }
-.split-part input { flex: 1 1 6rem; min-width: 5rem; }
-.split-part input[aria-label="Address"] { flex: 3 1 16rem; }
+.split-part { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; align-items: end; margin-bottom: .6rem; padding: .7rem; border: 1px solid var(--border); border-radius: 10px; }
+.split-field { grid-column: span 2; min-width: 0; margin: 0; font-size: .85rem; }
+.split-field.wide { grid-column: span 3; }
+.split-field[hidden] { display: none; }
+.split-field span { display: block; margin-bottom: .2rem; }
+.split-field input, .split-field select { width: 100%; min-width: 0; margin: 0; }
+.split-part button { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 40rem) { .split-field.wide { grid-column: 1 / -1; } }
 
 /* The tool browser (Carl, 2026-12-20: "when i click all tools, i cant find anything"): group tabs down the side, the
    open group's tools as cards. The All tools menu and Home both use it (toolBrowser in site/assets/shell.js). */

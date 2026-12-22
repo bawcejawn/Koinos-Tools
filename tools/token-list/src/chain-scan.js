@@ -52,7 +52,8 @@ export function readOnlyRpc(url, { fetchFn = globalThis.fetch, timeoutMs = 60_00
       if (!res.ok) throw new Error(`${method}: the node answered HTTP ${res.status}`);
       const body = await res.json();
       if (body?.error) throw new Error(`${method}: ${String(body.error.message ?? '')} ${String(body.error.data ?? '')}`.trim().slice(0, 300));
-      return body?.result ?? {};
+      if (!body || typeof body !== 'object' || !('result' in body)) throw new Error('the node sent an answer with no result'); // not "empty": a lost answer must never read as 0
+      return body.result ?? {};
     } catch (e) {
       if (e?.name === 'AbortError') throw new Error(`${method}: no answer within ${timeoutMs / 1000} seconds`);
       throw e;

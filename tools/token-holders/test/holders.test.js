@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  READ_METHODS, checkProgress, concentrationWords, entriesRead, formatAmount, formatShare, isComplete, newProgress, oldestReadTime, readMore, readToken, rpc, share, summarize, toFile, touchedAccounts, validateFile,
+  ENTRY_POINTS, READ_METHODS, checkProgress, concentrationWords, entriesRead, formatAmount, formatShare, isComplete, newProgress, oldestReadTime, readMore, readToken, rpc, share, summarize, toFile, touchedAccounts, validateFile,
 } from '../src/holders.js';
 import { fakeNode, randomAddress } from './fake-node.js';
 
@@ -262,4 +262,36 @@ test('rankOf: a wallet\'s place among the holders found, or null', async () => {
   assert.deepEqual(rankOf(progress, { totalSupply: null }, ' 1D '), { rank: 3, of: 3, balance: '200', share: 0.2 });
   assert.equal(rankOf(progress, { totalSupply: '2000' }, '1C'), null);
   assert.equal(rankOf(progress, { totalSupply: '2000' }, '1Z'), null);
+});
+
+test('a node that leaves history out never gives a "complete" list: an error, and what was read is kept', async () => {
+  const s = setup(30);
+  const node = fakeNode({ ...s, supply: s.supply });
+  // Below entry 10 the node sends nothing.
+  const holes = async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    if (method === 'account_history.get_account_history' && Number(params.seq_num ?? 99) < 10) return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result: {} }) };
+    const res = await node.fetchFn(url, init);
+    const body = await res.json();
+    if (method === 'account_history.get_account_history' && body.result?.values) body.result.values = body.result.values.filter((v) => Number(v.seq_num ?? 0) >= 10);
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const p = newProgress(s.token, 'test-chain');
+  await assert.rejects(readMore(URL_, p, { options: { fetchFn: holes } }), /nothing for history entry 9, so the holder list would not be whole/);
+  assert.equal(isComplete(p), false);
+  assert.equal(entriesRead(p), 20, 'the part that was read stays');
+  await readMore(URL_, p, { options: { fetchFn: node.fetchFn } });
+  assert.equal(isComplete(p), true, 'another node finishes it');
+});
+
+test('decimals that could not be read are an error, never 0; a token that has none is 0', async () => {
+  const s = setup(3);
+  const node = fakeNode({ ...s, supply: s.supply });
+  const without = (reply) => async (url, init) => {
+    const { params } = JSON.parse(init.body);
+    return params.entry_point === ENTRY_POINTS.decimals ? reply() : node.fetchFn(url, init);
+  };
+  await assert.rejects(readToken(URL_, s.token, { fetchFn: without(() => { throw new Error('fetch failed'); }) }), /decimals could not be read/);
+  const none = await readToken(URL_, s.token, { fetchFn: without(() => ({ ok: true, status: 200, json: async () => ({ error: { message: 'unknown entry point' } }) })) });
+  assert.equal(none.decimals, 0);
 });

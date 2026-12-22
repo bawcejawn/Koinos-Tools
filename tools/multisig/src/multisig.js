@@ -24,6 +24,7 @@ import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
+import { MAX_DECIMALS, safeSymbol } from '../../escrow/src/escrow.js';
 import { sendSetup, verifySetup } from '../../token-lock/src/setup-send.js';
 import { ENTRY, MULTISIG_ABI } from './abi.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
@@ -178,12 +179,18 @@ export { checkAccountAllowances as checkAllowances };
 export async function readToken(provider, token) {
   if (!ADDRESS.test(String(token))) throw new Error('That is not a Koinos address.');
   const fns = tokenContract(token, provider).functions;
+  let symbol;
+  let decimals;
   try {
     const [{ result: s }, { result: d }] = await Promise.all([fns.symbol(), fns.decimals()]);
-    return { symbol: s?.value ?? '', decimals: Number(d?.value ?? 0) };
+    symbol = s?.value ? safeSymbol(s.value) : ''; // AB-117: a symbol must never read like the page's own words in the review
+    decimals = Number(d?.value ?? 0);
   } catch {
     throw new Error('That address is not a token (it does not answer symbol and decimals).');
   }
+  // A token can say anything: a huge number of decimals would freeze the page.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error('This token says it has more decimals than any real token.');
+  return { symbol, decimals };
 }
 
 export async function readBalance(provider, token, owner) {
@@ -384,7 +391,7 @@ export async function buildAction(kind, params, ctx) {
       }
       const more = (ctx.allowances ?? []).length - rows.length;
       return propose(calls, title(params.title, 'Cancel allowances'), [
-        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol || 'token'} (${r.token.address}).`),
+        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol ? safeSymbol(r.token.symbol) : 'token'} (${r.token.address}).`),
         ...(more > 0 ? [`${more} more allowance(s) need another proposal after this one.`] : []),
       ]);
     }

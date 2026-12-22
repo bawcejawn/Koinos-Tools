@@ -162,15 +162,10 @@ ui.sign.addEventListener('click', async () => {
     wait: 'Sent. Waiting for the next block…',
   };
   const sha = state.sha;
-  try {
-    const network = net();
-    const nodes = [...NETWORKS[network].nodes];
-    const koin = await koinFor(network);
-    const r = await sendStamp({
-      provider: new TimeoutProvider(nodes), signer: plainSigner(state.address, koin), from: state.address, sha,
-      network: network === 'mainnet' ? 'mainnet' : 'test', koin, onStep: (s) => say(ui.status, steps[s] ?? s),
-    });
-    const link = new URL(proofLink({ tx: r.transactionId, sha, label: ui.label.value }, new URL('./', location.href).href));
+  let network;
+  let koin;
+  const showLink = (tx) => {
+    const link = new URL(proofLink({ tx, sha, label: ui.label.value }, new URL('./', location.href).href));
     if (network === 'local') {
       link.searchParams.set('network', 'local');
       link.searchParams.set('koin', koin);
@@ -178,10 +173,26 @@ ui.sign.addEventListener('click', async () => {
     ui.proofLink.textContent = link.href;
     ui.openProof.href = link.href;
     ui.done.hidden = false;
+  };
+  try {
+    network = net();
+    const nodes = [...NETWORKS[network].nodes];
+    koin = await koinFor(network);
+    const r = await sendStamp({
+      provider: new TimeoutProvider(nodes), signer: plainSigner(state.address, koin), from: state.address, sha,
+      network: network === 'mainnet' ? 'mainnet' : 'test', koin, onStep: (s) => say(ui.status, steps[s] ?? s),
+    });
+    showLink(r.transactionId);
     say(ui.status, `Stamped in block ${r.blockNumber}. Keep the link and the file.`, 'good');
   } catch (e) {
-    say(ui.status, words(e), 'bad');
-    ui.sign.disabled = false;
+    if (e?.sentId) {
+      // Sent, only not confirmed: keep the link, and leave the button off so nobody pays twice.
+      showLink(e.sentId);
+      say(ui.status, e.message, 'warn');
+    } else {
+      say(ui.status, words(e), 'bad');
+      ui.sign.disabled = false;
+    }
   } finally {
     state.busy = false;
   }

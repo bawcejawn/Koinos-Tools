@@ -26,7 +26,10 @@ export async function readToken(reader, token) {
   const supply = uint64Of(await reader.readContract(token, ENTRY.totalSupply));
   const [symbol, decimals] = await Promise.all([
     reader.readContract(token, ENTRY.symbol).then(textOf).catch(() => null),
-    reader.readContract(token, ENTRY.decimals).then((b) => Number(uint64Of(b))).catch(() => 0),
+    reader.readContract(token, ENTRY.decimals).then((b) => Number(uint64Of(b))).catch((e) => {
+      if (e?.kind === 'chain') return 0; // the token has no decimals
+      throw e; // a read that got lost is not "0 decimals": amounts would show far too big
+    }),
   ]);
   return { symbol, decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, supply };
 }
@@ -77,6 +80,8 @@ export async function readMoves(reader, state, { step = LIMITS.step } = {}) {
     if (state.next !== null) params.seq_num = String(state.next - 1);
     const values = (await reader.call('account_history.get_account_history', params))?.values ?? [];
     if (!values.length) {
+      // Entries are numbered down to 0: nothing below entry 0, or a node that left some out.
+      if (state.next !== null) throw new Error('The node sent no older history, but there is more. Try again in a minute.');
       state.done = true;
       break;
     }
@@ -85,7 +90,7 @@ export async function readMoves(reader, state, { step = LIMITS.step } = {}) {
     state.next = lowest;
     read += values.length;
     state.read += values.length;
-    if (lowest === 0 || values.length < params.limit) state.done = true;
+    if (lowest === 0) state.done = true;
   }
   return state;
 }

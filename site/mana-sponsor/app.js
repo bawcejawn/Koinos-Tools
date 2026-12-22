@@ -4,6 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
@@ -45,7 +46,8 @@ function choosePath(path, { picked = false, scroll = false } = {}) {
   if (picked) state.picked = true;
   for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === path));
   for (const panel of document.querySelectorAll('.ms-panel')) panel.hidden = !ALL_PANELS && panel.dataset.panel !== path;
-  if (scroll) $(`panel-${path}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // No wallet yet? The next thing to do is the station and wallet row, above the panel.
+  if (scroll) (path !== 'new' && !$('wallet').value ? $('station-row').parentElement : $(`panel-${path}`)).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // A new tab drops a box made on another tab: Sign never sits under a panel it did not come from.
@@ -162,10 +164,10 @@ $('station-pick').addEventListener('change', () => {
   if (v) openStation({ asked: true });
 });
 
-if (params.get('network') === 'local' || params.get('rpc')) {
+if (params.get('network') === 'local' || isLocalNode(params.get('rpc'))) { // a stranger's node is never picked
   const network = $('network');
-  network.value = params.get('rpc') ? 'custom' : 'local';
-  if (params.get('rpc')) $('custom-url').value = params.get('rpc');
+  network.value = isLocalNode(params.get('rpc')) ? 'custom' : 'local';
+  if (network.value === 'custom') $('custom-url').value = params.get('rpc');
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
@@ -326,7 +328,7 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
@@ -374,7 +376,9 @@ $('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSta
 // A link can name a station (?station=1...); on mainnet the page opens the first known station by itself.
 if (ADDRESS.test(params.get('station') ?? '')) {
   fillStationPick(params.get('station'));
-  openStation();
+  // A stranger's node named in the link is never opened by itself: it could describe a real station falsely.
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openStation();
+  else say('look-status', 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.', 'bad');
 } else if (knownStations().length) {
   fillStationPick(knownStations()[0].address);
   openStation();
@@ -679,6 +683,7 @@ $('plan-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('plan-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
     const manaPerDay = manaUnits($('plan-mana').value, 'Mana a day');
@@ -698,6 +703,7 @@ $('big-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('big-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
     const manaAmount = manaUnits($('big-mana').value, 'Mana');

@@ -7,10 +7,11 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, depositStyle, tokenHasApprove, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
-  UNVERIFIED_RISK, unverifiedActionTokens,
+  UNVERIFIED_RISK, unverifiedActionTokens, hasBlockKey,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
@@ -234,6 +235,16 @@ async function showAllowances(locker, info) {
     }
   } catch (e) {
     items.push(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this token lock could not be checked: ')} Check its address on the allowance checker page before you put tokens in it.` }));
+  }
+  if ($('network').value === 'mainnet') {
+    try {
+      if (await hasBlockKey(conn().provider, locker)) {
+        items.unshift(el('li', { class: 'finding level-danger' }, el('strong', { text: 'DANGER: this token lock\'s address has a block-producing key' }),
+          el('p', { text: 'It was registered before the token lock was set up, and nothing can remove it. Do not put VHP in it. If you have VHP here, take it out as soon as it unlocks.' })));
+      }
+    } catch {
+      items.push(el('li', { class: 'finding level-warning', text: 'Could not check whether this token lock\'s address has a block-producing key. Open it again in a minute before you put VHP in it.' }));
+    }
   }
   if (run !== allowanceCheck || locker !== state.locker) return;
   // The older-build note (if any) stays first.
@@ -661,9 +672,10 @@ $('network').addEventListener('change', () => { $('custom-row').hidden = $('netw
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 // ?network=local, or ?rpc=http://127.0.0.1:port for another test node; ?lock=1... opens a token lock.
+const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.';
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
-if (params.get('rpc')) {
+if (isLocalNode(params.get('rpc'))) { // a stranger's node is never picked, so nothing on the page reads from it
   $('network').value = 'custom';
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
@@ -672,5 +684,7 @@ setBusy(false);
 loadCode();
 if (ADDRESS.test(params.get('lock') ?? '')) {
   $('locker').value = params.get('lock');
-  openLocker();
+  // A stranger's node named in the link is never opened by itself: it could describe a real contract falsely.
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openLocker();
+  else say('lock-status', OTHER_NODE_LINK, 'bad');
 }

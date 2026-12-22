@@ -80,6 +80,24 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('picking a token from the list starts by itself, one read at a time; the example goes away', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers });
+    await page.goto(base);
+    await page.waitForSelector('#pick option:nth-child(2)', { state: 'attached' });
+    assert.ok(await page.locator('.sample').isVisible());
+    await page.evaluate((v) => document.getElementById('pick').append(new Option('Test token', v)), T);
+    await page.selectOption('#pick', T);
+    assert.ok(await page.isDisabled('#pick'), 'a second pick waits');
+    await page.waitForSelector('#result:not([hidden])');
+    assert.equal(await page.inputValue('#address'), T);
+    assert.ok(await page.locator('.sample').isHidden());
+    await page.waitForFunction(() => !document.getElementById('pick').disabled);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('not a token, and no node: plain words', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site, answers: { ...answers, 'chain.read_contract': () => { throw new Error('contract not found'); } } });

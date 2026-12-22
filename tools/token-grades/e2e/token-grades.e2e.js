@@ -59,6 +59,7 @@ test('token-grades page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#tokens:not([hidden])');
     const tiles = await page.$$eval('#wall .grade-tile', (els) => els.map((e) => [e.dataset.grade, e.querySelector('.tile-count').textContent]));
     assert.deepEqual(tiles, [['A', '1'], ['B', '0'], ['C', '1'], ['D', '1'], ['F', '1'], ['waiting', '1']]);
+    assert.ok(await page.locator('#ungraded').isHidden(), 'only shown while no token has a grade');
     assert.deepEqual(await symbols(page), ['GOOD', '<img src=x onerror=1>', 'RISK', 'USDT', 'WAIT']);
     assert.match(await page.textContent('#status'), /5 tokens · 4 graded so far/);
     assert.equal(await page.$$eval('#spread span', (els) => els.length), 5);

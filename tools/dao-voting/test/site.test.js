@@ -97,3 +97,10 @@ test('AB-139: the DAO list reads on past the newest 50 (junk DAOs can\'t hide re
   assert.match(app, /state\.daosFrom = list\.length === 50 && list\.at\(-1\)\.id > 1n \? \{ net, address, from: list\.at\(-1\)\.id - 1n \}/);
   assert.match(app, /one of your wallets/);
 });
+
+test('the top line says it is not on mainnet yet, and changes by itself once the shared DAO contract is listed', () => {
+  const app = readFileSync(new URL('../../../site/dao-voting/app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../../site/dao-voting/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="where"[^>]*>🧪 <strong>Practice only for now\.<\/strong> Token votes are not open on Koinos mainnet yet\./);
+  assert.match(app, /if \(DEPLOYMENTS\.mainnet\) \{[^}]*\$\('where'\)\.textContent = 'Votes are recorded on Koinos mainnet\./);
+});

@@ -65,6 +65,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results:not([hidden])');
     assert.match(await page.textContent('#drops'), /Warning: 1 pool lost.*KOIN \/ vUSDT on A Few Pools lost 80% of its KOIN: from 20,000 KOIN to 4,000 KOIN/s);
     assert.match(await page.textContent('#summary'), /3 KOIN pools hold 7,400 KOIN\./);
+    assert.match(await page.textContent('#summary .answer-big'), /Look before you swap: a pool lost a lot of KOIN\./);
     const afp = page.locator('#afp-pools .card');
     assert.equal(await afp.count(), 2);
     assert.match(await afp.nth(0).textContent(), /KOIN \/ vUSDT.*4,000 KOIN in the pool.*20 hours ago: 20,000 KOIN \(-80%\).*Lost 80% in a day.*Swap on A Few Pools/s);
@@ -105,6 +106,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#afp-pools .card').count(), 5, 'the five A Few Pools KOIN pools');
     assert.ok(await page.locator('#koindx-pools .card').count() >= 4);
     assert.equal(await page.locator('#drops *').count(), 0, 'no history, no warning');
+    assert.match(await page.textContent('#summary .answer-big'), /not enough history|could not be read/, 'and no all clear either');
     assert.ok(node.calls.every((c) => ['chain.get_chain_id', 'chain.read_contract'].includes(c.method)));
     assert.deepEqual(errors, []);
     await page.close();
