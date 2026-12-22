@@ -274,9 +274,10 @@ function disconnect(why = '', { forget = false } = {}) {
     LINK.shared = false;
     post({ type: 'disconnected' });
   }
-  if (LINK.origin) $('link-state').textContent = 'wants to connect';
-  if (LINK.asks.length) say('link-status', 'Step 1 of 2: open your key below.');
-  else if (LINK.origin && wasShared) say('link-status', `Disconnected. ${LINK.name} was told; it no longer has your address from this tab.`);
+  const siteOpen = Boolean(opener && !opener.closed);
+  if (LINK.origin) $('link-state').textContent = !siteOpen ? 'tab was closed' : LINK.asks.length ? 'wants to connect' : 'is not connected';
+  if (LINK.asks.length && siteOpen) say('link-status', 'Step 1 of 2: open your key below.');
+  else if (LINK.origin && wasShared) say('link-status', siteOpen ? `Disconnected. ${LINK.name} was told; it no longer has your address from this tab.` : 'Disconnected.');
   showShare();
 }
 
@@ -750,13 +751,14 @@ async function showCheck(prepared, url) {
     if (prepared.kind === 'app') {
       const tokens = checkedTokens(await loadTokenList() ?? BUILT_IN_LIST);
       if (pending !== prepared) return;
-      const p = plainActions(r.operations, { me: session?.address, tokens, network: prepared.network });
+      const p = await plainActions(r.operations, { me: session?.address, tokens, network: prepared.network });
+      if (pending !== prepared) return;
       plainAll = p.all;
       const many = r.operations.length > 1;
       $('check-headline').replaceChildren(...p.lines.map((line, i) => {
         const n = many ? `${i + 1}. ` : '';
         const item = li(line ? `${n}${line.text}` : `${n}${r.operations[i].text} (Pocket Signer cannot put this one into plain words: see Every detail.)`);
-        if (!line || line.flags.some((f) => f.level === 'danger')) item.classList.add('bad');
+        if (!line || line.flags.some((f) => f.level === 'danger') || r.operations[i].warnings.some((w) => w.level === 'danger')) item.classList.add('bad');
         return item;
       }));
       for (const line of p.lines) if (line) flags.push(...line.flags);
@@ -970,7 +972,7 @@ async function showRequest(m) {
       network: isMainnetChainId(c.chainId) ? 'mainnet' : 'test',
       rcLimit: BigInt(tx.header.rc_limit),
       who: `${LINK.name} (${LINK.origin}) asks you to sign this.`,
-      twiceNote: 'Each signature is a real transaction the site could send. Some pages ask twice (a Mana check, then the send).',
+      twiceNote: 'Each signature is a real transaction the site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
       summary: [
         `Mana paid by: ${tx.header.payer}${tx.header.payer === s.address ? ' (you)' : ''}.`,
       ],
