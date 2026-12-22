@@ -348,6 +348,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     for (const k of [bob, carol]) assert.equal(await withdraw(k, id), 'ok');
   });
 
+  let hookId = '';
   await t.test('attack tokens: a callback into pay, a fee, a sender tax; the contract key can move nothing', async () => {
     const made = {};
     for (const [name, abi] of [['hook-token', HOOK_TOKEN_ABI], ['fee-token', FEE_TOKEN_ABI], ['sender-tax-token', SENDER_TAX_TOKEN_ABI]]) {
@@ -361,6 +362,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     await chain.skipTime(2 * DAY + 60_000);
     // every transfer of the hook token calls pay() again and ignores the result
     const H = made['hook-token'];
+    hookId = H.id;
     const again = (await op('pay', { id: String(H.proposal) })).call_contract;
     await ok(carol, [(await new Contract({ id: H.id, abi: H.abi }).functions.set_hook({ target: W, entry: again.entry_point, args: again.args }, { onlyOperation: true })).operation], 'arm the hook');
     const r = await pay(dave, H.proposal);
@@ -585,6 +587,20 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     const b = await readBallot({ provider, address: NEW, id: 1n, voter: A });
     assert.equal(b.locked, 0n);
     assert.equal(await balance(TKN, NEW), 70n * E8);
+
+    // 7. a payment in a token that answers allowance() but can't list them: the wallet stays open for everyone,
+    // only that payment loses Pay and yes; a no still works (audit: one bond must not switch the page off)
+    await propose(bob, { title: 'Odd token', pay_token: hookId, days: 3 }, NEW, E8);
+    await page.click('#open');
+    await waitFor(page, 'proposals', /Odd token/);
+    assert.equal(await page.locator('#rules .answer.good').count(), 1, 'the wallet itself is still fine');
+    const odd = page.locator('#proposals article', { hasText: 'Odd token' });
+    await odd.locator('text=Don\'t vote yes or pay this').waitFor();
+    assert.deepEqual(await odd.locator('select.choice option').evaluateAll((o) => o.map((x) => x.value)), ['no']);
+    await shot(page, 'odd-token');
+    await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, contract: NEW, network: 'test', action: 'vote', id: 2n, choice: 'yes', amount: '1' }), /Could not read the allowances/);
+    const no = await sendAction({ provider, nodeUrl, signer: alice, contract: NEW, network: 'test', action: 'vote', id: 2n, choice: 'no', amount: '1' });
+    assert.equal(no.proposal.no, E8);
     assert.deepEqual(errors, []);
   });
   void ENTRY;

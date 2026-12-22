@@ -37,6 +37,10 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.set_hook(Protobuf.decode<hook.hook_args>(call.args, hook.hook_args.decode)), hook.empty_object.encode);
     break;
   }
+  case 0x32f09fa1: { // allowance
+    out = Protobuf.encode(contract.allowance(Protobuf.decode<hook.allowance_args>(call.args, hook.allowance_args.decode)), hook.uint64.encode);
+    break;
+  }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)
     const r = contract.authorize(Protobuf.decode<authority.authorize_arguments>(call.args, authority.authorize_arguments.decode));
     out = Protobuf.encode(r, authority.authorize_result.encode);

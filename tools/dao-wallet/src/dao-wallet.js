@@ -548,6 +548,8 @@ export async function sendAction({ provider, nodeUrl, signer, contract, network,
         operations = await buildVoteOperations(contract, { id: proposal.id, voter: me, choice: c, add, token: info.token, approve: meta.approve });
         // tokens going in must not be movable by an allowance the contract's address gave before it was sealed
         if (add > 0n) await assertNoAllowances(provider, contract, [info.token], { network });
+        // a yes for a payment in a token the wallet's address may have given away is refused; a no always works
+        if (c === 1 && proposal.payToken !== info.token) await assertNoAllowances(provider, contract, [proposal.payToken], { network });
       }
     }
   }

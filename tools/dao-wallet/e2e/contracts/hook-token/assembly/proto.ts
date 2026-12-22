@@ -185,4 +185,28 @@ export namespace hook {
     args: Uint8Array = new Uint8Array(0);
   }
 
+  export class allowance_args {
+    static encode(message: allowance_args, writer: Writer): void {
+      if (message.owner.length != 0) { writer.uint32(10); writer.bytes(message.owner); }
+      if (message.spender.length != 0) { writer.uint32(18); writer.bytes(message.spender); }
+    }
+
+    static decode(reader: Reader, length: i32): allowance_args {
+      const end: usize = length < 0 ? reader.end : reader.ptr + length;
+      const message = new allowance_args();
+      while (reader.ptr < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: message.owner = reader.bytes(); break;
+          case 2: message.spender = reader.bytes(); break;
+          default: reader.skipType(tag & 7); break;
+        }
+      }
+      return message;
+    }
+
+    owner: Uint8Array = new Uint8Array(0);
+    spender: Uint8Array = new Uint8Array(0);
+  }
+
 }

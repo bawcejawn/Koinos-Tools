@@ -141,27 +141,23 @@ async function openWallet() {
   if (!d.ok) throw new Error(`${d.reason} Its votes are not shown.`);
   const meta = await tokenMeta(d.info.token, net).catch(() => undefined);
   const risky = unverifiedTokens([d.info.token], net.network, verifiedList()).length > 0;
-  // Someone can upload this exact code from an account that first gave a helper permission to move a token: check
-  // the vote token, KOIN and VHP on mainnet, the tokens its payments name, and its history before set-up.
-  const named = await listProposals({ provider: provider(net), address, limit: 50 }).then((l) => l.map((p) => p.payToken)).catch(() => null);
-  const perms = await checkWalletAllowances({ provider: provider(net), address, info: d.info, network: net.network, extraTokens: named ?? [] })
+  // Someone can upload this exact code from an account that first gave a helper permission to move a token. What
+  // decides that the whole wallet is unsafe: the vote token, KOIN and VHP on mainnet, and every token its history
+  // before the set-up shows an approve for. A token that only a payment names marks only that payment (audit: anyone
+  // who puts down the bond could name a token that lies about permissions and switch the page off for everyone).
+  const perms = await checkWalletAllowances({ provider: provider(net), address, info: d.info, network: net.network })
     .catch(() => ({ rows: [], complete: false }));
-  // and the stricter check on each token: one that keeps permissions but can't list them is not proof of none
-  const strict = [];
-  for (const token of new Set([d.info.token, ...(named ?? [])])) {
-    const problem = await paymentTokenProblem({ provider: provider(net), address, token, network: net.network });
-    if (problem) strict.push(problem);
-  }
-  const unsafe = perms.rows.length > 0 || strict.some((p) => /permission to move/.test(p));
-  const unchecked = !perms.complete || named === null || strict.length > 0;
-  state.dw = { net, address, info: d.info, meta, risky, unsafe: unsafe || unchecked, checked: new Set([d.info.token, ...(named ?? [])]) };
+  const strict = await paymentTokenProblem({ provider: provider(net), address, token: d.info.token, network: net.network });
+  const unsafe = perms.rows.length > 0 || /permission to move/.test(strict);
+  const unchecked = !perms.complete || strict !== '';
+  state.dw = { net, address, info: d.info, meta, risky, unsafe: unsafe || unchecked, checked: new Set([d.info.token]) };
   if (unsafe || unchecked) {
     const warn = el('div', { class: 'answer danger' }, el('p', {}, el('strong', { text: unsafe
       ? `DANGER: don't use this DAO wallet ("${plain(d.info.name)}"). Before it was set up, its address gave someone permission to take tokens from it.`
       : `Not checked yet: this node could not show every permission this DAO wallet ("${plain(d.info.name)}") may have given. Don't send it tokens until it can be checked.` })));
     if (unsafe) {
       warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` })),
-        ...strict.slice(0, 3).map((p) => el('li', { text: p }))));
+        ...(strict ? [el('li', { text: strict })] : [])));
       warn.append(el('p', { text: 'What to do: send it nothing. If you put tokens down to vote, take them back now in step 3. Ask whoever made it to make a new one on this page, from a brand new account.' }));
     }
     else warn.append(el('p', {}, 'Try again later, or check its address on the ', el('a', { href: '../allowances/', text: 'allowance checker' }), '.'));
@@ -351,7 +347,7 @@ async function proposalCard(p, ctx) {
     else ctx.dw.checked.add(p.payToken);
   }
   const badToken = ctx.dw.badTokens?.[p.payToken];
-  if (badToken) card.append(el('p', { class: 'hint bad', text: `Don't vote yes or pay this: ${badToken}` }));
+  if (badToken) card.append(el('p', { class: 'hint bad', text: `Don't vote yes or pay this: ${badToken} You can still vote no to stop it.` }));
   if (p.payToken !== info.token && !state.verified[p.payToken] && net.key === 'mainnet') card.append(el('p', { class: 'hint', text: `The token to pay is not on the verified token list. ${UNVERIFIED_RISK}` }));
   if (w.stage === 'payable' || w.stage === 'voting' || w.stage === 'waiting') {
     const t = await readTreasury({ provider: provider(net), address, token: p.payToken }).catch(() => null);
@@ -376,10 +372,10 @@ async function proposalCard(p, ctx) {
   }
   const row = el('div', { class: 'row' });
   if (ctx.viewer && !ctx.dw.unsafe && (w.stage === 'voting' || w.stage === 'waiting')) {
-    const choice = el('select', { class: 'choice', 'aria-label': 'Your vote' }, ...(w.stage === 'waiting'
+    const choice = el('select', { class: 'choice', 'aria-label': 'Your vote' }, ...(w.stage === 'waiting' || badToken
       ? [el('option', { value: 'no', text: 'No (stop this payment)' })]
       : [el('option', { value: 'yes', text: 'Yes' }), el('option', { value: 'no', text: 'No' }), el('option', { value: 'abstain', text: 'Abstain' })]));
-    if (w.stage === 'voting' && ballot.choice !== 'none') choice.value = ballot.choice;
+    if (w.stage === 'voting' && !badToken && ballot.choice !== 'none') choice.value = ballot.choice;
     const amount = el('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: ballot.locked > 0n ? `more ${symbolOf(meta)} (optional)` : `${symbolOf(meta)} to vote with`, autocomplete: 'off', maxlength: '30', 'aria-label': 'Tokens to vote with' });
     row.append(choice, amount, actionButton('Vote', 'vote', p, ctx, () => ({ choice: choice.value, amount: amount.value.trim() })));
     you.append(el('p', { class: 'hint', text: 'Your vote counts as many tokens as you lock. They come back to you after the vote.' }));

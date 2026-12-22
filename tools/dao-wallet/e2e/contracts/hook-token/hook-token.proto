@@ -42,3 +42,8 @@ message hook_args {
   uint32 entry = 2;
   bytes args = 3;
 }
+
+message allowance_args {
+  bytes owner = 1 [(koinos.btype) = ADDRESS];
+  bytes spender = 2 [(koinos.btype) = ADDRESS];
+}

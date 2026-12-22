@@ -45,6 +45,10 @@ export class HookToken {
     return new hook.empty_object();
   }
 
+  allowance(args: hook.allowance_args): hook.uint64 {
+    return new hook.uint64();
+  }
+
   authorize(args: authority.authorize_arguments): authority.authorize_result {
     return new authority.authorize_result(false);
   }
