@@ -110,6 +110,7 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
       o = await open(browser, site, files);
       await o.page.waitForFunction(() => /did not load/.test(document.querySelector('#status').textContent));
       assert.ok(await o.page.locator('#goal').isHidden());
+      assert.ok(await o.page.locator('#retry').isVisible());
       await o.context.close();
     }
   });

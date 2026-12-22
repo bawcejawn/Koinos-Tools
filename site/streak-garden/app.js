@@ -35,7 +35,7 @@ function draw() {
   // the meter: how far from this stage to the next one
   const from = v.stage.from;
   $('meter').style.width = `${v.stage.next && v.state !== 'wilted' ? ((v.streak - from) / (v.stage.next.from - from)) * 100 : v.stage.next ? 0 : 100}%`;
-  $('growth').textContent = v.state === 'wilted' ? 'It happens. Your best streak is safe.' : v.stage.next ? `${v.stage.words} ${v.stage.toNext} more day${v.stage.toNext === 1 ? '' : 's'} to ${v.stage.next.name.toLowerCase()}.` : v.stage.words;
+  $('growth').textContent = v.state === 'wilted' ? 'It happens. Your best streak is safe.' : v.state === 'empty' ? v.stage.words : v.stage.next ? `${v.stage.words} ${v.stage.toNext} more day${v.stage.toNext === 1 ? '' : 's'} to ${v.stage.next.name.toLowerCase()}.` : v.stage.words;
   $('streak').textContent = `${v.streak} day${v.streak === 1 ? '' : 's'}`;
   $('best').textContent = `Best: ${v.best}`;
   $('rain').textContent = v.rainFree ? 'Rain day: free this week' : 'Rain day: used this week';

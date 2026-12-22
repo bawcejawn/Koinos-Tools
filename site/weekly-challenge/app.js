@@ -74,6 +74,7 @@ function draw(p) {
 }
 
 async function start() {
+  $('retry').hidden = true;
   try {
     const weekFile = await getJson('../this-week/data/week.json');
     // No goal file published yet (live 2026-12-16: the runner never made one): set this week's goal here, the same
@@ -83,8 +84,10 @@ async function start() {
     draw(p);
     say(p.wrongWeek ? 'A new week has started: its goal is being set and shows here within about 30 minutes.' : '', p.wrongWeek ? 'warn' : '');
   } catch {
-    say('This week\'s challenge did not load. Try again in a minute.', 'bad');
+    say('This week\'s challenge did not load.', 'bad');
+    $('retry').hidden = false;
   }
 }
 
+$('retry').addEventListener('click', start);
 start();

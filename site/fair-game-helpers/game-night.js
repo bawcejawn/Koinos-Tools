@@ -1,5 +1,5 @@
 // Game night helpers (item 162) on the Fair game helpers page: a coin flip, dice, teams or whose turn from a block
-// about a minute ahead, with a link everyone at the table opens to see the same answer. READ ONLY: one public block
+// about a minute ahead (final about 4 minutes from the start), with a link everyone at the table opens to see the same answer. READ ONLY: one public block
 // is read through the kit's read-only client; nothing is signed, sent or stored. Text only (textContent).
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { pickHeight, readBlockId } from '../lib/tools/fair-game-helpers/src/fair-game-helpers.js';
@@ -120,7 +120,7 @@ $('night-start').addEventListener('click', async () => {
     return say(e.message, 'bad');
   }
   $('night-start').disabled = true;
-  say('Picking a block about a minute ahead…');
+  say('Picking a block just ahead…');
   try {
     const head = await createReader({ network: c.network }).headInfo();
     c.block = pickHeight(head.height);

@@ -54,6 +54,12 @@ test('dayQuestions: the same seed gives the same five; 5 different questions, 4 
   assert.equal(spots.size, 4);
 });
 
+test('the right answer cannot be guessed by its length', () => {
+  const longest = QUESTIONS.filter((q) => q.right.length > Math.max(...q.wrong.map((w) => w.length)));
+  assert.ok(longest.length <= QUESTIONS.length / 4, `longest in ${longest.length} of ${QUESTIONS.length}: ${longest.map((q) => q.id).join(', ')}`);
+  for (const q of longest) assert.ok(q.right.length < 1.5 * Math.max(...q.wrong.map((w) => w.length)), q.id);
+});
+
 test('dayQuestions refuses bad seeds and counts', () => {
   assert.throws(() => dayQuestions(-1), /seed/);
   assert.throws(() => dayQuestions(1.5), /seed/);
