@@ -1,7 +1,7 @@
 // Token report card: every reason, the grade math, and whole report cards against a pretend node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADING, IMPROVE, KOIN as LIB_KOIN, improvements, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
+import { GRADING, IMPROVE, KOIN as LIB_KOIN, improvements, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, supplyReason, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
 import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
 import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
 
@@ -115,6 +115,18 @@ test('powers: from the code audit; hidden functions are bad, mint/pause/block wa
   assert.equal(known.level, 'info');
   assert.match(known.title, /known code \(Discover Koinos token template\)/);
   assert.match(known.detail, /2 other contracts/);
+});
+
+test('a launch token whose build can\'t prove its set-up never gets an A', () => {
+  const launch = { isLaunchToken: true, knownTemplate: 'koinos-tools-launch-token/2', settings: {} };
+  const r = supplyReason(launch);
+  assert.equal(r.level, 'warn');
+  assert.match(r.detail, /can't prove how many existed/);
+  assert.equal(grade([{ id: 'code', level: 'good' }, r]).letter, 'B');
+  assert.equal(supplyReason({ ...launch, proven: true }), null);
+  assert.equal(supplyReason({ ...launch, knownTemplate: null }), null, 'unknown code already gets its own reason');
+  assert.equal(supplyReason({ isLaunchToken: false }), null);
+  assert.equal(supplyReason(null), null);
 });
 
 test('taxes: only the launch template is read; high taxes warn', () => {

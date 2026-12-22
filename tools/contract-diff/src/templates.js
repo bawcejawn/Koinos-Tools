@@ -14,13 +14,14 @@ const LAUNCH_BASE = [
 export const TEMPLATE_OPTIONS = Object.freeze({
   'koinos-tools-launch-token/1': {
     name: 'Koinos Tools launch token, template /1',
-    options: ['Fixed supply: every token is made at launch, mint always fails.', ...LAUNCH_BASE],
+    options: ['Every token is made at launch and mint always fails, but this version can\'t prove how many existed at launch.', ...LAUNCH_BASE],
   },
   'koinos-tools-launch-token/2': {
     name: 'Koinos Tools launch token, template /2',
     options: [
       'Supply: fixed, or capped minting by the owner until an end date (cap and date only go down; burns never make room).',
       'Team share (optional): held by the token itself, unlocking to the team wallet over at least 30 days; once the code is locked nothing else can move it.',
+      'On the builds published so far, the mint cap and the team dates are the owner\'s promise, not a guarantee, and they can\'t prove how many tokens existed at launch.',
       'Launch limits (optional): most per wallet and per buy or sell, at least 0.1% of the supply, ending within 30 days; only loosened.',
       'Trading start (optional): within 30 days; only moved sooner. Before it the owner can only add to a pool; nobody can buy.',
       'Tax burn share (optional): part of each tax burned; only goes up.',

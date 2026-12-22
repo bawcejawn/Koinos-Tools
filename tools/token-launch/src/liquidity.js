@@ -100,7 +100,7 @@ export function liquidityChecks(info, nowMs = Date.now()) {
       ? 'A Few Pools accepts this token build.'
       : 'A Few Pools does not accept this token build yet (it was made after A Few Pools\' last update). Its launch page will say so until A Few Pools adds it.');
   const locked = s.code_locked && info.uploadNeedsContract;
-  add('code', locked, locked ? 'The code is locked forever.' : 'Lock the code first (Manage a token: "Lock the code forever"). A Few Pools only takes tokens whose code can never change.');
+  add('code', locked, locked ? 'The code is locked.' : 'Lock the code first (Manage a token: "Lock the code forever"). A Few Pools only takes tokens whose code can never change.');
   const taxOk = s.buy_tax_bps <= AFP_RULES.maxTaxBps && s.sell_tax_bps <= AFP_RULES.maxTaxBps;
   add('tax', taxOk, taxOk
     ? `Taxes are within A Few Pools' limit of ${bpsToPercent(AFP_RULES.maxTaxBps)} each.`
