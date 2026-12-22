@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node serve.js",
     "practice": "node serve.js --practice",
+    "contract:build": "npm install --prefix contract --no-audit --no-fund && npm run build --prefix contract",
+    "contract:deploy": "npm run contract:build && node contract/deploy.js",
     "build": "node serve.js --build",
     "test": "node --test"
   },

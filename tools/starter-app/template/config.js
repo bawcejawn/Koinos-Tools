@@ -17,4 +17,7 @@ export const CONFIG = Object.freeze({
   // What one of your calls usually costs, in Mana (the Mana calculator on that site shows real costs). The station is
   // asked for this plus 1.5 Mana for its own check, and all of that counts against the user's daily allowance there.
   usualManaKoin: '0.5',
+  // Your own contract's address on mainnet (contract/ is an example: a guestbook). '' = its card stays hidden. In
+  // practice mode the address comes from `npm run contract:deploy`.
+  guestbook: '',
 });

@@ -186,6 +186,13 @@ test('practice: your page and settings, pointed at the test chain, with a throwa
   assert.ok(wallet.includes(JSON.stringify(keys.at(-1))) && wallet.includes(CHAIN));
   await startPractice({ kit, Signer });
   assert.notEqual(keys.at(-1), keys.at(-2), 'a new key every time');
+  assert.equal(CONFIG.practice, true);
+
+  // --no-koin and --station
+  const poor = await startPractice({ kit, Signer, koin: '0', station: ME });
+  assert.equal(funded.at(-1).koin, '0');
+  assert.match(poor.files['config.js'](), new RegExp(`"manaStation":"${ME}"`));
+  await assert.rejects(startPractice({ kit, Signer, station: "x'}" }), /--station needs the address/);
 });
 
 test('practice: the wallet signs only for the test chain', async (t) => {

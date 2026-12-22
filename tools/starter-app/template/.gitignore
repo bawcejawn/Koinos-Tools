@@ -1,2 +1,4 @@
 node_modules/
 dist/
+contract/build/
+contract/practice.json

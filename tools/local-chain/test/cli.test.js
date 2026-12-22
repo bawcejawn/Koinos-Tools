@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseCli, DEFAULT_FAUCET_PORT } from '../src/cli.js';
 import { DEFAULTS } from '../src/local-chain.js';
 
@@ -24,4 +25,10 @@ test('bad options are refused', () => {
   assert.throws(() => parseCli(['--port', 'abc']), /1024 to 65535/);
   assert.throws(() => parseCli(['--block-time', '0']), /between/);
   assert.throws(() => parseCli(['--colour']), /Unknown option/);
+});
+
+test('the started chain knows KOIN by name, as mainnet does, before it says Ready (contracts like the Mana Station look it up)', () => {
+  const code = readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
+  const order = ['chain.start()', 'chain.installNameService()', 'createFaucet(chain)', 'Ready.'].map((x) => code.indexOf(x));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order.join());
 });

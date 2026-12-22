@@ -95,6 +95,14 @@ async function start(options) {
     if (stopping) return new Promise(() => {}); // the signal handler finishes and exits
     throw error;
   }
+  // As on mainnet, contracts can ask the chain where KOIN is (System.getContractAddress('koin')); the Mana Station does.
+  starting = chain.installNameService();
+  try {
+    await starting;
+  } catch (error) {
+    if (stopping) return new Promise(() => {});
+    throw error;
+  }
   faucet = createFaucet(chain);
   const faucetPort = await listen(faucet, options.faucetPort);
   say(`

@@ -1,6 +1,6 @@
 // Sends any contract calls the safe way: works out who pays the Mana, lets the preview and the wallet check the
 // transaction, sends exactly what was checked, and tells "refused" from "maybe sent". app.js uses it for the KOIN send;
-// use it the same way for your own contract (see "Call your own contract" in README.md).
+// guestbook.js uses it for a contract of your own.
 
 import { STATION_EXTRA, rcLimitFor, signedAsPrepared, toUnits, withLimit } from './koinos.js';
 import { stationPays } from './mana-station.js';
@@ -26,7 +26,7 @@ export function chainRefusal(e) {
 }
 
 /** What the block says about a transaction: { reverted, logs }, or null when the node has no receipt for it (yet). */
-async function blockReceipt(provider, height, id) {
+export async function blockReceipt(provider, height, id) {
   for (let i = 0; i < 4; i += 1) {
     if (i) await new Promise((r) => setTimeout(r, 1000));
     const [entry] = await withLimit(provider.getBlocks(height, 1, undefined, { returnReceipt: true }));

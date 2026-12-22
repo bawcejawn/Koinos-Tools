@@ -1,6 +1,7 @@
 // Runs the app on this computer, and makes a folder to publish it.
 //   npm start        open http://127.0.0.1:8080 (only this computer can open it)
 //   npm run practice the same app with fake coins and a throwaway wallet, on the local test chain kit (practice.js)
+//   npm run contract:deploy  build your own contract (contract/) and put it on that test chain
 //   npm run build    copy the app into dist/, ready for GitHub Pages or any static host
 // It serves only the files listed below, nothing else from your computer. No dependencies.
 
@@ -8,11 +9,12 @@ import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 // The app's own files. Made a new file (a script, a picture)? Add its name here, or the browser gets "Not found".
-export const APP_FILES = ['index.html', 'app.js', 'config.js', 'koinos.js', 'send.js', 'mana-station.js', 'connect-button-kit.js', 'style.css'];
+export const APP_FILES = ['index.html', 'app.js', 'config.js', 'koinos.js', 'send.js', 'mana-station.js', 'guestbook.js', 'guestbook-abi.js', 'connect-button-kit.js', 'style.css'];
 // Wallet and chain code from node_modules (exact versions in package.json): served at lib/.
 export const LIBS = Object.freeze({
   'lib/long.js': 'node_modules/long/umd/index.js',
@@ -92,14 +94,16 @@ export async function listen(server, port = 0) {
 }
 
 async function main(args = process.argv.slice(2)) {
-  if (args.includes('--build')) {
+  const { values: options } = parseArgs({ args, options: { build: { type: 'boolean' }, practice: { type: 'boolean' }, 'no-koin': { type: 'boolean' }, station: { type: 'string' } } });
+  if (options.build) {
     console.log(`Wrote ${build().length} files to dist/. Publish that folder.`);
     return;
   }
   let practice = null;
-  if (args.includes('--practice')) {
+  if (!options.practice && (options['no-koin'] || options.station)) throw new Error('--no-koin and --station are for practice mode: npm run practice -- --no-koin');
+  if (options.practice) {
     const [{ startPractice }, { Signer }] = await Promise.all([import('./practice.js'), import('koilib')]);
-    practice = await startPractice({ Signer });
+    practice = await startPractice({ Signer, koin: options['no-koin'] ? '0' : '100', station: options.station });
   }
   const port = await listen(createAppServer(HERE, HERE, { files: practice?.files, log: console.log }), Number(process.env.PORT) || 0);
   console.log(`Your app is running: open http://127.0.0.1:${port}  (Ctrl+C stops it)`);

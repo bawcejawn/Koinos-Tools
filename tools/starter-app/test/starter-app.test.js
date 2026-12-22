@@ -10,6 +10,9 @@ import { TEMPLATE as GET_TEMPLATE } from '../get.mjs';
 import { readPin, STARTER_TEMPLATE } from '../../../scripts/installer-pin.js';
 import { APP_FILES, LIBS, build } from '../template/serve.js';
 import { BUNDLES } from '../../../scripts/build-site.js';
+import * as codegen from '../../../scripts/contract-codegen.js';
+import * as messages from '../template/contract/messages.js';
+import { ABI } from '../template/guestbook-abi.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const TEMPLATE_DIR = fileURLToPath(new URL('../template/', import.meta.url));
@@ -89,6 +92,24 @@ test('the template shows chain and typed text as text, never asks for a key, and
   assert.match(code('send.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
   assert.match(code('send.js'), /if \(receipt\.reverted\) throw/, 'a reverted send is never shown as sent');
   for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/);
+});
+
+test('the example contract: the same plumbing as our own templates, the same pinned tools, and the build settings the chain needs', () => {
+  const dir = join(TEMPLATE_DIR, 'contract');
+  const body = (s) => s.slice(s.indexOf('import { Reader'));
+  assert.equal(body(readFileSync(join(dir, 'assembly', 'proto.ts'), 'utf8')), body(codegen.assemblyScript(messages)));
+  assert.deepEqual(ABI, codegen.abi(messages));
+  const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
+  const kit = join(ROOT, 'tools', 'game-kit', 'contract');
+  assert.deepEqual(json(join(dir, 'package.json')).devDependencies, json(join(kit, 'package.json')).devDependencies);
+  assert.deepEqual(json(join(dir, 'asconfig.json')).options, json(join(kit, 'asconfig.json')).options);
+  assert.match(readFileSync(join(dir, '.npmrc'), 'utf8'), /^ignore-scripts=true$/m);
+  assert.match(readFileSync(join(TEMPLATE_DIR, '.gitignore'), 'utf8'), /^contract\/practice\.json$/m);
+  // Uploads go to the kit on this computer only, with a key made on the spot.
+  const code = readFileSync(join(dir, 'deploy.js'), 'utf8');
+  assert.match(code, /testChain\(kit\)[\s\S]*isMainnet\(chainId\)[\s\S]*contract\.deploy\(/);
+  assert.match(code, /randomBytes\(32\)/);
+  assert.doesNotMatch(code, /process\.env|process\.argv\[[2-9]|https:/);
 });
 
 test('build makes a folder with the app and its libraries', (t) => {

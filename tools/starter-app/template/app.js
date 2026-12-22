@@ -1,10 +1,11 @@
-// The app: connect Kondor, read balances, send KOIN with a preview before signing.
+// The app: connect Kondor, read balances, send KOIN with a preview before signing, and call your own contract (guestbook.js).
 // Everything from the chain or a person is shown as text (textContent), never as HTML.
 // It never asks for a key: Kondor signs, after the preview box shows what the send does.
 
 import { CONFIG } from './config.js';
 import { mountConnectButton } from './connect-button-kit.js';
 import { checkAddress, fromUnits, isMainnet, plainSendError, swapLink, toUnits, withLimit } from './koinos.js';
+import { mountGuestbook } from './guestbook.js';
 import { previewReady, sendOperations } from './send.js';
 
 // koilib's browser bundle (lib/koinos.min.js) puts Contract, Provider, Transaction and utils on window.
@@ -18,6 +19,7 @@ const extra = tokenOf(CONFIG.extra);
 let me = null; // the connected address
 let koinBalance = null; // in smallest units (BigInt)
 let busy = false;
+let guestbook = null;
 let station = CONFIG.manaStation ? { address: CONFIG.manaStation, usualManaKoin: CONFIG.usualManaKoin } : null;
 
 document.title = CONFIG.name;
@@ -25,6 +27,7 @@ $('app-name').textContent = CONFIG.name;
 $('koin-symbol').textContent = CONFIG.koin.symbol;
 $('extra-symbol').textContent = CONFIG.extra.symbol;
 $('swap-symbol').textContent = CONFIG.extra.symbol;
+$('swap-line').hidden = Boolean(CONFIG.practice); // test coins can't be swapped
 $('swap').href = swapLink(CONFIG.koin.address, CONFIG.extra.address);
 
 function say(id, text, tone = '') {
@@ -70,6 +73,42 @@ async function refresh() {
 
 function updateSend() {
   $('send').disabled = busy || !me;
+  guestbook?.update();
+}
+
+/**
+ * Sends calls for the connected account: the preview box, then the wallet, then waits for the block. statusId: the line
+ * that shows how it goes. done: said when a block shows it worked. look: what to check when nobody knows yet. Returns true when
+ * it worked.
+ */
+async function sendCalls({ statusId, from, operations, abis, done, look }) {
+  if (busy) return false;
+  busy = true;
+  updateSend();
+  try {
+    const result = await sendOperations({
+      provider,
+      from,
+      operations,
+      abis, // so Kondor shows the call in words
+      maxManaKoin: CONFIG.maxManaKoin,
+      station,
+      stillSame: () => { if (me !== from) throw new Error('The account changed during the send. Nothing was sent.'); },
+      onStep: (line) => say(statusId, line),
+    });
+    const who = result.paidBy === 'station' ? ', Mana paid by a Mana Station' : '';
+    say(statusId, `Done: ${done} (block ${result.block}, transaction ${result.id}${who}).`, 'good');
+    return true;
+  } catch (e) {
+    if (e?.busy) return false; // a double press: the first send is still going, and its own line says how
+    if (e?.station) station = null; // the next try uses the person's own Mana
+    if (e?.sentId) say(statusId, `This may have gone through (transaction ${e.sentId}), but it is not confirmed yet. ${look}`, 'warn');
+    else say(statusId, plainSendError(e, window.KoinosTxPreview?.isCancelled(e)), 'bad');
+    return false;
+  } finally {
+    busy = false;
+    updateSend();
+  }
 }
 
 async function send() {
@@ -85,33 +124,14 @@ async function send() {
   } catch (e) {
     return say('send-status', e.message, 'bad');
   }
-  busy = true;
-  updateSend();
-  try {
-    const { operation } = await koin.functions.transfer({ from, to, value }, { onlyOperation: true });
-    const done = await sendOperations({
-      provider,
-      from,
-      operations: [operation],
-      abis: { [CONFIG.koin.address]: utils.tokenAbi }, // so Kondor shows "transfer" in words
-      maxManaKoin: CONFIG.maxManaKoin,
-      station,
-      stillSame: () => { if (me !== from) throw new Error('The account changed during the send. Nothing was sent.'); },
-      onStep: (line) => say('send-status', line),
-    });
-    const who = done.paidBy === 'station' ? ', Mana paid by a Mana Station' : '';
-    say('send-status', `Done: sent ${fromUnits(value, CONFIG.koin.decimals)} ${CONFIG.koin.symbol} (block ${done.block}, transaction ${done.id}${who}).`, 'good');
-    $('amount').value = '';
-    await refresh();
-  } catch (e) {
-    if (e?.busy) return;
-    if (e?.station) station = null; // the next try uses the person's own Mana
-    if (e?.sentId) say('send-status', `This send may have gone through (transaction ${e.sentId}), but it is not confirmed yet. Check your balance before you send again.`, 'warn');
-    else say('send-status', plainSendError(e, window.KoinosTxPreview?.isCancelled(e)), 'bad');
-  } finally {
-    busy = false;
-    updateSend();
-  }
+  const { operation } = await koin.functions.transfer({ from, to, value }, { onlyOperation: true });
+  const ok = await sendCalls({
+    statusId: 'send-status', from, operations: [operation], abis: { [CONFIG.koin.address]: utils.tokenAbi },
+    done: `sent ${fromUnits(value, CONFIG.koin.decimals)} ${CONFIG.koin.symbol}`, look: 'Check your balance before you send again.',
+  });
+  if (!ok) return;
+  $('amount').value = '';
+  await refresh();
 }
 
 mountConnectButton($('wallet'), {
@@ -127,4 +147,5 @@ mountConnectButton($('wallet'), {
 });
 $('refresh').addEventListener('click', refresh);
 $('send').addEventListener('click', send);
+guestbook = mountGuestbook({ $, say, address: CONFIG.guestbook, Contract, provider, account: () => me, isBusy: () => busy, sendCalls });
 showNetwork();
