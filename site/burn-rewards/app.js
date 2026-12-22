@@ -146,15 +146,17 @@ async function work() {
     box.append(
       el('p', { class: 'answer-big' }, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
       el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
-      el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${formatWait(e.msToHalfBack)}, unless you burn again.` }),
+      el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${formatWait(e.msToHalfBack)}, unless you burn again. VHP that makes no blocks never turns back.` }),
+      burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana. Mana is what pays for sending things.` }) : null,
+      feePpm ? el('p', { text: `This is after the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` }) : null,
+      e.blocksPerDay < 1 ? el('p', { text: 'Blocks come at random, so some waits are much longer.' }) : null,
       el('details', {}, el('summary', { text: 'How this is worked out' }),
       el('p', { text: `With ${vhp(e.mine)}${held ? ` (${vhp(held)} you hold${burn ? ` + ${koin(burn)} burned` : ''})` : ''} you would hold ${formatPpm(e.sharePpm, 4)} of the VHP making blocks.` }),
       el('p', { text: e.blocksPerDay >= 1
         ? `You would make about ${e.blocksPerDay.toFixed(1)} blocks a day: one every ${formatWait(e.msBetweenBlocks)} on average.`
-        : `You would make a block about every ${formatWait(e.msBetweenBlocks)} on average. Blocks come at random, so some waits are much longer.` }),
-      el('p', { text: 'VHP is what KOIN becomes when you burn it. Each block you make turns some of it back into KOIN. VHP that makes no blocks never turns back.' }),
-      feePpm ? el('p', { text: `After the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` }) : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' }),
-      burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana. Mana is what pays for sending things.` }) : null),
+        : `You would make a block about every ${formatWait(e.msBetweenBlocks)} on average.` }),
+      el('p', { text: 'VHP is what KOIN becomes when you burn it. Each block you make turns some of it back into KOIN.' }),
+      feePpm ? null : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' })),
       el('p', { class: 'hint', text: 'An estimate from today\'s numbers. It changes as others burn, and when the chain\'s settings change.' }),
     );
   } catch (err) {

@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, stationNotices, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
+  ownerTodo, stationLines, stationNotices, freePlayStop, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -204,6 +204,7 @@ function networkChanged() {
   showWhere();
   // Another network: the last station is not on it. Forget it and offer that network's stations.
   state.readSeq++;
+  state.tokens.clear(); // the same address can be another token there, with other decimals
   forgetStation();
   $('station-card').hidden = true;
   $('station-empty').hidden = false;
@@ -336,6 +337,12 @@ async function openStation({ asked = false } = {}) {
   say('look-status', 'Reading the station…');
   if (address !== state.station) { // a picked station is on its way: nobody is told to pick one
     state.read = null;
+    state.prices = [];
+    $('big-token').replaceChildren(option('', 'Reading the prices…'));
+    $('owner-tools').hidden = true;
+    $('accept-row').hidden = true;
+    fillAppHelp();
+    updateTotal();
     showOffer();
     showStationWait(stationName(address));
     $('ways').replaceChildren();
@@ -374,6 +381,7 @@ async function openStation({ asked = false } = {}) {
     state.open = open;
     state.pairs = pairs;
     state.prices = read.prices;
+    if (state.pending && refusal(state.pending)) clearReview(); // this read found something the box was made without
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
     // Before anyone buys here or sends it KOIN: at the top of the station, never inside a fold.
@@ -403,7 +411,7 @@ async function openStation({ asked = false } = {}) {
     state.offer = exitOnly || read.allowanceWarning ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet });
     showOffer();
     const owner = read.info.owner;
-    $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
+    $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, stop: freePlayStop({ open, info: read.info, rc, openWallet: mineRead?.openWallet }), ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
     updateTotal();
     if (mineRead) {
       const { plan, ticket, openWallet } = mineRead;
@@ -416,7 +424,8 @@ async function openStation({ asked = false } = {}) {
     }
     $('station-card').hidden = false;
     $('station-empty').hidden = true;
-    await showOwnerTools();
+    await showOwnerTools(stale);
+    if (stale()) return;
     say('look-status', 'Station read.', 'good');
   } catch (e) {
     if (stale()) return;
@@ -441,7 +450,7 @@ if (ADDRESS.test(params.get('station') ?? '')) {
   fillStationPick();
 }
 
-async function showOwnerTools() {
+async function showOwnerTools(stale) {
   const owner = state.read?.info.owner;
   const isOwner = Boolean(owner && me() === owner);
   $('owner-tools').hidden = !isOwner;
@@ -482,6 +491,7 @@ async function showOwnerTools() {
     return item;
   }));
   const list = await listSenders(conn().provider, state.station);
+  if (stale()) return; // another station's list now
   $('senders-title').textContent = `Wallets on the station (${list.length})`;
   $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}: ${walletLines(p, null)[0]}`)) /* the line already names the wallet's label */ : [li('No wallets yet.')]));
 }
@@ -507,9 +517,18 @@ function onlyWithdraw(operations) {
 }
 const EXIT_ONLY = 'This station is flagged: someone else can move its tokens. The only thing this page does for it is Withdraw its KOIN.';
 
+// Why the station on screen, as it was read last, takes no such transaction from this page ('' when it does).
+// Asked again when the box fills and when Sign is pressed: the station may have been read again since the price came.
+function refusal(pending) {
+  if (state.exitOnly && !onlyWithdraw(pending.operations)) return EXIT_ONLY;
+  if (pending.payment && state.read?.allowanceWarning) return state.read.allowanceWarning;
+  return '';
+}
+
 function review(ask, pending) {
   if (!current(ask)) return;
-  if (state.exitOnly && !onlyWithdraw(pending.operations)) { clearReview(); say('status', EXIT_ONLY, 'bad'); return; }
+  const no = refusal(pending);
+  if (no) { clearReview(); say('status', no, 'bad'); return; }
   state.pending = pending;
   $('review-lines').replaceChildren(...pending.lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
   $('terms').hidden = !pending.terms;
@@ -533,7 +552,7 @@ async function ownerAction(kind, args, extra = {}) {
     const op = await buildOwnerOperation(state.station, kind, args);
     review(ask, { lines: ownerReview(kind, args, { station: state.station, ...extra }), operations: [op] });
   } catch (e) {
-    say('status', plainError(e), 'bad');
+    if (current(ask)) say('status', plainError(e), 'bad');
   }
 }
 
@@ -563,7 +582,7 @@ $('g-save').addEventListener('click', async () => {
     const before = await readSender(conn().provider, state.station, sender).catch(() => { currentUnknown = true; return null; });
     if (!current(ask)) return;
     ownerAction('gift_mana', { sender, manaPerDay, days, current: before, currentUnknown, giftDayCap: state.read.info.rules.giftDayCap, nowMs: Date.now() });
-  } catch (e) { say('status', plainError(e), 'bad'); }
+  } catch (e) { if (current(ask)) say('status', plainError(e), 'bad'); }
 });
 
 // ---------- use this station in your app ----------
@@ -633,7 +652,7 @@ $('o-accept').addEventListener('click', () => {
     if (me() !== state.read.info.offeredOwner) throw new Error('This station is not offered to your wallet.');
     buildOwnerOperation(state.station, 'accept_owner').then((op) => review(ask, { lines: [`Station: ${state.station}`, ...ownerReview('accept_owner', {}, { station: state.station }).slice(1)], operations: [op] }))
       .catch((e) => say('status', plainError(e), 'bad'));
-  } catch (e) { say('status', plainError(e), 'bad'); }
+  } catch (e) { if (current(ask)) say('status', plainError(e), 'bad'); }
 });
 $('w-save').addEventListener('click', () => {
   try {
@@ -713,7 +732,7 @@ $('p-save').addEventListener('click', async () => {
       token, price_1d: amount('p-1d'), price_7d: amount('p-7d'), price_30d: amount('p-30d'), big_per_1000: amount('p-big'),
       big_min_mana: optionalMana('p-bigmin'), max_per_purchase: amount('p-max'), active: $('p-active').checked,
     }, { token: t });
-  } catch (e) { say('status', plainError(e), 'bad'); }
+  } catch (e) { if (current(ask)) say('status', plainError(e), 'bad'); }
 });
 
 // ---------- buying ----------
@@ -768,7 +787,7 @@ $('plan-quote').addEventListener('click', async () => {
     if (!current(ask)) return; // before the fee is worked out: it belongs to the station the price came from
     review(ask, { lines: planReview({ station: state.station, wallet: me(), manaPerDay, days, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
-    say('buy-status', plainError(e), 'bad');
+    if (current(ask)) say('buy-status', plainError(e), 'bad');
   }
 });
 
@@ -789,7 +808,7 @@ $('big-quote').addEventListener('click', async () => {
     if (!current(ask)) return;
     review(ask, { lines: bigReview({ station: state.station, wallet: me(), manaAmount, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
-    say('buy-status', plainError(e), 'bad');
+    if (current(ask)) say('buy-status', plainError(e), 'bad');
   }
 });
 
@@ -798,7 +817,8 @@ $('big-quote').addEventListener('click', async () => {
 $('sign').addEventListener('click', async () => {
   const pending = state.pending;
   if (!pending || state.busy) return;
-  if (state.exitOnly && !onlyWithdraw(pending.operations)) { clearReview(); say('status', EXIT_ONLY, 'bad'); return; }
+  const no = refusal(pending);
+  if (no) { clearReview(); say('status', no, 'bad'); return; }
   state.busy = true;
   $('sign').disabled = true;
   const steps = { check: 'Checking…', estimate: 'Working out the Mana…', sign: 'Approve in your wallet…', send: 'Sending…', wait: 'Waiting for the next block…' };
@@ -844,7 +864,7 @@ loadCode();
 // upgrade wallet's buttons.
 const upgrades = mountUpgradePanel($('upgrade-panel'), {
   abi: MANA_SPONSOR_ABI, codes: UPGRADE_CODES, codeUrl: '../lib/mana-sponsor/mana-sponsor.wasm',
-  contract: () => (ADDRESS.test($('station').value.trim()) ? $('station').value.trim() : ''),
+  contract: () => state.station, // the open one, never an address that is only typed
   provider: () => conn().provider, network: () => conn().net.network,
   accounts: () => state.accounts.map((a) => a.address), signerFor: (a) => signerFor(a),
 });

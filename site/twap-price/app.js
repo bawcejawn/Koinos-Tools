@@ -22,7 +22,8 @@ function priceVerdict(gapBps, seconds) {
   if (gapBps === null) return { level: 'unsure', lines: ['There is no price to compare yet.', 'This pool was empty for some or all of the time.'] };
   const off = `${(Math.abs(gapBps) / 100).toFixed(1)}%`;
   const short = seconds < 1800 ? ' This was a short check. Before you act on the price, check again over 30 minutes.' : '';
-  if (Math.abs(gapBps) <= 200) return { level: 'good', lines: [`The price right now matches its average (${off} apart).`, `No big trade is pushing it at the moment.${short}`] };
+  // Not green: the average starts when the button is pressed, so a push from before that is in both numbers.
+  if (Math.abs(gapBps) <= 200) return { level: '', lines: [`The price held steady while we watched (${off} from its average).`, `A big trade from just before you pressed the button would not show here.${short}`] };
   return { level: 'danger', lines: [`Wait: the price right now is ${off} ${gapBps > 0 ? 'above' : 'below'} its average.`, `Someone may have just made a big trade. It often moves back, so check again in a while.${short}`] };
 }
 const elapsed = () => Number(demo.pool.nowS - BigInt(demo.pool.history[0].time_s)) - demo.warmS;
@@ -258,7 +259,7 @@ $('measure').addEventListener('click', async () => {
     $('live-reserves').textContent = `${amount(p.baseReserve, src.base.decimals)} ${src.base.symbol} and ${amount(p.quoteReserve, src.quote.decimals)} ${src.quote.symbol}`;
     const gap = p.average > 0n && p.spot > 0n ? deviationBps(p.spot, p.average) : null;
     const verdict = priceVerdict(gap, r.seconds);
-    $('live-verdict').className = `answer ${verdict.level}`;
+    $('live-verdict').className = `answer ${verdict.level}`.trim();
     $('live-verdict').replaceChildren(...verdict.lines.map((text, i) => {
       const line = document.createElement(i ? 'p' : 'strong');
       line.textContent = text;

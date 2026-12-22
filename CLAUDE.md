@@ -367,6 +367,7 @@ npm run test:book-app # the book as an app in a browser: install details, opens 
 npm run test:book-sponsor # book Mana sponsor end to end: new wallets with no KOIN claim, the sponsor pays for nothing else (needs Docker)
 npm run build:mana-sponsor-contract # build the Mana sponsor (Mana Station) contract (used by test:mana-sponsor and its page)
 npm run test:mana-sponsor # Mana sponsor end to end: senders with a daily Mana limit, plans paid in a token, gifts, big-upload tickets, every refusal, on a local chain (needs Docker)
+npm run test:mana-sponsor-page # Mana Station page when answers come late: another station, wallet, network or job picked meanwhile, a warning found by a new read (needs Playwright's Chromium)
 npm run build:book-flour-contract # build FLOUR, the picture book's taxed reward token (used by test:book-flour and the book set-up page)
 npm run test:book-flour # FLOUR end to end next to BUN and A Few Pools' real pool: claims, 2% taxes, runs that add the tax to the FLOUR/BUN pool with the shares locked, attacks, stress (needs Docker)
 npm run build:multisig-contract # build the 2-of-3 multisig wallet (used by test:multisig and the Pages build)

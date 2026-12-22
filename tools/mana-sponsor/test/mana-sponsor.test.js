@@ -229,6 +229,7 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
   assert.deepEqual(on.map((w) => w.state), ['on', 'ask', 'on']);
   assert.match(on[0].text, /60 Mana a day free on 2 app contracts/);
   assert.match(on[1].text, /1abc…wxyz/);
+  assert.deepEqual(waysToGetMana({ open: { on: true, walletDay: MANA, targets: [{}] }, stop: 'Not now.' })[0], { icon: '🌐', title: 'Free play', state: 'off', text: 'Not now.' });
   // An inactive price row is not "selling".
   assert.equal(waysToGetMana({ prices: [{ ...row, active: false }] })[2].state, 'off');
   assert.equal(waysToGetMana({ prices: [{ ...row, price1d: 0n, price7d: 0n, price30d: 0n }] })[2].state, 'off', 'on sale at no price = not selling');
@@ -273,6 +274,9 @@ test('one line says what a station gives, and never promises Mana it can not pay
   assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(5n * MANA), until: String(NOW - 1) }) }, NOW), /^Any wallet can use/, 'an ended plan gives nothing');
   assert.match(stationOffer({ ...base, openWallet: { wallet: B, blocked: true } }, NOW), /^The owner stopped free Mana for your wallet\. You can buy/);
   assert.match(stationOffer({ ...base, open: { ...open, day, usedDay: 100n * MANA } }, NOW), /^Today's free Mana is used up here/);
+  const hour = Math.floor(NOW / 3_600_000);
+  assert.match(stationOffer({ ...base, open: { ...open, hourPct: 10, hour, usedHour: 10n * MANA } }, NOW), /^This hour's free Mana is used up here/);
+  assert.match(stationOffer({ ...base, open: { ...open, hourPct: 10, hour: hour - 1, usedHour: 10n * MANA } }, NOW), /^Any wallet can use/);
   assert.match(stationOffer({ ...base, open: { ...open, day: day - 1, usedDay: 100n * MANA } }, NOW), /^Any wallet can use/, 'yesterday does not count');
   assert.match(stationOffer({ ...base, openWallet: { wallet: B, day, usedDay: 60n * MANA } }, NOW), /has used its free 60 Mana for today/);
 });

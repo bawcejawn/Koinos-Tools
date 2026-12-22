@@ -60,7 +60,8 @@ export function mountUpgradePanel(root, opts) {
   );
   const offered = el('p', { className: 'actions', hidden: true }, btn('Take the offered upgrade role', 'accept'));
   root.replaceChildren(status, owner, offered, result);
-  let last = null;
+  let last = null; // { address, u }: the state read last, and the contract it belongs to
+  let reads = 0;
 
   async function newestCode() {
     const res = await fetch(opts.codeUrl);
@@ -73,6 +74,8 @@ export function mountUpgradePanel(root, opts) {
 
   async function refresh() {
     const address = opts.contract();
+    const seq = ++reads;
+    last = null;
     owner.hidden = true;
     offered.hidden = true;
     if (!address) {
@@ -84,6 +87,7 @@ export function mountUpgradePanel(root, opts) {
       const u = await readUpgrade({ provider, contract: address, abi: opts.abi });
       const head = await provider.getHeadInfo();
       const mainnet = isMainnetChainId(await provider.getChainId());
+      if (seq !== reads) return null; // another contract (or a newer read) is on its way: this answer is old
       const said = describeUpgrade(u, { now: Number(head?.head_block_time ?? Date.now()), codes: opts.codes, mainnet });
       status.className = `result${said.level === 'danger' ? ' bad' : ''}`;
       status.textContent = said.text;
@@ -91,9 +95,10 @@ export function mountUpgradePanel(root, opts) {
       const mine = opts.accounts();
       owner.hidden = !(u.upgrader && mine.includes(u.upgrader));
       offered.hidden = !(u.offeredUpgrader && mine.includes(u.offeredUpgrader));
-      last = u;
+      last = { address, u };
       return u;
     } catch (e) {
+      if (seq !== reads) return null;
       status.className = 'result';
       status.textContent = `Could not read who can upgrade this contract (${plainError(e)}). Try again in a moment.`;
       return null;
@@ -104,8 +109,10 @@ export function mountUpgradePanel(root, opts) {
     if (busy.on) return;
     busy.on = true;
     try {
-      const u = last ?? await refresh();
-      if (!u) throw new Error('Pick the contract first.');
+      // Everything below is for this one contract, whatever is picked on the page while the wallet is open.
+      const address = opts.contract();
+      const u = last && last.address === address ? last.u : await refresh();
+      if (!u || !address || opts.contract() !== address) throw new Error('Pick the contract first.');
       const signerAddress = action === 'accept' ? u.offeredUpgrader : u.upgrader;
       if (!opts.accounts().includes(signerAddress)) throw new Error(`Connect the ${action === 'accept' ? 'offered' : ''} upgrade wallet (${signerAddress}) in Kondor first.`);
       const extra = {};
@@ -117,7 +124,7 @@ export function mountUpgradePanel(root, opts) {
       if (action === 'offer') extra.upgrader = offerInput.value.trim();
       if (action === 'seal' && sealInput.value.trim() !== 'SEAL') throw new Error('Type SEAL in the box first: sealing can never be undone.');
       const r = await sendUpgradeAction({
-        provider: opts.provider(), signer: opts.signerFor(signerAddress), contract: opts.contract(), abi: opts.abi, network: opts.network(),
+        provider: opts.provider(), signer: opts.signerFor(signerAddress), contract: address, abi: opts.abi, network: opts.network(),
         action, codes: opts.codes, ...extra,
         onStep: (s) => {
           result.className = 'result';

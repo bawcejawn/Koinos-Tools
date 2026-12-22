@@ -153,7 +153,8 @@ test('a station whose allowance check did not finish shows a warning and sells n
   assert.equal(app.match(/needStation\(\);\n\s+if \(state\.exitOnly\) throw new Error\(EXIT_ONLY\);\n\s+if \(state\.read\?\.allowanceWarning\) throw new Error\(state\.read\.allowanceWarning\);/g)?.length, 2);
   // A flagged station opens only for its owner, and the page signs nothing for it but Withdraw (checked before review and Sign).
   assert.match(app, /const exitOnly = !read\.proven && read\.flagged === true && Boolean\(me\(\)\) && me\(\) === read\.info\?\.owner;/);
-  assert.equal(app.match(/if \(state\.exitOnly && !onlyWithdraw\(pending\.operations\)\)/g)?.length, 2);
+  assert.match(app, /function refusal\(pending\) \{\n  if \(state\.exitOnly && !onlyWithdraw\(pending\.operations\)\) return EXIT_ONLY;\n  if \(pending\.payment && state\.read\?\.allowanceWarning\)/);
+  assert.equal(app.match(/const no = refusal\(pending\);\n  if \(no\) \{ clearReview\(\);/g)?.length, 2, 'before the box fills, and before Sign');
 });
 
 test('an answer that comes late never fills the check box: every ask is numbered and checked (review of PR 338)', () => {

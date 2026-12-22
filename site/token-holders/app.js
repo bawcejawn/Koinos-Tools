@@ -20,6 +20,8 @@ const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
 const SHOWN = 100; // rows in the table
 const CONTRACT_CHECKS = 20; // largest holders checked for "is this a contract?"
+// How spread out the coins are, and always the one account that holds a lot, whatever is added after it.
+const headWords = (s) => `${concentrationWords(s)}${s.enough && s.concentration.top1 > 0.2 && s.concentration.top1 <= 0.5 ? ` But one account alone holds ${formatShare(s.concentration.top1)}.` : ''}`;
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
 let list = null;
@@ -119,7 +121,7 @@ async function render() {
       : s.holderCount <= 10 ? `${s.holderCount === 1 ? 'One account holds' : `All ${s.holderCount} holders together hold`} ${formatShare(s.heldShare)} of it.`
         : `The 10 largest accounts hold ${formatShare(c.top10)} of it.`;
   $('big').className = `answer ${!s.enough ? 'unsure' : c.top10 > 0.5 || c.top1 > 0.2 ? 'unsure' : 'good'}`;
-  $('words').textContent = `${concentrationWords(s)}${s.enough && c.top1 > 0.2 && c.top1 <= 0.5 ? ` But one account alone holds ${formatShare(c.top1)}.` : ''}`;
+  $('words').textContent = headWords(s);
   $('stats').replaceChildren(
     // Some system tokens (old KOIN) do not tell a read their supply: show what the holders found so far hold instead.
     stat(info.totalSupply === null ? 'Held by holders found' : 'Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
@@ -172,7 +174,7 @@ async function render() {
   });
   // A pool or a bridge at the top is not one person who can sell it all: say how many of the 10 are contracts.
   const programs = rows.slice(0, 10).filter((h) => contracts.get(`${url} ${h.address}`)).length;
-  if (current?.token === token && s.enough && programs) $('words').textContent = `${concentrationWords(s)} ${programs} of the 10 largest ${programs === 1 ? 'is a contract' : 'are contracts'}, such as a swap pool, not a person.`;
+  if (current?.token === token && s.enough && programs) $('words').textContent = `${headWords(s)} ${programs} of the 10 largest ${programs === 1 ? 'is a contract' : 'are contracts'}, such as a swap pool, not a person.`;
   for (const tr of $('holders').querySelectorAll('tr[data-address]')) {
     if (contracts.get(`${url} ${tr.dataset.address}`) && !tr.querySelector('.tag')) tr.children[1].append(contractTag());
   }
