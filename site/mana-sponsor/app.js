@@ -22,7 +22,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0, payCheckSeq: 0 };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0, payCheckSeq: 0, exitOnly: false };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -257,7 +257,8 @@ $('connect').addEventListener('click', async () => {
     say('wallet-status', plainError(e), 'bad');
   }
 });
-$('wallet').addEventListener('change', () => { clearReview(); if (state.station) openStation(); });
+// (Also a station that did not open: a flagged one opens for its owner once the owner's wallet is picked.)
+$('wallet').addEventListener('change', () => { clearReview(); if (state.station || ADDRESS.test($('station').value.trim())) openStation(); });
 
 // ---------- the station ----------
 
@@ -287,7 +288,7 @@ async function openStation({ asked = false } = {}) {
   const address = $('station').value.trim();
   // A new address empties the dashboard; reading the same station again keeps it on screen (no flicker).
   // Another station also drops the Check before you sign box: it was made for the last one.
-  if (address !== state.station) { clearReview(); $('station-card').hidden = true; $('station-empty').hidden = false; }
+  if (address !== state.station) { clearReview(); state.exitOnly = false; $('station-card').hidden = true; $('station-empty').hidden = false; }
   if (!ADDRESS.test(address)) {
     // Only a press of Open says so: an empty box on its own is not a mistake.
     say('look-status', asked ? 'Type the station\'s address (it starts with 1).' : '', asked ? 'bad' : '');
@@ -303,7 +304,9 @@ async function openStation({ asked = false } = {}) {
     // ?legacy=<address>: a local rehearsal's stand-in for Koinos Tools' own fee-free station (readStation ignores it on mainnet).
     const legacy = ADDRESS.test(params.get('legacy') ?? '') ? [params.get('legacy')] : undefined;
     const read = await readStation({ provider, nodeUrl, legacy }, address);
-    if (!read.isStation || !read.proven) throw new Error(read.reason ?? 'That is not a Mana station.');
+    // A station flagged for an old permission opens only for its owner, and only to take its KOIN out.
+    const exitOnly = !read.proven && read.flagged === true && Boolean(me()) && me() === read.info?.owner;
+    if (!read.isStation || (!read.proven && !exitOnly)) throw new Error(read.reason ?? 'That is not a Mana station.');
     const rc = BigInt(await provider.getAccountRc(address));
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
     const open = OPEN_TEMPLATES.includes(read.knownTemplate) ? await readOpen(provider, address)
@@ -321,13 +324,14 @@ async function openStation({ asked = false } = {}) {
 
     state.station = address;
     state.read = read;
+    state.exitOnly = exitOnly;
     state.rc = rc;
     state.open = open;
     state.pairs = pairs;
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []));
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []), ...(exitOnly ? [li(`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
@@ -438,7 +442,15 @@ function clearReview() {
   $('terms').hidden = true;
 }
 
+const WITHDRAW_ENTRY = MANA_SPONSOR_ABI.methods.withdraw.entry_point;
+// A flagged station (exitOnly): the only thing the page will sign for it is its owner's Withdraw.
+function onlyWithdraw(operations) {
+  return operations.length > 0 && operations.every((o) => o?.call_contract?.contract_id === state.station && o.call_contract.entry_point === WITHDRAW_ENTRY);
+}
+const EXIT_ONLY = 'This station is flagged: someone else can move its tokens. The only thing this page does for it is Withdraw its KOIN.';
+
 function review(pending) {
+  if (state.exitOnly && !onlyWithdraw(pending.operations)) { clearReview(); say('status', EXIT_ONLY, 'bad'); return; }
   state.pending = pending;
   $('review-lines').replaceChildren(...pending.lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
   $('terms').hidden = !pending.terms;
@@ -682,6 +694,7 @@ $('plan-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.exitOnly) throw new Error(EXIT_ONLY);
     if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('plan-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
@@ -702,6 +715,7 @@ $('big-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.exitOnly) throw new Error(EXIT_ONLY);
     if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('big-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
@@ -721,6 +735,7 @@ $('big-quote').addEventListener('click', async () => {
 $('sign').addEventListener('click', async () => {
   const pending = state.pending;
   if (!pending || state.busy) return;
+  if (state.exitOnly && !onlyWithdraw(pending.operations)) { clearReview(); say('status', EXIT_ONLY, 'bad'); return; }
   state.busy = true;
   $('sign').disabled = true;
   const steps = { check: 'Checking…', estimate: 'Working out the Mana…', sign: 'Approve in your wallet…', send: 'Sending…', wait: 'Waiting for the next block…' };
