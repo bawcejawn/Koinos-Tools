@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DAY_MS, HOUR_MS, MAINNET_READY, MONTH_MS, capProblem, checkAction, describeProposal, describeRules, isCheckedAddress, largestPayment, passes,
-  percentToBps, readProposeForm, readSetupForm, stage,
+  percentToBps, readProposeForm, readSetupForm, stage, checkWalletAllowances, paymentTokenProblem, shareWords,
 } from '../src/dao-wallet.js';
 
 const E8 = 10n ** 8n;
@@ -137,4 +137,31 @@ test('a proposal in plain words: the payment, the stage, a late flip', () => {
   assert.ok(w.lines.some((l) => l === `Pays 200 TKN (token ${KOIN}) to ${ME}.`), 'the token\'s address shows next to its symbol');
   assert.ok(w.lines.some((l) => /made longer/.test(l)));
   assert.ok(w.lines[0].includes('1NsQ…1eQS'), 'an address in a title is shortened');
+});
+
+test('a DAO wallet\'s address is checked for token permissions it gave before set-up', async () => {
+  const calls = [];
+  const fake = async (provider, address, options) => { calls.push({ address, ...options }); return { rows: [], complete: true }; };
+  const info = { token: '1Pjm5QqWyY2vZNCyHkcQTiNb9vzVxfvW3g', setupTransaction: 'EiAB' };
+  const pay = '1NHqVRL3V4Bfpw6FjNWHHr9t7Ks2xjsP8j';
+  await checkWalletAllowances({ provider: {}, address: '1Wallet', info, network: 'mainnet', extraTokens: [pay, pay, 'junk'], deps: { checkAccountAllowances: fake } });
+  assert.equal(calls[0].network, 'mainnet');
+  assert.deepEqual(calls[0].extraTokens, [info.token, pay], 'the vote token and each payment token, once; nothing that is not an address');
+  assert.equal(calls[0].untilTransaction, '0x122001', 'only the history before the set-up matters');
+  assert.equal(await paymentTokenProblem({ provider: {}, address: '1W', token: pay, deps: { assertNoAllowances: async () => {} } }), '');
+  assert.equal(await paymentTokenProblem({ provider: {}, address: '1W', token: pay, deps: { assertNoAllowances: async () => { throw new Error('It gave X permission. Nothing was sent.'); } } }), 'It gave X permission.');
+});
+
+test('the rules say what the contract can not promise and when a late flip is final', () => {
+  const lines = describeRules({ name: 'Club', token: '1T', proposalThreshold: 1n, quorum: 10n, minDays: 1, maxDays: 7, passBps: 5000, delayHours: 48, payWindowDays: 7, capBps: 2500, monthCapBps: 5000 }, { symbol: 'TKN', decimals: 0 });
+  assert.ok(lines.some((l) => /at most 72 hours in all; after that the end is final/.test(l)));
+  assert.ok(lines.some((l) => /gave no token permission before it was set up/.test(l)));
+  assert.ok(!lines.some((l) => /move the tokens any other way/.test(l)));
+});
+
+test('the set-up review puts the bond and the turnout next to the whole supply', () => {
+  const [a, b] = shareWords({ bond: 10n, quorum: 250n, supply: 1000n, symbol: 'TKN' });
+  assert.match(a, /bond is 1% and the turnout needed is 25% of all TKN/);
+  assert.match(b, /more than the turnout can pass a vote alone/);
+  assert.match(shareWords({ bond: 1n, quorum: 1n, supply: null })[0], /does not say how many/);
 });

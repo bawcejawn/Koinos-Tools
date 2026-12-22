@@ -749,7 +749,7 @@ export const TOOLS = [
   "page": "dao-wallet",
   "name": "DAO wallet",
   "icon": "🏦",
-  "tagline": "A shared wallet that pays out what holders vote for",
+  "tagline": "Your group's shared money: it pays only what members vote for",
   "category": "create"
  }
 ];

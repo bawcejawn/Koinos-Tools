@@ -1984,11 +1984,11 @@
       "number": 171,
       "name": "DAO wallet",
       "icon": "🏦",
-      "tagline": "A shared wallet that pays out what holders vote for",
+      "tagline": "Your group's shared money: it pays only what members vote for",
       "kind": "tool",
       "category": "create",
       "status": "live",
-      "summary": "A community's own wallet with no key: holders lock tokens to vote on one payment at a time, and after a passed vote and a waiting time anyone can press Pay. Caps per payment and per 30 days, sealed for good.",
+      "summary": "Your group's own wallet that nobody holds a key to. Members vote on each payment; after a yes and a time to object, anyone presses Pay. Caps stop one bad vote from emptying it.",
       "page": "dao-wallet"
     }
   ]

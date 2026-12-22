@@ -6,7 +6,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DAO_WALLET_ABI, MAINNET_OFF, MAINNET_READY, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, capProblem, deployDaoWallet, describeError,
   describeProposal, describeRules, formatAmount, largestPayment, listProposals, parseAmount, readBallot, readDaoWallet, readProposal,
-  readProposeForm, readSetupForm, readSpending, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
+  readProposeForm, readSetupForm, readSpending, checkWalletAllowances, paymentTokenProblem, readSupply, shareWords, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
 } from '../lib/tools/dao-wallet/src/dao-wallet.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
@@ -74,11 +74,11 @@ function showWhere() {
   const line = document.querySelector('.where');
   if (mainnet && !MAINNET_READY) {
     line.replaceChildren('🔌 The DAO wallet is ', el('strong', { text: 'not open on Koinos mainnet yet' }),
-      ': its contract is waiting for its audits. Pick ', el('em', { text: 'Local test chain' }), ' in step 1 to try it with fake coins (',
+      ': its contract is waiting for its audits. Pick ', el('em', { text: 'Local test chain' }), ' under Network in step 1 to try it with fake coins (',
       el('a', { href: '../local-chain/', text: 'how to start one' }), ').');
   } else {
     line.replaceChildren('🔌 Works on ', el('strong', { text: mainnet ? 'Koinos mainnet' : 'a test chain' }), ' with your own wallet.',
-      mainnet ? ' Want to practise first? Pick Local test chain in step 1.' : '');
+      mainnet ? ' Want to practise first? Pick Local test chain under Network in step 1.' : '');
   }
 }
 
@@ -88,6 +88,14 @@ function walletAddress() {
   return address;
 }
 const verifiedList = () => Object.keys(state.verified);
+const symbolOf = (meta) => (meta ? meta.symbol : 'tokens');
+const hours = (h) => (h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hours`);
+
+// The rules in one sentence a first-time visitor can read; every number is in "All the rules".
+function rulesInShort(info, meta) {
+  const win = info.passBps >= 10000 ? 'everyone who votes says yes' : info.passBps === 5000 ? 'most votes say yes' : `more than ${info.passBps / 100}% say yes`;
+  return `Members vote with ${symbolOf(meta)}. A payment goes ahead when ${win}, then everyone gets ${hours(info.delayHours)} to object before anyone can press Pay. One payment can never take more than ${info.capBps / 100}% of the wallet.`;
+}
 
 async function tokenMeta(address, net) {
   const key = `${net.rpc}|${address}`;
@@ -112,18 +120,18 @@ function forget() {
 }
 
 async function showTreasury(dw) {
+  if (dw.unsafe) return;
   const t = await readTreasury({ provider: provider(dw.net), address: dw.address, token: dw.info.token });
   const payments = await readSpending({ provider: provider(dw.net), address: dw.address, token: dw.info.token }).catch(() => []);
   const head = await provider(dw.net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
   const amount = (v) => (dw.meta ? `${formatAmount(v, dw.meta.decimals)} ${dw.meta.symbol}` : `${v} base units`);
   const most = largestPayment({ treasury: t.treasury, payments, info: dw.info, now });
-  $('treasury').replaceChildren(el('div', { class: 'answer' },
-    el('p', {}, el('strong', { text: `Treasury: ${amount(t.treasury)}` })),
-    el('ul', {},
-      el('li', { text: `Locked for votes (never spendable): ${amount(t.locked)}.` }),
-      el('li', { text: `The biggest payment of it a vote could pay now: ${amount(most)}.` }),
-      el('li', { text: `Send tokens to ${dw.address} to fill it. Other tokens it holds can be paid out the same way.` }))));
+  $('treasury').replaceChildren(el('div', { class: 'dw-money' },
+    el('span', { class: 'dw-label', text: `${plain(dw.info.name)} holds` }),
+    el('span', { class: 'dw-big', text: amount(t.treasury) }),
+    el('span', { class: 'hint', text: `A single payment can be up to ${amount(most)} right now. To add money, send tokens to ${dw.address}.` }),
+    t.locked > 0n ? el('span', { class: 'hint', text: `Not counted: ${amount(t.locked)} that members locked to vote (always theirs).` }) : null));
 }
 
 async function openWallet() {
@@ -133,12 +141,33 @@ async function openWallet() {
   if (!d.ok) throw new Error(`${d.reason} Its votes are not shown.`);
   const meta = await tokenMeta(d.info.token, net).catch(() => undefined);
   const risky = unverifiedTokens([d.info.token], net.network, verifiedList()).length > 0;
-  state.dw = { net, address, info: d.info, meta, risky };
+  // Someone can upload this exact code from an account that first gave a helper permission to move a token: check
+  // the vote token, KOIN and VHP on mainnet, the tokens its payments name, and its history before set-up.
+  const named = await listProposals({ provider: provider(net), address, limit: 50 }).then((l) => l.map((p) => p.payToken)).catch(() => null);
+  const perms = await checkWalletAllowances({ provider: provider(net), address, info: d.info, network: net.network, extraTokens: named ?? [] })
+    .catch(() => ({ rows: [], complete: false }));
+  const unsafe = perms.rows.length > 0;
+  const unchecked = !perms.complete || named === null;
+  state.dw = { net, address, info: d.info, meta, risky, unsafe: unsafe || unchecked, checked: new Set([d.info.token, ...(named ?? [])]) };
+  if (unsafe || unchecked) {
+    const warn = el('div', { class: 'answer danger' }, el('p', {}, el('strong', { text: unsafe
+      ? `DANGER: don't send tokens to ${plain(d.info.name)}. Its address gave someone permission to take tokens from it before it was set up.`
+      : `Not checked: this node could not show every permission ${plain(d.info.name)}'s address may have given. Don't send it tokens until it can be checked.` })));
+    if (unsafe) warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` }))));
+    else warn.append(el('p', {}, 'Try again later, or check its address on the ', el('a', { href: '../allowances/', text: 'allowance checker' }), '.'));
+    $('rules').replaceChildren(warn);
+    $('treasury').replaceChildren();
+    $('risk-row').hidden = true;
+    return state.dw;
+  }
   const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `${plain(d.info.name)}: a DAO wallet nobody can change.` })),
-    el('ul', {}, ...describeRules(d.info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${d.info.token}` }),
-      el('li', { text: `Payments asked for so far: ${d.info.proposalCount}.` })));
+    el('p', { text: rulesInShort(d.info, meta) }),
+    el('details', {}, el('summary', { text: 'All the rules' }),
+      el('ul', {}, ...describeRules(d.info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${d.info.token}` }),
+        el('li', { text: `Payments asked for so far: ${d.info.proposalCount}.` }))));
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the voting token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
+  if (!$('pay-token').value.trim()) $('pay-token').value = d.info.token;
   $('risk-row').hidden = !risky;
   await showTreasury(state.dw).catch(() => $('treasury').replaceChildren(el('p', { class: 'hint', text: 'The treasury did not load: press Open again.' })));
   return state.dw;
@@ -215,13 +244,24 @@ $('connect').addEventListener('click', async () => {
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
-    say('open-status', 'Connected. Pick your wallet.', 'ok');
+    say('open-status', $('wallet').value ? 'Connected.' : 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
     say('open-status', describeError(e, 'connect'), 'bad');
   } finally {
     setBusy(false);
   }
+  if (state.dw && state.accounts.length) refreshShown();
 });
+
+// After connecting, show the same payments again, now with the buttons for this wallet.
+function refreshShown() {
+  const id = $('proposal-id').value.trim();
+  run('vote-status', async () => {
+    const dw = await current();
+    if (/^\d{1,19}$/.test(id) && id !== '0') await showProposals([await readProposal({ provider: provider(dw.net), address: dw.address, id: BigInt(id) })], dw);
+    else await showProposals(await listProposals({ provider: provider(dw.net), address: dw.address, limit: 10 }), dw);
+  });
+}
 
 function me() {
   const w = $('wallet').value;
@@ -251,13 +291,57 @@ function shareLink(net, address, id) {
 
 // ---------- proposals ----------
 
+const STAGES = [['voting', 'Voting'], ['waiting', 'Time to object'], ['payable', 'Ready to pay'], ['paid', 'Paid']];
+const STAGE_WORDS = {
+  'not started': 'Voting has not started yet.',
+  voting: 'Members are voting now.',
+  waiting: 'Members said yes. This is the time to object: only "no" votes can be added.',
+  payable: 'Members said yes and nobody stopped it. Anyone can press Pay.',
+  paid: 'Paid.',
+  expired: 'Members said yes, but nobody pressed Pay in time. The money stays in the wallet.',
+  rejected: 'Members said no. Nothing is paid.',
+  'turnout too low': 'Not enough members voted, so nothing is paid.',
+};
+
+function stageTrack(stage) {
+  const at = STAGES.findIndex(([s]) => s === stage);
+  const failed = at < 0 && stage !== 'not started';
+  return el('ol', { class: `dw-stages${failed ? ' is-stopped' : ''}`, 'aria-label': 'Where this payment is' },
+    ...STAGES.map(([s, words], i) => el('li', { class: i < at ? 'done' : i === at ? 'now' : '', ...(i === at ? { 'aria-current': 'step' } : {}), text: words })));
+}
+
+function voteBar(p, info, meta) {
+  const decided = p.yes + p.no;
+  const yesPct = decided === 0n ? 0 : Number((p.yes * 1000n) / decided) / 10;
+  const total = p.yes + p.no + p.abstain;
+  const amount = (v) => (meta ? formatAmount(v, meta.decimals) : String(v));
+  const enough = total >= info.quorum;
+  const yes = el('span', { class: 'yes' });
+  yes.style.width = `${yesPct}%`; // set through the style object: the page's rules refuse style="" attributes
+  return el('div', { class: 'dw-vote' },
+    el('div', { class: 'dw-votebar', role: 'img', 'aria-label': `Yes ${yesPct}%, no ${decided === 0n ? 0 : Math.round((100 - yesPct) * 10) / 10}%` }, yes),
+    el('p', { class: 'hint', text: `Yes ${amount(p.yes)} · No ${amount(p.no)} ${symbolOf(meta)} · ${enough ? '✓ enough members voted' : `${amount(info.quorum - total)} ${symbolOf(meta)} more must vote for it to count`}` }));
+}
+
 async function proposalCard(p, ctx) {
   const { info, meta, net, address } = ctx.dw;
   const payMeta = await tokenMeta(p.payToken, net).catch(() => undefined);
   const w = describeProposal(p, info, meta, payMeta, ctx.now);
-  const card = el('div', { class: `answer ${['voting', 'waiting', 'payable', 'paid'].includes(w.stage) ? 'good' : ''}` },
-    el('p', {}, el('strong', { text: w.status })),
-    el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
+  const pay = payMeta ? `${formatAmount(p.payAmount, payMeta.decimals)} ${payMeta.symbol}` : `${p.payAmount} base units`;
+  const card = el('article', { class: `dw-card stage-${w.stage.replaceAll(' ', '-')}` },
+    el('p', { class: 'dw-num', text: `Payment ${p.id}` }),
+    el('h4', { text: plain(p.title, 100) }),
+    el('p', { class: 'dw-pays' }, 'Pays ', el('strong', { text: pay }), ` to ${p.payTo}`),
+    stageTrack(w.stage),
+    el('p', {}, el('strong', { text: w.status }), ` ${STAGE_WORDS[w.stage] ?? ''}`),
+    voteBar(p, info, meta));
+  if (!ctx.dw.checked.has(p.payToken)) {
+    const problem = await paymentTokenProblem({ provider: provider(net), address, token: p.payToken, network: net.network });
+    if (problem) ctx.dw.badTokens = { ...ctx.dw.badTokens, [p.payToken]: problem };
+    else ctx.dw.checked.add(p.payToken);
+  }
+  const badToken = ctx.dw.badTokens?.[p.payToken];
+  if (badToken) card.append(el('p', { class: 'hint bad', text: `Don't vote yes or pay this: ${badToken}` }));
   if (p.payToken !== info.token && !state.verified[p.payToken] && net.key === 'mainnet') card.append(el('p', { class: 'hint', text: `The token to pay is not on the verified token list. ${UNVERIFIED_RISK}` }));
   if (w.stage === 'payable' || w.stage === 'voting' || w.stage === 'waiting') {
     const t = await readTreasury({ provider: provider(net), address, token: p.payToken }).catch(() => null);
@@ -269,11 +353,14 @@ async function proposalCard(p, ctx) {
   }
   let ballot = { choice: 'none', locked: 0n };
   const mine = ctx.viewer === p.proposer && p.bond > 0n; // the bond is still locked
+  const you = el('div', { class: 'dw-you' });
   if (ctx.viewer) {
     ballot = await readBallot({ provider: provider(net), address, id: p.id, voter: ctx.viewer }).catch(() => ballot);
     const amount = meta ? `${formatAmount(ballot.locked, meta.decimals)} ${meta.symbol}` : `${ballot.locked} base units`;
-    card.append(el('p', { class: 'hint', text: ballot.locked > 0n ? `You locked ${amount} and vote ${ballot.choice}.` : ballot.choice !== 'none' ? `You voted ${ballot.choice} and took your tokens back.` : 'You have not voted on this one.' }));
-    if (mine) card.append(el('p', { class: 'hint', text: `Your bond of ${meta ? `${formatAmount(p.bond, meta.decimals)} ${meta.symbol}` : p.bond} comes back after the waiting time.` }));
+    you.append(el('p', { class: 'hint', text: ballot.locked > 0n ? `You locked ${amount} and vote ${ballot.choice}.` : ballot.choice !== 'none' ? `You voted ${ballot.choice} and took your tokens back.` : 'You have not voted on this one.' }));
+    if (mine) you.append(el('p', { class: 'hint', text: `Your bond of ${meta ? `${formatAmount(p.bond, meta.decimals)} ${meta.symbol}` : p.bond} comes back after the time to object.` }));
+  } else if (['voting', 'waiting', 'payable'].includes(w.stage)) {
+    you.append(el('p', { class: 'hint', text: 'Connect your wallet in step 1 to vote or press Pay.' }));
   }
   const row = el('div', { class: 'row' });
   if (ctx.viewer && (w.stage === 'voting' || w.stage === 'waiting')) {
@@ -281,14 +368,17 @@ async function proposalCard(p, ctx) {
       ? [el('option', { value: 'no', text: 'No (stop this payment)' })]
       : [el('option', { value: 'yes', text: 'Yes' }), el('option', { value: 'no', text: 'No' }), el('option', { value: 'abstain', text: 'Abstain' })]));
     if (w.stage === 'voting' && ballot.choice !== 'none') choice.value = ballot.choice;
-    const amount = el('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: ballot.locked > 0n ? 'more tokens (optional)' : 'tokens to lock', autocomplete: 'off', maxlength: '30', 'aria-label': 'Tokens to lock' });
+    const amount = el('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: ballot.locked > 0n ? `more ${symbolOf(meta)} (optional)` : `${symbolOf(meta)} to vote with`, autocomplete: 'off', maxlength: '30', 'aria-label': 'Tokens to vote with' });
     row.append(choice, amount, actionButton('Vote', 'vote', p, ctx, () => ({ choice: choice.value, amount: amount.value.trim() })));
+    you.append(el('p', { class: 'hint', text: 'Your vote counts as many tokens as you lock. They come back to you after the vote.' }));
   }
   const unlocked = ctx.now < p.end ? ctx.now + HOUR_MS < p.end : ctx.now >= unlocksAt(p, info, ballot);
   if (ctx.viewer && unlocked && (ballot.locked > 0n || (mine && ctx.now >= p.end))) row.append(actionButton('Take tokens back', 'withdraw', p, ctx, () => ({})));
-  else if (ctx.viewer && (ballot.locked > 0n || mine) && ctx.now >= p.end) card.append(el('p', { class: 'hint', text: `Your tokens can come back in ${timeLeftWords(unlocksAt(p, info, ballot) - ctx.now)}.` }));
-  if (ctx.viewer && w.stage === 'payable') row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
+  else if (ctx.viewer && (ballot.locked > 0n || mine) && ctx.now >= p.end) you.append(el('p', { class: 'hint', text: `Your tokens can come back in ${timeLeftWords(unlocksAt(p, info, ballot) - ctx.now)}.` }));
+  if (ctx.viewer && w.stage === 'payable' && !badToken) row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
+  if (you.childNodes.length) card.append(you);
   if (row.childNodes.length) card.append(row);
+  card.append(el('details', {}, el('summary', { text: 'Details' }), el('ul', {}, ...w.lines.map((l) => el('li', { text: l })))));
   return card;
 }
 
@@ -357,12 +447,17 @@ function actionButton(label, action, p, ctx, read) {
 
 async function showProposals(list, dw) {
   state.armed = null;
+  if (dw.unsafe) {
+    $('proposals').replaceChildren(el('p', { class: 'hint bad', text: 'This DAO wallet is not safe to use: see the warning in step 1. Its payments are not shown.' }));
+    $('share-box').hidden = true;
+    return;
+  }
   const head = await provider(dw.net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
   const ctx = { dw, now, viewer: state.accounts.some((a) => a.address === $('wallet').value) ? $('wallet').value : '' };
   const cards = [];
   for (const p of list) cards.push(await proposalCard(p, ctx));
-  $('proposals').replaceChildren(...(cards.length ? cards : [el('p', { text: 'No payments asked for yet.' })]));
+  $('proposals').replaceChildren(...(cards.length ? cards : [el('p', { class: 'hint', text: 'Nobody has asked for a payment yet. Ask for one in step 4.' })]));
   state.older = list.length > 1 && list.at(-1).id > 1n ? { dw, from: list.at(-1).id - 1n } : null;
   $('older').hidden = !state.older;
   $('share-box').hidden = list.length !== 1;
@@ -547,7 +642,8 @@ $('setup').addEventListener('click', async () => {
       const box = $('setup-review');
       box.className = 'answer good';
       box.replaceChildren(el('p', {}, el('strong', { text: `Check before you sign: ${account} becomes this DAO wallet. Its rules can never change, not even by you:` })),
-        el('ul', {}, ...describeRules(info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${args.token}` })));
+        el('ul', {}, ...describeRules(info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${args.token}` })),
+        el('p', { class: 'hint', text: shareWords({ bond: info.proposalThreshold, quorum: info.quorum, supply: await readSupply({ provider: provider(net), token: args.token }), symbol: meta.symbol }).join(' ') }));
       $('setup').textContent = 'Set up';
       say('setup-status', 'Read the rules, then press Set up. Your wallet opens twice, for the new account.', 'ok');
       return;
@@ -582,11 +678,31 @@ $('network').addEventListener('change', () => {
   forget();
   unreviewSetup();
 });
-for (const id of ['dao-wallet', 'custom-url', 'wallet']) $(id).addEventListener('input', forget);
+for (const id of ['dao-wallet', 'custom-url']) $(id).addEventListener('input', forget);
+$('wallet').addEventListener('input', () => {
+  const open = state.dw;
+  forget();
+  if (open) refreshShown();
+});
 for (const id of ['custom-url', 'setup-account']) $(id).addEventListener('input', unreviewSetup);
 for (const id of ['title', 'link', 'pay-token', 'pay-to', 'pay-amount', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
 for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'new-delay', 'new-window', 'new-cap', 'new-month', 'setup-unverified-ok', 'setup-confirm']) $(id).addEventListener('input', unreviewSetup);
 $('fingerprint').textContent = TEMPLATE_SHA256;
+
+// The folded rules say in one line what they are set to, so nobody has to open them to know.
+function summarizeRules() {
+  const v = (id) => $(id).value.trim();
+  const days = v('new-min') === v('new-max') ? `${v('new-min')} days` : `${v('new-min')} to ${v('new-max')} days`;
+  $('rules-summary').textContent = `votes last ${days}, more than ${v('new-pass')}% yes wins, ${v('new-delay')} hours to object, one payment at most ${v('new-cap')}%`;
+}
+function summarizeAsk() {
+  const delay = $('delay').value.trim();
+  $('ask-summary').textContent = `voting starts ${delay === '0' || delay === '' ? 'now' : `in ${delay} hours`} and lasts ${$('days').value.trim()} days`;
+}
+for (const id of ['new-min', 'new-max', 'new-pass', 'new-delay', 'new-cap']) $(id).addEventListener('input', summarizeRules);
+for (const id of ['days', 'delay']) $(id).addEventListener('input', summarizeAsk);
+summarizeRules();
+summarizeAsk();
 
 // ?network=local or ?rpc=http://127.0.0.1:port; ?wallet=1... opens a DAO wallet; ?proposal=3 reads one proposal.
 const params = new URLSearchParams(location.search);
@@ -608,7 +724,7 @@ if ($('dao-wallet').value) {
   } catch {
     local = false;
   }
-  if (!local) say('open-status', 'This link uses another node. Check its address in step 1, then press Open.');
+  if (!local) say('open-status', 'This link uses another node. Check its address under Network, then press Open.');
   else if ($('proposal-id').value) {
     run('vote-status', async () => {
       const dw = await current();

@@ -11,7 +11,7 @@
 
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
@@ -60,6 +60,7 @@ export function normalizeInfo(i = {}) {
     capBps: Number(i.cap_bps ?? 0),
     monthCapBps: Number(i.month_cap_bps ?? 0),
     proposalCount: big(i.proposal_count),
+    setupTransaction: String(i.setup_transaction ?? ''),
   };
 }
 
@@ -107,6 +108,52 @@ export async function readDaoWallet({ nodeUrl, provider, address }) {
   const info = normalizeInfo(result);
   if (!info.token) return { ok: false, codeSha256: state.codeSha256, template, reason: 'This DAO wallet was never set up. Don\'t use it.' };
   return { ok: true, codeSha256: state.codeSha256, template, info };
+}
+
+const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const fromB64 = (text) => utils.decodeBase64url(String(text ?? '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+
+/**
+ * Token permissions (allowances) the DAO wallet's address gave before it was set up. Someone could upload this exact
+ * code with initialize from an account that first approved a helper contract: the contract is real, but the helper
+ * can take that token from it. Checks KOIN and VHP on mainnet, the vote token, `extraTokens` (tokens named in
+ * payments) and every token its history before the set-up shows an approve for.
+ * Returns { rows, complete }; treat anything but { rows: [], complete: true } as unsafe.
+ */
+export async function checkWalletAllowances({ provider, address, info, network = 'test', extraTokens = [], deps = {} }) {
+  const untilTransaction = info?.setupTransaction ? `0x${toHex(fromB64(info.setupTransaction))}` : undefined;
+  const tokens = [...new Set([info?.token, ...extraTokens].filter((t) => ADDRESS.test(String(t))))];
+  return (deps.checkAccountAllowances ?? checkAccountAllowances)(provider, address, { network, extraTokens: tokens, untilTransaction });
+}
+
+/** A payment's token: '' when the DAO wallet's address gave no permission on it, else the problem in plain words. */
+export async function paymentTokenProblem({ provider, address, token, network = 'test', deps = {} }) {
+  try {
+    await (deps.assertNoAllowances ?? assertNoAllowances)(provider, address, [token], { network });
+    return '';
+  } catch (e) {
+    return String(e?.message ?? e).replace(/ Nothing was sent\.$/, '');
+  }
+}
+
+/** All the tokens there are of `token` (its totalSupply), or null when it does not say. */
+export async function readSupply({ provider, token }) {
+  try {
+    const { result } = await new Contract({ id: token, abi: utils.tokenAbi, provider }).functions.totalSupply();
+    return big(result?.value);
+  } catch {
+    return null;
+  }
+}
+
+/** What the bond and the turnout mean next to the whole supply, in plain words (for the set-up review). */
+export function shareWords({ bond, quorum, supply, symbol = 'tokens' }) {
+  if (!supply || supply <= 0n) return [`The token does not say how many ${symbol} there are, so check yourself that the turnout is more than any one holder has.`];
+  const share = (v) => `${(Number((BigInt(v) * 10000n) / supply) / 100).toString()}%`;
+  return [
+    `The bond is ${share(bond)} and the turnout needed is ${share(quorum)} of all ${symbol} there are.`,
+    `Anyone who holds more than the turnout can pass a vote alone and pay themselves, up to the caps. Pick a turnout bigger than any one holder has.`,
+  ];
 }
 
 export async function readProposal({ provider, address, id }) {
@@ -213,7 +260,8 @@ export function describeRules(info, meta) {
     `A passed vote waits ${info.delayHours} hours before it can be paid (holders can still vote no then; such a vote stays locked ${info.delayHours} hours), and must be paid within ${info.payWindowDays} days after that. Votes on a passed vote stay locked until then; in the last hour of any vote they can't be taken back.`,
     `One payment is at most ${bpsWords(info.capBps)} of the treasury of its token, and payments of one token in any 30 days at most ${bpsWords(info.monthCapBps)}.`,
     info.capBps < 10000 || info.monthCapBps < 10000 ? 'So the last tokens can only leave in smaller and smaller payments: on purpose, so one bad vote can never empty the wallet.' : 'One vote can pay out everything the wallet holds of a token.',
-    'Nobody can change these rules or move the tokens any other way, unless a token\'s own code lets its owner move, freeze or mint it.',
+    `A late vote that flips the result can make voting longer, by at most 72 hours in all; after that the end is final, so a flip in the last seconds stands.`,
+    'Nobody can change these rules. The contract itself moves tokens only by a passed vote; the page also checks that the wallet\'s address gave no token permission before it was set up (such a permission would let someone else take that token), and a token\'s own code may let its owner move, freeze or mint it.',
   ];
 }
 
@@ -484,6 +532,8 @@ export async function sendAction({ provider, nodeUrl, signer, contract, network,
       const t = await readTreasury({ provider, address: contract, token: proposal.payToken });
       const payments = await readSpending({ provider, address: contract, token: proposal.payToken });
       checkAction({ ...base, proposal, treasury: t.treasury, payments });
+      // a permission the address gave before set-up would let someone take the payment's token instead
+      await assertNoAllowances(provider, contract, [...new Set([proposal.payToken, info.token])], { network });
       operations = await buildPayOperations(contract, { id: proposal.id });
     } else {
       const ballot = await readBallot({ provider, address: contract, id, voter: me });

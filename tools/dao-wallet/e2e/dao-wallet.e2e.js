@@ -27,7 +27,7 @@ import { buildTestContract } from './build-test-contracts.js';
 import { DAO_WALLET_ABI, ENTRY } from '../src/abi.js';
 import {
   TEMPLATE_SHA256, buildDeployOperations, deployDaoWallet, readBallot, readDaoWallet, readLocked, readProposal, readSpending,
-  readTreasury, sendAction, stage,
+  readTreasury, sendAction, stage, checkWalletAllowances, paymentTokenProblem,
 } from '../src/dao-wallet.js';
 
 const PROJECT = 'koinos-tools-dao-wallet-test';
@@ -158,6 +158,27 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.match(await raw(alice, [await approve(alice, TKN, 10n * E8, X), await op('propose', proposeArgs(alice), X)]), /never set up/);
     const c = await readDaoWallet({ nodeUrl, provider, address: X });
     assert.equal(c.ok, false);
+  });
+
+  // The real code and rules, set up by hand (not through our page) from an account that first gave a token
+  // permission: the page and the code it uses must refuse it before anyone sends it tokens.
+  let permitted = '';
+  await t.test('a DAO wallet whose address gave a token permission before its set-up is refused', async () => {
+    const k = await fresh('300');
+    permitted = k.getAddress();
+    await ok(k, [await approve(k, TKN, 5n * E8, dave.getAddress())], 'a permission before the set-up');
+    await ok(k, await buildDeployOperations(permitted, bytecode, initArgs({ name: 'Looks fine' })), 'set up by hand');
+    const d = await readDaoWallet({ nodeUrl, provider, address: permitted });
+    assert.equal(d.ok, true, 'the code and set-up are real: only the permission check can catch it');
+    const found = await checkWalletAllowances({ provider, address: permitted, info: d.info, network: 'test' });
+    assert.equal(found.rows.length, 1);
+    assert.equal(found.rows[0].spender, dave.getAddress());
+    assert.match(await paymentTokenProblem({ provider, address: permitted, token: TKN, network: 'test' }), /permission to move its tokens/);
+    // the wallet set up the right way has none, and the check is complete
+    const clean = await readDaoWallet({ nodeUrl, provider, address: W });
+    assert.deepEqual(await checkWalletAllowances({ provider, address: W, info: clean.info, network: 'test' }).then((r) => [r.rows.length, r.complete]), [0, true]);
+    assert.equal(await paymentTokenProblem({ provider, address: W, token: TKN, network: 'test' }), '');
+    await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, contract: permitted, network: 'test', action: 'propose', form: { title: 'x', payToken: TKN, payTo: R, amount: '1', days: '1' } }), /permission to move its tokens/);
   });
 
   // the treasury: anyone sends the DAO wallet tokens
@@ -406,6 +427,10 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       }));
       return { page, errors };
     };
+    // DAO_WALLET_SHOTS=<folder> saves pictures of the page for people to look at (not needed for the test)
+    const shot = async (page, name) => {
+      if (process.env.DAO_WALLET_SHOTS) await page.screenshot({ path: `${process.env.DAO_WALLET_SHOTS}/dao-wallet-${name}.png`, fullPage: true });
+    };
     const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
 
     // mainnet: the page says it is not open yet and sends nothing
@@ -414,6 +439,29 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       await page.goto(`${base}/dao-wallet/?steps=all`);
       assert.equal(await page.locator('h2').first().textContent(), 'What it is');
       assert.match(await page.textContent('.where'), /not open on Koinos mainnet yet/);
+      // a first-time visitor sees the five steps of a payment and only four set-up questions; the rest is folded
+      assert.equal(await page.locator('.dw-flow li').count(), 5);
+      assert.equal(await page.isVisible('#new-delay'), false);
+      assert.match(await page.textContent('#rules-summary'), /more than 50% yes wins, 48 hours to object/);
+      await page.click('#more-rules summary');
+      await page.fill('#new-delay', '72');
+      assert.match(await page.textContent('#rules-summary'), /72 hours to object/);
+      await shot(page, 'start');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+
+    // a DAO wallet that gave a permission before its set-up: a plain warning, no green box, no "send tokens" line
+    {
+      const { page, errors } = await openPage([{ name: 'Main', address: A }]);
+      await page.goto(`${base}/dao-wallet/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&wallet=${permitted}`);
+      await waitFor(page, 'rules', /DANGER: don't send tokens to Looks fine/);
+      assert.match(await page.textContent('#rules'), new RegExp(dave.getAddress()));
+      assert.equal(await page.locator('#rules .answer.good').count(), 0);
+      assert.equal(await page.locator('.dw-big').count(), 0);
+      assert.doesNotMatch(await page.textContent('#treasury'), /send tokens/i);
+      assert.match(await page.textContent('#proposals'), /not safe to use/);
+      await shot(page, 'refused');
       assert.deepEqual(errors, []);
       await page.close();
     }
@@ -429,6 +477,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     await page.fill('#new-token', TKN);
     await page.fill('#new-threshold', '1');
     await page.fill('#new-quorum', '10');
+    await page.click('#more-rules summary');
     await page.fill('#new-min', '1');
     await page.fill('#new-max', '7');
     await page.fill('#new-delay', '24');
@@ -450,13 +499,16 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     await ok(carol, [await transfer(TKN, C, NEW, 100n * E8)], 'fund the page DAO wallet');
     await page.click('#open');
     await waitFor(page, 'treasury', /100 TKN/);
+    assert.match(await page.textContent('.dw-big'), /^100 TKN$/);
+    assert.equal(await page.inputValue('#pay-token'), TKN, 'the group token is filled in to pay with');
 
     // 3. ask for a payment
     await page.fill('#title', 'Pay for <i>art</i>');
-    await page.fill('#pay-token', TKN);
     await page.fill('#pay-to', R);
     await page.fill('#pay-amount', '30');
+    await page.click('#more-ask summary');
     await page.fill('#days', '1');
+    assert.match(await page.textContent('#ask-summary'), /lasts 1 days/);
     await page.click('#propose');
     await waitFor(page, 'propose-status', /Read the summary/);
     assert.match(await page.textContent('#propose-review'), new RegExp(`30 TKN to ${R}`));
@@ -473,6 +525,9 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     await page.click('#proposals button:has-text("Vote")');
     await waitFor(page, 'vote-status', /Done: your vote on 1 is in/);
     assert.match(await page.textContent('#proposals'), /You locked 12\.5 TKN and vote yes/);
+    assert.equal(await page.textContent('.dw-stages [aria-current="step"]'), 'Voting');
+    assert.equal(await page.locator('.dw-votebar .yes').evaluate((e) => e.style.width), '100%');
+    await shot(page, 'voting');
     const link = await page.textContent('#share-link');
     assert.match(link, new RegExp(`wallet=${NEW}`));
     assert.match(link, /proposal=1/);
@@ -482,10 +537,12 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     const payer = await openPage([{ name: 'Carol', address: C }]);
     await payer.page.goto(`${link}&steps=all`);
     await waitFor(payer.page, 'proposals', /ready: anyone can press Pay/);
+    assert.equal(await payer.page.textContent('.dw-stages [aria-current="step"]'), 'Ready to pay');
+    assert.match(await payer.page.textContent('#proposals'), /Connect your wallet in step 1 to vote or press Pay/);
     await payer.page.click('#connect');
-    await payer.page.waitForFunction(() => document.querySelector('#wallet').value !== '');
-    await payer.page.click('#read-proposal');
+    // connecting shows the same payment again, now with its button: no second click needed
     await payer.page.waitForFunction(() => [...document.querySelectorAll('#proposals button')].some((b) => b.textContent === 'Pay'));
+    await shot(payer.page, 'ready-to-pay');
     await payer.page.click('#proposals button:text-is("Pay")');
     await waitFor(payer.page, 'vote-status', new RegExp(`Press "Pay" again`));
     await payer.page.click('#proposals button:has-text("Pay")');
