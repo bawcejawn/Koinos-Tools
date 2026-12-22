@@ -18,7 +18,7 @@ import { decodeCall, decodeEvent } from '../../abi-registry/src/decode.js';
 import { readChainAbi, readOnlyRpc } from '../../abi-registry/src/chain.js';
 import { checkToken } from '../../token-list/src/token-list.js';
 import {
-  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, NodeSaid, UNLIMITED, addressFrom, buildKnowledge, checkFiles, formatAmount, lookUpContract, readSymbol, readTokenInfo, contractStanding,
+  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, NodeSaid, UNLIMITED, addressFrom, buildKnowledge, checkFiles, encodeMessage, formatAmount, lookUpContract, readSymbol, readTokenInfo, contractStanding,
 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
@@ -351,9 +351,11 @@ async function addressesInBytes(bytes, out, depth = 0) {
   }
 }
 
-// Do these arguments have the standard token's shape (addresses, then an amount)? An NFT's "transfer" shares the
-// name and the entry point, but holds a token id where a token has its amount.
-function standardTokenArgs(method, bytes) {
+// Are these exactly a standard token's arguments: valid addresses, then an amount (then a transfer's memo), each once, in
+// order, and nothing else? An NFT's "transfer" and "approve" share the entry points but hold a token id where a token has
+// its amount, and some contracts read bytes more loosely than we do. So the bytes must be what writing these values gives:
+// otherwise the contract could read something other than what we show.
+async function standardTokenArgs(method, bytes) {
   let f;
   try {
     f = decodeFields(bytes);
@@ -361,8 +363,19 @@ function standardTokenArgs(method, bytes) {
     return false;
   }
   const addresses = ['transfer', 'approve'].includes(method) ? 2 : 1;
-  for (let i = 1; i <= addresses; i += 1) if (!(f[i]?.at(-1) instanceof Uint8Array)) return false;
-  return f[addresses + 1] === undefined || typeof f[addresses + 1].at(-1) === 'bigint';
+  const amount = addresses + 1;
+  const last = method === 'transfer' ? amount + 1 : amount;
+  const out = [];
+  for (const [key, values] of Object.entries(f)) {
+    const n = Number(key);
+    if (n > last || values.length !== 1) return false;
+    if (n <= addresses ? !await addressFrom(values[0]) : (typeof values[0] === 'bigint') !== (n === amount)) return false;
+    out.push([n, values[0]]);
+  }
+  if (out.length < addresses || out.some(([n], i) => i < addresses && n !== i + 1)) return false;
+  if (out.some(([, v]) => typeof v === 'bigint' && v > UNLIMITED)) return false;
+  const again = encodeMessage(out);
+  return again.length === bytes.length && again.every((x, i) => x === bytes[i]);
 }
 
 const argBytes = (call) => {
@@ -410,24 +423,31 @@ async function explainCallOnly(ctx, op, payer, named) {
   // SECURITY: a description its uploader wrote never replaces our own reading of a standard token call: a fake token
   // would only have to publish one to hide its copied name, the amount and who gets it.
   const std = ctx.abis.kcs4 ? findMethod(ctx.abis.kcs4, Number(call.entry_point)) : null;
-  const tokenCall = from === 'chain' && std && TOKEN_METHODS.has(std.name);
-  if (tokenCall && standardTokenArgs(std.name, argBytes(call))) {
+  const tokenCall = Boolean(std && TOKEN_METHODS.has(std.name)) && (!abi || from === 'chain');
+  const standardArgs = tokenCall && await standardTokenArgs(std.name, argBytes(call));
+  const token = tokenCall || from === 'chain' ? await tokenFor(ctx, call.contract_id) : null;
+  const isToken = token?.symbol !== undefined || token?.check?.status === 'known-lookalike';
+  if (from === 'chain' && standardArgs) {
     abi = ctx.abis.kcs4;
     from = 'standard';
     out.warnings.push({ level: 'info', text: 'Read with the standard token description (KCS-4), since this contract is not on the list.' });
   }
   // A token that is not on the list (a copy, or a new token) usually still follows the token
   // standard: read the call with the standard token ABI when the contract really is a token.
-  if (!abi && ctx.abis.kcs4 && findMethod(ctx.abis.kcs4, Number(call.entry_point))) {
-    const token = await tokenFor(ctx, call.contract_id);
-    if (token.symbol !== undefined || token.check?.status === 'known-lookalike') {
+  if (!abi && std && (standardArgs || !tokenCall)) {
+    const t = token ?? await tokenFor(ctx, call.contract_id);
+    if (t.symbol !== undefined || t.check?.status === 'known-lookalike') {
       abi = ctx.abis.kcs4;
       from = 'standard';
       out.warnings.push({ level: 'info', text: 'Read with the standard token description (KCS-4), since this token is not on the list.' });
     }
   }
+  // Tokens answer how many decimals they have. One that does not may be an NFT, or a contract that reads this call in its own way.
+  const notLikeToken = from === 'standard' && tokenCall && ctx.chain && !Number.isInteger(token.decimals);
+  if (notLikeToken) out.warnings.push({ level: 'warning', text: 'This contract does not answer like a normal token, so it may read this call in its own way. Only sign it if you started it yourself.' });
   if (!abi || from === 'chain') await addressesInBytes(argBytes(call), named); // reported scams are named, whatever the call is
   if (!abi) {
+    if (isToken || token?.unread) out.warnings.push(...tokenWarnings(token, call.contract_id));
     out.text = `Calls function ${out.entryPoint} of ${label(who)}. We have no description (ABI) for this contract, so we cannot say what it does.`;
     out.warnings.push({ level: 'warning', text: `We cannot read this call${error ? ` (${error})` : ''}. Only sign it if you trust the app that made it.` });
     return out;
@@ -438,12 +458,11 @@ async function explainCallOnly(ctx, op, payer, named) {
     // older than 7.5.5 (CVE-2026-41242: crafted type names run code). So only the function's name is
     // shown, not its inputs.
     const m = findMethod(abi, Number(call.entry_point));
-    const token = await tokenFor(ctx, call.contract_id);
-    if (token.symbol !== undefined || token.unread || token.check?.status === 'known-lookalike') out.warnings.push(...tokenWarnings(token, call.contract_id));
+    if (isToken || token.unread) out.warnings.push(...tokenWarnings(token, call.contract_id));
     // A token call in an odd shape: an NFT's transfer looks like that, and so does one written to be misread.
     if (tokenCall) out.warnings.push({ level: 'warning', text: std.name === 'approve' ? 'This gives a spending right we could not read. Do not sign unless you know what it does.' : `We could not read what this ${std.name} moves, or to whom (an NFT uses the same function). Only sign it if you started it yourself.` });
     // An unchecked description is no reason to be calmer than with none at all.
-    else if (standing === 'unknown') out.warnings.push({ level: 'warning', text: 'We cannot show the inputs of this call, and this contract is on none of our lists. Only sign it if you trust the app that made it.' });
+    else if (standing !== 'known') out.warnings.push({ level: 'warning', text: 'We cannot show the inputs of this call, and this contract is on none of our lists. Only sign it if you trust the app that made it.' });
     out.warnings.push({ level: 'info', text: 'The function name comes from the description its uploader attached on chain. Nobody checked that it matches the code, so its inputs are not shown.' });
     if (!m) {
       out.text = `Calls function ${out.entryPoint} of ${label(who)}, which its description does not list.`;
@@ -476,7 +495,7 @@ async function explainCallOnly(ctx, op, payer, named) {
     const s = await tokenSentence(ctx, decoded.method, decoded.args, call.contract_id, payer);
     if (s) {
       out.text = s.text;
-      if (s.cancels) out.cancels = s.cancels;
+      if (s.cancels && !notLikeToken) out.cancels = s.cancels;
       if (s.approvedBy) out.approvedBy = s.approvedBy; // whose tokens an approval is about, for "see what this wallet allows"
       out.warnings.push(...s.warnings);
       return out;

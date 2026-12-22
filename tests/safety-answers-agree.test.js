@@ -165,9 +165,29 @@ test('a fake token cannot quiet the explainer by publishing its own description,
     const r = await explain({ call_contract: { contract_id: unknownApp, entry_point: 670398154, args: bytesToBase64url(Uint8Array.from([...encodeMessage([[1, from], [2, who]]), ...amount])) } });
     assert.equal(r.verdict.level, who === bad ? 'danger' : 'warning');
   }
+  // Extra, repeated or oddly written fields: a contract could read them differently, so it is never called a cancel or a send.
+  const loose = [
+    [0x18, 3, 0x31, 0x32, 0x33, 0x32, 6, 0, 0, 0, 0, 0x18, 0], [0x1a, 3, 0x31, 0x32, 0x33, 0x32, 6, 0, 0, 0, 0, 0x18, 0], [0x18, 0x80, 0], [0x18, 5, 0x18, 0], [0x18, 5, 0x28, 1], [0x1a, 1, 0x31],
+  ];
+  const noAbi = (op) => explain(op, fetchFn);
+  for (const tail of loose) for (const entry_point of [1960973952, 670398154]) for (const [contract_id, ex] of [[unknownToken, noAbi], [unknownApp, explain], [fakeKoin, noAbi]]) {
+    const r = await ex({ call_contract: { contract_id, entry_point, args: bytesToBase64url(Uint8Array.from([...encodeMessage([[1, from], [2, bad]]), ...tail])) } });
+    const why = `${tail} ${entry_point} ${contract_id}`;
+    assert.equal(r.verdict.level, 'danger', why);
+    assert.match(said(r), /Reported as a scam/, why);
+    assert.doesNotMatch(r.operations[0].text, /^(Cancel|Send|Allow)/, why);
+  }
+  // Not a token (no symbol, no decimals): a standard call is described, but not calm, and "cancel" hides nothing.
+  assert.equal((await explain(await call('kcs4', unknownApp, 'transfer', { from: ME, to: wallet, value: '5' }))).verdict.level, 'warning');
+  assert.equal((await explain(await call('kcs4', unknownApp, 'approve', { owner: ME, spender: badWallet, value: '0' }))).verdict.level, 'danger');
+  // A real but unlisted token stays calm: with a memo, and a cancel.
+  assert.equal((await noAbi(await call('kcs4', unknownToken, 'transfer', { from: ME, to: wallet, value: '5', memo: 'rent' }))).verdict.level, 'ok');
+  assert.equal((await noAbi(await call('kcs4', unknownToken, 'approve', { owner: ME, spender: badWallet, value: '0' }))).verdict.level, 'ok');
   // The same for any other function: a published description is no reason to be calmer than none.
   const plain = await explain({ call_contract: { contract_id: unknownApp, entry_point: 77, args: '' } });
   assert.equal(plain.verdict.level, 'warning');
+  const copied = await explainTransaction({ transaction: tx(ME, [{ call_contract: { contract_id: launch, entry_point: 77, args: '' } }]) }, makeContext({ files, registry, abis, chain: { url, fetchFn: node({ ...chain, meta: { [launch]: own } }) } }));
+  assert.equal(copied.verdict.level, 'warning', 'a copy at an address on no list too');
   assert.equal((await explain({ call_contract: { contract_id: fakeKoin, entry_point: 77, args: '' } })).verdict.level, 'danger');
 });
 
