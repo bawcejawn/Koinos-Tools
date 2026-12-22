@@ -482,7 +482,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta.connected .connect-button { background: var(--good-fill); border-color: var(--good-fill); color: #fff; }
 .report { display: grid; gap: .8rem; }
 .report[hidden] { display: none; }
-.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, calc(50% - .3rem)), 1fr)); gap: .6rem; }
 .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .15rem; }
 .stat-value { font-size: 1.6rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .stat-label { color: var(--muted); font-size: .9rem; }
@@ -624,7 +624,7 @@ main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
 
 /* What the answer will look like, beside the box, until there is a real one. */
-.try-it { display: grid; gap: 1.4rem; }
+.try-it { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
 @media (min-width: 860px) { .try-it:has(> .sample:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); grid-template-rows: auto auto 1fr; gap: .6rem 1.4rem; align-items: start; }
   /* The example keeps the right side, whatever else lands under the form (the "Try an example" line). */
   .try-it > * { grid-column: 1; } .try-it:has(> .sample:not([hidden])) > .sample { grid-column: 2; grid-row: 1 / span 3; } }
