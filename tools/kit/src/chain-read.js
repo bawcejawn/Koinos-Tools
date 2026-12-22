@@ -370,6 +370,9 @@ export function createReader({
         }
         if (strange) throw strange;
         if (attempt >= retries) break;
+        // Retries are for busy nodes that answer "not now". When every node stays silent for the whole time limit, one
+        // more round is enough: more would keep a person waiting well over a minute to hear it.
+        if (attempt >= 1 && failed.every((m) => m.startsWith('No answer within'))) break;
         await sleep(wait || retryWait(attempt, random));
       }
       throw new ChainError(`No node answered. ${failed.join(' ')}`, 'network');

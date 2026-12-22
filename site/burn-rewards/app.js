@@ -11,6 +11,7 @@ import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
 let net = null; // networkNumbers(data)
+let readFailed = false; // the last read of the chain gave nothing
 let nodeUrl = DEFAULT_NODES[0];
 
 function el(tag, props = {}, ...children) {
@@ -87,6 +88,7 @@ async function load() {
   const button = $('refresh');
   button.disabled = true;
   $('network').replaceChildren(el('p', { class: 'hint', text: 'Reading the chain...' }));
+  readFailed = false;
   try {
     data = await readFromNodes();
     net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
@@ -94,6 +96,7 @@ async function load() {
   } catch (e) {
     data = null;
     net = null;
+    readFailed = true;
     $('network').className = 'answer danger';
     $('network').replaceChildren(el('p', { text: `Could not read the chain: ${e.kind ? e.message : 'unexpected answer'}. Press "Read the chain again" in a minute.` }));
   } finally {
@@ -108,7 +111,9 @@ async function work() {
   box.replaceChildren();
   box.className = '';
   if (!net) {
-    status.textContent = 'Still reading the chain: try again in a moment.';
+    status.textContent = readFailed
+      ? 'The chain did not load, so there is nothing to work it out from. Press "Read the chain again" first.'
+      : 'Still reading the chain: try again in a moment.';
     return;
   }
   try {

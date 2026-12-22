@@ -42,7 +42,7 @@ test('text only, public addresses only, and no key handling', () => {
   // wallet.js signs nothing itself: it only hands pages the wallet's own signer (Kondor's, or Pocket Signer's link)
   assert.doesNotMatch(code, /signTransaction|sendTransaction|privateKey|eth_sign|personal_sign/);
   assert.deepEqual(code.match(/getSigner\([^)]*\)/g), ['getSigner(address)']);
-  assert.match(code, /return window\.kondor\.getSigner\(address\);/);
+  assert.match(code, /return stoppable\(window\.kondor\.getSigner\(address\)\);/);
   assert.match(code, /never sees your key or seed phrase/);
   // kondor is loaded from this site only
   assert.match(code, /new URL\('\.\.\/lib\/kondor-js\/kondor\.min\.js', import\.meta\.url\)/);
