@@ -474,6 +474,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await waitFor(page, 'about', /community poll/);
     assert.equal(await page.locator('#about b').count(), 0, 'names are text, never HTML');
     assert.match(await page.textContent('#about'), /<b>Page club<\/b>/);
+    assert.equal(await page.locator('#poll-sample').count(), 0, 'the example leaves once a real poll is open');
     if (!NEW_POLLS_ON_MAINNET) assert.ok((await page.textContent('#about')).includes(RESULTS_NOTE));
 
     // 2. ask a question

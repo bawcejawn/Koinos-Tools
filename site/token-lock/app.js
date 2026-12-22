@@ -171,6 +171,7 @@ async function openLocker() {
     const read = await readTokenLock({ provider, nodeUrl }, address);
     if (!read.exists || !read.isTokenLock || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.locker = address;
+    $('lock-sample')?.remove(); // a real one from here on
     state.template = read.info.template;
     say('lock-status', `Open: "${read.info.name}", a Koinos Tools token lock (${read.knownTemplate}), checked: set up cleanly, code locked forever, no owner. ${read.info.lockCount} lock(s), ${read.info.poolCount} staking pool(s).`, 'ok');
     if (read.oldBuild) $('lock-safety').append(el('li', { class: 'finding level-warning', 'data-keep': 'yes', text: OLD_BUILD_WARNING }));

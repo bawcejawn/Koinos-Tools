@@ -118,6 +118,7 @@ async function openPoll() {
     el('p', {}, el('strong', { text: `${plain(p.settings.name)}: a Koinos Tools community poll.` })),
     el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
   $('about').replaceChildren(box);
+  $('poll-sample')?.remove(); // a real one from here on
   return state.poll;
 }
 

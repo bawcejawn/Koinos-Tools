@@ -683,6 +683,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('ms-status', /Team/, 30_000);
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));
+    assert.equal(await page.locator('#ms-sample').count(), 0, 'the example leaves once a real wallet is open');
     // The list fills one proposal at a time, newest first: wait for the oldest (#1) to be shown.
     await statusIs('proposals-list', /Pay Dave/, 60_000);
     assert.match(await page.textContent('#proposals-list'), new RegExp(`Send 100 TKN \\(token ${TKN}\\) to ${DAVE}`));

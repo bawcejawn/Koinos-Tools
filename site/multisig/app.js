@@ -202,6 +202,7 @@ async function openWallet() {
     if (!read.exists || !read.isMultisig || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.wallet = address;
     state.info = read.info;
+    $('ms-sample')?.remove(); // a real one from here on
     pickOwner();
     await showWallet();
   } catch (e) {
