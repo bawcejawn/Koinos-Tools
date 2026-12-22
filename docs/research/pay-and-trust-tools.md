@@ -25,8 +25,8 @@ without copying code: the liquidity positions tool now exports its A Few Pools p
 (`readAfpPool`), and the token lock's published build fingerprints moved to a file with no
 dependencies (`tools/token-lock/src/template.js`), so a read-only page can spot a lock without koilib.
 
-**The grade.** Every token starts at 100. Each reason takes points off: red 35, amber 15, grey
-(unknown, or not on a list) 5, green nothing. A is 90 or more, B 75, C 60, D 40, below that F. A copy
+**The grade.** Every token starts at 100. Each reason takes points off: red 30, amber 10, grey
+(like not being on a list) 2, green nothing; two or more checks that could not be made keep it below A. A is 90 or more, B 75, C 60, D 40, below that F. A copy
 of a famous token, or an address that is not a token, is always F. The numbers are in `GRADING` in the
 code and on the page, so anyone can see why a token got its grade.
 

@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { parseCli, DEFAULT_FAUCET_PORT } from '../src/cli.js';
 import { DEFAULTS } from '../src/local-chain.js';
 
@@ -27,11 +26,13 @@ test('bad options are refused', () => {
   assert.throws(() => parseCli(['--colour']), /Unknown option/);
 });
 
-test('the started chain knows KOIN by name, as mainnet does, before it says Ready (contracts like the Mana Station look it up)', () => {
-  const code = readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
-  const order = ['chain.start()', 'chain.installNameService()', 'createFaucet(chain)', 'Ready.'].map((x) => code.indexOf(x));
-  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order.join());
-  // Ctrl+C must not wait for it, and when it fails nothing is left running.
-  assert.doesNotMatch(code, /starting = chain\.installNameService/);
-  assert.match(code, /installNameService\(\);[\s\S]*?catch \(error\) \{[\s\S]*?await chain\.stop\(\)/);
+test('start adds the name service, so set-ups that look up "koin" work on `npm run chain` (as on mainnet)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
+  const start = source.slice(source.indexOf('async function start('), source.indexOf('async function fund('));
+  assert.match(start, /await chain\.installNameService\(\)/);
+  assert.match(start, /Name service:/);
+  // Ctrl+C must not wait for it, and a busy faucet port leaves nothing running.
+  assert.doesNotMatch(start, /starting = chain\.installNameService/);
+  assert.match(start, /faucetPort = await listen\([^\n]*\n  \} catch \(error\) \{\n    await chain\.stop\(\)/);
 });

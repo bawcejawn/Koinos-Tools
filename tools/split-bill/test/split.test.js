@@ -56,6 +56,8 @@ test('readPeople: one per line, names and fixed amounts, no doubles, at most 20'
   assert.deepEqual(readPeople('Mary Jane\nTable 4\nRoom 101: 3'), [{ who: 'Mary Jane', amount: null }, { who: 'Table 4', amount: null }, { who: 'Room 101', amount: '3' }], 'a name ending in a number stays a name');
   assert.throws(() => readPeople(''), /Add the people/);
   assert.throws(() => readPeople('Sam\nsam'), /twice/);
+  for (const line of ['Ana 50', 'Mary Jane 12.50', 'Lee 7.5']) assert.throws(() => readPeople(line), /Put a colon before it/, line);
+  assert.deepEqual(readPeople('Table 12\nPlayer1\nPlayer 10').map((p) => p.who), ['Table 12', 'Player1', 'Player 10'], 'names with a number still work');
   assert.throws(() => readPeople('12'), /Give each person a name/);
   assert.throws(() => readPeople('Bad: abc'), /not an amount/);
   assert.throws(() => readPeople('Neg: -5'), /not an amount/);
@@ -171,4 +173,16 @@ test('reminderFor: a plain nudge with the share, the note and the pay link', asy
   assert.equal(reminderFor(bill, bill.shares[1], { amount: '40', symbol: 'KOIN', link: 'https://x/pay-links/?id=1' }),
     'Hi Lee, a friendly reminder for Pizza Friday: your share is 40 KOIN. You can pay it here: https://x/pay-links/?id=1');
   assert.doesNotMatch(reminderFor({ ...bill, note: '' }, bill.shares[0], { amount: '1', symbol: 'KOIN', link: 'l' }), / for /);
+});
+
+test('an amount typed without a colon is asked about, however it is written', () => {
+  for (const [line, hint] of [['Ana $50', 'Ana: 50'], ['Ana 50 KOIN', 'Ana: 50'], ['50 Ana', 'Ana: 50'], ['$50 Ana', 'Ana: 50'], ['Ana 5', 'Ana: 5'],
+    ['Ana - 50', 'Ana: 50'], ['Ana$50', 'Ana: 50'], ['Mary Jane 12.50 usd', 'Mary Jane: 12.50'], ['@lee 20', '@lee: 20']]) {
+    assert.throws(() => readPeople(line), (e) => e.message.includes(`like "${hint}"`), line);
+  }
+  assert.deepEqual(readPeople('Table 4\nPlayer 1\nSam2\nMary-Jane\nAnne Marie\n3rd floor').map((p) => p.who), ['Table 4', 'Player 1', 'Sam2', 'Mary-Jane', 'Anne Marie', '3rd floor']);
+});
+
+test('nothing left for the others is said in those words', () => {
+  assert.throws(() => shareAmounts(readPeople('Ana: 100\nBo'), '100', 8), /already make 100, so nothing is left for Bo\./);
 });

@@ -57,6 +57,9 @@
     <nav class="wallet-tabs" data-current="liquidity-positions" aria-label="Your wallet"></nav>
     <h2>See positions</h2>
     <div class="form">
+      <label for="owner">Wallet address</label>
+      <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1... or @name" spellcheck="false" autocomplete="off">
+      <button id="show" type="button">Show positions</button>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -77,9 +80,6 @@
           <textarea id="koindx-pairs" rows="2" placeholder="1..." autocomplete="off" spellcheck="false"></textarea>
         </div>
       </details>
-      <label for="owner">Wallet address</label>
-      <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1..." spellcheck="false" autocomplete="off">
-      <button id="show" type="button">Show positions</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

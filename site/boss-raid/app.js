@@ -11,6 +11,8 @@ import { BOSS_RAID_ABI, checkHit, sendHit } from '../lib/tools/boss-raid/src/sen
 import {
   dayOf, describeHit, describePlayer, healthShare, plain, readPlayer, readRaid, readRound,
 } from '../lib/tools/boss-raid/src/boss-raid.js';
+import { confetti, pop, sound } from '../assets/play.js';
+import './practice.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -230,6 +232,9 @@ $('sign').addEventListener('click', async () => {
     say('status', `${describeHit(r.hit)} Transaction ${r.transactionId}.`, 'ok');
     forgetReview();
     await look();
+    pop($('boss'), 'is-shake');
+    sound('hit');
+    confetti();
     showPlayer();
   } catch (e) {
     say('status', describeError(e), 'bad');

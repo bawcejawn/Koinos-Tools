@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   AFP_BASKETS, AFP_POOL, DAY_MS, GOALS, KEEP_RESULTS, KOINDX_SWAP, NAMESERVICE, STANDARD, daysOf, goalById, goalFor,
-  niceTarget, progress, readChallenge, said, setChallenge, shareLine, weekDates, weekOf,
+  niceTarget, progress, readChallenge, said, setChallenge, shareLine, weekDates, weekOf, paceOf,
 } from '../src/weekly-challenge.js';
 import { run } from '../src/cli.js';
 
@@ -148,7 +148,15 @@ test('progress, said and the share line', () => {
   assert.match(said(met), /^Done!/);
   assert.match(shareLine(met), /(?:🟩){10} 100%/u);
   const half = { ...p, share: 0.5, total: 100, target: 200 };
-  assert.equal(shareLine(half), `Koinos weekly challenge: ${goal.title} ${goal.icon}\n🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ 50% (100 of 200 ${goal.unit})`);
+  assert.equal(shareLine(half), `Koinos weekly challenge: ${goal.title} ${goal.icon}\n🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ 50% (100 of 200 ${goal.unit})\nhttps://koinos-tools.pages.dev/weekly-challenge/`);
+  // the pace mark: Wednesday 08:50 is 2.37 days into the week
+  const pace = paceOf({ ...p, share: 0.2 });
+  assert.ok(pace.due > 0.33 && pace.due < 0.35, String(pace.due));
+  assert.match(pace.says, /behind/);
+  assert.match(paceOf({ ...p, share: 0.6 }).says, /Ahead/);
+  assert.equal(paceOf(met), null, 'no pace once the goal is met');
+  assert.equal(paceOf({ ...p, counted: null }), null);
+  assert.equal(paceOf({ ...p, counted: '2026-12-01T00:00:00Z' }), null, 'counts that stop before this week say nothing');
   // old counts, the last day, and a file still on last week
   assert.equal(progress({ challenge, weekFile: { ...file, cursorAt: '2026-12-08T00:00:00Z' }, now: NOW }).stale, true);
   assert.equal(progress({ challenge, weekFile: { days: {} }, now: NOW }).stale, true);

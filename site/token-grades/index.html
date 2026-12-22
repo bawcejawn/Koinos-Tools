@@ -30,7 +30,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🎓</span><h1>Every token, graded</h1></div>
     <p class="tagline">A grade for every token on Koinos, in one list.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Every token on Koinos</li><li>Re-checked every few hours</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Every token on Koinos</li><li>Each grade is dated</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -61,12 +61,11 @@
         <label class="sr-only" for="find">Find a token</label>
         <input id="find" type="search" placeholder="Find a token: name, symbol or address" autocomplete="off" spellcheck="false" maxlength="60">
         <label class="check-inline"><input id="pool-only" type="checkbox"> Only tokens with a pool</label>
-        <label for="sort">Sort</label>
-        <select id="sort">
+        <label class="check-inline">Sort <select id="sort">
           <option value="grade">Best grade first</option>
           <option value="name">Name</option>
           <option value="new">Newest first</option>
-        </select>
+        </select></label>
       </div>
       <p id="status" class="result" role="status" aria-live="polite">Loading the list…</p>
       <ol id="tokens" class="grade-list" hidden></ol>
@@ -87,7 +86,7 @@ console.log(tokens.filter((t) =&gt; t.letter === 'A').map((t) =&gt; t.symbol));<
       <h3>How it works</h3>
       <ul>
         <li>The token list comes from chain memory: every contract on Koinos mainnet that answers like a token (KoinDX pool shares left out).</li>
-        <li>Every hour the site's build grades the next 20 tokens with the token report card, oldest grade first, so the whole list is re-checked every few hours with calm reads on the public nodes.</li>
+        <li>Each time the site is updated, a job on the owner's computer grades the next tokens with the token report card, oldest grade first, with calm reads on the public nodes. Every card says when it was checked.</li>
         <li>This page only reads <code>grades.json</code> from this site. It never reads the chain, signs or sends anything.</li>
       </ul>
       <h3>What already exists</h3>

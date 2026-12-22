@@ -90,7 +90,7 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForSelector('#options button:not([disabled])');
       assert.ok(await page.locator('#message').isVisible());
       assert.ok((await page.textContent('#message-body')).length > 20);
-      assert.match(await page.textContent('#clue'), /Scam or real\?$/);
+      assert.match(await page.textContent('#clue'), /^Scam or real\?$/);
       assert.deepEqual(await page.$$eval('#options button', (bs) => bs.map((b) => b.textContent)), ['🚩 Scam', '✅ Real']);
       await page.click('#options button[data-index="0"]');
       await page.waitForSelector('#answer:not([hidden])');
@@ -103,6 +103,15 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(share, /^Scam text quiz \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}\nhttps:\/\/koinos-tools\.pages\.dev\/spot-the-fake\/\?mode=everyday$/u);
     // "Always say scam" can never get all ten: every ten has real messages in it.
     assert.doesNotMatch(share, /: 10\/10/);
+    // the other edition is offered next, and today's result shows on its start card after a reload
+    assert.match(await page.textContent('#other'), /Koinos fakes/);
+    await page.reload();
+    assert.match(await page.textContent('#everyday-done'), /^✓ Today: \d+ of 10$/);
+    await page.click('#everyday');
+    for (let i = 0; i < 10; i += 1) {
+      await page.click('#options button:not([disabled])');
+      await page.click('#next');
+    }
     // Play again stays in the everyday edition.
     await page.click('#again');
     await page.waitForSelector('#message:not([hidden])');
@@ -111,6 +120,39 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();
+  });
+
+  await t.test('both editions finished after midnight UTC count for their own day', async () => {
+    for (const [mode, key] of [['start', 'spot-the-fake-koinos'], ['everyday', 'spot-the-fake-everyday']]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await pretendNode(page, { site, answers: {} });
+      await page.clock.install({ time: new Date('2026-12-08T23:58:00Z') });
+      await page.goto(base);
+      await page.click(`#${mode}`);
+      await page.waitForSelector('#play:not([hidden])');
+      await page.clock.setFixedTime(new Date('2026-12-09T00:02:00Z'));
+      for (let i = 0; i < 10; i += 1) {
+        await page.click('#options button:not([disabled])');
+        await page.click('#next');
+      }
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.play-results.v1')));
+      assert.deepEqual(Object.keys(saved[key]), ['2026-12-08']);
+      assert.deepEqual(Object.keys(saved['spot-the-fake']), ['2026-12-08']);
+      await context.close();
+    }
+  });
+
+  await t.test('a scam text quiz link opens with its button on the screen, on a phone', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await context.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.goto(`${base}?mode=everyday`);
+    await page.waitForFunction(() => {
+      const b = document.querySelector('#everyday').getBoundingClientRect();
+      return document.body.classList.contains('shell-ready') && b.top > 50 && b.bottom < innerHeight;
+    }, null, { timeout: 10_000 });
+    await context.close();
   });
 
   await t.test('the token list does not load: one plain line, no game', async () => {

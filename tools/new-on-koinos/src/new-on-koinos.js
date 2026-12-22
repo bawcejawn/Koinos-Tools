@@ -1,10 +1,10 @@
 // New on Koinos (roadmap item 65). Browser-safe: no network, no Node modules.
 //
-// Chain memory knows every contract upload on Koinos mainnet, and the Pages build adds the newest blocks every
-// hour. This file turns the last 30 days of uploads into a plain list (site/new-on-koinos/new.json):
+// Chain memory knows every contract upload on Koinos mainnet, and the site job adds the newest blocks
+// before each publish. This file turns the last 30 days of uploads into a plain list (site/new-on-koinos/new.json):
 // what each new thing is (token, contract, pool share or upgrade), its name where we know it, who paid for it
 // and how much else that wallet made, its grade when it is a token, and warning signs (a copied name, code
-// nobody else runs, a brand-new maker). The page and the email alert read only that file.
+// nobody else runs, a brand-new maker). The page reads only that file.
 
 import { auditFamilies } from '../../chain-memory/src/summary.js';
 
@@ -100,7 +100,7 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
     else if (c.token && !lp) title = `${plainText(c.token.name, 40) || 'A token'} (${plainText(c.token.symbol, 16) || '?'})`;
     else if (lp) title = 'A KoinDX pool share';
     else if (family && family.confidence !== 'unknown') title = `${family.confidence === 'likely' ? 'Likely: ' : ''}${family.name}`;
-    else title = others > 0 ? `A contract with the same code as ${others} other${others === 1 ? '' : 's'}` : 'A contract with code nobody else runs';
+    else title = others > 0 ? `A contract with the same code as ${others} other${others === 1 ? '' : 's'}` : 'Contract with one-off code';
     const flags = [];
     if (c.token && !lp) flags.push(...sameNameFlags(sameNames, c.address, c.token.symbol));
     if (first && others === 0 && (!family || family.confidence === 'unknown') && !label) flags.push('new-code');
@@ -124,6 +124,24 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
     if (items.length >= max) break;
   }
   return { standard: NEW_STANDARD, chainId: index.chainId, scannedTo: index.scannedTo, asOf, days, items };
+}
+
+/** One card for many uploads of the same contract on the same day: the newest, with how many more there were. */
+export function foldUpgrades(items) {
+  const out = [];
+  const seen = new Map();
+  for (const x of items) {
+    const key = `${x.address} ${new Date(x.time).toDateString()}`;
+    const kept = x.kind === 'upgrade' ? seen.get(key) : null;
+    if (kept) {
+      kept.more = (kept.more ?? 0) + 1;
+      continue;
+    }
+    const copy = { ...x };
+    if (x.kind === 'upgrade') seen.set(key, copy);
+    out.push(copy);
+  }
+  return out;
 }
 
 /** Problems with a new.json file (empty = fine). The page and the email recipe use only a file that passes. */

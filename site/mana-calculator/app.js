@@ -1,5 +1,5 @@
 // Mana calculator page. Reads an address's KOIN balance and Mana from a public mainnet node (read
-// only) and the measured action costs GitHub publishes with the site (data/costs.json). Everything
+// only) and the measured action costs, from data/costs.json when the site has one and else from the newest blocks. Everything
 // from a node or a file is shown as text (textContent), never as HTML. No wallet, nothing is sent.
 
 import { formatAmount, formatWait, gauge, koinFor, parseAmount, timesNow, waitFor } from '../lib/tools/mana-calculator/src/mana.js';
@@ -73,7 +73,7 @@ function showCosts() {
   if (!costsInfo) note.textContent = costsFailed ? COSTS_FAILED : 'Loading the measured costs...';
   else {
     const age = Date.now() - costsInfo.checkedAt;
-    const from = costsInfo.live ? `the newest ${LIVE_BLOCKS.toLocaleString()} mainnet blocks, measured just now` : `recent mainnet blocks, measured by GitHub ${formatWait(age)} ago`;
+    const from = costsInfo.live ? `the newest ${LIVE_BLOCKS.toLocaleString()} mainnet blocks, measured just now` : `recent mainnet blocks, measured ${formatWait(age)} ago`;
     note.textContent = `From ${from} (newest block ${costsInfo.headHeight.toLocaleString()}). Real costs move a little with each transaction.`
       + (missing.length ? ` Not seen often enough yet: ${missing.join(', ')}.` : '')
       + (!costsInfo.live && age > OLD_COSTS_MS ? ' These numbers are old: press "Measure again".' : '');

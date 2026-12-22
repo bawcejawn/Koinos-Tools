@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract upgrades · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -29,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🔔</span><h1>Contract upgrades</h1></div>
     <p class="tagline">See which contracts changed, and who can change them.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Checked automatically</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Live from the chain</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -46,26 +46,15 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>See <strong>Coming up</strong> for announced new contracts and upgrades.</li>
-      <li>See <strong>Watched contracts</strong>: <span class="ok">✓</span> nothing unexpected changed, <span class="bad">⚠</span> something did.</li>
-      <li>Click <strong>Details</strong>, or paste any address under <strong>Check a contract</strong>. Try:
+      <li><strong>Check any contract:</strong> paste its address or pick a token. You see who can change it, and every change so far. Try:
         <span class="demos" id="demos">
           <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
           <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
         </span></li>
+      <li><strong>Watched contracts:</strong> <span class="ok">✓</span> nothing unexpected changed, <span class="bad">⚠</span> something did.</li>
+      <li><strong>Announced:</strong> new contracts and upgrades projects told us about first.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
-
-    <h2>Coming up</h2>
-    <div id="notices" class="cards"><p>Loading…</p></div>
-
-    <h2>Watched contracts <span id="count" class="hint"></span></h2>
-    <div class="legend" aria-label="What the labels mean">
-      <p><span class="badge badge-good">Governance vote</span> Changed only by a Koinos governance vote of the block producers.</p>
-      <p><span class="badge">Own rules</span> The contract's own code decides who may upgrade it (a waiting period, a vote, or anyone).</p>
-      <p><span class="badge badge-warn">Owner key</span> One key can replace the code at any time, without notice.</p>
-    </div>
-    <div id="watched"><p>Loading…</p></div>
 
     <h2>Check a contract</h2>
     <div class="form">
@@ -77,12 +66,28 @@
     </div>
     <div id="answer" class="result" role="status" aria-live="polite"></div>
 
+    <h2>Watched contracts <span id="count" class="hint"></span></h2>
+    <p id="watch-summary" class="result" role="status" aria-live="polite"></p>
+    <details>
+      <summary>What the labels mean: who can change it</summary>
+    <div class="legend" aria-label="What the labels mean">
+      <p><span class="badge badge-good">Governance vote</span> Changed only by a Koinos governance vote of the block producers.</p>
+      <p><span class="badge badge-good">Sealed</span> Nobody can ever change it. We read its code.</p>
+      <p><span class="badge">Own rules</span> The contract's own code decides who may upgrade it (a waiting period, a vote, or anyone).</p>
+      <p><span class="badge badge-warn">Owner key</span> One key can replace the code at any time, without notice.</p>
+    </div>
+    </details>
+    <div id="watched"><p>Loading…</p></div>
+
+    <h2>Announced upgrades</h2>
+    <div id="notices" class="cards"><p>Loading…</p></div>
+
     <h2>For projects: announce an upgrade</h2>
     <ol>
       <li>Post it on your own site or channel at least 48 hours before you upload: what changes, when, the new code's
         fingerprint and a link to the source.</li>
       <li>Open an issue on <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub</a> with that link, plus your
-        app's link (and demo, if it has one). We add it to <strong>Coming up</strong>.</li>
+        app's link (and demo, if it has one). We add it to <strong>Announced upgrades</strong>.</li>
       <li>Upload on or after the date you gave. The page then shows it as done.</li>
     </ol>
     <p>Projects that ship often can ask to be marked “updates often”: each new version then shows as news with its

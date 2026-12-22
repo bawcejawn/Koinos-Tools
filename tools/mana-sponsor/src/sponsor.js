@@ -283,6 +283,11 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   const state = await readContractState(nodeUrl, address);
   if (!state.exists) return { exists: false, reason: 'No contract at this address.' };
   const knownTemplate = TEMPLATE_CODE[state.codeSha256] ?? null;
+  // A test may name its own stand-in for Carl's station (an upgrade rehearsal); never on mainnet, or if unsure.
+  if (legacy !== LEGACY_STATIONS) {
+    const chainId = await provider.getChainId().catch(() => null);
+    if (chainId === null || isMainnetChainId(chainId)) legacy = LEGACY_STATIONS;
+  }
   // /3 has no fees: only Carl's own station may run it. Anyone else's /3 is someone skipping the fees.
   if (knownTemplate === TEMPLATE_V3 && !legacy.includes(address)) {
     return { exists: true, isStation: false, knownTemplate: null, codeSha256: state.codeSha256, sealed: false, proven: false, reason: 'This contract runs an old Mana Station code that only Koinos Tools\' own station may use. Do not use it.' };
@@ -669,7 +674,8 @@ export async function setupStation({ provider, nodeUrl, signer, bytecode, settin
 
 /**
  * The options an app passes to koilib's Transaction so the station pays: payer = the station, payee = the sender
- * (who signs). rcLimit counts in full against the sender's daily Mana, so set it close to what the call needs.
+ * (who signs). rcLimit counts in full against the sender's daily Mana: set it to what the call costs when the sender pays,
+ * plus about 1.5 Mana for the station's own check (STATION_EXTRA in mana-sponsor.js), or the node refuses it ("insufficient rc").
  */
 export function sponsoredOptions({ station, sender, rcLimit, chainId }) {
   if (!ADDRESS.test(String(station))) throw new Error('Station: not a Koinos address.');

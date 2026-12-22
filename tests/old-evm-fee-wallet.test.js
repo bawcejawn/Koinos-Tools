@@ -5,15 +5,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const GONE = [`${'4e898b4dbbb48360'}${'a1a9ffa3eb9d9f167f891bff'}`, `${'ee974e00e1bc9cf3'}${'8bb6315c801076a9183e08a7'}`];
 
+// Every file git knows or would add; in a copy without .git (the starter kit's test makes one), every file there is.
+function repoFiles() {
+  try {
+    return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean);
+  } catch {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).filter((e) => !['node_modules', '.git', 'test-results'].includes(e.name))
+      .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+    return walk('');
+  }
+}
+
 test('the old EVM fee wallet and the old Base escrow are named in no file', () => {
-  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = repoFiles();
+  assert.ok(files.length > 500, `only ${files.length} files found`);
   const bad = [];
   for (const f of files) {
     let text;

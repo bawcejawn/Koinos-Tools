@@ -6,7 +6,7 @@
 // different token into a quote.
 
 import { AmmError } from './amm.js';
-import { addressField, encode, fieldMap, fromBase64Url, isAddress, stringField, uintField } from './proto.js';
+import { addressField, base58Decode, encode, fieldMap, fromBase64Url, isAddress, stringField, uintField } from './proto.js';
 
 export const ENTRY = Object.freeze({
   // KCS-4 token
@@ -19,6 +19,8 @@ export const ENTRY = Object.freeze({
   getAmountIn: 0x45378fcb,
   getTokens: 0x7d5b5ed7,
   getReserves: 0x6d0c5abf,
+  // A Few Pools' pool contract: from its ABI on chain
+  getPool: 0x5c137711,
   // Trade Koinos order book: from its ABI on chain
   getMarkets: 0xaf7aee93,
   getOrderbook: 0x453f3fab,
@@ -100,6 +102,30 @@ export async function tokenInfo(call, address) {
 // Symbols come from anyone's contract: keep letters, digits and dots, at most 12.
 export function cleanSymbol(text) {
   return String(text ?? '').replace(/[^A-Za-z0-9.]/g, '').slice(0, 12) || '?';
+}
+
+// ---- A Few Pools (constant product, 'fee-first', each pool has its own fee) ----
+
+// One contract holds every pool; a pair is named with the smaller address (by bytes) first. No pool: null.
+export async function readAfpPool(call, { contract, tokenA, tokenB }) {
+  const x = base58Decode(tokenA);
+  const y = base58Decode(tokenB);
+  const at = x.findIndex((v, i) => v !== y[i]);
+  const [first, second] = at >= 0 && x[at] > y[at] ? [tokenB, tokenA] : [tokenA, tokenB];
+  const p = fieldMap(await readContract(call, contract, ENTRY.getPool, encode(addressField(1, first), addressField(2, second))));
+  if (p.uint(1) !== 1n) return null;
+  const a = p.address(2);
+  const b = p.address(3);
+  if (!((a === first && b === second) || (a === second && b === first))) {
+    throw new AmmError('token', 'the A Few Pools pool reports different tokens than the ones asked for');
+  }
+  const feeBps = Number(p.uint(6));
+  const ownerShareBps = Number(p.uint(7));
+  if (feeBps >= 10000 || ownerShareBps > 10000) throw new NodeError('the pool gave an odd fee');
+  return {
+    id: `afp:${a}:${b}`, kind: 'cpmm', venue: 'afp', model: 'fee-first', feeBps, ownerShareBps, address: contract,
+    tokenA: a, tokenB: b, reserveA: p.uint(4), reserveB: p.uint(5),
+  };
 }
 
 // ---- KoinDX (constant product, 'uniswap-v2', 25 bps) ----

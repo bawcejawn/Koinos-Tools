@@ -95,16 +95,21 @@ async function start(options) {
     if (stopping) return new Promise(() => {}); // the signal handler finishes and exits
     throw error;
   }
-  // As on mainnet, contracts can ask the chain where KOIN is (System.getContractAddress('koin')); the Mana Station does.
-  // Not in `starting`: Ctrl+C must not wait for it (no more blocks come then, and chain.stop() clears up by itself).
-  let faucetPort;
+  // Name KOIN "koin" in the chain's name service, as on mainnet: contracts that look KOIN up that way (Mana Station's
+  // set-up fee, for one) refuse a chain without it. A failure here only loses those contracts; the chain still runs.
+  let nameService = '';
   try {
-    await chain.installNameService();
-    if (stopping) return new Promise(() => {});
-    faucet = createFaucet(chain);
-    faucetPort = await listen(faucet, options.faucetPort);
+    nameService = await chain.installNameService();
   } catch (error) {
     if (stopping) return new Promise(() => {});
+    say(`(Could not add the name service: ${error.message}. Contracts that look up "koin" by name will refuse to set up.)\n`);
+  }
+  if (stopping) return new Promise(() => {});
+  faucet = createFaucet(chain);
+  let faucetPort;
+  try {
+    faucetPort = await listen(faucet, options.faucetPort);
+  } catch (error) {
     await chain.stop().catch(() => {}); // never leave its containers running
     throw error;
   }
@@ -114,6 +119,7 @@ Ready.
   Chain ID:         ${info.chainId}
   Test KOIN:        ${info.koin.address}  (${info.koin.symbol}, ${info.koin.decimals} decimals)
   Test token:       ${info.testToken.address}  (${info.testToken.symbol}, ${info.testToken.decimals} decimals)
+  Name service:     ${nameService || 'not added'}  (names Test KOIN "koin", as on mainnet)
   Faucet:           http://127.0.0.1:${faucetPort}  (POST /fund {"address": "..."})
   Details saved in: ${join(RUN_DIR, 'chain-info.json')}
 

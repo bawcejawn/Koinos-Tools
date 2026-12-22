@@ -164,6 +164,8 @@ test('names on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.fill('#q', '@nobody-here');
     await page.click('#lookup button');
     await page.waitForFunction(() => /Nobody has @nobody-here/.test(document.querySelector('#look-result').textContent));
+    await page.click('#look-result button:has-text("Get @nobody-here")');
+    assert.equal(await page.inputValue('#new-name'), 'nobody-here', 'a free name goes straight into the form');
     await page.fill('#q', '@аlice-test'); // Cyrillic а
     await page.click('#lookup button');
     await page.waitForFunction(() => /cannot be a real @name/.test(document.querySelector('#look-result').textContent));

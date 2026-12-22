@@ -20,6 +20,7 @@
   <meta name="description" content="Tap a big KOIN coin for 30 seconds. Every tap uses Mana that refills, so a steady rhythm wins.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -49,25 +50,38 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Press <strong>Start</strong>, then tap the coin (or press Space).</li>
+      <li>Press <strong>Start</strong>, wait for 3, 2, 1, then tap the coin (or press Space).</li>
       <li>Watch the Mana bar. When it is empty, wait a moment.</li>
-      <li>Tap fast when the coin turns gold. At the end, copy your score to share.</li>
+      <li>Tap fast when the coin turns gold. At the end, see your medal, share your score and try to beat it.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
-      Today's best score stays only in this browser.</p>
+      Your scores stay only in this browser.</p>
 
-    <section id="game" class="clicker" aria-label="Koin clicker">
-      <div class="clicker-top"><span id="time">30.0 s</span><span id="points">0 points</span><span id="best"></span></div>
-      <div class="clicker-mana" aria-label="Mana"><span id="mana-bar"></span></div>
-      <p id="mana-words" class="clicker-mana-words">Mana: 20 of 20</p>
-      <button id="coin" class="clicker-coin" type="button" aria-label="Tap the coin" disabled>KOIN</button>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
-      <p class="actions"><button id="start" type="button">Start</button></p>
-      <div id="end" class="fake-end" hidden>
-        <p id="final" class="fake-final"></p>
+    <section id="game" class="play-stage clicker" aria-label="Koin clicker">
+      <div class="clicker-top">
+        <span><small>Time</small><b id="time">30.0 s</b></span>
+        <span><small>Score</small><b id="points">0</b></span>
+        <span><small>Medal</small><b id="medal">–</b></span>
+      </div>
+      <div class="clicker-mana" role="img" aria-label="Mana bar"><span id="mana-bar"></span></div>
+      <p id="mana-words" class="clicker-mana-words">⚡ Mana: 20 of 20</p>
+      <div id="table" class="clicker-table">
+        <span id="ring" class="clicker-ring" aria-hidden="true"></span>
+        <button id="coin" class="clicker-coin" type="button" aria-label="Tap the coin" disabled>KOIN</button>
+        <button id="start" class="play-big clicker-start" type="button">Start</button>
+        <span id="count" class="clicker-count" aria-hidden="true" hidden></span>
+      </div>
+      <p id="status" class="result" role="status" aria-live="polite">Each tap uses 1 ⚡. Save some for the gold coin: it pays 5.</p>
+      <p id="best" class="clicker-best"></p>
+      <div id="end" hidden>
+        <p id="final" class="play-final"></p>
+        <p id="goal" class="play-lead"></p>
         <p id="lesson"></p>
+        <p class="actions"><button id="again" class="play-big" type="button">Play again</button></p>
         <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
-        <p class="actions"><button id="again" type="button">Play again</button> <a class="button secondary" href="../mana-calculator/">How much Mana do I have?</a></p>
+        <div id="week"></div>
+        <div id="after" class="play-after"></div>
+        <p><a href="../mana-calculator/">How much Mana do I have?</a></p>
       </div>
     </section>
 
@@ -85,7 +99,8 @@ console.log(view(game, Date.now()));</pre></div>
       <ul>
         <li>The bar holds 20 Mana and refills 5 a second. Every tap uses 1; a tap on an empty bar scores nothing.</li>
         <li>The gold moments come from today's date, so everyone gets the same ones today. Nothing is read from a node.</li>
-        <li>Today's best is kept in this browser only (no address, no key). Saving scores on chain comes with the game kit.</li>
+        <li>Medals: bronze at 100 points, silver at 200, gold at 280, diamond at 340.</li>
+        <li>Your best score of each day is kept in this browser only (no address, no key).</li>
       </ul>
       <h3>What already exists</h3>
       <p>Clicker games are everywhere; none teaches how Koinos Mana works.

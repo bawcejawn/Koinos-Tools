@@ -46,16 +46,16 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Pick <strong>Demo</strong> to play with made-up pools, or <strong>Live</strong> for real mainnet prices.</li>
       <li>Pick the token you give, the token you want, and how much.</li>
-      <li>Press <strong>Get quote</strong>: the best way, step by step, and the quote in the shared format.</li>
+      <li>Press <strong>Get quote</strong>: what you get, the least you get, and the best way step by step.</li>
+      <li>Happy with it? Press <strong>Swap on A Few Pools</strong>. Only looking? Try <strong>Practice</strong> with made-up numbers.</li>
     </ol>
-    <p class="notice safe">This page only reads. It never asks for a key or a wallet, and it never swaps anything. Live mode reads public data from a Koinos node (api.koinos.io).</p>
+    <p class="notice safe">This page only reads. It never asks for a key or a wallet, and it never swaps anything. Real prices come from public Koinos nodes.</p>
 
     <h2>Try it</h2>
     <div class="tablist" role="tablist" aria-label="Mode">
-      <button type="button" role="tab" id="mode-demo" aria-selected="true" aria-controls="try">Demo (made-up numbers)</button>
-      <button type="button" role="tab" id="mode-live" aria-selected="false" aria-controls="try">Live (Koinos mainnet)</button>
+      <button type="button" role="tab" id="mode-live" aria-selected="true" aria-controls="try">Real prices</button>
+      <button type="button" role="tab" id="mode-demo" aria-selected="false" aria-controls="try">Practice</button>
     </div>
     <div class="form" id="try" role="tabpanel">
       <p id="mode-note" class="hint"></p>
@@ -125,7 +125,7 @@ console.log(buildQuote(best, { tokenIn: info[KOIN], tokenOut: info[VUSDT], netwo
 
 const w = priceWarning(quote); // { level: 'ok' | 'warn' | 'stop' | 'unknown', text, confirm }
 showNote(w.text);
-if (w.confirm &amp;&amp; !(await askFirst(w.text))) return; // "This swap moves the price 12%: ..."
+if (w.confirm &amp;&amp; !(await askFirst(w.text))) return; // "You get 12% less than the current price: ..."
 // ...then build the calls and sign in the person's own wallet</pre></div>
     </details>
   </main>

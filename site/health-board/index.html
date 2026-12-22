@@ -182,8 +182,7 @@ const results = await Promise.all(['https://api.koinos.io'].map((url) => checkNo
 console.log(rateNodes(results)); // status: ok, slow, behind, stale, wrong-chain or down</pre></div>
       <p>The rules: a node is <em>down</em> if it does not answer within 10 seconds, <em>stuck</em> if its newest block is
         more than 90 seconds old, <em>behind</em> if it is more than 20 blocks behind the best node, and <em>slow</em> if it
-        takes more than 3 seconds. The alert issue opens only after a problem is seen in two checks in a row (at most
-        3 new issues a day), and closes after two clear checks.</p>
+        takes more than 3 seconds.</p>
       <p>The public node list file (format <code>koinos-rpc-nodes/1</code>) has <code>chainId</code>, <code>checkedAt</code> (ms),
         <code>order</code> (node addresses, best first) and <code>nodes</code>, each with <code>status</code>
         (ok, slow, behind, stale, wrong-chain or down), <code>usable</code>, <code>latencyMs</code>, <code>height</code>,

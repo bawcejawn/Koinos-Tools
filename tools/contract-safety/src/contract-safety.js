@@ -8,7 +8,7 @@
 // every family on mainnet; the chain memory says how often the address was uploaded. Nothing is signed.
 
 import { addressBytes } from '../../kit/src/chain-read.js';
-import { familyOf, mintsOnce, neverUpgrades, trustedName } from '../../contract-audit/src/lookup.js';
+import { familyOf, mintsByClaims, mintsOnce, neverUpgrades, setUpSeen, trustedName } from '../../contract-audit/src/lookup.js';
 
 const WHO = { owner: 'its owner', governance: 'a governance vote', community: 'a community vote', admin: 'an admin' };
 
@@ -74,6 +74,9 @@ export function checkContract({ address, live, memory = null, audit = null }) {
   });
 
   const notes = [];
+  // "Made once" and "only by claims" describe the code; only an address whose set-up we saw proves its supply.
+  const supplyUnproven = readable && (mintsOnce(family) || mintsByClaims(family)) && (!setUpSeen(family, address) || memory?.uploads > 1);
+  if (supplyUnproven) notes.push('We can\'t confirm how this token was set up, so don\'t treat its supply as certain.');
   if (changedSinceAudit) notes.push('Its code changed since our whole-chain scan read it: the answers are for the code it runs now.');
   if (!family && audit) notes.push('This code is not in our audit yet (new, or changed since our last read of the whole chain). Be careful until it is.');
   if (family?.hidden?.length) notes.push(`Its code answers ${family.hidden.length} function${family.hidden.length === 1 ? '' : 's'} its published ABI leaves out (${family.hidden.join(', ')}), so wallets and apps won't show them.`);
@@ -85,7 +88,7 @@ export function checkContract({ address, live, memory = null, audit = null }) {
   const watch = questions.some((q) => q.answer === 'yes') || (family?.hidden?.length ?? 0) > 0;
   const level = !readable ? 'unknown' : watch ? 'watch' : 'ok';
   return {
-    address, kind: 'contract', name: trustedName(family, address), codeSha256: live.codeSha256, family: family ? { name: family.name, kind: family.kind, confidence: family.confidence, summary: family.summary ?? null } : null,
+    address, kind: 'contract', name: trustedName(family, address), codeSha256: live.codeSha256, claimsOnly: mintsByClaims(family), supplyUnproven, family: family ? { name: family.name, kind: family.kind, confidence: family.confidence, summary: family.summary ?? null } : null,
     questions, notes, level, changedSinceAudit, uploads: memory?.uploads ?? null, system: Boolean(live.system),
   };
 }
@@ -101,6 +104,8 @@ export function verdictLine(result) {
   if (yes.length) return `Careful: someone can ${yes.join(', ')}. Find out who before you approve or deposit.`;
   if (result.level === 'watch') return 'Careful: its code has functions that wallets and apps do not show.';
   const change = result.questions.find((q) => q.id === 'change')?.answer;
+  if (result.supplyUnproven) return 'Its code can\'t make more coins at will, but we can\'t confirm how this token was set up: don\'t treat its supply as certain.';
+  if (change === 'never' && result.claimsOnly) return 'Nobody can make coins at will (only claims of its fixed airdrops make them), pause it, block wallets or replace its code.';
   if (change === 'never') return 'No way to make more coins, pause it or block wallets was found in its code, and nobody can replace its code.';
   return 'No way to make more coins, pause it or block wallets was found in its code. Its code can still be changed: see below.';
 }

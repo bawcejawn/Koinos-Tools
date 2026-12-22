@@ -192,7 +192,9 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     assert.match(await page.textContent('#watched'), /Code changed: was/);
     assert.match(await page.textContent('#watched'), /Owner key/);
 
-    // Check a contract via its History button: fingerprint, rule in words, and its three uploads.
+    await page.waitForFunction(() => /1 changed since we last looked/.test(document.querySelector('#watch-summary')?.textContent ?? ''));
+
+    // Check a contract via its Details button: fingerprint, rule in words, and its three uploads.
     await page.click(`[data-check="${address}"]`);
     await page.waitForFunction(() => /Code uploads/.test(document.querySelector('#answer')?.textContent ?? ''));
     const answer = await page.textContent('#answer');
@@ -209,6 +211,11 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     await page.fill('#address', `${address.slice(0, -1)}${address.endsWith('a') ? 'b' : 'a'}`);
     await page.click('#check');
     await page.waitForFunction(() => /Could not read it/.test(document.querySelector('#answer')?.textContent ?? ''));
+
+    // A link opens one contract by itself.
+    await page.goto(`${base}/upgrade-transparency/?address=${address}`);
+    await page.waitForFunction(() => /Code uploads/.test(document.querySelector('#answer')?.textContent ?? ''));
+    assert.match(await page.textContent('#answer'), /Test contract/);
 
     // The demo button reads KOIN's mainnet address, which does not exist here: an honest answer.
     await page.click('#demos button:first-child');

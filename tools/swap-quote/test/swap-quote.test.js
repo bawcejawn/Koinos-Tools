@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AmmError, amountIn, amountOut, bestRoute, bookQuote, buildQuote, cpmmQuote, decodeMarkets, decodeOrderbook,
-  demoVenues, DEMO_TOKENS, ENTRY, findPaths, koindxAmountOut, loadVenues, MAINNET, minimumOut, readBook,
+  demoVenues, DEMO_TOKENS, ENTRY, findPaths, koindxAmountOut, loadVenues, MAINNET, minimumOut, readAfpPool, readBook,
   readKoindxPair, readMarkets, rpc, U64_MAX, validateQuote, headHeight, balanceOf,
 } from '../src/index.js';
 import {
@@ -226,6 +226,33 @@ test('loads every venue among the five mainnet tokens, and names what could not 
   assert.equal(broken.venues.filter((v) => v.venue === 'koindx').length, 4);
   assert.equal(broken.problems.length, 1);
   assert.match(broken.problems[0], /KoinDX KOIN\/vUSDT/);
+});
+
+test('A Few Pools pools load with their own fee, and match what its contract reports', async () => {
+  const { venues, problems } = await loadVenues(fixtureNode({ afp: true }), MAINNET, MAINNET.tokens.map((t) => t.address));
+  assert.deepEqual(problems, []);
+  const afp = venues.filter((v) => v.venue === 'afp');
+  assert.equal(afp.length, 4, 'KOIN with VHP, vETH, vUSDT and vUSDC');
+  assert.equal(venues[0].venue, 'afp', 'A Few Pools is listed first');
+  for (const v of afp) {
+    assert.equal(v.model, 'fee-first');
+    assert.ok(v.feeBps > 0 && v.feeBps < 10000 && v.ownerShareBps > 0);
+    assert.ok(v.reserveA > 0n && v.reserveB > 0n);
+  }
+  const r = bestRoute(afp, KOIN, VUSDT, 100n * 100000000n);
+  assert.ok(r.exact && r.amountOut > 0n);
+  assert.equal(r.routes[0].legs[0].venue.venue, 'afp');
+});
+
+test('readAfpPool: the pair is asked for in address order, no pool is null, other tokens are refused', async () => {
+  const contract = MAINNET.afp.contract;
+  const node = fixtureNode({ afp: true });
+  const one = await readAfpPool(node, { contract, tokenA: KOIN, tokenB: VUSDT });
+  assert.deepEqual(await readAfpPool(node, { contract, tokenA: VUSDT, tokenB: KOIN }), one);
+  assert.equal(new Set(node.calls.map(([, p]) => p.args)).size, 1);
+  assert.equal(await readAfpPool(fixtureNode(), { contract, tokenA: KOIN, tokenB: VUSDT }), null);
+  const other = async () => node('chain.read_contract', node.calls[0][1]);
+  await assert.rejects(readAfpPool(other, { contract, tokenA: KOIN, tokenB: VHP }), /different tokens/);
 });
 
 test('a live-shaped quote on the 2026-12-05 mainnet pools: 100 KOIN to vUSDT', async () => {

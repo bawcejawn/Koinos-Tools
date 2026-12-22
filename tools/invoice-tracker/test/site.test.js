@@ -27,10 +27,10 @@ test('read only: nothing is signed or sent; payments are read with the Pay me li
   assert.match(lib, /paymentsInMany/);
 });
 
-test('the list is kept only under its own key, and only the page touches storage', () => {
+test('the list is kept only under its own keys (the list, and a copy of one that could not be read), and only the page touches storage', () => {
   assert.doesNotMatch(code(lib), /localStorage/);
   const uses = [...code(app).matchAll(/localStorage\.(\w+)\(([^,)]+)/g)].map((m) => `${m[1]}(${m[2].trim()})`);
-  assert.deepEqual(uses.sort(), ['getItem(STORE_KEY)', 'setItem(STORE_KEY)']);
+  assert.deepEqual(uses.sort(), ['getItem(DAMAGED_KEY)', 'getItem(STORE_KEY)', 'setItem(DAMAGED_KEY)', 'setItem(STORE_KEY)']);
   assert.match(lib, /STORE_KEY = 'koinos-tools\.invoices'/);
 });
 

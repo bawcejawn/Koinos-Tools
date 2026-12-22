@@ -132,6 +132,14 @@ test('the page: counts per grade, filters, search and sort', () => {
   assert.deepEqual(pickTokens(tokens, { query: 'nothing' }), []);
 });
 
+test('ungraded tokens with odd symbols come after real-looking ones, and none is left out', () => {
+  const t = (symbol, extra = {}) => ({ address: A1, symbol, name: '', firstHeight: 1, ...extra });
+  const list = [t('```'), t(''), t('ZOO'), t('(test)'), t('$CAT'), t('BUN', { pool: true }), t('??', { letter: 'C', score: 60 })];
+  assert.deepEqual(pickTokens(list).map((x) => x.symbol).slice(0, 4), ['??', 'BUN', '$CAT', 'ZOO'], 'a grade still wins, then a pool');
+  assert.equal(pickTokens(list).length, list.length);
+  assert.deepEqual(pickTokens(list, { sort: 'name' }).map((x) => x.symbol).slice(0, 3), ['$CAT', 'BUN', 'ZOO']);
+});
+
 test('ages in plain words', () => {
   const now = 10 * 86_400_000;
   assert.equal(ago(undefined, now), 'not yet');

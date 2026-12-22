@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
-import { dayQuestions } from '../src/trivia-daily.js';
+import { dayQuestions, todaysQuestions } from '../src/trivia-daily.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 
@@ -59,6 +59,22 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('a set finished after midnight UTC counts for its own day; the new day is still open', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.clock.install({ time: new Date('2026-12-08T23:58:00Z') });
+    await page.goto(base);
+    await page.click('#start');
+    await page.clock.setFixedTime(new Date('2026-12-09T00:02:00Z'));
+    await playAll(page, todaysQuestions(Date.parse('2026-12-08T23:58:00Z')));
+    await page.waitForSelector('#end:not([hidden])');
+    const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('koinos-tools.play-results.v1'))['trivia-daily']));
+    assert.deepEqual(days, ['2026-12-08']);
+    await page.reload();
+    assert.ok(await page.locator('#start').isVisible(), 'today\'s five wait to be played');
+    await page.close();
+  });
+
   await t.test('a wrong pick shows the right one and the pick; today\'s five and a random five start', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
@@ -78,9 +94,16 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#start');
     await page.waitForSelector('#play:not([hidden])');
     assert.match(await page.textContent('#round-no'), /Question 1 of 5/);
-    await playAll(page, null);
+    await playAll(page, todaysQuestions(Date.now()));
     await page.waitForSelector('#end:not([hidden])');
     assert.match(await page.textContent('#share'), /^Koinos trivia \(\d{4}-\d{2}-\d{2}\): \d\/5/);
+    assert.match(await page.textContent('#after'), /Five new questions in/);
+    // today's five count once: coming back shows the same result, not a second try
+    await page.reload();
+    await page.waitForSelector('#end:not([hidden])');
+    assert.equal(await page.textContent('#final'), '5 of 5');
+    assert.match(await page.textContent('#final-words'), /You played today/);
+    assert.match(await page.textContent('#end-streak'), /1 day in a row/);
     await page.click('#again');
     await page.waitForSelector('#play:not([hidden])');
     assert.match(await page.textContent('#round-no'), /Question 1 of 5/);

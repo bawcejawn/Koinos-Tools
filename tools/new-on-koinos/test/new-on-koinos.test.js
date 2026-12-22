@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
+import { foldUpgrades,
   BLOCK_MS, FLAGS, NEW_STANDARD, buildNewList, byDay, countKinds, dayLabel, pickItems, plainText, timeKeeper, validateNewList,
 } from '../src/new-on-koinos.js';
 import { build, parseArgs, readSiteFiles, SITE_DIR } from '../src/cli.js';
@@ -97,7 +97,7 @@ test('the list: kinds, names, makers, grades and warning signs, newest first', (
   assert.equal(by(A.pool).maker, undefined);
   assert.equal(by(A.named).title, 'A Few Pools pool');
   assert.deepEqual(by(A.named).flags, ['busy-maker']);
-  assert.equal(by(A.plain, 'contract').title, 'A contract with code nobody else runs');
+  assert.equal(by(A.plain, 'contract').title, 'Contract with one-off code');
   assert.deepEqual(by(A.plain, 'contract').flags, ['new-code']);
   assert.ok(by(A.plain, 'contract').about, 'no block time kept: estimated');
   assert.deepEqual(by(A.plain, 'upgrade').flags, [], 'an upgrade is not flagged for new code');
@@ -168,9 +168,18 @@ test('command line: options, site files read from disk, the repo copy is up to d
 
 // The old email alert ran on a timer in the person's own GitHub account. GitHub does not allow that kind of job
 // (Carl's account was closed for it, 2026-12-10), so the page offers no such recipe, only the RSS feed.
+test('many uploads of one contract on one day are one card; other days, contracts and kinds stay', () => {
+  const day = new Date(2026, 11, 6, 12).getTime();
+  const up = (address, time, uploads) => ({ kind: 'upgrade', address, time, uploads });
+  const list = [up('a', day, 9), up('a', day - 1000, 9), up('b', day - 2000, 2), up('a', day - 3000, 9), up('a', day - 86_400_000, 9), { kind: 'token', address: 'a', time: day - 86_400_000 }];
+  const out = foldUpgrades(list);
+  assert.deepEqual(out.map((x) => [x.kind, x.address, x.more ?? 0]), [['upgrade', 'a', 2], ['upgrade', 'b', 0], ['upgrade', 'a', 0], ['token', 'a', 0]]);
+  assert.equal(list[0].more, undefined, 'the file\'s own items are not changed');
+});
+
 test('the page offers no GitHub timer recipe, only the RSS feed (2026-12-10)', () => {
   const html = readFileSync(join(ROOT, 'site/new-on-koinos/index.html'), 'utf8');
   assert.doesNotMatch(html, /alert-recipe|\.github\/workflows|cron:|schedule:/);
-  assert.match(html, /Email alerts are not available right now/);
+  assert.match(html, /There are no email alerts/);
   assert.match(html, /<a href="feed\.xml">the RSS feed<\/a>/);
 });

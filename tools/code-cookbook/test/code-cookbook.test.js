@@ -7,6 +7,7 @@ import { Signer, utils } from 'koilib';
 import { GROUPS, parseRecipes, search, withHelpers } from '../src/code-cookbook.js';
 import { OUT, render } from '../scripts/build.js';
 import * as R from '../recipes/recipes.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 const SOURCE = readFileSync(new URL('../recipes/recipes.js', import.meta.url), 'utf8');
 const recipes = parseRecipes(SOURCE);
@@ -80,7 +81,8 @@ test('a reverted receipt is never a success', () => {
   assert.equal(R.checkReceipt(ok), ok);
 });
 
-test('retry: tries again with growing waits, then gives the last error', async () => {
+test('retry: tries again with growing waits, then gives the last error', async (t) => {
+  skipWaits(t);
   let n = 0;
   assert.equal(await R.withRetry(async () => { n += 1; if (n < 3) throw new Error('busy'); return 'ok'; }, 4), 'ok');
   assert.equal(n, 3);

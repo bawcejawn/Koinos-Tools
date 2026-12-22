@@ -76,13 +76,15 @@ test('routes in plain words', () => {
   assert.ok(words.some((w) => w.steps.some((s) => /on Demo order book \(estimate\)/.test(s))));
   assert.match(words[0].steps[0], /^[0-9,.]+ KOIN → [0-9,.]+ (USDT|ETH) on Demo /);
   assert.equal(venueName('koindx'), 'KoinDX');
+  assert.equal(venueName('afp'), 'A Few Pools');
   assert.equal(venueName('<b>x</b>'), '<b>x</b>', 'unknown names pass through as text (shown with textContent)');
 });
 
-test('UX fix 11: live mode names what it leaves out, a big price loss is red, and A Few Pools comes first', async () => {
+test('UX fix 11: live mode names what it reads and leaves out, a big price loss is red, and A Few Pools comes first', async () => {
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../../../site/swap-quote/app.js', import.meta.url), 'utf8');
-  assert.match(app, /Left out: A Few Pools/);
+  assert.match(app, /A Few Pools and KoinDX pools/);
+  assert.match(app, /mode: 'live', live/, 'real prices first; practice is a choice');
   // Item 94: the line comes from priceWarning (5% or more = 'stop', shown red).
   assert.match(app, /const w = priceWarning\(bps\);/);
   assert.match(app, /w\.level === 'stop' \? 'bad'/);

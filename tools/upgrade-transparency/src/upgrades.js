@@ -350,9 +350,11 @@ export async function readUploadSender(url, txId, options = {}) {
 // ---- plain words ----
 
 // What the flags mean for "who can change this contract", in plain words.
-export function upgradeRule(state) {
+// sealed: the code itself was read and says no to every upload (contract-audit's neverUpgrades for this fingerprint).
+export function upgradeRule(state, { sealed = false } = {}) {
   if (!state?.exists) return { level: 'none', text: 'No contract runs at this address (it is a plain wallet, or nothing was uploaded).' };
   if (state.system) return { level: 'system', text: 'System contract: new code comes only through a Koinos governance proposal that block producers vote on.' };
+  if (state.flags.upload && sealed) return { level: 'sealed', text: 'Sealed: nobody can replace this code, not even its maker. The chain asks the code itself before any upload, and it always says no.' };
   if (state.flags.upload) return { level: 'own-rules', text: 'Its own code decides who may upload new code. That can mean a waiting period or a vote, but it can also mean anyone: read its code to know.' };
   return { level: 'one-key', text: 'Whoever holds the key of this address can replace its code at any time, with no notice.' };
 }

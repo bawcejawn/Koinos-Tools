@@ -246,11 +246,18 @@ test('reference price feed on a local chain', { timeout: 25 * 60_000 }, async (t
     await page.goto(`${base}/twap-price/`);
     await page.waitForFunction(() => document.querySelectorAll('#token-a-tokens option').length > 3 && document.querySelectorAll('#token-b-tokens option').length > 3);
 
+    assert.equal(await page.textContent('#demo-clock'), '0 min 0 s');
+    await page.click('#demo-dump');
+    for (let i = 0; i < 10; i++) await page.click('#demo-wait');
+    await page.click('#demo-buyback');
+    assert.match(await page.textContent('#demo-note'), /for 10 minutes moved the average -1\d\.\d%/);
+    await page.click('#demo-reset');
     await page.click('#demo-calm');
     await page.click('#demo-dump');
     assert.match(await page.textContent('#demo-gap'), /right now is -5\d\.\d% from the average/);
+    await page.click('#demo-wait');
     await page.click('#demo-buyback');
-    assert.match(await page.textContent('#demo-note'), /Bought back/);
+    assert.match(await page.textContent('#demo-note'), /Bought back\..*the average only moved -[123]\.\d%/);
     assert.equal(await page.locator('#demo-chart polyline').count(), 2);
     await page.click('#demo-story');
     assert.match(await page.textContent('#demo-note'), /moved the price right now -5\d\.\d%, but the average only -0\.\d%/);

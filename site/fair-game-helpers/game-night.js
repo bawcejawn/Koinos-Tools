@@ -1,15 +1,19 @@
 // Game night helpers (item 162) on the Fair game helpers page: a coin flip, dice, teams or whose turn from a block
-// about a minute ahead, with a link everyone at the table opens to see the same answer. READ ONLY: one public block
+// about a minute ahead (final about 4 minutes from the start), with a link everyone at the table opens to see the same answer. READ ONLY: one public block
 // is read through the kit's read-only client; nothing is signed, sent or stored. Text only (textContent).
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { pickHeight, readBlockId } from '../lib/tools/fair-game-helpers/src/fair-game-helpers.js';
 import { KINDS, readPlayers, flipCoin, nightDice, makeTeams, turnOrder, nightLink } from '../lib/tools/fair-game-helpers/src/game-night.js';
 import { plainError } from '../assets/errors.js';
+import { confetti, pop, sound } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const WAIT_MS = 10_000;
 let timer = null;
 let ticket = 0;
+let most = 0; // the longest wait seen for this pick, for the bar
+const ICON = { coin: '🪙', dice: '🎲', teams: '👥', turns: '🔢' };
+const FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
 function say(text, kind = '') {
   $('night-status').textContent = text;
@@ -18,6 +22,7 @@ function say(text, kind = '') {
 
 function showFields() {
   const kind = $('night-kind').value;
+  for (const b of $('night-picks').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
   $('night-names-row').hidden = !(kind === 'teams' || kind === 'turns');
   $('night-teams-row').hidden = kind !== 'teams';
   $('night-dice-row').hidden = kind !== 'dice';
@@ -52,6 +57,13 @@ async function answer(c, id) {
   return (await makeTeams(id, c.names, c.teams, c.game)).map((t, i) => line(t.join(', '), `Team ${i + 1}:`));
 }
 
+// The answer as a picture: the coin's side, or the dice faces (up to ten six-sided dice).
+async function bigPicture(c, id) {
+  if (c.kind === 'coin') return await flipCoin(id, c.game) === 'Heads' ? '👑' : '🦅';
+  if (c.kind === 'dice' && c.sides <= 6 && c.count <= 10) return (await nightDice(id, c)).map((n) => FACES[n - 1]).join(' ');
+  return ICON[c.kind];
+}
+
 async function check(c, my) {
   timer = null;
   try {
@@ -59,14 +71,22 @@ async function check(c, my) {
     if (my !== ticket) return;
     if (!b.ready) {
       say(`Waiting for block ${c.block.toLocaleString('en-US')} to be final: ${b.blocksLeft} blocks to go (about ${Math.max(1, Math.ceil(b.blocksLeft * 3 / 60))} min). This checks again by itself.`, 'info');
+      most = Math.max(most, b.blocksLeft);
+      $('night-spin').textContent = ICON[c.kind];
+      $('night-bar').style.width = `${Math.max(4, (1 - b.blocksLeft / most) * 100)}%`;
+      $('night-wait').hidden = false;
       timer = setTimeout(() => check(c, my), WAIT_MS);
       return;
     }
     const parts = await answer(c, b.id);
     if (my !== ticket) return;
+    $('night-wait').hidden = true;
     $('night-answer').replaceChildren(...parts);
+    $('night-big').textContent = await bigPicture(c, b.id);
     $('night-proof').textContent = `From block ${c.block.toLocaleString('en-US')} (id ${b.id}) and the game name "${c.game}". Anyone with this link gets the same answer.`;
     $('night-result').hidden = false;
+    pop($('night-big'), 'is-pop');
+    if (most) { confetti(50); sound('win'); } // only when the table waited for it, not on an old link
     say('');
   } catch (e) {
     if (my !== ticket) return;
@@ -77,6 +97,8 @@ async function check(c, my) {
 function run(c) {
   clearTimeout(timer);
   const my = ++ticket;
+  most = 0;
+  $('night-wait').hidden = true;
   $('night-result').hidden = true;
   $('night-link').textContent = nightLink(location.href, c);
   $('night-share').hidden = false;
@@ -84,6 +106,12 @@ function run(c) {
 }
 
 $('night-kind').addEventListener('change', showFields);
+$('night-picks').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('night-kind').value = b.dataset.kind;
+  showFields();
+});
 $('night-start').addEventListener('click', async () => {
   let c;
   try {
@@ -92,7 +120,7 @@ $('night-start').addEventListener('click', async () => {
     return say(e.message, 'bad');
   }
   $('night-start').disabled = true;
-  say('Picking a block about a minute ahead…');
+  say('Picking a block just ahead…');
   try {
     const head = await createReader({ network: c.network }).headInfo();
     c.block = pickHeight(head.height);
