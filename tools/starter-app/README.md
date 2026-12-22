@@ -8,13 +8,13 @@ Page: https://koinos-tools.pages.dev/starter-app/ (with a live demo).
 Windows PowerShell (`npx.cmd`/`npm.cmd`, because PowerShell's default policy blocks `npx.ps1`/`npm.ps1`):
 
 ```powershell
-$c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/starter-app/get.mjs') -OutFile get-starter.mjs; if ((Get-FileHash get-starter.mjs).Hash -ne 'f3fb1d09ed337a69a43e2c9107407f87481a33a3ecdd5f8838c862dd238f34fc') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; node get-starter.mjs $c fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8 my-koinos-app
+$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/starter-app/get.mjs') -OutFile get-starter.mjs; if ((Get-FileHash get-starter.mjs).Hash -ne '52a93ac89cbe65356aa57a84e8ea11cb28bcd29c63ba4b5000e202835df4eb06') { Remove-Item get-starter.mjs; throw 'This is not the pinned get-starter.mjs. Nothing was run.' }; node get-starter.mjs $c e450fd6d7fc7257ecb0a624f7794fe9d2b83b6a299d1f20f3322ce5c06885e12 my-koinos-app
 ```
 
 Mac or Linux:
 
 ```sh
-c=ab6bc99c68077fe0d4e73b6a2a1097206418d9a1; curl -fsSL -o get-starter.mjs "https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/$c/tools/starter-app/get.mjs" && echo "f3fb1d09ed337a69a43e2c9107407f87481a33a3ecdd5f8838c862dd238f34fc  get-starter.mjs" | shasum -a 256 -c - && node get-starter.mjs "$c" fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8 my-koinos-app
+c=ba8c6a735e1dba54b777561efba3f23aa13e0eb5; curl -fsSL -o get-starter.mjs "https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/$c/tools/starter-app/get.mjs" && echo "52a93ac89cbe65356aa57a84e8ea11cb28bcd29c63ba4b5000e202835df4eb06  get-starter.mjs" | shasum -a 256 -c - && node get-starter.mjs "$c" e450fd6d7fc7257ecb0a624f7794fe9d2b83b6a299d1f20f3322ce5c06885e12 my-koinos-app
 ```
 
 Then open http://127.0.0.1:8080 in the browser where Kondor is installed, and change `config.js`.
