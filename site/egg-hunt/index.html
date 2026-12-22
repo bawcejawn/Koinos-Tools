@@ -35,8 +35,8 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🥚</span><h1>Easter egg hunt</h1></div>
-    <p class="tagline">Find hidden eggs, win real tokens.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free to find, once per wallet</li><li>Signed in your own wallet</li><li>The owner refills any token</li><li>Sealed: nobody can take the eggs' tokens</li></ul>
+    <p class="tagline">Find hidden eggs. Practice now, real ones soon.</p>
+    <ul class="facts" aria-label="At a glance"><li>Practice: free, no wallet</li><li>Real eggs: not open yet</li><li>Once per wallet</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -53,25 +53,35 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Look for a small 🥚 on the site's pages, or read the clues below.</li>
-      <li>Press <strong>Connect wallet</strong>.</li>
+      <li>Practice now: tap the plants above and find the three eggs. Nothing is won.</li>
+      <li>Once the real hunt opens, look for a small 🥚 on the site's pages, tap it, and press <strong>Connect wallet</strong>.</li>
       <li>Press <strong>Find</strong> on the egg (type its magic word if it has one).</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each find uses a little Mana, paid by the wallet that finds the egg (so one person can't find with a hundred empty wallets). It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 1 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Finding an egg never takes tokens from your wallet: only a little Mana.</p>
 
-    <section class="play-stage egg-intro" aria-label="How the hunt works">
-      <p class="egg-scene" aria-hidden="true"><span>🥚</span><span>🌿</span><span>🧺</span><span>🌷</span><span>🥚</span></p>
-      <h2 id="egg-open"></h2>
-      <p id="egg-open-words" class="play-lead"></p>
-      <ol class="egg-how">
-        <li><b aria-hidden="true">👀</b> Spot a small 🥚 on a page of this site</li>
-        <li><b aria-hidden="true">👛</b> Tap it and connect your wallet</li>
-        <li><b aria-hidden="true">🎁</b> Its tokens land in your wallet</li>
-      </ol>
+    <section id="practice" class="play-stage egg-intro" aria-label="Practice hunt">
+      <p class="practice-tag">PRACTICE · no wallet, no prize</p>
+      <h2>Can you find the three eggs?</h2>
+      <p id="meadow-left" class="meadow-left" role="img"></p>
+      <div id="meadow" class="meadow" role="group" aria-label="The meadow"></div>
+      <p id="meadow-say" class="play-lead" role="status" aria-live="polite">Tap a plant to look under it. It tells you if you are warm or cold.</p>
+      <p class="actions"><button id="meadow-again" class="play-big" type="button" hidden>Hide them again</button></p>
+      <p id="meadow-next" class="hint" hidden>In the real hunt, a box now says which tokens you get and what it costs, and you sign in your own wallet.</p>
+      <div class="egg-real">
+        <h3 id="egg-open"></h3>
+        <p id="egg-open-words"></p>
+        <ol class="egg-how">
+          <li><b aria-hidden="true">👀</b> Spot a small 🥚 on a page of this site</li>
+          <li><b aria-hidden="true">👛</b> Tap it and connect your wallet</li>
+          <li><b aria-hidden="true">🎁</b> Its tokens land in your wallet</li>
+        </ol>
+      </div>
     </section>
 
+    <details id="real" class="real-game">
+      <summary>The real hunt: find an egg, try it with test coins, or run your own basket</summary>
     <section class="app-card steps-app" aria-label="The egg hunt">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong> once the site's egg basket is set up (it waits for its contract audits). Want to try it now with test coins? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
       <section class="step-card">
@@ -191,6 +201,7 @@
         <p id="owner-status" class="result" role="status" aria-live="polite"></p>
       </section>
     </section>
+    </details>
 
     <h2>Code example</h2>
     <p>Show the eggs of a basket and find one from your own app (Node.js 22 or a browser with koilib). The finder signs in their own wallet.</p>

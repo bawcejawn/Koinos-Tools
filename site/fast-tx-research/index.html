@@ -20,7 +20,9 @@
   <meta name="description" content="Can a Koinos app send the next transaction before the last one is in a block? Yes, up to 10 at once. What we found, how apps should do it, and a test you can run.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -42,50 +44,33 @@
         <p class="example"><strong>Example:</strong> a game sends 10 moves in one second. All 10 land in the same block, and together they hold less than 0.3 Mana.</p>
       </section>
     </div>
-    <details>
-      <summary>Before and after, side by side</summary>
-      <table>
-        <tr><th>Today in most apps</th><th>Done the right way</th></tr>
-        <tr>
-          <td>The second quick transaction fails with “invalid account nonce”, so apps wait a block each time.</td>
-          <td>10 transactions went to the node in under a second on our test chain, and all landed in the same block.</td>
-        </tr>
-        <tr>
-          <td>Each transaction may hold all your Mana for about 3 minutes, so the next one fails with error 104.</td>
-          <td>Each one holds only what it needs. Ten token transfers held less than 0.3 Mana in total.</td>
-        </tr>
-      </table>
-    </details>
-
-
-    <p class="notice"><strong>One catch:</strong> only for actions that don't depend on each other. “Approve, then
-      swap” must still wait for the first one's block. Otherwise the second one can fail and still cost Mana.</p>
-
     <h2>How to use it</h2>
-    <p>Not a developer? Nothing to do: apps that adopt this just get faster. To see it with your own eyes:</p>
     <ol class="steps">
-      <li>Set up the <a href="../local-chain/">local test chain</a> once (one line in PowerShell). Set it up
-        before this page went live? Paste that line again to get the newest copy.</li>
-      <li>Open <strong>Docker Desktop</strong> and wait until it says it is running.</li>
-      <li>Open <strong>Windows PowerShell</strong>, paste this and press <kbd>Enter</kbd>. It takes a few minutes and
-        ends with <code>pass 6</code> and <code>fail 0</code>:
-        <div class="code"><button type="button" class="copy" data-copy="run-test">Copy</button><pre id="run-test">node --test $HOME\Koinos-Tools\tools\fast-tx-research\e2e\fast-tx.e2e.js</pre></div></li>
+      <li>Press <strong>Send 10</strong> to see the difference. Not a developer? That is all: apps that adopt this just get faster.</li>
+      <li>Building an app? Copy the two boxes under <strong>Put this in your app</strong>.</li>
+      <li>Send only actions that don't depend on each other this way.</li>
     </ol>
-    <p>It starts its own private test chain, sends test transactions there, and removes it at the end. It never
-      touches the real Koinos network, and nothing here ever sees a private key.</p>
 
-    <h2>What we found</h2>
-    <ul>
-      <li>The node accepts a transaction whose nonce (its number in the account's list) is one more than the
-        <em>waiting</em> ones. koilib uses one more than the last block's, so its second quick send is refused.</li>
-      <li>At most 10 may wait per account. The 11th is refused until the next block.</li>
-      <li>A practice run (used to size the Mana limit) only accepts the last block's number.</li>
-      <li>Mana stays held until the block is final, 60 blocks later, on top of the Mana already used.</li>
-      <li>Transactions are checked against the last block, not against the ones still waiting.</li>
-    </ul>
+    <section class="viewer-app dev-app" aria-label="The tool">
+      <h2>Do you have to wait between two transactions?</h2>
+      <p class="dev-big">No. Up to 10 from one account can go in the same block.</p>
+      <div class="dev-row" role="group" aria-label="How many to send">
+        <button type="button" data-sends="10">Send 10</button>
+        <button type="button" class="secondary" data-sends="3">Send 3</button>
+        <button type="button" class="secondary" data-sends="25">Send 25</button>
+      </div>
+      <div class="versus">
+        <div class="versus-card bad"><h3>Waiting for a block each time</h3><p class="race-clock" id="waiting-clock">0 s</p><div class="race-blocks" id="waiting-blocks" aria-hidden="true"></div></div>
+        <div class="versus-card good"><h3>Back to back</h3><p class="race-clock" id="together-clock">0 s</p><div class="race-blocks" id="together-blocks" aria-hidden="true"></div></div>
+      </div>
+      <p id="race-says" class="dev-answer good" role="status" aria-live="polite">Each dot is one send. Each box is one block, about 3 seconds. Press Send 10.</p>
+      <p class="hint">A drawing of what we measured on our test chain, sped up. This page sends nothing.</p>
+      <p class="notice"><strong>One catch:</strong> only for actions that don't depend on each other. “Approve, then
+        swap” must still wait for the first one's block. Otherwise the second one can fail and still cost Mana.</p>
+    </section>
 
-    <details>
-      <summary>For developers: the sender, and the proposals</summary>
+    <details open>
+      <summary>Put this in your app</summary>
       <p><code>BackToBackSender</code> keeps one queue per account, sizes each Mana limit from a practice run
         (with the last block's nonce), then sends with the waiting nonce + 1, and turns the node's codes into plain
         messages. It is in this repo's package, next to the <a href="../koilib-fixes/">koilib fixes</a> it builds on:</p>
@@ -109,6 +94,32 @@ await second.transaction.wait(); // usually the same block as the first</pre></d
           <a href="https://github.com/bawcejawn/Koinos-Tools/blob/main/docs/upstream/koinos-node-proposal.md">the proposal</a>.</li>
         <li>Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/fast-tx-research">the tool's README</a>.</li>
       </ul>
+    </details>
+
+    <details>
+      <summary>What we found, for the curious</summary>
+    <ul>
+      <li>The node accepts a transaction whose nonce (its number in the account's list) is one more than the
+        <em>waiting</em> ones. koilib uses one more than the last block's, so its second quick send is refused.</li>
+      <li>At most 10 may wait per account. The 11th is refused until the next block.</li>
+      <li>A practice run (used to size the Mana limit) only accepts the last block's number.</li>
+      <li>Mana stays held until the block is final, 60 blocks later, on top of the Mana already used.</li>
+      <li>Transactions are checked against the last block, not against the ones still waiting.</li>
+    </ul>
+    </details>
+
+    <details>
+      <summary>Check it yourself on your own computer</summary>
+    <ol>
+      <li>Set up the <a href="../local-chain/">local test chain</a> once (one line in PowerShell). Set it up
+        before this page went live? Paste that line again to get the newest copy.</li>
+      <li>Open <strong>Docker Desktop</strong> and wait until it says it is running.</li>
+      <li>Open <strong>Windows PowerShell</strong>, paste this and press <kbd>Enter</kbd>. It takes a few minutes and
+        ends with <code>pass 6</code> and <code>fail 0</code>:
+        <div class="code"><button type="button" class="copy" data-copy="run-test">Copy</button><pre id="run-test">node --test $HOME\Koinos-Tools\tools\fast-tx-research\e2e\fast-tx.e2e.js</pre></div></li>
+    </ol>
+    <p>It starts its own private test chain, sends test transactions there, and removes it at the end. It never
+      touches the real Koinos network, and nothing here ever sees a private key.</p>
     </details>
   </main>
   <footer>

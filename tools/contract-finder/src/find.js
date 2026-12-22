@@ -9,6 +9,7 @@ export const FILTERS = Object.freeze({
   all: { label: 'Everything', test: () => true },
   tokens: { label: 'Tokens', test: (r) => r.isToken && !r.isPair },
   verified: { label: 'Verified tokens', test: (r) => r.verified },
+  known: { label: 'Known contracts', test: (r) => r.known },
   pairs: { label: 'KoinDX pairs', test: (r) => r.isPair },
   upgraded: { label: 'Upgraded', test: (r) => r.upgrades > 0 },
   unnamed: { label: 'No name yet', test: (r) => !r.label && !r.isToken && r.family?.confidence !== 'likely' },
@@ -59,7 +60,8 @@ export function buildRows(index, labels = new Map(), families = new Map()) {
 // How well a row matches the words typed: higher is better, 0 is no match.
 export function score(row, query) {
   const q = norm(query);
-  if (!q) return 1;
+  // Nothing typed: the ones we checked come first, so a copy never opens the list.
+  if (!q) return row.verified ? 4 : row.known ? 3 : row.listed ? 2 : 1;
   if (row.address.toLowerCase() === q) return 1000;
   const words = q.split(/\s+/).filter(Boolean);
   // A word matches the names, or exactly one of the functions the code answers ("transfer", "get_pool").

@@ -155,7 +155,7 @@ test('KoinCity actions on a local chain', { timeout: 15 * 60_000 }, async (t) =>
     await page.click('#confirm-cancel');
     assert.equal(asked.length, 0);
     assert.match(await page.textContent('#status'), /Nothing was sent/);
-    // An open box never survives a new Show stakes (it would point at the old view).
+    // An open box never survives a new search (it would point at the old view).
     await card.locator('button[data-action="claim"]').click();
     await page.waitForSelector('#confirm:not([hidden])');
     await page.click('#show');

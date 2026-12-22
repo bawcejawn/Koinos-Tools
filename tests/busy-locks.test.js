@@ -14,6 +14,7 @@ const CONTRACTS = [
   ['tools/cross-chain-swap/contract/assembly/Htlc.ts', 'busy', 'htlc'], // AB-113
   ['tools/dao-voting/contract/assembly/DaoVoting.ts', 'lock', 'dao'],
   ['tools/airdrop-claims/contract/assembly/AirdropClaims.ts', 'lock', 'claims'], // audit 2026-12-21
+  ['tools/dao-wallet/contract/assembly/DaoWallet.ts', 'lock', 'dao_wallet'],
 ];
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -59,6 +60,7 @@ const NO_ENTER = new Map([
   ['tools/gift-links/contract/assembly/Gifts.ts:initialize', 'runs once at set-up on empty storage, before any deposit; it only reads the KOIN symbol and decimals'],
   ['tools/airdrop-claims/contract/assembly/AirdropClaims.ts:initialize', 'runs once in the upload transaction, on empty storage (the lock\'s space included), and calls no other contract'],
   ['tools/dao-voting/contract/assembly/DaoVoting.ts:initialize', 'runs once in the upload transaction, on empty storage, and calls no other contract'],
+  ['tools/dao-wallet/contract/assembly/DaoWallet.ts:initialize', 'runs once in the upload transaction, on empty storage (the lock\'s space included); its one outside call is a read of the vote token\'s balance_of'],
 ]);
 for (const [file] of ENTER_CONTRACTS) {
   test(`${file}: every action that changes something takes the busy lock first (AB-154)`, () => {

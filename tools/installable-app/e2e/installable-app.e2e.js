@@ -135,6 +135,7 @@ test('installable app', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#steps-box:not([hidden])');
     assert.equal(await page.locator('#steps li').count(), 3);
     assert.match(await page.textContent('#saved'), /files saved on this device/);
+    await page.click('details:has(#clear) > summary');
     await page.click('#clear');
     await page.waitForFunction(() => /Nothing saved yet/.test(document.querySelector('#saved').textContent));
     assert.deepEqual(await cached(page), []);

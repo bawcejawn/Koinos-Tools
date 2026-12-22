@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAUNCH_USAGE, MAX_TAX_BPS, TEMPLATE, TEMPLATE_V1, TEMPLATE_SHA256, describeOptions, sharePercentToBps, teamVested, bpsToPercent, decodeSettings, describeLaunchToken, estimateLaunchMana, formatAmount, parseAmount, percentToBps, readLaunchToken, rpc, taxOf, taxPreview } from '../src/settings.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { ENTRY } from '../src/abi.js';
+import { buildLaunchOperations, readLaunchForm } from '../src/launch.js';
+import { LAUNCH_USAGE, MAX_TAX_BPS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1, TEMPLATE_V2, TEMPLATE_SHA256, checkLaunchProof, readSetupLockCode, describeOptions, sharePercentToBps, teamVested, bpsToPercent, decodeSettings, describeLaunchToken, estimateLaunchMana, formatAmount, parseAmount, percentToBps, readLaunchToken, rpc, taxOf, taxPreview } from '../src/settings.js';
 import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
 import { base58Decode } from '../../upgrade-transparency/src/upgrades.js';
 
@@ -75,7 +78,7 @@ test('decodeSettings reads every field', () => {
     initial_supply: 10n ** 14n, template: TEMPLATE, pool_count: 1, exempt_count: 1, max_tax_bps: 1000,
     mint_cap: 0n, minted: 0n, mint_end_ms: 0, tax_burn_bps: 0, max_wallet: 0n, max_tx: 0n, limits_end_ms: 0, trading_start_ms: 0,
     team_wallet: '', team_amount: 0n, team_claimed: 0n, team_start_ms: 0, team_cliff_ms: 0, team_end_ms: 0, logo_url: '', website: '',
-    description: '', launched_ms: 0, metadata_changes: 0,
+    description: '', launched_ms: 0, metadata_changes: 0, setup_transaction: '', setup_height: 0,
   });
   const full = decodeSettings(settingsBytes({ mintCap: 5n, minted: 4n, mintEnd: 7n, burnShare: 2500n, maxWallet: 9n, maxTx: 8n, limitsEnd: 6n, tradingStart: 3n,
     teamWallet: B, team: 2n, teamClaimed: 1n, teamStart: 10n, teamCliff: 11n, teamEnd: 12n, logo: 'https://x.test/l.png', website: 'https://x.test', description: 'Hi', launched: 13n, changes: 2n }));
@@ -90,8 +93,11 @@ test('decodeSettings reads every field', () => {
   assert.equal(empty.code_locked, false);
 });
 
+// The newest template /2 build: its mint cap and team dates are only a promise, and it can't prove its launch.
+const V2_SHA = Object.keys(TEMPLATE_CODE).filter((c) => TEMPLATE_CODE[c] === TEMPLATE_V2).at(-1);
+
 // A fake node: get_contract_metadata (system call 112) and read_contract answers.
-function fakeNode({ sha = TEMPLATE_SHA256, upload = true, exists = true, settings = settingsBytes(), notToken = false } = {}) {
+function fakeNode({ sha = TEMPLATE_SHA256, upload = true, exists = true, settings = settingsBytes(), notToken = false, blocks = [] } = {}) {
   const hex = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
   return async (url, req) => {
     const body = JSON.parse(req.body);
@@ -106,15 +112,22 @@ function fakeNode({ sha = TEMPLATE_SHA256, upload = true, exists = true, setting
       result = { result: body.params.entry_point === 0x84edcfba ? argsBase64(settings) : argsBase64(encodeMessage([[1, base58Decode(B)]])) };
     } else if (body.method === 'chain.get_resource_limits') {
       result = { resource_limit_data: { disk_storage_cost: '10', network_bandwidth_cost: '5', compute_bandwidth_cost: '1' } };
+    } else if (body.method === 'chain.get_head_info') {
+      result = { head_topology: { id: '0x1220ff', height: '500' } };
+    } else if (body.method === 'block_store.get_blocks_by_height') {
+      assert.equal(body.params.ancestor_start_height, 77);
+      if (blocks === 'down') return { ok: true, json: async () => ({ error: { message: 'no history here' } }) };
+      result = { block_items: blocks };
     }
     return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
   };
 }
 
-test('readLaunchToken + describeLaunchToken: an honest locked token with taxes', async () => {
-  const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode() });
+test('readLaunchToken + describeLaunchToken: a /2 token never gets more than the chain can show', async () => {
+  const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: V2_SHA, settings: settingsBytes({ template: TEMPLATE_V2 }) }) });
   assert.equal(info.isLaunchToken, true);
-  assert.equal(info.knownTemplate, TEMPLATE);
+  assert.equal(info.knownTemplate, TEMPLATE_V2);
+  assert.equal(info.proven, false);
   assert.deepEqual(info.pools, [B]);
   const d = describeLaunchToken(info);
   const text = d.lines.join(' ');
@@ -196,8 +209,8 @@ const NOW = Date.UTC(2027, 0, 1);
 const DAY = 24 * 3600 * 1000;
 
 test('template /2: every option is said in plain words, and an open mint is a warning', async () => {
-  const open = settingsBytes({ mintCap: 2n * 10n ** 14n, minted: 10n ** 14n, mintEnd: BigInt(NOW + 10 * DAY), burnShare: 5000n });
-  const d = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: open }) }), NOW);
+  const open = settingsBytes({ template: TEMPLATE_V2, mintCap: 2n * 10n ** 14n, minted: 10n ** 14n, mintEnd: BigInt(NOW + 10 * DAY), burnShare: 5000n });
+  const d = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: V2_SHA, settings: open }) }), NOW);
   assert.equal(d.level, 'warning');
   const text = d.lines.join(' ');
   assert.match(text, /NOT a fixed supply: the owner can still make up to 1,000,000 LTEST more \(cap 2,000,000\), until 2027-01-11/);
@@ -205,21 +218,21 @@ test('template /2: every option is said in plain words, and an open mint is a wa
   assert.match(text, /mint cap is the owner's promise, not a guarantee/);
   assert.doesNotMatch(text, /can't pass the mint cap|Every other option can only move/);
   // Once the end date passes, minting is over: no warning.
-  const ended = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: open }) }), NOW + 11 * DAY);
+  const ended = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: V2_SHA, settings: open }) }), NOW + 11 * DAY);
   assert.match(ended.lines.join(' '), /Minting has ended for good: no more can be made/);
   assert.match(ended.lines.join(' '), /Look at the total supply yourself/);
   // No owner: nobody can mint, even before the date.
-  const noOwner = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '', mintCap: 2n * 10n ** 14n, minted: 10n ** 14n, mintEnd: BigInt(NOW + DAY) }) }) }), NOW);
+  const noOwner = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: V2_SHA, settings: settingsBytes({ template: TEMPLATE_V2, owner: '', mintCap: 2n * 10n ** 14n, minted: 10n ** 14n, mintEnd: BigInt(NOW + DAY) }) }) }), NOW);
   assert.doesNotMatch(noOwner.lines.join(' '), /NOT a fixed supply/);
 });
 
 test('template /2: team share, launch limits, trading start and links are listed and raise the level to info', async () => {
   const total = 10n ** 14n + 10n ** 13n;
   const bytes = settingsBytes({
-    buy: 0n, sell: 0n, minted: total, team: 10n ** 13n, teamClaimed: 0n, teamWallet: B, teamStart: BigInt(NOW), teamCliff: BigInt(NOW), teamEnd: BigInt(NOW + 60 * DAY),
+    template: TEMPLATE_V2, buy: 0n, sell: 0n, minted: total, team: 10n ** 13n, teamClaimed: 0n, teamWallet: B, teamStart: BigInt(NOW), teamCliff: BigInt(NOW), teamEnd: BigInt(NOW + 60 * DAY),
     maxWallet: total / 100n, maxTx: total / 200n, limitsEnd: BigInt(NOW + 7 * DAY), tradingStart: BigInt(NOW + DAY), website: 'https://x.test', changes: 1n,
   });
-  const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: bytes }) });
+  const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode({ sha: V2_SHA, settings: bytes }) });
   const d = describeLaunchToken(info, NOW);
   assert.equal(d.level, 'warning');
   const text = d.lines.join(' ');
@@ -254,4 +267,109 @@ test('tax burn share percent', () => {
   assert.throws(() => sharePercentToBps('100.01'), /At most 100%/);
   assert.throws(() => sharePercentToBps('x'), /percent/);
   assert.ok(LAUNCH_USAGE.disk > 80_000n, 'the /2 build is bigger: the Mana estimate grows with it');
+});
+
+// ---------- template /3: a launch anyone can check ----------
+
+const TX = `0x1220${'c3'.repeat(32)}`;
+const TX_BYTES = Uint8Array.from(TX.slice(2).match(/../g).map((x) => parseInt(x, 16)));
+const BUILD = new URL('../contract/build/launch-token.wasm', import.meta.url);
+const WASM = Uint8Array.from([1, 2, 3, 4]); // stands in for the template: the hash is what counts
+
+// Settings with the set-up record (bytes, so added here), and blocks that hold the set-up transaction.
+function provenSettings(over = {}) {
+  const base = settingsBytes(over);
+  const record = encodeMessage([[33, TX_BYTES], [34, 77n]]);
+  return Uint8Array.from([...base, ...record]);
+}
+function setupBlocks({ lock = true, reverted = false, to = A, upload = {}, entry = 0, extra = [], bytecode = WASM } = {}) {
+  const args = argsBase64(encodeMessage(lock ? [[1, enc('Launch Test')], [9, true]] : [[1, enc('Launch Test')]]));
+  return [{ block: {} }, {
+    block: { transactions: [{ id: '0x1220aa' }, {
+      id: TX,
+      operations: [
+        { upload_contract: { contract_id: to, bytecode: argsBase64(bytecode), authorizes_upload_contract: true, ...upload } },
+        { call_contract: { contract_id: to, entry_point: entry || ENTRY.initialize, args } },
+        ...extra,
+      ],
+    }] },
+    receipt: { transaction_receipts: [{ id: TX, ...(reverted ? { reverted: true } : {}) }] },
+  }];
+}
+
+test('checkLaunchProof: only the real set-up of a known build, locked from the first moment, counts', async () => {
+  const settings = decodeSettings(provenSettings());
+  assert.equal(settings.setup_transaction, TX);
+  assert.equal(settings.setup_height, 77);
+  const check = (blocks, s = settings) => checkLaunchProof('http://node', A, s, { fetchFn: fakeNode({ blocks }) });
+  // WASM is not a published build, so everything else being right still fails on the code.
+  assert.match((await check(setupBlocks())).reason, /set up with other code/);
+  for (const [name, blocks, why] of [
+    ['not there', [], /not found where it says/],
+    ['reverted', setupBlocks({ reverted: true }), /did not go through/],
+    ['another address', setupBlocks({ to: B }), /for another address/],
+    ['another method', setupBlocks({ entry: ENTRY.mint }), /for another address/],
+    ['an extra operation', setupBlocks({ extra: [{ call_contract: {} }] }), /not just an upload and a set-up/],
+    ['no lock switch', setupBlocks({ upload: { authorizes_upload_contract: false } }), /without the code lock switch/],
+    ['the node has no history', 'down', /could not show its set-up transaction/],
+  ]) {
+    const r = await check(blocks);
+    assert.equal(r.ok, false, name);
+    assert.match(r.reason, why, name);
+  }
+  assert.match((await check(setupBlocks(), { ...settings, setup_transaction: '' })).reason, /does not say how/);
+});
+
+test('checkLaunchProof with the real build: locked at launch is proven, unlocked at launch never is', { skip: !existsSync(BUILD) && 'build:token-contract has not run' }, async () => {
+  const bytecode = new Uint8Array(readFileSync(BUILD));
+  const read = (blocks, over) => readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: provenSettings(over), blocks }) });
+  const good = await read(setupBlocks({ bytecode }));
+  assert.equal(good.proven, true);
+  const d = describeLaunchToken(good);
+  assert.match(d.lines.join(' '), /Fixed supply: .*no more can ever be made.*locked forever/);
+  assert.equal(d.level, 'info');
+  const late = await read(setupBlocks({ bytecode, lock: false }));
+  assert.equal(late.proven, false);
+  assert.match(describeLaunchToken(late).lines.join(' '), /could not be confirmed: its code was not locked at launch/);
+  assert.equal(describeLaunchToken(late).level, 'warning');
+  const open = await read(setupBlocks({ bytecode }), { locked: false });
+  assert.equal(open.proven, false, 'unlocked now: never proven');
+});
+
+test('a /3 token whose launch is not proven says why and never says "fixed supply"', async () => {
+  const d = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode() }));
+  assert.equal(d.level, 'warning');
+  assert.match(d.lines.join(' '), /could not be confirmed: it does not say how it was set up/);
+  assert.doesNotMatch(d.lines.join(' '), /Fixed supply|locked forever/);
+});
+
+test('readSetupLockCode: only the one standard way of writing the set-up counts', async () => {
+  const good = [[1, enc('Ab')], [2, enc('AB')], [3, 8n], [9, true], [10, 5n]];
+  const std = [...encodeMessage(good)];
+  assert.equal(readSetupLockCode(Uint8Array.from(std)), 1n);
+  assert.equal(readSetupLockCode(new Uint8Array(0)), 0n);
+  assert.equal(readSetupLockCode(Uint8Array.from([0x48, 0])), 0n, 'an explicit "off" is off');
+  // What koilib (and so every launch from the page) writes is standard.
+  const { args } = readLaunchForm({ name: 'My Token', symbol: 'MYTKN', decimals: '8', supply: '1000', owner: B, buyTax: '3', sellTax: '5', taxTo: B, lockCode: true });
+  for (const lock of [true, false]) {
+    const [, op] = await buildLaunchOperations({ token: A, bytecode: WASM, args: { ...args, lock_code: lock } });
+    assert.equal(readSetupLockCode(new Uint8Array(Buffer.from(op.call_contract.args, 'base64url'))), lock ? 1n : 0n);
+  }
+  for (const [name, bytes] of [
+    ['the name written as a number', [0x08, 2, 0x48, 1, ...encodeMessage([[1, enc('Ab')]])]],
+    ['a wrong wire type', [0x08, 2]],
+    ['a number written as text', [0x4a, 1, 1]],
+    ['a 32-bit fixed number', [0x4d, 1, 0, 0, 0]],
+    ['a field twice', [0x48, 1, 0x48, 0]],
+    ['out of order', [0x48, 1, 0x18, 8]],
+    ['an unknown field', [0xf8, 0x07, 1]],
+    ['field 0', [0x00, 1]],
+    ['an over-long number', [0x48, 0x81, 0x00]],
+    ['an over-long tag', [0xc8, 0x00, 1]],
+    ['a switch that is neither on nor off', [0x48, 2]],
+    ['a number too big', [0x18, 0xff, 0xff, 0xff, 0xff, 0x7f]],
+    ['text longer than the message', [0x0a, 9, 65]],
+    ['cut short', [0x48]],
+    ['too many bytes in a number', [0x48, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1]],
+  ]) assert.throws(() => readSetupLockCode(Uint8Array.from(bytes)), Error, name);
 });

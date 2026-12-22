@@ -20,6 +20,7 @@
   <meta name="description" content="Add Koinos Tools to your phone's home screen. It opens like an app, and pages you opened still open without internet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -53,17 +54,34 @@
     <p class="notice safe">The app is this same website. It never asks for a private key or seed phrase, and the saved copy holds only the site's own pages.</p>
 
     <section class="app-card" aria-label="Install Koinos Tools">
+      <h2>Want Koinos Tools on your phone?</h2>
+      <div class="try-it">
+      <div>
       <p id="state" class="result" role="status" aria-live="polite">Checking this browser…</p>
       <p><button id="install" type="button">📲 Install Koinos Tools</button></p>
       <div id="steps-box" hidden>
         <p id="steps-title"></p>
         <ol id="steps" class="steps"></ol>
       </div>
-      <h3>Offline copy</h3>
-      <p id="saved" class="note">…</p>
-      <p><button id="clear" type="button" class="secondary">Clear the saved copy</button></p>
-      <h3>Share it</h3>
+      <ul>
+        <li>One tap opens every tool, full screen.</li>
+        <li>Pages you opened before still open with no internet.</li>
+        <li>It is this website, not a download: it takes almost no space.</li>
+      </ul>
+      <h3>Send it to a friend</h3>
       <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link">https://koinos-tools.pages.dev/</pre></div>
+      <details>
+        <summary>Pages saved for when you are offline</summary>
+        <p id="saved" class="note">…</p>
+        <p><button id="clear" type="button" class="secondary">Clear the saved copy</button></p>
+      </details>
+      </div>
+      <figure class="sample live" aria-label="Koinos Tools on a phone's home screen">
+        <figcaption class="sample-tag">How it looks on a phone</figcaption>
+        <div class="look-phone" aria-hidden="true"><p>9:41</p>
+          <div class="look-apps"><span>Photos</span><span>Maps</span><span>Mail</span><span>Music</span><span class="ours">Koinos Tools</span><span>Notes</span></div></div>
+      </figure>
+      </div>
     </section>
 
     <details>

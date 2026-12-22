@@ -57,5 +57,15 @@ test('every sign has a title and a reason; the page part shows text only and ope
   for (const s of SIGNS) assert.ok(s.title && s.why && ['danger', 'warning'].includes(s.level), s.id);
   const part = readFileSync(new URL('../../../site/official-links/message.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(part, /innerHTML|insertAdjacentHTML|localStorage|sessionStorage|window\.open|location\s*=|href/);
-  assert.match(part, /fetch\('links\.json'/);
+  assert.doesNotMatch(part, /fetch\(/);
+});
+
+test('a reported Koinos address inside a message is as bad as a fake link', () => {
+  const bad = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC';
+  const reports = new Map([[bad, { kind: 'wallet', target: bad, reason: 'drainer', issue: 3 }]]);
+  const r = checkMessage(`Hello, please use ${bad}. Thanks`, directory, reports);
+  assert.equal(r.level, 'danger');
+  assert.equal(r.links[0].link, bad);
+  assert.match(r.links[0].text, /Reported as a scam[\s\S]*Do not send to it/);
+  assert.equal(checkMessage('Hello, use 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK. Thanks', directory, reports).level, 'none');
 });

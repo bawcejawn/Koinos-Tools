@@ -442,6 +442,8 @@ npm run test:bug-bounty # Bug bounty board: the page in a browser, with a preten
 npm run test:contract-playground # Contract playground: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:wallet-profile # Wallet profile: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
+npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

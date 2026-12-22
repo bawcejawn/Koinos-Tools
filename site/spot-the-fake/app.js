@@ -5,12 +5,13 @@
 import { makeRounds, daySeed, result } from '../lib/tools/spot-the-fake/src/spot-the-fake.js';
 import { everydayResult, makeEverydayRounds } from '../lib/tools/spot-the-fake/src/everyday.js';
 import { bringUp, calm, soundButton, todaysResult } from '../assets/play.js';
-import { drawDots, feel, numberKeys, showEnd, streakWords } from '../assets/play-quiz.js';
+import { drawDots, feel, numberKeys, showBeat, showEnd, streakWords } from '../assets/play-quiz.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const game = { rounds: [], at: 0, answers: [], seed: 0, lists: null, mode: 'koinos', daily: false, startedAt: 0 };
 // Each edition keeps its own result and streak; either one ticks "Fakes" in the bar of daily games.
+const linkMode = new URLSearchParams(location.search).get('mode') === 'everyday' ? 'everyday' : 'koinos'; // a friend's score is for the set their link opens
 const KEYS = { koinos: 'spot-the-fake-koinos', everyday: 'spot-the-fake-everyday' };
 
 function say(text, kind = '') {
@@ -140,6 +141,7 @@ function finish() {
     r: (game.mode === 'everyday' ? everydayResult : result)(game.answers, { seed: game.seed }),
     missed: game.rounds.filter((_, i) => !game.answers[i]).map((x) => ({ title: x.message ? `"${x.message.body}"` : x.clue, why: x.why })),
     next: 'Ten new rounds',
+    dared: game.mode === linkMode,
   });
   const other = game.mode === 'everyday' ? 'koinos' : 'everyday';
   $('other').textContent = other === 'everyday' ? '📱 Now the Scam text quiz' : '🕵️ Now the Koinos fakes';
@@ -160,6 +162,7 @@ showDone('koinos-done', 'koinos');
 showDone('everyday-done', 'everyday');
 $('game').prepend(soundButton());
 numberKeys();
+showBeat(10);
 $('start').addEventListener('click', () => playToday('koinos'));
 $('random').addEventListener('click', () => start(randomSeed(), 'koinos'));
 $('everyday').addEventListener('click', () => playToday('everyday'));

@@ -2,15 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { PENDING_LIMIT } from '../src/index.js';
+import { WAITING_LIMIT, race } from '../src/replay.js';
 import { fullCheckRunsScript } from '../../../scripts/test-plan.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const page = read('site/fast-tx-research/index.html');
 
-test('the page loads only the shared copy script, and has no forms or key fields', () => {
+test('the page loads only its own scripts, and has no forms or key fields', () => {
   const scripts = [...page.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
-  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">', '<script type="module" src="../assets/wallet.js">']);
+  assert.deepEqual(scripts, ['<script type="module" src="../assets/copy.js">', '<script type="module" src="app.js">', '<script type="module" src="../assets/wallet.js">']);
   assert.doesNotMatch(page, /<form|<input|<textarea|<iframe|type="password"/i);
   assert.match(page, /nothing here ever sees a private key/i);
   assert.match(page, /never\s+touches the real Koinos network/);
@@ -49,4 +50,15 @@ test('the e2e test has its npm script and a CI job, and uses its own port and pr
   assert.match(e2e, /const PROJECT = 'koinos-tools-fast-tx-test';/);
   assert.match(e2e, /const RPC_PORT = 8380;/);
   assert.match(e2e, /assert\.notEqual\(info\.chainId, MAINNET_CHAIN_ID\)/);
+});
+
+test('the race on the page: one send a block, or up to 10 in the same block', () => {
+  assert.equal(WAITING_LIMIT, PENDING_LIMIT);
+  assert.equal(race(10).waiting.seconds, 30);
+  assert.equal(race(10).together.seconds, 3);
+  assert.deepEqual(race(11).together.blocks, [...Array(10).fill(1), 2]);
+  assert.equal(race(25).together.seconds, 9);
+  for (const bad of [0, 101, 1.5, NaN, '3']) assert.throws(() => race(bad), RangeError);
+  for (const m of page.matchAll(/data-sends="(\d+)"/g)) assert.ok(race(Number(m[1])));
+  assert.doesNotMatch(read('site/fast-tx-research/app.js'), /innerHTML|fetch\(|kondor/);
 });

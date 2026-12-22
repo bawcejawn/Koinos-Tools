@@ -7,7 +7,7 @@ import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
 import { KOIN, TRANSFER_ENTRY } from '../../pay-links/src/request.js';
 import {
-  MEMO_PREFIX, STAMP_RAW, STAMP_TO, checkProof, cleanLabel, describeStamp, fingerprint, memoFor, proofLink, proofWords,
+  MEMO_PREFIX, STAMP_RAW, STAMP_TO, checkProof, cleanLabel, describeStamp, fileWords, fingerprint, memoFor, proofLink, proofWords,
   readProofLink, shaOfMemo, stampIn,
 } from '../src/proof-of-when.js';
 
@@ -79,12 +79,26 @@ test('checkProof: a real final stamp, matching or not, and every way it can fail
   const ok = await checkProof(reader(), { tx: TX, sha: SHA });
   assert.deepEqual(ok, { ok: true, from: ME, sha: SHA, blockNumber: 100, time: Date.UTC(2026, 11, 11, 3, 30), final: true, matches: true });
   assert.match(proofWords(ok).text, /^Proven: this exact file existed by 2026-12-11 03:30 UTC \(block 100, final\)/);
+  assert.equal(proofWords(ok).big, 'Proven: this file existed by Dec 11, 2026, 3:30 AM UTC');
+  assert.equal(proofWords(ok).note, `Stamped by ${ME}.`);
+  assert.equal(proofWords(ok).level, 'good');
+  assert.doesNotMatch(proofWords({ ...ok, matches: null }).big, /Proven/, 'not proven before the file is checked');
   const other = await checkProof(reader(), { tx: TX, sha: 'c'.repeat(64) });
   assert.equal(other.matches, false);
   assert.match(proofWords(other).text, /NOT the stamped file/);
   assert.match(proofWords({ ...ok, matches: null }).text, /Drop the file/);
   assert.equal((await checkProof(reader({ lib: 0 }), { tx: TX, sha: SHA })).final, false, 'LIB left out of the answer = 0');
   assert.match(proofWords(await checkProof(reader({ lib: 99 }), { tx: TX, sha: SHA })).text, /not final yet/);
+  assert.match(proofWords({ ...ok, final: false }).note, /Not final yet/);
+  assert.doesNotMatch(proofWords({ ...ok, final: false }).big, /Proven/, 'a block that can still be dropped proves nothing yet');
+  assert.equal(proofWords({ ...ok, final: false }).level, 'warn');
+  assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: ok }).level, 'good');
+  assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: { ...ok, final: false } }).level, 'warn', 'not green before the block is final');
+  assert.doesNotMatch(proofWords({ ...ok, final: false }).text, /Proven/);
+  assert.equal(fileWords({ sha: 'c'.repeat(64), linkSha: SHA, result: ok }).level, 'bad');
+  assert.equal(fileWords({ sha: SHA, linkSha: SHA, result: null }).level, 'warn', 'the stamp was not read');
+  assert.match(fileWords({ sha: SHA, linkSha: SHA, result: { ok: false } }).text, /proves nothing/, 'a changed link');
+  assert.match(proofWords(other).big, /NOT the stamped file/);
   const fails = [
     [reader({ tx: null }), /does not know/],
     [reader({ tx: stampTx({ memo: 'hi' }) }), /not a Proof of when stamp/],

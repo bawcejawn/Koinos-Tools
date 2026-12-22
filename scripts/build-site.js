@@ -130,6 +130,7 @@ export const TOOL_SOURCES = [
   'tools/invoice-tracker/src',
   'tools/mana-sponsor/src',
   'tools/wallet-profile/src',
+  'tools/dao-wallet/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
@@ -139,7 +140,7 @@ export const DATA_FOLDERS = [
 ];
 
 // Built contract code the pages upload: [built file, where it goes under site/lib]. Copied only when it
-// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:tax-splitter-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract; the Pages
+// was built (npm run build:token-contract, build:escrow-contract, build:gift-contract, build:dao-contract, build:token-lock-contract, build:tax-splitter-contract, build:multisig-contract, build:polls-contract, build:book-sponsor-contract, build:mana-sponsor-contract, build:dao-wallet-contract; the Pages
 // workflow builds them first). The page checks its SHA-256 against the fingerprint pinned in its code before using it.
 export const BUILT_CODE = [
   ['tools/token-launch/contract/build/launch-token.wasm', 'token-launch/launch-token.wasm'],
@@ -158,6 +159,7 @@ export const BUILT_CODE = [
   ['tools/book-flour/contract/build/flour-token.wasm', 'book-flour/flour-token.wasm'],
   ['tools/egg-hunt/contract/build/egg-hunt.wasm', 'egg-hunt/egg-hunt.wasm'],
   ['tools/mana-sponsor/contract/build/mana-sponsor.wasm', 'mana-sponsor/mana-sponsor.wasm'],
+  ['tools/dao-wallet/contract/build/dao-wallet.wasm', 'dao-wallet/dao-wallet.wasm'],
 ];
 
 export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {}) {

@@ -8,7 +8,6 @@
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .file-button { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; margin: .75rem 0 0; font-weight: 600; }
 .danger-button { background: #c0392b; border-color: #c0392b; color: #fff; }
-.where { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #b26a00; border-radius: 8px; padding: .6rem .8rem; }
 .status.good { color: #1f8a4c; font-weight: 600; }
 .status { margin: .6rem 0 0; word-break: break-word; }
 .hint { margin-left: 0; }
@@ -20,8 +19,6 @@
 #check-ops li, #check-warnings li { margin: .35rem 0; word-break: break-word; }
 .framed { padding: 2rem; font-weight: 700; }
 .fingerprint-tip { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #2e7d32; border-radius: 8px; padding: .5rem .7rem; }
-.fingerprint-offer { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; margin: .8rem 0; }
-.fingerprint-offer h3 { margin: 0 0 .3rem; font-size: 1rem; }
 .token-info { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .4rem .7rem; margin-top: .6rem; }
 .token-info p { margin: .2rem 0; word-break: break-word; }
 #token-warnings { margin: .2rem 0; padding-left: 1.1rem; }
@@ -32,3 +29,14 @@ main.legal { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 main.legal h3 { margin: 1rem 0 .3rem; font-size: 1.02rem; }
 .op-args { margin: .2rem 0 .4rem; padding-left: 1.1rem; font-size: .9rem; word-break: break-all; }
 body.needs-backup #fingerprint-box, body.needs-backup #send-card, body.needs-backup #proof-card { display: none !important; }
+/* Redesign 2026-12-22 (scores): shorter first screen, balance first, quieter Disconnect. */
+.app-card > h2:first-child { margin-top: 0; }
+.app-card { margin: 1rem 0; }
+body.key-open header .facts { display: none; }
+.balance { font-size: 1.7rem; font-weight: 700; margin: .2rem 0 .3rem; word-break: break-word; }
+.danger-outline { background: transparent; border: 1px solid #c0392b; color: #c0392b; }
+.address-check { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #b26a00; border-radius: 8px; padding: .5rem .7rem; margin: .4rem 0 .2rem; font-weight: 600; }
+details.why { margin: 0 0 .4rem; font-size: .92rem; }
+details.why summary { cursor: pointer; color: var(--muted, inherit); }
+.fingerprint-offer h2 { font-size: 1.1rem; }
+#link-title { font-size: 1.15rem; }

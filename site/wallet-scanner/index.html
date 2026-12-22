@@ -48,8 +48,8 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
-      <li>Click <strong>Scan</strong> and wait a few seconds.</li>
+      <li>Press <strong>Connect Kondor to see your own</strong>, or paste any wallet address and press <strong>Scan</strong>.</li>
+      <li>Wait a few seconds.</li>
       <li>You get a score from 0 to 100 and a list of what to do. <strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look.</li>
       <li>Click the button on a line to fix it. Then scan again.</li>
     </ol>
@@ -57,7 +57,8 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="wallet-scanner" aria-label="Your wallet"></nav>
-    <h2>Scan a wallet</h2>
+    <h2>Is my wallet safe?</h2>
+    <div class="try-it">
     <div class="form">
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -77,16 +78,20 @@
         <input id="owner" data-wallet-cta data-wallet-run="scan" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="scan" type="button">Scan</button>
       </div>
-      <p class="actions">
-        <button id="example-fix" type="button" class="secondary">Example: things to fix</button>
-        <button id="example-clean" type="button" class="secondary">Example: all clear</button>
-      </p>
       <details>
         <summary>Also check these tokens (optional)</summary>
         <label for="tokens">Token contract addresses, one per line</label>
         <textarea id="tokens" rows="3" spellcheck="false" autocomplete="off"></textarea>
       </details>
     </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big warn">65 / 100</p>
+      <p>Two things to do. Each one gets a button that fixes it.</p>
+      <ul><li><strong class="bad">Fix now</strong><span>A stranger may spend your KOIN</span></li><li><strong class="warn">Look at this</strong><span>An old app may spend your VHP</span></li></ul>
+    </figure>
+    </div>
+    <p><button id="example-fix" type="button" class="secondary">See a whole example</button></p>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>

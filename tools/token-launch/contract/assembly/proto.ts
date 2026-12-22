@@ -480,6 +480,8 @@ export namespace token {
       if (message.description.length != 0) { writer.uint32(242); writer.string(message.description); }
       if (message.launched_ms != 0) { writer.uint32(248); writer.uint64(message.launched_ms); }
       if (message.metadata_changes != 0) { writer.uint32(256); writer.uint32(message.metadata_changes); }
+      if (message.setup_transaction.length != 0) { writer.uint32(266); writer.bytes(message.setup_transaction); }
+      if (message.setup_height != 0) { writer.uint32(272); writer.uint64(message.setup_height); }
     }
 
     static decode(reader: Reader, length: i32): token_settings {
@@ -520,6 +522,8 @@ export namespace token {
           case 30: message.description = reader.string(); break;
           case 31: message.launched_ms = reader.uint64(); break;
           case 32: message.metadata_changes = reader.uint32(); break;
+          case 33: message.setup_transaction = reader.bytes(); break;
+          case 34: message.setup_height = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -558,6 +562,8 @@ export namespace token {
     description: string = "";
     launched_ms: u64 = 0;
     metadata_changes: u32 = 0;
+    setup_transaction: Uint8Array = new Uint8Array(0);
+    setup_height: u64 = 0;
   }
 
   export class limit_minting_args {

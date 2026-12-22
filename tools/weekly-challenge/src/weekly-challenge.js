@@ -71,6 +71,9 @@ export const weekDates = (week) => Array.from({ length: 7 }, (_, i) => new Date(
 export const goalFor = (week) => GOALS[((week % GOALS.length) + GOALS.length) % GOALS.length];
 export const goalById = (id) => GOALS.find((g) => g.id === id) ?? null;
 
+/** The goals of the next few weeks: [{ week, starts (YYYY-MM-DD), goal }]. They take turns, so they are known ahead. */
+export const comingUp = (week, count = 3) => Array.from({ length: count }, (_, i) => ({ week: week + i + 1, starts: weekDates(week + i + 1)[0], goal: goalFor(week + i + 1) }));
+
 /** A week's days from week.json, only the ones it has (clean, so a damaged day counts as nothing). */
 export function daysOf(weekFile, week) {
   const days = weekFile?.days && typeof weekFile.days === 'object' ? weekFile.days : {};

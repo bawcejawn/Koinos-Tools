@@ -44,7 +44,7 @@ ui.show.addEventListener('click', () => {
     for (const e of examples) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'secondary';
+      b.className = ui.examples.childElementCount ? 'secondary' : ''; // the first one stands out
       b.textContent = String(e.label);
       b.addEventListener('click', () => {
         ui.input.value = JSON.stringify(e.transaction, null, 2);

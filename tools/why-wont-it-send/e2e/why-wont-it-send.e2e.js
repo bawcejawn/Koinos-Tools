@@ -50,9 +50,11 @@ test('why-wont-it-send page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(base);
     await page.fill('#address', ME);
     await page.click('#check');
-    await page.waitForSelector('#findings:not([hidden])');
-    const text = await page.textContent('#findings');
-    assert.match(text, /A send is waiting for a block/);
+    await page.waitForSelector('#result:not([hidden])');
+    const text = `${await page.textContent('#result')} ${await page.textContent('#findings')}`;
+    // One big answer first, then why, then the numbers; nothing is said twice.
+    assert.deepEqual(await page.$$eval('#result > *', (kids) => kids.slice(0, 3).map((k) => k.className || k.id)), ['answer-big', 'why', 'stat-row']);
+    assert.equal(text.match(/A send is waiting for a block/g).length, 1);
     assert.match(text, /no cancel button/);
     assert.match(text, /Mana is held/);
     assert.match(await page.textContent('#result'), /Wait before sending again/);
@@ -63,7 +65,7 @@ test('why-wont-it-send page', { timeout: 5 * 60_000 }, async (t) => {
     state.reserved = '0';
     await page.clock.runFor(10_500);
     await page.waitForFunction(() => /Clear at .*safe to send now/.test(document.querySelector('#status').textContent));
-    assert.match(await page.textContent('#findings'), /Safe to send/);
+    assert.match(await page.textContent('#result .answer-big'), /Safe to send/);
     assert.equal(await page.textContent('#watch'), 'Watch until clear');
     for (const c of node.calls) assert.ok(READS.includes(c.method), c.method);
     assert.deepEqual(seen.errors, []);
@@ -77,9 +79,9 @@ test('why-wont-it-send page', { timeout: 5 * 60_000 }, async (t) => {
     await pretendNode(page, { site, answers: answers({ pending: 0, reserved: '0', rc: '100' }) });
     await costs(page);
     await page.goto(`${base}?address=${ME}`);
-    await page.waitForSelector('#findings:not([hidden])');
-    assert.match(await page.textContent('#findings'), /Not enough Mana for a send right now[\s\S]*refills by itself in about/);
-    assert.match(await page.textContent('#findings'), /up to 0\.03 KOIN of Mana/);
+    await page.waitForSelector('#result:not([hidden])');
+    assert.match(await page.textContent('#why'), /Not enough Mana for a send right now[\s\S]*refills by itself in about/);
+    assert.match(await page.textContent('#why'), /up to 0\.03 KOIN of Mana/);
     assert.match(await page.textContent('#result'), /A send would fail right now/);
     assert.deepEqual(seen.errors, []);
     await page.close();
@@ -92,7 +94,7 @@ test('why-wont-it-send page', { timeout: 5 * 60_000 }, async (t) => {
     await costs(page);
     await page.goto(base);
     await page.click('button.try-example');
-    await page.waitForSelector('#findings:not([hidden])');
+    await page.waitForSelector('#result:not([hidden])');
     assert.equal(await page.inputValue('#address'), '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB');
     assert.ok(node.calls.some((c) => JSON.stringify(c.params ?? {}).includes('199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB')));
     assert.equal(await page.locator('button.try-example').count(), 1);

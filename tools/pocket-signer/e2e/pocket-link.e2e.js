@@ -330,6 +330,9 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     await popup.click('#disconnect');
     assert.equal(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')), null, 'Disconnect forgets the share');
     assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button left after Disconnect');
+    assert.doesNotMatch(await popup.textContent('#link-status'), /shared with/, 'no "shared" line left after Disconnect');
+    assert.match(await popup.textContent('#link-status'), /Disconnected/);
+    assert.match(await popup.textContent('#link-title'), /wants to connect/);
     await ask(await transfer(me.getAddress(), other, '9'));
     // the address must be shared again (no key is open): the share card asks, the page waits
     await popup.waitForSelector('#share-card:not([hidden])');
@@ -352,6 +355,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
       const p1 = await fresh.newPage();
       if (how.includes('3 minutes')) await p1.clock.install();
       await p1.goto(toolsUrl('allowances/'));
+      // The page's own button ("Connect Kondor to cancel") sits under the list of approvals.
+      await p1.evaluate(() => { document.querySelector('#results').hidden = false; });
       await p1.click('#connect');
       await p1.waitForSelector('#kondor-pocket');
       assert.match(await p1.textContent('#kondor-wait-text'), /On a phone, use Pocket Signer/);

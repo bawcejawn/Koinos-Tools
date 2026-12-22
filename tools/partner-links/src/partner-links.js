@@ -22,26 +22,31 @@ export const SERVICES = Object.freeze([
   {
     id: 'a-few-pools', icon: '💧', name: 'A Few Pools', tie: 'own', url: 'https://afewpools.com/?ref=tools',
     what: 'Swap Koinos tokens across pools in one place, add liquidity, escrow deals and cross-chain swaps.',
+    goal: 'Swap, or put tokens in a pool',
     when: 'You want to swap or put tokens in a pool.',
   },
   {
     id: 'knode-games', icon: '🎮', name: 'Knode Games', tie: 'own', url: 'https://knodegames.com/',
     what: 'Games on Koinos, plus node, Mana and @name tools.',
+    goal: 'Play a game, or check a node',
     when: 'You want to play, or check a node.',
   },
   {
     id: 'koindx', icon: '🔁', name: 'KoinDX', tie: 'recommended', url: 'https://koindx.com/',
     what: 'A Koinos exchange where anyone can make a pool for any token.',
+    goal: 'Make the first pool for a token you launched',
     when: 'You launched a token and want its first pool.',
   },
   {
     id: 'koinflow', icon: '📈', name: 'KoinFlow', tie: 'recommended', url: 'https://koinflow.netlify.app/trade/UP-KOIN',
     what: 'Price charts for Koinos pairs.',
+    goal: 'See how a price moved over time',
     when: 'You want to see how a price moved over time.',
   },
   {
     id: 'koinly', icon: '🧾', name: 'Koinly', tie: 'partner', url: 'https://koinly.io/', partnerParam: 'via',
     what: 'Crypto tax reports for exchanges and many other chains.',
+    goal: 'Do your taxes for coins on other chains or exchanges',
     when: 'You hold coins on other chains or exchanges and need a tax report.',
   },
 ]);

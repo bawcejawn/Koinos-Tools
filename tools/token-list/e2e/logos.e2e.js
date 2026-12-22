@@ -42,13 +42,13 @@ test('token logos on the token list page', { timeout: 5 * 60_000 }, async (t) =>
     await page.route('**/token-list/logos.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(logos) }));
     await page.route(`**/token-list/logos/${koin.address}.png`, (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
     await page.goto(`http://127.0.0.1:${port}/token-list/`);
-    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.waitForSelector('#tokens li:nth-child(2)');
     return { page, errors, outside };
   }
 
   await t.test('a signed logo shows on its own token; the rest get a letter', async () => {
     const { page, errors, outside } = await open({ format: LOGO_FORMAT, logos: [entry] });
-    const row = page.locator('#tokens tr', { has: page.locator(`text=${koin.address}`) });
+    const row = page.locator('#tokens li.token-card', { has: page.locator(`text=${koin.address}`) });
     await page.waitForFunction(() => document.querySelector('#tokens img.token-logo')?.complete);
     assert.equal(await row.locator('img.token-logo').getAttribute('src'), `logos/${koin.address}.png`);
     assert.equal(await row.locator('img.token-logo').evaluate((img) => img.naturalWidth), 1);
@@ -63,7 +63,7 @@ test('token logos on the token list page', { timeout: 5 * 60_000 }, async (t) =>
   await t.test('a damaged logo list shows no logos and the page still works', async () => {
     const { page, errors } = await open({ format: LOGO_FORMAT, logos: [{ ...entry, file: '../../evil.png' }] });
     assert.equal(await page.locator('#tokens img').count(), 0);
-    assert.ok(await page.locator('#tokens tr').count() > 1);
+    assert.ok(await page.locator('#tokens li.token-card').count() > 1);
     assert.deepEqual(errors, []);
     await page.close();
   });

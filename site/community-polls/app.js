@@ -44,7 +44,7 @@ function fromWallet(error) {
 }
 
 const LOCKED_WHILE_BUSY = ['connect', 'open-poll', 'recent', 'older', 'read-item', 'open-item', 'deploy', 'network', 'poll', 'custom-url', 'wallet',
-  'deploy-account', 'new-owner', 'set-rule', 'propose-owner', 'accept-owner', 'announce-upgrade', 'cancel-upgrade'];
+  'deploy-account', 'new-owner', 'set-rule', 'propose-owner', 'accept-owner'];
 // Making a new poll is off on mainnet until the next build of the poll code (deployPoll refuses it too).
 const paused = () => !NEW_POLLS_ON_MAINNET && $('network').value === 'mainnet';
 function showPaused() {
@@ -110,13 +110,10 @@ async function openPoll() {
   if (!ADDRESS.test(address)) throw new Error('Paste the poll address first (step 1).');
   const p = await readPoll({ nodeUrl: net.rpc, provider: provider(net), address });
   if (!p.ok) throw new Error(`${p.reason} Its questions are not shown.`);
-  const head = await provider(net).getHeadInfo().catch(() => null);
-  const now = Number(head?.head_block_time ?? Date.now());
-  const words = describePoll(p.settings, p.upgrade, now, p.proven);
-  state.poll = { net, address, settings: p.settings, upgrade: p.upgrade };
-  const box = el('div', { class: `answer ${words.upgradeOpen || !p.proven ? 'unsure' : 'good'}` },
+  state.poll = { net, address, settings: p.settings };
+  const box = el('div', { class: `answer ${p.proven ? 'good' : 'unsure'}` },
     el('p', {}, el('strong', { text: `${plain(p.settings.name)}: a Koinos Tools community poll.` })),
-    el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
+    el('ul', {}, ...describePoll(p.settings, p.proven).map((l) => el('li', { text: l }))));
   $('about').replaceChildren(box);
   return state.poll;
 }
@@ -419,7 +416,7 @@ $('open-item').addEventListener('click', async () => {
       onStep: (s) => { step = s; say('open-status', STEPS[s] ?? s); },
     });
     unreviewOpen();
-    if (r.poll) state.poll = { ...poll, settings: r.poll.settings, upgrade: r.poll.upgrade };
+    if (r.poll) state.poll = { ...poll, settings: r.poll.settings };
     if (r.item) {
       $('item-id').value = String(r.item.id);
       await showItems([r.item], state.poll);
@@ -441,8 +438,6 @@ const OWNER_WORDS = {
   rule: 'The question\'s rule changes (only possible before its first vote).',
   propose_owner: 'The owner role is offered to that wallet; it changes when that wallet accepts.',
   accept_owner: 'You take the owner role of this poll.',
-  announce_upgrade: 'Everyone will see that new code may be uploaded from 24 hours from now, for 24 hours (it also needs the poll account\'s key).',
-  cancel_upgrade: 'The window for new code closes.',
 };
 
 function ownerButton(id, action, read = () => ({})) {
@@ -491,8 +486,6 @@ ownerButton('set-rule', 'rule', () => {
 });
 ownerButton('propose-owner', 'propose_owner', () => ({ newOwner: $('new-owner-address').value.trim() }));
 ownerButton('accept-owner', 'accept_owner');
-ownerButton('announce-upgrade', 'announce_upgrade');
-ownerButton('cancel-upgrade', 'cancel_upgrade');
 
 // ---------- make a new poll ----------
 

@@ -35,6 +35,8 @@ test('predeploy-check page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers: {} });
     await page.goto(base);
+    await page.click('#example-source');
+    await page.waitForSelector('#source-result .level-danger');
     await page.fill('#source', `import { System, authority } from "@koinos/sdk-as";\nconst KOIN = "${OLD_KOIN}";\nexport class C {\n  set(): void { System.requireAuthority(authority.authorization_type.contract_call, this.owner); }\n}`);
     await page.click('#check-source');
     await page.waitForSelector('#source-result:not([hidden])');

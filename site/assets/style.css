@@ -1241,6 +1241,7 @@ table.ticker { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 table.ticker th, table.ticker td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 table.ticker td.num { text-align: right; }
 table.ticker thead button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+li:has(> .prints) { list-style: none; }
 .ticker-links { font-weight: 400; font-size: .9rem; }
 table.ticker tbody tr:hover { background: var(--bg); }
 .change.up { color: var(--good); }
@@ -1645,3 +1646,44 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 @media (prefers-color-scheme: dark) { .mana-spot { background: linear-gradient(135deg, #3a2e0e, #221a3d); } }
 @media (max-width: 700px) { .spotlight { flex-wrap: wrap; } .spotlight .go { margin-left: 3.2rem; } }
 @media (max-width: 600px) { #stats.cards { grid-template-columns: 1fr 1fr; gap: .5rem; } }
+
+/* DAO wallet: the five-step picture, the money held, and one card per payment with where it is now */
+.dw-flow { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
+.dw-flow li { position: relative; display: grid; gap: .1rem; align-content: start; padding: .7rem .7rem; border-radius: 12px; background: var(--soft); }
+.dw-flow li > span:first-child { font-size: 1.6rem; line-height: 1; }
+.dw-flow li > span:last-child { color: var(--muted); font-size: .84rem; }
+.dw-flow li + li::before { content: "→"; position: absolute; left: -.6rem; top: 1.1rem; color: var(--accent); font-weight: 700; }
+@media (max-width: 640px) {
+  .dw-flow { grid-template-columns: 1fr; }
+  .dw-flow li { grid-template-columns: 2rem 1fr; column-gap: .5rem; }
+  .dw-flow li > span:first-child { grid-row: span 2; }
+  .dw-flow li + li::before { content: "↓"; left: 1rem; top: -.75rem; }
+}
+.dw-howto { margin: 0 0 1rem; padding-left: 1.3rem; }
+.dw-howto li { margin: .25rem 0; }
+.dw-money { display: grid; gap: .2rem; margin: 1rem 0 .6rem; padding: 1rem 1.1rem; border-radius: 14px; background: var(--soft); border: 1px solid var(--border); }
+.dw-label { color: var(--muted); font-size: .9rem; }
+.dw-big { font-size: 2rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.dw-card { border: 1px solid var(--border); border-left: 6px solid var(--accent); border-radius: 14px; background: var(--card); padding: .9rem 1.1rem; margin: 0 0 1rem; }
+.dw-card.stage-paid { border-left-color: var(--good-fill); }
+.dw-card.stage-rejected, .dw-card.stage-expired, .dw-card.stage-turnout-too-low { border-left-color: var(--muted); }
+.dw-card h4 { margin: .1rem 0 .3rem; font-size: 1.2rem; overflow-wrap: anywhere; }
+.dw-num { margin: 0; color: var(--muted); font-size: .85rem; }
+.dw-pays { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.dw-pays strong { font-size: 1.1rem; }
+.dw-stages { list-style: none; display: flex; gap: .3rem; margin: .4rem 0 .7rem; padding: 0; }
+.dw-stages li { flex: 1; text-align: center; font-size: .82rem; padding: .35rem .2rem; border-radius: 999px; background: var(--border); color: var(--muted); }
+.dw-stages li.done { background: var(--soft); color: var(--text); }
+.dw-stages li.now { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.dw-stages.is-stopped li { opacity: .55; }
+.dw-votebar { height: .8rem; border-radius: 999px; background: var(--bad-fill); overflow: hidden; }
+.dw-votebar .yes { display: block; height: 100%; background: var(--good-fill); }
+.dw-votebar .sample-yes { width: 72%; }
+.dw-vote .hint { margin: .3rem 0 .5rem; }
+.dw-you { border-top: 1px dashed var(--border); padding-top: .4rem; }
+.dw-card details { margin-top: .5rem; }
+.dw-find { margin-top: .5rem; align-items: center; }
+.dw-find input { max-width: 6rem; }
+.dw-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0 0 1rem; }
+.dw-paths a.path-tile { text-decoration: none; }
+@media (max-width: 640px) { .dw-paths { grid-template-columns: 1fr; } }

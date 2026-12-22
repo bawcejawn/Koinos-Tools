@@ -114,13 +114,14 @@ test('the shared sending pipeline (gift links, polls, DAO votes, games, egg hunt
 
 test('no tool sends through the escrow pipeline without that last look', () => {
   // Escrow and cross-chain swaps have their own audit. The claims upload reads the whole contract back afterwards.
-  const own = new Set(['escrow', 'cross-chain-swap', 'airdrop-claims', 'kit']);
+  const own = new Set(['escrow', 'cross-chain-swap', 'airdrop-claims']);
   const root = new URL('../../', import.meta.url);
   const wrong = [];
   for (const tool of readdirSync(root)) {
     const src = new URL(`${tool}/src/`, root);
     if (own.has(tool) || !existsSync(src)) continue;
     for (const f of readdirSync(src).filter((n) => n.endsWith('.js'))) {
+      if (`${tool}/${f}` === 'kit/landed.js') continue; // the last look itself
       const text = readFileSync(new URL(f, src), 'utf8');
       if (/import \{[^}]*\bsignAndSend\b[^}]*\} from '[^']*escrow\/src\/escrow\.js'/.test(text)) wrong.push(`${tool}/${f}`);
     }

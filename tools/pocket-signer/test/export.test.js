@@ -129,8 +129,17 @@ test('the ?koin= link for test chains only works when the page runs on this comp
 
 test('the address-bar check sits right above the key box, every time', () => {
   const html = readFileSync(join(ROOT, 'tools/pocket-signer/app/index.html'), 'utf8');
-  assert.match(html, /<p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer\.pages\.dev<\/strong>[^<]*<\/p>\s*<label for="key-input">/);
+  // One line, with the "Why?" fold right under it, then the key box (redesign 2026-12-22: said once, next to the box).
+  assert.match(html, /<p class="address-check">Only type your key at <strong>pocket-signer\.pages\.dev<\/strong>\. Check the address bar first\.<\/p>\s*<details class="why">\s*<summary>Why\?<\/summary>\s*<p>[^<]*close the tab[^<]*<\/p>\s*<\/details>\s*<label for="key-input">/);
   assert.equal(html.match(/address-check/g).length, 1);
+  assert.equal(html.match(/pocket-signer\.pages\.dev/g).length, 1, 'the address rule is said once, next to the key box');
+  // The first screen: two pills only (the scoreboard asked for a short first screen); hidden once a key is open.
+  const facts = html.match(/<ul class="facts"[^>]*>([\s\S]*?)<\/ul>/)[1];
+  assert.equal(facts.match(/<li>/g).length, 2);
+  assert.match(readFileSync(join(ROOT, 'tools/pocket-signer/app/pocket.css'), 'utf8'), /body\.key-open header \.facts \{ display: none; \}/);
+  // The wipe rule is said once, next to Disconnect.
+  assert.equal(html.split('How Pocket Signer keeps your key safe')[0].match(/wipe/g).length, 1, 'once on the page (the folded safety notes say it again)');
+  assert.match(html, /id="disconnect"[^>]*>Disconnect<\/button>\s*<\/div>\s*<p class="hint" id="idle-note">[^<]*wipe the key/);
 });
 
 test('Cloudflare headers: never in a frame, no opener cut (the Connect wallet link needs it)', async () => {

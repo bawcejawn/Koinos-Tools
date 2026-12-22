@@ -47,23 +47,25 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste the address of the wallet you think was hacked, or press <strong>Connect wallet</strong>.</li>
-      <li>Go down the plan in order. Each <strong>Open</strong> button opens the page for that step, filled in for your wallet.</li>
-      <li>Tick <strong>Done</strong> as you go.</li>
+      <li>Do the step marked <strong>Do this now</strong>. Its <strong>Open</strong> button opens the page for it.</li>
+      <li>Tick <strong>Done</strong>, and the next step lights up.</li>
+      <li>Want each page filled in? Paste the address of the wallet you think was hacked under the plan, or press <strong>Connect wallet</strong>.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase, and nobody real ever will. Anyone who offers to recover your coins for a fee is a scammer.</p>
 
     <section class="app-card" aria-label="Your plan">
+      <h2>What do I do right now?</h2>
+      <p id="plan-count" class="plan-count" aria-live="polite"></p>
+      <progress id="plan-bar" class="plan-bar" value="0" max="7" aria-label="Steps done"></progress>
+      <ol id="plan" class="hack-plan"></ol>
       <div class="form">
-        <label for="address">The wallet you think was hacked (optional)</label>
+        <label for="address">Open every step for my wallet <span class="hint">(optional: the address you think was hacked)</span></label>
         <div class="row">
           <input id="address" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
           <button id="use" type="button">Use this wallet</button>
         </div>
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
-      <p id="plan-count" class="hint"></p>
-      <ol id="plan" class="hack-plan"></ol>
     </section>
 
     <details>

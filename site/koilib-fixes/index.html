@@ -20,7 +20,9 @@
   <meta name="description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
 <body>
@@ -42,32 +44,6 @@
         <p class="example"><strong>Example:</strong> a game sends 3 moves in a row. Without the fixes the 2nd fails with “error 104”. With them, each move holds only the Mana it needs, and all 3 go through.</p>
       </section>
     </div>
-    <details>
-      <summary>Before and after, side by side</summary>
-      <table>
-        <tr><th>Problem today</th><th>With the fixes</th></tr>
-        <tr>
-          <td><strong>The app freezes.</strong> If a Koinos node stops answering, koilib waits forever.</td>
-          <td>Every call gives up after 10 seconds (30 when sending) and tries the next node.</td>
-        </tr>
-        <tr>
-          <td><strong>“insufficient pending account resources” (error 104).</strong> Each transaction is allowed
-            <em>all</em> your Mana, and Koinos holds it for about 3 minutes, so your next transaction fails.</td>
-          <td>The transaction is first tried on the node without sending it. Its Mana limit is set just above
-            what it really used. On our test chain, a token transfer reserved 0.0044 Mana instead of all 100, and three
-            transfers in a row all went through.</td>
-        </tr>
-        <tr>
-          <td><strong>A transaction sent twice.</strong> After a node failure, koilib could resend to another node.</td>
-          <td>Never resent. You get the transaction id to check first.</td>
-        </tr>
-        <tr>
-          <td><strong>Errors nobody understands</strong>, like <code>{"error":"insufficient pending account resources","code":104}</code>.</td>
-          <td>“Your Mana is still held for an earlier transaction that is not final yet. Nothing was sent.”</td>
-        </tr>
-      </table>
-    </details>
-
 
     <h2>How to use it</h2>
     <ol class="steps">
@@ -98,7 +74,36 @@ const { mana, reserved, available } = await getMana(provider, address);
 console.log(`Free Mana now: ${formatMana(available)}`);</pre></div>
       </li>
     </ol>
-    <p>Good to know: the wallet asks to approve twice (once for the practice run, once for real). The practice copy is
+
+    <section class="viewer-app dev-app" aria-label="The tool">
+      <h2>What keeps going wrong in your app?</h2>
+      <div class="dev-picks" role="group" aria-label="Pick a problem">
+        <button type="button" class="path-tile" data-problem="mana" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔋</span><strong>The second send fails</strong><span>“insufficient pending account resources”, error 104</span></button>
+        <button type="button" class="path-tile" data-problem="freeze" aria-pressed="false"><span class="path-icon" aria-hidden="true">🧊</span><strong>The app freezes</strong><span>A spinner that never ends</span></button>
+        <button type="button" class="path-tile" data-problem="twice" aria-pressed="false"><span class="path-icon" aria-hidden="true">👯</span><strong>Something was sent twice</strong><span>After a node went down</span></button>
+      </div>
+      <div class="versus" id="versus" aria-live="polite">
+        <div class="versus-card bad"><h3>koilib today</h3><ol id="today-steps"></ol><p id="today-end" class="versus-end"></p></div>
+        <div class="versus-card good"><h3>With the fixes</h3><ol id="fixed-steps"></ol><p id="fixed-end" class="versus-end"></p></div>
+      </div>
+      <p class="hint">What we saw on our own test chain. This page sends nothing.</p>
+
+      <h2>Got an error nobody understands?</h2>
+      <div class="form">
+        <label for="error-text">Paste the error message</label>
+        <textarea id="error-text" rows="3" maxlength="4000" placeholder='{"error":"insufficient pending account resources","code":104}' spellcheck="false" autocomplete="off"></textarea>
+        <div class="dev-row">
+          <button id="explain" type="button">What does it mean?</button>
+          <button type="button" class="chip" data-error='{"error":"insufficient pending account resources","code":104}'>Try error 104</button>
+          <button type="button" class="chip" data-error="invalid account nonce">Try “invalid account nonce”</button>
+          <button type="button" class="chip" data-error="insufficient rc">Try “insufficient rc”</button>
+        </div>
+      </div>
+      <p id="meaning" class="dev-answer" role="status" aria-live="polite" hidden></p>
+      <p class="hint">Your app can say this by itself: that is <code>explainError</code> in step 2 below.</p>
+    </section>
+
+    <p class="notice"><strong>Good to know:</strong> the wallet asks to approve twice (once for the practice run, once for real). The practice copy is
       thrown away straight after and can never be sent. Nothing here ever sees a private key.</p>
 
     <h2>More</h2>

@@ -130,6 +130,7 @@ test('transaction explainer on a local chain', { timeout: 25 * 60_000 }, async (
     await page.click('#examples button:nth-of-type(3)');
     await page.waitForFunction(() => /Nothing was signed or sent/.test(document.querySelector('#status')?.textContent ?? ''));
     assert.match(await page.textContent('#verdict'), /Do not sign this until you understand it/);
+    assert.match(await page.textContent('#verdict .answer-big'), /Do not sign\./);
     assert.equal(nodeCalls.length, 0);
 
     // The real transaction, read with the local chain.

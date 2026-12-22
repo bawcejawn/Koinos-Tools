@@ -4,13 +4,11 @@ A no-code way to launch a Koinos token from one open, checked template, with opt
 taxes, a team share, capped minting, launch limits, a trading start and on-chain links. Every option is
 on chain for anyone to read. Page: <https://koinos-tools.pages.dev/token-launch/>
 
-**On Koinos mainnet the page offers a fixed supply with locked code for now.** Capped minting, a team share and an
-unlocked launch are paused there until the next version of the token code; test chains offer everything.
-
-## The template: `koinos-tools-launch-token/2`
+## The template: `koinos-tools-launch-token/3`
 
 Builds 1 to 3 (`koinos-tools-launch-token/1`, fixed supply and taxes only) stay recognized in
-`TEMPLATE_CODE`; tokens already launched keep running them. Build 4 is template /2.
+`TEMPLATE_CODE`; tokens already launched keep running them. Builds 4 to 6 are template /2
+(the options below); build 7 is /3, which adds the checked launch and safer owner actions.
 
 An AssemblyScript KCS-4 token (MIT). Its KCS-4 part follows the Koinos Box token v1.1.1 by Julián
 González (MIT, `@koinosbox/contracts` 3.0.0), so wallets, explorers and pools read it the same way.
@@ -19,6 +17,7 @@ Every launched token runs the same code, so tools recognise it by its SHA-256
 
 | Rule | How it is enforced |
 |---|---|
+| Checked launch | `initialize` refuses an address that holds any record from other code, and saves its transaction id and height (`setup_transaction`, `setup_height`). `checkLaunchProof` reads that transaction back: a token launched with its code locked can prove its supply. One launched unlocked never can, and the pages say so. |
 | Fixed supply (default) | All tokens are made by `initialize`. With `mint_cap` 0, `mint` always fails. |
 | Capped minting (option) | `mint_cap` at least the launch supply and `mint_end_ms` within 10 years. Only the owner mints, only below the cap (`minted` counts every token ever made, so burns never make room) and before the end. `limit_minting` only lowers the cap and moves the end sooner. Giving up ownership ends minting. |
 | Team share (option) | Extra tokens held by the token's own address (`balance_of(token)` shows them). `claim_team` (anyone may call) pays what has unlocked to `team_wallet` only, linearly to `team_end_ms` (at least 30 days, at most 10 years), nothing before `team_cliff_ms`. Nothing else can move, approve or burn them, not even the token address's key. |
@@ -33,6 +32,7 @@ Every launched token runs the same code, so tools recognise it by its SHA-256
 | Not taxed | Wallet to wallet, pool to pool, and anything from or to a tax-free address. |
 | Where the tax goes | The tax wallet (`tax_to`), or burned (supply falls) when it is empty. |
 | Code lock | Uploaded with `authorizes_upload_contract`; `authorize` refuses new code once `code_locked` is set, otherwise needs the token address's own signature. `initialize` refuses an upload without that switch. |
+| Owner actions | Only the owner's own transaction. The settings are read again after the owner's authority was checked. |
 | Owner powers | Lower taxes, list up to 50 pools (addresses with contract code only) and 50 tax-free addresses, change `tax_to`, lock the code, hand over or give up ownership, and the one-way option changes above. Nothing else: no pause, no blacklist, no moving anyone's tokens. |
 
 Why the sell tax is "on top": the pools on Koinos move exactly the amount they priced and do not

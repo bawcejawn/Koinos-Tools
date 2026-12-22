@@ -22,29 +22,17 @@
   <header>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📲</span><h1>Pocket Signer</h1></div>
     <p class="tagline">Open your own key on your phone, sign, then disconnect.</p>
-    <ul class="facts" aria-label="At a glance"><li>Your key stays on this phone</li><li>One touch with your fingerprint</li><li>Nothing kept after Disconnect</li><li>Check before every signature</li><li>No server, no account</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Your key stays on this phone</li><li>A check before every signature</li></ul>
   </header>
   <main class="guide">
-    <p class="where" id="where">Only type your key at <strong id="origin-name">this exact address</strong>. Bookmark it, or add it to your home screen. Pocket Signer never asks for your key anywhere else, and no one from it will ever message you for it.</p>
-
     <section class="app-card link-card" id="link-card" aria-labelledby="link-title" hidden>
-      <h2 id="link-title">Connected to <span id="link-name"></span></h2>
-      <p>This tab is linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. Your key stays here: you check every request below and press Sign yourself.</p>
-      <p class="hint">Each time you come back to this tab, check the address bar still says <strong>pocket-signer.pages.dev</strong> before you type a key or password.</p>
+      <h2 id="link-title"><span id="link-name"></span> <span id="link-state">wants to connect</span></h2>
+      <p class="hint">Linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. You check each request here and press Sign yourself; your key never leaves this tab.</p>
+      <p class="hint">Coming back to this tab? Check the address bar first.</p>
       <p class="status" id="link-status" role="status"></p>
       <div id="back-box" hidden>
         <button id="back-to-site" type="button" class="big-button">Back to <span id="back-name"></span></button>
-        <p class="hint">If nothing happens, switch back with your browser's tab button. Keep this tab open: closing it wipes your key.</p>
-      </div>
-    </section>
-
-    <section class="app-card" id="share-card" aria-labelledby="share-title" hidden>
-      <h2 id="share-title">Share your address?</h2>
-      <p>The site that opened this tab asks for your wallet address (public, safe to share). It never gets your key.</p>
-      <p class="hint" id="share-needs-key">Open your key below first.</p>
-      <div class="row">
-        <button id="share-yes" type="button" disabled>Share my address</button>
-        <button id="share-no" type="button" class="secondary">Don't share</button>
+        <p class="hint">If nothing happens, switch back with your browser's tab button. Keep this tab open until you are done.</p>
       </div>
     </section>
 
@@ -59,9 +47,11 @@
           <button id="forget-saved" type="button" class="danger-button">Forget the saved key</button>
         </details>
       </div>
-      <p class="fingerprint-tip" id="fingerprint-tip" hidden>👆 <strong>One-touch sign-in:</strong> open your key once below, then press "Save with fingerprint". Next time, your fingerprint opens it.</p>
-      <p>Paste your private key, or open a backup file. It stays in this tab only and is wiped when you press Disconnect or close the tab. By opening a key you agree to the <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms</a>.</p>
-      <p class="hint address-check">Before you type your key, check the address bar says <strong>pocket-signer.pages.dev</strong>. If it says anything else, close the tab.</p>
+      <p class="address-check">Only type your key at <strong>pocket-signer.pages.dev</strong>. Check the address bar first.</p>
+      <details class="why">
+        <summary>Why?</summary>
+        <p>Fake copies of key pages look exactly like the real one. If the address bar says anything else, close the tab. Bookmark this page or add it to your home screen. Pocket Signer never asks for your key anywhere else, and no one from it will ever message you for it.</p>
+      </details>
       <label for="key-input">Private key</label>
       <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Starts with 5, K or L" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
       <p class="hint">If your phone offers to save this as a password, say Never. After pasting, clear your clipboard.</p>
@@ -70,6 +60,7 @@
         <label class="file-button secondary" for="key-file">Open a backup file</label>
         <input id="key-file" type="file" accept=".txt,text/plain" hidden>
       </div>
+      <p class="hint">Your key stays in this tab only. By opening a key you agree to the <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms</a>.</p>
       <div id="unlock-box" hidden>
         <p>This backup is locked with a password.</p>
         <label for="unlock-password">Backup password</label>
@@ -79,6 +70,7 @@
           <button id="unlock-cancel" type="button" class="secondary">Cancel</button>
         </div>
       </div>
+      <p class="fingerprint-tip" id="fingerprint-tip" hidden>👆 After you open your key, press "Save with fingerprint": next time one touch opens it.</p>
       <details class="advanced">
         <summary>No key yet?</summary>
         <p>Make a new key on this phone. Save its backup file right away: without it, the coins are gone if you lose this phone.</p>
@@ -87,24 +79,26 @@
       <p class="status" id="open-status" role="status"></p>
     </section>
 
+    <section class="app-card" id="share-card" aria-labelledby="share-title" hidden>
+      <h2 id="share-title">Share your address with <span id="share-site">this site</span>?</h2>
+      <p class="hint">Step 2 of 2. Your address is public and safe to share. <span id="share-site2">The site</span> never gets your key.</p>
+      <p class="status bad" id="share-needs-key">Step 1 first: open your key above.</p>
+      <div class="row">
+        <button id="share-yes" type="button" disabled>Share my address</button>
+        <button id="share-no" type="button" class="secondary">Don't share</button>
+      </div>
+    </section>
+
     <section class="app-card" id="wallet-card" aria-labelledby="wallet-title" hidden>
       <h2 id="wallet-title">Your wallet</h2>
+      <p class="balance" id="balance">Reading your balance…</p>
       <p class="addr" id="address"></p>
       <div class="row">
         <button id="copy-address" type="button" class="secondary copy-small">Copy address</button>
-        <button id="disconnect" type="button" class="danger-button">Disconnect</button>
+        <button id="disconnect" type="button" class="danger-outline">Disconnect</button>
       </div>
+      <p class="hint" id="idle-note">Disconnect, closing this tab or 5 minutes with no taps wipe the key from this tab.</p>
       <p class="status bad" id="backup-first" hidden>⚠️ New key made. Save its backup file now (below): until then its address is not shared or copied, because coins sent to it would be lost if this tab closes. Then you can save it with your fingerprint.</p>
-      <p id="balance">Reading your balance…</p>
-      <p class="hint" id="idle-note">Disconnects by itself after 5 minutes with no taps.</p>
-      <div class="fingerprint-offer" id="fingerprint-box">
-        <h3>👆 Open with your fingerprint next time</h3>
-        <p id="fingerprint-saved" class="ok" hidden>This key is saved on this phone. Next time, press "Open with fingerprint".</p>
-        <p>Saves this key on this phone, locked by your fingerprint (or face or phone PIN). Next time, one touch opens it. The locked copy never leaves this phone and is useless without your fingerprint. Keep your backup too: a lost phone takes the saved copy with it. (If your passkeys sync with Google or iCloud, the locked copy still stays only on this phone.)</p>
-        <p class="hint">Pocket Signer never sees or stores your fingerprint: your phone checks it inside its own lock. <a href="legal.html#fingerprint" target="_blank" rel="noopener noreferrer">How the lock works</a></p>
-        <button id="save-fingerprint" type="button">Save with fingerprint</button>
-        <p class="status" id="fingerprint-status" role="status"></p>
-      </div>
       <details class="advanced" id="backup-box">
         <summary>Save a backup of this key</summary>
         <p>The backup file is locked with a password you choose. Without the password, the file is useless, and nobody can get the password back for you: write it down somewhere safe.</p>
@@ -161,6 +155,19 @@
         <button id="cancel" type="button" class="secondary">Cancel</button>
       </div>
       <p class="status" id="check-status" role="status"></p>
+    </section>
+
+    <section class="app-card fingerprint-offer" id="fingerprint-box" aria-labelledby="fingerprint-title" hidden>
+      <h2 id="fingerprint-title">👆 Open with your fingerprint next time</h2>
+      <p class="hint">One touch opens this key here. The locked copy never leaves this phone.</p>
+      <p id="fingerprint-saved" class="ok" hidden>This key is saved on this phone. Next time, press "Open with fingerprint".</p>
+      <button id="save-fingerprint" type="button">Save with fingerprint</button>
+      <p class="status" id="fingerprint-status" role="status"></p>
+      <details class="advanced">
+        <summary>How the fingerprint lock works</summary>
+        <p>Saves this key on this phone, locked by your fingerprint (or face or phone PIN). Next time, one touch opens it. The locked copy never leaves this phone and is useless without your fingerprint. Keep your backup too: a lost phone takes the saved copy with it. (If your passkeys sync with Google or iCloud, the locked copy still stays only on this phone.)</p>
+        <p class="hint">Pocket Signer never sees or stores your fingerprint: your phone checks it inside its own lock. <a href="legal.html#fingerprint" target="_blank" rel="noopener noreferrer">How the lock works</a></p>
+      </details>
     </section>
 
     <section class="app-card" id="proof-card" aria-labelledby="proof-title" hidden>

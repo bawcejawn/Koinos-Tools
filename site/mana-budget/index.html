@@ -20,6 +20,7 @@
   <meta name="description" content="One function an app calls to tell a player how many actions their Mana allows now and when it refills.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -50,16 +51,22 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Press <strong>Connect wallet</strong>, or paste any Koinos address.</li>
-      <li>Type the Mana one action uses (the Mana calculator shows real costs), and pick a word for it.</li>
+      <li>Your action uses more or less than 0.03 Mana? Open <strong>Yours is different?</strong> and type it (the Mana calculator shows real costs).</li>
       <li>Press <strong>Check</strong>: you see the actions left now, a day, and the wait for one more.</li>
       <li>Copy the code example into your app to show the same line to your players.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Mana budget helper">
+      <h2>How many moves does your player have left?</h2>
+      <p>For people who make games and apps: show this one line to your players, so a move never fails with no clue why.</p>
+      <div class="try-it">
+      <div>
       <div class="form">
-        <label for="address">Koinos address</label>
+        <label for="address">A player's Koinos address</label>
         <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <details id="cost-box">
+        <summary>One move uses 0.03 Mana. Yours is different?</summary>
         <label for="cost">Mana one action uses</label>
         <input id="cost" type="text" inputmode="decimal" value="0.03" autocomplete="off" spellcheck="false" maxlength="14">
         <label for="action">Call it a</label>
@@ -69,8 +76,18 @@
           <option value="send">send</option>
           <option value="vote">vote</option>
         </select>
+        </details>
         <button id="check" type="button">Check</button>
       </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <figure class="sample live" data-until="result" aria-label="An example of the line in a game">
+        <figcaption class="sample-tag">Example, inside a game</figcaption>
+        <div class="look-site"><div class="look-bar">Your game</div>
+          <div class="look-page"><p class="sample-big">41 moves left</p><p>1 more every 3 min.</p><span class="look-button">Play</span></div></div>
+      </figure>
+      </div>
+      <div id="result" hidden></div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -79,8 +96,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
-      <div id="result" hidden></div>
     </section>
 
     <h2>Code example</h2>
