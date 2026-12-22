@@ -81,7 +81,10 @@ test('producer report cards', { timeout: 5 * 60_000 }, async (t) => {
   await page.route('**/health-board/data/history.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ format: HISTORY_FORMAT, entries }) }));
   await page.route('**/health-board/data/latest.json', (route) => route.fulfill({ status: 404, body: 'none' }));
   await page.goto(`http://127.0.0.1:${port}/health-board/`);
-  await page.waitForFunction(() => /VHP/.test(document.querySelector('#producers')?.textContent ?? ''), null, { timeout: 60_000 });
+  // The cards show first and fill in as each producer's VHP arrives: wait for all three, not for the word "VHP",
+  // which the "Its VHP was not read" line has too.
+  await page.waitForFunction(() => document.querySelectorAll('#producers .card').length === 3
+    && !/VHP was not read/.test(document.querySelector('#producers').textContent), null, { timeout: 60_000 });
 
   const cards = page.locator('#producers .card');
   assert.equal(await cards.count(), 3);

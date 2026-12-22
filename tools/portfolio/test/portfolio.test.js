@@ -9,6 +9,7 @@ import { mainnetNode } from './helpers.js';
 import { REAL as AFP_REAL } from '../../koin-usd-price/test/fixtures.js';
 import { bytesToBase64url, base58Decode } from '../../upgrade-transparency/src/upgrades.js';
 import { buildKnowledge, encodeMessage } from '../../wallet-scanner/src/scanner.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 import {
   KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatUsd, formatUsdPrice,
   readHoldings, readPortfolio, readPrices, valueHoldings,
@@ -46,7 +47,8 @@ test('prices: a pool that cannot be read is named, the others still count', asyn
   assert.ok(p.koinUsd);
 });
 
-test('prices: with A Few Pools, the deeper pool sets the price and the KOIN dollar price counts A Few Pools too', async () => {
+test('prices: with A Few Pools, the deeper pool sets the price and the KOIN dollar price counts A Few Pools too', async (t) => {
+  skipWaits(t);
   // Real mainnet answers: KoinDX from the swap and quote fixture, A Few Pools' KOIN/vUSDT and KOIN/vUSDC pools
   // from the KOIN price fixture. Live on 2026-12-16 the portfolio said "the dollar value could not be read"
   // while the KOIN price page read $0.0176 from A Few Pools: the portfolio only looked at KoinDX.

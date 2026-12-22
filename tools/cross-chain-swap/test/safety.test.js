@@ -14,6 +14,7 @@ import {
   planActions, sameTerms,
 } from '../src/swap.js';
 import { NATIVE } from '../src/evm.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 const HOUR = 3600_000;
 const NOW = 1_800_000_000_000;
@@ -487,7 +488,8 @@ test('AB-120: readKoinosHtlc on Koinos mainnet refuses any lock contract but the
   assert.match(silent.reason, /did not say which chain/);
 });
 
-test('AB-120 review: coins already locked can always be finished: a claim or refund reads an unlisted mainnet lock contract', async () => {
+test('AB-120 review: coins already locked can always be finished: a claim or refund reads an unlisted mainnet lock contract', async (t) => {
+  skipWaits(t);
   const { readKoinosHtlc } = await import('../src/koinos.js');
   const { MAINNET_CHAIN_ID_B64URL } = await import('../../kit/src/chain-id.js');
   const provider = { getChainId: async () => MAINNET_CHAIN_ID_B64URL };
