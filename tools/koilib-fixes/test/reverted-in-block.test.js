@@ -233,8 +233,6 @@ test('after a send nobody could confirm, the pages leave no button that would se
   const page = (id) => readFileSync(new URL(`../../../site/${id}/app.js`, import.meta.url), 'utf8');
   assert.match(page('gift-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) hidePreview\(\);/);
   assert.match(page('pay-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) state\.paid = null;/);
-  // paid, but the node's history lags: the amount from the block counts, so Pay never asks for the same money again
-  assert.match(page('pay-links'), /payments\.some\(\(p\) => p\.txId === r\.transactionId\)\) return;[\s\S]*?state\.paid = \{ \.\.\.state\.paid, status: r\.status, paid: r\.paid \};/);
   // a stamp the block refused was sent and used Mana: never "raise the Mana limit"
   assert.match(page('proof-of-when'), /const words = \(e\) => \(e\?\.revertedInBlock \? e\.message :/);
   assert.match(page('names'), /if \(e\?\.unconfirmed\) state\.checked = null;/);

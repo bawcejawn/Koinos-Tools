@@ -12,6 +12,7 @@ const RECEIPT_MS = 20_000; // and never longer than this in all: a swap claim ma
 function unconfirmed(id, retryNote, cause) {
   const error = new Error(`It was sent (transaction ${id}), but the result is not confirmed. ${retryNote}`, { cause });
   error.unconfirmed = true;
+  error.transactionId = id;
   return error;
 }
 

@@ -171,6 +171,48 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await context.close();
   });
 
+  for (const blind of [false, true]) await t.test(`a payment its block kept, while the node's history is behind${blind ? ' and its amount cannot be read' : ''}: Pay never comes back for the same money`, async () => {
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    const { page, problems, context } = await open(again.search, jo);
+    let sends = 0;
+    let behind = false;
+    const reply = (route, id, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, ...body }) });
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const { id, method, params } = JSON.parse(route.request().postData());
+      if (method === 'chain.submit_transaction' && params.broadcast !== false) { sends += 1; behind = true; }
+      if (behind && method === 'account_history.get_account_history') return reply(route, id, { result: {} });
+      if (behind && blind && method === 'block_store.get_blocks_by_id') return reply(route, id, { error: { code: -32603, message: 'busy' } });
+      return route.fallback();
+    });
+    const paidLine = () => page.textContent('#paid-status');
+    const look = async () => {
+      await page.click('#check');
+      await page.waitForFunction(() => !/Looking/.test(document.getElementById('paid-status').textContent));
+    };
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    await page.click('#pay-now');
+    const expected = blind ? /^Your payment is in block \d+, but the node does not list it yet\. Do not pay again/ : /^✅ Paid: 2\.5 \S+ arrived \(in block \d+; the history list catches up/;
+    await page.waitForFunction((src) => new RegExp(src).test(document.getElementById('paid-status').textContent), expected.source, { timeout: 90_000 });
+    assert.match(await page.textContent('#pay-status'), /^Paid 2\.5 \S+ \(block \d+\)/);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    await look();
+    assert.match(await paidLine(), expected, 'the same after Check again');
+    assert.equal(await page.isDisabled('#pay-now'), true, 'and Pay is still off');
+    behind = false;
+    for (let i = 0; i < 30 && !/first from/.test(await paidLine()); i += 1) {
+      await look();
+      await new Promise((r) => { setTimeout(r, 1000); });
+    }
+    assert.match(await paidLine(), /✅ Paid: 2\.5 \S+ arrived \(first from /, 'the history caught up');
+    assert.equal(await page.isVisible('#receipt-box'), true);
+    assert.equal(sends, 1);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   await t.test('a damaged link pays nothing and says why', async () => {
     const bad = new URL(link);
     bad.searchParams.set('id', 'x');

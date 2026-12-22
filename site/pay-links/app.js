@@ -10,7 +10,7 @@ import {
   readRequestLink, readRequestToken, requestLink, typedAmount,
 } from '../lib/tools/pay-links/src/request.js';
 import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
-import { NETWORKS, describeError, payRequest } from '../lib/tools/pay-links/src/pay.js';
+import { NETWORKS, describeError, payRequest, withMyPayment } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addTimes } from '../lib/tools/wallet-history/src/history.js';
@@ -24,7 +24,7 @@ import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null };
+const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, mine: null }; // mine: the payment this page just sent (withMyPayment)
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -213,25 +213,31 @@ async function refreshPaid() {
   const req = state.request;
   const { rpc: url } = net();
   say('paid-status', 'Looking for the payment…');
-  const r = await findPayment(url, req, state.token.raw);
+  const seen = await findPayment(url, req, state.token.raw);
   // When each payment arrived, for the receipt. A node that cannot say leaves the date out.
-  if (r.status === 'paid') {
-    const found = r.payments.map((p) => ({ kind: 'tx', id: p.txId }));
+  if (seen.status === 'paid') {
+    const found = seen.payments.map((p) => ({ kind: 'tx', id: p.txId }));
     await addTimes(url, found);
-    r.payments.forEach((p, i) => { p.time = found[i].time ?? null; });
+    seen.payments.forEach((p, i) => { p.time = found[i].time ?? null; });
   }
-  state.paid = r;
+  // A payment this page just sent counts before the history lists it, so nobody is asked for the same money twice.
+  const { result: r, mine, waiting } = withMyPayment(seen, state.token.raw, state.mine);
+  state.mine = mine;
+  state.paid = waiting ? null : r;
   const t = state.token;
-  if (r.status === 'paid') {
-    const p = r.payments[0];
-    say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (first from ${p.from}).`, 'ok');
+  if (waiting) {
+    say('paid-status', mine.blockNumber
+      ? `Your payment is in block ${mine.blockNumber}, but the node does not list it yet. Do not pay again: press Check again in a minute.`
+      : 'Your payment is not listed yet. It may still arrive, so Pay stays off for 10 minutes after you sent it. Press Check again in a minute.', 'warn');
+  } else if (r.status === 'paid') {
+    say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (${mine ? `in block ${mine.blockNumber}; the history list catches up in a minute` : `first from ${r.payments[0].from}`}).`, 'ok');
   } else if (r.status === 'part') {
     say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${req.amount} ${t.symbol} so far.`, 'warn');
   } else {
     say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
-  drawReceipt(r);
-  $('unchecked-row').hidden = r.complete || r.status === 'paid';
+  drawReceipt(seen);
+  $('unchecked-row').hidden = r.complete || r.status === 'paid' || waiting;
   if ($('unchecked-row').hidden) $('unchecked-ok').checked = false;
   updatePayButton();
 }
@@ -372,28 +378,16 @@ $('pay-now').addEventListener('click', async () => {
     box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
+    state.mine = { txId: r.transactionId, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived };
     try {
       await refreshPaid();
     } catch {
-      state.paid = null; // paid, but nobody could look: Pay stays off until Check has
-      say('paid-status', 'The payment is in its block, but the node did not answer the last look. Press Check again in a minute.', 'warn');
-      return;
-    }
-    if (state.paid.payments.some((p) => p.txId === r.transactionId)) return;
-    // The block holds the payment; the node's history has not caught up yet, so never ask for the same money again.
-    if (r.status === 'unpaid') {
-      state.paid = null;
-      say('paid-status', 'The payment is in its block, but the node did not say how much arrived. Press Check again in a minute.', 'warn');
-      return;
-    }
-    state.paid = { ...state.paid, status: r.status, paid: r.paid };
-    if (r.status === 'part') {
-      say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${state.request.amount} ${t.symbol} so far (the token may keep a fee on each transfer).`, 'warn');
-    } else {
-      say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (in block ${r.blockNumber}; the history list catches up in a minute).`, 'ok');
+      state.paid = null; // paid, but nobody could look: Pay stays off until Check again has
+      say('paid-status', 'Your payment is in its block, but the node did not answer the last look. Press Check again in a minute.', 'warn');
     }
   } catch (e) {
-    if (e?.unconfirmed || step === 'confirm') state.paid = null; // it may have gone out, or did: Pay stays off until Check has looked again
+    if (e?.unconfirmed) state.mine = { txId: e.transactionId, at: Date.now() };
+    if (e?.unconfirmed || step === 'confirm') state.paid = null; // it may have gone out: Pay stays off until Check again has looked
     say('pay-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;

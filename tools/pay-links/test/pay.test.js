@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KOIN } from '../src/request.js';
-import { arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction } from '../src/pay.js';
+import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, withMyPayment } from '../src/pay.js';
 import { checkRequest, MAINNET_CHAIN_ID } from '../src/request.js';
 import { payEntry } from './helpers.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
@@ -89,4 +89,24 @@ test('payRequest stops when the receiver\'s history is too long to check, unless
   // With the box ticked it goes on (and here stops at the next step, before anything is signed).
   await assert.rejects(payRequest({ ...base, allowUnchecked: true }), (e) => !/Only the newest/.test(e.message));
   await assert.rejects(payRequest({ ...base, due: 5n * E8, readOptions: { fetchFn } }), /amount left to pay just changed/);
+});
+
+test('withMyPayment: while the history is behind, a payment just sent is counted or waited for, never asked for again', () => {
+  const none = { status: 'unpaid', paid: 0n, payments: [], complete: true };
+  const some = { status: 'part', paid: 1n * E8, payments: [{ txId: '0xold', arrived: 1n * E8 }], complete: true };
+  const raw = 5n * E8;
+  const kept = { txId: '0xme', at: 0, blockNumber: 9 };
+  assert.deepEqual(withMyPayment(none, raw, null), { result: none, mine: null, waiting: false });
+  assert.equal(withMyPayment(none, raw, { ...kept, arrived: raw }).result.status, 'paid');
+  const fee = withMyPayment(none, raw, { ...kept, arrived: 4n * E8 });
+  assert.deepEqual([fee.result.status, fee.result.paid, fee.waiting], ['part', 4n * E8, false], 'a token that keeps a fee: only the rest is left');
+  assert.equal(withMyPayment(some, raw, { ...kept, arrived: 4n * E8 }).result.status, 'paid', 'part paid before, the rest now');
+  for (const seen of [none, some]) {
+    assert.equal(withMyPayment(seen, raw, { ...kept, arrived: null }, HOLD_MS * 99).waiting, true, 'in a block, amount unknown: never offered again');
+    const lost = { txId: '0xme', at: 1000 };
+    assert.equal(withMyPayment(seen, raw, lost, 1000 + HOLD_MS - 1).waiting, true, 'it may still land');
+    assert.deepEqual(withMyPayment(seen, raw, lost, 1000 + HOLD_MS), { result: seen, mine: null, waiting: false }, 'it never landed: Pay comes back');
+  }
+  const listed = { ...some, payments: [...some.payments, { txId: '0xme', arrived: 1n }] };
+  assert.deepEqual(withMyPayment(listed, raw, { ...kept, arrived: 4n * E8 }), { result: listed, mine: null, waiting: false }, 'listed: counted once');
 });

@@ -91,7 +91,8 @@ async function checkNetwork(provider, network) {
 /**
  * Pays `request` (checked, from request.js) from `payer`, signed by `signer` (the payer's wallet), sent
  * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
- * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), status, paid, rcUsed, confirmedBy }.
+ * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), arrived (raw, or null when
+ * the node could not say), status, paid, rcUsed, confirmedBy }. Once the block kept the payment it never throws.
  */
 export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
@@ -106,7 +107,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   // Part paid already: send only what is left. The page shows that amount first (due); if the chain now
   // says something else, stop so the person sees the new amount before signing.
   const due = BigInt(raw) - before.paid;
-  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check, read the box again, then pay. Nothing was sent.');
+  if (shownDue !== undefined && BigInt(shownDue) !== due) throw new Error('The amount left to pay just changed. Press Check again, read the box, then pay. Nothing was sent.');
   const target = { token: request.token, from: payer, to: request.to, raw: due, id: request.id };
 
   const operation = await buildPayOperation(target);
@@ -140,19 +141,39 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
   let after;
   for (let i = 0; i < confirmTries; i += 1) {
-    after = await findPayment(nodeUrl, request, raw, readOptions);
-    if (after.status === 'paid') break;
+    after = await findPayment(nodeUrl, request, raw, readOptions).catch(() => after);
+    if (after?.status === 'paid') break;
     if (i + 1 < confirmTries) await sleep(confirmPauseMs);
   }
   const result = { transactionId: transaction.transaction.id, blockNumber, sent: due, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
-  if (after.status === 'paid' || after.payments.some((p) => p.txId === result.transactionId)) {
-    return { ...result, status: after.status, paid: after.paid, confirmedBy: 'history' };
-  }
+  const mine = after?.payments.find((p) => p.txId === result.transactionId);
+  if (mine) return { ...result, arrived: mine.arrived, status: after.status, paid: after.paid, confirmedBy: 'history' };
   // The receipt the block itself holds (not the one from sending, which the mempool made).
-  const inBlock = await blockReceipt(provider, blockId, result.transactionId);
-  const paid = before.paid + arrivedInReceipt(inBlock, target);
-  const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
-  return { ...result, status, paid, confirmedBy: 'block' };
+  const inBlock = await blockReceipt(provider, blockId, result.transactionId).catch(() => null);
+  const arrived = arrivedInReceipt(inBlock, target) || null; // the block kept it, so "nothing" only means nobody could say
+  const paid = (after ?? before).paid + (arrived ?? 0n);
+  return { ...result, arrived, status: statusOf(paid, raw), paid, confirmedBy: 'block' };
+}
+
+const statusOf = (paid, raw) => (paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid');
+
+/** How long a payment nobody could confirm keeps Pay off: by then it is in a block, or it never will be. */
+export const HOLD_MS = 10 * 60_000;
+
+/**
+ * What a look at the history (findPayment's answer) means when this page just sent a payment itself: a node's history
+ * can be minutes behind its blocks, and the same money must not be asked for twice. mine = { txId, at (ms), blockNumber
+ * (when its block kept it), arrived (raw, or null) }. Returns { result (with my payment counted in), mine (null once the
+ * history shows it, or it never landed), waiting (true: nobody can say yet what is left to pay) }.
+ */
+export function withMyPayment(found, raw, mine, now = Date.now()) {
+  if (!mine || found.payments.some((p) => p.txId === mine.txId)) return { result: found, mine: null, waiting: false };
+  if (mine.arrived) {
+    const paid = found.paid + mine.arrived;
+    return { result: { ...found, paid, status: statusOf(paid, raw) }, mine, waiting: false };
+  }
+  if (!mine.blockNumber && now - mine.at >= HOLD_MS) return { result: found, mine: null, waiting: false };
+  return { result: found, mine, waiting: true };
 }
 
 /** The receipt of transaction `id` as stored with block `blockId`, or null. */
