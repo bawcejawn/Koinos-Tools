@@ -9,6 +9,7 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
+import { checkedTokens, plainActions } from './lib/tools/pocket-signer/src/plain-action.js';
 import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, receiverWarnings, recentOwnHistory, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
 import { decodeTokenEvent, readHistoryPage } from './lib/tools/wallet-history/src/history.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
@@ -215,7 +216,8 @@ function clearSendForm() {
   say('check-status', '');
   $('send-done').hidden = true;
   $('explorer-link').href = '#';
-  for (const id of ['check-summary', 'check-ops', 'check-warnings']) $(id).replaceChildren();
+  for (const id of ['check-summary', 'check-ops', 'check-warnings', 'check-headline']) $(id).replaceChildren();
+  for (const id of ['check-who', 'check-note']) $(id).hidden = true;
   $('verdict').textContent = '';
   $('check-mana').textContent = '';
   $('risk-ok').checked = false;
@@ -683,15 +685,26 @@ async function showCheck(prepared, url) {
   $('verdict').textContent = 'Reading the transaction…';
   $('check-ops').replaceChildren();
   $('check-warnings').replaceChildren();
-  // Said in our own words: for a send built here, the amount, where it goes and the public note; for a page's
-  // request, who asks. The explainer below says what the transaction does.
+  $('check-details').open = false;
+  // Said in our own words, big, first (scoreboard 2026-12-22): for a send built here, the amount, where it goes and
+  // the public note; for a page's request, one sentence per action once it is read (below), and who asks.
+  // Everything else (the token, balances, raw fields, who pays the Mana) goes under "Every detail".
+  $('check-who').hidden = !prepared.who;
+  $('check-who').textContent = prepared.who ?? '';
+  $('check-note').hidden = !prepared.twiceNote;
+  $('check-note').textContent = prepared.twiceNote ?? '';
+  $('check-headline').replaceChildren(...(prepared.summary
+    ? [li('Reading what it does…')]
+    : [
+      li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
+      ...(prepared.note ? [li(`Note (public forever): ${prepared.note}`)] : []),
+    ]));
   $('check-summary').replaceChildren(...(prepared.summary
     ? prepared.summary.map((t) => li(t))
     : [
-      li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
       li(`Token: ${prepared.shown.symbol} (${prepared.shown.token}), ${prepared.shown.decimals} decimals.`),
       li(`Your balance: ${prepared.shown.balance} ${prepared.shown.symbol} now, ${prepared.shown.after} ${prepared.shown.symbol} after.`),
-      li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.'),
+      ...(prepared.note ? [] : [li('No note.')]),
     ]));
   $('check-mana').textContent = prepared.summary
     ? `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`
@@ -730,7 +743,26 @@ async function showCheck(prepared, url) {
     }
     // The verdict counts everything above, your own send's checks too, so it never reads calmer than the warnings
     // under it.
-    const own = prepared.tokenWarnings ?? [];
+    // A page's request: one plain sentence per action, from our own checked lists only (src/plain-action.js).
+    // Another receiver, coins from another wallet or a token we do not know come back as flags, shown in red.
+    let plainAll = prepared.kind !== 'app';
+    const flags = [];
+    if (prepared.kind === 'app') {
+      const tokens = checkedTokens(await loadTokenList() ?? BUILT_IN_LIST);
+      if (pending !== prepared) return;
+      const p = plainActions(r.operations, { me: session?.address, tokens, network: prepared.network });
+      plainAll = p.all;
+      const many = r.operations.length > 1;
+      $('check-headline').replaceChildren(...p.lines.map((line, i) => {
+        const n = many ? `${i + 1}. ` : '';
+        const item = li(line ? `${n}${line.text}` : `${n}${r.operations[i].text} (Pocket Signer cannot put this one into plain words: see Every detail.)`);
+        if (!line || line.flags.some((f) => f.level === 'danger')) item.classList.add('bad');
+        return item;
+      }));
+      for (const line of p.lines) if (line) flags.push(...line.flags);
+      if (flags.some((f) => f.level === 'danger')) opDanger = true;
+    }
+    const own = [...(prepared.tokenWarnings ?? []), ...flags];
     const verdict = verdictOf([...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false);
     $('verdict').className = `verdict ${verdict.level}`;
     $('verdict').textContent = verdict.text;
@@ -740,8 +772,11 @@ async function showCheck(prepared, url) {
     opDanger ||= own.some((w) => w.level === 'danger');
     const warnings = [...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
     $('check-warnings').replaceChildren(...warnings.map((w) => li(w.text, w.level)));
+    // The details open by themselves when a warning needs them, or when an action could not be put into words.
+    $('check-details').open = !plainAll || warnings.length > 0;
     blocked ||= r.findings.some((f) => f.where === 'header' && f.level === 'danger');
   } catch (e) {
+    $('check-details').open = true;
     $('verdict').textContent = `This transaction could not be explained (${plain(e)}). Press Cancel.`;
     blocked = true;
   }
@@ -934,9 +969,9 @@ async function showRequest(m) {
       chainIds,
       network: isMainnetChainId(c.chainId) ? 'mainnet' : 'test',
       rcLimit: BigInt(tx.header.rc_limit),
+      who: `${LINK.name} (${LINK.origin}) asks you to sign this.`,
+      twiceNote: 'Each signature is a real transaction the site could send. Some pages ask twice (a Mana check, then the send).',
       summary: [
-        `${LINK.name} (${LINK.origin}) asks you to sign this.`,
-        'Each signature is a real transaction this site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
         `Mana paid by: ${tx.header.payer}${tx.header.payer === s.address ? ' (you)' : ''}.`,
       ],
     });

@@ -20,6 +20,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode } from '../../kit/testing/pretend-node.js';
 import { exportSite } from '../src/export.js';
 import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
+import { VHP_MAINNET as VHP } from '../src/send-check.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const AFP_POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
@@ -132,19 +133,34 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     assert.equal(await page.evaluate(() => window.address), me.getAddress());
   });
 
-  await t.test('a pool swap shows who receives, the minimum out and who pays; Sign returns it signed by this key', async () => {
-    const pool = new Contract({ id: AFP_POOL, abi: AFP_ABI });
-    const { operation } = await pool.functions.swap({ from: me.getAddress(), token_in: KOIN_MAINNET, token_out: unlisted, amount_in: '100000000', min_out: '4242', receiver: other }, { onlyOperation: true });
-    const tx = await prepared(me.getAddress(), operation);
-    const before = await ask(tx);
+  const pool = new Contract({ id: AFP_POOL, abi: AFP_ABI });
+  const swapOp = async (more = {}) => (await pool.functions.swap({ from: me.getAddress(), token_in: KOIN_MAINNET, token_out: VHP, amount_in: '100000000', min_out: '4242', receiver: me.getAddress(), ...more }, { onlyOperation: true })).operation;
+  const readBox = async () => {
     await popup.waitForSelector('#check-card:not([hidden])');
     await popup.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent));
+    return {
+      headline: await popup.textContent('#check-headline'),
+      open: await popup.evaluate(() => document.getElementById('check-details').open),
+      verdict: await popup.getAttribute('#verdict', 'class'),
+    };
+  };
+
+  await t.test('a pool swap opens with one plain sentence from our own lists; every raw field and the payer stay under Every detail; Sign returns it signed', async () => {
+    const tx = await prepared(me.getAddress(), await swapOp());
+    const before = await ask(tx);
+    const box = await readBox();
+    assert.equal(box.headline, 'Swap 1 KOIN for at least 0.00004242 VHP, on A Few Pools. The coins go to you.');
+    assert.equal(box.open, false, 'nothing to warn about: the details stay folded');
+    assert.ok(await popup.isVisible('#check-headline'));
+    assert.ok(await popup.isHidden('#check-ops'), 'raw fields folded away');
     const ops = await popup.textContent('#check-ops');
     assert.match(ops, /swap/);
-    assert.ok(ops.includes(other), 'the receiver is shown');
-    assert.match(ops, /min_out: 4,?242|min_out: 4242/, 'the minimum out is shown');
+    assert.match(ops, /min_out: 4,?242|min_out: 4242/, 'the raw minimum out is still there under Every detail');
     assert.ok((await popup.textContent('#check-summary')).includes(`Mana paid by: ${me.getAddress()} (you)`));
-    assert.ok(await popup.isHidden('#risk-box'), 'a readable call needs no extra tick');
+    assert.ok(await popup.isHidden('#risk-box'), 'a readable call to you needs no extra tick');
+    // the order: sentence, verdict, buttons, the one-line note, then the fold
+    const order = await popup.evaluate(() => [...document.querySelectorAll('#check-card > *')].filter((e) => !e.hidden).map((e) => e.id || e.className));
+    assert.deepEqual(order.filter((x) => ['check-headline', 'verdict', 'check-note', 'check-details'].includes(x)), ['check-headline', 'verdict', 'check-note', 'check-details']);
     await popup.waitForFunction(() => !document.getElementById('sign').disabled);
     await popup.click('#sign');
     await answered(before);
@@ -153,6 +169,57 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     assert.equal(r.signed.signatures.length, 1);
     assert.equal(r.signed.id, tx.id);
     assert.ok(await popup.isVisible('#back-to-site'), '"Back to" the site after Sign');
+  });
+
+  await t.test('a swap whose coins go to someone else says so in red, opens the details and waits for the tick', async () => {
+    const before = await ask(await prepared(me.getAddress(), await swapOp({ receiver: other })));
+    const box = await readBox();
+    assert.match(box.headline, new RegExp(`The coins go to ${other}, NOT to your wallet`));
+    assert.equal(await popup.evaluate(() => document.querySelector('#check-headline li').classList.contains('bad')), true, 'in red');
+    assert.match(box.verdict, /\bdanger\b/);
+    assert.equal(box.open, true);
+    await popup.waitForSelector('#risk-box:not([hidden])');
+    await popup.waitForTimeout(1000);
+    assert.ok(await popup.isDisabled('#sign'), 'Sign waits for the tick');
+    await popup.click('#cancel');
+    await answered(before);
+  });
+
+  await t.test('a token not on our list keeps its raw number, whatever the token calls itself', async () => {
+    const before = await ask(await prepared(me.getAddress(), await swapOp({ token_out: unlisted })));
+    const box = await readBox();
+    assert.match(box.headline, new RegExp(`at least 4242 \\(raw units\\) of a token we do not know \\(${unlisted}\\)`));
+    assert.equal(box.open, true, 'a warning opens the details');
+    assert.match(await popup.textContent('#check-warnings'), /do not know the token/);
+    await popup.click('#cancel');
+    await answered(before);
+  });
+
+  await t.test('a call to a look-alike of the pool is never called A Few Pools, whatever the page says', async () => {
+    const fakePool = new Contract({ id: unlisted, abi: AFP_ABI });
+    const { operation } = await fakePool.functions.swap({ from: me.getAddress(), token_in: KOIN_MAINNET, token_out: VHP, amount_in: '100000000', min_out: '1', receiver: me.getAddress() }, { onlyOperation: true });
+    const before = await ask(await prepared(me.getAddress(), operation));
+    const box = await readBox();
+    assert.doesNotMatch(box.headline, /A Few Pools/);
+    assert.match(box.headline, /cannot put this one into plain words/);
+    assert.equal(box.open, true, 'a call we cannot say plainly opens the details');
+    await popup.click('#cancel');
+    await answered(before);
+  });
+
+  await t.test('several actions: one numbered sentence each', async () => {
+    const koin = new Contract({ id: KOIN_MAINNET, abi: utils.tokenAbi });
+    const send = (await koin.functions.transfer({ from: me.getAddress(), to: other, value: '250000000' }, { onlyOperation: true })).operation;
+    const tx = new Transaction({ options: { chainId: MAINNET_CHAIN_ID, payer: me.getAddress(), nonce: utils.encodeBase64url(new Uint8Array([0x08, 0x01])), rcLimit: '10000000' } });
+    await tx.pushOperation(send);
+    await tx.pushOperation(await swapOp());
+    await tx.prepare();
+    const before = await ask(JSON.parse(JSON.stringify(tx.transaction)));
+    await readBox();
+    const lines = await popup.$$eval('#check-headline li', (l) => l.map((x) => x.textContent));
+    assert.deepEqual(lines, [`1. Send 2.5 KOIN to ${other}.`, '2. Swap 1 KOIN for at least 0.00004242 VHP, on A Few Pools. The coins go to you.']);
+    await popup.click('#cancel');
+    await answered(before);
   });
 
   await t.test('an action Pocket Signer cannot read is a "Do not sign" that waits for the tick; Cancel refuses', async () => {

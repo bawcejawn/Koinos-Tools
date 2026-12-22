@@ -164,8 +164,11 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     await ask(tx);
     await popup.waitForSelector('#check-card:not([hidden])');
     await popup.waitForFunction(() => document.querySelector('#verdict').textContent.length > 0 && !/Reading/.test(document.querySelector('#verdict').textContent));
-    assert.match(await popup.textContent('#check-summary'), /asks you to sign this/);
+    assert.match(await popup.textContent('#check-who'), /asks you to sign this/);
     assert.match(await popup.textContent('#check-ops'), /1 KOIN/);
+    assert.match(await popup.textContent('#check-headline'), new RegExp(`^Send 1 KOIN to ${other}\\.$`), 'one plain sentence first');
+    assert.equal(await popup.evaluate(() => document.getElementById('check-details').open), false, 'a plain, warning-free request keeps the raw details folded');
+    assert.match(await popup.textContent('#check-note'), /real transaction/);
     assert.equal(await popup.textContent('#sign'), 'Sign');
     // the site's request is at the top, right under the link card, not below the wallet and send cards
     assert.equal(await popup.evaluate(() => document.querySelector('#check-card').previousElementSibling.id), 'link-card');

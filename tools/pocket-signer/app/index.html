@@ -144,17 +144,23 @@
 
     <section class="app-card check-box" id="check-card" aria-labelledby="check-title" hidden>
       <h2 id="check-title">Check before you sign</h2>
-      <ul id="check-summary"></ul>
+      <p class="hint" id="check-who" hidden></p>
+      <ul class="headline" id="check-headline"></ul>
       <p class="verdict" id="verdict"></p>
-      <ul id="check-ops"></ul>
       <ul id="check-warnings"></ul>
-      <p class="hint" id="check-mana"></p>
       <label class="check" id="risk-box" hidden><input id="risk-ok" type="checkbox"> I read the "Do not sign" warning and still want to send</label>
       <div class="row">
         <button id="sign" type="button" disabled>Sign and send</button>
         <button id="cancel" type="button" class="secondary">Cancel</button>
       </div>
       <p class="status" id="check-status" role="status"></p>
+      <p class="hint" id="check-note" hidden></p>
+      <details class="advanced" id="check-details">
+        <summary>Every detail</summary>
+        <ul id="check-summary"></ul>
+        <ul id="check-ops"></ul>
+        <p class="hint" id="check-mana"></p>
+      </details>
     </section>
 
     <section class="app-card fingerprint-offer" id="fingerprint-box" aria-labelledby="fingerprint-title" hidden>
