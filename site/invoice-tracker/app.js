@@ -4,9 +4,10 @@
 // Payments are read from the chain with the Pay me links check (account history, read only).
 
 import {
-  STATUS_WORDS, STORE_KEY, checkPayments, invoiceText, invoiceTotal, invoicesCsv, lineTotal, listFile, makeInvoice, markPaid,
-  copyOf, markUnpaid, moneyText, nextNumber, parseNumber, readList, reminderText, statusOf, waitingTotals,
+  DAMAGED_KEY, LIMITS, STATUS_WORDS, STORE_KEY, checkPayments, invoiceText, invoiceTotal, invoicesCsv, lineTotal, listFile, makeInvoice, markPaid,
+  copyOf, markUnpaid, moneyText, nextNumber, parseNumber, readList, reminderText, statusOf, today, waitingTotals,
 } from '../lib/tools/invoice-tracker/src/invoice-tracker.js';
+import { addTimes } from '../lib/tools/wallet-history/src/history.js';
 import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
@@ -48,7 +49,6 @@ function download(text, name, type) {
     a.remove();
   }, 1000);
 }
-const todayText = () => new Date().toISOString().slice(0, 10);
 
 // ---- the saved list ----
 function store() {
@@ -67,14 +67,37 @@ async function load() {
   } catch {
     text = null;
   }
+  // The next save writes over the list, so one that could not be read whole is put aside first: nothing is lost.
+  const putAside = () => {
+    try {
+      localStorage.setItem(DAMAGED_KEY, text);
+    } catch {
+      // no room: the button below still has nothing newer to offer
+    }
+  };
   try {
     const { invoices, dropped } = await readList(text, { base: PAY_BASE });
     state.invoices = invoices;
-    if (dropped) say('list-status', `${dropped} saved invoice(s) were damaged and left out.`, 'bad');
+    if (dropped) {
+      putAside();
+      say('list-status', `${dropped} saved invoice(s) could not be read and are not in the list. The old list is kept: save it as a file below.`, 'bad');
+    }
   } catch {
     state.invoices = [];
-    say('list-status', 'The saved list was damaged, so it was not used. Open a list file if you saved one.', 'bad');
+    putAside();
+    say('list-status', 'The saved list could not be read, so this one starts empty. The old list is kept: save it as a file below, or open a list file you saved.', 'bad');
   }
+  showDamaged();
+}
+function showDamaged() {
+  let kept = null;
+  try {
+    kept = localStorage.getItem(DAMAGED_KEY);
+  } catch {
+    kept = null;
+  }
+  $('damaged').hidden = !kept;
+  return kept;
 }
 
 // ---- the form ----
@@ -82,6 +105,7 @@ function addLine(what = '', qty = '1', price = '') {
   const tr = el('tr');
   const cell = (value, label, mode) => {
     const td = el('td');
+    td.dataset.label = label;
     const input = document.createElement('input');
     input.type = 'text';
     input.value = value;
@@ -120,7 +144,7 @@ function resetForm() {
   $('bill-to').value = '';
   $('note').value = '';
   $('pay-amount').value = '';
-  $('issued').value = todayText();
+  $('issued').value = today();
   $('due').value = '';
   $('lines').replaceChildren();
   addLine();
@@ -144,18 +168,23 @@ function fillForm(v) {
 }
 
 async function save() {
+  // The address may have been filled in by Connect wallet while this part is closed: closed and with no amount
+  // means no KOIN link was asked for.
+  const koin = $('koin-box').open || $('pay-amount').value.trim() !== '';
   try {
+    if (state.invoices.length >= LIMITS.invoices) throw new Error(`This list is full (${LIMITS.invoices} invoices). Press Save list as file, then delete old ones to make room.`);
     const inv = await makeInvoice({
       number: $('number').value, from: $('from').value, billTo: $('bill-to').value, currency: $('currency').value,
       issued: $('issued').value, due: $('due').value, note: $('note').value, items: readLines(),
-      payTo: $('pay-to').value.trim(), payAmount: $('pay-amount').value.trim(),
+      payTo: koin ? $('pay-to').value.trim() : '', payAmount: $('pay-amount').value.trim(),
     }, { base: PAY_BASE });
     if (state.invoices.some((x) => x.number === inv.number)) throw new Error(`You already have invoice ${inv.number}. Pick another number.`);
     state.invoices.unshift(inv);
-    store();
+    const kept = store();
     drawList();
     showPaper(inv);
-    say('status', `Invoice ${inv.number} saved. Print it or copy it below.`, 'good');
+    if (kept) say('status', `Invoice ${inv.number} saved. Print it or copy it below.`, 'good');
+    else say('status', `Invoice ${inv.number} is ready below, but this browser did not keep it. Press Save list as file so you do not lose it.`, 'bad');
     resetForm();
   } catch (e) {
     say('status', plainError(e), 'bad');
@@ -270,12 +299,18 @@ async function check() {
   try {
     const found = await checkPayments(NODES[network.value], waiting);
     for (const [id, r] of found) state.chain.set(id, r);
+    // The day it was paid, from the chain (today, when the node gives no date).
+    const last = [...found.values()].filter((r) => r.status === 'paid').map((r) => ({ kind: 'tx', id: r.payments.at(0)?.txId })).filter((x) => x.id);
+    if (last.length) await addTimes(NODES[network.value], last);
+    const paidOn = new Map(last.map((x) => [x.id, x.time]));
     let newlyPaid = 0;
     state.invoices = state.invoices.map((inv) => {
       const r = found.get(inv.id);
       if (r?.status !== 'paid') return inv;
       newlyPaid += 1;
-      return markPaid(inv, { how: 'chain', txId: r.payments.at(-1)?.txId ?? null });
+      const txId = r.payments.at(0)?.txId ?? null; // newest first: the payment that finished it
+      const time = paidOn.get(txId);
+      return markPaid(inv, { how: 'chain', txId, now: time ? new Date(time) : new Date() });
     });
     store();
     drawList();
@@ -283,7 +318,9 @@ async function check() {
       const inv = state.invoices.find((x) => x.id === state.shown);
       if (inv) showPaper(inv);
     }
-    say('list-status', newlyPaid ? `${newlyPaid} invoice(s) are now paid.` : 'No new payments found.', newlyPaid ? 'good' : '');
+    // A busy address: older payments were not looked at, so "not paid" is not certain.
+    const cut = [...found.values()].some((r) => r.status !== 'paid' && !r.complete) ? ' Only the newest 500 entries of your address were read: an older payment may be missing.' : '';
+    say('list-status', `${newlyPaid ? `${newlyPaid} invoice(s) are now paid.` : 'No new payments found.'}${cut}`, newlyPaid ? 'good' : '');
   } catch (e) {
     say('list-status', plainError(e, 'Could not check: '), 'bad');
   } finally {
@@ -296,8 +333,9 @@ async function openFile(file) {
     const { invoices, dropped } = await readList(await file.text(), { base: PAY_BASE });
     const have = new Set(state.invoices.map((x) => x.id));
     const added = invoices.filter((x) => !have.has(x.id));
-    state.invoices = [...added, ...state.invoices].sort((a, b) => b.issued.localeCompare(a.issued)).slice(0, 300);
-    store();
+    if (added.length + state.invoices.length > LIMITS.invoices) throw new Error(`That would make more than ${LIMITS.invoices} invoices, so nothing was added. Save this list as a file and delete old ones first.`);
+    state.invoices = [...added, ...state.invoices].sort((a, b) => b.issued.localeCompare(a.issued));
+    if (!store()) return drawList();
     drawList();
     resetForm();
     say('list-status', `Added ${added.length} invoice(s)${dropped ? `; ${dropped} damaged one(s) left out` : ''}.`, 'good');
@@ -315,12 +353,23 @@ $('print').addEventListener('click', () => {
 });
 window.addEventListener('afterprint', () => $('paper').classList.remove('printing'));
 $('check').addEventListener('click', check);
-$('save-file').addEventListener('click', () => download(listFile(state.invoices), `invoices-${todayText()}.json`, 'application/json'));
-$('save-csv').addEventListener('click', () => download(invoicesCsv(state.invoices, state.chain), `invoices-${todayText()}.csv`, 'text/csv'));
+$('save-file').addEventListener('click', () => download(listFile(state.invoices), `invoices-${today()}.json`, 'application/json'));
+$('save-csv').addEventListener('click', () => download(invoicesCsv(state.invoices, state.chain), `invoices-${today()}.csv`, 'text/csv'));
 $('open-file').addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (file) openFile(file);
   e.target.value = '';
+});
+
+$('save-damaged').addEventListener('click', () => {
+  const kept = showDamaged();
+  if (kept) download(kept, `invoices-old-${today()}.json`, 'application/json');
+});
+// Another tab changed the list: show that one, so saving here never writes over it.
+window.addEventListener('storage', async (e) => {
+  if (e.key !== STORE_KEY) return;
+  await load();
+  drawList();
 });
 
 await load();

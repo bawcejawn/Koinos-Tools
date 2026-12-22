@@ -304,7 +304,7 @@ async function run(item) {
 // When the wallet connects (or changes), redraw so the buttons show for the right wallet.
 document.addEventListener('koinos-tools:wallet', () => { if (view.v) render(view.v, view.choice, view.network === 'mainnet'); });
 
-// The address in a link (?address=1...) is filled in; nothing is read until Show stakes is clicked.
+// The address in a link (?address=1...) is filled in and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address') ?? '';
 if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
@@ -313,3 +313,4 @@ if (params.get('network') === 'local') {
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
 showRows();
+if (ui.owner.value === fromLink && fromLink && ui.network.value === 'mainnet') show();

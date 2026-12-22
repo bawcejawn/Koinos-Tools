@@ -3,7 +3,7 @@
 // Everything from a link, the chain, the address book or the person is shown with textContent only.
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
-import { KOIN, MAINNET_CHAIN_ID, checkPayee, parseAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
+import { KOIN, MAINNET_CHAIN_ID, checkPayee, parseAmount, readChainId, readRequestToken, typedAmount } from '../lib/tools/pay-links/src/request.js';
 import { buttonSnippet, buttonText, checkJar, jarLink, markdownSnippet, readJarLink, tipPayLink, tipRequest } from '../lib/tools/tip-jar/src/tip.js';
 import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
@@ -135,10 +135,24 @@ function drawQr(text) {
 
 // ---- tip ----
 
+// A button press is the newest choice, so it also clears a typed amount (which would win over it).
 function pick(amount) {
   state.amount = amount;
   $('custom').value = '';
+  $('custom').value = '';
   for (const b of $('amount-buttons').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.amount === amount));
+  tipLabel();
+}
+
+// The button says exactly what it opens: "Tip 5 KOIN".
+function tipLabel() {
+  let amount = state.amount;
+  try {
+    if ($('custom').value.trim()) amount = typedAmount($('custom').value);
+  } catch {
+    amount = null;
+  }
+  $('tip-now').textContent = amount && state.token ? `Tip ${amount} ${state.token.symbol}` : 'Tip';
 }
 
 async function openJar(jar) {
@@ -174,14 +188,17 @@ async function openJar(jar) {
   }
 }
 
+// Typed: no button is picked. Cleared again: back to the last button, because that is what Tip would send.
 $('custom').addEventListener('input', () => {
-  if ($('custom').value.trim()) for (const b of $('amount-buttons').querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
+  const typed = $('custom').value.trim() !== '';
+  for (const b of $('amount-buttons').querySelectorAll('button')) b.setAttribute('aria-pressed', String(!typed && b.dataset.amount === state.amount));
+  tipLabel();
 });
 
 $('tip-now').addEventListener('click', async () => {
   if (!state.jar || !state.token) return;
   try {
-    const amount = $('custom').value.trim() || state.amount;
+    const amount = $('custom').value.trim() ? typedAmount($('custom').value) : state.amount;
     const req = await tipRequest(state.jar, amount);
     parseAmount(req.amount, state.token.decimals); // too many decimal places: a plain message
     say('tip-status', 'Opening the preview…', 'ok');

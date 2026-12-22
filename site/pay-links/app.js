@@ -7,16 +7,17 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   KOIN, MAINNET_CHAIN_ID, checkPayee, checkRequest, findPayment, formatAmount, memoFor, newRequestId, readChainId,
-  readRequestLink, readRequestToken, requestLink,
+  readRequestLink, readRequestToken, requestLink, typedAmount,
 } from '../lib/tools/pay-links/src/request.js';
 import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
 import { NETWORKS, describeError, payRequest } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { addTimes } from '../lib/tools/wallet-history/src/history.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
-import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,6 +85,11 @@ async function koinOn(url, chainId) {
   return local;
 }
 
+// The link of a request on this site. On the test chain it says so, so it opens on the same chain.
+function linkFor(req) {
+  return requestLink(req, new URL('./', location.href).href).replace('?', $('network').value === 'local' ? '?network=local&' : '?');
+}
+
 $('make-link').addEventListener('click', async () => {
   if (state.busy) return;
   state.busy = true;
@@ -91,17 +97,17 @@ $('make-link').addEventListener('click', async () => {
   $('made').hidden = true;
   try {
     const { rpc: url } = net();
+    if (!$('to').value.trim()) throw new Error('Say who gets paid: paste an address, type an @name, or connect your wallet.');
+    const amount = typedAmount($('amount').value);
     say('make-status', 'Checking…');
     const chainId = await readChainId(url);
     if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     const who = await resolveInput($('to').value, { url, chainId });
     const token = $('token-pick').value === 'KOIN' ? await koinOn(url, chainId) : $('token').value.trim();
-    const req = await checkRequest({ to: who.address, name: who.name ?? '', token, amount: $('amount').value, note: $('note').value, id: newRequestId() });
+    const req = await checkRequest({ to: who.address, name: who.name ?? '', token, amount, note: $('note').value, id: newRequestId() });
     const info = await readRequestToken(url, req); // the amount must fit the token's decimals
     req.amount = formatAmount(info.raw, info.decimals);
-    const base = new URL('./', location.href);
-    const link = requestLink(req, base.href).replace('?', $('network').value === 'local' ? '?network=local&' : '?');
-    showLink(link, `Pay ${req.amount} ${info.symbol} to ${req.name ? `@${req.name}` : `${req.to.slice(0, 8)}…`}${req.note ? `: ${req.note}` : ''}`);
+    showLink(linkFor(req), `Pay ${req.amount} ${info.symbol} to ${req.name ? `@${req.name}` : `${req.to.slice(0, 8)}…`}${req.note ? `: ${req.note}` : ''}`);
     say('make-status', 'Your link is ready. Send it or show the QR code. Nothing was signed or sent.', 'ok');
   } catch (error) {
     say('make-status', plainError(error), 'bad');
@@ -194,6 +200,12 @@ async function refreshPaid() {
   const { rpc: url } = net();
   say('paid-status', 'Looking for the payment…');
   const r = await findPayment(url, req, state.token.raw);
+  // When each payment arrived, for the receipt. A node that cannot say leaves the date out.
+  if (r.status === 'paid') {
+    const found = r.payments.map((p) => ({ kind: 'tx', id: p.txId }));
+    await addTimes(url, found);
+    r.payments.forEach((p, i) => { p.time = found[i].time ?? null; });
+  }
   state.paid = r;
   const t = state.token;
   if (r.status === 'paid') {
@@ -215,10 +227,10 @@ async function refreshPaid() {
 function drawReceipt(result) {
   $('receipt-box').hidden = result.status !== 'paid';
   if (result.status !== 'paid') return;
-  const r = receiptFor({ req: state.request, token: state.token, result, link: requestLink(state.request, new URL('./', location.href).href) });
+  const r = receiptFor({ req: state.request, token: state.token, result, link: linkFor(state.request) });
   const rows = r.payments.map((p) => {
     const tx = el('a', { href: `../tx-explainer/?id=${encodeURIComponent(p.txId)}`, class: 'addr', text: `${p.txId.slice(0, 12)}…${p.txId.slice(-6)}` });
-    return el('tr', {}, el('td', { class: 'addr', text: p.from }), el('td', { class: 'num', text: `${p.amount} ${r.symbol}` }), el('td', {}, tx));
+    return el('tr', {}, el('td', { class: 'addr', text: p.from }), el('td', { class: 'num', text: `${p.amount} ${r.symbol}` }), el('td', {}, tx, p.when ? el('br') : null, p.when ? el('span', { class: 'paper-check', text: p.when }) : null));
   });
   const check = el('a', { href: r.link, text: 'open the payment link' });
   $('receipt').replaceChildren(
@@ -270,10 +282,10 @@ function withTimeout(promise, ms, message) {
 const walletStatus = () => ($('pay').hidden ? 'make-status' : 'pay-status');
 $('connect').addEventListener('click', async () => {
   if (!walletReady()) {
-    say(walletStatus(), 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
+    say(walletStatus(), 'Kondor was not found. On a computer, install the Kondor extension (link below) and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
     return;
   }
-  say(walletStatus(), 'Waiting for Kondor… pick an account in the Kondor window.');
+  say(walletStatus(), usingPocket() ? 'Waiting for Pocket Signer… share your address in its tab.' : 'Waiting for Kondor… pick an account in the Kondor window.');
   try {
     const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const remembered = lastAnswerFromMemory();
@@ -324,10 +336,11 @@ $('pay-now').addEventListener('click', async () => {
   $('pay-now').disabled = true;
   let step = 'start';
   const t = state.token;
+  const wallet = usingPocket() ? 'Pocket Signer' : 'Kondor';
   const steps = {
     check: 'Checking the request and the network…',
-    estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
-    sign: `Kondor opens again: this is the real one. Check it says transfer ${formatAmount(t.raw - state.paid.paid, t.decimals)} ${t.symbol}, and accept…`,
+    estimate: `${wallet} opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…`,
+    sign: `${wallet} opens again: this is the real one. Check it says transfer ${formatAmount(t.raw - state.paid.paid, t.decimals)} ${t.symbol}, and accept…`,
     send: 'Sending…',
     wait: 'Sent. Waiting for the next block…',
     confirm: 'Looking for your payment on the chain…',

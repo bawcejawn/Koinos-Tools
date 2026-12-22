@@ -1,0 +1,15 @@
+/* Invoice tracker: page-only styles. */
+#list-table[hidden] { display: none; }
+@media (max-width: 600px) {
+  /* Each invoice line becomes a small card: the description on its own row, then quantity, price and Remove. */
+  .invoice-lines, .invoice-lines tbody { display: block; width: 100%; }
+  .invoice-lines thead { display: none; }
+  .invoice-lines tr {
+    display: grid; grid-template-columns: 4.5rem 1fr auto; gap: .5rem; align-items: end;
+    border: 1px solid var(--border); border-radius: 10px; padding: .6rem; margin: 0 0 .6rem;
+  }
+  .invoice-lines td { display: block; border: 0; padding: 0; }
+  .invoice-lines td:first-child { grid-column: 1 / -1; }
+  .invoice-lines td[data-label]::before { content: attr(data-label); display: block; font-size: .85rem; color: var(--muted); }
+  .invoice-lines input { box-sizing: border-box; min-width: 0; }
+}

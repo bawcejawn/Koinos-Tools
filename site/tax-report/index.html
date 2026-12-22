@@ -61,6 +61,7 @@
         <input id="address" data-wallet-cta data-wallet-run="make" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="year">Year</label>
         <select id="year"></select>
+        <label class="inline"><input id="skip-junk" type="checkbox" checked> Leave out junk tokens sent to this wallet</label>
         <button id="make" type="button">Make report</button>
       </div>
       <details class="advanced">
@@ -79,7 +80,8 @@
           <button id="save-plain" type="button" class="secondary">Spreadsheet</button>
         </p>
         <p class="hint">Koinly: Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file.
-          Prices in dollars are filled in by the tax app. Trades against KOIN carry their value in KOIN from the trade itself.</p>
+          It has no dollar prices: Koinly fills in the ones it knows, and marks the rest for you to check. Coins other than KOIN
+          carry their Koinos address, so they are never mixed up with another coin of the same name.</p>
         <div class="table-wrap"><table id="rows-table" class="ticker">
           <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Value in KOIN</th><th scope="col">What happened</th></tr></thead>
           <tbody id="rows"></tbody>
@@ -103,8 +105,12 @@ console.log(koinlyCsv(taxRows(items)));</pre></div>
         <li>It reads the wallet's public history from a Koinos node, newest first, until it reaches the year before
           (at most 5,000 entries), and dates each entry by its block. The words are the wallet history tool's.</li>
         <li>Swaps (and burning KOIN for VHP) become trades; sends and receipts become withdrawals and deposits; tokens that
-          appear with no sender become airdrops; block rewards are "mining". Failed transactions and approvals move nothing,
+          appear with no sender become airdrops; block rewards are "mining". A swap split over several routes is one trade,
+          and a trade that ends in the coin it started with counts only what it gained or lost. Failed transactions and approvals move nothing,
           so they are left out.</li>
+        <li>Pool deposits and withdrawals are not payments. KoinDX gives a pool-share token, so those rows carry Koinly's
+          "liquidity in" and "liquidity out" tags. A Few Pools has no share token: in Koinly, tag those rows
+          "Add to pool" and "Remove from pool" yourself.</li>
         <li>Koinos fees are paid in Mana, not coins, so the fee columns stay empty.</li>
         <li>Koinos only: other chains are left to tax apps that already cover them. Read only, and not tax advice.</li>
       </ul>

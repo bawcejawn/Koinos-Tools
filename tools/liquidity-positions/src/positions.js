@@ -302,6 +302,9 @@ async function readTokens(url, addresses, options) {
   return info;
 }
 
+// The same flow with its two tokens the other way round, to match a position that lists them that way.
+const mirrored = (f) => f && { ...f, in: [f.in[1], f.in[0]], out: [f.out[1], f.out[0]] };
+
 /**
  * Everything for one address. venues: { afp: { contract, pairs }, koindx: { pairs } } (mainnet by default).
  * Returns { owner, positions: [{ ...position, words }], history, notes }.
@@ -338,7 +341,7 @@ export async function readPositions({ url, owner, venues = MAINNET, onProgress =
   const tokens = await readTokens(url, found.flatMap((p) => p.tokens), options);
   const positions = found.map((pos) => {
     const flow = pos.venue === 'afp'
-      ? history.afp[`${pos.tokens[0]}|${pos.tokens[1]}`] ?? history.afp[`${pos.tokens[1]}|${pos.tokens[0]}`]
+      ? history.afp[`${pos.tokens[0]}|${pos.tokens[1]}`] ?? mirrored(history.afp[`${pos.tokens[1]}|${pos.tokens[0]}`])
       : history.koindx[pos.contract];
     const cmp = comparePosition(pos, history.available ? flow : null, { complete: history.complete });
     return { ...pos, symbols: pos.tokens.map((t) => tokens[t]), ...cmp, words: describePosition(pos, cmp, pos.tokens.map((t) => tokens[t])) };

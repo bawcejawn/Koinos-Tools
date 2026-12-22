@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   STATUS_WORDS, checkPayments, invoiceText, invoiceTotal, invoicesCsv, lineTotal, listFile, makeInvoice, markPaid, markUnpaid,
-  moneyText, nextNumber, parseNumber, readList, statusOf,
+  moneyText, nextNumber, parseNumber, readList, statusOf, today,
 } from '../src/invoice-tracker.js';
 import { KOIN, memoFor, readRequestLink } from '../../pay-links/src/request.js';
 import { payEntry } from '../../pay-links/test/helpers.js';
@@ -75,7 +75,7 @@ test('a Koinos address adds a Pay me link in KOIN with the invoice id as its req
 test('status: paid by hand, overdue, part paid from the chain', async () => {
   const inv = await design();
   assert.equal(statusOf(inv, null, NOW), 'unpaid');
-  assert.equal(statusOf(inv, null, new Date('2026-12-21T00:00:00Z')), 'overdue');
+  assert.equal(statusOf(inv, null, new Date('2026-12-21T12:00:00Z')), 'overdue');
   assert.equal(statusOf(inv, { status: 'part' }, NOW), 'part');
   const paid = markPaid(inv, { now: NOW });
   assert.deepEqual(paid.paid, { on: '2026-12-11', how: 'hand', txId: null });
@@ -142,6 +142,8 @@ test('nextNumber follows the newest invoice', () => {
   assert.equal(nextNumber([{ number: '2026-009' }], NOW), '2026-010');
   assert.equal(nextNumber([{ number: 'INV7' }], NOW), 'INV8');
   assert.equal(nextNumber([{ number: 'cash' }], NOW), '2026-001');
+  assert.equal(nextNumber([{ number: '2026-001' }, { number: '2026-003' }, { number: '2026-002' }], NOW), '2026-004', 'never a number already used');
+  assert.equal(nextNumber([{ number: 'cash' }, { number: '2026-001' }], NOW), '2026-002');
 });
 
 test('upgrades: money still waiting per currency, a reminder to copy, copy an old invoice', async () => {
@@ -160,4 +162,17 @@ test('upgrades: money still waiting per currency, a reminder to copy, copy an ol
   assert.deepEqual([copy.number, copy.issued, copy.due, copy.billTo, copy.items.length, copy.payTo], ['2026-003', '2026-12-11', '', 'Sam\'s Bakery', 2, JO]);
   copy.items[0].what = 'changed';
   assert.equal(a.items[0].what, 'Logo', 'the old invoice is untouched');
+});
+
+test('dates are the person\'s own day, not the UTC day (an evening in New York is not tomorrow)', () => {
+  const evening = new Date(2026, 11, 31, 23, 30); // 11:30 PM local, wherever the test runs
+  assert.equal(today(evening), '2026-12-31');
+  assert.equal(nextNumber([], evening), '2026-001');
+});
+
+test('the KOIN part: clear words when half of it is missing; a KOIN invoice asks for its own total', async () => {
+  await assert.rejects(design({ payTo: JO, payAmount: '' }), /Type the amount in KOIN/);
+  await assert.rejects(design({ payAmount: '5' }), /Add your Koinos address/);
+  await assert.rejects(design({ payTo: JO, payAmount: '0,5' }), /use a dot for decimals/);
+  assert.equal((await design({ currency: 'KOIN', payTo: JO })).pay.amount, '350.25');
 });

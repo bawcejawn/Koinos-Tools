@@ -7,6 +7,8 @@ test('a goal is a short name and a positive target in KOIN or dollars', () => {
     name: 'Reach 500 KOIN', target: 500, unit: 'koin',
   });
   assert.equal(parseGoal({ name: 'Holiday', target: '$1,200.50', unit: 'usd' }).target, 1200.5);
+  assert.equal(parseGoal({ name: 'Big', target: '1,200,000' }).target, 1200000);
+  for (const target of ['0,5', '1,500', '1,2,3']) assert.throws(() => parseGoal({ name: 'ok', target }), /Leave commas out/, target);
   assert.equal(parseGoal({ name: 'Stack', target: 10 }).unit, 'koin');
   assert.throws(() => parseGoal({ name: '', target: 10 }), /Name the goal/);
   assert.throws(() => parseGoal({ name: 'x'.repeat(GOAL_NAME_LIMIT + 1), target: 10 }), /under 40/);

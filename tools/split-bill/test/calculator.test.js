@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
+import { sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
 
 const cents = (text) => BigInt(text.replace(/[,.]/g, ''));
 const sum = (r) => r.shares.reduce((a, s) => a + cents(s.amount), 0n);
@@ -63,4 +63,13 @@ test('money formats cents with two decimals and thousands', () => {
 test('the page part shows text only, reads and stores nothing', () => {
   const part = readFileSync(new URL('../../../site/split-bill/calculator.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(part, /innerHTML|insertAdjacentHTML|fetch\(|localStorage|kondor|walletSigner/);
+});
+
+test('dollar shares become KOIN at the price, never one for one', () => {
+  const split = splitPlain({ total: '86.40', people: 'Sam\nLee' });
+  const k = sharesInKoin(split, 0.015);
+  assert.deepEqual(k.shares, [{ who: 'Sam', amount: '2880.00' }, { who: 'Lee', amount: '2880.00' }]);
+  assert.equal(k.total, '5760.00', 'the total is the sum of the shares, with no thousands commas');
+  assert.equal(sharesInKoin(splitPlain({ total: '0.01', people: '1' }), 100).shares[0].amount, '0.01', 'never rounded down to nothing');
+  for (const bad of [null, 0, NaN, -1]) assert.throws(() => sharesInKoin(split, bad), /price could not be read/);
 });

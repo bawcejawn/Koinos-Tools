@@ -10,7 +10,7 @@ import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { keepNodes, report } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { isSpamItem } from '../lib/tools/portfolio/src/spam.js';
+import { NOT_SPAM_KEY, isSpamItem, readNotSpam } from '../lib/tools/portfolio/src/spam.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
@@ -21,7 +21,7 @@ const FILTERS = {
   all: () => true,
   in: (w) => w.moves.some((m) => m.direction === 'in'),
   out: (w) => w.moves.some((m) => m.direction === 'out'),
-  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn') || w.tags.includes('liquidity'),
+  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn') || w.tags.includes('liquidity') || w.tags.includes('exchange'),
   approval: (w) => w.tags.includes('approval'),
   failed: (w) => w.failed,
   block: (w) => w.tags.includes('block'),
@@ -176,7 +176,7 @@ function render() {
   ui.items.replaceChildren();
   let shown = 0;
   // Spam token filter (item 141): junk airdrops are hidden unless the box is ticked.
-  const spamOpts = { reports: state.ctx.knowledge.reports };
+  const spamOpts = { reports: state.ctx.knowledge.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) };
   let junk = 0;
   let lastDay = '';
   for (const item of state.items) {
@@ -264,7 +264,7 @@ function save() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-// An address in the link (?address=1...) is filled in; nothing is read until Show history is clicked.
+// An address in the link (?address=1...) is filled in and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address');
 if (fromLink && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
@@ -272,3 +272,4 @@ if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+if (ui.owner.value && ui.owner.value === fromLink && ui.network.value === 'mainnet') start();

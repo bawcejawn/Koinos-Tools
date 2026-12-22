@@ -110,6 +110,20 @@ test('tip jar page', { timeout: 5 * 60_000 }, async (t) => {
     const first = req.id;
     await page.goBack();
     await page.waitForSelector('#amount-buttons button');
+    // A typed amount wins; cleared again, the button that is picked is the one that is sent; a press beats what was typed.
+    await page.fill('#custom', '1.5');
+    assert.equal(await page.textContent('#tip-now'), 'Tip 1.5 KOIN');
+    assert.equal(await page.locator('#amount-buttons [aria-pressed="true"]').count(), 0);
+    await page.fill('#custom', '');
+    assert.equal(await page.textContent('#tip-now'), 'Tip 5 KOIN');
+    assert.equal(await page.getAttribute('#amount-buttons button >> nth=1', 'aria-pressed'), 'true');
+    await page.fill('#custom', '9');
+    await page.click('#amount-buttons button >> nth=0');
+    assert.equal(await page.textContent('#tip-now'), 'Tip 2 KOIN');
+    assert.equal(await page.inputValue('#custom'), '');
+    await page.fill('#custom', '0,5');
+    await page.click('#tip-now');
+    await page.waitForFunction(() => /Use a dot for decimals/.test(document.querySelector('#tip-status').textContent));
     await page.fill('#custom', '1.5');
     await Promise.all([page.waitForURL(/\/pay-links\/\?/), page.click('#tip-now')]);
     const again = await readRequestLink(new URL(page.url()).search);

@@ -73,24 +73,21 @@
       <div id="calc-result" class="answer good" hidden>
         <ul id="calc-shares" class="findings"></ul>
         <p id="calc-sum" class="hint"></p>
-        <p class="actions"><button id="calc-koin" type="button" class="secondary">Get paid back in KOIN</button>
-          <span class="hint">Optional: puts these shares in the KOIN bill below, so each person can pay with one tap.</span></p>
+        <label for="calc-money">Want to be paid back in KOIN? These amounts are in</label>
+        <select id="calc-money">
+          <option value="usd">US dollars (change them to KOIN)</option>
+          <option value="koin">KOIN already</option>
+        </select>
+        <p class="actions"><button id="calc-koin" type="button" class="secondary">Get paid back in KOIN</button></p>
+        <p id="calc-koin-status" class="result" role="status" aria-live="polite"></p>
       </div>
     </section>
 
     <section class="app-card">
       <p id="where" class="where good">Bills on <strong>Koinos mainnet</strong>. Each person pays in their own Kondor wallet.</p>
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-        </select>
-      </details>
-
       <section id="make" class="panel">
         <h2>Split a bill</h2>
+        <p id="koin-note" class="where good" hidden></p>
         <div class="form">
           <label for="to">Who gets paid back (an address or an @name)</label>
           <input id="to" type="text" data-wallet-fill="koinos-receiver" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
@@ -137,6 +134,15 @@
         <p class="actions"><button id="check" type="button">Check again</button></p>
         <p class="hint">Anyone can pay any share: tap your own name. Paying opens the <a href="../pay-links/">Pay me links</a> page with a preview. Want to split your own bill? <a href="./">Start a new one</a>.</p>
       </section>
+
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
     </section>
 
     <h2>Code example</h2>

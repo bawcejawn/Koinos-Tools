@@ -213,6 +213,27 @@ test('someone spending the wallet\'s tokens with an allowance is pointed out', a
   assert.ok(w.lines.some((l) => /You did not send this transaction/.test(l)));
 });
 
+test('a trade that moves the same token more than once is added up: split routes, change handed back, loops', async () => {
+  const UP = files.tokenList.tokens.find((t) => t.symbol === 'UP').address;
+  const split = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 600000000), transfer(KOIN, ME, STRANGER, 400000000), transfer(UP, FRIEND, ME, 100000000), transfer(UP, STRANGER, ME, 50000000)] }), ME);
+  assert.match(split.title, /^Swapped 10 KOIN for 1\.5 UP/);
+  assert.equal(split.moves.length, 4, 'every move is still listed');
+  const change = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(KOIN, FRIEND, ME, 100000000), transfer(UP, FRIEND, ME, 100000000)] }), ME);
+  assert.match(change.title, /^Swapped 9 KOIN for 1 UP/);
+  const loop = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 300000000), transfer(KOIN, ME, STRANGER, 200000000), transfer(KOIN, FRIEND, ME, 510000000)] }), ME);
+  assert.match(loop.title, /^Traded 5 KOIN in a loop.* and gained 0\.1 KOIN$/);
+  const even = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 5), transfer(KOIN, FRIEND, ME, 5)] }), ME);
+  assert.match(even.title, /in a loop.* and ended even$/);
+});
+
+test('a trade made for the wallet by someone else (an allowance) tells both halves', async () => {
+  const UP = files.tokenList.tokens.find((t) => t.symbol === 'UP').address;
+  const w = await words(entry({ payer: STRANGER, events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(UP, FRIEND, ME, 100000000)] }), ME);
+  assert.match(w.title, /^Sent 10 KOIN to .* and received 1 UP$/);
+  assert.ok(w.tags.includes('exchange'));
+  assert.ok(w.lines.some((l) => /You did not send this transaction/.test(l)));
+});
+
 test('burning KOIN for VHP, failed transactions, uploads, calls and mentions', async () => {
   const burn = await words(entry({ events: [ev(KOIN, 'token.burn_event', [[1, A(ME)], [2, 1000000000n]]), ev(VHP, 'token.mint_event', [[1, A(ME)], [2, 1000000000n]])] }), ME);
   assert.equal(burn.title, 'Burned 10 KOIN for 10 VHP (for block production)');

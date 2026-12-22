@@ -320,6 +320,31 @@ const isFake = (token) => token?.check?.status === 'known-lookalike' || token?.c
 
 // ---- describing one item from the wallet's side ----
 
+/** Same-token moves added together, in the order they first appear: [{ token, amount }]. */
+export function sumByToken(moves) {
+  const by = new Map();
+  for (const m of moves) {
+    const key = m.token?.address ?? m.token;
+    const t = by.get(key) ?? { token: m.token, amount: 0n };
+    t.amount += m.amount;
+    by.set(key, t);
+  }
+  return [...by.values()];
+}
+
+/**
+ * What a trade really changed, per token: a swap split over two routes, a fee taken on the way or change handed
+ * back all move the same token more than once. moves = [{ direction, token, amount }].
+ * Returns { outs, ins } = [{ token, amount }], with tokens that ended even left out.
+ */
+export function netMoves(moves) {
+  const signed = sumByToken(moves.map((m) => ({ token: m.token, amount: m.direction === 'out' ? -m.amount : m.amount })));
+  return {
+    outs: signed.filter((t) => t.amount < 0n).map((t) => ({ token: t.token, amount: -t.amount })),
+    ins: signed.filter((t) => t.amount > 0n),
+  };
+}
+
 // Pool events (from mainnet receipts, 2026-12-06; the same layouts the liquidity positions tool reads).
 export const POOL_EVENTS = Object.freeze({
   afp: 'pool.liquidity_event', // A Few Pools: { account = 1, ..., added = 7 }
@@ -431,37 +456,41 @@ export async function describe(item, owner, ctx) {
   const calls = item.operations.filter((o) => o.kind === 'call');
   const app = calls.map((o) => ctx.labels.get(o.contract) ?? ctx.knowledge.names.get(o.contract)).find((n) => n && !/ token$/.test(n));
   const via = app ? ` on ${app}` : '';
-  const list = (arr) => arr.map((m) => amountWords(m.amount, m.token)).join(' and ');
+  const list = (arr) => sumByToken(arr).map((m) => amountWords(m.amount, m.token)).join(' and ');
 
+  const net = netMoves(out.moves);
   const pool = mine ? liquidityAction(item.events, owner, [...sent, ...got].map((m) => m.other).filter(Boolean)) : null;
   const burnKoin = sent.find((s) => s.burned && s.token.address === KOIN);
   const mintVhp = got.find((g) => g.minted && g.token.address === VHP);
   if (pool === 'added' && sent.length) {
     // Money put into a pool is not a payment to someone (walk-through, 2026-12-16: the tax report said "Sent").
     out.tags.push('liquidity', 'liquidity-in');
-    out.title = `Put ${list(sent)} into a pool${via}${got.length ? ` (got ${list(got)} back as pool shares)` : ''}`;
+    out.title = `Put ${list(net.outs.length ? net.outs : sent)} into a pool${via}${net.ins.length ? ` (got ${list(net.ins)} back as pool shares)` : ''}`;
   } else if (pool === 'removed' && got.length) {
     out.tags.push('liquidity', 'liquidity-out');
-    out.title = `Took ${list(got)} out of a pool${via}${sent.length ? ` (gave back ${list(sent)} in pool shares)` : ''}`;
+    out.title = `Took ${list(net.ins.length ? net.ins : got)} out of a pool${via}${net.outs.length ? ` (gave back ${list(net.outs)} in pool shares)` : ''}`;
   } else if (burnKoin && mintVhp && sent.length === 1 && got.length === 1) {
     out.tags.push('burn');
     out.title = `Burned ${amountWords(burnKoin.amount, burnKoin.token)} for ${amountWords(mintVhp.amount, mintVhp.token)} (for block production)`;
   } else if (sent.length && got.length && mine) {
     out.tags.push('swap');
-    const loop = sent.length === 1 && got.length === 1 && sent[0].token.address === got[0].token.address;
-    if (loop) {
-      // A trade that starts and ends in the same token (arbitrage): say what it netted.
-      const diff = got[0].amount - sent[0].amount;
-      const net = diff >= 0n ? `gained ${amountWords(diff, got[0].token)}` : `lost ${amountWords(-diff, got[0].token)}`;
-      out.title = `Traded ${amountWords(sent[0].amount, sent[0].token)} in a loop${via} and ${net}`;
+    if (net.outs.length && net.ins.length) {
+      out.title = `Swapped ${list(net.outs)} for ${list(net.ins)}${via}`;
     } else {
-      out.title = `Swapped ${list(sent)} for ${list(got)}${via}`;
+      // A trade that starts and ends in the same token (arbitrage): say what it netted.
+      const change = net.ins.length ? `gained ${list(net.ins)}` : net.outs.length ? `lost ${list(net.outs)}` : 'ended even';
+      out.title = `Traded ${list(sent)} in a loop${via} and ${change}`;
     }
   } else if (sent.length) {
     out.tags.push('sent');
     const to = [...new Set(sent.map((s) => (s.burned ? null : s.other)).filter(Boolean))];
     if (sent.every((s) => s.burned)) out.title = `Burned ${list(sent)}`;
     else out.title = `Sent ${list(sent)} to ${to.length === 1 ? nameOf(ctx, to[0], owner) : `${to.length} addresses`}`;
+    if (got.length) {
+      // Someone else's transaction moved tokens both ways, like a trade bot or a limit order: say both halves.
+      out.tags.push('exchange');
+      out.title += ` and received ${list(got)}`;
+    }
     if (!mine) warn('warning', `You did not send this transaction: ${sender ? nameOf(ctx, sender, owner) : 'another account'} did, using an allowance you gave.`);
   } else if (got.length) {
     out.tags.push('received');

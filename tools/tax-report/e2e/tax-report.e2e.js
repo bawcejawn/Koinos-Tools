@@ -18,6 +18,7 @@ const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const UP = '17t977jJZ7DYKPQsjqtStbpvmde1DditXW';
 const ME = addr('me');
 const FRIEND = addr('friend');
+const FAKE = addr('junk-token');
 const POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
 const ev = (source, name, fields) => ({ source, name, data: bytesToBase64url(encodeMessage(fields)), impacted: [ME] });
 const transfer = (token, from, to, value) => ev(token, 'token.transfer_event', [[1, base58Decode(from)], [2, base58Decode(to)], [3, BigInt(value)]]);
@@ -29,7 +30,9 @@ const at = (month, day) => Date.UTC(Y, month - 1, day, 12);
 
 // seq, time, payer, events, reverted
 const ENTRIES = [
-  [7, at(11, 20), ME, [transfer(KOIN, ME, POOL, 1_000_000_000), transfer(UP, POOL, ME, 200_000_000)], false],
+  [8, at(12, 1), FRIEND, [transfer(FAKE, FRIEND, ME, 900_000_000)], false], // junk: a token named like a web address
+  // A swap split over two routes: still one trade.
+  [7, at(11, 20), ME, [transfer(KOIN, ME, POOL, 600_000_000), transfer(KOIN, ME, FRIEND, 400_000_000), transfer(UP, POOL, ME, 150_000_000), transfer(UP, FRIEND, ME, 50_000_000)], false],
   [6, at(9, 1), ME, [transfer(KOIN, ME, FRIEND, 500_000_000)], true],
   [5, at(6, 1), FRIEND, [transfer(KOIN, FRIEND, ME, 250_000_000)], false],
   [4, at(3, 3), ME, [mint(UP, ME, 100_000_000)], false],
@@ -57,7 +60,11 @@ function answer(method, params, calls) {
       return { block_id: b, block_height: String(1000 + seq), block: { header: { timestamp: String(ENTRIES.find((e) => e[0] === seq)[1]), height: String(1000 + seq) } } };
     }) };
   }
-  if (method === 'chain.read_contract') throw new Error('not needed');
+  if (method === 'chain.read_contract') {
+    const text = { 0xb76a7ca1: 'FREE.top', 0x82a3537f: 'claim at free.top' }[params.entry_point];
+    if (params.contract_id !== FAKE) throw new Error('not needed');
+    return { result: bytesToBase64url(encodeMessage(text ? [[1, new TextEncoder().encode(text)]] : [[1, 8n]])) };
+  }
   throw new Error(`unexpected ${method}`);
 }
 
@@ -107,12 +114,16 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     ]);
     assert.match(await page.textContent('#status'), new RegExp(`Done: 3 rows for ${Y}`));
     assert.ok(calls.every((m) => ['chain.get_chain_id', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id', 'chain.read_contract'].includes(m)), calls.join());
+    assert.match(await page.textContent('#summary'), /1 row of junk tokens left out/);
+    await page.uncheck('#skip-junk');
+    assert.equal(await page.locator('#rows tr').count(), 4, 'unticked: the junk is listed too');
+    await page.check('#skip-junk');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-koinly')]);
     assert.equal(download.suggestedFilename(), `koinos-${Y}-koinly-${ME}.csv`);
     const csv = readFileSync(await download.path(), 'utf8').trim().split('\r\n');
     assert.equal(csv[0], KOINLY_COLUMNS.join(','));
     assert.equal(csv.length, 4);
-    assert.match(csv[3], new RegExp(`^${Y}-11-20 12:00:00 UTC,10,KOIN,2,UP,,,10,KOIN,`));
+    assert.match(csv[3], new RegExp(`^${Y}-11-20 12:00:00,10,KOIN,2,UP:${UP},,,,,,`));
     const [plain] = await Promise.all([page.waitForEvent('download'), page.click('#save-plain')]);
     assert.match(readFileSync(await plain.path(), 'utf8'), /Swap or trade/);
     assert.deepEqual(errors, []);

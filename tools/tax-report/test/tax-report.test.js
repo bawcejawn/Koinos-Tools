@@ -1,7 +1,7 @@
 // Yearly tax report: the year, paging through history, rows for each kind of entry, Koinly's format, safe cells.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KOINLY_COLUMNS, LIMITS, collectYear, koinlyCsv, plainCsv, summary, taxRows, yearRange } from '../src/tax-report.js';
+import { KOINLY_COLUMNS, unreadRows, LIMITS, collectYear, koinlyCsv, plainCsv, summary, taxRows, yearRange } from '../src/tax-report.js';
 
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
@@ -71,11 +71,11 @@ test('rows: swaps are trades with their KOIN value, sends and receipts, airdrops
   assert.equal(s.tokens.find((t) => t.symbol === 'KOIN').out, 18);
 });
 
-test('Koinly file: its columns, UTC dates, no fee, value in KOIN; the plain file says it in words', () => {
+test('Koinly file: its columns, UTC dates, no fee, tokens by address, no made-up money value; the plain file says it in words', () => {
   const rows = taxRows([item(T('2025-03-01T10:00:00Z'), 'Swapped 10 KOIN for 2 UP', ['swap'], [{ direction: 'out', token: koin, amount: 1000000000n, other: 'p' }, { direction: 'in', token: up, amount: 200000000n, other: 'p' }])]);
   const lines = koinlyCsv(rows).trim().split('\r\n');
   assert.equal(lines[0], KOINLY_COLUMNS.join(','));
-  assert.equal(lines[1], `2025-03-01 10:00:00 UTC,10,KOIN,2,UP,,,10,KOIN,,Swapped 10 KOIN for 2 UP,0x1220${'ab'.repeat(32)}`);
+  assert.equal(lines[1], `2025-03-01 10:00:00,10,KOIN,2,UP:${UP},,,,,,Swapped 10 KOIN for 2 UP,0x1220${'ab'.repeat(32)}`);
   const plain = plainCsv(rows).trim().split('\r\n');
   assert.match(plain[1], /^2025-03-01T10:00:00Z,Swap or trade,10,KOIN,2,UP,10,/);
 });
@@ -86,7 +86,7 @@ test('cells from the chain can never become spreadsheet formulas', () => {
   const csv = koinlyCsv(rows);
   assert.doesNotMatch(csv, /,=/);
   assert.match(csv, /,'=cmd\|calc,/);
-  assert.match(csv, /,HYPERLINKx,/, 'a symbol keeps letters, digits, dots and dashes only');
+  assert.match(csv, /,HYPERLINKx:17t977/, 'a symbol keeps letters, digits, dots and dashes only');
 });
 
 test('pool deposits and withdrawals are their own type, never "Sent" (walk-through, 2026-12-16)', () => {
@@ -97,13 +97,87 @@ test('pool deposits and withdrawals are their own type, never "Sent" (walk-throu
     { id: '0x2', time: Date.UTC(2026, 1, 2), words: { title: 'Took 1 KOIN out of a pool', tags: ['liquidity', 'liquidity-out'], failed: false, moves: [{ direction: 'in', token: KOIN_T, amount: 100000000n, other: 'pool' }] } },
   ];
   const rows = taxRows(items);
-  assert.deepEqual(rows.map((r) => [r.type, r.label]), [['pool-in', 'liquidity in'], ['pool-in', 'liquidity in'], ['pool-out', 'liquidity out']]);
+  assert.deepEqual(rows.map((r) => [r.type, r.label]), [['pool-in', ''], ['pool-in', ''], ['pool-out', '']], 'no pool-share token (A Few Pools): Koinly refuses its liquidity tags there');
   const plain = plainCsv(rows);
   assert.doesNotMatch(plain, /,Sent,/);
   assert.match(plain, /Put into a pool/);
   assert.match(plain, /Taken out of a pool/);
-  assert.match(koinlyCsv(rows), /liquidity in/);
   const s = summary(rows);
   assert.equal(s.counts.withdrawal, 0);
   assert.equal(s.counts['pool-in'] + s.counts['pool-out'], 3);
+});
+
+const out = (token, amount, other = FRIEND) => ({ direction: 'out', token, amount, other });
+const into = (token, amount, other = FRIEND) => ({ direction: 'in', token, amount, other });
+const one = (tags, moves, options) => taxRows([item(T('2025-03-01T10:00:00Z'), 'x', tags, moves)], options)
+  .map((r) => [r.type, r.sent ? `${r.sent.amount} ${r.sent.symbol}` : '', r.received ? `${r.received.amount} ${r.received.symbol}` : '', r.koinValue, r.label]);
+
+test('a swap split over two routes, or with change handed back, is ONE trade and never income', () => {
+  assert.deepEqual(one(['swap'], [out(koin, 600000000n), out(koin, 400000000n), into(up, 100000000n), into(up, 50000000n)]), [['trade', '10 KOIN', '1.5 UP', '10', '']]);
+  assert.deepEqual(one(['swap'], [out(koin, 1000000000n), into(koin, 100000000n), into(up, 100000000n)]), [['trade', '9 KOIN', '1 UP', '9', '']]);
+});
+
+test('a loop trade counts only what was gained or lost', () => {
+  assert.deepEqual(one(['swap'], [out(koin, 500000000n), into(koin, 510000000n)]), [['gain', '', '0.1 KOIN', '0.1', 'realized gain']]);
+  assert.deepEqual(one(['swap'], [out(koin, 500000000n), into(koin, 490000000n)]), [['loss', '0.1 KOIN', '', '0.1', 'realized gain']]);
+  assert.deepEqual(one(['swap'], [out(koin, 5n), into(koin, 5n)]), []);
+});
+
+test('a trade for several tokens does not claim one of them was worth all the KOIN', () => {
+  const vhp = tok(VHP, 'VHP');
+  assert.deepEqual(one(['swap'], [out(koin, 1000000000n), into(up, 100000000n), into(vhp, 200000000n)]), [['trade', '10 KOIN', '1 UP', '', ''], ['deposit', '', '2 VHP', '', '']]);
+});
+
+test('a trade a bot made with an allowance is a trade; getting only junk back is not', () => {
+  assert.deepEqual(one(['sent', 'exchange'], [out(koin, 1000000000n), into(up, 100000000n)]), [['trade', '10 KOIN', '1 UP', '10', '']]);
+  const junk = { ...tok(FRIEND, 'claim-now.com'), check: { status: 'unknown' } };
+  assert.deepEqual(one(['sent', 'exchange'], [out(koin, 1000000000n), into(junk, 1n)]).map((r) => r[0]), ['withdrawal', 'deposit']);
+});
+
+test('KoinDX pool shares: one trade per coin against its part of the shares, tagged the way Koinly wants', () => {
+  const lp = tok(FRIEND, 'KOINDX-LP');
+  assert.deepEqual(one(['liquidity', 'liquidity-in'], [out(koin, 100000000n), out(up, 200000000n), into(lp, 101n, null)]), [
+    ['pool-in', '1 KOIN', '0.0000005 KOINDX-LP', '1', 'liquidity in'], ['pool-in', '2 UP', '0.00000051 KOINDX-LP', '', 'liquidity in'],
+  ]);
+  assert.deepEqual(one(['liquidity', 'liquidity-out'], [out(lp, 100n), into(koin, 100000000n), into(up, 200000000n)]).map((r) => r.at(-1)), ['liquidity out', 'liquidity out']);
+});
+
+test('a fake KOIN is never added to the real one, and is named by its address', () => {
+  const fake = { ...tok(UP, 'KOIN'), check: { status: 'lookalike', real: { symbol: 'KOIN' } } };
+  const items = [item(1, 'x', ['received'], [into(koin, 100000000n)]), item(2, 'x', ['received'], [into(fake, 99900000000n)])];
+  const rows = taxRows(items);
+  assert.deepEqual(rows.map((r) => r.received.symbol), ['KOIN', 'KOIN (17t977…)']);
+  assert.deepEqual(summary(rows).tokens.map((t) => [t.symbol, t.in]), [['KOIN', 1], ['KOIN (17t977…)', 999]]);
+  assert.match(koinlyCsv(rows), new RegExp(`,999,KOIN:${UP},`));
+  assert.equal(taxRows(items, { skipJunk: true }).length, 1, 'junk sent to the wallet can be left out');
+  assert.equal(taxRows(items, { skipJunk: true, notSpam: new Set([UP]) }).length, 2, 'unless the person said it is not junk');
+});
+
+test('totals are exact, and KOIN comes first whatever else moved', () => {
+  const rows = taxRows([item(1, 'x', ['received'], [into(up, 10n ** 20n)]), item(2, 'x', ['received'], [into(koin, 10000000n)]), item(3, 'x', ['received'], [into(koin, 20000000n)])]);
+  const s = summary(rows);
+  assert.equal(s.tokens[0].symbol, 'KOIN');
+  assert.equal(s.tokens[0].in, 0.3);
+});
+
+test('a token with no readable decimals never puts raw units in the tax file', () => {
+  const rows = taxRows([item(1, 'x', ['received'], [into(tok(UP, 'UP', null), 123456789n)])]);
+  assert.equal(unreadRows(rows), 1);
+  assert.equal(koinlyCsv(rows).trim().split('\r\n').length, 1);
+  assert.match(plainCsv(rows), /123456789 raw units,UP/);
+});
+
+test('entries a busy node could not date are asked for again before they are left out', async () => {
+  const waits = [];
+  let tries = 0;
+  const page = { items: [{ time: null }, { time: T('2025-05-01T00:00:00Z') }], next: null };
+  const r = await collectYear(async () => page, 2025, {
+    wait: async (ms) => waits.push(ms),
+    redate: async (items) => { tries += 1; if (tries === 2) items[0].time = T('2025-06-01T00:00:00Z'); },
+  });
+  assert.equal(r.items.length, 2);
+  assert.equal(r.undated, 0);
+  assert.deepEqual(waits, [1500, 3000]);
+  const never = await collectYear(async () => ({ items: [{ time: null }], next: null }), 2025, { wait: async () => {}, redate: async () => {} });
+  assert.equal(never.undated, 1);
 });
