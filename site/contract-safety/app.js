@@ -4,7 +4,9 @@
 
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { checkAddress, verdictLine } from '../lib/tools/contract-safety/src/contract-safety.js';
-import { indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
+import { listAlerts, moodOf } from '../lib/tools/contract-safety/src/alerts.js';
+import { buildKnowledge, checkFiles, loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { ENTRY_POINTS, MAINNET_CHAIN_ID, decodeField1 } from '../lib/tools/token-list/src/token-list.js';
 import { plainError } from '../assets/errors.js';
 import { addTokenPicker } from '../assets/token-picker.js';
 
@@ -17,7 +19,6 @@ const PILL = {
   yes: ['Yes', 'pill-danger'], normal: ['Yes, normal', 'pill-ok'], once: ['No, made once', 'pill-ok'], never: ['No, sealed', 'pill-ok'], no: ['Not found', 'pill-ok'], unknown: ['Unknown', ''],
   key: ['Yes, by its key', 'pill-warning'], contract: ['Its own rules', 'pill-warning'], governance: ['Only by vote', 'pill-ok'],
 };
-const MOOD = { watch: 'bad', ok: 'good', unknown: 'warn', wallet: 'info' };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -48,17 +49,23 @@ let files = null;
 async function siteFiles() {
   if (files) return files;
   const get = (url) => fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [auditFile, index] = await Promise.all([get('../known-contracts/code-audit.json'), get('../lib/chain-memory/mainnet/contract-index.json')]);
-  const audit = auditFile && !validateAudit(auditFile).length ? indexAudit(auditFile) : null;
+  const [site, index] = await Promise.all([loadSiteFiles(new URL('../', location.href).href), get('../lib/chain-memory/mainnet/contract-index.json')]);
+  const checked = checkFiles(site.files);
+  const knowledge = buildKnowledge({ chainId: MAINNET_CHAIN_ID, ...checked.files });
+  const { audit } = knowledge;
+  // Without these two a warning could be missing: say so instead of looking calm.
+  const missing = [!checked.files.scamReports && 'scam reports', !checked.files.tokenList && 'token list'].filter(Boolean);
   const memoryIndex = new Map();
-  for (const c of index?.contracts ?? []) memoryIndex.set(c.address, { codeSha256: c.codeSha256 ?? null, uploads: Number(c.uploads) || 1 });
-  files = { audit, memoryIndex, chainId: auditFile?.chainId ?? null };
-  return files;
+  for (const c of index?.contracts ?? []) memoryIndex.set(c.address, { codeSha256: c.codeSha256 ?? null, uploads: Number(c.uploads) || 1, symbol: c.token?.symbol ?? null });
+  const loaded = { audit, memoryIndex, knowledge, missing };
+  if (audit && !missing.length) files = loaded; // a list that did not load is asked for again at the next check
+  return loaded;
 }
 
-function show(result) {
-  ui.verdict.textContent = verdictLine(result);
-  ui.verdict.className = `safety-verdict ${MOOD[result.level] ?? 'info'}`;
+function show(result, alerts) {
+  const danger = alerts.filter((a) => a.level === 'danger');
+  ui.verdict.textContent = danger.length ? danger.map((a) => a.text).join(' ') : verdictLine(result);
+  ui.verdict.className = `safety-verdict ${moodOf(result, alerts)}`;
   const name = result.name ?? result.family?.name ?? null;
   ui.what.textContent = result.kind === 'wallet'
     ? 'Nothing to check here. If someone told you this is a contract, they were wrong.'
@@ -71,7 +78,9 @@ function show(result) {
       el('span', { class: 'safety-words', text: q.words }),
       q.functions.length ? el('code', { class: 'safety-fns', text: q.functions.join(', ') }) : null);
   }));
-  ui.notes.replaceChildren(...result.notes.map((n) => el('li', { text: n })));
+  // With a warning on top, what its code says moves down here.
+  const notes = [danger.length ? `Its code: ${verdictLine(result)}` : null, ...alerts.filter((a) => a.level !== 'danger').map((a) => a.text), ...result.notes];
+  ui.notes.replaceChildren(...notes.filter(Boolean).map((n) => el('li', { text: n })));
   const a = encodeURIComponent(result.address);
   const links = result.kind === 'wallet'
     ? [['Scan this wallet', `../wallet-scanner/?address=${a}`]]
@@ -88,11 +97,21 @@ async function check() {
   say('Reading the code this contract runs now…');
   try {
     const local = ui.network.value === 'local';
-    const { audit, memoryIndex } = await siteFiles();
+    const { audit, memoryIndex, knowledge, missing } = await siteFiles();
     // Our audit and chain memory describe mainnet only: on a test chain every answer stays "Unknown".
-    const result = await checkAddress(createReader({ network: ui.network.value }), address, local ? {} : { audit, memoryIndex });
-    show(result);
-    say(!local && !audit ? 'Our code audit file did not load, so the answers about functions are Unknown. Check again.' : '');
+    const reader = createReader({ network: ui.network.value });
+    const result = await checkAddress(reader, address, local ? {} : { audit, memoryIndex });
+    // Its name from chain memory, or from the chain when it is newer than our scan or its code changed since.
+    let symbol = result.changedSinceAudit ? undefined : memoryIndex.get(result.address)?.symbol;
+    if (!local && result.kind === 'contract' && symbol === undefined) {
+      symbol = await reader.readContract(result.address, ENTRY_POINTS.symbol).then((bytes) => decodeField1(bytes, 'string') || undefined).catch(() => undefined); // not a token: nothing to compare
+    }
+    show(result, local ? [] : listAlerts(result, knowledge, { symbol }));
+    const problems = local ? [] : [
+      audit ? null : 'Our code audit file did not load, so the answers about functions are Unknown.',
+      missing.length ? `Our ${missing.join(' and ')} did not load, so a warning may be missing.` : null,
+    ].filter(Boolean);
+    say(problems.length ? `${problems.join(' ')} Check again.` : '', problems.length ? 'bad' : '');
   } catch (e) {
     say(plainError(e, 'Could not check: '), 'bad');
   } finally {

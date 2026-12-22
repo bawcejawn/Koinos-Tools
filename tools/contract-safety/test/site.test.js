@@ -24,9 +24,10 @@ test('no key or seed fields, no forms or frames', () => {
 test('read only: nothing is signed or sent, and reads go through the kit\'s read-only client', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage/i);
   assert.doesNotMatch(code(lib), /fetch\(/);
-  // The page fetches only this site's own files (the code audit and the chain memory); the chain goes through the kit.
+  // The page fetches only this site's own files (its public lists and the chain memory); the chain goes through the kit.
   assert.deepEqual([...code(app).matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1]), ['url']);
-  assert.deepEqual([...code(app).matchAll(/(?<!\.)\bget\('([^']+)'\)/g)].map((m) => m[1]), ['../known-contracts/code-audit.json', '../lib/chain-memory/mainnet/contract-index.json']);
+  assert.deepEqual([...code(app).matchAll(/(?<!\.)\bget\('([^']+)'\)/g)].map((m) => m[1]), ['../lib/chain-memory/mainnet/contract-index.json']);
+  assert.match(code(app), /loadSiteFiles\(new URL\('\.\.\/', location\.href\)\.href\)/);
   assert.match(app, /createReader\(/);
 });
 

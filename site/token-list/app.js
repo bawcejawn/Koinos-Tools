@@ -5,6 +5,7 @@ import { KOINOS_ADDRESS, checkToken, look, search, readTokenInfo, tierOf, valida
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
+import { indexReports, reportLine, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
 import { copyButton } from '../assets/copy.js';
 import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
 
@@ -18,6 +19,7 @@ const OTHER_EXPLORER = {
 const CHAIN_NAME = { koinos: 'Koinos', ethereum: 'Ethereum', solana: 'Solana' };
 // Logos come only from logos.json (own site, made from profiles the token's own address signed).
 let LOGOS = new Map();
+let REPORTS = null; // checked scam reports, by address (null: they did not load)
 function logoCell(t) {
   const logo = LOGOS.get(t.address);
   const img = logo ? el('img', { class: 'token-logo', src: logo.file, width: '28', height: '28', alt: '', loading: 'lazy' }) : el('span', { class: 'token-logo is-blank', 'aria-hidden': 'true', text: String(t.symbol ?? '?').slice(0, 1) });
@@ -89,7 +91,8 @@ function lookalikeRow(l, list) {
 
 function show(kind, ...lines) {
   const box = $('answer');
-  box.replaceChildren(el('div', { class: `answer ${kind}` }, ...lines.map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
+  const gap = REPORTS ? null : el('p', { class: 'hint', text: 'Our list of reported scams did not load, so a warning may be missing. Reload the page to try again.' });
+  box.replaceChildren(el('div', { class: `answer ${kind}` }, ...[...lines, gap].filter(Boolean).map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
 }
 
 // What to do next: look closer at the token, or swap the real one where A Few Pools lists it.
@@ -128,6 +131,11 @@ function verifiedLine(t) {
 async function check(list, text) {
   const query = String(text ?? '').trim();
   if (!query) return show('unsure', 'Type a symbol, a name or an address first.');
+  const report = REPORTS?.get(query);
+  if (report) {
+    return show('danger', el('p', {}, el('strong', { class: 'bad', text: '✗ Do not buy, approve or send this.' })), reportLine(report),
+      actions([{ label: '📄 Read the report', href: `../report-scam/?q=${encodeURIComponent(query)}`, primary: true }]));
+  }
   const found = search(list, query);
   if (found.verified.length || found.lookalikes.length || found.listed.length) {
     const lines = [];
@@ -235,6 +243,14 @@ async function main() {
     const res = await fetch('logos.json', { cache: 'no-cache' });
     LOGOS = logoMap(res.ok ? await res.json() : null);
     $('count-logos').textContent = `${LOGOS.size} ${LOGOS.size === 1 ? 'token has' : 'tokens have'} a signed logo so far.`;
+  } catch {
+    // the page works without it
+  }
+  // Optional: checked scam reports. Missing or damaged: the token checks still work.
+  try {
+    const res = await fetch('../report-scam/reports.json', { cache: 'no-cache' });
+    const file = res.ok ? await res.json() : null;
+    if (file && !validateReports(file).length) REPORTS = indexReports(file);
   } catch {
     // the page works without it
   }

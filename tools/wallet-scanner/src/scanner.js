@@ -22,7 +22,7 @@ import { validateKnown } from '../../known-contracts/src/known.js';
 import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
-import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
+import { describeFamily, familyOf, indexAudit, neverUpgrades, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
@@ -234,6 +234,11 @@ export async function readContractState(url, address, options) {
 export async function readBalance(url, token, owner, options) {
   const args = encodeMessage([[1, await addressBytes(owner)]]);
   return uint64Field(await readContract(url, token, ENTRY.balanceOf, args, options), 1);
+}
+
+/** Only a token's symbol: enough to compare its name, even when its other answers fail. */
+export async function readSymbol(url, token, options) {
+  return decodeField1(await readContract(url, token, ENTRY.symbol, new Uint8Array(0), options), 'string');
 }
 
 // { symbol, name, decimals } of a token. Throws NodeSaid when the contract is not a token.
@@ -500,7 +505,10 @@ export async function lookUpContract(url, address, knowledge, options) {
   // A name from the code audit only when it fits this address (a copy of a listed contract's code
   // elsewhere never borrows its name, and so is never treated as a known app).
   // Known by its ADDRESS, not only by its code: anyone can upload a copy of published code and change it later.
-  out.byAddress = Boolean(knowledge.names.get(address) || trustedName(out.audit, address) || out.state.system);
+  // So a name that comes from the code itself (a public build, a template) never counts here, only one given to this address.
+  out.byAddress = Boolean(knowledge.names.get(address) || (out.audit?.namedBy === 'address' && trustedName(out.audit, address)) || out.state.system);
+  const entry = knowledge.tokenList?.tokens.find((t) => t.address === address);
+  out.listed = entry ? tierOf(entry) : null; // its group on the token list, if it is there
   if (!out.name) out.name = trustedName(out.audit, address);
   out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
   const before = knowledge.verifiedAt.get(address);
@@ -527,6 +535,15 @@ const tokenLabel = (t) => (t?.symbol ? `${t.symbol}` : 'a token');
 const contractLabel = (c) => c?.name ?? (c?.verified ? c.verified.name : null);
 const isCopy = (c) => Boolean(c?.isContract && c.byAddress === false); // known code at an address on none of our lists
 const isKnown = (c) => Boolean(c && (c.name || c.verified || c.state?.system));
+// Every page asks this one question the same way, so no page calls "known" what another one warns about.
+/** What lookUpContract's answer says: 'known' (this address is on our lists), 'copy' (known code, unlisted address), 'wallet', 'unchecked' or 'unknown'. */
+export function contractStanding(c) {
+  if (!c || c.error) return 'unchecked';
+  if (!c.isContract) return 'wallet';
+  if (!isKnown(c)) return 'unknown';
+  return isCopy(c) ? 'copy' : 'known';
+}
+const notReviewed = (c) => (c.listed ? 'It is on the token list, but nobody has reviewed it, and its source code is not verified.' : 'It is not on any list here and its source code is not verified.');
 
 // One plain sentence from the code audit for a contract nobody has named (or '').
 function auditNote(family) {
@@ -539,6 +556,7 @@ function auditNote(family) {
 
 function upgradeNote(c) {
   if (!c?.isContract || c.state?.system) return '';
+  if (c.state?.flags?.upload && neverUpgrades(c.audit)) return ' Nobody can replace its code.';
   if (c.rule?.level === 'one-key') return ' Whoever holds its key can replace its code at any time, with no notice.';
   if (c.rule?.level === 'own-rules') return ' Its own code decides who may replace its code.';
   return '';
@@ -599,12 +617,12 @@ export function buildFindings(report) {
     } else if (!c.isContract) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A plain wallet may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not a contract: a person with its key can take ${row.unlimited ? 'all of it' : 'that much'} at any time. If you did not mean to give this, cancel it now.` });
     } else if (isKnown(c) && isCopy(c)) {
-      f.push({ ...base, level: 'warning', title: `A contract with the code of ${contractLabel(c)} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} runs code we know, but this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} If you do not use it any more, cancel the allowance.` });
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A contract with the code of ${contractLabel(c)} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} runs code we know, but this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} If you do not use it any more, cancel the allowance.` });
     } else if (isKnown(c)) {
       const name = contractLabel(c) ?? 'A system contract';
       f.push({ ...base, level: row.unlimited ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${c.changedSinceChecked ? ' Its code changed since it was last checked.' : ''}` });
     } else {
-      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not on any list here and its source code is not verified.${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender}: ${notReviewed(c)}${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
     }
   }
 
@@ -744,7 +762,7 @@ export function describeSpender(address, c, knowledge) {
   const changed = c.changedSinceVerified || c.changedSinceChecked;
   if (isKnown(c) && isCopy(c)) return { level: 'warning', who: `Same code as ${contractLabel(c)}`, note: `But this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} Cancel it if you do not use it.` };
   if (isKnown(c)) return { level: changed ? 'warning' : 'info', who: contractLabel(c) ?? 'A system contract', note: `A known app. Cancel it when you stop using it.${changed ? ' Its code changed since it was last checked.' : ''}${upgradeNote(c)}` };
-  return { level: 'warning', who: contractLabel(c) ?? 'An unknown contract', note: `On no list here and its code is not verified.${upgradeNote(c)} Cancel it if you do not use it.` };
+  return { level: 'warning', who: contractLabel(c) ?? 'An unknown contract', note: `${notReviewed(c)}${upgradeNote(c)} Cancel it if you do not use it.` };
 }
 
 // The overall answer for the top of the page.

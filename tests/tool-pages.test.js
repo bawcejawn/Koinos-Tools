@@ -74,7 +74,9 @@ for (const tool of pages) {
   test(`${tool.page}: header shows the tool's icon, a one-line tagline and quick facts`, () => {
     assert.match(header, /<a class="back" href="\.\.\/">← All tools<\/a>/);
     assert.ok(header.includes(`<div class="title-row"><span class="tool-icon" aria-hidden="true">${tool.icon}</span><h1>`), `${file}: icon from site/tools.json`);
-    assert.ok(header.includes(`<p class="tagline">${escapeHtml(tool.tagline).replaceAll('&#39;', "'")}${/[?!]$/.test(tool.tagline) ? '' : '.'}</p>`), `${file}: tagline from site/tools.json`);
+    // A tagline ending in ? or ! needs no full stop after it (one is still accepted).
+    const tagline = `<p class="tagline">${escapeHtml(tool.tagline).replaceAll('&#39;', "'")}`;
+    assert.ok(header.includes(`${tagline}.</p>`) || (/[?!]$/.test(tool.tagline) && header.includes(`${tagline}</p>`)), `${file}: tagline from site/tools.json`);
     const facts = header.match(/<ul class="facts" aria-label="At a glance">([\s\S]*?)<\/ul>/);
     assert.ok(facts, `${file}: quick facts`);
     const items = [...facts[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));

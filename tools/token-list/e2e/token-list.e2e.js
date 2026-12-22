@@ -237,6 +237,16 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#tokens img, #tokens b').count(), 0);
     assert.match(await page.textContent('#tokens'), /<img src=x/);
 
+    // A token on the checked scam reports is a red answer, whatever the list says about it.
+    const bad = fake.tokens[0].address;
+    await page.route('**/report-scam/reports.json', (route) => route.fulfill({ json: { standard: 'koinos-scam-reports/1', reports: [{ kind: 'token', target: bad, reason: 'rug-pull', issue: 9, reported: null }] } }));
+    await page.reload();
+    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.fill('#query', bad);
+    await page.press('#query', 'Enter');
+    await page.waitForSelector('#answer .answer.danger');
+    assert.match(await page.textContent('#answer'), /Reported as a scam: a rug pull.*#9/);
+
     // A broken list is reported, not shown.
     await page.unroute('**/token-list/mainnet.json');
     await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...evil, standard: 'nope' }) }));

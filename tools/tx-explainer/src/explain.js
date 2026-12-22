@@ -18,12 +18,13 @@ import { decodeCall, decodeEvent } from '../../abi-registry/src/decode.js';
 import { readChainAbi, readOnlyRpc } from '../../abi-registry/src/chain.js';
 import { checkToken } from '../../token-list/src/token-list.js';
 import {
-  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, UNLIMITED, buildKnowledge, checkFiles, formatAmount, lookUpContract, readTokenInfo,
+  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, UNLIMITED, buildKnowledge, checkFiles, formatAmount, lookUpContract, readTokenInfo, contractStanding,
 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
 
@@ -225,7 +226,9 @@ export function whoIs(ctx, address) {
   return once(ctx, `who:${address}`, async () => {
     const name = ctx.knowledge.names.get(address) ?? null;
     if (!ctx.chain) return { address, name };
-    return { ...(await lookUpContract(ctx.chain.url, address, ctx.knowledge, opts(ctx))), name };
+    const found = await lookUpContract(ctx.chain.url, address, ctx.knowledge, opts(ctx));
+    // A name only when it belongs to this address: known code at an unlisted address keeps no name of its own.
+    return { ...found, name: name ?? (found.byAddress ? found.name : null), codeName: found.name ?? found.verified?.name ?? null };
   });
 }
 
@@ -252,15 +255,38 @@ function tokenWarnings(token, address) {
   return out;
 }
 
+const copyWords = (who, address) => `${address} runs the same code as ${who.codeName}, but this address is on none of our lists: anyone can upload a copy.`;
+
+// Every address inside a call's arguments, at any depth.
+function addressesIn(value, out = new Set(), depth = 0) {
+  if (typeof value === 'string') {
+    if (isAddressText(value)) out.add(value);
+  } else if (value && typeof value === 'object' && depth < 6) {
+    for (const v of Object.values(value)) addressesIn(v, out, depth + 1);
+  }
+  return out;
+}
+
+// Checked scam reports (item 71): the contract called, or any address the call names. Works offline too.
+function reportWarnings(ctx, addresses) {
+  return [...addresses].map((a) => ctx.knowledge.reports?.get(a)).filter(Boolean)
+    .map((r) => ({ level: 'danger', text: `${r.target}: ${reportLine(r)} Do not sign.` }));
+}
+
 async function spenderWarnings(ctx, spender, unlimited) {
   const who = await whoIs(ctx, spender);
   if (who.error) return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `We could not check who ${spender} is (${who.error}).` }] };
   if (ctx.chain && who.isContract === false) {
     return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `${spender} is a plain wallet, not an app: a person with its key could take ${unlimited ? 'all of it' : 'that much'} at any time.` }] };
   }
-  const known = who.name || who.verified || who.state?.system;
-  if (!known) return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `${spender} is not a known app${ctx.chain ? '' : ' (we did not read the chain)'}. Only approve apps you trust.` }] };
-  return { who, warnings: unlimited ? [{ level: 'warning', text: 'An unlimited allowance stays after you are done. Cancel it later in the allowance checker.' }] : [] };
+  const scam = sameCodeReport(ctx.knowledge.scamCodes, who.audit, spender);
+  const standing = ctx.chain ? contractStanding({ ...who, name: who.codeName }) : who.name ? 'known' : 'unknown';
+  if (scam && standing === 'unknown') return { who, warnings: [{ level: 'danger', text: `${spender}: ${sameCodeLine(scam)} Do not sign.` }] };
+  if (standing === 'copy') return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `${copyWords(who, spender)} Only approve apps you trust.` }] };
+  if (standing !== 'known') return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `${spender} is not a known app${ctx.chain ? '' : ' (we did not read the chain)'}. Only approve apps you trust.` }] };
+  const warnings = unlimited ? [{ level: 'warning', text: 'An unlimited allowance stays after you are done. Cancel it later in the allowance checker.' }] : [];
+  if (who.changedSinceChecked || who.changedSinceVerified) warnings.push({ level: 'warning', text: `${label(who)} runs different code now than when it was last checked.` });
+  return { who, warnings };
 }
 
 // Plain words for a token method. Returns { text, warnings } or null when the arguments are not the
@@ -272,12 +298,14 @@ async function tokenSentence(ctx, method, args, tokenAddress, payer) {
   const v = args?.value;
   if (method === 'transfer' && await validAddress(args?.from) && await validAddress(args?.to)) {
     const to = await whoIs(ctx, args.to);
+    const scam = !ctx.knowledge.reports?.has(args.to) && !(to.name || to.codeName) ? sameCodeReport(ctx.knowledge.scamCodes, to.audit, args.to) : null;
+    if (scam) warnings.push({ level: 'danger', text: `${args.to}: ${sameCodeLine(scam)} Do not sign.` });
     if (payer && args.from !== payer) warnings.push({ level: 'info', text: `The tokens come from ${args.from}, which is not the account paying for this transaction.` });
     return { text: `Send ${amountText(v, token)} from ${args.from} to ${label(to)}.`, warnings, amount: v, token: { address: tokenAddress, ...token } };
   }
   if (method === 'approve' && await validAddress(args?.owner) && await validAddress(args?.spender)) {
     const unlimited = bigint(v) === UNLIMITED;
-    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings };
+    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings, cancels: true };
     const s = await spenderWarnings(ctx, args.spender, unlimited);
     if (unlimited) warnings.push({ level: 'warning', text: 'Unlimited: the spender may take all of it, now and later.' });
     return { text: `Allow ${label(s.who)} to spend ${amountText(v, token)} from ${args.owner}, without asking again.`, warnings: [...warnings, ...s.warnings], amount: v, token: { address: tokenAddress, ...token } };
@@ -293,6 +321,16 @@ async function tokenSentence(ctx, method, args, tokenAddress, payer) {
 }
 
 async function explainCall(ctx, op, payer) {
+  const named = new Set();
+  const out = await explainCallOnly(ctx, op, payer, named);
+  // Taking a spending right away from a reported scam is the right thing to do: never warn about the spender then.
+  // The contract called is always checked: a reported token's "cancel" still runs that token's code.
+  out.warnings.unshift(...reportWarnings(ctx, new Set(out.cancels ? [out.contract] : [out.contract, ...named])));
+  delete out.cancels;
+  return out;
+}
+
+async function explainCallOnly(ctx, op, payer, named) {
   const call = op.call_contract;
   const out = { kind: 'call', contract: String(call?.contract_id ?? ''), warnings: [] };
   if (!await validAddress(call?.contract_id)) {
@@ -303,12 +341,15 @@ async function explainCall(ctx, op, payer) {
   out.entryPoint = entryHex(Number(call.entry_point) >>> 0);
   const who = await whoIs(ctx, call.contract_id);
   out.contractName = who.name ?? null;
-  if (who.verified) out.contractName ??= `verified code: ${who.verified.name}`;
   if (ctx.chain && who.isContract === false) {
     out.text = `Calls ${call.contract_id}, but no contract runs there.`;
     out.warnings.push({ level: 'warning', text: 'There is no contract at this address: the call will fail, or it is a mistake.' });
     return out;
   }
+  const scam = ctx.chain && !ctx.knowledge.reports?.has(call.contract_id) ? sameCodeReport(ctx.knowledge.scamCodes, who.audit, call.contract_id) : null;
+  const standing = ctx.chain ? contractStanding({ ...who, name: who.codeName }) : null;
+  if (scam && standing === 'unknown') out.warnings.push({ level: 'warning', text: `${call.contract_id}: ${sameCodeLine(scam)}` });
+  if (standing === 'copy') out.warnings.push({ level: 'info', text: copyWords(who, call.contract_id) });
   if (who.changedSinceChecked) out.warnings.push({ level: 'warning', text: 'This contract changed its code since it was last checked, with no notice we know of.' });
   if (who.changedSinceVerified) out.warnings.push({ level: 'warning', text: 'This contract runs different code now than the code that was verified.' });
 
@@ -343,7 +384,7 @@ async function explainCall(ctx, op, payer) {
     out.method = m.name;
     out.text = `Calls ${m.name} on ${label(who)}.`;
     if (m.read_only) out.warnings.push({ level: 'info', text: 'This function only reads: in a transaction it changes nothing, but still uses Mana.' });
-    if (!who.name && !who.verified) out.warnings.push({ level: 'info', text: 'This contract is not on any list here.' });
+    if (!who.name && standing !== 'copy') out.warnings.push({ level: 'info', text: 'This contract is not on any list here.' });
     return out;
   }
   let decoded;
@@ -360,11 +401,13 @@ async function explainCall(ctx, op, payer) {
     return out;
   }
   out.method = decoded.method;
+  addressesIn(decoded.args, named);
   out.args = Object.entries(decoded.args ?? {}).map(([k, v]) => ({ name: k, value: showValue(v) }));
   if (TOKEN_METHODS.has(decoded.method)) {
     const s = await tokenSentence(ctx, decoded.method, decoded.args, call.contract_id, payer);
     if (s) {
       out.text = s.text;
+      if (s.cancels) out.cancels = true;
       out.warnings.push(...s.warnings);
       return out;
     }
@@ -377,7 +420,7 @@ async function explainCall(ctx, op, payer) {
   }
   out.text = `Calls ${decoded.method} on ${label(who)}.`;
   if (decoded.readOnly) out.warnings.push({ level: 'info', text: 'This function only reads: in a transaction it changes nothing, but still uses Mana.' });
-  if (!who.name && !who.verified) out.warnings.push({ level: 'info', text: 'This contract is not on any list here.' });
+  if (!who.name && standing !== 'copy') out.warnings.push({ level: 'info', text: 'This contract is not on any list here.' });
   return out;
 }
 
@@ -499,7 +542,11 @@ export async function explainTransaction(input, ctx) {
     if (receipt.reverted) findings.push({ level: 'warning', text: 'It failed: nothing changed.', where: 'result' });
     for (const ev of (Array.isArray(receipt.events) ? receipt.events : []).slice(0, LIMITS.events)) events.push(await explainEvent(ctx, ev));
   }
-  for (const note of ctx.knowledge.notes) findings.push({ level: 'info', text: note, where: 'lists' });
+  for (const note of ctx.knowledge.notes) {
+    // Without the scam reports a red warning could be missing: say so where people sign, not only in the small notes.
+    const noReports = isMainnetChainId(ctx.chainId) && /report-scam\/reports\.json|scam report list/.test(note);
+    findings.push(noReports ? { level: 'warning', text: 'The list of reported scams did not load, so a warning may be missing.', where: 'lists' } : { level: 'info', text: note, where: 'lists' });
+  }
 
   findings.sort((a, b) => rank(a.level) - rank(b.level));
   return { header: rows, operations, events, receiptText, findings, verdict: verdictOf(findings, operations.length, sigs > 0 || Boolean(receipt)) };
