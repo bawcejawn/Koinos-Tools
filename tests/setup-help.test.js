@@ -122,3 +122,14 @@ test('sayAt: a message about a pressed button shows in the step the person is on
     globalThis.document = real;
   }
 });
+
+test('the words: a multisig\'s KOIN is not called stuck, and the fingerprint is asked for where the page shows it', () => {
+  const app = readFileSync(new URL('../site/multisig/app.js', import.meta.url), 'utf8');
+  assert.match(app, /after: 'its KOIN then belongs to the multisig: 2 owners can send it'/);
+  assert.match(signSteps(true, 'below').sign, /Upload contract with the fingerprint below, and accept both/);
+  assert.match(signSteps(false).sign, /Upload contract, and accept/);
+  for (const page of ['multisig', 'token-lock', 'dao-voting', 'community-polls', 'token-launch']) {
+    const src = readFileSync(new URL(`../site/${page}/app.js`, import.meta.url), 'utf8');
+    assert.ok((src.match(/payers\.refresh\(\)/g) ?? []).length >= 2, `${page}: the Mana line is read again for another network or node`);
+  }
+});

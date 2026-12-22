@@ -679,9 +679,11 @@ async function ourWay(signed, ours) {
   return keepOwnOperations({ ...signed, header }, ours.operations);
 }
 
-/** Kondor may set its own Mana limit when it signs: a whole number above 0, at most the Mana the payer has. */
-export function checkWalletRc(rc, available) {
+/** Kondor may set its own Mana limit when it signs: a whole number above 0, at most the Mana the payer has, and at least
+ * what the free test run used (needed): below that it would only waste the Mana. */
+export function checkWalletRc(rc, available, needed = 0n) {
   if (!/^\d+$/.test(String(rc)) || BigInt(rc) <= 0n || BigInt(rc) > BigInt(available)) refuser('the wallet set a Mana limit that is not a whole number above 0, or is above what the account has');
+  if (BigInt(rc) < BigInt(needed)) refuser('the wallet set a Mana limit below what this needs');
   return BigInt(rc);
 }
 
@@ -798,7 +800,7 @@ export async function signAndSend(transaction, verify, onStep, waitMs, room = { 
   // other header field must stay, and the signed id must be the hash of that header with OUR operations.
   const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
   const rcChanged = signedRc !== String(header.rc_limit ?? '');
-  if (rcChanged) checkWalletRc(signedRc, (await getMana(transaction.provider, header.payer)).available);
+  if (rcChanged) checkWalletRc(signedRc, (await getMana(transaction.provider, header.payer)).available, estimate.rcUsed);
   const wantHeader = rcChanged ? { ...header, rc_limit: signedRc } : header;
   const wantId = rcChanged
     ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id

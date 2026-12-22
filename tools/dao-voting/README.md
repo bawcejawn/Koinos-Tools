@@ -53,8 +53,8 @@ On mainnet the shared contract's address is in `DEPLOYMENTS.mainnet` (`src/dao.j
 page offers the local test chain.
 
 Uploading the shared contract (once per chain): the page's "Put the shared DAO contract on a new chain" section
-uploads the published build from a NEW Kondor account (its address becomes the contract's). The KOIN that account
-holds for Mana stays there for good.
+uploads the published build from a NEW Kondor account (its address becomes the contract's). Your main
+wallet pays the Mana (`payerSigner` in `deployDaoContract`), so the new account needs no KOIN. KOIN sent to it stays there for good.
 
 ## Read a vote from your own code
 

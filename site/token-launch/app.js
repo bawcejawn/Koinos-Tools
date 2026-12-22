@@ -2,7 +2,7 @@
 // it, checks what was signed, and sends it. Reads use plain JSON-RPC. This file never sees a private key.
 // Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
-import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
+import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js';
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
@@ -221,7 +221,7 @@ async function showLaunchCost() {
     const need = await estimateLaunchMana(net.rpc);
     const koin = Math.ceil(Number(String(need.koin).replace(/,/g, '')));
     if (!Number.isFinite(koin)) return;
-    $('launch-cost').textContent = `💡 You will need about ${koin.toLocaleString('en-US')} KOIN in your main wallet: a launch uses about that much Mana on ${net.label} today, and 1 KOIN gives up to 1 Mana. Your KOIN stays yours and the Mana refills in about 5 days. `;
+    $('launch-cost').textContent = `💡 You will need about ${koin.toLocaleString('en-US')} KOIN in your main wallet: a launch uses about that much Mana on ${net.label} today, and 1 KOIN gives up to 1 Mana. Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days. `;
     $('launch-cost').append(Object.assign(document.createElement('a'), { href: '../mana-calculator/', textContent: 'What is Mana?' }));
   } catch {
     // The text in the page (about 70 KOIN) stays; the free test run checks the real need before anything is sent.
@@ -236,11 +236,12 @@ const payers = payerPicker({
   after: 'its KOIN can be sent back out as its Mana refills, about 5 days for all of it',
   readCost: async (payer) => {
     const net = pickNetwork();
-    const [{ mana: need }, rc] = await Promise.all([estimateLaunchMana(net.rpc), new TimeoutProvider([net.rpc]).getAccountRc(payer)]);
-    const available = BigInt(rc);
+    const [{ mana: need }, { available }] = await Promise.all([estimateLaunchMana(net.rpc), getMana(new TimeoutProvider([net.rpc]), payer)]);
     return { need, available, enough: available >= need };
   },
 });
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 // ---------- review and launch ----------
 

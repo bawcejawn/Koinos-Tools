@@ -600,6 +600,8 @@ const payers = payerPicker({
     return readSetupMana({ provider: conn().provider, payer, bytecode: state.bytecode, abi: TOKEN_LOCK_ABI });
   },
 });
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 $('setup').addEventListener('click', async () => {
   if (state.busy) return;
@@ -621,7 +623,7 @@ $('setup').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the new account…',
-      ...signSteps(Boolean(payer)),
+      ...signSteps(Boolean(payer), 'below'),
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the token lock back…',

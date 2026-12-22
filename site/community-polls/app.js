@@ -510,6 +510,8 @@ const payers = payerPicker({
     return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: POLLS_ABI });
   },
 });
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
@@ -532,7 +534,7 @@ $('deploy').addEventListener('click', async () => {
       box.className = 'answer good';
       box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make the poll "${args.name}" at ${account}:` })), el('ul', {},
         el('li', { text: `Owner (asks the questions, can hand the role over): ${args.owner}.` }),
-        el('li', { text: payer ? `Your wallet ${payer} pays the Mana. No KOIN leaves it.` : 'The new account pays the Mana, and any KOIN in it stays there for good.' }),
+        el('li', { text: payer ? `Your wallet ${payer} pays the Mana. Its KOIN stays there; all of it can be sent again once the Mana refills, about 5 days.` : 'The new account pays the Mana, and any KOIN in it stays there for good.' }),
         el('li', { text: 'Keep the new account in Kondor: new code ever needs both the owner and that account.' })));
       $('deploy').textContent = 'Make the poll';
       say('deploy-status', `Read it, then press Make the poll. Kondor asks ${payer ? 4 : 2} times: a free test run, then the real one${payer ? ', each for both accounts' : ''}.`, 'ok');

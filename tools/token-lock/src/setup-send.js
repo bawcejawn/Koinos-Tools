@@ -29,6 +29,9 @@ export function verifySetup(tx, { contract, payer = contract, operations }, expe
   if (!same(ops, operations)) refuser('the operations were changed');
 }
 
+// Room above the free test run: an upload and a set-up do the same work in the block, so a little is enough.
+const ROOM = { marginPercent: 20, extraRc: 2_000_000n };
+
 /**
  * Checks, signs and sends a set-up. signer: the NEW account (its address becomes the contract). payerSigner
  * (optional): the wallet that pays the Mana. chainId: from checkNetwork. operations: [upload, ...calls to it].
@@ -48,5 +51,5 @@ export async function sendSetup({ provider, signer, payerSigner, chainId, networ
   });
   for (const o of ops) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  return signAndSend(transaction, verify, onStep, waitMs);
+  return signAndSend(transaction, verify, onStep, waitMs, ROOM);
 }

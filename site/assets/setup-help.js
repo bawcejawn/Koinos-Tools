@@ -9,7 +9,7 @@ const koin = (v) => (Number(v / 100_000n) / 1000).toLocaleString('en-US', { maxi
 /** The line under "Who pays the Mana", in plain words. cost: { need, available, enough }; after: what happens to KOIN in the new account. */
 export function manaWords(cost, self = false, after = STUCK) {
   const has = `${self ? 'The new account' : 'This wallet'} has ${koin(cost.available)}`;
-  if (cost.enough) return { text: `⚡ Needs about ${koin(cost.need)} Mana. ${has}: enough. ${self ? `${after[0].toUpperCase()}${after.slice(1)}.` : 'Mana refills by itself; your KOIN stays yours.'}`, kind: 'ok' };
+  if (cost.enough) return { text: `⚡ Needs about ${koin(cost.need)} Mana. ${has}: enough. ${self ? `${after[0].toUpperCase()}${after.slice(1)}.` : 'Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days.'}`, kind: 'ok' };
   return { text: `⚡ Needs about ${koin(cost.need)} Mana. ${has}: not enough yet. Mana comes from holding KOIN (1 KOIN gives up to 1 Mana): ${self ? 'add KOIN to it' : 'add KOIN to this wallet, or wait while its Mana refills'}.`, kind: 'bad' };
 }
 
@@ -76,14 +76,18 @@ export function payerPicker({ select, wallet, account, cost, readCost, after = S
   };
 }
 
-/** What the page says while the wallet is open. A set-up paid by another wallet needs both accounts to sign. */
-export function signSteps(separate) {
+/**
+ * What the page says while the wallet is open. A set-up paid by another wallet needs both accounts to sign.
+ * fingerprint: where the page shows the code's fingerprint, like 'below'.
+ */
+export function signSteps(separate, fingerprint = '') {
+  const says = `Check it says Upload contract${fingerprint ? ` with the fingerprint ${fingerprint}` : ''}`;
   return separate ? {
     estimate: 'Free test run: Kondor asks 2 times, first for the new account, then for your wallet. Accept both…',
-    sign: 'Now the real one: Kondor asks 2 more times. Check it says Upload contract, and accept both…',
+    sign: `Now the real one: Kondor asks 2 more times. ${says}, and accept both…`,
   } : {
     estimate: 'Kondor opens for a free test run. Accept it…',
-    sign: 'Kondor opens again: the real one. Check it says Upload contract, and accept…',
+    sign: `Kondor opens again: the real one. ${says}, and accept…`,
   };
 }
 

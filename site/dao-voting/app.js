@@ -593,6 +593,8 @@ const payers = payerPicker({
     return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: DAO_VOTING_ABI });
   },
 });
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
@@ -628,6 +630,7 @@ $('network').addEventListener('change', () => {
   fillContract();
   forgetDao();
   unreviewCreate();
+  payers.refresh();
 });
 for (const id of ['dao-contract', 'dao', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetDao);
 for (const id of ['dao-contract', 'custom-url', 'wallet']) $(id).addEventListener('input', unreviewCreate);

@@ -443,11 +443,14 @@ async function runIt(p) {
 // Who pays the set-up's Mana, and whether that wallet has enough (read from the chain, before Kondor opens).
 const payers = payerPicker({
   select: $('setup-payer'), wallet: $('me'), account: $('setup-account'), cost: $('setup-cost'),
+  after: 'its KOIN then belongs to the multisig: 2 owners can send it',
   readCost: async (payer) => {
     if (!state.bytecode) await loadCode();
     return readSetupMana({ provider: conn().provider, payer, bytecode: state.bytecode, abi: MULTISIG_ABI });
   },
 });
+// Another node: read the Mana there.
+$('custom-url').addEventListener('change', () => payers.refresh());
 
 $('setup').addEventListener('click', async () => {
   if (state.busy) return;
@@ -469,7 +472,7 @@ $('setup').addEventListener('click', async () => {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the new account…',
-      ...signSteps(Boolean(payer)),
+      ...signSteps(Boolean(payer), 'below'),
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the multisig back…',
