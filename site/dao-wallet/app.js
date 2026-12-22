@@ -6,11 +6,12 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DAO_WALLET_ABI, MAINNET_OFF, MAINNET_READY, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, capProblem, deployDaoWallet, describeError,
   describeProposal, describeRules, formatAmount, largestPayment, listProposals, parseAmount, readBallot, readDaoWallet, readProposal,
-  readProposeForm, readSetupForm, readSpending, readTokenMeta, readTreasury, sendAction, sha256Hex, unverifiedTokens, waitEnds,
+  readProposeForm, readSetupForm, readSpending, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
 } from '../lib/tools/dao-wallet/src/dao-wallet.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
+const timeLeftWords = (ms) => (ms >= 2 * HOUR_MS ? `about ${Math.ceil(ms / HOUR_MS)} hours` : `about ${Math.max(1, Math.ceil(ms / 60_000))} minutes`);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dw: null, armed: null, proposeReviewed: null, setupReviewed: null, older: null };
 // a " in a name or title could close the quotes around it and pose as other text (audit AB-005)
 const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
@@ -283,8 +284,9 @@ async function proposalCard(p, ctx) {
     const amount = el('input', { class: 'amount', type: 'text', inputmode: 'decimal', placeholder: ballot.locked > 0n ? 'more tokens (optional)' : 'tokens to lock', autocomplete: 'off', maxlength: '30', 'aria-label': 'Tokens to lock' });
     row.append(choice, amount, actionButton('Vote', 'vote', p, ctx, () => ({ choice: choice.value, amount: amount.value.trim() })));
   }
-  const unlocked = ctx.now < p.end || ctx.now >= waitEnds(p, info);
-  if (ctx.viewer && unlocked && (ballot.locked > 0n || (mine && ctx.now >= waitEnds(p, info)))) row.append(actionButton('Take tokens back', 'withdraw', p, ctx, () => ({})));
+  const unlocked = ctx.now < p.end ? ctx.now + HOUR_MS <= p.end : ctx.now >= unlocksAt(p, info, ballot);
+  if (ctx.viewer && unlocked && (ballot.locked > 0n || (mine && ctx.now >= p.end))) row.append(actionButton('Take tokens back', 'withdraw', p, ctx, () => ({})));
+  else if (ctx.viewer && (ballot.locked > 0n || mine) && ctx.now >= p.end) card.append(el('p', { class: 'hint', text: `Your tokens can come back in ${timeLeftWords(unlocksAt(p, info, ballot) - ctx.now)}.` }));
   if (ctx.viewer && w.stage === 'payable') row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
   if (row.childNodes.length) card.append(row);
   return card;
@@ -316,7 +318,7 @@ function actionButton(label, action, p, ctx, read) {
       const payMeta = await tokenMeta(p.payToken, net).catch(() => undefined);
       const pay = payMeta ? `${formatAmount(p.payAmount, payMeta.decimals)} ${payMeta.symbol}` : `${p.payAmount} base units of ${p.payToken}`;
       const words = {
-        vote: `You vote ${input.choice} on proposal ${p.id}${input.add ? ` and lock ${formatAmount(input.add, meta.decimals)} ${meta.symbol} more` : ''}. Locked tokens stay locked until the vote's waiting time is over (or until you take them back while voting is open).`,
+        vote: `You vote ${input.choice} on proposal ${p.id}${input.add ? ` and lock ${formatAmount(input.add, meta.decimals)} ${meta.symbol} more` : ''}. Locked tokens stay locked until the vote is over (on a passed vote, until its waiting time ends). In the last hour of a vote they can't be taken back.`,
         withdraw: ctx.now < p.end ? `Your tokens come back and your vote on ${p.id} is removed.` : `Your tokens come back. Your vote on ${p.id} still counts.`,
         pay: `The DAO wallet sends ${pay} to ${p.payTo}, as proposal ${p.id} asked. You pay only the Mana.`,
       }[action];

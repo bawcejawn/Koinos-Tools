@@ -22,7 +22,7 @@ import { DAO_WALLET_ABI, ENTRY } from './abi.js';
 export const TEMPLATE = 'koinos-tools-dao-wallet/1';
 // SHA-256 of every DAO wallet build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '89b01bd3b753fc0e734e8f51011ff62785287447ba7f91581073364fd261e150': TEMPLATE,
+  'b1ed6f7e6a9d9c0046ff44cdaf4c2bb42e73012707e159870003fd689abec6bc': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // Mainnet stays off until the contract passed its audits and Carl says so (Carl, 2026-12-22). Until then the page
@@ -35,7 +35,6 @@ export const RESULTS = Object.freeze({ 0: 'not started', 1: 'voting', 2: 'passed
 export const HOUR_MS = 3600 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 export const MONTH_MS = 30 * DAY_MS;
-export const MAX_PAYMENTS = 50;
 // a " in a name or title could close the quotes around it and pose as other text (audit AB-005)
 const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
 // free text never shows a whole wallet address, so a title can't pose as a receiver (audit AB-005)
@@ -122,7 +121,7 @@ export async function listProposals({ provider, address, start = 0n, limit = 50,
 
 export async function readBallot({ provider, address, id, voter }) {
   const { result } = await walletContract(address, provider).functions.get_ballot({ proposal: String(id), voter });
-  return { choice: CHOICES[result?.choice ?? 0] ?? 'none', locked: big(result?.locked), weight: big(result?.weight) };
+  return { choice: CHOICES[result?.choice ?? 0] ?? 'none', locked: big(result?.locked), weight: big(result?.weight), lockedUntil: Number(result?.locked_until ?? 0) };
 }
 
 export async function readLocked({ provider, address, token }) {
@@ -130,7 +129,7 @@ export async function readLocked({ provider, address, token }) {
   return big(result?.value);
 }
 
-/** Payments of `token` in the last 30 days: [{ at, amount }]. */
+/** Payments of `token` in the last 30 days: [{ at, amount }], one per day, `at` = the end of that day. */
 export async function readSpending({ provider, address, token }) {
   const { result } = await walletContract(address, provider).functions.get_spending({ address: token });
   return (result?.payments ?? []).map((x) => ({ at: Number(x.at ?? 0), amount: big(x.amount) }));
@@ -157,6 +156,8 @@ export function passes(p, info) {
 }
 
 export const waitEnds = (p, info) => p.end + info.delayHours * HOUR_MS;
+/** When tokens locked on an ended vote can come back: a passed vote after its waiting time, one that can no longer pass at once, and a vote cast in the waiting time at its own time. */
+export const unlocksAt = (p, info, ballot) => Math.max(passes(p, info) ? waitEnds(p, info) : p.end, Number(ballot?.lockedUntil ?? 0));
 export const payEnds = (p, info) => waitEnds(p, info) + info.payWindowDays * DAY_MS;
 
 /**
@@ -181,9 +182,7 @@ export function stage(p, info, now) {
 export function capProblem({ amount, treasury, payments = [], info, now }) {
   if (amount > treasury) return 'The DAO wallet does not hold that much of this token (tokens locked for votes never count).';
   if (moreThan(amount, 10000, treasury, info.capBps)) return `One payment can be at most ${info.capBps / 100}% of the treasury of its token.`;
-  const recent = payments.filter((x) => x.at + MONTH_MS > now);
-  if (recent.length >= MAX_PAYMENTS) return 'Too many payments of this token in 30 days: wait a few days.';
-  const spent = recent.reduce((s, x) => s + x.amount, 0n);
+  const spent = payments.filter((x) => x.at + MONTH_MS > now).reduce((s, x) => s + x.amount, 0n);
   if (moreThan(spent + amount, 10000, treasury + spent, info.monthCapBps)) return `Payments of this token in 30 days can be at most ${info.monthCapBps / 100}% of its treasury: wait until older payments are 30 days old.`;
   return null;
 }
@@ -208,12 +207,10 @@ export function describeRules(info, meta) {
   const amount = amountOf(meta);
   return [
     `"${freeText(info.name, 40)}": votes count ${meta ? plain(meta.symbol, 12) : info.token} tokens locked on a proposal.`,
-    info.proposalThreshold > 0n
-      ? `To ask for a payment you lock ${amount(info.proposalThreshold)} until the vote's waiting time is over.`
-      : 'Any holder can ask for a payment.',
+    `To ask for a payment you lock ${amount(info.proposalThreshold)} as a bond; it comes back when the vote is over.`,
     `A vote lasts ${info.minDays === info.maxDays ? `${info.minDays}` : `${info.minDays} to ${info.maxDays}`} days and counts only if at least ${amount(info.quorum)} vote (yes, no and abstain together).`,
     info.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${bpsWords(info.passBps)} of yes + no.`,
-    `A passed vote waits ${info.delayHours} hours before it can be paid (holders can still vote no then), and must be paid within ${info.payWindowDays} days after that.`,
+    `A passed vote waits ${info.delayHours} hours before it can be paid (holders can still vote no then; such a vote stays locked ${info.delayHours} hours), and must be paid within ${info.payWindowDays} days after that. Votes on a passed vote stay locked until then; in the last hour of any vote they can't be taken back.`,
     `One payment is at most ${bpsWords(info.capBps)} of the treasury of its token, and payments of one token in any 30 days at most ${bpsWords(info.monthCapBps)}.`,
     info.capBps < 10000 || info.monthCapBps < 10000 ? 'So the last tokens can only leave in smaller and smaller payments: on purpose, so one bad vote can never empty the wallet.' : 'One vote can pay out everything the wallet holds of a token.',
     'Nobody can change these rules or move the tokens any other way, unless a token\'s own code lets its owner move, freeze or mint it.',
@@ -228,7 +225,7 @@ export function describeProposal(p, info, meta, payMeta, now = Date.now()) {
   const decided = p.yes + p.no;
   const lines = [
     `Proposal ${p.id}: "${freeText(p.title, 100)}", by ${p.proposer}.`,
-    `Pays ${pay(p.payAmount)} to ${p.payTo}.`,
+    `Pays ${pay(p.payAmount)} (token ${p.payToken}) to ${p.payTo}.`,
     `Yes ${amount(p.yes)} (${pct(p.yes, decided)} of yes + no), no ${amount(p.no)}, abstain ${amount(p.abstain)}; ${p.voters} voter${p.voters === 1 ? '' : 's'}.`,
     `Turnout ${amount(total)} of the ${amount(info.quorum)} needed.`,
   ];
@@ -276,11 +273,10 @@ export function readSetupForm(form, meta) {
   let threshold = 0n;
   let quorum = 0n;
   if (meta) {
-    const t = String(form.threshold ?? '').trim();
-    if (t && t !== '0') {
-      try { threshold = parseAmount(t, meta.decimals); } catch (e) { problems.push(`To ask for a payment: ${e.message}.`); }
-    }
+    try { threshold = parseAmount(form.threshold, meta.decimals); } catch (e) { problems.push(`Bond to ask for a payment: ${e.message}.`); }
+    if (threshold === 0n && !problems.some((x) => x.startsWith('Bond'))) problems.push('Bond to ask for a payment: more than 0, so nobody can flood the DAO wallet with asks.');
     try { quorum = parseAmount(form.quorum, meta.decimals); } catch (e) { problems.push(`Minimum turnout: ${e.message}.`); }
+    if (quorum === 0n && !problems.some((x) => x.startsWith('Minimum turnout'))) problems.push('Minimum turnout: more than 0.');
   }
   const minDays = whole(form.minDays, 1, 90);
   const maxDays = whole(form.maxDays, 1, 90);
@@ -429,10 +425,12 @@ export function checkAction({ action, network, verified = [], allowUnverified = 
   if (action === 'withdraw') {
     const bond = me === proposal.proposer ? proposal.bond : 0n;
     if (now < proposal.end) {
-      if (!ballot || ballot.locked === 0n) throw new Error(`You have no vote tokens locked on this proposal${bond ? ' (your bond comes back once the waiting time is over)' : ''}. Nothing was sent.`);
+      if (!ballot || ballot.locked === 0n) throw new Error(`You have no vote tokens locked on this proposal${bond ? ' (your bond comes back once the vote is over)' : ''}. Nothing was sent.`);
+      if (now + HOUR_MS > proposal.end) throw new Error(`In the last hour of a vote, locked tokens stay until it ends, in ${timeLeft(proposal.end - now)}. Nothing was sent.`);
       return 0;
     }
-    if (now < waitEnds(proposal, info)) throw new Error(`Tokens stay locked until the waiting time is over, in ${timeLeft(waitEnds(proposal, info) - now)}. Nothing was sent.`);
+    const free = unlocksAt(proposal, info, ballot);
+    if (now < free) throw new Error(`Your tokens stay locked for ${timeLeft(free - now)} more. Nothing was sent.`);
     if ((!ballot || ballot.locked === 0n) && bond === 0n) throw new Error('You have no tokens locked on this proposal. Nothing was sent.');
     return 0;
   }

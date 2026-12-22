@@ -114,8 +114,8 @@
         <label for="new-token">Token that votes (its contract address)</label>
         <input id="new-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
         <p class="hint" id="new-token-note"></p>
-        <label for="new-threshold">Tokens a holder locks to ask for a payment (0 = none; they come back after the vote)</label>
-        <input id="new-threshold" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="30">
+        <label for="new-threshold">Bond: tokens a holder locks to ask for a payment (they come back after the vote)</label>
+        <input id="new-threshold" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
         <label for="new-quorum">Minimum turnout: tokens that must vote for a result to count</label>
         <input id="new-quorum" type="text" inputmode="decimal" placeholder="1000" autocomplete="off" maxlength="30">
         <label for="new-min">Shortest vote (days)</label>
@@ -190,17 +190,19 @@
         contract. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
         The build is reproducible: its end-to-end test rebuilds it and checks that fingerprint (command below).</p>
       <p>Rules in the code: <code>initialize</code> runs once, in the upload transaction, on an empty address, with all
-        three <code>authorizes_*</code> switches on, and fixes the rules. <code>propose</code> needs the proposer's
-        signature, locks <code>proposal_threshold</code> tokens (the bond) and names one payment (token, receiver with a
-        valid checksum, amount). <code>vote</code> pulls exactly <code>add</code> tokens; a vote or withdrawal in the last
-        hour that flips the result moves the end an hour on (at most 72 hours past the first end). After the end, a passed
-        vote waits <code>delay_hours</code>: every locked token stays locked, and holders may still add NO votes.
-        <code>pay</code> (anyone) checks the result again, then sends exactly the payment once, within
-        <code>pay_window_days</code>, if it is at most <code>cap_bps</code> of the treasury (held minus tokens locked for
-        votes) and payments of that token in the last 30 days stay within <code>month_cap_bps</code> of the treasury
-        plus those payments. The token must take exactly the amount, and after it the wallet must still hold every locked
-        vote token. After the waiting time anyone may send a voter's tokens (and the proposer's bond) back to them. Every
-        change takes a reentrancy lock first; the lock holds only for the transaction that took it.</p>
+        three <code>authorizes_*</code> switches on, and fixes the rules (a bond above 0 and a turnout above 0 are required).
+        <code>propose</code> needs the proposer's signature, locks <code>proposal_threshold</code> tokens (the bond) and names
+        one payment (token, receiver with a valid checksum, amount). <code>vote</code> pulls exactly <code>add</code> tokens;
+        a vote in the last hour that flips the result moves the end an hour on (at most 72 hours past the first end), and
+        locked tokens can't be taken back in the last hour. After the end, a passed vote waits <code>delay_hours</code>:
+        its locked tokens stay locked, and holders may still add NO votes, which then stay locked <code>delay_hours</code>
+        more. A vote that can no longer pass frees its tokens at the end. <code>pay</code> (anyone) checks the result
+        again, then sends exactly the payment once, within <code>pay_window_days</code>, if it is at most
+        <code>cap_bps</code> of the treasury (held minus tokens locked for votes) and payments of that token in the last 30
+        days (one record per day, dated the end of that day) stay within <code>month_cap_bps</code> of the treasury plus
+        those payments. The token must take exactly the amount, and after it the wallet must still hold every locked vote
+        token. Anyone may send a voter's unlocked tokens (and the proposer's bond) back to them. Every change takes a
+        reentrancy lock first; the lock holds only for the transaction that took it.</p>
       <p>Read a proposal from your own code (browser or Node.js; read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
 import { readProposal } from './tools/dao-wallet/src/dao-wallet.js';

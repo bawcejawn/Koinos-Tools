@@ -11,12 +11,15 @@
 //    hour from then, at most 72 hours past the first end, so nobody can win by voting in the final seconds.
 //  - waiting time: pay only after delay_hours past the end (everyone sees a payment coming before it can happen).
 //    During it, every vote stays locked (borrowed tokens can't leave right after voting yes) and holders can still
-//    vote NO on a passed proposal; pay checks the result again. Then pay_window_days to pay; after that the vote
-//    expires and the tokens stay.
+//    vote NO on a passed proposal; a vote cast then stays locked for delay_hours more (so borrowed tokens can't veto
+//    and leave either); pay checks the result again. Then pay_window_days to pay; after that the vote expires and
+//    the tokens stay. A vote that can no longer pass frees its tokens at once (except those late NO votes).
+//  - in the last hour of a vote, locked tokens can't be taken back (a free yes-then-withdraw loop can't keep
+//    moving the end).
 //  - proposing: the proposer locks proposal_threshold tokens (the bond) until the waiting time ends, so one bag
 //    passed from wallet to wallet can't start vote after vote.
 //  - caps: one payment is at most cap_bps of the treasury of its token; payments of one token in ANY 30 days (a
-//    rolling window) are at most month_cap_bps of that token's treasury plus what those payments took. A bad vote
+//    rolling window, kept per day and counted until the END of the day it was paid, so never less than 30 days) are at most month_cap_bps of that token's treasury plus what those payments took. A bad vote
 //    can't empty the wallet at once. Below 10000 the last tokens only leave in ever smaller payments, on purpose.
 //  - the treasury of a token = what this contract holds of it MINUS every token of it locked for votes (`locked`).
 //    A payment can never touch a locked vote: it is refused unless, after it, the contract still holds every locked
@@ -52,7 +55,6 @@ const MAX_START_DELAY_HOURS: u32 = 168;
 const MAX_LIST: u32 = 50;
 const LATE_MS: u64 = HOUR_MS;           // a flip in the last hour moves the end to an hour from then
 const MAX_EXTEND_MS: u64 = 72 * HOUR_MS; // but never more than 72 hours past the first end
-const MAX_PAYMENTS: i32 = 50;           // payments of one token in any 30 days
 
 const BALANCE_OF: u32 = 0x5c721497;
 const TRANSFER: u32 = 0x27f576ca;
@@ -346,7 +348,8 @@ export class DaoWallet {
       "upload the DAO wallet with all three 'authorizes' options on, so its key can never act for it"
     );
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
-    System.require(isAddress(args.token) && !Arrays.equal(args.token, this.contractId), "token must be a token contract address");
+    System.require(isCheckedAddress(args.token) && !Arrays.equal(args.token, this.contractId), "token must be a token contract address (checked)");
+    System.require(args.proposal_threshold > 0, "a payment ask must lock some tokens as a bond (proposal_threshold above 0), so nobody can flood the DAO with asks");
     System.require(args.quorum > 0, "quorum must be more than 0");
     System.require(args.min_days >= 1 && args.min_days <= args.max_days && args.max_days <= 90, "voting days: at least 1, at most 90");
     System.require(args.pass_bps >= 5000 && args.pass_bps <= 10000, "pass_bps: 5000 (more than half) to 10000 (everyone)");
@@ -451,6 +454,11 @@ export class DaoWallet {
     b.weight = b.locked;
     this._tally(p, b.choice, b.weight);
     if (open) this._lateFlip(p, before, this._passes(p, s), now);
+    else {
+      // a vote cast in the waiting time stays locked delay_hours more: borrowed tokens can't veto and leave
+      const until = now + u64(s.delay_hours) * HOUR_MS;
+      if (until > b.locked_until) b.locked_until = until;
+    }
     p.result = 0;
     this.proposals.put(idKey(p.id), p);
     this.ballots.put(key, b);
@@ -469,19 +477,21 @@ export class DaoWallet {
     const now = this._now();
     let amount = b.locked;
     if (now < p.end) {
-      // before the end only the voter can do this, and the vote goes too (the proposer's bond stays)
+      // before the end only the voter can do this, and the vote goes too (the proposer's bond stays); never in
+      // the last hour, so a free vote-then-withdraw loop can't keep moving the end
       System.require(amount > 0, "nothing locked on this proposal");
+      System.require(now + LATE_MS <= p.end, "in the last hour of a vote, locked tokens stay until it ends");
       this._requireAuthority(args.voter, "voter");
-      const before = this._passes(p, s);
       this._untally(p, b.choice, b.weight);
       if (b.weight > 0) p.voters -= 1;
       b.choice = 0;
       b.weight = 0;
-      this._lateFlip(p, before, this._passes(p, s), now);
     } else {
-      // every vote and the bond stay locked until the waiting time ends; then anyone may send them back to their
-      // owner (the vote stays counted)
-      System.require(now >= this._waitEnds(p, s), "tokens stay locked until the waiting time after the vote is over");
+      // a passed vote keeps every vote and the bond locked until the waiting time ends; a vote that can no longer
+      // pass (only NO can be added after the end) frees them at once. Then anyone may send them back to their
+      // owner (the vote stays counted). A NO cast in the waiting time keeps its own, later time.
+      System.require(now >= this._waitEnds(p, s) || !this._passes(p, s), "tokens stay locked until the waiting time after the vote is over");
+      System.require(now >= b.locked_until, "a vote cast in the waiting time stays locked for the waiting time again");
       if (Arrays.equal(args.voter, p.proposer) && p.bond > 0) {
         amount += p.bond;
         p.bond = 0;
@@ -524,13 +534,19 @@ export class DaoWallet {
     for (let i = 0; i < old.length; i++) {
       if (old[i].at + MONTH_MS > now) { w.payments.push(old[i]); spent += old[i].amount; }
     }
-    System.require(w.payments.length < MAX_PAYMENTS, "too many payments of this token in 30 days: wait a few days");
     System.require(spent <= u64.MAX_VALUE - p.pay_amount && treasury <= u64.MAX_VALUE - spent, "too many tokens");
     System.require(!moreThan(spent + p.pay_amount, 10000, treasury + spent, u64(s.month_cap_bps)), "payments of this token in 30 days would go over this DAO wallet's cap: wait until older payments are 30 days old");
-    const rec = new dao_wallet.payment();
-    rec.at = now;
-    rec.amount = p.pay_amount;
-    w.payments.push(rec);
+    // one record per day, dated the END of that day: at most 31 records, and each counts at least 30 days
+    const day = (now / DAY_MS) * DAY_MS + DAY_MS;
+    const n = w.payments.length;
+    if (n > 0 && w.payments[n - 1].at == day) {
+      w.payments[n - 1].amount += p.pay_amount;
+    } else {
+      const rec = new dao_wallet.payment();
+      rec.at = day;
+      rec.amount = p.pay_amount;
+      w.payments.push(rec);
+    }
     this.spending.put(token, w);
     // state first, then the token call
     p.paid = true;

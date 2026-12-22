@@ -99,7 +99,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     delayHours: '24', payWindowDays: '2', capPercent: '25', monthCapPercent: '50',
   };
   const initArgs = (over = {}) => ({
-    name: 'Raw', token: TKN, proposal_threshold: '0', quorum: String(10n * E8), min_days: 1, max_days: 7, pass_bps: 5000,
+    name: 'Raw', token: TKN, proposal_threshold: String(E8), quorum: String(10n * E8), min_days: 1, max_days: 7, pass_bps: 5000,
     delay_hours: 24, pay_window_days: 2, cap_bps: 2500, month_cap_bps: 5000, ...over,
   });
   const proposeArgs = (who, over = {}) => ({
@@ -141,7 +141,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
 
   await t.test('the rules initialize refuses, each on a new account', async () => {
     for (const [over, re] of [
-      [{ cap_bps: 0 }, /one payment/], [{ month_cap_bps: 1000 }, /payments in 30 days/], [{ delay_hours: 23 }, /waiting time/],
+      [{ cap_bps: 0 }, /one payment/], [{ proposal_threshold: '0' }, /bond/], [{ month_cap_bps: 1000 }, /payments in 30 days/], [{ delay_hours: 23 }, /waiting time/],
       [{ pay_window_days: 31 }, /time to pay/], [{ pass_bps: 4999 }, /pass_bps/], [{ quorum: '0' }, /quorum/], [{ token: R }, /contract does not exist|could not read a token balance/],
     ]) {
       const k = await fresh('300');
@@ -230,6 +230,13 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     const q = await readProposal({ provider, address: W, id: ids.blocked });
     assert.equal(stage(q, info2, await now()), 'rejected');
     assert.match(await vote(carol, ids.blocked, 2, 10n * E8), /only a passed vote can still get NO votes/, 'no more votes once it is rejected');
+    // a NO cast in the waiting time stays locked for the waiting time again (borrowed tokens can't veto and leave)
+    assert.match(await withdraw(carol, ids.blocked), /stays locked for the waiting time again/);
+    assert.equal((await readBallot({ provider, address: W, id: ids.blocked, voter: C })).lockedUntil > (await now()) + 23 * HOUR, true);
+    // a vote that can no longer pass frees the other tokens at once: here alice's bond
+    const a = await balance(TKN, A);
+    assert.equal(await withdraw(dave, ids.blocked, A), 'ok');
+    assert.equal(await balance(TKN, A), a + 10n * E8);
     await assert.rejects(action(alice, { action: 'pay', id: ids.fair }), /waiting time is not over/);
   });
 
@@ -249,7 +256,8 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.match(await pay(carol, ids.third), /30 days would go over/);
     await assert.rejects(action(dave, { action: 'pay', id: ids.third }), /in 30 days can be at most 50%/);
     const spent = await readSpending({ provider, address: W, token: TKN });
-    assert.deepEqual(spent.map((x) => x.amount), [200n * E8, 200n * E8]);
+    assert.deepEqual(spent.map((x) => x.amount), [400n * E8], 'one record per day');
+    assert.equal(spent[0].at % DAY, 0, 'dated the end of its day');
     assert.equal((await readTreasury({ provider, address: W, token: TKN })).treasury, 600n * E8);
   });
 
@@ -262,7 +270,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.deepEqual([p.yes, p.bond], [100n * E8, 0n], 'the vote stays counted');
     for (const id of [ids.big, ids.second, ids.third, ids.blocked, ids.greedy]) {
       assert.equal(await withdraw(bob, id), 'ok');
-      assert.equal(await withdraw(carol, id, A), 'ok', `bond of ${id}`);
+      if (id !== ids.blocked) assert.equal(await withdraw(carol, id, A), 'ok', `bond of ${id}`);
     }
     assert.equal(await withdraw(carol, ids.blocked), 'ok');
     assert.equal(await readLocked({ provider, address: W, token: TKN }), 0n);
@@ -276,7 +284,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     // 150 of 600 is 25%; with the 400 still inside 30 days it is 550 of 1,000: refused
     assert.match(await pay(carol, id), /30 days would go over/);
     // the first payments are 30 days old in a moment, but this vote's pay window (2 days) ends first: it expires
-    await chain.skipTime(26 * DAY);
+    await chain.skipTime(27 * DAY);
     assert.match(await pay(carol, id), /time to pay this vote has ended/);
     const id2 = await propose(alice, { title: 'Next month again', pay_amount: String(150n * E8) });
     assert.equal(await vote(bob, id2, 1, 100n * E8), 'ok');
@@ -295,6 +303,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.equal(await vote(alice, id, 1, 200n * E8), 'ok');
     const p0 = await readProposal({ provider, address: W, id });
     await chain.skipTime(DAY - 30 * 60_000); // half an hour before the end
+    assert.match(await withdraw(alice, id), /last hour of a vote/, 'no free vote-then-withdraw loop near the end');
     assert.equal(await vote(bob, id, 2, 300n * E8), 'ok', 'flips it to rejected');
     const p1 = await readProposal({ provider, address: W, id });
     assert.ok(p1.end > p0.end, 'the end moved');

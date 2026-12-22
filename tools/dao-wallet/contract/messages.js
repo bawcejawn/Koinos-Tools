@@ -55,11 +55,12 @@ export const MESSAGES = {
   vote_args: [[1, 'proposal', 'uint64'], [2, 'voter', 'address'], [3, 'choice', 'uint32'], [4, 'add', 'uint64']],
   voter_args: [[1, 'proposal', 'uint64'], [2, 'voter', 'address']],
   // locked: tokens the contract holds for this wallet on this proposal; weight: how much its vote counts
-  ballot: [[1, 'choice', 'uint32'], [2, 'locked', 'uint64'], [3, 'weight', 'uint64']],
+  // locked_until: a vote cast in the waiting time stays locked until then (0 = no extra time)
+  ballot: [[1, 'choice', 'uint32'], [2, 'locked', 'uint64'], [3, 'weight', 'uint64'], [4, 'locked_until', 'uint64']],
   id_args: [[1, 'id', 'uint64']],
   list_args: [[1, 'start', 'uint64'], [2, 'limit', 'uint32'], [3, 'descending', 'bool']],
   proposals: [[1, 'proposals', 'list:proposal']],
-  // payments of one token in the last 30 days (a rolling window: each payment counts for exactly 30 days)
+  // payments of one token in the last 30 days, one record per day dated the END of that day (each counts 30 to 31 days)
   payment: [[1, 'at', 'uint64'], [2, 'amount', 'uint64']],
   spending: [[1, 'payments', 'list:payment']],
   vote_event: [[1, 'proposal', 'uint64'], [2, 'voter', 'address'], [3, 'choice', 'uint32'], [4, 'locked', 'uint64']],

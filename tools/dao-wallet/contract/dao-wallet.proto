@@ -113,6 +113,7 @@ message ballot {
   uint32 choice = 1;
   uint64 locked = 2 [jstype = JS_STRING];
   uint64 weight = 3 [jstype = JS_STRING];
+  uint64 locked_until = 4 [jstype = JS_STRING];
 }
 
 message id_args {

@@ -58,7 +58,6 @@ test('caps: one payment, and any 30 days counted against the treasury plus those
   // a payment counts for exactly 30 days (rolling, not calendar months)
   const old = [{ at: now - MONTH_MS, amount: 400n }];
   assert.equal(capProblem({ amount: 150n, treasury: 600n, payments: old, info, now }), null);
-  assert.match(capProblem({ amount: 1n, treasury: 1000n, payments: Array.from({ length: 50 }, () => ({ at: now, amount: 0n })), info, now }), /Too many payments/);
   assert.equal(largestPayment({ treasury: 1000n, payments: [], info, now }), 250n);
   assert.equal(largestPayment({ treasury: 600n, payments: paid, info, now }), 100n);
 });
@@ -73,9 +72,12 @@ test('the set-up form: every rule in range, and the rules in plain words', () =>
     [{ passPercent: '40' }, /Passes when/], [{ minDays: '5', maxDays: '2' }, /Voting days/], [{ name: 'Café' }, /Name/],
   ]) assert.match(readSetupForm({ ...form, ...over }, meta).problems.join(' '), re, JSON.stringify(over));
   assert.match(readSetupForm(form, undefined).problems.join(' '), /could not be read as a token/);
+  assert.match(readSetupForm({ ...form, threshold: '0' }, meta).problems.join(' '), /Bond to ask for a payment:.*more than 0/);
+  assert.match(readSetupForm({ ...form, quorum: '0' }, meta).problems.join(' '), /Minimum turnout:.*more than 0/);
   const lines = describeRules({ ...info, name: 'A "quoted" club' }, meta).join(' ');
-  assert.match(lines, /lock 10 TKN until the vote's waiting time is over/);
-  assert.match(lines, /waits 24 hours before it can be paid \(holders can still vote no then\)/);
+  assert.match(lines, /lock 10 TKN as a bond/);
+  assert.match(lines, /waits 24 hours before it can be paid \(holders can still vote no then; such a vote stays locked 24 hours\)/);
+  assert.match(lines, /in the last hour of any vote they can't be taken back/);
   assert.match(lines, /at most 25% of the treasury/);
   assert.match(lines, /smaller and smaller payments/);
   assert.match(lines, /mint/);
@@ -107,7 +109,11 @@ test('checks before the wallet opens: vote, withdraw and pay at each stage', () 
   assert.throws(() => checkAction({ ...base, action: 'vote', proposal: p, ballot: null, now: T0 + 1, choice: 'yes', add: 0n }), /how many tokens to lock/);
   // withdraw: before the end, or after the waiting time (with the bond for the proposer)
   assert.equal(checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + 1 }), 0);
-  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + DAY_MS + 1 }), /stay locked until the waiting time is over/);
+  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + DAY_MS - 1 }), /last hour of a vote/);
+  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: p, ballot, now: T0 + DAY_MS + 1 }), /stay locked for/);
+  // a vote that can no longer pass frees tokens at the end; a NO cast in the waiting time keeps its own time
+  assert.equal(checkAction({ ...base, action: 'withdraw', proposal: proposal({ no: 200n * E8 }), ballot, now: T0 + DAY_MS + 1 }), 0);
+  assert.throws(() => checkAction({ ...base, action: 'withdraw', proposal: proposal({ no: 200n * E8 }), ballot: { ...ballot, lockedUntil: T0 + 3 * DAY_MS }, now: T0 + 2 * DAY_MS }), /stay locked for/);
   assert.equal(checkAction({ ...base, action: 'withdraw', proposal: p, ballot: { locked: 0n }, now: T0 + 3 * DAY_MS }), 0, 'the bond alone');
   assert.throws(() => checkAction({ ...base, me: KOIN, action: 'withdraw', proposal: p, ballot: { locked: 0n }, now: T0 + 3 * DAY_MS }), /no tokens locked/);
   // pay
@@ -126,7 +132,7 @@ test('a proposal in plain words: the payment, the stage, a late flip', () => {
   const w = describeProposal(p, info, meta, meta, T0 + DAY_MS + HOUR_MS + 1);
   assert.equal(w.stage, 'waiting');
   assert.match(w.status, /Holders can still vote no/);
-  assert.ok(w.lines.some((l) => l === `Pays 200 TKN to ${ME}.`));
+  assert.ok(w.lines.some((l) => l === `Pays 200 TKN (token ${KOIN}) to ${ME}.`), 'the token\'s address shows next to its symbol');
   assert.ok(w.lines.some((l) => /made longer/.test(l)));
   assert.ok(w.lines[0].includes('1NsQ…1eQS'), 'an address in a title is shortened');
 });

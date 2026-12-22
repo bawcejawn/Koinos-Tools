@@ -424,6 +424,7 @@ export namespace dao_wallet {
       if (message.choice != 0) { writer.uint32(8); writer.uint32(message.choice); }
       if (message.locked != 0) { writer.uint32(16); writer.uint64(message.locked); }
       if (message.weight != 0) { writer.uint32(24); writer.uint64(message.weight); }
+      if (message.locked_until != 0) { writer.uint32(32); writer.uint64(message.locked_until); }
     }
 
     static decode(reader: Reader, length: i32): ballot {
@@ -435,6 +436,7 @@ export namespace dao_wallet {
           case 1: message.choice = reader.uint32(); break;
           case 2: message.locked = reader.uint64(); break;
           case 3: message.weight = reader.uint64(); break;
+          case 4: message.locked_until = reader.uint64(); break;
           default: reader.skipType(tag & 7); break;
         }
       }
@@ -444,6 +446,7 @@ export namespace dao_wallet {
     choice: u32 = 0;
     locked: u64 = 0;
     weight: u64 = 0;
+    locked_until: u64 = 0;
   }
 
   export class id_args {

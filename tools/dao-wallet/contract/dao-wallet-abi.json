@@ -563,6 +563,13 @@
                 "options": {
                   "jstype": "JS_STRING"
                 }
+              },
+              "locked_until": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },

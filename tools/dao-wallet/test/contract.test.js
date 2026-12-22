@@ -69,7 +69,10 @@ test('the rules set-up allows, and the early attack notes (Dec 22) stay fixed', 
   assert.match(init, /month_cap_bps >= args\.cap_bps/);
   // 1: votes and the bond stay locked through the waiting time; a late flip moves the end
   const w = body('withdraw');
-  assert.match(w, /now >= this\._waitEnds\(p, s\), "tokens stay locked until the waiting time/);
+  assert.match(w, /now >= this\._waitEnds\(p, s\) \|\| !this\._passes\(p, s\), "tokens stay locked until the waiting time/);
+  assert.match(w, /now >= b\.locked_until/);
+  assert.match(w, /now \+ LATE_MS <= p\.end, "in the last hour of a vote/);
+  assert.match(body('vote'), /b\.locked_until = until;/);
   assert.match(body('vote'), /if \(open\) this\._lateFlip\(p, before, this\._passes\(p, s\), now\);/);
   assert.match(src, /const MAX_EXTEND_MS: u64 = 72 \* HOUR_MS;/);
   // 2: during the waiting time only NO, on a proposal that would pass; pay checks the result again
@@ -79,8 +82,13 @@ test('the rules set-up allows, and the early attack notes (Dec 22) stay fixed', 
   const pay = body('pay');
   assert.match(pay, /after == held - p\.pay_amount/);
   assert.match(pay, /this\._balanceOf\(s\.token, this\.contractId\) >= this\._locked\(s\.token\)/);
-  // 7: the 30-day cap is rolling
+  // 7: the 30-day cap is rolling, one record per day dated the end of that day (at most 31)
   assert.match(pay, /old\[i\]\.at \+ MONTH_MS > now/);
+  assert.match(pay, /const day = \(now \/ DAY_MS\) \* DAY_MS \+ DAY_MS;/);
+  assert.doesNotMatch(src, /MAX_PAYMENTS/);
+  // independent review: a bond is required, and the vote token's address is checked
+  assert.match(body('initialize'), /args\.proposal_threshold > 0/);
+  assert.match(body('initialize'), /isCheckedAddress\(args\.token\)/);
   // 10, 11: a checked receiver; the threshold is locked as a bond
   assert.match(body('propose'), /isCheckedAddress\(args\.pay_to\)/);
   assert.match(body('propose'), /this\._pull\(s\.token, args\.proposer, s\.proposal_threshold\)/);
