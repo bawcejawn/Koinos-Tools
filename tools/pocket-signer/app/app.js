@@ -841,9 +841,9 @@ $('cancel').addEventListener('click', () => {
 
 // A send that ended after its key was disconnected (or another key was opened): the result goes where the person is now.
 // `words` is empty when nobody knows how it ended.
-function settledAway(s, words) {
+function settledAway(address, words) {
   if (!session) say('open-status', words || 'Your last send was not confirmed: look at your wallet history before you send again.', words.includes('landed') ? 'good' : 'bad');
-  else if (session.address === s.address) {
+  else if (session.address === address) {
     inFlight = false;
     if (words) {
       say('send-status', words, words.includes('landed') ? 'good' : 'bad');
@@ -872,12 +872,13 @@ $('sign').addEventListener('click', async () => {
   setBusy(true); // no second send while this one is out (it would reuse the same nonce)
   say('check-status', 'Signing and sending…');
   const s = session;
+  const from = s.address; // a disconnected session no longer tells
   const before = unsettled;
-  unsettled = { address: s.address, id: p.transaction.id, mainnet: p.network === 'mainnet' };
+  unsettled = { address: from, id: p.transaction.id, mainnet: p.network === 'mainnet' };
   try {
     const r = await p.send();
     if (r.blockChecked) unsettled = null;
-    if (session !== s) return settledAway(s, r.blockChecked ? `Your last send landed in block ${r.blockNumber}.` : '');
+    if (session !== s) return settledAway(from, r.blockChecked ? `Your last send landed in block ${r.blockNumber}.` : '');
     $('check-card').hidden = true;
     if (r.blockChecked) say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
     else say('send-status', `In block ${r.blockNumber}, but the node could not show the block's result, so it may still have failed. Check your balance or history before sending again. Transaction ${r.transactionId}`, 'bad');
@@ -891,7 +892,7 @@ $('sign').addEventListener('click', async () => {
   } catch (e) {
     // Nothing of this one is on its way: the chain refused it, or it never left this page.
     if (!e?.unconfirmed) unsettled = e?.wentOut ? null : before;
-    if (session !== s) return settledAway(s, e?.unconfirmed ? '' : e?.wentOut ? 'Your last send failed: the chain refused it.' : 'Your last send did not go out.');
+    if (session !== s) return settledAway(from, e?.unconfirmed ? '' : e?.wentOut ? 'Your last send failed: the chain refused it.' : 'Your last send did not go out.');
     // Once a signature may have left this page the box closes, because its Cancel says "nothing was signed or sent".
     if (e?.wentOut) {
       $('check-card').hidden = true;
