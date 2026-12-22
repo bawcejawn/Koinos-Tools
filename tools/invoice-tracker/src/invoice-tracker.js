@@ -17,7 +17,8 @@ import { readHistoryPage } from '../../wallet-history/src/history.js';
 
 export const INVOICES_FORMAT = 'koinos-invoices/1';
 export const STORE_KEY = 'koinos-tools.invoices';
-export const LIMITS = Object.freeze({ text: 120, note: 300, items: 30, invoices: 300, fileBytes: 1_000_000 });
+export const DAMAGED_KEY = 'koinos-tools.invoices.damaged'; // a saved list that could not be read, kept as it was
+export const LIMITS = Object.freeze({ text: 120, note: 300, items: 30, invoices: 300, fileBytes: 4_000_000 });
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[1-9A-HJ-NP-Za-km-z]{12}$/;
 const U64 = 2n ** 64n - 1n;
@@ -55,7 +56,14 @@ export function invoiceTotal(invoice) {
   return invoice.items.reduce((sum, item) => sum + lineTotal(item), 0n);
 }
 
-const today = (now = new Date()) => now.toISOString().slice(0, 10);
+/**
+ * Today's date where the person is, like 2026-12-31. Never the UTC date: on an evening in New York that is already
+ * tomorrow, so invoices got the wrong date and turned overdue hours early.
+ */
+export function today(now = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
 
 /**
  * Checks what a person typed and returns a clean invoice:
@@ -92,8 +100,15 @@ export async function makeInvoice(input, { id = newRequestId(), now = new Date()
     inv.items.push(line);
   }
   if (invoiceTotal(inv) === 0n) throw new Error('The total is 0. Add a price.');
-  if (input.payTo || input.payAmount) {
-    const req = await checkRequest({ to: String(input.payTo ?? '').trim(), token: KOIN, amount: String(input.payAmount ?? '').trim(), note: `Invoice ${inv.number}`, id: inv.id });
+  const payTo = String(input.payTo ?? '').trim();
+  let payAmount = String(input.payAmount ?? '').trim();
+  if (payTo || payAmount) {
+    if (!payTo) throw new Error('Add your Koinos address, or clear the KOIN amount.');
+    // An invoice already in KOIN asks for its own total. In any other currency the KOIN amount is the person's choice.
+    if (!payAmount && inv.currency.toUpperCase() === 'KOIN') payAmount = formatAmount(invoiceTotal(inv), PRICE_DECIMALS);
+    if (!payAmount) throw new Error('Type the amount in KOIN for the Pay me link, or clear the Koinos address.');
+    parseNumber(payAmount, PRICE_DECIMALS, 'The amount in KOIN');
+    const req = await checkRequest({ to: payTo, token: KOIN, amount: payAmount, note: `Invoice ${inv.number}`, id: inv.id });
     inv.pay = { to: req.to, amount: req.amount, link: requestLink(req, base) };
   }
   if (input.paid) inv.paid = checkPaid(input.paid);
@@ -225,12 +240,17 @@ export async function readList(text, { base } = {}) {
   return { invoices, dropped };
 }
 
-/** The next invoice number after the newest one, e.g. "2026-007" -> "2026-008". */
+/** The next free invoice number after the newest one, e.g. "2026-007" -> "2026-008". Never one already used. */
 export function nextNumber(invoices, now = new Date()) {
-  const last = invoices[0]?.number;
-  const m = /^(.*?)(\d+)$/.exec(last ?? '');
-  if (!m) return `${now.getUTCFullYear()}-001`;
-  return `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, '0')}`;
+  const used = new Set(invoices.map((x) => x.number));
+  const m = /^(.*?)(\d{1,15})$/.exec(invoices[0]?.number ?? '') ?? [null, `${now.getFullYear()}-`, '000'];
+  let n = Number(m[2]);
+  let number;
+  do {
+    n += 1;
+    number = `${m[1]}${String(n).padStart(m[2].length, '0')}`;
+  } while (used.has(number));
+  return number;
 }
 
 /** What is still owed, per currency: [{ currency, raw }] for invoices that are not paid, biggest first. */
@@ -260,6 +280,6 @@ export function reminderText(inv, now = new Date()) {
 export function copyOf(inv, invoices, now = new Date()) {
   return {
     number: nextNumber(invoices, now), from: inv.from, billTo: inv.billTo, currency: inv.currency, issued: today(now), due: '',
-    note: inv.note, items: inv.items.map((it) => ({ ...it })), payTo: inv.pay?.to ?? '', payAmount: inv.pay?.amount ?? '',
+    note: inv.note, items: inv.items.map((it) => ({ ...it })), payTo: inv.pay?.to ?? '', payAmount: inv.currency.toUpperCase() === 'KOIN' ? '' : inv.pay?.amount ?? '', // a KOIN invoice asks for its own new total
   };
 }

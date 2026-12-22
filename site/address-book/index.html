@@ -57,6 +57,11 @@
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
     <h2>Check an address</h2>
     <div class="form">
+      <label for="target">Address or @name</label>
+      <div class="row">
+        <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+        <button id="check" type="button">Check</button>
+      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -70,11 +75,6 @@
           <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
         </div>
       </details>
-      <label for="target">Address or @name</label>
-      <div class="row">
-        <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
-        <button id="check" type="button">Check</button>
-      </div>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

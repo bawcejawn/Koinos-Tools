@@ -57,6 +57,11 @@
     <nav class="wallet-tabs" data-current="wallet-history" aria-label="Your wallet"></nav>
     <h2>Read a wallet's history</h2>
     <div class="form">
+      <label for="owner">Wallet address</label>
+      <div class="row">
+        <input id="owner" data-wallet-cta data-wallet-run="show" data-wallet-fill="koinos" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="show" type="button">Show history</button>
+      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -70,11 +75,6 @@
           <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
         </div>
       </details>
-      <label for="owner">Wallet address</label>
-      <div class="row">
-        <input id="owner" data-wallet-cta data-wallet-run="show" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button id="show" type="button">Show history</button>
-      </div>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

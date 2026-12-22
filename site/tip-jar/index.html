@@ -57,15 +57,6 @@
 
     <section class="app-card">
       <p id="where" class="where good">Tips on <strong>Koinos mainnet</strong>, paid in the visitor's own Kondor wallet.</p>
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-        </select>
-      </details>
-
       <section id="make" class="panel">
         <h2>Make a tip button</h2>
         <div class="form">
@@ -115,6 +106,15 @@
         <p id="tip-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">Pressing Tip opens a preview on the <a href="../pay-links/">Pay me links</a> page; you pay there in Kondor. Want your own? <a href="./">Make a tip button</a>.</p>
       </section>
+
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
     </section>
 
     <section id="wall" class="supporters-wall" aria-labelledby="wall-title">

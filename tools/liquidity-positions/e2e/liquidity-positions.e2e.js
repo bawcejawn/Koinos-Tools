@@ -87,8 +87,7 @@ test('liquidity positions page', { timeout: 5 * 60_000 }, async (t) => {
     const state = await chainState({ evil: true });
     const { page, errors, dialogs } = await open(`?address=${OWNER}`, state);
     assert.equal(await page.inputValue('#owner'), OWNER);
-    assert.equal(state.calls.length, 0, 'nothing is read before the click');
-    await page.click('#show');
+    // An address in the link is read right away: no extra tap.
     await page.waitForSelector('#results:not([hidden])');
     const summary = await page.textContent('#summary');
     assert.match(summary, /2\s*pool shares\s*1\s*doing better than just holding\s*1\s*doing worse/);

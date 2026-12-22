@@ -20,7 +20,10 @@ export function parseGoal(input) {
   const src = input && typeof input === 'object' ? input : {};
   const unit = src.unit === 'usd' ? 'usd' : src.unit === 'koin' || src.unit === undefined ? 'koin' : null;
   if (!unit) throw new Error('Count the goal in KOIN or in US dollars.');
-  const raw = String(src.target ?? '').trim().replace(/[$,]/g, '');
+  const typed = String(src.target ?? '').trim().replace(/^\$\s*/, '');
+  // "0,5" is a half in much of the world and "1,500" can be 1.5 or 1500: never guessed (audit AB-037).
+  if (typed.includes(',') && !/^\d{1,3}(,\d{3})+\.\d+$|^\d{1,3}(,\d{3}){2,}$/.test(typed)) throw new Error('Leave commas out of the target and use a dot for decimals, like 1500 or 0.5.');
+  const raw = typed.replace(/,/g, '');
   const target = Number(raw);
   if (!Number.isFinite(target) || target <= 0 || target > 1e12) throw new Error('Type a target greater than 0.');
   return { name: cleanName(src.name), target, unit };

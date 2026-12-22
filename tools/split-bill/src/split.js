@@ -39,6 +39,19 @@ export function cleanLabel(text) {
   return cleanNote(String(text ?? '').replace(/~/g, ' '), LIMITS.label);
 }
 
+const MONEY = '[$€£]?\\s?(\\d+(?:[.,]\\d+)*)\\s?(?:[$€£]|[Kk]oin|usd|eur|gbp|dollars?|euros?|bucks|[A-Z][A-Z0-9]{1,9})?';
+const NAME_FIRST = new RegExp(`^(.*?[^\\s\\d$€£–-].*?)(?:[\\s–-]+|(?=[$€£]))${MONEY}$`);
+const MONEY_FIRST = new RegExp(`^${MONEY}[\\s–-]+(\\D.*)$`);
+const NUMBERED = /^(table|person|player|guest|room|seat|team|group|no\.?|nr\.?|#)$/i; // "Table 4" is a name
+
+/** A line with no colon that looks like a name and an amount ("Ana 50", "Ana $50", "50 Ana"): { name, amount } or null. */
+function amountInName(line) {
+  const after = NAME_FIRST.exec(line);
+  if (after) return NUMBERED.test(after[1].split(/\s+/).at(-1)) ? null : { name: after[1], amount: after[2] };
+  const before = MONEY_FIRST.exec(line);
+  return before ? { name: before[2], amount: before[1] } : null;
+}
+
 /**
  * The "who is in" box, one person per line: "Sam", "@lee", "Table 4" or "Ana: 12.5" (a fixed amount,
  * after a colon or "=", so a name that ends in a number stays a name).
@@ -63,6 +76,9 @@ export function readPeople(text) {
       people.push({ who, amount: rawAmount.replace(/,/g, '') });
       continue;
     }
+    // "Ana 50" is almost always a name and an amount: as a name it would split the bill wrongly without a word.
+    const typed = amountInName(line);
+    if (typed) throw new Error(`Is ${typed.amount} an amount? Put a colon before it, like "${cleanLabel(typed.name)}: ${typed.amount}". If it is part of the name, write it without the space.`);
     const who = cleanLabel(line);
     if (!who) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
     people.push({ who, amount: null });
@@ -97,6 +113,10 @@ export function shareAmounts(people, totalText, decimals) {
   if (open === 0) {
     if (fixedSum !== total) throw new Error(`The amounts after the names add up to ${formatAmount(fixedSum, decimals)}, not the total of ${formatAmount(total, decimals)}.`);
     return { shares: fixed, total };
+  }
+  if (fixedSum === total) {
+    const names = people.filter((p) => p.amount === null).map((p) => p.who);
+    throw new Error(`The amounts after the names already make ${formatAmount(total, decimals)}, so nothing is left for ${names.length > 2 ? `${names.length} people` : names.join(' and ')}. Check the total, or take them off the list.`);
   }
   const even = splitEvenly(total - fixedSum, open);
   let k = 0;
