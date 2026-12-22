@@ -14,6 +14,8 @@ import { UPGRADERS, checkUpgraderChoice } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { uploadCost } from '../../airdrop-claims/src/deploy.js';
+import { rpc as readLimits } from '../../token-launch/src/settings.js';
 import {
   BASKETS, TEMPLATE_CODE, normalizeWord, nextReward, readBasket, readEgg, readEggForm, readFind, readTokenInfo, wordHash,
 } from './egg-hunt.js';
@@ -46,6 +48,12 @@ export async function buildDeployOperations(basket, bytecode, { name, owner, upg
     },
   };
   return [upload, await op(basket, 'initialize', upgrader ? { name, owner, upgrader } : { name, owner })];
+}
+
+/** Live: the KOIN (satoshi) a basket's upload needs on the chain `url` points to, from its code and ABI (like gift links). */
+export async function basketUploadKoin(url, bytecode, options) {
+  const { resource_limit_data: limits } = await readLimits(url, 'chain.get_resource_limits', {}, options);
+  return uploadCost({ codeBytes: bytecode.length, abiBytes: JSON.stringify(EGG_HUNT_ABI).length }, limits);
 }
 
 /** egg_args for koilib: code_hash as 0x-hex ('' = no magic word). */
