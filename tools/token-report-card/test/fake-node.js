@@ -15,6 +15,8 @@ const s = (t) => new TextEncoder().encode(t);
 const b64 = (bytes) => argsBase64(bytes);
 const hex = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
 
+const YEAR_AHEAD = () => BigInt(Date.now()) + 365n * 86_400_000n; // a lock's end date, unless the test says one
+
 /** A token history entry: a transfer event that touched these accounts. */
 export const transfer = (seq, token, ...impacted) => ({
   seq_num: String(seq),
@@ -46,7 +48,7 @@ export function makeAnswer(state) {
       const inner = encodeMessage([[1, Uint8Array.from([0x12, 0x20, ...hex(c.sha)])], [2, Boolean(c.system)], [3, Boolean(c.sealed)], [4, Boolean(c.sealed)], [5, Boolean(c.upload || c.sealed)]]);
       return { value: b64(encodeMessage([[1, inner]])) };
     }
-    if (method === 'chain.get_head_info') return { head_topology: { id: '0x1220ff', height: '9000' } };
+    if (method === 'chain.get_head_info') return { head_topology: { id: '0x1220ff', height: '9000' }, head_block_time: String(state.headTime ?? Date.now()) };
     if (method === 'block_store.get_blocks_by_height') {
       const at = Number(params.ancestor_start_height);
       const made = Object.values(state.locks ?? {}).filter((l) => l.setupHeight === at && l.setup);
@@ -85,7 +87,7 @@ export function makeAnswer(state) {
       if (entry === LOCK_ENTRY.held) return { result: b64(encodeMessage([[1, lock.held]])) };
       if (entry === LOCK_ENTRY.get_locks_by_token) {
         const list = lock.records.map((r, i) => ({ id: BigInt(i + 1), ...r })).filter((r) => r.id > (f[2]?.[0] ?? 0n)).slice(0, Number(f[3][0]));
-        return { result: b64(encodeMessage(list.map((r) => [1, encodeMessage([[1, r.id], [5, r.amount], [6, r.claimed ?? 0n], [12, r.claimable ?? 0n]])]))) };
+        return { result: b64(encodeMessage(list.map((r) => [1, encodeMessage([[1, r.id], [5, r.amount], [6, r.claimed ?? 0n], [7, r.start ?? 1n], [8, r.cliff ?? r.end ?? YEAR_AHEAD()], [9, r.end ?? YEAR_AHEAD()]])]))) };
       }
       throw new Error('unknown entry point');
     }

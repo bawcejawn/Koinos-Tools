@@ -222,18 +222,6 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(await listLocks(provider, LOCKER, { by: 'beneficiary', address: ALICE }), []);
   });
 
-  await t.test('the report card counts what this token lock still holds locked', async () => {
-    const all = await listLocks(provider, LOCKER, { by: 'token', address: TKN });
-    const left = all.reduce((sum, l) => sum + l.amount - l.claimed, 0n);
-    const locks = {};
-    const kinds = await holderKinds(nodeUrl, TKN, [{ address: LOCKER, balance: String(await balance(LOCKER)) }], { locks });
-    assert.equal(kinds[LOCKER], 'lock');
-    assert.equal(locks[LOCKER].ok, true);
-    // a vesting lock frees a little every block, so the two reads differ by at most that
-    assert.ok(locks[LOCKER].locked > 0n && locks[LOCKER].locked <= left);
-    assert.ok(locks[LOCKER].locked + locks[LOCKER].loose <= await balance(LOCKER));
-  });
-
   await t.test('nothing comes out early, and nobody can take the tokens', async () => {
     await assert.rejects(raw(alice, [await op(alice, 'claim_lock', { id: String(lockA.id) })]), /nothing has unlocked yet/);
     // The token lock address's own key: can not move tokens, can not upload new code.
@@ -290,6 +278,36 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   let pool;
+  await t.test('the report card counts only tokens locked for 30 days or more; the rest is that contract\'s share', async () => {
+    const DAY = 86_400_000n;
+    // A token lock of its own, so the other steps' locks and pools stay out of it.
+    const key = await chain.newAccount({ koin: '500', token: '0' });
+    key.provider = provider;
+    const CARD = key.getAddress();
+    await setupTokenLock({ provider, nodeUrl, signer: key, bytecode, name: 'Card locks', network: 'test' });
+    const on = async (kind, params, ctx = {}) => {
+      const style = kind === 'create_lock' || kind === 'stake' ? await depositStyle(TEMPLATE, TKN, (x) => tokenHasApprove(provider, x)) : undefined;
+      const built = await buildAction(kind, params, { locker: CARD, wallet: ALICE, nowMs: Number(await headMs()), token: tknInfo, depositStyle: style, ...ctx });
+      return sendAction({ provider, nodeUrl, signer: alice, locker: CARD, built, network: 'test' });
+    };
+    const read = async () => {
+      const locks = {};
+      const kinds = await holderKinds(nodeUrl, TKN, [{ address: CARD, balance: String(await balance(CARD)) }], { locks });
+      const { ok, locked, soon, loose } = locks[CARD];
+      return [ok, kinds[CARD], locked, soon, loose];
+    };
+    const lockUntil = async (amount, days) => on('create_lock', { token: TKN, beneficiary: ALICE, amount, end: date(await headMs() + days * DAY), mode: 'once', title: 'Card' });
+    // Staked tokens can leave, so they are that contract's share.
+    await on('create_pool', { stakeToken: TKN, rewardToken: TKN, title: 'Card pool' });
+    const [cardPool] = await listPools(provider, CARD);
+    await on('stake', { amount: '50' }, { pool: cardPool });
+    assert.deepEqual(await read(), [true, 'staking', 0n, 0n, 50n * E8]);
+    await lockUntil('10', 1n);
+    assert.deepEqual(await read(), [true, 'lock', 0n, 10n * E8, 60n * E8]);
+    await lockUntil('40', 60n);
+    assert.deepEqual(await read(), [true, 'lock', 40n * E8, 10n * E8, 60n * E8]);
+  });
+
   await t.test('staking pool: rewards are shared by what each wallet stakes, over time', async () => {
     await act(alice, 'create_pool', { stakeToken: TKN, rewardToken: TKN, title: 'TKN staking' });
     [pool] = await listPools(provider, LOCKER);
