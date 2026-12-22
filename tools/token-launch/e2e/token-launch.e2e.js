@@ -870,7 +870,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.selectOption('#token-account', PAGE_TOKEN);
     await page.selectOption('#owner', OWNER);
     assert.equal(await page.inputValue('#setup-payer'), OWNER, 'the main wallet pays by default');
-    await page.waitForFunction(() => /enough\. Mana refills by itself/.test(document.querySelector('#mana-need')?.textContent ?? ''));
+    await page.waitForFunction(() => /: enough\. Your KOIN stays yours/.test(document.querySelector('#mana-need')?.textContent ?? ''));
     await page.click('#review');
     assert.match(await page.textContent('#summary'), /Buy tax 2%, sell tax 4%.*burned/);
     await page.click('#launch');
