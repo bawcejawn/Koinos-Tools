@@ -390,7 +390,7 @@ export async function buildAction(kind, params, ctx) {
       }
       const more = (ctx.allowances ?? []).length - rows.length;
       return propose(calls, title(params.title, 'Cancel allowances'), [
-        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol || 'token'} (${r.token.address}).`),
+        ...rows.map((r) => `Propose cancelling the allowance of ${r.spender} on ${r.token.symbol ? safeSymbol(r.token.symbol) : 'token'} (${r.token.address}).`),
         ...(more > 0 ? [`${more} more allowance(s) need another proposal after this one.`] : []),
       ]);
     }

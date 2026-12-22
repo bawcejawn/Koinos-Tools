@@ -6,7 +6,7 @@ import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { indexReports, reportLine, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
-import { tokenText } from '../lib/tools/kit/src/text.js';
+import { plainText, tokenText } from '../lib/tools/kit/src/text.js';
 import { copyButton } from '../assets/copy.js';
 import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
 
@@ -178,11 +178,11 @@ async function check(list, text) {
   if (result.status === 'lookalike') {
     return show('danger',
       el('p', {}, el('strong', { class: 'bad', text: `✗ Look-alike: this is NOT the real ${result.real.symbol}.` })),
-      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings, nextSteps({ real: result.real, address: result.real.address }));
+      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings.map(plainText), nextSteps({ real: result.real, address: result.real.address }));
   }
   // A token launched from our launch page says what its taxes, owner and code lock are: show it.
   const launch = await launchLines(query);
-  return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings, ...launch.lines,
+  return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings.map(plainText), ...launch.lines,
     'Not being listed does not make it fake. Check its address with its own project before you trade.', nextSteps({ address: query }));
 }
 

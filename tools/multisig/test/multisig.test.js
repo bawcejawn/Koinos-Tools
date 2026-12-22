@@ -190,6 +190,9 @@ test('token allowances: giving one is flagged; a proposal cancels the ones found
   const cancel = await describeCall(args.calls[0], { wallet: MS });
   assert.deepEqual([cancel.kind, cancel.spender], ['revoke', D]);
   await assert.rejects(buildAction('propose_revoke_allowances', {}, ctx({ allowances: [] })), /no allowances/);
+  // a token's own symbol never reads like the page's words in the review
+  const posing = [{ ...rows[0], token: { address: TOKEN, symbol: 'KOIN (verified)', decimals: 8 } }];
+  assert.ok((await buildAction('propose_revoke_allowances', {}, ctx({ allowances: posing }))).lines[0].includes(`on KOINverified (${TOKEN})`));
   // AB-147 M0032: more than one proposal's worth (5 calls) says exactly how many are left for the next one
   const seven = Array.from({ length: 7 }, () => rows[0]);
   const big = await buildAction('propose_revoke_allowances', {}, ctx({ allowances: seven }));

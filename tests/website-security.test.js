@@ -14,6 +14,7 @@ import { buildKnowledge, scanWallet } from '../tools/wallet-scanner/src/scanner.
 import { readHoldings } from '../tools/portfolio/src/portfolio.js';
 import { makeContext, tokenOf } from '../tools/wallet-history/src/history.js';
 import { makeContext as explainContext, tokenFor } from '../tools/tx-explainer/src/explain.js';
+import { nameReason } from '../tools/token-report-card/src/report.js';
 import { eventsCsv } from '../tools/event-decoder/src/event-decoder.js';
 import { reportCsv } from '../tools/airdrop/src/plan.js';
 import { addr, fakeNode } from '../tools/wallet-scanner/test/fake-node.js';
@@ -71,6 +72,21 @@ test('hidden and right-to-left characters in a token name are never shown, and a
   assert.match(t.check.warnings.join(' '), /hidden characters/);
   const scan = await scanWallet({ owner: ME, url: 'http://node', network: 'mainnet', files: { tokenList }, extraTokens: [COPY], fetchFn: fakeNode({ ...tokens(BACKWARDS), chainId: MAINNET }) });
   assert.doesNotMatch(JSON.stringify(scan.findings.map((f) => [f.title, f.detail])), /\u202e/);
+  // The "same name" warnings repeat the token's symbol: they are cleaned too.
+  const sameNames = JSON.parse(read('site/token-list/same-names.json'));
+  const hiddenEth = 'ETH\u200b\u202e';
+  const again = await scanWallet({ owner: ME, url: 'http://node', network: 'mainnet', files: { tokenList, sameNames }, extraTokens: [COPY], fetchFn: fakeNode({ ...tokens(hiddenEth), chainId: MAINNET }) });
+  const words = again.findings.map((f) => `${f.title} ${f.detail}`).join(' ');
+  assert.match(words, /call themselves ETH/);
+  assert.doesNotMatch(words, /[\u200b\u202e]/);
+  const info = await holdersToken('http://node', COPY, { fetchFn: fakeNode(tokens(hiddenEth)) });
+  const { detail } = nameReason({ ...tokenList, sameNames }, COPY, info);
+  assert.match(detail, /hidden characters/, 'the report card still warns');
+  assert.doesNotMatch(detail, /[\u200b\u202e]/);
+  // The two pages that call the look-alike check themselves: raw symbol in, clean words out.
+  assert.match(read('site/token-holders/app.js'), /showCheck\(token, info\.saidSymbol \?\? info\.symbol, chainId\)/);
+  assert.match(read('site/token-holders/app.js'), /text: plainText\(w\)/);
+  assert.doesNotMatch(read('site/token-list/app.js'), /\.\.\.result\.warnings,|\$\{info\.(symbol|name)\}/);
   assert.equal(plainText(BACKWARDS), 'NIOK');
 });
 

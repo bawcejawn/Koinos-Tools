@@ -24,7 +24,7 @@ import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/set
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, neverUpgrades, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
-import { tokenText } from '../../kit/src/text.js';
+import { plainText, tokenText } from '../../kit/src/text.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -650,12 +650,12 @@ export function buildFindings(report) {
     } else if (check.status === 'known-lookalike') {
       f.push({ ...base, level: 'danger', title: `You hold ${held}, a known copy${check.real ? ` of ${check.real.symbol}` : ''}.`, detail: `${check.lookalike.reason ?? ''} It is not the real token. Do not buy more or trade it as if it were.`.trim() });
     } else if (check.status === 'lookalike') {
-      f.push({ ...base, level: 'danger', title: `You hold ${held}: its name reads like ${check.real.symbol}, but it is a different token.`, detail: `${t.symbol !== check.real.symbol ? `Its symbol is "${t.symbol}", not "${check.real.symbol}": the letters only look alike. ` : ''}The real ${check.real.symbol} is at ${check.real.address}. This one is at ${t.address}. ${check.warnings.join(' ')}`.trim() });
+      f.push({ ...base, level: 'danger', title: `You hold ${held}: its name reads like ${check.real.symbol}, but it is a different token.`, detail: `${t.symbol !== check.real.symbol ? `Its symbol is "${t.symbol}", not "${check.real.symbol}": the letters only look alike. ` : ''}The real ${check.real.symbol} is at ${check.real.address}. This one is at ${t.address}. ${plainText(check.warnings.join(' '))}`.trim() });
     } else if (check.status === 'verified') {
       verifiedHeld.push(t.symbol);
     } else {
       const tier = check.status === 'listed' ? tierOf(check.token) : 'not listed';
-      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${check.warnings.join(' ')}` : ''}` });
+      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${plainText(check.warnings.join(' '))}` : ''}` });
     }
   }
   // What the code of other tokens held can do (tools/contract-audit), when it gives someone power

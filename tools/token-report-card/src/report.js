@@ -31,6 +31,7 @@ import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.
 import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { plainText } from '../../kit/src/text.js'; // the warnings repeat the token's own symbol
 import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
@@ -198,7 +199,7 @@ export function afpHoldersLink(token) {
 export function nameReason(list, token, info) {
   if (!list) return { id: 'name', level: 'unknown', title: 'Name: not compared with the token list', detail: 'The token list could not be read, or is for another chain.' };
   const check = checkToken(list, { address: token, symbol: info.saidSymbol ?? info.symbol ?? undefined });
-  const warn = check.warnings.length ? ` ${check.warnings.join(' ')}` : '';
+  const warn = check.warnings.length ? ` ${plainText(check.warnings.join(' '))}` : '';
   if (check.status === 'verified') return { id: 'name', level: 'good', title: `Name: the real ${check.token.symbol}`, detail: `This address is the verified ${check.token.symbol} on the token list.${warn}` };
   if (check.status === 'known-lookalike') return { id: 'name', level: 'bad', fail: true, title: `Name: a known copy${check.real ? ` of ${check.real.symbol}` : ''}`, detail: `${check.lookalike.reason ?? ''} It is not the real token.${check.real ? ` The real ${check.real.symbol} is at ${check.real.address}.` : ''}`.trim() };
   if (check.status === 'lookalike') return { id: 'name', level: 'bad', fail: true, title: `Name: looks like ${check.real.symbol}, but it is a different token`, detail: `The real ${check.real.symbol} is at ${check.real.address}. Trust the address, never the name.${warn}` };

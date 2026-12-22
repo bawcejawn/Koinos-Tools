@@ -483,7 +483,7 @@ async function loadCode() {
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); });
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
-const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything. Check its address under the network choice, then press Open.';
+const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.';
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
 if (params.get('rpc')) {
