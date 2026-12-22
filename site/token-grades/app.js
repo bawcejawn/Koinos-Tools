@@ -115,7 +115,8 @@ function draw() {
   const top = state.tokens.filter((t) => t.letter === 'A');
   const unread = top.filter(holdersUnread).length;
   $('unread').hidden = !unread;
-  $('unread').textContent = `${unread === top.length ? (unread === 1 ? 'The one A token was' : `All ${unread} A tokens were`) : `${unread} of the ${top.length} A tokens were`} graded without a full look at who holds them. They carry a yellow mark: open the full report card before you buy.`;
+  const those = unread === 1 && top.length === 1 ? 'The one A token was' : unread === top.length ? `All ${unread} A tokens were` : `${unread} of the ${top.length} A tokens ${unread === 1 ? 'was' : 'were'}`;
+  $('unread').textContent = `${those} graded without a full look at who holds them. Look for the yellow mark, and open the full report card before you buy.`;
   // Six empty grade tiles say nothing: until a token has a grade, the search box comes first.
   const none = !state.tokens.some((t) => t.letter);
   $('ungraded').hidden = !none;

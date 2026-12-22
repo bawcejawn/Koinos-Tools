@@ -3,6 +3,7 @@
 // Everything from the files is shown as text (textContent), never as HTML.
 
 import { PLAN_WORDS, summarizeWeek, validateWeek, verifiedPair, voteUrl } from '../lib/tools/this-week/src/this-week.js';
+import { countKinds, foldUpgrades, pickItems } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
 import { ageWords } from '../lib/tools/kit/src/age.js';
 import { afpSwap, report } from '../assets/viewer.js';
 import { labelCells } from '../assets/stack-table.js';
@@ -80,19 +81,21 @@ function drawKoindx(k, verified, pairs, wait) {
     return;
   }
   $('koindx').hidden = false;
+  // Only a pair whose two tokens we know, held against a list that loaded, can be called "not on the list".
+  const checked = (r) => Boolean(verified) && (Object.hasOwn(pairs ?? {}, r.id) || Boolean(r.t0 && r.t1));
   ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.`;
   ui.koindx.replaceChildren(...(k.rows.length ? k.rows.slice(0, 5).map((r, i) => {
     const pair = verifiedPair(r, verified, pairs);
     const href = pair ? afpSwap(pair[0], pair[1]) : '';
-    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: pair ? pair.join('/') : r.name }), /[?&]from=/.test(href) ? null : el('span', { class: 'hint', text: pair ? ' (not traded on A Few Pools)' : ' (not on the verified list)' })), el('td', { text: usd(r.vol) }),
+    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: pair ? pair.join('/') : r.name }), /[?&]from=/.test(href) ? null : el('span', { class: 'hint', text: pair ? ' (not traded on A Few Pools)' : checked(r) ? ' (not on the verified list)' : ' (could not be checked)' })), el('td', { text: usd(r.vol) }),
       el('td', { text: usd(r.usd) }), el('td', {}, /[?&]from=/.test(href) ? el('a', { class: 'button secondary', href, target: '_blank', rel: 'noopener noreferrer', text: 'Swap' }) : null));
   }) : [empty(5, 'No trades in this window.')]));
 }
 
 function drawNew(w, list) {
-  const from = Date.parse(`${w.from}T00:00:00Z`);
-  const items = list && Array.isArray(list.items) ? list.items.filter((x) => x && Number(x.time) >= from) : null;
-  const n = (k) => (items ? items.filter((x) => x.kind === k).length : 0);
+  const items = list && Array.isArray(list.items) && Number.isFinite(list.asOf) ? pickItems(list, { hours: 168 }) : null; // the same 7 days its page shows
+  const count = countKinds(foldUpgrades(items ?? [])); // counted like the page it links to: repeats of one day are one
+  const n = (k) => count[k];
   ui.newSum.replaceChildren(items
     ? `${plural(n('token'), 'new token')}, ${plural(n('contract'), 'new contract')} and ${plural(n('upgrade'), 'upgrade')} this week. `
     : 'The list of new contracts did not load. ',
@@ -141,7 +144,7 @@ async function load() {
     says: [`${num(w.wallets)} wallet${w.wallets === 1 ? '' : 's'} sent ${num(w.tx)} transaction${w.tx === 1 ? '' : 's'}.`, w.peak ? `That is about ${num(w.perDay)} a day; the busiest day was ${dayOf(w.peak.day)}, with ${num(w.peak.tx)}.` : '', top ? `The busiest contract was ${top.label ? plainName(top.label) : short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',
   });
-  ui.status.textContent = `${day(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ` These numbers are old: last read ${ageWords(w.to)}.` : ''}`;
+  ui.status.textContent = `${dayOf(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ` These numbers are old: last read ${ageWords(w.to)}.` : ''}`;
   ui.status.className = w.stale ? 'result bad' : 'result';
   $('week').hidden = false;
   drawFund(w);
@@ -157,7 +160,7 @@ async function load() {
   let list = null;
   try { list = await getJson('../new-on-koinos/new.json'); } catch { /* counts say it did not load */ }
   drawNew(w, list);
-  for (const body of [ui.fund, ui.busy, ui.koindx]) labelCells(body);
+  for (const body of [ui.fund]) labelCells(body);
 }
 
 load();

@@ -110,6 +110,20 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('a maker with many contracts is no warning; the same code uploaded again that day is one card with the others listed', async () => {
+    const made = (address, over = {}) => ({ kind: 'contract', address, height: 41699500, time: NOW - 1000, title: 'Veive smart account 2.0.0', maker: MAKER, makerMade: 41, sameCode: 188, code: '0123456789abcdef', flags: ['busy-maker'], ...over });
+    const { page, seen } = await open('', { ...LIST, items: [made(A.plain), made(A.old), made(A.token, { code: 'fedcba9876543210', flags: ['new-code'] })] });
+    assert.deepEqual(await shown(page), [A.plain, A.token]);
+    const first = page.locator(`.new-card[data-address="${A.plain}"]`);
+    assert.equal(await first.locator('.why-warn').count(), 0, 'many contracts is a fact, not a warning');
+    assert.match(await first.textContent(), /has made 41 contracts/);
+    assert.match(await first.textContent(), /1 more with the very same code/);
+    assert.equal(await first.locator(`details a[href="../chain-memory/?address=${A.old}"]`).count(), 1);
+    assert.deepEqual(await stats(page), ['0new tokens', '2new contracts', '0upgrades', '1with warning signs']);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('pick the time, the kind and only warning signs', async () => {
     const { page } = await open();
     await page.click('[data-hours="24"]');

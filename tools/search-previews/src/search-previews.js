@@ -2,6 +2,8 @@
 // when its link is shared, the sitemap search engines read, and RSS feeds for New on Koinos and This week.
 // No network: everything is made from site/tools.json and the site's own files. Runs in Node.js 22+ and the browser.
 
+import { warningsOf } from '../../new-on-koinos/src/new-on-koinos.js';
+
 export const SITE_URL = 'https://koinos-tools.pages.dev/';
 export const SITE_NAME = 'Koinos Tools';
 export const IMAGE = 'assets/share-card.png';
@@ -129,7 +131,8 @@ export function newOnKoinosFeed(data, base = SITE_URL) {
     .map((it) => {
       const what = KINDS[it.kind] ?? 'New on Koinos';
       const name = it.symbol || it.name || it.title || it.address;
-      const flags = Array.isArray(it.flags) && it.flags.length ? ` Warning signs: ${it.flags.length}.` : '';
+      const warnings = Array.isArray(it.flags) ? warningsOf(it).length : 0;
+      const flags = warnings ? ` Warning signs: ${warnings}.` : '';
       return {
         title: `${what}: ${String(name).slice(0, 80)}`,
         link: it.kind === 'token'

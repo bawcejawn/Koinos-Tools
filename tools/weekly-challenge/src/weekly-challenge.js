@@ -12,7 +12,8 @@ const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 export const AFP_POOL = '17JXKTCKbhAemkUnU7414frEXBj2X6DebR';
 export const AFP_BASKETS = '175Wqv9SybhhC4j27wRYqFGRHmQ3k153Ch';
 export const KOINDX_SWAP = '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s';
-export const NAMESERVICE = '19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE';
+// Where @names are made on this site (NICKNAMES_MAINNET in tools/names; a test ties them), not the chain's own name service.
+export const NICKNAMES = '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz';
 
 /**
  * The goals, in the order the weeks take turns. count(days) adds up one week from week.json's days.
@@ -41,7 +42,7 @@ export const GOALS = Object.freeze([
     id: 'names', icon: '📛', title: 'Name week', unit: '@names made or changed',
     says: '@names made, renewed or changed this week', floor: 10,
     help: [{ label: 'Make or look up an @name', href: '../names/' }],
-    count: (days) => sum(days, (d) => d.calls[NAMESERVICE] ?? 0),
+    count: (days) => sum(days, (d) => d.calls[NICKNAMES] ?? 0),
   },
   {
     id: 'koindx', icon: '🔁', title: 'KoinDX week', unit: 'KoinDX moves',

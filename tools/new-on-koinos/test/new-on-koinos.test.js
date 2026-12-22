@@ -97,7 +97,7 @@ test('the list: kinds, names, makers, grades and warning signs, newest first', (
   assert.equal(by(A.pool).maker, undefined);
   assert.equal(by(A.named).title, 'A Few Pools pool');
   assert.deepEqual(by(A.named).flags, ['busy-maker']);
-  assert.equal(by(A.plain, 'contract').title, 'A contract with code of its own');
+  assert.equal(by(A.plain, 'contract').title, 'Unnamed contract: we don\'t know what it does yet');
   assert.deepEqual(by(A.plain, 'contract').flags, ['new-code']);
   assert.ok(by(A.plain, 'contract').about, 'no block time kept: estimated');
   assert.deepEqual(by(A.plain, 'upgrade').flags, [], 'an upgrade is not flagged for new code');
@@ -191,17 +191,20 @@ test('two contracts whose code could not be read are not "the same code"', () =>
   assert.deepEqual(validateNewList(file), []);
   assert.ok(file.items.length > 1);
   assert.ok(file.items.every((i) => i.sameCode === 0 && !i.flags.includes('new-code')));
-  assert.ok(file.items.some((i) => i.title === 'A contract (code not read yet)'));
+  assert.ok(file.items.some((i) => i.title === 'Unnamed contract (code not read yet)'));
 });
 
 test('a maker with many contracts is a fact, not a warning; the same thing made again that day is one card', () => {
   const now = Date.UTC(2026, 11, 22, 12);
-  const x = (address, over = {}) => ({ kind: 'contract', address, time: now, title: 'Veive smart account 2.0.0', maker: 'M', makerMade: 41, flags: ['busy-maker'], ...over });
+  const x = (address, over = {}) => ({ kind: 'contract', address, time: now, title: 'Veive smart account 2.0.0', maker: 'M', makerMade: 41, code: '0123456789abcdef', flags: ['busy-maker'], ...over });
   assert.deepEqual(warningsOf(x('a')), []);
   const file = { asOf: now, items: [x('a'), x('b'), x('c', { flags: ['busy-maker', 'new-code'] }), x('d', { maker: 'N' }), x('e', { time: now - 86_400_000 })] };
   assert.deepEqual(pickItems(file, { warnings: true }).map((i) => i.address), ['c']);
   const cards = foldUpgrades(file.items);
   assert.deepEqual(cards.map((i) => [i.address, i.also]), [['a', ['b']], ['c', undefined], ['d', undefined], ['e', undefined]], 'a warning keeps its own card');
   assert.equal(countKinds(cards).warnings, 1);
+  const odd = (address, over) => x(address, { title: 'Unnamed contract', flags: ['new-code'], ...over });
+  assert.equal(foldUpgrades([odd('f', { code: 'aaaaaaaaaaaaaaaa' }), odd('g', { code: 'bbbbbbbbbbbbbbbb' })]).length, 2, 'two unknown programs with one title are two cards, each with its warning');
+  assert.equal(foldUpgrades([odd('f', { code: undefined }), odd('g', { code: undefined })]).length, 2, 'code unknown (an older list): never folded');
   assert.equal(file.items[0].also, undefined, 'the list itself is not changed');
 });

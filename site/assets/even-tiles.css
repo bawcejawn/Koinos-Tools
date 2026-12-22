@@ -1,4 +1,0 @@
-/* On a phone tiles stand two in a row: an odd one out fills its row instead of leaving a hole beside it. */
-@media (max-width: 480px) {
-  .stat-row > :last-child:nth-child(odd):not(:only-child), .grade-wall > :last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1; }
-}

@@ -12,7 +12,7 @@ import {
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
 
-const phone = matchMedia('(max-width: 640px)');
+const phone = matchMedia('(max-width: 900px)');
 const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const VENUE = { afp: 'A Few Pools', koindx: 'KoinDX' };
 const SORT_KEYS = ['symbol', 'price', 'usd', 'depth', 'week', 'pools'];
@@ -112,9 +112,9 @@ function rowOf(row) {
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null,
-      el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart'))),
-    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null,
-      phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN in pools` }) : null),
+      el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')),
+      phone.matches ? el('small', { class: 'hint ticker-links', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN in pools` }) : null),
+    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
     phone.matches ? null : el('td', { class: 'num', text: usd }),
     state.noWeek ? null : changeCell(row),
     phone.matches ? null : el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
@@ -132,7 +132,7 @@ function draw() {
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
   }
-  // Phones: dollars and the pool's size sit under the price, Swap and Chart are always under the name, so the board fits as it is.
+  // Phones: dollars sit under the price and the pool's size under the name (Swap and Chart always do), so the board fits as it is.
   ui.board.querySelector('[data-sort="depth"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="pools"]').closest('th').hidden = phone.matches;
@@ -143,15 +143,20 @@ function draw() {
 }
 
 function drawMovers() {
+  const none = () => {
+    const li = el('li', { class: 'hint', text: 'None' });
+    li.style.listStyle = 'none'; // not "1. None"
+    return li;
+  };
   const m = movers(state.rows);
-  ui.up.replaceChildren(...(m.up.length ? m.up.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
-  ui.down.replaceChildren(...(m.down.length ? m.down.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
+  ui.up.replaceChildren(...(m.up.length ? m.up.map(moverItem) : [none()]));
+  ui.down.replaceChildren(...(m.down.length ? m.down.map(moverItem) : [none()]));
   ui.movers.hidden = !m.up.length && !m.down.length;
   // A thin token can beat everything in the lists on one small trade: say why it is not there.
   const most = m.up[0]?.week ?? 0;
-  const jumpy = ui.movers.hidden ? [] : state.rows.filter((r) => r.thin && r.week > most).map((r) => r.symbol || short(r.token));
+  const jumpy = ui.movers.hidden ? [] : state.rows.filter((r) => r.thin && r.week > most && r.week >= 0.1).map((r) => r.symbol || short(r.token));
   $('movers-note').hidden = !jumpy.length;
-  $('movers-note').textContent = `${jumpy.slice(0, 3).join(', ')}${jumpy.length > 3 ? ` and ${jumpy.length - 3} more` : ''} rose more, but ${jumpy.length === 1 ? 'its pool is' : 'their pools are'} so small that one trade can do that, so ${jumpy.length === 1 ? 'it is' : 'they are'} left out here.`;
+  $('movers-note').textContent = `${jumpy.slice(0, 3).join(', ')}${jumpy.length > 3 ? ` and ${jumpy.length - 3} more` : ''} rose${m.up.length ? ' more' : ''}, but ${jumpy.length === 1 ? 'its pool is' : 'their pools are'} so small that one trade can do that, so ${jumpy.length === 1 ? 'it is' : 'they are'} left out here.`;
 }
 
 async function load() {

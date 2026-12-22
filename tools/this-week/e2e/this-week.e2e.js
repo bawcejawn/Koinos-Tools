@@ -44,7 +44,7 @@ function week() {
   ];
   return w;
 }
-const NEW = { items: [{ kind: 'token', time: NOW - DAY }, { kind: 'upgrade', time: NOW - 2 * DAY }, { kind: 'token', time: NOW - 40 * DAY }] };
+const NEW = { asOf: NOW, items: [{ kind: 'token', time: NOW - DAY }, { kind: 'upgrade', time: NOW - 2 * DAY }, { kind: 'token', time: NOW - 40 * DAY }] };
 
 test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -97,6 +97,20 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();
+  });
+
+  await t.test('a list that did not load: no swap button, and no real token is called "not on the verified list"', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await pretendNode(page, { site });
+    await page.route(`${base}data/week.json`, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(week()) }));
+    await page.route(`${site}/known-contracts/koindx-pairs.json`, (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto(base);
+    await page.waitForSelector('#koindx tbody tr');
+    const row = await page.textContent('#koindx tbody tr:first-child');
+    assert.match(row, /could not be checked/);
+    assert.equal(await page.locator('#koindx tbody tr:first-child a').count(), 0);
+    await context.close();
   });
 
   await t.test('text from the file stays text', async () => {

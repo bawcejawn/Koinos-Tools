@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  AFP_BASKETS, AFP_POOL, DAY_MS, GOALS, KEEP_RESULTS, KOINDX_SWAP, NAMESERVICE, STANDARD, comingUp, daysOf, goalById, goalFor,
+  AFP_BASKETS, AFP_POOL, DAY_MS, GOALS, KEEP_RESULTS, KOINDX_SWAP, NICKNAMES, STANDARD, comingUp, daysOf, goalById, goalFor,
   niceTarget, progress, readChallenge, said, setChallenge, shareLine, weekDates, weekOf, paceOf,
 } from '../src/weekly-challenge.js';
 import { run } from '../src/cli.js';
@@ -51,7 +51,7 @@ test('counting a week: each goal from week.json, only this week\'s days, damaged
   const file = weekFile([...LAST.slice(5), ...THIS.slice(0, 3)], (d) => ({
     tx: 100,
     payers: d === '2026-12-08' ? [addr(1), addr(2), 'bad'] : [addr(1), addr(3)],
-    calls: { [AFP_POOL]: 5, [AFP_BASKETS]: 1, [KOINDX_SWAP]: 2, [NAMESERVICE]: 3, [OTHER]: 7, nope: 4 },
+    calls: { [AFP_POOL]: 5, [AFP_BASKETS]: 1, [KOINDX_SWAP]: 2, [NICKNAMES]: 3, [OTHER]: 7, nope: 4 },
   }));
   file.days['2026-12-09'].tx = -5; // damaged: counts 0
   const days = daysOf(file, WEEK);
@@ -134,7 +134,7 @@ test('readChallenge: damaged files are refused; results keep only good, older we
 test('progress, said and the share line', () => {
   const goal = goalFor(WEEK);
   const challenge = { ...setChallenge({ previous: null, weekFile: null, now: NOW }), target: 200 };
-  const file = weekFile(THIS.slice(0, 3), (d) => ({ tx: 50, payers: [addr(d.charCodeAt(9))], calls: { [AFP_POOL]: 20, [NAMESERVICE]: 20, [KOINDX_SWAP]: 20, [OTHER]: 1 } }));
+  const file = weekFile(THIS.slice(0, 3), (d) => ({ tx: 50, payers: [addr(d.charCodeAt(9))], calls: { [AFP_POOL]: 20, [NICKNAMES]: 20, [KOINDX_SWAP]: 20, [OTHER]: 1 } }));
   const p = progress({ challenge, weekFile: file, now: NOW });
   assert.equal(p.total, goal.count(daysOf(file, WEEK)));
   assert.equal(p.daysLeft, 5); // Wednesday 09:00 to Monday 00:00
@@ -190,4 +190,9 @@ test('coming up: the next weeks, in turn, each starting on its Monday', () => {
   const next = comingUp(WEEK);
   assert.deepEqual(next.map((c) => c.starts), ['2026-12-14', '2026-12-21', '2026-12-28']);
   for (const c of next) assert.equal(c.goal, goalFor(c.week));
+});
+
+test('Name week counts the contract the names tool makes @names in', async () => {
+  const { NICKNAMES_MAINNET } = await import('../../names/src/names.js');
+  assert.equal(NICKNAMES, NICKNAMES_MAINNET, 'the button sends people there, so the bar must count it');
 });

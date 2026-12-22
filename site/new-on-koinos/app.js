@@ -50,7 +50,7 @@ function card(x) {
       x.grade ? el('span', { class: `grade-badge grade-${x.grade}`, text: x.grade, title: `Grade ${x.grade}` }) : null),
     flags.length ? el('ul', { class: 'grade-why' }, ...flags) : null,
     maker,
-    x.also ? el('details', { class: 'new-also' }, el('summary', { text: `${x.also.length} more like it, made by the same wallet that day` }),
+    x.also ? el('details', { class: 'new-also' }, el('summary', { text: `${x.also.length} more with the very same code, made by the same wallet that day` }),
       el('ul', {}, ...x.also.map((a) => el('li', {}, el('a', { href: `../chain-memory/?address=${encodeURIComponent(a)}` }, el('code', { text: a })))))) : null,
     links);
 }
@@ -61,7 +61,7 @@ function draw() {
   // The tiles count what the list below shows, one per card.
   const c = countKinds(foldUpgrades(pickItems(state.file, { hours: state.hours, warnings: ui.warnings.checked })));
   ui.counts.replaceChildren(...[
-    [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], ...(c.pool ? [[c.pool, 'new pool shares', 'info']] : []), [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
+    [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], ...(c.pool ? [[c.pool, c.pool === 1 ? 'new pool share' : 'new pool shares', 'info']] : []), [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
   ].map(([n, label, tone]) => el('div', { class: `stat stat-${tone}` }, el('span', { class: 'stat-value', text: n.toLocaleString('en-US') }), el('span', { class: 'stat-label', text: label }))));
   const items = pickItems(state.file, { kind: state.kind, hours: state.hours, warnings: ui.warnings.checked });
   const groups = byDay(foldUpgrades(items), Date.now());
