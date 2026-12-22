@@ -724,10 +724,6 @@ const payers = payerPicker({
 });
 $('custom-url').addEventListener('change', () => payers.refresh());
 $('network').addEventListener('change', () => payers.refresh());
-$('path-open').addEventListener('click', (e) => {
-  e.preventDefault();
-  $('dao-wallet').focus();
-});
 
 // The folded rules say in one line what they are set to, so nobody has to open them to know.
 function summarizeRules() {

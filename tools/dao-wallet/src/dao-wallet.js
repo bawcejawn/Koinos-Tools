@@ -569,12 +569,6 @@ export async function sendAction({ provider, nodeUrl, signer, contract, network,
 }
 
 /**
- * Puts a new DAO wallet on a chain from a NEW, empty account (its address becomes the DAO wallet's), with its rules.
- * The code must be a build this repo published. expect: the rules the person read. payerSigner (optional): your main
- * wallet, which pays the Mana, so no KOIN has to go to the new account, where it would stay for good.
- * Returns { contract, transactionId, blockNumber, rcUsed, info }.
- */
-/**
  * Whether an open DAO wallet's address has a block-producing key (mainnet only): 'found', 'none', 'unknown' (the node
  * gave no clear answer) or '' (not mainnet). A key registered before set-up can never be removed; VHP kept there is not safe.
  */
@@ -587,6 +581,12 @@ export async function blockKeyState({ provider, address, network, deps = {} }) {
   }
 }
 
+/**
+ * Puts a new DAO wallet on a chain from a NEW, empty account (its address becomes the DAO wallet's), with its rules.
+ * The code must be a build this repo published. expect: the rules the person read. payerSigner (optional): your main
+ * wallet, which pays the Mana, so no KOIN has to go to the new account first.
+ * Returns { contract, transactionId, blockNumber, rcUsed, info }.
+ */
 export async function deployDaoWallet({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   if (network === 'mainnet' && !MAINNET_READY) throw new Error(MAINNET_OFF);

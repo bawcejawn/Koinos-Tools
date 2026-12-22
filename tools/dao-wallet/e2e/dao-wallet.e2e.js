@@ -442,7 +442,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     {
       const { page, errors } = await openPage([{ name: 'Main', address: A }]);
       await page.goto(`${base}/dao-wallet/?steps=all`);
-      assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+      assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
       assert.match(await page.textContent('.where'), /not open on Koinos mainnet yet/);
       // a first-time visitor sees the five steps of a payment and only four set-up questions; the rest is folded
       assert.equal(await page.locator('.dw-flow li').count(), 5);
@@ -451,12 +451,23 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       await page.click('#more-rules summary');
       await page.fill('#new-delay', '72');
       assert.match(await page.textContent('#rules-summary'), /72 hours to object/);
-      // without ?steps=all a visitor sees one step at a time: first the two ways in
+      // without ?steps=all a visitor first picks what they want to do, then sees only that job's steps
       await page.goto(`${base}/dao-wallet/`);
-      assert.equal(await page.isVisible('#path-new'), true);
-      assert.equal(await page.isVisible('#new-name'), false);
-      assert.equal(await page.isVisible('#find-row'), false, 'no payment search before a wallet is open');
+      for (const id of ['job-vote', 'job-ask', 'job-make']) assert.equal(await page.isVisible(`#${id}`), true, id);
+      assert.equal(await page.isVisible('#dao-wallet'), false, 'no step before a job is picked');
       await shot(page, 'start');
+      await page.click('#job-make');
+      assert.match(await page.textContent('.wizard-count'), /^Step 1 of 2: /);
+      assert.equal(await page.isVisible('#dao-wallet'), false, 'making one needs no DAO wallet address');
+      assert.equal(await page.isVisible('#connect'), true);
+      await page.click('.wizard-buttons button.next >> visible=true');
+      assert.equal(await page.isVisible('#new-name'), true);
+      await page.click('#job-vote');
+      assert.equal(await page.isVisible('#dao-wallet'), true);
+      assert.equal(await page.isVisible('#find-row'), false, 'no payment search before a wallet is open');
+      // a shared wallet link opens straight on Vote and pay
+      await page.goto(`${base}/dao-wallet/?wallet=${A}`);
+      assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: Vote and pay/);
       assert.deepEqual(errors, []);
       await page.close();
     }
