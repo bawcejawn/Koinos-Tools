@@ -12,6 +12,8 @@ import {
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, locker: null, tokens: new Map(), pending: null, built: null, verified: null };
@@ -118,23 +120,6 @@ function fillAccounts() {
   }
 }
 
-// Who pays the set-up's Mana: a wallet account (recommended: nothing gets stuck), or the new account itself.
-function fillPayers() {
-  const select = $('setup-payer');
-  const before = select.value;
-  select.replaceChildren(el('option', { value: '', text: 'Pick your main wallet' }));
-  for (const a of state.accounts) select.append(el('option', { value: a.address, text: `${a.name ? `${a.name}: ` : ''}${a.address}` }));
-  select.append(el('option', { value: 'self', text: 'The new account itself (its KOIN stays there for good)' }));
-  const wallet = $('wallet').value;
-  if ([...select.options].some((o) => o.value === before && before)) select.value = before;
-  else if (wallet) select.value = wallet;
-}
-// Picking the main wallet later also picks it to pay the set-up, unless something else was picked.
-$('wallet').addEventListener('change', () => {
-  const payer = $('setup-payer');
-  if (!payer.value && [...payer.options].some((o) => o.value === $('wallet').value)) payer.value = $('wallet').value;
-});
-
 function setBusy(busy) {
   state.busy = busy;
   for (const id of ['connect', 'open', 'lk-review', 'pl-review', 'act-review', 'find-token-go', 'find-mine', 'find-all']) $(id).disabled = busy;
@@ -156,7 +141,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
-    fillPayers();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('lock-status', 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
@@ -429,7 +414,12 @@ const FIELDS = {
   set_pool_admin: { title: 'Hand this pool to another admin.', address: 'New admin' },
 };
 
+// The button pressed last: a message about it shows right there (sayAt), not only on the last step.
+let pressed = null;
+document.addEventListener('click', (e) => { pressed = e.target.closest?.('button') ?? null; }, true);
+
 function clearReview() {
+  clearSaidAt();
   state.built = null;
   $('review').replaceChildren();
   $('review').className = '';
@@ -468,8 +458,12 @@ function tokenOf(kind, ctx) {
 }
 
 async function review() {
+  const button = pressed;
   clearReview();
-  if (!state.pending) return;
+  if (!state.pending) {
+    sayAt(button, $('status'), 'First pick something to do: lock tokens, or open a lock or pool and press one of its buttons.', 'bad');
+    return;
+  }
   const { kind, ctx } = state.pending;
   try {
     if (!state.locker) throw new Error('Open a token lock first (step 1).');
@@ -503,7 +497,7 @@ async function review() {
     $('send').disabled = state.busy;
     say('status', 'Read what will happen, then press Send. Kondor opens twice: a free test run, then the real one.', 'ok');
   } catch (e) {
-    say('status', e.message, 'bad');
+    sayAt(button, $('status'), e.message, 'bad');
   }
 }
 
@@ -530,7 +524,7 @@ $('lk-review').addEventListener('click', () => {
   $('act-fields').hidden = true;
   if (!ADDRESS.test(state.pending.token)) {
     clearReview();
-    say('status', 'Token: paste a Koinos token address.', 'bad');
+    sayAt($('lk-review'), $('status'), 'Token: paste a Koinos token address.', 'bad');
     return;
   }
   review();
@@ -552,7 +546,7 @@ $('pl-review').addEventListener('click', () => {
   $('act-fields').hidden = true;
   if (!ADDRESS.test(stakeToken)) {
     clearReview();
-    say('status', 'Token people stake: paste a Koinos token address.', 'bad');
+    sayAt($('pl-review'), $('status'), 'Token people stake: paste a Koinos token address.', 'bad');
     return;
   }
   review();
@@ -598,6 +592,15 @@ $('send').addEventListener('click', async () => {
 
 // ---------- set up ----------
 
+// Who pays the set-up's Mana, and whether that wallet has enough (read from the chain, before Kondor opens).
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('wallet'), account: $('setup-account'), cost: $('setup-cost'),
+  readCost: async (payer) => {
+    if (!state.bytecode) await loadCode();
+    return readSetupMana({ provider: conn().provider, payer, bytecode: state.bytecode, abi: TOKEN_LOCK_ABI });
+  },
+});
+
 $('setup').addEventListener('click', async () => {
   if (state.busy) return;
   const account = $('setup-account').value;
@@ -605,29 +608,25 @@ $('setup').addEventListener('click', async () => {
     say('setup-status', 'Connect Kondor, share a NEW account, and pick it.', 'bad');
     return;
   }
-  const payer = $('setup-payer').value;
-  if (!payer) {
-    say('setup-status', 'Pick who pays the Mana: your main wallet is best.', 'bad');
+  let payer;
+  try {
+    payer = payers.payer();
+  } catch (e) {
+    say('setup-status', e.message, 'bad');
     return;
   }
-  if (payer === account) {
-    say('setup-status', 'The wallet that pays must not be the new account. Pick your main wallet, or "The new account itself".', 'bad');
-    return;
-  }
-  const separate = payer !== 'self';
   let step = 'start';
   setBusy(true);
   try {
     const { provider, nodeUrl, net } = conn();
     const steps = {
       check: 'Checking the network and the new account…',
-      estimate: separate ? 'Kondor opens twice for a free test run (the new account, then your wallet). Accept both…' : 'Kondor opens for a free test run. Accept it…',
-      sign: separate ? 'Kondor opens twice again: the real one. Check it says Upload contract with the fingerprint below, and accept both…' : 'Kondor opens again: the real one. Check it says Upload contract with the fingerprint below, and accept…',
+      ...signSteps(Boolean(payer)),
       send: 'Sending…',
       wait: 'Sent. Waiting for the next block…',
       confirm: 'Reading the token lock back…',
     };
-    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), payerSigner: separate ? kondorSigner(payer) : undefined, bytecode: state.bytecode, name: $('setup-name').value, network: net.network, extraTokens: net.network === 'mainnet' ? (await verifiedTokens()).slice(0, 90) : [], onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
+    const done = await setupTokenLock({ provider, nodeUrl, signer: kondorSigner(account), payerSigner: payer ? kondorSigner(payer) : undefined, bytecode: state.bytecode, name: $('setup-name').value, network: net.network, extraTokens: net.network === 'mainnet' ? (await verifiedTokens()).slice(0, 90) : [], onStep: (s) => { step = s; say('setup-status', steps[s] ?? s); } });
     say('setup-status', `Done: your token lock is at ${done.locker}. Share this address with your community.`, 'ok');
     $('locker').value = done.locker;
     await openLocker();
@@ -654,7 +653,7 @@ async function loadCode() {
 
 // ---------- start ----------
 
-$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); });
+$('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); payers.refresh(); });
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 // ?network=local, or ?rpc=http://127.0.0.1:port for another test node; ?lock=1... opens a token lock.

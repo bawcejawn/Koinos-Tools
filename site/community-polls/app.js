@@ -8,6 +8,8 @@ import {
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, poll: null, armed: null, openReviewed: null, deployReviewed: null, ownerArmed: null, older: null };
@@ -180,6 +182,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('setup-status', 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
@@ -499,6 +502,15 @@ async function loadCode() {
   return bytes;
 }
 
+// Who pays the set-up's Mana, and whether that wallet has enough (read from the chain, before Kondor opens).
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('wallet'), account: $('deploy-account'), cost: $('setup-cost'),
+  readCost: async (payer) => {
+    state.bytecode ??= await loadCode();
+    return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: POLLS_ABI });
+  },
+});
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   let step = 'start';
@@ -512,22 +524,24 @@ $('deploy').addEventListener('click', async () => {
     const { args, problems } = readSetupForm(form);
     if (args.owner === account) problems.push('Pick your own wallet as the owner, and the NEW account as the poll.');
     if (problems.length) throw new Error(problems.join(' '));
-    const key = JSON.stringify({ net: net.rpc, account, form });
+    const payer = payers.payer();
+    const key = JSON.stringify({ net: net.rpc, account, payer, form });
     if (state.deployReviewed !== key) {
       state.deployReviewed = key;
       const box = $('deploy-review');
       box.className = 'answer good';
       box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make the poll "${args.name}" at ${account}:` })), el('ul', {},
         el('li', { text: `Owner (asks the questions, can hand the role over): ${args.owner}.` }),
+        el('li', { text: payer ? `Your wallet ${payer} pays the Mana. No KOIN leaves it.` : 'The new account pays the Mana, and any KOIN in it stays there for good.' }),
         el('li', { text: 'Keep the new account in Kondor: new code ever needs both the owner and that account.' })));
       $('deploy').textContent = 'Make the poll';
-      say('deploy-status', 'Read it, then press Make the poll. Kondor opens twice.', 'ok');
+      say('deploy-status', `Read it, then press Make the poll. Kondor asks ${payer ? 4 : 2} times: a free test run, then the real one${payer ? ', each for both accounts' : ''}.`, 'ok');
       return;
     }
     if (!state.bytecode) state.bytecode = await loadCode();
     const r = await deployPoll({
-      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), bytecode: state.bytecode, network: net.network, form,
-      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, check: 'Checking the network and the new account…', confirm: 'Checking the poll on the chain…' }[s] ?? s); },
+      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), payerSigner: payer ? kondorSigner(payer, account) : undefined, bytecode: state.bytecode, network: net.network, form,
+      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, ...signSteps(Boolean(payer)), check: 'Checking the network and the new account…', confirm: 'Checking the poll on the chain…' }[s] ?? s); },
     });
     unreviewDeploy();
     $('poll').value = r.poll;
@@ -551,10 +565,11 @@ $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
   forgetPoll();
   unreviewDeploy();
+  payers.refresh();
 });
 for (const id of ['poll', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetPoll);
 for (const id of ['question', 'link', 'mode', 'token', 'unverified-ok']) $(id).addEventListener('input', unreviewOpen);
-for (const id of ['new-name', 'new-owner', 'deploy-account', 'deploy-confirm']) $(id).addEventListener('input', unreviewDeploy);
+for (const id of ['new-name', 'new-owner', 'deploy-account', 'deploy-confirm', 'setup-payer']) $(id).addEventListener('input', unreviewDeploy);
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 // ?network=local or ?rpc=http://127.0.0.1:port; ?poll=1...; ?item=3 opens a question.

@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="rules.css">
   <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="modes.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="santa.js"></script>
   <script type="module" src="bracket.js"></script>
@@ -50,29 +51,25 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Fill in the prize, who may enter and how to enter, then tick <strong>Entry is free</strong>.</li>
-      <li><strong>Host:</strong> paste the entries below, one per line, pick how many winners, press <strong>Lock the list</strong>.</li>
+      <li><strong>Host:</strong> paste the entries, one per line, and pick how many winners.</li>
+      <li>Fill in the prize, who may enter and how, and tick <strong>Entry is free</strong>. Press <strong>Lock the list</strong>.</li>
       <li>Post the text it shows (and the list file) right away, before the start block about 10 minutes later.</li>
       <li>About 13 minutes later, press <strong>Draw</strong> and post the result.</li>
       <li><strong>Checking:</strong> open the post's link and press <strong>Draw</strong>: same winners. (A very long list does not fit in the link: then load the list file first.)</li>
+      <li>Doing a gift draw or a tournament? Pick <strong>Secret Santa</strong> or <strong>Bracket</strong> at the top: each has its own short steps.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
+    <div class="modes" id="modes" role="group" aria-label="What do you want to draw?" hidden>
+      <button type="button" data-mode="raffle" aria-pressed="true">🎟️ Raffle</button>
+      <button type="button" data-mode="santa" aria-pressed="false">🎅 Secret Santa</button>
+      <button type="button" data-mode="bracket" aria-pressed="false">🏆 Bracket</button>
+    </div>
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Reads <strong>Koinos mainnet</strong> blocks through the public nodes. No wallet, nothing to set up.</p>
     <section class="step-card">
     <h3>1. The entries</h3>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200">
-      </div>
       <label for="entries">Entries, one per line</label>
       <textarea id="entries" rows="8" spellcheck="false" autocomplete="off" placeholder="alice&#10;bob&#10;carol"></textarea>
       <label for="entries-file">Or open a list file (.txt or .csv, one entry per line)</label>
@@ -82,7 +79,7 @@
       <input id="winners" type="text" inputmode="numeric" value="1" maxlength="3" autocomplete="off">
       <p class="hint">Two alternates are always picked too, in case a winner can't be reached. A person with more
         tickets gets one line per ticket, like alice-1, alice-2.</p>
-      <h3>Free entry and official rules</h3>
+      <h4>Free entry and official rules</h4>
       <p class="hint">This page is for free giveaways. Entry must not cost money, a token, or a purchase. The rules are added to the post you copy.</p>
       <label for="prize">Prize (what you are giving away)</label>
       <input id="prize" type="text" maxlength="160" autocomplete="off" spellcheck="false">
@@ -98,6 +95,19 @@
       <div id="rules-box" hidden>
         <div class="code"><button type="button" class="copy" data-copy="rules">Copy</button><pre id="rules"></pre></div>
       </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200">
+        </div>
+      </details>
     </div>
     </section>
 
@@ -116,7 +126,7 @@
     </div>
     </section>
 
-    <section class="step-card">
+    <section class="step-card" data-wizard-param="hash">
     <h3>3. Draw, or check a draw</h3>
     <div class="form">
       <label for="hash">Entry list fingerprint (from the post)</label>

@@ -20,6 +20,7 @@ import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana,
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { kondorLike } from '../../kit/testing/kondor-like.js';
 import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
 import { IGNORE_FAIL_ABI } from '../../escrow/e2e/contracts/ignore-fail/abi.js';
 
@@ -157,6 +158,39 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(d.level, 'info');
     assert.match(d.lines.join(' '), /Buy tax 3%.*Sell tax 5%/);
     assert.match(d.lines.join(' '), /locked forever/);
+  });
+
+  // The new account holds no KOIN at all; the owner's wallet pays. Both sign like the real Kondor: the signed copy comes
+  // back written its own way (keys in another order, base64 with +/ and padding).
+  await t.test('launch paid by the owner\'s wallet, with wallets that write the copy like Kondor; then an owner action', async () => {
+    const key = await chain.newAccount({ koin: '0', token: '0' });
+    const T = key.getAddress();
+    const koinOf = async (a) => BigInt((await new Contract({ id: chain.info.koin.address, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? 0);
+    const cheap = { ...form, name: 'Paid', symbol: 'PAID' };
+    // A paying wallet that signs something else, or not at all: refused, nothing sent.
+    const sneaky = { getAddress: () => OWNER, signTransaction: async (tx) => { const x = JSON.parse(JSON.stringify(tx)); x.header.rc_limit = '1'; return owner.signTransaction(await Transaction.prepareTransaction(x)); } };
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: key, payerSigner: sneaky, bytecode, form: cheap, network: 'test' }), /Nothing was sent/);
+    const silent = { getAddress: () => OWNER, signTransaction: async (tx) => tx };
+    await assert.rejects(launchToken({ provider, nodeUrl: url, signer: key, payerSigner: silent, bytecode, form: cheap, network: 'test' }), /did not add its own signature/);
+    assert.equal((await readLaunchToken(url, T)).isLaunchToken, false, 'nothing was sent');
+    const before = await koinOf(OWNER);
+    const done = await launchToken({ provider, nodeUrl: url, signer: kondorLike(key), payerSigner: kondorLike(owner), bytecode, form: cheap, network: 'test' });
+    assert.equal(done.token, T);
+    assert.equal(done.info.settings.symbol, 'PAID');
+    assert.equal(done.info.settings.code_locked, true);
+    assert.equal(await koinOf(T), 0n);
+    assert.equal(await koinOf(OWNER), before, 'Mana only: no KOIN is spent');
+    await sendOwnerAction({ provider, nodeUrl: url, signer: kondorLike(owner), token: T, action: 'set_taxes', params: { buyTax: '1', sellTax: '1' }, network: 'test' });
+    assert.equal((await readLaunchToken(url, T)).settings.sell_tax_bps, 100);
+  });
+
+  await t.test('KOIN on a launched token\'s address is not stuck: its key can still send it out', async () => {
+    const koin = new Contract({ id: chain.info.koin.address, abi: utils.tokenAbi, provider, signer: tokenKey });
+    const { operation } = await koin.functions.transfer({ from: TOKEN, to: OWNER, value: String(5n * E8) }, { onlyOperation: true });
+    const at = async () => BigInt((await koin.functions.balanceOf({ owner: TOKEN })).result.value);
+    const had = await at();
+    await chain.send([operation], [tokenKey]);
+    assert.equal(await at(), had - 5n * E8);
   });
 
   await t.test('KCS-4 reads work like any token', async () => {
@@ -793,7 +827,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       server.close();
     });
     const base = `http://127.0.0.1:${server.address().port}`;
-    const pageKey = await chain.newAccount({ koin: '500', token: '0' });
+    const pageKey = await chain.newAccount({ koin: '0', token: '0' }); // the owner's wallet pays
     const PAGE_TOKEN = pageKey.getAddress();
     const keys = { [PAGE_TOKEN]: pageKey, [OWNER]: owner };
     const page = await browser.newPage();
@@ -829,6 +863,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.waitForFunction(() => document.querySelectorAll('#token-account option').length >= 2);
     await page.selectOption('#token-account', PAGE_TOKEN);
     await page.selectOption('#owner', OWNER);
+    assert.equal(await page.inputValue('#setup-payer'), OWNER, 'the main wallet pays by default');
+    await page.waitForFunction(() => /enough\. Mana refills by itself/.test(document.querySelector('#mana-need')?.textContent ?? ''));
     await page.click('#review');
     assert.match(await page.textContent('#summary'), /Buy tax 2%, sell tax 4%.*burned/);
     await page.click('#launch');

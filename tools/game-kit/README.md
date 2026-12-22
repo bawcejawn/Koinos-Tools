@@ -26,8 +26,8 @@ Page: https://koinos-tools.pages.dev/game-kit/
 - `src/send.js`: `deployGame` (from a new, empty account: its address becomes the game's) and `sendGameAction`
   (check in, post a score, take a score off, badges, owner role), signed in the person's own wallet through the
   escrow's checked pipeline. Every check before the wallet opens is in `checkGameAction`. Mainnet is refused until
-  the contract's audits are done. The new game account pays its own set-up Mana, and once sealed nothing can ever
-  move out of it: give it only the KOIN the Mana needs.
+  the contract's audits are done. Pass `payerSigner` (your main wallet) to pay the set-up Mana:
+  the new account then needs no KOIN. Without it the new account pays, and its KOIN is stuck there for good.
 
 ## Tests
 

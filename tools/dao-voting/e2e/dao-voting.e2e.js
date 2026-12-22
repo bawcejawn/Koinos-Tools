@@ -106,6 +106,26 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     return (await listDaos({ provider, address, limit: 1 }))[0].id;
   };
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded', async () => {
+    const fresh = await chain.newAccount({ koin: '0', token: '0' });
+    fresh.provider = provider;
+    const koinOf = async (a) => BigInt((await new Contract({ id: info.koin.address, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? '0');
+    const before = await koinOf(alice.getAddress());
+    // Without a paying wallet, an account with no KOIN can't set anything up: nothing is sent.
+    await assert.rejects(deployDaoContract({ signer: fresh, provider, nodeUrl, bytecode, network: 'test' }), /Mana/i);
+    // A second signature that swaps the payer, or that is missing, is refused.
+    const sneaky = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: bob.getAddress() } }) };
+    await assert.rejects(deployDaoContract({ signer: fresh, payerSigner: sneaky, provider, nodeUrl, bytecode, network: 'test' }), /changed the transaction|pays for it/);
+    const silent = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => tx };
+    await assert.rejects(deployDaoContract({ signer: fresh, payerSigner: silent, provider, nodeUrl, bytecode, network: 'test' }), /did not add its own signature/);
+    const done = await deployDaoContract({ signer: fresh, payerSigner: alice, provider, nodeUrl, bytecode, network: 'test' });
+    assert.equal(done.contract, fresh.getAddress());
+    t.diagnostic(`set-up usage: disk ${done.usage.disk}, network ${done.usage.network}, compute ${done.usage.compute}, code ${bytecode.length} bytes`);
+    assert.equal(await koinOf(done.contract), 0n, 'no KOIN on the new contract');
+    assert.equal(await koinOf(alice.getAddress()), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    assert.equal((await readDaoContract({ nodeUrl, provider, address: done.contract })).ok, true);
+  });
+
   await t.test('upload the shared contract: refused for mainnet and changed code, then one upload from a new account', async () => {
     await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'mainnet' }), /not Koinos mainnet/);
     const changed = Buffer.from(bytecode);
@@ -696,7 +716,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
       server.close();
     });
     const base = `http://127.0.0.1:${server.address().port}`;
-    const newKey = await chain.newAccount({ koin: '500', token: '0' });
+    const newKey = await chain.newAccount({ koin: '0', token: '0' }); // the main wallet pays its set-up
     const NEW = newKey.getAddress();
     const keys = { [NEW]: newKey, [A]: alice, [B]: bob };
 
@@ -735,10 +755,13 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await page.selectOption('#wallet', A);
     await page.click('summary:has-text("Put the shared DAO contract")');
     await page.selectOption('#deploy-account', NEW);
+    assert.equal(await page.inputValue('#setup-payer'), A, 'the main wallet is picked to pay the Mana');
+    await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });
     await page.check('#deploy-confirm');
     await page.click('#deploy');
     await waitFor(page, 'deploy-status', /Done: the shared DAO contract is at/);
     assert.equal(await page.inputValue('#dao-contract'), NEW);
+    assert.equal(await chain.balanceOf(chain.koin, NEW), 0n, 'no KOIN was stranded in the new contract');
     await page.click('summary:has-text("Make a new DAO")');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.fill('#new-token', TKN);

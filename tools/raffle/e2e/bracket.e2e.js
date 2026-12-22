@@ -45,6 +45,10 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers });
     await page.goto(base);
+    assert.ok(await page.locator('#bracket').isHidden(), 'the raffle shows first');
+    await page.click('[data-mode="bracket"]');
+    assert.ok(await page.locator('section.app-card').isHidden());
+    assert.match(page.url(), /mode=bracket/);
     await page.fill('#bracket-players', 'Ana');
     await page.click('#bracket-lock');
     await page.waitForFunction(() => /at least 2/.test(document.querySelector('#bracket-lock-status').textContent));

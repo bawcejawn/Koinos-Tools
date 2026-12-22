@@ -5,3 +5,8 @@
 @media (max-width: 420px) {
   .check-line { align-items: center; }
 }
+/* Raffle, Secret Santa or bracket: one part at a time (modes.js). */
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0 0 1rem; }
+.modes[hidden], .app-card[hidden], .santa-card[hidden] { display: none; }
+.modes button { min-height: 44px; padding: .6rem .4rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-weight: 600; }
+.modes button[aria-pressed="true"] { border-color: #4a2fb0; background: #4a2fb0; color: #fff; }

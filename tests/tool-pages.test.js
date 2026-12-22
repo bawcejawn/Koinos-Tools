@@ -108,7 +108,8 @@ for (const tool of pages) {
       assert.match(html, /<details class="advanced">[\s\S]*<select id="network">/);
       return;
     }
-    if (!html.includes('<select id="network">') || tool.category === 'create' || SENDS.includes(tool.page)) {
+    // The raffle is in "Make your own" but only reads blocks, so it follows the read-only rule.
+    if (!html.includes('<select id="network">') || (tool.category === 'create' && tool.page !== 'raffle') || SENDS.includes(tool.page)) {
       assert.doesNotMatch(html, /class="advanced"[\s\S]*id="network"/, `${file}: keep the network visible here`);
       return;
     }

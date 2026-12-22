@@ -88,6 +88,7 @@
         <input id="locker" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open" class="secondary">Open</button>
       </div>
+      <p class="hint">No token lock address? <button type="button" class="secondary" data-open-box="setup-box">Set up your own</button></p>
     </div>
     <p id="lock-status" class="result" role="status" aria-live="polite"></p>
     <ul id="lock-safety" class="findings"></ul>
@@ -228,21 +229,24 @@
     </section>
     </section>
 
-    <details>
+    <details id="setup-box">
       <summary>Set up a new token lock</summary>
       <p>Most people should use a token lock that is already set up (paste its address above). To set up your own:</p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>. Its address becomes the token lock's address.</li>
-        <li>Press Connect Kondor above and share the new account and your main wallet. Pick them below, type a name, then Set up.</li>
-        <li>Your main wallet pays the Mana, so the new account needs no KOIN. Kondor asks twice: once for the new
-          account, once for your wallet. (You can let the new account pay instead, but KOIN in it stays there for good
-          after the set up: nobody can take it out.)</li>
+        <li>In Kondor, add a <strong>new account</strong>, never used before. Its address becomes the token lock's address.</li>
+        <li>Press <strong>Connect Kondor</strong> and share both the new account and your main wallet. Your main wallet
+          pays the Mana, so the new account needs no KOIN.</li>
+        <li>Type a name and press <strong>Set up</strong>. Kondor asks 4 times: a free test run, then the real one, each
+          for both accounts.</li>
       </ol>
+      <p class="hint">Needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="form">
+        <div class="row"><button type="button" class="secondary" data-press="connect">Connect Kondor</button></div>
         <label for="setup-account">New account</label>
         <select id="setup-account"><option value="">Connect Kondor first</option></select>
         <label for="setup-payer">Who pays the Mana</label>
         <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label for="setup-name">Name</label>
         <input id="setup-name" type="text" placeholder="My project's locks" autocomplete="off" maxlength="32">
         <div class="row">

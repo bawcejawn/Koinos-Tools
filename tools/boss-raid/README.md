@@ -34,9 +34,10 @@ Page: https://koinos-tools.pages.dev/boss-raid/
 
 ## Putting a raid on a chain
 
-Make a NEW, empty account (its address becomes the raid's), give it only the KOIN its Mana needs (about 16 KOIN on a
-local chain; whatever is left there is stuck for good once sealed), then call `deployRaid` with
-`{ name, health, maxHit, minRc }` (minRc in KOIN). Mainnet is refused until the contract has had its audits.
+Make a NEW, empty account (its address becomes the raid's), then call `deployRaid` with
+`{ name, health, maxHit, minRc }` (minRc in KOIN) and `payerSigner`: your main wallet, which pays the Mana (about 16 on a
+local chain). The new account needs no KOIN; without `payerSigner` it pays itself, and its KOIN is stuck there for good
+once sealed. Mainnet is refused until the contract has had its audits.
 
 ## Tests
 

@@ -53,16 +53,16 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>: its address becomes your token's address. Send it a little KOIN for Mana.</li>
-      <li>Fill in the form. Press <strong>Connect Kondor</strong>: the new account is the <strong>token account</strong>, your main wallet the <strong>owner</strong>.</li>
-      <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor opens twice: a free test run, then the real one.</li>
+      <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>, never used before: its address becomes your token's address. It needs no KOIN.</li>
+      <li>Fill in the form. Press <strong>Connect Kondor</strong> and share both accounts: the new one is the <strong>token account</strong>, your main wallet the <strong>owner</strong>. Your main wallet pays the Mana.</li>
+      <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor asks 4 times: a free test run, then the real one, each for both accounts.</li>
       <li>In <strong>Add liquidity</strong>, make your pair on KoinDX (anyone can) and mark it so trades pay your tax. Or, if your token meets its rules, ask A Few Pools for a pair.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 5 (<a href="../local-chain/">how to start one</a>).</p>
-    <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by the new token account: about 70 KOIN on mainnet (checking today's price…). That KOIN stays in the token account for good. 1 KOIN gives up to 1 Mana. <a href="../mana-calculator/">What is Mana?</a></p>
+    <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by your main wallet: hold about 70 KOIN there on mainnet (checking today's price…). 1 KOIN gives up to 1 Mana. Your KOIN stays yours and the Mana refills in about 5 days. <a href="../mana-calculator/">What is Mana?</a></p>
     <section class="step-card">
     <h3>1. Your token</h3>
     <div class="form">
@@ -183,7 +183,10 @@
       <select id="token-account"><option value="">Connect Kondor first</option></select>
       <label for="owner">Owner (your main wallet: gets every token, manages the taxes)</label>
       <select id="owner"><option value="">Connect Kondor first</option></select>
-      <p class="hint" id="mana-need"></p>
+      <label for="setup-payer">Who pays the Mana</label>
+      <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+      <p class="result" id="mana-need" role="status" aria-live="polite"></p>
+      <p class="hint">Launching needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="row">
         <button type="button" id="review" class="secondary">Review</button>
         <button type="button" id="launch" disabled>Launch</button>
@@ -308,7 +311,7 @@
       <ol class="steps">
         <li>Point the tax here: in "Manage a token" above, pick "Change where the tax goes" and paste the splitter's address.</li>
         <li>Make the splitter tax-free: same place, "Add or remove a tax-free address" (so launch limits or pool marks never block a run).</li>
-        <li>For a staking part: on the token lock page, the pool's admin picks "Change the pool's admin" and pastes the splitter's address.</li>
+        <li>For a staking part: on the token lock page, first add every reward and bonus you plan to give, then the pool's admin picks "Hand over admin" and pastes the splitter's address. After that only the splitter can add rewards.</li>
       </ol>
       <div class="row">
         <button type="button" id="split-connect">Connect Kondor</button>

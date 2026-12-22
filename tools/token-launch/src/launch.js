@@ -1,7 +1,8 @@
 // Launches a Koinos Tools launch token, and sends the owner's actions afterwards. Signed in the
 // person's own wallet (Kondor): this file never sees a private key. Works in the browser and Node.js.
 //
-// Launch = ONE transaction from the new token address, with two operations:
+// Launch = ONE transaction, signed by the new token address (and by the wallet that pays the Mana, usually the
+// owner's), with two operations:
 //   1. upload_contract: the launch template code (its SHA-256 must be a build this repo published),
 //      with "authorizes upload" on, so the code lock in the contract decides about any new code;
 //   2. initialize: name, symbol, decimals, supply, owner, taxes, tax wallet, code lock.
@@ -12,24 +13,26 @@
 //   - after the block, the settings are read back from the chain and must match.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, explainError } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
+// The shared sending code: Kondor writes the signed copy its own way, and may set its own Mana limit.
+import { ADDRESS, MAINNET_CHAIN_ID, checkHeader, checkNetwork, checkedSigner, refuser as refuse, sha256Hex, signAndSend, twoSigner } from '../../token-lock/src/lock.js';
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
 import { AFP_POOL, KOINDX_PAIR_CODES } from './liquidity.js';
 import {
   DAY_MS, MAX_FUTURE_DAYS, MAX_LAUNCH_RULE_DAYS, MAX_TAX_BPS, MIN_TEAM_VEST_DAYS, TEMPLATE_SHA256, bpsToPercent, dateText, formatAmount, parseAmount,
   percentToBps, readLaunchToken, sharePercentToBps,
 } from './settings.js';
-import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
-export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
-export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
+export { ADDRESS, MAINNET_CHAIN_ID, sha256Hex };
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
   local: Object.freeze({ label: 'Local test chain (this computer)', rpc: 'http://127.0.0.1:8280', network: 'test' }),
 });
 
+// Mana kept above the dry run: the usual room (nothing in a launch costs more in the block than in the test run).
+const ROOM = {};
 const REFUSE = 'The transaction is not the one that was built';
 
 // ---------- the form ----------
@@ -271,28 +274,15 @@ export async function buildLaunchOperations({ token, bytecode, args }) {
   return [upload, operation];
 }
 
-function checkHeader(h, payer, expect, refuse) {
-  if (h.payer !== payer) refuse('another account pays for it');
-  if (h.payee && h.payee !== payer) refuse('another account is its payee');
-  if (expect.chainId !== undefined && h.chain_id !== expect.chainId) refuse('it is for another chain');
-  if (expect.network === 'test' && isMainnetChainId(h.chain_id)) refuse('it is for mainnet');
-  if (expect.network === 'mainnet' && !isMainnetChainId(h.chain_id)) refuse('it is not for mainnet');
-  if (expect.header) {
-    for (const field of ['chain_id', 'rc_limit', 'nonce', 'payer', 'payee', 'operation_merkle_root']) {
-      if (String(h[field] ?? '') !== String(expect.header[field] ?? '')) refuse(`the wallet changed its ${field}`);
-    }
-  }
-}
-
 // Operations compared exactly, after a JSON round trip (the wallet sends plain JSON back).
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Throws unless tx is exactly the launch that was built: these operations, paid by the token address. */
-export function verifyLaunchTransaction(tx, { token, operations }, expect = {}) {
-  const refuse = (why) => {
-    throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
-  };
-  checkHeader(tx?.header ?? {}, token, expect, refuse);
+/**
+ * Throws unless tx is exactly the launch that was built: these operations, paid by `payer` (the token address itself,
+ * or another wallet; then the token address is the payee).
+ */
+export function verifyLaunchTransaction(tx, { token, payer = token, operations }, expect = {}) {
+  checkHeader(tx?.header ?? {}, payer, expect, refuse, token);
   const ops = tx?.operations;
   if (!Array.isArray(ops) || ops.length !== 2) refuse('it must have exactly two operations: upload and set up');
   const up = ops[0]?.upload_contract;
@@ -305,9 +295,6 @@ export function verifyLaunchTransaction(tx, { token, operations }, expect = {}) 
 
 /** Throws unless tx is exactly one owner action on `token`, paid by `owner`. */
 export function verifyOwnerTransaction(tx, { owner, token, operation }, expect = {}) {
-  const refuse = (why) => {
-    throw new Error(`${REFUSE} (${why}). Nothing was sent.`);
-  };
   checkHeader(tx?.header ?? {}, owner, expect, refuse);
   const ops = tx?.operations;
   if (!Array.isArray(ops) || ops.length !== 1) refuse('it must have exactly one operation');
@@ -315,15 +302,6 @@ export function verifyOwnerTransaction(tx, { owner, token, operation }, expect =
   if (!call || Object.keys(ops[0]).length !== 1) refuse('the operation is not a contract call');
   if (call.contract_id !== token) refuse('it calls another contract');
   if (!same(ops[0], operation)) refuse('the operation was changed');
-}
-
-async function checkNetwork(provider, network) {
-  if (network !== 'mainnet' && network !== 'test') throw new TypeError('network must be "mainnet" or "test"');
-  const chainId = await provider.getChainId();
-  if (typeof chainId !== 'string' || !chainId) throw new Error('The node did not give its chain id. Nothing was sent.');
-  if (network === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('This node is not Koinos mainnet, but mainnet was picked. Nothing was sent.');
-  if (network === 'test' && isMainnetChainId(chainId)) throw new Error('This node is Koinos MAINNET, but a test chain was picked. Nothing was sent.');
-  return chainId;
 }
 
 // The head block's time in ms (falls back to this computer's clock if the node does not say).
@@ -337,54 +315,18 @@ export async function chainTime(provider) {
   }
 }
 
-export async function sha256Hex(bytes) {
-  const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// Signs with the wallet, then checks what came back before anything else uses it.
-function checkedSigner(signer, check) {
-  return {
-    getAddress: () => signer.getAddress(),
-    async signTransaction(tx) {
-      const signed = await signer.signTransaction(tx);
-      check(signed ?? tx);
-      return signed;
-    },
-  };
-}
-
-// Dry run, real signature, checks, send, wait. Returns { transactionId, blockNumber, rcUsed, rcLimit }.
-async function signAndSend(transaction, verify, onStep, waitMs) {
-  onStep('estimate');
-  const estimate = await estimateMana(transaction);
-  verify(transaction.transaction, {});
-  const header = { ...transaction.transaction.header };
-  const id = transaction.transaction.id;
-  onStep('sign');
-  const signed = await transaction.sign();
-  if (signed && signed !== transaction.transaction) transaction.transaction = signed;
-  if (!transaction.transaction.signatures?.length) throw new Error('The wallet did not sign. Nothing was sent.');
-  verify(transaction.transaction, { header });
-  if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
-  await assertNotRevertedInBlock(transaction.provider, transaction.transaction.id, blockNumber);
-  const usage = { disk: BigInt(receipt?.disk_storage_used ?? 0), network: BigInt(receipt?.network_bandwidth_used ?? 0), compute: BigInt(receipt?.compute_bandwidth_used ?? 0) };
-  return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), rcLimit: estimate.rcLimit, usage };
-}
-
 /**
- * Launches a token. signer is the NEW token address's wallet account (it signs and pays the Mana);
+ * Launches a token. signer is the NEW token address's wallet account; payerSigner (optional) the wallet that pays the
+ * Mana, so the new account needs no KOIN (without it, the new account pays);
  * provider a koilib Provider and nodeUrl the same node for plain reads; bytecode the template code.
  * Returns { token, transactionId, blockNumber, rcUsed, info } (info = readLaunchToken after launch).
  */
-export async function launchToken({ provider, nodeUrl, signer, bytecode, form, network, waitMs = 90_000, onStep = () => {} }) {
+export async function launchToken({ provider, nodeUrl, signer, payerSigner, bytecode, form, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   const token = signer.getAddress();
+  const payer = (payerSigner ?? signer).getAddress();
+  if (!ADDRESS.test(String(payer))) throw new Error('Pick the wallet that pays the Mana. Nothing was sent.');
+  const separate = payer !== token;
   // A first check before any request, so a mistake never reaches the node.
   const first = readLaunchForm({ ...form, token });
   if (first.problems.length) throw new Error(first.problems.join(' '));
@@ -399,14 +341,18 @@ export async function launchToken({ provider, nodeUrl, signer, bytecode, form, n
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token, and pick it. Nothing was sent.');
 
   const operations = JSON.parse(JSON.stringify(await buildLaunchOperations({ token, bytecode, args })));
-  const target = { token, operations };
+  const target = { token, payer, operations };
   const expect = { chainId, network };
   const verify = (tx, extra) => verifyLaunchTransaction(tx, target, { ...expect, ...extra });
-  const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: token } });
+  const transaction = new Transaction({
+    signer: checkedSigner(separate ? twoSigner(signer, payerSigner) : signer, (tx) => verify(tx, {})),
+    provider,
+    options: separate ? { chainId, payer, payee: token } : { chainId, payer: token },
+  });
   for (const op of operations) await transaction.pushOperation(op);
   verify(transaction.transaction, {});
 
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await signAndSend(transaction, verify, onStep, waitMs, ROOM);
   onStep('confirm');
   const info = await readLaunchToken(nodeUrl, token);
   const s = info.settings ?? {};
@@ -610,7 +556,7 @@ export async function sendOwnerAction({ provider, nodeUrl, signer, token, action
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => verify(tx, {})), provider, options: { chainId, payer: owner } });
   await transaction.pushOperation(operation);
   verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await signAndSend(transaction, verify, onStep, waitMs, ROOM);
   onStep('confirm');
   return { ...sent, info: await readLaunchToken(nodeUrl, token) };
 }
@@ -621,7 +567,7 @@ export function describeError(error, step) {
   if (error?.name === 'SubmitUnknownError') return message;
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if (error?.name === 'ManaError' || /out_of_mana|not enough mana/i.test(message)) {
-    return 'The paying account does not have enough Mana. For a launch, send some KOIN to the NEW token account in Kondor first (Mana comes from the KOIN an account holds), wait a minute, and try again. Nothing was sent.';
+    return 'The paying account does not have enough Mana. Mana comes from the KOIN an account holds and refills by itself: add KOIN to it in Kondor, or wait a while, and try again. Nothing was sent.';
   }
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not read back/i.test(message)) {
     return 'It was sent, but the node did not confirm it in time. Look the token up below in a minute before trying again.';

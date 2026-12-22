@@ -618,7 +618,7 @@ async function buildActionOps(kind, params, ctx) {
       if (!pool) throw new Error('Open the pool first.');
       if (pool.admin !== wallet) throw new Error('Only the pool\'s admin can hand it over. Connect that wallet.');
       const to = address(params.admin, 'New admin');
-      return { operations: [await op('set_pool_admin', { id: String(pool.id), admin: to })], lines: [`Hand pool ${pool.id} to ${to}. Only that wallet can add rewards from then on.`], oneWay: true };
+      return { operations: [await op('set_pool_admin', { id: String(pool.id), admin: to })], lines: [`Hand pool ${pool.id} to ${to}. Only that address can add rewards or a bonus from then on, not you: add everything you plan to give first.`], oneWay: true };
     }
     default:
       throw new Error(`Unknown action ${kind}`);
@@ -780,11 +780,12 @@ export function checkedSigner(signer, check) {
   };
 }
 
-export async function signAndSend(transaction, verify, onStep, waitMs) {
+// room: the Mana kept above the dry run (estimateMana options).
+export async function signAndSend(transaction, verify, onStep, waitMs, room = { marginPercent: 100, extraRc: 2_000_000n }) {
   onStep('estimate');
   // Generous room: a staking pool's reward counter does more work in the block than in the test run
   // when time has passed since its last update. Unused Mana is not charged.
-  const estimate = await estimateMana(transaction, { marginPercent: 100, extraRc: 2_000_000n });
+  const estimate = await estimateMana(transaction, room);
   verify(transaction.transaction, {});
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;

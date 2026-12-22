@@ -9,6 +9,8 @@ import {
   sha256Hex, unverifiedTokens,
 } from '../lib/tools/dao-voting/src/dao.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, createReviewed: null };
@@ -208,6 +210,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('setup-status', 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
@@ -582,6 +585,15 @@ $('create').addEventListener('click', async () => {
   }
 });
 
+// Who pays the set-up's Mana, and whether that wallet has enough (read from the chain, before Kondor opens).
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('wallet'), account: $('deploy-account'), cost: $('setup-cost'),
+  readCost: async (payer) => {
+    state.bytecode ??= await loadCode();
+    return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: DAO_VOTING_ABI });
+  },
+});
+
 $('deploy').addEventListener('click', async () => {
   if (state.busy) return;
   let step = 'start';
@@ -593,10 +605,11 @@ $('deploy').addEventListener('click', async () => {
     if (!$('deploy-confirm').checked) throw new Error('Tick "I understand this account can never be used for anything else" first.');
     if (account === $('wallet').value) throw new Error('Pick a NEW account, not your own wallet.');
     if (net.key === 'mainnet' && DEPLOYMENTS.mainnet) throw new Error('The shared DAO contract is already on Koinos mainnet. Make a DAO in it instead.');
+    const payer = payers.payer();
     if (!state.bytecode) state.bytecode = await loadCode();
     const r = await deployDaoContract({
-      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), bytecode: state.bytecode, network: net.network,
-      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, check: 'Checking the network and the new account…', confirm: 'Checking the contract on the chain…' }[s] ?? s); },
+      provider: provider(net), nodeUrl: net.rpc, signer: kondorSigner(account, account), payerSigner: payer ? kondorSigner(payer, account) : undefined, bytecode: state.bytecode, network: net.network,
+      onStep: (s) => { step = s; say('deploy-status', { ...STEPS, ...signSteps(Boolean(payer)), check: 'Checking the network and the new account…', confirm: 'Checking the contract on the chain…' }[s] ?? s); },
     });
     $('dao-contract').value = r.contract;
     forgetDao();

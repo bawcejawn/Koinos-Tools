@@ -45,6 +45,10 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers });
     await page.goto(base);
+    assert.ok(await page.locator('#santa').isHidden(), 'the raffle shows first');
+    await page.click('[data-mode="santa"]');
+    assert.ok(await page.locator('section.app-card').isHidden());
+    assert.match(page.url(), /mode=santa/);
     await page.fill('#santa-names', 'Ana\nBen');
     await page.click('#santa-lock');
     await page.waitForFunction(() => /at least 3/.test(document.querySelector('#santa-lock-status').textContent));
