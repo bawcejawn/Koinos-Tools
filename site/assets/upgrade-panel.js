@@ -60,7 +60,9 @@ export function mountUpgradePanel(root, opts) {
   );
   const offered = el('p', { className: 'actions', hidden: true }, btn('Take the offered upgrade role', 'accept'));
   root.replaceChildren(status, owner, offered, result);
-  let last = null;
+  let last = null; // { address, u }: the state read last, and the contract it belongs to
+  let reads = 0;
+  let drawn = null; // the contract the box was last about
 
   async function newestCode() {
     const res = await fetch(opts.codeUrl);
@@ -73,6 +75,13 @@ export function mountUpgradePanel(root, opts) {
 
   async function refresh() {
     const address = opts.contract();
+    const seq = ++reads;
+    last = null;
+    if (address !== drawn) { // another contract: what was typed or done for the last one says nothing about it
+      drawn = address;
+      sealInput.value = offerInput.value = '';
+      if (!busy.on) result.textContent = '';
+    }
     owner.hidden = true;
     offered.hidden = true;
     if (!address) {
@@ -84,6 +93,7 @@ export function mountUpgradePanel(root, opts) {
       const u = await readUpgrade({ provider, contract: address, abi: opts.abi });
       const head = await provider.getHeadInfo();
       const mainnet = isMainnetChainId(await provider.getChainId());
+      if (seq !== reads) return null; // another contract (or a newer read) is on its way: this answer is old
       const said = describeUpgrade(u, { now: Number(head?.head_block_time ?? Date.now()), codes: opts.codes, mainnet });
       status.className = `result${said.level === 'danger' ? ' bad' : ''}`;
       status.textContent = said.text;
@@ -91,9 +101,10 @@ export function mountUpgradePanel(root, opts) {
       const mine = opts.accounts();
       owner.hidden = !(u.upgrader && mine.includes(u.upgrader));
       offered.hidden = !(u.offeredUpgrader && mine.includes(u.offeredUpgrader));
-      last = u;
+      last = { address, u };
       return u;
     } catch (e) {
+      if (seq !== reads) return null;
       status.className = 'result';
       status.textContent = `Could not read who can upgrade this contract (${plainError(e)}). Try again in a moment.`;
       return null;
@@ -103,9 +114,19 @@ export function mountUpgradePanel(root, opts) {
   async function run(action) {
     if (busy.on) return;
     busy.on = true;
+    let about = '';
     try {
-      const u = last ?? await refresh();
-      if (!u) throw new Error('Pick the contract first.');
+      // Everything below is for this one contract, whatever is picked on the page while the wallet is open.
+      const address = opts.contract();
+      about = address;
+      const provider = opts.provider();
+      const network = opts.network();
+      if (drawn !== address) { // the page moved on and the box still tells about the last contract: show this one first
+        await refresh();
+        throw new Error('Another contract is picked on this page now. Read the lines above, then press again.');
+      }
+      const u = last && last.address === address ? last.u : await refresh();
+      if (!u || !address || opts.contract() !== address) throw new Error('Pick the contract first.');
       const signerAddress = action === 'accept' ? u.offeredUpgrader : u.upgrader;
       if (!opts.accounts().includes(signerAddress)) throw new Error(`Connect the ${action === 'accept' ? 'offered' : ''} upgrade wallet (${signerAddress}) in Kondor first.`);
       const extra = {};
@@ -117,7 +138,7 @@ export function mountUpgradePanel(root, opts) {
       if (action === 'offer') extra.upgrader = offerInput.value.trim();
       if (action === 'seal' && sealInput.value.trim() !== 'SEAL') throw new Error('Type SEAL in the box first: sealing can never be undone.');
       const r = await sendUpgradeAction({
-        provider: opts.provider(), signer: opts.signerFor(signerAddress), contract: opts.contract(), abi: opts.abi, network: opts.network(),
+        provider, signer: opts.signerFor(signerAddress), contract: address, abi: opts.abi, network,
         action, codes: opts.codes, ...extra,
         onStep: (s) => {
           result.className = 'result';
@@ -125,13 +146,14 @@ export function mountUpgradePanel(root, opts) {
         },
       });
       result.className = 'result ok';
-      result.textContent = `Done (block ${r.blockNumber}).`;
+      result.textContent = `Done for ${address} (block ${r.blockNumber}).`;
+      sealInput.value = '';
       await refresh();
     } catch (e) {
       // After a send, the words come from the sender itself: "check your internet, try again" would invite a second one.
       const wasSent = e?.revertedInBlock || e?.unconfirmed;
       result.className = 'result bad';
-      result.textContent = wasSent ? e.message : plainError(e);
+      result.textContent = `${about && about !== opts.contract() ? `${about}: ` : ''}${wasSent ? e.message : plainError(e)}`;
       if (wasSent) await refresh();
     } finally {
       busy.on = false;

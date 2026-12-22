@@ -20,6 +20,7 @@
   <meta name="description" content="Who holds a Koinos token, how much is there, and how spread out is it? A free, read-only page that reads the chain itself.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -63,6 +64,7 @@
       <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       <div class="row">
         <button type="submit" id="read">Read holders</button>
+        <button type="button" id="try" class="secondary">Try it with UP</button>
         <button type="button" id="more" class="secondary" hidden>Read further back</button>
         <button type="button" id="stop" class="secondary" hidden>Stop</button>
       </div>
@@ -77,6 +79,7 @@
         <input id="own-node" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200" hidden>
       </details>
     </form>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
     <figure class="sample" data-until="results" aria-label="An example answer with made-up numbers">
       <figcaption class="sample-tag">Example, not a real token</figcaption>
       <p class="sample-big">10 wallets hold 62%</p>
@@ -84,21 +87,24 @@
       <ul><li><strong>🥇 A swap pool</strong><span>31%</span></li><li><strong>🥈 A person</strong><span>9%</span></li><li><strong>🥉 A person</strong><span>6%</span></li></ul>
     </figure>
     </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="check"></div>
 
     <div id="results" hidden>
-      <h3>Summary</h3>
-      <p id="words"></p>
+      <div class="answer" id="big"><p class="answer-big"><strong id="big-line"></strong></p><p id="words"></p></div>
       <div class="cards" id="stats"></div>
       <div id="share-bar" class="share-bar" hidden></div>
+      <details id="more-stats" hidden>
+        <summary>More numbers</summary>
+        <div class="cards" id="more-numbers"></div>
+      </details>
       <p id="coverage" class="notes"></p>
 
       <h3>Largest holders</h3>
-      <table>
+      <table class="stack">
         <thead><tr><th>#</th><th>Account</th><th>Balance</th><th>Share of supply</th></tr></thead>
         <tbody id="holders"></tbody>
       </table>
+      <p><button type="button" id="all-holders" class="secondary" hidden>Show more holders</button></p>
       <p class="notes">“Contract” means the account is a program, such as a swap pool, a bridge or a staking
         contract, not a person. Many tokens are held mostly by pools. Accounts link to KoinosScan.</p>
       <div class="form find-me">

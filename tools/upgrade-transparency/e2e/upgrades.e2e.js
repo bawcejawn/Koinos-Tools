@@ -201,6 +201,8 @@ test('upgrade watcher on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     assert.match(answer, /Whoever holds the key of this address can replace its code at any time/);
     assert.equal(await page.locator('#answer li a[href*="koinosscan.com/tx/"]').count(), 3);
     assert.match(answer, /\(running now\)/);
+    assert.match(answer, /Yes\. Whoever holds its key can\./, 'the question is answered in one line first');
+    await page.click('#answer .dev-details > summary');
     await page.click('#answer [data-copy-text]');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), sha(tinyWasm('upgrade-test-v3')));
 

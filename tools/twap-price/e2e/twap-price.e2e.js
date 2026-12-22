@@ -15,6 +15,7 @@ import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { TOKEN_WASM, TOKEN_WASM_SHA256 } from '../../local-chain/src/assets.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { OFFLINE } from '../../../site/assets/errors.js';
 import {
   Q64, REFERENCE_FEED_ABI, accumulate, spotQ64, measureTwap, priceOf, q64ToDecimal, readAfpObservation, readObservation, twapQ64,
 } from '../src/index.js';
@@ -246,6 +247,9 @@ test('reference price feed on a local chain', { timeout: 25 * 60_000 }, async (t
     await page.goto(`${base}/twap-price/`);
     await page.waitForFunction(() => document.querySelectorAll('#token-a-tokens option').length > 3 && document.querySelectorAll('#token-b-tokens option').length > 3);
 
+    assert.match(await page.textContent('#demo-note'), /^In the story, a 12-second push moved the price/, 'the whole attack is already on the chart');
+    await page.click('#demo-steps > summary');
+    await page.click('#demo-reset');
     assert.equal(await page.textContent('#demo-clock'), '0 min 0 s');
     await page.click('#demo-dump');
     for (let i = 0; i < 10; i++) await page.click('#demo-wait');
@@ -272,6 +276,12 @@ test('reference price feed on a local chain', { timeout: 25 * 60_000 }, async (t
     assert.equal(await page.locator('#advanced').evaluate((d) => d.open), true);
     // typing under "advanced" also switches the list away from a known pool
     await page.selectOption('#source', 'afp-koin-vusdt');
+    // No node answers: the same plain sentence as every page, not the browser's own words.
+    await page.route(/api\.koinos/, (route) => route.abort('internetdisconnected'));
+    await page.click('#measure');
+    await page.waitForFunction((words) => document.querySelector('#status').textContent === words, OFFLINE, { timeout: 150_000 });
+    assert.equal(await page.isEnabled('#measure'), true);
+    await page.unroute(/api\.koinos/);
     await page.fill('#feed', FEED);
     assert.equal(await page.inputValue('#source'), 'other');
 

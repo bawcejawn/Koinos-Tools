@@ -105,7 +105,10 @@ function draw() {
   ui.status.textContent = picked.length === 0
     ? 'No token matches. Clear the search or tap a lit grade to see more.'
     : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded.toLocaleString('en-US')} graded so far${newest ? `, the newest ${ago(newest, state.now)}` : ''}.`;
-  $('ungraded').hidden = state.tokens.some((t) => t.letter);
+  // Six empty grade tiles say nothing: until a token has a grade, the search box comes first.
+  const none = !state.tokens.some((t) => t.letter);
+  $('ungraded').hidden = !none;
+  $('wall').hidden = $('spread').hidden = $('grade-hint').hidden = none;
   ui.status.className = 'result';
 }
 

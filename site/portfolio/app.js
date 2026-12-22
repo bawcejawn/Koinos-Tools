@@ -1,7 +1,8 @@
 // Portfolio page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from the
 // chain (symbols, names) is shown with textContent, never as HTML.
 
-import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { labelCells } from '../assets/stack-table.js';
+import { checkInput, formatAmount, formatKoin, formatUsdShort, withCommas, formatUsd, formatUsdPrice, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
 import { NOT_SPAM_KEY, readNotSpam, splitSpam, writeNotSpam } from '../lib/tools/portfolio/src/spam.js';
 import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
@@ -246,7 +247,7 @@ function drawRows(p, onMainnet) {
     const tokenCell = el('td', {}, el('strong', { text: label }), el('br'));
     if (onMainnet) tokenCell.append(el('a', { class: 'addr', href: EXPLORER(r.address), target: '_blank', rel: 'noopener noreferrer', text: short(r.address) }));
     else tokenCell.append(el('span', { class: 'addr', text: short(r.address) }));
-    const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : formatAmount(r.total, r.decimals) });
+    const amount = el('td', { text: r.error ? '–' : r.decimals === null ? `${r.total} units` : withCommas(formatAmount(r.total, r.decimals)) });
     if (p.owners.length > 1 && !r.error) {
       const d = el('details', {}, el('summary', { text: 'by wallet' }));
       for (const [owner, b] of Object.entries(r.balances)) if (b > 0n) d.append(el('div', { class: 'hint', text: `${short(owner)}: ${r.decimals === null ? b : formatAmount(b, r.decimals)}` }));
@@ -271,6 +272,7 @@ function drawRows(p, onMainnet) {
   }
   if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'Only junk tokens here: tick Show hidden to see them.' })));
   if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+  labelCells(ui.rows);
 }
 
 ui.showSpam.addEventListener('change', () => {
@@ -307,10 +309,14 @@ function render(p, choice) {
   const top = onMainnet ? [...p.rows].filter((r) => r.counted).sort((a, b) => (b.koinValue > a.koinValue ? 1 : b.koinValue < a.koinValue ? -1 : 0))[0] : null;
   const share = top && p.totals.koin > 0n ? Number((top.koinValue * 1000n) / p.totals.koin) / 10 : null;
   const items = [];
-  if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsd(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
+  if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsdShort(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
+  // Much less if it were all sold now: said beside the first number, not only further down.
+  if (onMainnet && p.koinUsd && p.totals.usd !== null && p.totals.koin > 0n && p.totals.sellKoin * 5n < p.totals.koin * 4n) {
+    items.push({ value: formatUsdShort((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price), label: 'if you sold it all now', tone: 'warn' });
+  }
   items.push({ value: tokens.length, label: `token${tokens.length === 1 ? '' : 's'} held`, tone: 'info' });
   if (risky) items.push({ value: risky, label: `token${risky === 1 ? ' looks' : 's look'} fake or risky`, tone: 'bad' });
-  let says = tokens.length ? 'These are the tokens this wallet holds now, valued at today\'s pool prices.' : 'This wallet holds no tokens right now.';
+  let says = tokens.length ? `These are the tokens this wallet holds now${onMainnet ? ', valued at today\'s pool prices' : ''}.` : 'This wallet holds no tokens right now.';
   if (top && share !== null && share >= 50) says = `${share}% of the value is in ${top.symbol ?? 'one token'}. If that price drops, the whole wallet drops with it.`;
   if (risky) says += ` ${risky} token${risky === 1 ? ' is' : 's are'} flagged in red below: do not buy more of ${risky === 1 ? 'it' : 'them'}, and never approve ${risky === 1 ? 'it' : 'them'}.`;
   const box = el('div');

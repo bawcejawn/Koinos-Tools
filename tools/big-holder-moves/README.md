@@ -12,6 +12,8 @@ Page: https://koinos-tools.pages.dev/big-holder-moves/
 - A move into A Few Pools' pool contract (`17JXKT...`) or a KoinDX pair holding the token is "most likely a sell";
   out of one, "most likely a buy" (pairs from `site/known-contracts/koindx-pairs.json`). Names come from the site's
   checked lists. Block times are read for the big moves only (two reads each, at most 25).
+- "Check every known token" asks the same of every verified token on our list: its newest 200 history entries, two
+  tokens at a time, most sold first. A token that could not be read is named, never counted as quiet.
 - `npm run big-holder-moves -- <token> [--min 1]` prints the same from the command line. It never signs or sends.
 
 ## Tests

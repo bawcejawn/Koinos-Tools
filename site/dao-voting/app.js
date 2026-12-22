@@ -9,6 +9,7 @@ import {
   sha256Hex, unverifiedTokens,
 } from '../lib/tools/dao-voting/src/dao.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { isNetworkError } from '../assets/errors.js';
 import { payerPicker, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
@@ -80,6 +81,11 @@ function fillContract() {
     $('where').className = 'where good';
     $('where').textContent = 'Votes are recorded on Koinos mainnet. You approve each step in your own wallet.';
   }
+  // Nothing can be sent on mainnet yet: show what a vote looks like and one button, not a form that cannot work.
+  const waiting = mainnet && !DEPLOYMENTS.mainnet && !state.practising;
+  document.querySelector('section.app-card').classList.toggle('not-open', waiting);
+  $('practise-row').hidden = !waiting;
+  $('practise-step').hidden = Boolean(DEPLOYMENTS.mainnet);
   $('contract-fold').querySelector('details').open = !mainnet || !DEPLOYMENTS.mainnet; // folded only once there is nothing to pick or paste
   $('contract-note').textContent = mainnet
     ? DEPLOYMENTS.mainnet ? '' : 'The shared DAO contract is not on Koinos mainnet yet. Pick the local test chain above to practise.'
@@ -107,6 +113,7 @@ function forgetDao() {
   state.dao = null;
   state.armed = null;
   $('rules').replaceChildren();
+  $('rules').hidden = true;
   $('proposals').replaceChildren();
   $('dao-list').replaceChildren();
   $('older-daos').hidden = true;
@@ -136,10 +143,15 @@ async function openDao() {
   const risky = unverifiedTokens([d.settings.token], net.network, verifiedList()).length > 0;
   state.dao = { net, address, id, settings: d.settings, meta, risky };
   const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `DAO ${id}, ${plain(d.settings.name)}: rules nobody can change.` })),
-    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` }),
-      el('li', { text: `Votes so far: ${d.settings.proposalCount}.` })));
+    el('p', { text: `Votes so far: ${d.settings.proposalCount}.` }));
+  const said = describeSettings(d.settings, meta);
+  const all = el('details', {}, el('summary', { text: 'Its rules' }),
+    el('ul', {}, ...said.slice(0, -1).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` })));
+  if (risky) all.setAttribute('open', '');
+  box.append(el('p', { class: 'hint', text: said.at(-1) }), all); // who could move locked tokens stays in sight
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the DAO's token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
+  $('rules').hidden = false;
   $('risk-row').hidden = !risky;
   return state.dao;
 }
@@ -254,12 +266,22 @@ function shareLink(net, contract, dao, id) {
 
 // ---------- proposals ----------
 
+// Yes against no as one bar. No yes and no "no" yet: nothing to draw.
+function voteBar(p) {
+  const decided = p.yes + p.no;
+  if (decided === 0n) return '';
+  const yes = el('span', { class: 'yes' });
+  yes.style.width = `${Number((p.yes * 1000n) / decided) / 10}%`;
+  return el('div', { class: 'dw-votebar', 'aria-hidden': 'true' }, yes);
+}
+
 async function proposalCard(p, now, ctx) {
   const { settings, meta, risky } = ctx.dao;
   const w = describeProposal(p, settings, meta, now);
   const open = now >= p.start && now < p.end;
   const card = el('div', { class: `answer ${open ? 'good' : p.result === 'passed' ? 'good' : ''}` },
-    el('p', {}, el('strong', { text: w.status })),
+    el('p', { class: 'answer-big' }, el('strong', { text: plain(p.title, 100) })),
+    el('p', {}, el('strong', { text: w.status })), voteBar(p),
     el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
   let ballot = { choice: 'none', locked: 0n };
   if (ctx.viewer) {
@@ -355,6 +377,13 @@ async function showProposals(list, dao) {
   }
 }
 
+// A read that failed. On the local test chain, no answer nearly always means none is running: say that, and where to get one.
+function sayReadFailed(id, error) {
+  if ($('network').value !== 'local' || !isNetworkError(error)) return say(id, describeError(error, 'check'), 'bad');
+  say(id, 'No test chain is answering on this computer. ', 'bad');
+  $(id).append(el('a', { href: '../local-chain/', text: 'Start one here' }), ', then try again.');
+}
+
 async function run(id, fn) {
   if (state.busy) return;
   setBusy(true);
@@ -363,7 +392,7 @@ async function run(id, fn) {
     await fn();
     say(id, '');
   } catch (e) {
-    say(id, describeError(e, 'check'), 'bad');
+    sayReadFailed(id, e);
   } finally {
     setBusy(false);
   }
@@ -641,6 +670,12 @@ for (const id of ['dao-contract', 'dao', 'custom-url', 'wallet']) $(id).addEvent
 for (const id of ['dao-contract', 'custom-url', 'wallet']) $(id).addEventListener('input', unreviewCreate);
 for (const id of ['title', 'link', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
 for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'create-unverified-ok']) $(id).addEventListener('input', unreviewCreate);
+$('practise').addEventListener('click', () => {
+  state.practising = true; // the steps stay, whichever network is picked next
+  $('network').value = 'local';
+  $('network').dispatchEvent(new Event('change', { bubbles: true }));
+  document.querySelector('nav.jobs').scrollIntoView({ block: 'start' });
+});
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
 // ?network=local or ?rpc=http://127.0.0.1:port; ?contract=1... (test chains); ?dao=3; ?proposal=3 opens a vote.

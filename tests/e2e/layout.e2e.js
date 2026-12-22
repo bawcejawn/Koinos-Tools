@@ -379,8 +379,32 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.goto(`${base}token-lock/?step=3`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
-    await page.goto(`${base}dao-voting/?proposal=1`);
+    // A step that asks for something keeps Next in place, and says what is missing, until it is there.
+    await page.goto(`${base}boss-raid/?step=1`);
     await page.waitForSelector('nav.wizard-nav');
+    await page.evaluate(() => {
+      const card = document.querySelector('section.step-card');
+      const box = Object.assign(document.createElement('input'), { id: 'needed', type: 'text' });
+      const panel = Object.assign(document.createElement('p'), { id: 'opened', hidden: true, textContent: 'Open' });
+      card.append(box, panel);
+      card.dataset.wizardNeeds = 'needed opened';
+      card.dataset.wizardNeedsSay = 'Open a lock first.';
+    });
+    const nextButton = 'section.step-card:not([hidden]) .wizard-buttons button.next';
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [0], 'an empty box keeps the step open');
+    assert.equal(await page.textContent('.wizard-missing'), 'Open a lock first.');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'needed');
+    await page.fill('#needed', '1abc');
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [0], 'a hidden result counts as missing');
+    assert.equal(await page.locator('.wizard-missing').count(), 1, 'said once');
+    await page.evaluate(() => { document.getElementById('opened').hidden = false; });
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [1]);
+    assert.equal(await page.locator('.wizard-missing').count(), 0);
+    await page.goto(`${base}dao-voting/?proposal=1`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step');
     assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: /, 'and picks the Vote job');
     // a page with jobs asks first, then shows only that job's steps
@@ -388,6 +412,19 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [], 'nothing until a job is picked');
     assert.equal(await page.isVisible('nav.wizard-nav'), false);
+    // not on mainnet yet: the example and one button, no form that cannot work
+    assert.equal(await page.isVisible('nav.jobs'), false);
+    assert.equal(await page.isVisible('section.app-card .sample'), true);
+    assert.match(await page.textContent('#practise-step'), /not open on Koinos mainnet yet.*Practise on a test chain/);
+    await page.click('#practise');
+    assert.equal(await page.inputValue('#network'), 'local');
+    assert.equal(await page.isVisible('#practise'), false);
+    // no test chain running: says that, with the way to start one
+    await page.click('nav.jobs [data-name="vote"]');
+    await page.fill('#dao-contract', '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis');
+    await page.click('#list-daos');
+    await page.waitForFunction(() => /^No test chain is answering on this computer\. Start one here, then try again\.$/.test([...document.querySelectorAll('.result.bad')].map((r) => r.textContent).join('')), null, { timeout: 60_000 });
+    assert.equal(await page.getAttribute('.result.bad a', 'href'), '../local-chain/');
     for (const [name, last, picksDao] of [['vote', 2, true], ['ask', 3, true], ['make', 1, false]]) {
       await page.click(`nav.jobs [data-name="${name}"]`);
       assert.equal(await page.getAttribute(`nav.jobs [data-name="${name}"]`, 'aria-pressed'), 'true');
@@ -398,6 +435,11 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.equal(await page.isVisible('#network'), true, 'which network is in sight while the contract is not on mainnet');
       assert.equal(await page.locator('.wizard-chips button:visible').count(), 2);
       await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      if (picksDao) { // no community open: Next says so instead of showing an empty step
+        assert.deepEqual(await shown(), [0], name);
+        assert.match(await page.textContent('.wizard-missing'), /Open your community first/);
+        await page.click('.wizard-chips li:not([hidden]):last-child button, .wizard-chips li:not([hidden]) ~ li:not([hidden]) button');
+      }
       assert.deepEqual(await shown(), [last], name);
     }
     await page.goto(`${base}dao-voting/?steps=all`);

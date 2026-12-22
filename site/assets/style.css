@@ -388,6 +388,7 @@ details.advanced label { display: block; margin-top: .4rem; }
 .wizard-chips button.chip[aria-current="step"] .n { background: var(--accent); color: var(--on-accent); }
 .wizard-buttons { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-top: 1.1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
 .wizard-buttons .next { margin-left: auto; }
+.wizard-missing { flex-basis: 100%; order: 9; margin: 0; text-align: right; color: var(--bad); font-weight: 600; }
 .step-card[hidden] { display: none; }
 .step-card h2:focus, .step-card h3:focus { outline: none; }
 
@@ -482,7 +483,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta.connected .connect-button { background: var(--good-fill); border-color: var(--good-fill); color: #fff; }
 .report { display: grid; gap: .8rem; }
 .report[hidden] { display: none; }
-.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, calc(50% - .3rem)), 1fr)); gap: .6rem; }
 .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .15rem; }
 .stat-value { font-size: 1.6rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .stat-label { color: var(--muted); font-size: .9rem; }
@@ -490,6 +491,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .stat-warn { border-color: var(--warn-line); background: var(--warn-soft); } .stat-warn .stat-value { color: var(--warn); }
 .stat-bad { border-color: var(--bad-line); background: var(--bad-soft); } .stat-bad .stat-value { color: var(--bad); }
 .meaning { margin: 0; padding: .7rem .9rem; border-radius: 12px; background: var(--soft); border-left: 4px solid var(--accent); }
+.report > .meaning:first-child { font-size: 1.1rem; }
 .meaning-good { background: var(--good-soft); border-left-color: var(--good); }
 .meaning-warn { background: var(--warn-soft); border-left-color: var(--warn); }
 .meaning-bad { background: var(--bad-soft); border-left-color: var(--bad); }
@@ -623,12 +625,13 @@ main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
 
 /* What the answer will look like, beside the box, until there is a real one. */
-.try-it { display: grid; gap: 1.4rem; }
+.try-it { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
 @media (min-width: 860px) { .try-it:has(> .sample:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); grid-template-rows: auto auto 1fr; gap: .6rem 1.4rem; align-items: start; }
   /* The example keeps the right side, whatever else lands under the form (the "Try an example" line). */
   .try-it > * { grid-column: 1; } .try-it:has(> .sample:not([hidden])) > .sample { grid-column: 2; grid-row: 1 / span 3; } }
 .tool-main section > h2:first-child { margin-top: 0; }
 /* The answer first: one big plain sentence, details under it. */
+#headline.answer-big { font-size: clamp(1.5rem, 6vw, 2.1rem); }
 .answer-big { margin: .1rem 0 .5rem; font-size: clamp(1.25rem, 4.6vw, 1.6rem); line-height: 1.25; }
 /* Extra choices and side jobs under the tool: one tidy row each. */
 .tool-main details.who-fold, .tool-main > details[id] { border: 1px solid var(--border); border-radius: 14px; padding: .75rem 1rem; margin: .6rem 0; }
@@ -1238,6 +1241,8 @@ table.ticker { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 table.ticker th, table.ticker td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 table.ticker td.num { text-align: right; }
 table.ticker thead button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+li:has(> .prints) { list-style: none; }
+.ticker-links { font-weight: 400; font-size: .9rem; }
 table.ticker tbody tr:hover { background: var(--bg); }
 .change.up { color: var(--good); }
 .change.down { color: var(--bad); }
@@ -1517,6 +1522,7 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 #station-other { margin-top: .45rem; }
 #station-other[hidden] { display: none; }
 .ms-station-name { margin: 0 0 .5rem; font-size: 1.15rem; font-weight: 800; color: #2b2350; }
+.ms-new #station-row, .ms-new #station-card, .ms-new #station-empty { display: none; }
 .ms-panel-lead { margin: 0 0 .8rem; color: var(--muted); }
 .ms-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem; margin: 0 0 1.1rem; }
 .ms-way { border: 1px solid var(--border); border-radius: 14px; padding: .7rem .85rem; background: var(--card); }
@@ -1639,6 +1645,7 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .mana-spot { background: linear-gradient(135deg, #fff6dc, #f1ecff); }
 @media (prefers-color-scheme: dark) { .mana-spot { background: linear-gradient(135deg, #3a2e0e, #221a3d); } }
 @media (max-width: 700px) { .spotlight { flex-wrap: wrap; } .spotlight .go { margin-left: 3.2rem; } }
+@media (max-width: 600px) { #stats.cards { grid-template-columns: 1fr 1fr; gap: .5rem; } }
 
 /* DAO wallet: the five-step picture, the money held, and one card per payment with where it is now */
 .dw-flow { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
@@ -1671,8 +1678,12 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .dw-stages.is-stopped li { opacity: .55; }
 .dw-votebar { height: .8rem; border-radius: 999px; background: var(--bad-fill); overflow: hidden; }
 .dw-votebar .yes { display: block; height: 100%; background: var(--good-fill); }
+.dw-votebar .sample-yes { width: 72%; }
 .dw-vote .hint { margin: .3rem 0 .5rem; }
 .dw-you { border-top: 1px dashed var(--border); padding-top: .4rem; }
 .dw-card details { margin-top: .5rem; }
 .dw-find { margin-top: .5rem; align-items: center; }
 .dw-find input { max-width: 6rem; }
+
+/* A tool whose contract is not on mainnet yet: the example and one button, until the person asks to practise. */
+.app-card.not-open > :not(.where, .sample, .actions) { display: none; }

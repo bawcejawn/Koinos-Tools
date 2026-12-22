@@ -81,6 +81,7 @@
       <button id="go" type="button">Get quote</button>
     </div>
     </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
     <figure class="sample" data-until="answer" aria-label="An example answer with made-up numbers">
       <figcaption class="sample-tag">Example, not a real price</figcaption>
       <p class="sample-big">You get about 15.40 USDT</p>
@@ -88,18 +89,21 @@
       <ul><li><strong>A Few Pools</strong><span>15.40 · best</span></li><li><strong>KoinDX</strong><span>15.12</span></li><li><strong>The least you get</strong><span>15.25</span></li></ul>
     </figure>
     </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
 
-    <section id="answer" hidden>
-      <h2>Best way</h2>
+    <section id="answer" aria-label="Best way" hidden>
       <p id="headline"></p>
+      <p id="unread" class="notice" hidden></p>
+      <p id="swap-now" class="actions"></p>
       <ul id="facts"></ul>
+      <details id="how">
+        <summary>How it gets there, and what the other ways pay</summary>
       <div id="routes"></div>
       <h3>Other ways, each on its own</h3>
       <table>
         <thead><tr><th>Way</th><th>You would get</th></tr></thead>
         <tbody id="others"></tbody>
       </table>
+      </details>
       <details>
         <summary>Show the quote in the shared format (what a wallet reads)</summary>
         <p class="hint">Amounts are whole units, with no decimal point: 1 KOIN is 100000000.</p>
@@ -107,14 +111,14 @@
       </details>
     </section>
 
-    <section id="market" hidden>
-      <h2>The pools and order books it looked at</h2>
+    <details id="market" hidden>
+      <summary>The pools and order books it looked at</summary>
       <p id="market-note" class="hint"></p>
       <table>
         <thead><tr><th>Where</th><th>Pair</th><th>What it holds</th></tr></thead>
         <tbody id="venues"></tbody>
       </table>
-    </section>
+    </details>
 
     <details>
       <summary>For developers</summary>

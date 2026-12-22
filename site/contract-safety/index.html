@@ -28,7 +28,7 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🛡️</span><h1>Contract safety check</h1></div>
-    <p class="tagline">Can someone mint, pause, block or change this contract?</p>
+    <p class="tagline">Can someone make more coins, pause, block or change this contract?</p>
     <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Any contract</li><li>Reads the code it runs now</li></ul>
   </header>
   <main class="guide">
@@ -66,7 +66,7 @@
         <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">A token that can mint (vUSDT)</button>
         <button type="button" class="secondary" data-demo="1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC">A sealed token (EGG)</button>
         <button type="button" class="secondary" data-demo="1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis">A staking pool</button>
-        <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN itself</button>
+        <button type="button" class="secondary" data-demo="19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE">Part of Koinos itself</button>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -76,6 +76,7 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
       </div>
       <figure class="sample" data-until="result" aria-label="An example answer, not a real contract">
         <figcaption class="sample-tag">Example, not a real contract</figcaption>
@@ -84,7 +85,6 @@
         <ul><li><strong>Make more coins?</strong><span>Not found</span></li><li><strong>Pause it?</strong><span><strong class="bad">Yes</strong></span></li><li><strong>Block wallets?</strong><span>Not found</span></li><li><strong>Change its code?</strong><span><strong class="warn">Yes, by its key</strong></span></li></ul>
       </figure>
       </div>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" class="safety" hidden>
         <p id="verdict" class="safety-verdict"></p>
         <p id="what" class="hint"></p>

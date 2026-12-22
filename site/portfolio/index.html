@@ -20,6 +20,7 @@
   <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <link rel="stylesheet" href="goal.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -83,6 +84,7 @@
         </div>
       </details>
     </div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
     </div>
     <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
       <figcaption class="sample-tag">Example, not your wallet</figcaption>
@@ -91,14 +93,13 @@
       <ul><li><strong>KOIN</strong><span>2,500 · $38.40</span></li><li><strong>VHP</strong><span>600 · $9.20</span></li><li><strong>UP</strong><span>40 · $0.60</span></li></ul>
     </figure>
     </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
       <p id="related" class="hint related"></p>
       <div id="total" class="answer"></div>
       <p id="spam-line" class="spam-line" hidden><span id="spam-count"></span>
         <label class="inline"><input id="show-spam" type="checkbox"> Show hidden</label></p>
-      <table>
+      <table class="stack">
         <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>

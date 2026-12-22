@@ -111,13 +111,15 @@ function rowOf(row) {
       starButton(row),
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
-      row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null),
-    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
+      row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null,
+      phone.matches ? el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')) : null),
+    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null,
+      phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN in pools` }) : null),
     phone.matches ? null : el('td', { class: 'num', text: usd }),
-    el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
+    phone.matches ? null : el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
     state.noWeek ? null : changeCell(row),
     phone.matches ? null : el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }),
-    el('td', { class: 'links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')));
+    phone.matches ? null : el('td', { class: 'links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')));
 }
 
 function moverItem(row) {
@@ -126,13 +128,14 @@ function moverItem(row) {
 }
 
 function draw() {
-  ui.board.querySelector('[data-sort="depth"]').textContent = phone.matches ? 'In pools' : 'KOIN in pools';
   for (const b of ui.board.querySelectorAll('button[data-sort]')) {
     const on = b.dataset.sort === state.key;
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
   }
-  // Phones: dollars sit under the KOIN price and "Where" is left out, so the board fits without sideways scrolling.
+  // Phones: dollars and the pool's size sit under the price, Swap and Chart under the name, so the board fits as it is.
+  ui.board.querySelector('[data-sort="depth"]').closest('th').hidden = phone.matches;
+  ui.board.tHead.rows[0].cells[6].hidden = phone.matches;
   ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="pools"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="week"]').closest('th').hidden = state.noWeek;
@@ -170,6 +173,8 @@ async function load() {
     state.rows = rows;
     const stale = snapshotsStale(snaps, now);
     state.noWeek = !since;
+    // Until a price from a week ago is saved, the page can only say what each token is worth now.
+    $('ask').textContent = since ? 'What is going up, and what is going down?' : 'What is each token worth?';
     draw();
     drawMovers();
     ui.weekNote.textContent = weekNote({ since, readyAt: weekReadyAt(snaps, now), saved: snaps.snapshots.length > 0, stale });

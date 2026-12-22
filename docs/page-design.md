@@ -33,6 +33,8 @@ below the button, the code example folds on pages that are not for developers, a
 5. **Answer first, in one big plain sentence** or number, coloured good / warn / bad. Tables, addresses and hashes go under it, folded.
 6. **Different people, different jobs?** `<nav class="paths jobs">` tiles (`data-name`, `data-steps="1 3"`) with `wizard.js`: each
    person sees only their own steps. Parts for some jobs only carry `data-job="vote ask"`. See `site/dao-voting/`.
+   A step that needs something first carries `data-wizard-needs="wallet result"` (ids) and `data-wizard-needs-say="Open a wallet
+   first."`: Next stays put and says it while a box is empty or a result is hidden, so nobody lands on an empty step.
 7. **Say honestly where it runs.** Never "Works on mainnet" while the contract is not there: say "Practice only for now".
 8. **Empty is not broken.** An empty board says what will be here and what to do now.
 

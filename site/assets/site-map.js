@@ -43,7 +43,7 @@ export const TOOLS = [
  {
   "id": "twap-price",
   "page": "twap-price",
-  "name": "Open price feed standard (TWAP)",
+  "name": "Fair price",
   "icon": "📈",
   "tagline": "A fair token price that one big trade cannot fake",
   "category": "trading"
@@ -51,7 +51,7 @@ export const TOOLS = [
  {
   "id": "swap-quote",
   "page": "swap-quote",
-  "name": "Shared swap and quote standard",
+  "name": "Best swap price",
   "icon": "💱",
   "tagline": "Find the best swap price across Koinos exchanges",
   "category": "trading"
@@ -59,15 +59,15 @@ export const TOOLS = [
  {
   "id": "upgrade-transparency",
   "page": "upgrade-transparency",
-  "name": "Upgrade transparency",
+  "name": "Contract upgrades",
   "icon": "🔔",
-  "tagline": "See which contracts changed, and who can change them",
+  "tagline": "See who can change a contract, and whether anyone did",
   "category": "network"
  },
  {
   "id": "health-board",
   "page": "health-board",
-  "name": "Network health: nodes, block producers and the public node list",
+  "name": "Network health",
   "icon": "🩺",
   "tagline": "See if Koinos and its public nodes are running well",
   "category": "network"
@@ -117,7 +117,7 @@ export const TOOLS = [
   "page": "governance",
   "name": "Governance tracker",
   "icon": "🗳️",
-  "tagline": "Read open governance proposals in plain words",
+  "tagline": "See what may change in Koinos, and what it means for you",
   "category": "network"
  },
  {
@@ -163,7 +163,7 @@ export const TOOLS = [
  {
   "id": "airdrop",
   "page": "airdrop",
-  "name": "Airdrop tool",
+  "name": "Token airdrop",
   "icon": "🎁",
   "tagline": "Send a token to many wallets at once",
   "category": "network"
@@ -171,7 +171,7 @@ export const TOOLS = [
  {
   "id": "token-launch",
   "page": "token-launch",
-  "name": "Token launch templates",
+  "name": "Launch a token",
   "icon": "🚀",
   "tagline": "Launch your own token from a checked template",
   "category": "create"
@@ -317,7 +317,7 @@ export const TOOLS = [
   "page": "pool-depth",
   "name": "Pool depth board",
   "icon": "🌊",
-  "tagline": "How much is in every KOIN pool, with drain warnings",
+  "tagline": "See if a pool holds enough KOIN before you swap in it",
   "category": "trading"
  },
  {
@@ -397,7 +397,7 @@ export const TOOLS = [
   "page": "contract-safety",
   "name": "Contract safety check",
   "icon": "🛡️",
-  "tagline": "Can someone mint, pause, block or change this contract?",
+  "tagline": "Can someone make more coins, pause, block or change this contract?",
   "category": "wallet"
  },
  {
@@ -651,7 +651,7 @@ export const TOOLS = [
  {
   "id": "mana-sponsor",
   "page": "mana-sponsor",
-  "name": "Mana sponsor for any app",
+  "name": "Mana Station",
   "icon": "⛽",
   "tagline": "A Mana Station: pay the Mana for your users, up to a daily limit",
   "category": "wallet"

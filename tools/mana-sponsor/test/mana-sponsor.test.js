@@ -140,6 +140,20 @@ test('used today: a plan that ended mid-day does not eat into the gift', () => {
   assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 3, nowMs: now, current: null, currentUnknown: true }, { station: B }).join('\n'), /Could not read/);
 });
 
+test('a gift that is used up for today is not said to be left', async () => {
+  const { stationOffer } = await import('../src/mana-sponsor.js');
+  const day = Math.floor(NOW / 86_400_000);
+  const info = normalizeInfo({ owner: A, free_day: String(day), gift_used: String(5n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  const plan = { sender: A, paid: false, manaPerDay: 0n, until: 1, giftPerDay: 5n * MANA, giftUntil: NOW + 86_400_000, usedToday: 0n, giftUsedToday: 0n };
+  const offer = (over, i = info) => stationOffer({ info: i, rc: 1000n * MANA, plan: { ...plan, ...over } }, NOW);
+  assert.match(offer({}), /Your wallet has 5 Mana a day here/);
+  const full = normalizeInfo({ owner: A, free_day: String(day), gift_used: String(100n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  assert.match(offer({}, full), /used up: nothing is left/, 'every gift of the day is given');
+  // Its own gift is used, and the free wallets' share of the day is gone: its other 5 Mana can't be paid either.
+  const both = normalizeInfo({ owner: A, free_day: String(day), free_used: String(100n * MANA), gift_used: String(5n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  assert.match(offer({ manaPerDay: 5n * MANA, until: 0, usedToday: 5n * MANA, giftUsedToday: 5n * MANA }, both), /used up: nothing is left/);
+});
+
 test('meters: today out of each cap, full at the cap, off when the cap is 0, a new day starts empty', () => {
   const info = normalizeInfo({
     owner: A, sold: String(20n * MANA), free_day: String(Math.floor(NOW / 86_400_000)), free_used: String(3n * MANA), gift_used: String(50n * MANA),
@@ -229,6 +243,7 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
   assert.deepEqual(on.map((w) => w.state), ['on', 'ask', 'on']);
   assert.match(on[0].text, /60 Mana a day free on 2 app contracts/);
   assert.match(on[1].text, /1abc…wxyz/);
+  assert.deepEqual(waysToGetMana({ open: { on: true, walletDay: MANA, targets: [{}] }, stop: 'Not now.' })[0], { icon: '🌐', title: 'Free play', state: 'off', text: 'Not now.' });
   // An inactive price row is not "selling".
   assert.equal(waysToGetMana({ prices: [{ ...row, active: false }] })[2].state, 'off');
   assert.equal(waysToGetMana({ prices: [{ ...row, price1d: 0n, price7d: 0n, price30d: 0n }] })[2].state, 'off', 'on sale at no price = not selling');
@@ -245,6 +260,60 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
   assert.ok(done.every((t) => t.done));
   assert.match(done[0].text, /200 Mana ready/);
   assert.match(done[2].text, /1 covered contract\./);
+});
+
+test('one line says what a station gives, and never promises Mana it can not pay', async () => {
+  const { stationOffer } = await import('../src/mana-sponsor.js');
+  const price = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
+  const open = { on: true, walletDay: 60n * MANA, poolDay: 100n * MANA, targets: [{}] };
+  const day = Math.floor(NOW / 86_400_000);
+  const row = (r) => normalizePlan({ sender: B, ...r });
+  const paid = (n) => row({ mana_per_day: String(BigInt(n) * MANA), until: String(NOW + 864e5) });
+  const base = { info: { paused: false, rules: { keepMana: 100n * MANA } }, rc: 500n * MANA, prices: [price], open };
+  assert.match(stationOffer(base), /^Any wallet can use 60 Mana a day free here, in the apps this station covers\.$/);
+  assert.match(stationOffer({ ...base, plan: paid(5) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, open: { on: true, walletDay: MANA, targets: [] } }), /buy Mana by the day/, 'open mode that covers no app gives nothing');
+  assert.match(stationOffer({ ...base, open: { on: false } }), /buy Mana by the day/);
+  assert.match(stationOffer({ ...base, open: { on: false }, prices: [{ ...price, active: false }] }), /only to wallets its owner adds/);
+  for (const plan of [null, paid(5)]) {
+    assert.match(stationOffer({ ...base, plan, info: { ...base.info, paused: true } }, NOW), /paused/);
+    assert.match(stationOffer({ ...base, plan, rc: 100n * MANA }, NOW), /no Mana to give/);
+  }
+  // What is true for this wallet today wins (review of PR 338): never a plan that ended, nor free play it can't use.
+  const gift = { gift_per_day: String(5n * MANA), gift_until: String(NOW + 864e5) };
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(500n * MANA), until: String(NOW - 1), ...gift }) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, open: { on: false }, prices: [], plan: row(gift) }, NOW), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, plan: row({ ...gift, day: String(day), used_today: String(5n * MANA), gift_used_today: String(5n * MANA) }) }, NOW), /has used its 5 Mana for today/);
+  assert.match(stationOffer({ ...base, plan: { ...paid(5), contracts: [A] } }, NOW), /only for the contracts its owner picked/);
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(5n * MANA), until: String(NOW - 1) }) }, NOW), /^Any wallet can use/, 'an ended plan gives nothing');
+  assert.match(stationOffer({ ...base, openWallet: { wallet: B, blocked: true } }, NOW), /^The owner stopped free Mana for your wallet\. You can buy/);
+  assert.match(stationOffer({ ...base, open: { ...open, day, usedDay: 100n * MANA } }, NOW), /^Today's free Mana is used up here/);
+  const hour = Math.floor(NOW / 3_600_000);
+  assert.match(stationOffer({ ...base, open: { ...open, hourPct: 10, hour, usedHour: 10n * MANA } }, NOW), /^This hour's free Mana is used up here/);
+  assert.match(stationOffer({ ...base, open: { ...open, hourPct: 10, hour: hour - 1, usedHour: 10n * MANA } }, NOW), /^Any wallet can use/);
+  assert.match(stationOffer({ ...base, open: { ...open, day: day - 1, usedDay: 100n * MANA } }, NOW), /^Any wallet can use/, 'yesterday does not count');
+  assert.match(stationOffer({ ...base, openWallet: { wallet: B, day, usedDay: 60n * MANA } }, NOW), /has used its free 60 Mana for today/);
+  // The contract's own rules (openPays, senderPays): no second allowance on the day a plan ended, and Mana held for tickets.
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(5n * MANA), until: String(NOW - 1), used_today: '1' }) }, NOW), /free play starts tomorrow/);
+  assert.match(stationOffer({ ...base, info: { ...base.info, bigOpen: 400n * MANA } }, NOW), /no Mana to give/);
+  // (Read the way the page reads it: the chain's day is a BigInt there.)
+  const { normalizeInfo: asRead } = await import('../src/sponsor.js');
+  const station = (r = {}, caps = {}) => asRead({ owner: A, rules: { keep_mana: String(100n * MANA), free_day_cap: String(50n * MANA), gift_day_cap: String(20n * MANA), ...caps },
+    free_day: String(day), free_used: String(50n * MANA), gift_used: '0', ...r });
+  const capped = station();
+  assert.match(stationOffer({ ...base, info: capped, plan: paid(5) }, NOW), /nothing is left for your wallet/);
+  assert.match(stationOffer({ ...base, info: capped, plan: { ...paid(5), paid: true } }, NOW), /^Your wallet has 5 Mana a day here/, 'a bought plan does not share the free Mana');
+  assert.match(stationOffer({ ...base, info: capped, plan: row(gift) }, NOW), /^Your wallet has 5 Mana a day here/, 'gifts have a daily cap of their own');
+  assert.match(stationOffer({ ...base, info: station({ gift_used: String(20n * MANA) }), plan: row(gift) }, NOW), /nothing is left/);
+  assert.match(stationOffer({ ...base, info: station({ free_day: String(day - 1) }), plan: paid(5) }, NOW), /^Your wallet has 5 Mana a day here/, 'yesterday does not count');
+  // Own Mana all used by the wallet, gift Mana all used by others: nothing is left, though neither says so alone.
+  const both = row({ mana_per_day: String(5n * MANA), until: '0', ...gift, used_today: String(5n * MANA) });
+  assert.match(stationOffer({ ...base, info: station({ gift_used: String(20n * MANA) }), plan: both }, NOW), /nothing is left for your wallet/);
+  assert.match(stationOffer({ ...base, info: capped, plan: both }, NOW), /^Your wallet has 10 Mana a day here/);
+  assert.doesNotMatch(stationOffer({ ...base, info: station({ free_day: '0' }, { free_day_cap: '0' }), plan: paid(5) }, NOW), /has 5 Mana|tomorrow/, 'a station that gives free wallets nothing');
+  const { freePlayStop, waysToGetMana } = await import('../src/mana-sponsor.js');
+  assert.match(freePlayStop({ ...base, plan: paid(5) }, NOW), /its own Mana here, 5 Mana a day/);
+  assert.equal(waysToGetMana({ open, prices: [price], paused: true })[2].state, 'off');
 });
 
 test('the Check before you sign box says where the money goes on a /4 station', () => {

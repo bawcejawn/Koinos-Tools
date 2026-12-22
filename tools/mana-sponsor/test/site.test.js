@@ -106,8 +106,8 @@ test('owner tab: use this station in your app (prompt + code with Copy) and the 
   // The check asks the station (read only), and drops an answer for a station that is no longer open.
   assert.match(app, /await wouldPay\(conn\(\)\.provider, station, \{ sender, rc, contract, entryPoint \}\)/);
   assert.match(app, /const ask = \+\+state\.payCheckSeq;/);
-  assert.match(app, /const current = \(\) => ask === state\.payCheckSeq && seq === state\.readSeq && station === state\.station;/);
-  assert.match(app, /if \(current\(\)\) say\('pc-result', plainError\(e\), 'bad'\);/);
+  assert.match(app, /const latest = \(\) => ask === state\.payCheckSeq && seq === state\.readSeq && station === state\.station;/);
+  assert.match(app, /if \(latest\(\)\) say\('pc-result', plainError\(e\), 'bad'\);/);
   // A failed token read is not kept (a busy node is not a finding).
   assert.match(app, /catch\(\(e\) => \{ state\.tokens\.delete\(address\);/);
 });
@@ -145,7 +145,8 @@ test('a fresh tester on the local test chain kit (developer tools review, 2026-1
 test('a station whose allowance check did not finish shows a warning and sells nothing (audit 2026-12-22)', () => {
   const app = read('site/mana-sponsor/app.js');
   // In sight at the top of the station's card, before the first fold.
-  assert.match(app, /const notices = stationNotices\(read\);/);
+  assert.match(app, /const notices = \[.*\.\.\.stationNotices\(read\)\];/);
+  assert.match(read('site/mana-sponsor/index.html'), /id="order" class="ms-order" hidden/, 'no order form before a station is open');
   const html = read('site/mana-sponsor/index.html');
   const card = html.slice(html.indexOf('id="station-card"'));
   assert.ok(card.indexOf('id="station-notices"') > 0 && card.indexOf('id="station-notices"') < card.indexOf('id="tank-mana"'));
@@ -153,5 +154,23 @@ test('a station whose allowance check did not finish shows a warning and sells n
   assert.equal(app.match(/needStation\(\);\n\s+if \(state\.exitOnly\) throw new Error\(EXIT_ONLY\);\n\s+if \(state\.read\?\.allowanceWarning\) throw new Error\(state\.read\.allowanceWarning\);/g)?.length, 2);
   // A flagged station opens only for its owner, and the page signs nothing for it but Withdraw (checked before review and Sign).
   assert.match(app, /const exitOnly = !read\.proven && read\.flagged === true && Boolean\(me\(\)\) && me\(\) === read\.info\?\.owner;/);
-  assert.equal(app.match(/if \(state\.exitOnly && !onlyWithdraw\(pending\.operations\)\)/g)?.length, 2);
+  assert.match(app, /function refusal\(pending\) \{\n  if \(state\.exitOnly && !onlyWithdraw\(pending\.operations\)\) return EXIT_ONLY;\n  if \(pending\.payment && state\.read\?\.allowanceWarning\)/);
+  assert.equal(app.match(/const no = refusal\(pending\);\n  if \(no\) \{ clearReview\(\);/g)?.length, 2, 'before the box fills, and before Sign');
+});
+
+test('an answer that comes late never fills the check box: every ask is numbered and checked (review of PR 338)', () => {
+  const app = read('site/mana-sponsor/app.js');
+  assert.match(app, /function review\(ask, pending\) \{\n  if \(!current\(ask\)\) return;/);
+  // Whoever asks passes its own number on, and the fee is worked out only for the station that is still open.
+  assert.equal(app.match(/\breview\((?!ask, )/g), null);
+  assert.equal(app.match(/if \(!current\(ask\)\) return;[^\n]*\n    review\(ask, \{ lines: (?:plan|big)Review\(/g)?.length, 2);
+  // Another wallet, station or network empties the box, and so makes the answers on their way worthless.
+  assert.match(app, /\$\('wallet'\)\.addEventListener\('change', \(\) => \{ clearReview\(\);/);
+  assert.match(app, /if \(address !== state\.station\) \{ clearReview\(\);/);
+  assert.match(app, /function forgetStation\(\) \{[\s\S]*?clearReview\(\);/);
+});
+
+test('no local name hides current(), the check for a late answer (it did in the gift step)', () => {
+  const app = read('site/mana-sponsor/app.js');
+  assert.equal(app.match(/\b(?:const|let|var) current\b/g)?.length, 1);
 });

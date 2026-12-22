@@ -4,6 +4,7 @@
 import { SimPool, attackStory, seededRandom } from '../lib/tools/twap-price/src/simulate.js';
 import { deviationBps, q64ToDecimal, q64ToSignificant, MIN_WINDOW_S } from '../lib/tools/twap-price/src/twap.js';
 import { KNOWN_FEEDS, findFeed } from '../lib/tools/twap-price/src/sources.js';
+import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { addTokenPicker } from '../assets/token-picker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,15 @@ const demo = { pool: null, points: [], rnd: null, got: 0n, note: '' };
 
 const usd = (q) => `$${q64ToDecimal(q, 8, 8, 4)}`;
 const pct = (bps) => `${bps >= 0 ? '+' : ''}${(bps / 100).toFixed(1)}%`;
+// Within 2% of the average counts as the same price: normal trading moves it that much.
+function priceVerdict(gapBps, seconds) {
+  if (gapBps === null) return { level: 'unsure', lines: ['There is no price to compare yet.', 'This pool was empty for some or all of the time.'] };
+  const off = `${(Math.abs(gapBps) / 100).toFixed(1)}%`;
+  const short = seconds < 1800 ? ' This was a short check. Before you act on the price, check again over 30 minutes.' : '';
+  // Not green: the average starts when the button is pressed, so a push from before that is in both numbers.
+  if (Math.abs(gapBps) <= 200) return { level: '', lines: [`The price held steady while we watched (${off} from its average).`, `A big trade from just before you pressed the button would not show here.${short}`] };
+  return { level: 'danger', lines: [`Wait: the price right now is ${off} ${gapBps > 0 ? 'above' : 'below'} its average.`, `Someone may have just made a big trade. It often moves back, so check again in a while.${short}`] };
+}
 const elapsed = () => Number(demo.pool.nowS - BigInt(demo.pool.history[0].time_s)) - demo.warmS;
 
 function mark() {
@@ -143,6 +153,8 @@ function draw() {
 }
 
 resetDemo();
+actions['demo-story'](); // an attack already played, so the picture says something at once
+draw();
 
 // ---------- measure a real pool (read only) ----------
 // koilib and the readers load on first use, so the demo works even if koilib fails to load.
@@ -218,7 +230,7 @@ $('measure').addEventListener('click', async () => {
   if (busy) return;
   busy = true;
   $('measure').disabled = true;
-  $('live').hidden = true;
+  $('live').hidden = $('live-verdict').hidden = true;
   try {
     const [{ TimeoutProvider }, { parseNodeUrl, NETWORKS }, { assertAddress, measureTwap, priceOf }, { Contract, utils }] = await Promise.all([
       import('../lib/tools/koilib-fixes/src/index.js'),
@@ -246,10 +258,24 @@ $('measure').addEventListener('click', async () => {
     $('live-gap').textContent = p.average > 0n && p.spot > 0n ? `right now is ${pct(deviationBps(p.spot, p.average))} from the average` : '–';
     $('live-window').textContent = `${Math.round(r.seconds / 60) || 1} min (${r.seconds} s, by the chain's clock)`;
     $('live-reserves').textContent = `${amount(p.baseReserve, src.base.decimals)} ${src.base.symbol} and ${amount(p.quoteReserve, src.quote.decimals)} ${src.quote.symbol}`;
+    const gap = p.average > 0n && p.spot > 0n ? deviationBps(p.spot, p.average) : null;
+    const verdict = priceVerdict(gap, r.seconds);
+    $('live-verdict').className = `answer ${verdict.level}`.trim();
+    $('live-verdict').replaceChildren(...verdict.lines.map((text, i) => {
+      const line = document.createElement(i ? 'p' : 'strong');
+      line.textContent = text;
+      if (i) return line;
+      const big = document.createElement('p');
+      big.className = 'answer-big';
+      big.append(line);
+      return big;
+    }));
+    $('live-verdict').hidden = false;
     $('live').hidden = false;
     const guessed = src.base.known === false || src.quote.known === false ? ' A token did not say its decimals, so 8 was assumed.' : '';
     say(`Done.${guessed} A short wait or a small pool is easy to push: trust long averages in pools with plenty of money.`, guessed ? '' : 'ok');
   } catch (error) {
+    if (isNetworkError(error)) { say(OFFLINE, 'bad'); return; } // (finally still runs)
     const plain = error?.code === 'not-started'
       ? 'this pool has had no trade or deposit yet, so it has no average price yet'
       : error?.message ?? error;

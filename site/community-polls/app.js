@@ -10,6 +10,7 @@ import {
 import { countAgain, describeRecount } from '../lib/tools/community-polls/src/recount.js';
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
@@ -118,6 +119,7 @@ async function openPoll() {
     el('ul', {}, ...describePoll(p.settings, p.proven).map((l) => el('li', { text: l }))));
   $('about').replaceChildren(box);
   $('poll-sample')?.remove(); // a real one from here on
+  $('poll-try')?.remove();
   return state.poll;
 }
 
@@ -235,7 +237,9 @@ async function itemCard(item, ctx) {
   const net = ctx.poll.net;
   const meta = item.mode === 1 ? await tokenMeta(item.token, net).catch(() => undefined) : undefined;
   const words = describeItem(item, meta);
-  const card = el('div', { class: 'answer good' }, el('p', {}, el('strong', { text: words.title })), el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
+  const card = el('div', { class: 'answer good' }, el('p', {}, el('strong', { text: words.title })),
+    ...words.bars.map((b) => el('p', { class: 'poll-bar', text: `${b.text} ` }, el('progress', { max: '100', value: String(b.percent), 'aria-label': b.text }))),
+    el('ul', {}, ...[words.voted, ...words.lines.slice(1)].map((l) => el('li', { text: l }))));
   if (item.mode === 1 && !verified(item.token)) {
     card.append(el('p', { class: 'hint', text: `Warning: the token this question counts is not on the verified token list. Voting runs its code in your transaction. ${UNVERIFIED_RISK}` }));
     $('risk-row').hidden = false;
@@ -244,7 +248,7 @@ async function itemCard(item, ctx) {
   if (ctx.viewer) {
     vote = await readVote({ provider: provider(net), address: ctx.poll.address, id: item.id, voter: ctx.viewer }).catch(() => vote);
     card.append(el('p', { class: 'hint', text: vote.choice === 'none' ? 'You have not voted on this one.' : `You voted ${vote.choice === 'up' ? '👍 thumbs up' : '👎 thumbs down'}.` }));
-    const row = el('div', { class: 'row' });
+    const row = el('div', { class: 'next-actions' });
     if (vote.choice !== 'up' || item.mode === 1) row.append(actionButton(vote.choice === 'up' ? '👍 Count my balance again' : '👍 Thumbs up', 'vote', item, ctx, { choice: 'up' }));
     if (vote.choice !== 'down' || item.mode === 1) row.append(actionButton(vote.choice === 'down' ? '👎 Count my balance again' : '👎 Thumbs down', 'vote', item, ctx, { choice: 'down' }));
     if (vote.choice !== 'none') row.append(actionButton('Take my vote back', 'vote', item, ctx, { choice: 'none' }));
@@ -254,7 +258,7 @@ async function itemCard(item, ctx) {
     card.append(el('p', { class: 'notice not-final' }, el('strong', { text: 'Not a final result. ' }),
       'Tokens passed on after a vote can be counted twice. Count everyone again before you act on it: it is free, and nobody signs.'));
     const found = el('div', { class: 'recounted' });
-    card.append(el('div', { class: 'row' }, countButton(item, ctx, meta, found)), found);
+    card.append(el('div', { class: 'next-actions' }, countButton(item, ctx, meta, found)), found);
     const who = el('input', { class: 'recount-voter', type: 'text', placeholder: 'Voter address to recount', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Voter address to recount' });
     card.append(el('details', {}, el('summary', { text: 'Correct one vote on the chain' }),
       el('p', { class: 'hint', text: 'Anyone can do this. It costs a little Mana.' }),
@@ -364,6 +368,32 @@ async function showItems(list, poll) {
   }
 }
 
+// A read that failed, in the plain words every page uses. On the local test chain, no answer nearly always means none is running.
+function sayReadFailed(id, error) {
+  if (!isNetworkError(error)) return say(id, describeError(error, 'check'), 'bad');
+  if ($('network').value !== 'local') return say(id, OFFLINE, 'bad');
+  say(id, 'No test chain is answering on this computer. ', 'bad');
+  $(id).append(el('a', { href: '../local-chain/', text: 'Start one here' }), ', then try again.');
+}
+// Another job: what went wrong in the last one is not about this one.
+for (const tile of document.querySelectorAll('nav.jobs [data-name]')) tile.addEventListener('click', () => { if (!state.busy && $('setup-status').classList.contains('bad')) say('setup-status', ''); });
+
+// Try the example: the bars move, nothing is sent.
+for (const b of document.querySelectorAll('#poll-try [data-try]')) {
+  b.addEventListener('click', () => {
+    const votes = { up: 18, down: 7 };
+    votes[b.dataset.try] += 1;
+    for (const side of ['up', 'down']) {
+      $(`try-${side}`).textContent = String(votes[side]);
+      const bar = $(`try-${side}-bar`);
+      bar.max = votes.up + votes.down;
+      bar.value = votes[side];
+      bar.setAttribute('aria-label', `${votes[side]} of ${votes.up + votes.down} ${side}`);
+    }
+    $('try-says').textContent = `You voted ${b.dataset.try === 'up' ? '👍' : '👎'}. This is only the example: nothing was sent.`;
+  });
+}
+
 async function run(id, fn) {
   if (state.busy) return;
   setBusy(true);
@@ -372,7 +402,7 @@ async function run(id, fn) {
     await fn();
     say(id, '');
   } catch (e) {
-    say(id, describeError(e, 'check'), 'bad');
+    sayReadFailed(id, e);
   } finally {
     setBusy(false);
   }

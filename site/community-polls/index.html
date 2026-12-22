@@ -105,10 +105,14 @@
     <figure class="sample" id="poll-sample" data-job="vote">
       <figcaption class="sample-tag">Example, not a real poll</figcaption>
       <p><strong>Rye bread on Mondays?</strong></p>
-      <p>👍 Up 18 <progress max="25" value="18" aria-label="18 of 25 up"></progress></p>
-      <p>👎 Down 7 <progress max="25" value="7" aria-label="7 of 25 down"></progress></p>
-      <p>One press votes. You can change it, or take it back, any time.</p>
+      <p>👍 Up <span id="try-up">18</span> <progress id="try-up-bar" max="25" value="18" aria-label="18 of 25 up"></progress></p>
+      <p>👎 Down <span id="try-down">7</span> <progress id="try-down-bar" max="25" value="7" aria-label="7 of 25 down"></progress></p>
+      <p>In a real poll you press a thumb, then press it again to send. You can change it, or take it back, any time.</p>
     </figure>
+    <div id="poll-try" data-job="vote">
+      <div class="next-actions"><button type="button" class="secondary" data-try="up">👍 Try the example</button> <button type="button" class="secondary" data-try="down">👎 Try the example</button></div>
+      <p id="try-says" class="hint" role="status"></p>
+    </div>
     <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
     </section>
 

@@ -11,6 +11,7 @@ import { checkToken, tierOf, validateList } from '../lib/tools/token-list/src/to
 import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
+import { labelCells } from '../assets/stack-table.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { plainText } from '../lib/tools/kit/src/text.js';
 import { checkAgainstNow, lastEntryAtBlock, newSnapshot, replay, snapshotCsv, snapshotDone, snapshotFile } from '../lib/tools/token-holders/src/snapshot.js';
@@ -19,6 +20,8 @@ const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
 const SHOWN = 100; // rows in the table
 const CONTRACT_CHECKS = 20; // largest holders checked for "is this a contract?"
+// How spread out the coins are, and always the one account that holds a lot, whatever is added after it.
+const headWords = (s) => `${concentrationWords(s)}${s.enough && s.concentration.top1 > 0.2 && s.concentration.top1 <= 0.5 ? ` But one account alone holds ${formatShare(s.concentration.top1)}.` : ''}`;
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
 let list = null;
@@ -49,7 +52,7 @@ function nodeUrl() {
 }
 
 function busy(on) {
-  $('read').disabled = on;
+  $('read').disabled = $('try').disabled = on;
   $('more').disabled = on;
   $('stop').hidden = !on;
 }
@@ -100,22 +103,39 @@ function shareBar(s) {
   box.hidden = false;
 }
 
+let showAll = false;
+$('all-holders').addEventListener('click', () => {
+  showAll = true;
+  for (const tr of $('holders').rows) tr.hidden = false;
+  $('all-holders').hidden = true;
+});
+
 async function render() {
   const { info, progress, url, token } = current;
   const s = summarize(progress, info);
   const sym = info.symbol || 'tokens';
   $('results').hidden = false;
-  $('words').textContent = concentrationWords(s);
+  const c = s.concentration;
+  $('big-line').textContent = !s.holderCount ? 'No holders found yet.'
+    : !s.enough ? `${n(s.holderCount)} holders found so far.`
+      : s.holderCount <= 10 ? `${s.holderCount === 1 ? 'One account holds' : `All ${s.holderCount} holders together hold`} ${formatShare(s.heldShare)} of it.`
+        : `The 10 largest accounts hold ${formatShare(c.top10)} of it.`;
+  $('big').className = `answer ${!s.enough ? 'unsure' : c.top10 > 0.5 || c.top1 > 0.2 ? 'unsure' : 'good'}`;
+  $('words').textContent = headWords(s);
   $('stats').replaceChildren(
     // Some system tokens (old KOIN) do not tell a read their supply: show what the holders found so far hold instead.
     stat(info.totalSupply === null ? 'Held by holders found' : 'Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
     stat(s.complete ? 'Holders' : 'Holders found so far', n(s.holderCount)),
+    ...(s.enough ? [] : [stat('Shares of the supply', 'Not enough read yet')]),
+  );
+  $('more-stats').hidden = !s.enough;
+  $('more-numbers').replaceChildren(
     ...(s.enough ? [
       stat('Largest holder', formatShare(s.concentration.top1)),
       stat('Largest 10', formatShare(s.concentration.top10)),
       stat('Largest 100', formatShare(s.concentration.top100)),
       stat('Accounts holding half', s.concentration.toHalf === null ? '–' : n(s.concentration.toHalf)),
-    ] : [stat('Shares of the supply', 'Not enough read yet')]),
+    ] : []),
   );
   shareBar(s);
   if (s.complete) {
@@ -136,6 +156,12 @@ async function render() {
       el('td', { text: s.enough ? formatShare(h.share) : '…' }));
   });
   $('holders').replaceChildren(...(body.length ? body : [el('tr', {}, el('td', { colspan: '4', text: 'No holders found yet.' }))]));
+  labelCells($('holders'));
+  // The ten largest answer the question; the rest is one press away.
+  const later = [...$('holders').rows].slice(10);
+  for (const tr of later) tr.hidden = !showAll;
+  $('all-holders').hidden = showAll || !later.length;
+  $('all-holders').textContent = `Show the next ${later.length} holders`;
   // Which of the largest holders are contracts (pools, bridges...): one read each, a few at a time.
   const unknown = rows.slice(0, CONTRACT_CHECKS).map((h) => h.address).filter((a) => !contracts.has(`${url} ${a}`));
   await mapLimit(unknown, 4, async (a) => {
@@ -146,6 +172,9 @@ async function render() {
       // not known: no tag
     }
   });
+  // A pool or a bridge at the top is not one person who can sell it all: say how many of the 10 are contracts.
+  const programs = rows.slice(0, 10).filter((h) => contracts.get(`${url} ${h.address}`)).length;
+  if (current?.token === token && s.enough && programs) $('words').textContent = `${headWords(s)} ${programs} of the 10 largest ${programs === 1 ? 'is a contract' : 'are contracts'}, such as a swap pool, not a person.`;
   for (const tr of $('holders').querySelectorAll('tr[data-address]')) {
     if (contracts.get(`${url} ${tr.dataset.address}`) && !tr.querySelector('.tag')) tr.children[1].append(contractTag());
   }
@@ -175,6 +204,7 @@ async function read({ further = false } = {}) {
   try {
     if (!further || !current || current.token !== token || current.url !== url) {
       say('Reading the token…');
+      showAll = false;
       $('results').hidden = true;
       const chainId = await readChainId(url);
       const info = await readToken(url, token);
@@ -318,7 +348,12 @@ async function loadList() {
 }
 
 function start() {
-  $('pick').addEventListener('change', () => {
+  // UP: a real token that is quick enough to read, for someone just looking.
+$('try').addEventListener('click', () => {
+  $('token').value = '17t977jJZ7DYKPQsjqtStbpvmde1DditXW';
+  read();
+});
+$('pick').addEventListener('change', () => {
     if ($('pick').value) $('token').value = $('pick').value;
   });
   $('node').addEventListener('change', () => {

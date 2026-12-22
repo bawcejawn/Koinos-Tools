@@ -57,10 +57,18 @@
     <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
 
     <h2>Is this price real, or did one big trade fake it?</h2>
-    <p class="hint">This compares the price right now with the average over time. A big gap means: wait.</p>
+    <p class="hint">This compares the price right now with the average over time. A big gap means: wait.
+      Only want today's price? See <a href="../koin-usd-price/">KOIN price in dollars</a>. Ready to swap? See <a href="../swap-quote/">Best swap price</a>.</p>
     <div class="form">
       <label for="source">Price of</label>
       <select id="source"></select>
+      <label for="window">Average over</label>
+      <select id="window">
+        <option value="60">1 minute (quick look)</option>
+        <option value="300">5 minutes</option>
+        <option value="1800">30 minutes (best before acting on a price)</option>
+      </select>
+      <button type="button" id="measure">Check this price</button>
       <details id="advanced">
         <summary>Another price feed (advanced)</summary>
         <p class="notice">Any contract can answer like a price feed, even a fake one whose owner sets the price. Only
@@ -87,15 +95,9 @@
         <label for="token-b">Priced in</label>
         <input id="token-b" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       </details>
-      <label for="window">Average over</label>
-      <select id="window">
-        <option value="60">1 minute (quick look)</option>
-        <option value="300">5 minutes</option>
-        <option value="1800">30 minutes (best before acting on a price)</option>
-      </select>
-      <button type="button" id="measure">Check this price</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+    <div id="live-verdict" hidden></div>
     <table id="live" hidden>
       <tr><th></th><th id="live-head">Price</th></tr>
       <tr><td>Right now</td><td id="live-spot"></td></tr>
@@ -108,20 +110,22 @@
       because they don't keep an average price yet.</p>
 
     <h2>See it for yourself: try to fool the price</h2>
-    <p>A pretend pool in your browser (no chain, no money). Press "Big sell" and watch: the price right now crashes,
+    <p>A pretend pool in your browser (no chain, no money). Someone sells a lot at once: the price right now crashes,
       the average hardly moves.</p>
     <div class="form" id="demo">
-      <div class="row">
-        <button type="button" id="demo-calm" class="secondary">Normal trading, 10 minutes</button>
-        <button type="button" id="demo-dump">Big sell: crash the price</button>
-      </div>
-      <div class="row">
-        <button type="button" id="demo-wait" class="secondary">Wait 1 minute</button>
-        <button type="button" id="demo-buyback" class="secondary">Buy it back</button>
-        <button type="button" id="demo-story" class="secondary">Play the whole story</button>
-        <button type="button" id="demo-reset" class="secondary">Start over</button>
-      </div>
+      <button type="button" id="demo-story">Show the whole attack</button>
+      <details id="demo-steps">
+        <summary>Or play it yourself, one move at a time</summary>
+        <div class="row">
+          <button type="button" id="demo-reset" class="secondary">Start over</button>
+          <button type="button" id="demo-calm" class="secondary">Normal trading, 10 minutes</button>
+          <button type="button" id="demo-dump" class="secondary">Big sell: crash the price</button>
+          <button type="button" id="demo-wait" class="secondary">Wait 1 minute</button>
+          <button type="button" id="demo-buyback" class="secondary">Buy it back</button>
+        </div>
+      </details>
     </div>
+    <p id="demo-note" class="answer good"></p>
     <table id="demo-table">
       <tr><th></th><th>Price of DEMO in USD</th></tr>
       <tr><td>Right now</td><td id="demo-spot">–</td></tr>
@@ -130,7 +134,7 @@
       <tr><td>Pretend clock</td><td id="demo-clock">–</td></tr>
     </table>
     <svg id="demo-chart" viewBox="0 0 600 200" role="img" aria-label="Chart: price right now and 30-minute average over time"></svg>
-    <p class="hint">Blue line: price right now. Green line: 30-minute average. <span id="demo-note"></span></p>
+    <p class="hint">Blue line: price right now. Green line: 30-minute average.</p>
 
     <details>
       <summary>For developers and pool builders</summary>

@@ -401,7 +401,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await page.unrouteAll();
       await relayKondor();
       await panelButton('announce').click();
-      await textIs('#upgrade-panel', /Done \(block \d+\)/);
+      await textIs('#upgrade-panel', /Done for 1\w+ \(block \d+\)/);
       assert.equal((await readUpgrade({ provider, contract: S, abi: MANA_SPONSOR_ABI })).pendingHash, station.TEMPLATE_SHA256);
       // Anyone who opens the station now sees the announcement and its date, with nothing to unfold.
       const visitor = await browser.newPage();
@@ -431,7 +431,7 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await page.click('summary:has-text("Upgrades")');
       await panelButton('upload').waitFor({ state: 'visible' });
       await panelButton('upload').click();
-      await textIs('#upgrade-panel', /Done \(block \d+\)/);
+      await textIs('#upgrade-panel', /Done for 1\w+ \(block \d+\)/);
       const after = await station.readStation({ provider, nodeUrl, legacy: [S] }, S);
       assert.equal(after.proven, true, after.reason);
       assert.equal(after.knownTemplate, station.TEMPLATE);

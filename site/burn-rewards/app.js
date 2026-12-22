@@ -4,14 +4,18 @@
 
 import { formatAmount, formatWait, parseAmount } from '../lib/tools/mana-calculator/src/mana.js';
 import { DEFAULT_NODES, MAINNET_CHAIN_ID, readBalance, readNetwork } from '../lib/tools/burn-rewards/src/chain.js';
-import { PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, networkNumbers } from '../lib/tools/burn-rewards/src/rewards.js';
+import { DAY_MS, PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, longTime, networkNumbers } from '../lib/tools/burn-rewards/src/rewards.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { plainError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
 let net = null; // networkNumbers(data)
 let readFailed = false; // the last read of the chain gave nothing
+let asks = 0; // only the newest ask may fill the answer
+let asked = false; // an answer was asked for while the chain was still being read
+let failWords = ''; // and why, in plain words
 let nodeUrl = DEFAULT_NODES[0];
 
 function el(tag, props = {}, ...children) {
@@ -78,6 +82,7 @@ function showNetwork() {
   }
   const check = checkBlocks(net, data.blocks);
   const ok = check.checked > 0 && check.matched >= Math.ceil(check.checked * 0.9);
+  $('check').className = ok ? 'hint' : 'answer unsure'; // a warning about every number above is never folded away
   $('check').textContent = check.checked
     ? `${ok ? 'Checked' : 'Warning'}: ${check.matched} of ${check.checked} of the newest blocks paid their producer what this math says (within 1%).`
       + (ok ? '' : ' The chain may have changed its rules: treat these numbers as rough.')
@@ -86,35 +91,48 @@ function showNetwork() {
 
 async function load() {
   const button = $('refresh');
-  button.disabled = true;
+  button.disabled = $('again').disabled = true;
   $('network').replaceChildren(el('p', { class: 'hint', text: 'Reading the chain...' }));
   readFailed = false;
+  $('status').className = 'result';
+  $('status').textContent = '';
   try {
     data = await readFromNodes();
     net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
     showNetwork();
-    if (!$('mine').childElementCount && $('burn').value.trim()) await work(); // the answer for the amount in the box, unasked
+    if (asked || (!$('mine').childElementCount && ($('burn').value.trim() || $('who').value.trim()))) await work(); // the answer for the amount in the box, unasked
   } catch (e) {
     data = null;
     net = null;
     readFailed = true;
-    $('network').className = 'answer danger';
-    $('network').replaceChildren(el('p', { text: `Could not read the chain: ${e.kind ? e.message : 'unexpected answer'}. Press "Read the chain again" in a minute.` }));
+    asks++; // an answer still on its way has no numbers to stand on
+    $('check').className = 'hint';
+    $('check').textContent = '';
+    // What went wrong shows under the button people press, with the button that fixes it; an example stands in for the answer.
+    $('mine').replaceChildren();
+    $('mine').className = '';
+    failWords = plainError(e, 'Could not read the chain: ');
+    $('status').className = 'result bad';
+    $('status').textContent = failWords;
+    $('network').className = '';
+    $('network').replaceChildren(el('p', { class: 'hint', text: 'These numbers show once the chain has been read.' }));
   } finally {
-    button.disabled = false;
+    button.disabled = $('again').disabled = false;
+    $('again-row').hidden = $('example').hidden = !readFailed;
   }
 }
 
 async function work() {
+  const ask = ++asks;
+  asked = !net && !readFailed;
   const status = $('status');
   const box = $('mine');
   status.className = 'result';
   box.replaceChildren();
   box.className = '';
   if (!net) {
-    status.textContent = readFailed
-      ? 'The chain did not load, so there is nothing to work it out from. Press "Read the chain again" first.'
-      : 'Still reading the chain: try again in a moment.';
+    if (readFailed) status.className = 'result bad';
+    status.textContent = readFailed ? failWords : 'Still reading the chain: the answer shows here in a moment.';
     return;
   }
   try {
@@ -132,6 +150,7 @@ async function work() {
       }
       status.textContent = 'Reading your VHP...';
       held = await readBalance(nodeUrl, data.addresses.vhp, address);
+      if (ask !== asks) return;
       counted = data.producers.some((p) => p.address === address);
       $('mana-link').setAttribute('href', `../mana-calculator/?address=${encodeURIComponent(address)}`);
     }
@@ -139,19 +158,25 @@ async function work() {
     const e = estimate(net, { vhp: held, burn, counted, feePpm });
     status.textContent = '';
     box.className = 'answer good';
-    box.append(
+    // (el() leaves out what is null; append() would write the word)
+    box.append(...[
       el('p', { class: 'answer-big' }, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
       el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
+      el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${e.msToHalfBack > 2 * Number(DAY_MS) ? longTime(e.msToHalfBack) : formatWait(e.msToHalfBack)}, unless you burn again. Burned KOIN (called VHP) that makes no blocks never turns back.` }),
+      burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana. Mana is what pays for sending things.` }) : null,
+      $('how').value === 'pool' ? el('p', { text: `This is after the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` })
+        : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' }),
+      e.blocksPerDay < 1 ? el('p', { text: 'Blocks come at random, so some waits are much longer.' }) : null,
+      el('details', {}, el('summary', { text: 'How this is worked out' }),
       el('p', { text: `With ${vhp(e.mine)}${held ? ` (${vhp(held)} you hold${burn ? ` + ${koin(burn)} burned` : ''})` : ''} you would hold ${formatPpm(e.sharePpm, 4)} of the VHP making blocks.` }),
       el('p', { text: e.blocksPerDay >= 1
         ? `You would make about ${e.blocksPerDay.toFixed(1)} blocks a day: one every ${formatWait(e.msBetweenBlocks)} on average.`
-        : `You would make a block about every ${formatWait(e.msBetweenBlocks)} on average. Blocks come at random, so some waits are much longer.` }),
-      el('p', { text: `Burned KOIN is not gone for good: each block you make turns some of your VHP back into KOIN. At today's pace, half of it is KOIN again after about ${formatWait(e.msToHalfBack)}, unless you burn again. VHP that makes no blocks never turns back.` }),
-      feePpm ? el('p', { text: `After the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` }) : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' }),
-      burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana.` }) : null,
+        : `You would make a block about every ${formatWait(e.msBetweenBlocks)} on average.` }),
+      el('p', { text: 'VHP is what KOIN becomes when you burn it. Each block you make turns some of it back into KOIN.' })),
       el('p', { class: 'hint', text: 'An estimate from today\'s numbers. It changes as others burn, and when the chain\'s settings change.' }),
-    );
+    ].filter(Boolean));
   } catch (err) {
+    if (ask !== asks) return;
     box.className = '';
     status.className = 'result bad';
     status.textContent = err.kind ? `Could not read the chain: ${err.message}. Try again in a minute.` : err.message;
@@ -164,7 +189,7 @@ $('calc').addEventListener('submit', (e) => {
 });
 // A connected wallet fills the address in the folded part: open it, so nobody wonders why VHP was added.
 for (const type of ['input', 'change']) $('who').addEventListener(type, () => { if ($('who').value.trim()) $('more-choices').open = true; });
-$('refresh').addEventListener('click', () => load());
+for (const id of ['refresh', 'again']) $(id).addEventListener('click', () => load());
 // Quick amounts: fill the box and work it out at once.
 for (const b of document.querySelectorAll('[data-burn]')) {
   b.addEventListener('click', () => { $('burn').value = b.dataset.burn; work(); });

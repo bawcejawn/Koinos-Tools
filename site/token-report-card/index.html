@@ -56,7 +56,6 @@
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. A grade is not advice.</p>
 
     <section class="app-card">
-      <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
       <h2>Is this token safe to buy?</h2>
       <div class="try-it">
       <div class="form">
@@ -84,7 +83,9 @@
           <button id="grade" type="button">Grade it</button>
         </div>
         <datalist id="known-tokens"></datalist>
+        <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
       </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
     <figure class="sample" data-until="results" aria-label="An example grade, not a real token">
       <figcaption class="sample-tag">Example, not a real token</figcaption>
       <p class="sample-big">Grade C: some risks</p>
@@ -92,7 +93,6 @@
       <ul><li><strong>✅ Its code is public</strong><span>good</span></li><li><strong>⚠️ One wallet holds 40%</strong><span>careful</span></li><li><strong>⛔ The owner can make more</strong><span>bad</span></li></ul>
     </figure>
       </div>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
 
       <section id="results" hidden>
         <div id="head" class="report-head answer"></div>
@@ -103,6 +103,10 @@
         </p>
         <h2>Why this grade</h2>
         <ul id="reasons" class="findings"></ul>
+        <details id="good-fold" hidden>
+          <summary id="good-count"></summary>
+          <ul id="good-reasons" class="findings"></ul>
+        </details>
         <section id="improve" class="improve" hidden>
           <h2>How this token's team can raise its grade</h2>
           <p id="improve-promise" class="hint"></p>

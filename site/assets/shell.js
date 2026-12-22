@@ -519,10 +519,10 @@ function networkLast(work) {
 // An example answer beside the box (<... class="sample" data-until="results">) leaves once the page shows a real one.
 function sampleUntilResult(main) {
   for (const sample of main.querySelectorAll('.sample[data-until]')) {
-    const real = document.getElementById(sample.dataset.until);
-    if (!real) continue;
-    const check = () => { sample.hidden = !real.hidden; };
-    new MutationObserver(check).observe(real, { attributes: true, attributeFilter: ['hidden'] });
+    const real = sample.dataset.until.split(' ').map((id) => document.getElementById(id)).filter(Boolean); // one id, or several
+    if (!real.length) continue;
+    const check = () => { sample.hidden = real.some((box) => !box.hidden); };
+    for (const box of real) new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['hidden'] });
     check();
   }
 }

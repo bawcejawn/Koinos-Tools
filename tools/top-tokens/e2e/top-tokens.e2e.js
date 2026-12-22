@@ -82,7 +82,9 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     await page.waitForFunction(() => document.querySelector('[data-sort="usd"]').closest('th').hidden);
-    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d/);
+    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d[\s\S]*KOIN in pools/);
+    assert.ok(await usdt.locator('a', { hasText: /^Swap$/ }).isVisible(), 'Swap is in reach without a sideways swipe');
+    assert.equal(await usdt.locator('a', { hasText: /^Chart$/ }).count(), 1);
     const wide = await page.$eval('.table-wrap', (w) => w.scrollWidth - w.clientWidth);
     assert.ok(wide <= 0, `the board is ${wide} px too wide`);
     assert.deepEqual(errors, []);

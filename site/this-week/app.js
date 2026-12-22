@@ -5,6 +5,7 @@
 import { PLAN_WORDS, summarizeWeek, validateWeek, voteUrl } from '../lib/tools/this-week/src/this-week.js';
 import { ageWords } from '../lib/tools/kit/src/age.js';
 import { afpSwap, report } from '../assets/viewer.js';
+import { labelCells } from '../assets/stack-table.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -24,6 +25,11 @@ function el(tag, props = {}, ...kids) {
 }
 
 const LOST = 'This week\'s numbers are not here right now. Try again later.';
+// Says what is wrong, and where a fresh list is meanwhile.
+function lost() {
+  ui.status.replaceChildren(LOST, ' Until then, see ', el('a', { href: '../new-on-koinos/', text: 'what is new on Koinos' }), '.');
+  ui.status.className = 'result bad';
+}
 const num = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
 const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 const usd = (x) => `$${num(x)}`;
@@ -114,15 +120,13 @@ async function load() {
     data = await getJson('data/week.json');
     if (validateWeek(data).length) throw new Error('damaged');
   } catch {
-    ui.status.textContent = LOST;
-    ui.status.className = 'result bad';
+    lost();
     return;
   }
   let w;
   try { w = summarizeWeek(data, Date.now()); } catch { w = undefined; }
   if (w === undefined) {
-    ui.status.textContent = LOST;
-    ui.status.className = 'result bad';
+    lost();
     return;
   }
   if (!w) {
@@ -139,7 +143,7 @@ async function load() {
       { value: w.fund ? String(w.fund.length) : 'Not read yet', label: 'open fund proposals' },
       { value: w.koindx ? usd(w.koindx.vol) : (w.koindxWait ? w.koindxWait.short : 'Soon'), label: 'traded on KoinDX' },
     ],
-    says: [top ? `The busiest contract was ${top.label || short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
+    says: [`${num(w.wallets)} wallet${w.wallets === 1 ? '' : 's'} sent ${num(w.tx)} transaction${w.tx === 1 ? '' : 's'}.`, top ? `The busiest contract was ${top.label || short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',
   });
   ui.status.textContent = `${day(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ` These numbers are old: last read ${ageWords(w.to)}.` : ''}`;
@@ -156,6 +160,7 @@ async function load() {
   let list = null;
   try { list = await getJson('../new-on-koinos/new.json'); } catch { /* counts say it did not load */ }
   drawNew(w, list);
+  for (const body of [ui.fund, ui.busy, ui.koindx]) labelCells(body);
 }
 
 load();

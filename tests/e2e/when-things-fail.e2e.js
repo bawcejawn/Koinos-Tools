@@ -94,11 +94,32 @@ test('pages say plainly what went wrong', { timeout: 5 * 60_000 }, async (t) => 
     await page.close();
   });
 
+  await t.test('nodes down: community polls says so plainly, forgets it for another job, and its example can be tried', async () => {
+    const { page, errors } = await open('community-polls/');
+    await page.route(/api\.koinos|127\.0\.0\.1:8280/, (route) => route.abort('internetdisconnected'));
+    await page.click('nav.jobs [data-name="vote"]');
+    await page.click('#poll-try [data-try="up"]');
+    assert.equal(await page.textContent('#try-up'), '19');
+    assert.match(await page.textContent('#try-says'), /only the example: nothing was sent/);
+    await page.fill('#poll', '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis');
+    await page.click('#open-poll');
+    await says(page, 'setup-status', '^Could not reach a Koinos node');
+    await page.click('nav.jobs [data-name="make"]');
+    assert.equal(await page.textContent('#setup-status'), '');
+    await page.click('nav.jobs [data-name="vote"]');
+    await page.evaluate(() => { const n = document.getElementById('network'); n.value = 'local'; n.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.click('#open-poll');
+    await says(page, 'setup-status', '^No test chain is answering on this computer\\. Start one here, then try again\\.$');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   await t.test('nodes down: the burn calculator says the chain did not load, not "still reading"', async () => {
     const { page, errors } = await open('burn-rewards/');
-    await says(page, 'network', '^Could not read the chain');
+    await says(page, 'status', '^Could not (reach a Koinos node|read the chain)');
     await page.click('button[type="submit"]');
-    await says(page, 'status', '^The chain did not load');
+    await says(page, 'status', '^Could not (reach a Koinos node|read the chain)');
+    assert.equal(await page.isVisible('#again'), true, 'the button that tries again is there');
     assert.deepEqual(errors, []);
     await page.close();
   });

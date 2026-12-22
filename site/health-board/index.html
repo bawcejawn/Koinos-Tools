@@ -20,6 +20,7 @@
   <meta name="description" content="Is Koinos running well right now? Checks the public Koinos nodes and block producers, with alerts, and keeps the ranked public node list apps use to switch nodes.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="public-list.js"></script>
@@ -67,8 +68,10 @@
     </div>
     <p id="watch-note" class="hint" aria-live="polite"></p>
 
+    <details id="every">
+      <summary>See every node and producer</summary>
     <h3>Nodes</h3>
-    <table>
+    <table class="stack">
       <thead><tr><th>Node</th><th>Status</th><th>Newest block</th><th>Block made</th><th>Answer time</th><th>Up (2 weeks of checks)</th><th></th></tr></thead>
       <tbody id="nodes"></tbody>
     </table>
@@ -88,6 +91,7 @@
       address that made it, and a producer's share of blocks follows the VHP it holds, plus luck. Koinos has no fixed
       schedule, so no block is "missed": a card says "fewer blocks than its VHP suggests" only when the gap is bigger
       than normal luck. Two weeks of checks show how often it was making blocks.</p>
+    </details>
 
     <details>
       <summary>What the scheduled check found</summary>
@@ -115,7 +119,8 @@
     <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
     </details>
 
-    <h2 id="public-list">Public node list</h2>
+    <details id="public-list">
+      <summary>Public node list: which node an app should use</summary>
     <p>The order apps should use, best first, from the scheduled checks: working now, then most time up over the last day,
       then fastest. Apps read it from one small file and move to the next node when one fails.</p>
     <table>
@@ -123,6 +128,7 @@
       <tbody id="app-order"><tr><td colspan="5">Loading…</td></tr></tbody>
     </table>
     <p id="published" class="hint" aria-live="polite"></p>
+    </details>
 
     <details>
       <summary>For app builders: use this list in your app</summary>

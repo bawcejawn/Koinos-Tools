@@ -11,7 +11,7 @@ import { bytesToBase64url, base58Decode } from '../../upgrade-transparency/src/u
 import { buildKnowledge, encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 import {
-  KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatUsd, formatUsdPrice,
+  KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatUsdShort, withCommas, formatUsd, formatUsdPrice,
   readHoldings, readPortfolio, readPrices, revalue, valueHoldings,
 } from '../src/portfolio.js';
 
@@ -43,7 +43,7 @@ test('prices: a pool that cannot be read is named, the others still count', asyn
   const pool = (await readPrices(fixtureNode(), [VETH])).pools[VETH].address;
   const p = await readPrices(fixtureNode({ fail: new Set([pool]) }), [VETH]);
   assert.equal(p.pools[VETH], undefined);
-  assert.match(p.problems[0], new RegExp(`KoinDX pool for ${VETH}: node down`));
+  assert.match(p.problems[0], new RegExp(`^The KoinDX pool of ${VETH} could not be read, so its price may be missing\\.`));
   assert.ok(p.koinUsd);
 });
 
@@ -92,9 +92,9 @@ test('values: pool price, what selling really pays, thin pools, dollars, totals'
   assert.equal(by.vUSDT.usd, 25, 'a bridged dollar is one dollar');
   assert.ok(Math.abs(by.KOIN.usd - 1000 * prices.koinUsd.price) < 1e-9);
   // vETH: the pool price says ~122,733 KOIN, but the pool is small: selling pays ~74% less.
-  assert.equal(formatKoin(by.vETH.koinValue), '122733.4333 KOIN');
+  assert.equal(formatKoin(by.vETH.koinValue), '122,733.4333 KOIN');
   assert.ok(by.vETH.impactPct > 70);
-  assert.match(by.vETH.notes.map((n) => n.text).join(' '), /Selling all of it there would pay about 31531\.\d+ KOIN \(74\.3% less/);
+  assert.match(by.vETH.notes.map((n) => n.text).join(' '), /Selling all of it there would pay about 31,531\.\d{1,4} KOIN \(74\.3% less/);
   assert.ok(by.VHP.impactPct < 1);
   assert.ok(by.VHP.notes.every((n) => !/Selling/.test(n.text)));
   assert.equal(totals.koin, rows.reduce((a, r) => a + r.koinValue, 0n));
@@ -251,6 +251,10 @@ test('formatting', () => {
   assert.equal(formatUsdPrice(2), '$2.00');
   assert.equal(formatKoin(123456789n), '1.2346 KOIN');
   assert.equal(formatKoin(5n), '0.00000005 KOIN');
+  assert.equal(withCommas('1234.56789'), '1,234.56789', 'never inside the decimals');
+  assert.equal(formatUsdShort(1908.42), '$1,908');
+  assert.equal(formatUsdShort(999.4), '$999.40');
+  assert.equal(formatUsdShort(0.004), '< $0.01');
   assert.equal(formatKoin(null), '–');
 });
 

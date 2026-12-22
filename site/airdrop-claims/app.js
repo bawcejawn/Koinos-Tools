@@ -759,6 +759,7 @@ const upgrades = mountUpgradePanel($('upgrade-panel'), {
   accounts: () => setup.accounts, signerFor: (a) => kondorSigner(a, upgradeContract()),
 });
 $('setup-box').addEventListener('toggle', () => { if ($('setup-box').open) upgrades.refresh(); });
+for (const id of ['network', 'contract', 'custom-url']) $(id).addEventListener('change', () => upgrades.refresh());
 
 async function setupNode() {
   const choice = $('network').value;

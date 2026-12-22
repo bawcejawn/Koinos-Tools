@@ -5,6 +5,7 @@
 import {
   FORMAT, LIMITS, linkLabel, makeLogo, profileLink, profileMessage, readListed, readProfileLink, signProfile, verifyProfile,
 } from '../lib/tools/token-profile/src/token-profile.js';
+import { addTokenPicker } from '../assets/token-picker.js';
 import { afpSwap } from '../assets/viewer.js';
 import { kondorAccounts, usingPocket, walletSigner } from '../assets/wallet.js';
 
@@ -89,8 +90,20 @@ function drawDirectory(dropped) {
     r.profile.about ? el('p', { class: 'hint', text: r.profile.about }) : null)));
   $('directory-note').textContent = state.listed.length
     ? `${state.listed.length} profile${state.listed.length === 1 ? '' : 's'}, each checked just now in your browser.${dropped ? ` ${dropped} did not check out and are hidden.` : ''}`
-    : 'No profiles are listed yet. Be the first: make yours below.';
+    : 'No profiles are listed yet. Be the first: press “Make my token\'s page”.';
 }
+
+// Two jobs, one at a time. A link to #make, here or from another page, opens the second.
+function pickJob(name) {
+  for (const b of $('jobs').querySelectorAll('[data-job-for]')) b.setAttribute('aria-pressed', String(b.dataset.jobFor === name));
+  $('check-card').hidden = name !== 'check';
+  $('make').hidden = name !== 'make';
+}
+for (const b of $('jobs').querySelectorAll('[data-job-for]')) b.addEventListener('click', () => pickJob(b.dataset.jobFor));
+const followHash = () => { if (location.hash === '#make') pickJob('make'); };
+window.addEventListener('hashchange', followHash);
+followHash();
+addTokenPicker($('token'));
 
 async function start() {
   const params = new URLSearchParams(location.search);

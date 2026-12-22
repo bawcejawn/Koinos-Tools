@@ -28,7 +28,7 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🔔</span><h1>Contract upgrades</h1></div>
-    <p class="tagline">See which contracts changed, and who can change them.</p>
+    <p class="tagline">See who can change a contract, and whether anyone did.</p>
     <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Live from the chain</li></ul>
   </header>
   <main class="guide">
@@ -46,25 +46,35 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li><strong>Check any contract:</strong> paste its address or pick a token. You see who can change it, and every change so far. Try:
-        <span class="demos" id="demos">
-          <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
-          <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
-        </span></li>
+      <li><strong>Check any contract:</strong> paste its address or pick a token. You see who can change it, and every change so far.</li>
       <li><strong>Watched contracts:</strong> <span class="ok">✓</span> nothing unexpected changed, <span class="bad">⚠</span> something did.</li>
       <li><strong>Announced:</strong> new contracts and upgrades projects told us about first.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
 
+    <section class="app-card" aria-label="Check a contract">
     <h2>Can someone change this contract?</h2>
+    <div class="try-it">
     <div class="form">
       <label for="address">Contract address</label>
       <div class="row">
         <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="check" type="button">Check</button>
       </div>
+      <p class="hint">Or try <span class="demos" id="demos">
+          <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
+          <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
+        </span></p>
     </div>
-    <div id="answer" class="result" role="status" aria-live="polite"></div>
+    <figure class="sample" data-until="answer" aria-label="An example answer, not a real contract">
+      <figcaption class="sample-tag">Example, not a real contract</figcaption>
+      <p class="sample-big">Yes, one key can change it</p>
+      <p>Whoever holds that key can swap the code at any time, with no notice.</p>
+      <ul><li><strong>🔒 Sealed</strong><span>nobody can</span></li><li><strong>🗳️ Governance vote</strong><span>block producers</span></li><li><strong>🔑 Owner key</strong><span>one person</span></li></ul>
+    </figure>
+    </div>
+    <div id="answer" class="result" hidden role="status" aria-live="polite"></div>
+    </section>
 
     <h2>Watched contracts <span id="count" class="hint"></span></h2>
     <p id="watch-summary" class="result" role="status" aria-live="polite"></p>
