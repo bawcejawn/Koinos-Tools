@@ -1,6 +1,6 @@
 // Community polls on a real local chain in Docker: made and used through the same code the web page uses (set up,
 // questions, thumbs up and down, token-weighted votes and recounts, owner hand-over), every refusal the contract
-// promises, the two-key upgrade (with a TEST ONLY short-window build), attacks, and the page.
+// promises, a clean and proven set-up, the sealed code, attacks, and the page.
 // Never touches mainnet. Not part of "npm test". Run it with:
 //   npm run test:community-polls   (needs Docker; builds the contract first)
 //
@@ -20,7 +20,7 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { POLLS_ABI } from '../src/abi.js';
-import { buildAttackContract, buildShortWindowPoll } from './build-test-contracts.js';
+import { buildAttackContract } from './build-test-contracts.js';
 import {
   NEW_POLLS_ON_MAINNET, RESULTS_NOTE, TEMPLATE_SHA256, buildDeployOperations, buildOpenOperations, buildVoteOperations, deployPoll, listItems, readItem, readPoll, readVote,
   sendPollAction,
@@ -31,7 +31,6 @@ const RPC_PORT = 8540;
 const WASM = new URL('../contract/build/community-polls.wasm', import.meta.url);
 const E8 = 10n ** 8n;
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   assert.ok(existsSync(WASM), 'build the contract first: npm run build:polls-contract');
@@ -45,8 +44,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   });
 
   const runDir = mkdtempSync(join(tmpdir(), 'community-polls-test-'));
-  // started 3 days in the past, so the upgrade test can skip the 24-hour notice (AB-034)
-  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -3 * 86_400_000, log: (m) => t.diagnostic(m) });
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
   t.after(async () => {
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
@@ -128,8 +126,11 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     t.diagnostic(`make a poll used ${d.rcUsed} rc`);
     const r = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(r.ok, true, r.reason);
-    assert.deepEqual(r.settings, { name: 'Bakery club', owner: O, pendingOwner: '', template: 'koinos-tools-polls/1', itemCount: 0n });
-    assert.deepEqual(r.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 });
+    const { setupTransaction, setupHeight, ...rest } = r.settings;
+    assert.deepEqual(rest, { name: 'Bakery club', owner: O, pendingOwner: '', template: 'koinos-tools-polls/2', itemCount: 0n });
+    assert.equal(`0x${Buffer.from(utils.decodeBase64url(setupTransaction)).toString('hex')}`, d.transactionId, 'the poll saved its set-up transaction');
+    assert.ok(setupHeight > 0n);
+    assert.equal(r.proven, true);
     await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode, network: 'test', form }), /already has a contract/);
   });
 
@@ -156,15 +157,14 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     }
   });
 
-  await t.test('a poll uploaded the unsafe way (key keeps its powers) is refused by the page code', async () => {
-    const other = await chain.newAccount({ koin: '500', token: '0' });
-    other.provider = provider;
-    const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsafe', owner: O });
-    ops[0].upload_contract.authorizes_upload_contract = false;
-    assert.equal(await raw(other, ops), 'ok');
-    const r = await readPoll({ nodeUrl, provider, address: other.getAddress() });
-    assert.equal(r.ok, false);
-    assert.match(r.reason, /safe way/);
+  await t.test('a poll uploaded the unsafe way (key keeps its powers) is refused by the contract', async () => {
+    for (const flag of ['authorizes_call_contract', 'authorizes_transaction_application', 'authorizes_upload_contract']) {
+      const other = await chain.newAccount({ koin: '500', token: '0' });
+      other.provider = provider;
+      const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsafe', owner: O });
+      ops[0].upload_contract[flag] = false;
+      assert.match(await raw(other, ops), /all three 'authorizes' options/, flag);
+    }
   });
 
   await t.test('questions: only the owner opens them, with checked text and rules', async () => {
@@ -267,7 +267,6 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await raw(alice, [await relayed(await op(P, 'get_settings'))]), 'ok', 'the relay works for calls that need nobody\'s signature');
     assert.match(await raw(alice, [await relayed((await buildVoteOperations(P, { id: 1n, voter: A, choice: 1 }))[0])]), /must call this directly/);
     assert.match(await raw(owner, [await relayed((await buildOpenOperations(P, { question: 'Relayed', link: '', mode: 0, token: '' }))[0])]), /must call this directly/);
-    assert.match(await raw(owner, [await relayed(await op(P, 'announce_upgrade'))]), /must call this directly/);
   });
 
   await t.test('attack: a smart wallet that calls back into vote while voting gets "busy", and the totals stay right', async () => {
@@ -299,14 +298,10 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(p.settings.pendingOwner, B);
     await assert.rejects(act(carol, { action: 'accept_owner' }), /not offered to this wallet/);
     assert.match(await raw(carol, [await op(P, 'accept_owner')]), /not signed by the offered owner/);
-    // the owner announces an upgrade; the hand-over cancels it
-    await act(owner, { action: 'announce_upgrade' });
-    assert.ok((await readPoll({ nodeUrl, provider, address: P })).upgrade.announcedAt > 0);
     await act(bob, { action: 'accept_owner' });
     p = await readPoll({ nodeUrl, provider, address: P });
     assert.equal(p.settings.owner, B);
     assert.equal(p.settings.pendingOwner, '');
-    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 }, 'a new owner starts with no announced upgrade');
     await assert.rejects(act(owner, { action: 'open', form: { question: 'Still mine?' } }), /Only the poll's owner/);
     assert.match(await raw(owner, (await buildOpenOperations(P, { question: 'x', link: '', mode: 0, token: '' }))), /not signed by the owner/);
     await act(bob, { action: 'open', form: { question: 'New owner asks' } });
@@ -316,70 +311,17 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal((await readPoll({ nodeUrl, provider, address: P })).settings.pendingOwner, '');
   });
 
-  await t.test('two-key upgrade: needs the owner\'s announcement, the owner paying AND the poll key, once', async () => {
+  await t.test('sealed: no new code and no action as the poll, whoever signs', async () => {
     const [upload] = await buildDeployOperations(P, bytecode, { name: 'x', owner: B });
     const u = { upload_contract: upload.upload_contract };
-    // no announcement: refused even with both keys
-    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
-    const a = await act(bob, { action: 'announce_upgrade' });
-    assert.ok(a.poll.upgrade.announcedAt > 0);
-    assert.equal(a.poll.upgrade.allowedFrom - a.poll.upgrade.announcedAt, 24 * 3600 * 1000, '24 hours of notice');
-    assert.equal(a.poll.upgrade.allowedUntil - a.poll.upgrade.allowedFrom, 24 * 3600 * 1000, 'then a 24-hour window');
-    // AB-034: not during the notice, even with both keys (voters get the warning first)
-    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok', 'no upload during the notice');
-    await assert.rejects(act(alice, { action: 'announce_upgrade' }), /Only the poll's owner/);
-    // calling authorize directly (owner pays, poll key co-signs) is refused and can't use up the announcement
-    const direct = { call_contract: { contract_id: P, entry_point: 0x4a2dbd90, args: utils.encodeBase64url(new Uint8Array([0x08, 0x02])) } };
-    const directResult = await raw(bob, [direct], { cosigners: [pollKey] });
-    t.diagnostic(`direct authorize call: ${directResult.slice(0, 120)}`);
-    assert.notEqual(directResult, 'ok');
-    assert.ok((await readPoll({ nodeUrl, provider, address: P })).upgrade.announcedAt > 0, 'still announced');
-    // the poll key can't act as the poll: not even a vote with the poll as voter
-    assert.notEqual(await raw(pollKey, await buildVoteOperations(P, { id: 1n, voter: P, choice: 1 })), 'ok');
-    // the poll key alone (paying itself) is refused; the owner alone is refused; a third wallet paying is refused
+    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok', 'the owner and the poll key together');
     assert.notEqual(await raw(pollKey, [u]), 'ok');
     assert.notEqual(await raw(bob, [u]), 'ok');
-    assert.notEqual(await raw(carol, [u], { cosigners: [pollKey] }), 'ok');
-    // owner pays and signs, poll key co-signs, after the notice: allowed, once
-    await chain.skipTime(24 * 3600 * 1000 + 5000);
-    assert.equal(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
-    let p = await readPoll({ nodeUrl, provider, address: P });
-    assert.equal(p.ok, true, 'the same published build: still accepted');
-    assert.deepEqual(p.upgrade, { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 }, 'the window closed after the upload');
-    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok', 'one announcement, one upload');
-    // storage survived the upload
-    assert.equal((await readItem({ provider, address: P, id: 1n })).question, 'Rye bread on Mondays?');
-    // cancel closes the window
-    await act(bob, { action: 'announce_upgrade' });
-    await act(bob, { action: 'cancel_upgrade' });
-    await chain.skipTime(24 * 3600 * 1000 + 5000);
-    assert.notEqual(await raw(bob, [u], { cosigners: [pollKey] }), 'ok');
-    p = await readPoll({ nodeUrl, provider, address: P });
+    assert.notEqual(await raw(pollKey, await buildVoteOperations(P, { id: 1n, voter: P, choice: 1 })), 'ok');
+    const p = await readPoll({ nodeUrl, provider, address: P });
+    assert.equal(p.proven, true);
     assert.equal(p.codeSha256, TEMPLATE_SHA256);
-  });
-
-  await t.test('two-key upgrade (TEST ONLY short-window build): an upload after the window is refused; other code is refused by the page', async () => {
-    const short = buildShortWindowPoll();
-    assert.notEqual(createHash('sha256').update(short).digest('hex'), TEMPLATE_SHA256);
-    const key = await chain.newAccount({ koin: '500', token: '0' });
-    key.provider = provider;
-    const S = key.getAddress();
-    assert.equal(await raw(key, await buildDeployOperations(S, short, { name: 'Short', owner: O })), 'ok');
-    assert.equal((await readPoll({ nodeUrl, provider, address: S })).ok, false, 'the page code never accepts the test build');
-    assert.equal(await raw(owner, [await op(S, 'announce_upgrade')]), 'ok');
-    const announced = Number((await pollC(S).functions.get_upgrade({})).result.announced_at);
-    while (Number((await provider.getHeadInfo()).head_block_time) < announced + 8000) await sleep(1500);
-    const [upload] = await buildDeployOperations(S, bytecode, { name: 'x', owner: O });
-    assert.notEqual(await raw(owner, [upload], { cosigners: [key] }), 'ok', 'the window closed');
-    // inside a fresh window the owner + poll key can upload the published build; the page then accepts the poll
-    assert.equal(await raw(owner, [await op(S, 'announce_upgrade')]), 'ok');
-    assert.notEqual(await raw(owner, [upload], { cosigners: [key] }), 'ok', 'not during the notice');
-    const again = Number((await pollC(S).functions.get_upgrade({})).result.announced_at);
-    while (Number((await provider.getHeadInfo()).head_block_time) < again + 2500) await sleep(1000);
-    assert.equal(await raw(owner, [upload], { cosigners: [key] }), 'ok');
-    const r = await readPoll({ nodeUrl, provider, address: S });
-    assert.equal(r.ok, true, r.reason);
-    assert.equal(r.settings.name, 'Short');
+    assert.equal((await readItem({ provider, address: P, id: 1n })).question, 'Rye bread on Mondays?');
   });
 
   await t.test('lists: newest first, paged, oldest first', async () => {

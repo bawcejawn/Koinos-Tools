@@ -13,28 +13,32 @@ import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
-  readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
+  readTokenMeta, sha256Hex, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
 import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, POLLS_ABI } from './abi.js';
+import { checkSetupProof } from '../../token-lock/src/lock.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
 
-export const TEMPLATE = 'koinos-tools-polls/1';
+export const TEMPLATE = 'koinos-tools-polls/2';
 // SHA-256 of every community polls build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0': TEMPLATE,
+  'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0': 'koinos-tools-polls/1',
+  'dc52be2a3fa7cec9d7ef6afa755bef6600a47bd03018325d6a7f4b4d62ce6a1d': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
-// Builds that can't prove how they were set up. While the newest build is one of them, new polls on mainnet are paused.
+// Builds that can't prove how they were set up, or whose code can change later. While the newest build is one of them,
+// new polls on mainnet are paused.
 const UNPROVEN = new Set(['bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0']);
 export const provesSetup = (sha) => Boolean(TEMPLATE_CODE[sha]) && !UNPROVEN.has(sha);
+// The builds a proven poll may have been set up with.
+const SETUP_CODE = Object.freeze(Object.fromEntries(Object.entries(TEMPLATE_CODE).filter(([sha]) => provesSetup(sha))));
 export const NEW_POLLS_ON_MAINNET = provesSetup(TEMPLATE_SHA256);
 export const PAUSED_NOTE = 'New polls on Koinos mainnet are paused until the next version of the poll code. You can still make one on a test chain.';
-export const RESULTS_NOTE = 'This version of the poll code can\'t prove how the poll was set up, so its results are only as honest as whoever made it. Don\'t use it for decisions that matter.';
+export const RESULTS_NOTE = 'This version of the poll code can\'t prove how the poll was set up, and its owner and key together could change it, so its results are only as honest as whoever made it. Don\'t use it for decisions that matter.';
 
 export const CHOICES = Object.freeze({ 0: 'none', 1: 'up', 2: 'down' });
 export const MODES = Object.freeze({ 0: 'one wallet, one vote', 1: 'token balance' });
-export const UPGRADE_WINDOW_MS = 24 * 3600 * 1000;
 const plain = (s, max = 200) => String(s ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
 
 const pollContract = (address, provider) => new Contract({ id: address, abi: POLLS_ABI, provider });
@@ -48,6 +52,8 @@ export function normalizeSettings(s = {}) {
     pendingOwner: s.pending_owner ?? '',
     template: s.template ?? '',
     itemCount: BigInt(s.item_count ?? 0),
+    setupTransaction: s.setup_transaction ?? '',
+    setupHeight: BigInt(s.setup_height ?? 0),
   };
 }
 
@@ -66,13 +72,11 @@ export function normalizeItem(i = {}) {
   };
 }
 
-export function normalizeUpgrade(u = {}) {
-  return { announcedAt: Number(u.announced_at ?? 0), allowedFrom: Number(u.allowed_from ?? 0), allowedUntil: Number(u.allowed_until ?? 0) };
-}
-
 /**
  * Checks the address is a Koinos Tools poll put on the chain the safe way and set up, and reads it. proven: its clean
- * set-up was checked too (no build can show that yet, so its results are only as honest as its maker).
+ * set-up was checked too: one transaction on the chain put a sealed build here, with every safety switch on, and set
+ * it up on an empty address. A sealed build that fails that check is refused. The first build can't show it, so its
+ * results are only as honest as whoever made it.
  */
 export async function readPoll({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
@@ -80,7 +84,7 @@ export async function readPoll({ nodeUrl, provider, address }) {
   if (!state.exists) return { ok: false, reason: 'No contract at this address on this network.' };
   const template = TEMPLATE_CODE[state.codeSha256];
   if (!template) {
-    return { ok: false, codeSha256: state.codeSha256, reason: 'This contract is not a community polls build published by Koinos Tools (if it was a poll, its owner may have uploaded new code).' };
+    return { ok: false, codeSha256: state.codeSha256, reason: 'This contract is not a community polls build published by Koinos Tools (a poll of the first version can be changed by its owner and key together).' };
   }
   if (!state.flags?.upload || !state.flags?.call || !state.flags?.transaction) {
     return { ok: false, codeSha256: state.codeSha256, template, reason: 'This poll was not put on the chain the safe way: its key could still change it alone. Don\'t use it.' };
@@ -88,8 +92,17 @@ export async function readPoll({ nodeUrl, provider, address }) {
   const c = pollContract(address, provider);
   const settings = normalizeSettings((await c.functions.get_settings({})).result);
   if (!settings.owner) return { ok: false, codeSha256: state.codeSha256, template, reason: 'This poll was never set up.' };
-  const upgrade = normalizeUpgrade((await c.functions.get_upgrade({})).result);
-  return { ok: true, codeSha256: state.codeSha256, template, settings, upgrade, proven: false };
+  if (provesSetup(state.codeSha256)) {
+    let proof;
+    try {
+      proof = await checkSetupProof(provider, address, settings, { initializeEntry: ENTRY.initialize, codes: SETUP_CODE });
+    } catch (e) {
+      proof = { ok: false, unread: true, reason: `Its set-up could not be checked on this node, so try again (${e.message}).` };
+    }
+    if (!proof.ok) return { ok: false, codeSha256: state.codeSha256, template, reason: proof.unread ? proof.reason : `${proof.reason} Don't use it: it may hold votes nobody cast.` };
+    return { ok: true, codeSha256: state.codeSha256, template, settings, proven: true };
+  }
+  return { ok: true, codeSha256: state.codeSha256, template, settings, proven: false };
 }
 
 export async function readItem({ provider, address, id }) {
@@ -112,22 +125,16 @@ export async function readVote({ provider, address, id, voter }) {
 const pct = (part, whole) => (whole === 0n ? '0%' : `${(Number((part * 10000n) / whole) / 100).toFixed(2).replace(/\.?0+$/, '')}%`);
 const utc = (ms) => `${new Date(ms).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 
-/** The poll's owner and upgrade state in plain words. now: chain time (ms). proven: from readPoll. */
-export function describePoll(settings, upgrade, now = Date.now(), proven = false) {
+/** The poll in plain words, as a list of lines. proven: from readPoll. */
+export function describePoll(settings, proven = false) {
   const lines = [
     ...(proven ? [] : [RESULTS_NOTE]),
     `Owner (the only one who can ask questions): ${settings.owner}.`,
     `Questions so far: ${settings.itemCount}.`,
   ];
   if (settings.pendingOwner) lines.push(`The owner offered the owner role to ${settings.pendingOwner}; it changes only when that wallet accepts.`);
-  const open = upgrade && upgrade.announcedAt > 0 && now <= upgrade.allowedUntil;
-  if (open) {
-    lines.push(upgrade.allowedFrom > now
-      ? `WARNING: the owner announced new code. It can be uploaded from ${utc(upgrade.allowedFrom)} (in ${timeLeft(upgrade.allowedFrom - now)}) until ${utc(upgrade.allowedUntil)}, with the poll address's key too.`
-      : `WARNING: the owner announced new code. It can be uploaded until ${utc(upgrade.allowedUntil)} (in ${timeLeft(upgrade.allowedUntil - now)}), with the poll address's key too.`);
-  }
-  else lines.push('New code needs two keys: the owner announces it, then, 24 to 48 hours later, the poll address\'s own key signs the upload. None is announced now.');
-  return { upgradeOpen: Boolean(open), lines };
+  if (proven) lines.push('Its code can never change, and its set-up was checked: it started with no questions and no votes.');
+  return lines;
 }
 
 /** One question in plain words. meta: the token's info for mode 1. Returns { title, lines }. */
@@ -204,9 +211,9 @@ export const buildOwnerOperations = (poll, fn, value = '') => one(poll, fn, fn =
 
 export const ACTIONS = Object.freeze({
   open: 'Ask a question', rule: 'Change a rule', vote: 'Vote', recount: 'Recount',
-  propose_owner: 'Offer the owner role', accept_owner: 'Accept the owner role', announce_upgrade: 'Announce new code', cancel_upgrade: 'Cancel new code',
+  propose_owner: 'Offer the owner role', accept_owner: 'Accept the owner role',
 });
-const OWNER_ONLY = new Set(['open', 'rule', 'propose_owner', 'announce_upgrade', 'cancel_upgrade']);
+const OWNER_ONLY = new Set(['open', 'rule', 'propose_owner']);
 const VOTE_WORDS = Object.freeze({ up: 1, down: 2, none: 0 });
 
 /**
@@ -249,7 +256,7 @@ export function checkPollAction({ action, network, verified = [], allowUnverifie
 /**
  * Checks and sends one action on a poll, signed in the person's own wallet. action: 'open' { form } |
  * 'rule' { id, mode, token } | 'vote' { id, choice: 'up' | 'down' | 'none' } | 'recount' { id, voter } |
- * 'propose_owner' { newOwner } | 'accept_owner' | 'announce_upgrade' | 'cancel_upgrade'.
+ * 'propose_owner' { newOwner } | 'accept_owner'.
  * A token-weighted question runs its token's code in your transaction: on mainnet a token off the verified list
  * needs the person's ticked risk box (allowUnverified). expect: what the person was shown; refused if it differs.
  */
@@ -316,7 +323,7 @@ export async function sendPollAction({
 /**
  * Puts a new poll on the chain from a NEW, empty account (its address becomes the poll's), with its name and owner,
  * in one transaction. payerSigner (optional): another wallet that pays the Mana, so no KOIN has to go to the new
- * account, where it would stay for good. Keep that account in your wallet: its key is the second key any future code upgrade needs.
+ * account, where it would stay for good. The poll's code is then sealed for good.
  * Returns { poll, transactionId, blockNumber, rcUsed, settings }.
  */
 export async function deployPoll({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
@@ -325,7 +332,7 @@ export async function deployPoll({ provider, nodeUrl, signer, payerSigner, bytec
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
-  if (!TEMPLATE_CODE[sha]) throw new Error(`The poll code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
+  if (sha !== TEMPLATE_SHA256) throw new Error(`The poll code is not a build published by Koinos Tools (fingerprint ${sha.slice(0, 12)}…). Reload the page. Nothing was sent.`);
   const poll = signer.getAddress();
   const { args, problems } = readSetupForm(form ?? {});
   if (args.owner === poll) problems.push('The owner must be your own wallet, not the new poll account.');

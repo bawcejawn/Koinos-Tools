@@ -36,15 +36,6 @@
       "entry-point": "0x3bca4fe5",
       "read-only": true
     },
-    "get_upgrade": {
-      "argument": "polls.empty_object",
-      "return": "polls.upgrade_info",
-      "description": "When the owner announced new code, and until when it may be uploaded (0 = none)",
-      "entry_point": 3966356193,
-      "read_only": true,
-      "entry-point": "0xec69cae1",
-      "read-only": true
-    },
     "initialize": {
       "argument": "polls.initialize_args",
       "return": "polls.empty_object",
@@ -107,24 +98,6 @@
       "read_only": false,
       "entry-point": "0xdaae8834",
       "read-only": false
-    },
-    "announce_upgrade": {
-      "argument": "polls.empty_object",
-      "return": "polls.upgrade_info",
-      "description": "Owner: allow ONE upload of new code from 24 hours from now, for 24 hours, which also needs the poll address's signature",
-      "entry_point": 2070732242,
-      "read_only": false,
-      "entry-point": "0x7b6cddd2",
-      "read-only": false
-    },
-    "cancel_upgrade": {
-      "argument": "polls.empty_object",
-      "return": "polls.upgrade_info",
-      "description": "Owner: close the upload window",
-      "entry_point": 187647932,
-      "read_only": false,
-      "entry-point": "0x0b2f47bc",
-      "read-only": false
     }
   },
   "events": {
@@ -139,10 +112,6 @@
     "polls.settings_event": {
       "type": "polls.settings",
       "argument": "polls.settings"
-    },
-    "polls.upgrade_event": {
-      "type": "polls.upgrade_info",
-      "argument": "polls.upgrade_info"
     }
   },
   "koilib_types": {
@@ -235,6 +204,17 @@
               "item_count": {
                 "type": "uint64",
                 "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 6
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 7,
                 "options": {
                   "jstype": "JS_STRING"
                 }
@@ -462,31 +442,6 @@
               "weight": {
                 "type": "uint64",
                 "id": 4,
-                "options": {
-                  "jstype": "JS_STRING"
-                }
-              }
-            }
-          },
-          "upgrade_info": {
-            "fields": {
-              "announced_at": {
-                "type": "uint64",
-                "id": 1,
-                "options": {
-                  "jstype": "JS_STRING"
-                }
-              },
-              "allowed_until": {
-                "type": "uint64",
-                "id": 2,
-                "options": {
-                  "jstype": "JS_STRING"
-                }
-              },
-              "allowed_from": {
-                "type": "uint64",
-                "id": 3,
                 "options": {
                   "jstype": "JS_STRING"
                 }
