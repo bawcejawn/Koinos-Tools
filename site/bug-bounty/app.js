@@ -87,6 +87,7 @@ function card(b) {
 function draw() {
   const shown = ui.show.value === 'all' ? all : all.filter((b) => b.status === 'open');
   ui.list.replaceChildren(...shown.map(card));
+  $('example').hidden = shown.length > 0; // the example stands in only while there is no real one
   if (!shown.length) ui.list.append(el('p', all.length ? 'No open bounties right now. Choose "All" to see closed ones.' : 'No bounties posted yet. Running a Koinos project? Press Post a bounty.', 'hint'));
 }
 

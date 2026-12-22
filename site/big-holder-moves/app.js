@@ -147,7 +147,7 @@ async function fillPicker() {
   ui.pick.replaceChildren(new Option('Choose…', ''), ...verified.map((t) => new Option(`${t.symbol} (${t.name})`, t.address)));
 }
 
-ui.pick.addEventListener('change', () => { if (ui.pick.value) ui.address.value = ui.pick.value; });
+ui.pick.addEventListener('change', () => { if (!ui.pick.value) return; ui.address.value = ui.pick.value; check(); });
 ui.check.addEventListener('click', check);
 ui.more.addEventListener('click', more);
 ui.min.addEventListener('change', () => { if (state.read) draw(); });

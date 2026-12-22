@@ -62,6 +62,7 @@ test('swap links page', { timeout: 5 * 60_000 }, async (t) => {
     await page.selectOption('#theme', 'light');
     assert.match(await page.textContent('#embed'), /theme=light/);
     assert.deepEqual(afp, [], 'nothing from afewpools.com before the click');
+    await page.click('#for-site > summary');
     await page.click('#preview');
     await page.waitForSelector('#preview-box iframe');
     assert.equal(await page.getAttribute('#preview-box iframe', 'sandbox'), 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
