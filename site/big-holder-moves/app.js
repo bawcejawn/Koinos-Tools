@@ -40,8 +40,6 @@ function el(tag, text = '', cls = '') {
 let site = null;
 async function loadLists() {
   if (!site) site = await loadSiteFiles(new URL('../', location.href).href).catch(() => ({ files: {}, notes: [] }));
-  // The KoinDX pools are a list of their own: without it a sell there would look like a move between wallets.
-  site.pairs ??= await fetch('../known-contracts/koindx-pairs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return site;
 }
 
@@ -118,8 +116,8 @@ async function check() {
     const knowledge = buildKnowledge({ chainId, ...lists.files });
     Object.assign(state, {
       reader, token, info, read: newState(token),
-      pools: poolsOf(token, isMainnetChainId(chainId) ? lists.pairs : null),
-      unread: poolsUnread(isMainnetChainId(chainId), lists.pairs),
+      pools: poolsOf(token, isMainnetChainId(chainId) ? lists.files.koindxPairs : null),
+      unread: poolsUnread(isMainnetChainId(chainId), lists.files.koindxPairs),
       names: knowledge.names,
     });
     say('Reading the token\'s recent moves…');
