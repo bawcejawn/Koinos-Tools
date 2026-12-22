@@ -179,6 +179,9 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.deepEqual(await checkWalletAllowances({ provider, address: W, info: clean.info, network: 'test' }).then((r) => [r.rows.length, r.complete]), [0, true]);
     assert.equal(await paymentTokenProblem({ provider, address: W, token: TKN, network: 'test' }), '');
     await assert.rejects(sendAction({ provider, nodeUrl, signer: alice, contract: permitted, network: 'test', action: 'propose', form: { title: 'x', payToken: TKN, payTo: R, amount: '1', days: '1' } }), /permission to move its tokens/);
+    // by hand anyway: a payment and a vote with locked tokens, which the page must still let alice take back
+    await propose(alice, { title: 'By hand', days: 3 }, permitted, E8);
+    assert.equal(await vote(alice, 1n, 1, 3n * E8, permitted), 'ok');
   });
 
   // the treasury: anyone sends the DAO wallet tokens
@@ -460,14 +463,30 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     {
       const { page, errors } = await openPage([{ name: 'Main', address: A }]);
       await page.goto(`${base}/dao-wallet/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&wallet=${permitted}`);
+      await waitFor(page, 'proposals', /Only Take tokens back works here/);
       await waitFor(page, 'rules', /DANGER: don't use this DAO wallet \("Looks fine"\)/);
       assert.match(await page.textContent('#rules'), /What to do: send it nothing/);
       assert.match(await page.textContent('#rules'), new RegExp(dave.getAddress()));
       assert.equal(await page.locator('#rules .answer.good').count(), 0);
       assert.equal(await page.locator('.dw-big').count(), 0);
       assert.doesNotMatch(await page.textContent('#treasury'), /send tokens/i);
-      assert.match(await page.textContent('#proposals'), /not safe to use/);
+      assert.match(await page.textContent('#rules'), /take them back now in step 3/);
+      // only Take tokens back: no vote, no Pay, no asking
+      await page.click('#connect');
+      await page.waitForFunction(() => [...document.querySelectorAll('#proposals button')].some((b) => b.textContent === 'Take tokens back'));
+      assert.equal(await page.locator('#proposals select.choice').count(), 0);
+      assert.equal(await page.locator('#proposals button:text-is("Pay")').count(), 0);
       await shot(page, 'refused');
+      await page.click('#proposals button:text-is("Take tokens back")');
+      await waitFor(page, 'vote-status', /Press "Take tokens back" again/);
+      await page.click('#proposals button:has-text("Take tokens back")');
+      await waitFor(page, 'vote-status', /Done: your tokens are back/);
+      assert.equal((await readBallot({ provider, address: permitted, id: 1n, voter: A })).locked, 0n);
+      await page.fill('#title', 'x');
+      await page.fill('#pay-to', R);
+      await page.fill('#pay-amount', '1');
+      await page.click('#propose');
+      await waitFor(page, 'propose-status', /not safe to use/);
       assert.deepEqual(errors, []);
       await page.close();
     }

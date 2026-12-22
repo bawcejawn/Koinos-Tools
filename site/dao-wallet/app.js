@@ -146,16 +146,23 @@ async function openWallet() {
   const named = await listProposals({ provider: provider(net), address, limit: 50 }).then((l) => l.map((p) => p.payToken)).catch(() => null);
   const perms = await checkWalletAllowances({ provider: provider(net), address, info: d.info, network: net.network, extraTokens: named ?? [] })
     .catch(() => ({ rows: [], complete: false }));
-  const unsafe = perms.rows.length > 0;
-  const unchecked = !perms.complete || named === null;
+  // and the stricter check on each token: one that keeps permissions but can't list them is not proof of none
+  const strict = [];
+  for (const token of new Set([d.info.token, ...(named ?? [])])) {
+    const problem = await paymentTokenProblem({ provider: provider(net), address, token, network: net.network });
+    if (problem) strict.push(problem);
+  }
+  const unsafe = perms.rows.length > 0 || strict.some((p) => /permission to move/.test(p));
+  const unchecked = !perms.complete || named === null || strict.length > 0;
   state.dw = { net, address, info: d.info, meta, risky, unsafe: unsafe || unchecked, checked: new Set([d.info.token, ...(named ?? [])]) };
   if (unsafe || unchecked) {
     const warn = el('div', { class: 'answer danger' }, el('p', {}, el('strong', { text: unsafe
       ? `DANGER: don't use this DAO wallet ("${plain(d.info.name)}"). Before it was set up, its address gave someone permission to take tokens from it.`
       : `Not checked yet: this node could not show every permission this DAO wallet ("${plain(d.info.name)}") may have given. Don't send it tokens until it can be checked.` })));
     if (unsafe) {
-      warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` }))));
-      warn.append(el('p', { text: 'What to do: send it nothing. If your group already sent tokens, vote them out to a safe wallet now. Ask whoever made it to make a new one on this page, from a brand new account.' }));
+      warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` })),
+        ...strict.slice(0, 3).map((p) => el('li', { text: p }))));
+      warn.append(el('p', { text: 'What to do: send it nothing. If you put tokens down to vote, take them back now in step 3. Ask whoever made it to make a new one on this page, from a brand new account.' }));
     }
     else warn.append(el('p', {}, 'Try again later, or check its address on the ', el('a', { href: '../allowances/', text: 'allowance checker' }), '.'));
     $('rules').replaceChildren(warn);
@@ -362,11 +369,13 @@ async function proposalCard(p, ctx) {
     const amount = meta ? `${formatAmount(ballot.locked, meta.decimals)} ${meta.symbol}` : `${ballot.locked} base units`;
     you.append(el('p', { class: 'hint', text: ballot.locked > 0n ? `You locked ${amount} and vote ${ballot.choice}.` : ballot.choice !== 'none' ? `You voted ${ballot.choice} and took your tokens back.` : 'You have not voted on this one.' }));
     if (mine) you.append(el('p', { class: 'hint', text: `Your bond of ${meta ? `${formatAmount(p.bond, meta.decimals)} ${meta.symbol}` : p.bond} comes back after the time to object.` }));
+  } else if (ctx.dw.unsafe) {
+    you.append(el('p', { class: 'hint', text: 'Connect your wallet in step 1 to take your tokens back.' }));
   } else if (['voting', 'waiting', 'payable'].includes(w.stage)) {
     you.append(el('p', { class: 'hint', text: 'Connect your wallet in step 1 to vote or press Pay.' }));
   }
   const row = el('div', { class: 'row' });
-  if (ctx.viewer && (w.stage === 'voting' || w.stage === 'waiting')) {
+  if (ctx.viewer && !ctx.dw.unsafe && (w.stage === 'voting' || w.stage === 'waiting')) {
     const choice = el('select', { class: 'choice', 'aria-label': 'Your vote' }, ...(w.stage === 'waiting'
       ? [el('option', { value: 'no', text: 'No (stop this payment)' })]
       : [el('option', { value: 'yes', text: 'Yes' }), el('option', { value: 'no', text: 'No' }), el('option', { value: 'abstain', text: 'Abstain' })]));
@@ -378,7 +387,7 @@ async function proposalCard(p, ctx) {
   const unlocked = ctx.now < p.end ? ctx.now + HOUR_MS < p.end : ctx.now >= unlocksAt(p, info, ballot);
   if (ctx.viewer && unlocked && (ballot.locked > 0n || (mine && ctx.now >= p.end))) row.append(actionButton('Take tokens back', 'withdraw', p, ctx, () => ({})));
   else if (ctx.viewer && (ballot.locked > 0n || mine) && ctx.now >= p.end) you.append(el('p', { class: 'hint', text: `Your tokens can come back in ${timeLeftWords(unlocksAt(p, info, ballot) - ctx.now)}.` }));
-  if (ctx.viewer && w.stage === 'payable' && !badToken) row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
+  if (ctx.viewer && w.stage === 'payable' && !badToken && !ctx.dw.unsafe) row.append(actionButton('Pay', 'pay', p, ctx, () => ({})));
   if (you.childNodes.length) card.append(you);
   if (row.childNodes.length) card.append(row);
   card.append(el('details', {}, el('summary', { text: 'Details' }), el('ul', {}, ...w.lines.map((l) => el('li', { text: l })))));
@@ -400,6 +409,10 @@ function actionButton(label, action, p, ctx, read) {
         return;
       }
     } else if (action === 'vote') input.add = 0n;
+    if (ctx.dw.unsafe && action !== 'withdraw') {
+      say('vote-status', 'This DAO wallet is not safe to use (see step 1): only Take tokens back works here.', 'bad');
+      return;
+    }
     if (risky && !$('unverified-ok').checked) {
       say('vote-status', `Tick "I understand the risk" under the rules first. ${UNVERIFIED_RISK}`, 'bad');
       return;
@@ -451,20 +464,17 @@ function actionButton(label, action, p, ctx, read) {
 async function showProposals(list, dw) {
   state.armed = null;
   $('find-row').hidden = dw.unsafe || dw.info.proposalCount === 0n && list.length === 0;
-  if (dw.unsafe) {
-    $('proposals').replaceChildren(el('p', { class: 'hint bad', text: 'This DAO wallet is not safe to use: see the warning in step 1. Its payments are not shown.' }));
-    $('share-box').hidden = true;
-    return;
-  }
   const head = await provider(dw.net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
   const ctx = { dw, now, viewer: state.accounts.some((a) => a.address === $('wallet').value) ? $('wallet').value : '' };
   const cards = [];
   for (const p of list) cards.push(await proposalCard(p, ctx));
-  $('proposals').replaceChildren(...(cards.length ? cards : [el('p', { class: 'hint', text: 'Nobody has asked for a payment yet. Ask for one in step 4.' })]));
+  const none = el('p', { class: 'hint', text: dw.unsafe ? 'No payments here.' : 'Nobody has asked for a payment yet. Ask for one in step 4.' });
+  const notice = dw.unsafe ? el('p', { class: 'hint bad', text: 'This DAO wallet is not safe to use (see step 1). Only Take tokens back works here: take yours back now.' }) : null;
+  $('proposals').replaceChildren(...[notice, ...(cards.length ? cards : [none])].filter(Boolean));
   state.older = list.length > 1 && list.at(-1).id > 1n ? { dw, from: list.at(-1).id - 1n } : null;
   $('older').hidden = !state.older;
-  $('share-box').hidden = list.length !== 1;
+  $('share-box').hidden = list.length !== 1 || dw.unsafe;
   if (list.length === 1) $('share-link').textContent = shareLink(dw.net, dw.address, list[0].id);
 }
 
@@ -529,6 +539,7 @@ $('propose').addEventListener('click', async () => {
   try {
     const dw = await current();
     if (dw.net.key === 'mainnet' && !MAINNET_READY) throw new Error(MAINNET_OFF);
+    if (dw.unsafe) throw new Error('This DAO wallet is not safe to use (see step 1), so nobody should ask it for payments. Nothing was sent.');
     const who = me();
     const form = proposeForm();
     const payMeta = ADDRESS.test(form.payToken) ? await tokenMeta(form.payToken, dw.net).catch(() => undefined) : undefined;
@@ -665,7 +676,8 @@ $('setup').addEventListener('click', async () => {
     await showProposals([], state.dw);
     $('share-link').textContent = shareLink(net, r.contract);
     $('share-box').hidden = false;
-    say('setup-status', `Done: your DAO wallet is at ${r.contract} (block ${r.blockNumber}). It is open in step 1: send it tokens and share the link in step 3.`, 'ok');
+    if (state.dw?.unsafe) say('setup-status', `Set up at ${r.contract} (block ${r.blockNumber}), but the safety check did not pass: read step 1 before anyone sends it tokens.`, 'bad');
+    else say('setup-status', `Done: your DAO wallet is at ${r.contract} (block ${r.blockNumber}). It is open in step 1: send it tokens and share the link in step 3.`, 'ok');
   } catch (e) {
     say('setup-status', describeError(e, step), 'bad');
     unreviewSetup();
