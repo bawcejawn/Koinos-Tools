@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Contract, Serializer, Signer, utils } from 'koilib';
 import { NodeError, SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import {
-  MAINNET_CHAIN_ID, MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, describeError,
+  MAINNET_CHAIN_ID, MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, coverageGaps, describeError,
   findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, revokeBatches, revokeInBatches, verifyTransaction,
 } from '../src/allowances.js';
 import { checkAccountAllowances } from '../src/sealed.js';
@@ -267,6 +267,13 @@ test('checkWallet: combines known, typed and discovered tokens, riskiest first',
   assert.deepEqual(result.checked.map((t) => t.symbol).sort(), ['FND', 'KOIN', 'TYP']);
   assert.deepEqual(result.unsupported.map((t) => t.symbol), ['OLD', null]); // null: no contract there at all
   assert.equal(result.failed.length, 0); // a missing contract reads as "not supported"
+  // A token nobody approved on that cannot list allowances hides nothing; one this wallet approved on does.
+  assert.equal(coverageGaps(result).any, false);
+  const approved = coverageGaps({ ...result, history: { ...result.history, tokens: [result.unsupported[0].address] } });
+  assert.deepEqual([approved.any, approved.retry, approved.unreadable.map((t) => t.symbol)], [true, false, ['OLD']]);
+  for (const x of [{ history: { ...result.history, complete: false } }, { history: { ...result.history, available: false } }, { skipped: 1 }, { incomplete: ['x'] }, { failed: [{}] }]) {
+    assert.equal(coverageGaps({ ...result, ...x }).any, true, JSON.stringify(x));
+  }
   assert.equal(steps[0], 'history');
   assert.equal(steps.filter((s) => s === 'token').length, 5);
 });

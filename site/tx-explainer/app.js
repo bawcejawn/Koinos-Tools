@@ -3,16 +3,20 @@
 // is shown with textContent, never as HTML.
 
 import { explainTransaction, fetchTransaction, loadAbiRegistry, makeContext, parseInput, MAINNET_CHAIN_ID } from '../lib/tools/tx-explainer/src/explain.js';
-import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { loadSiteFiles, reachableNode, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { plainError } from '../assets/errors.js';
 import { copyButton } from '../assets/copy.js';
+import { actions, keepNodes } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
   mainnet: 'https://api.koinos.io',
   local: 'http://127.0.0.1:8280',
 };
+const BACKUP_NODE = 'https://api.koinosblocks.com'; // asked only when the usual mainnet node does not answer
 const LEVEL_WORDS = { danger: 'Do not sign', warning: 'Check this', info: 'Good to know', ok: 'Fine' };
+// A transaction looked up by its id was already sent: "do not sign" would come too late.
+const SENT_WORDS = { ...LEVEL_WORDS, danger: 'Serious' };
 const VERDICT_CLASS = { danger: 'danger', warning: 'unsure', ok: 'good' };
 
 const $ = (id) => document.getElementById(id);
@@ -82,6 +86,7 @@ async function run() {
     say('To look up a transaction id, pick a network (not "Do not read the chain").', 'bad');
     return;
   }
+  const sent = Boolean(parsed.id);
   busy = true;
   ui.explain.disabled = true;
   ui.results.hidden = true;
@@ -91,7 +96,8 @@ async function run() {
     let chainId = MAINNET_CHAIN_ID;
     if (url) {
       say('Connecting to the node…');
-      chainId = await readChainId(url);
+      if (ui.network.value === 'mainnet') ({ url, chainId } = await reachableNode([url, BACKUP_NODE]));
+      else chainId = await readChainId(url);
       if (ui.network.value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
       if (ui.network.value === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     }
@@ -101,8 +107,9 @@ async function run() {
     }
     say('Reading the transaction…');
     const ctx = makeContext({ chainId, files: l.files, notes: l.notes, registry: l.registry, abis: l.abis, chain: url ? { url } : null });
-    render(await explainTransaction(parsed, ctx));
-    say('Done. Nothing was signed or sent.', 'ok');
+    const report = await explainTransaction(parsed, ctx);
+    render(sent ? alreadySent(report) : report, sent);
+    say(sent ? 'Done. This page only read it.' : 'Done. Nothing was signed or sent.', 'ok');
   } catch (error) {
     say(plainError(error, 'Could not explain it: '), 'bad');
   } finally {
@@ -111,8 +118,25 @@ async function run() {
   }
 }
 
-function finding(f) {
-  const li = el('li', { class: `finding level-${f.level}` }, el('span', { class: `pill pill-${f.level}`, text: LEVEL_WORDS[f.level] }), ' ', el('span', { text: f.text }));
+/** The same report in words that fit a transaction that is already on the chain: signing is behind us. */
+export function alreadySent(r) {
+  const past = (text) => String(text).replace(/ ?Do not sign[^.]*\./g, '').replace(/ ?If you did not write this code, do not sign\./g, '').replace(/: do not sign unless you know what it is\./g, '.').trim();
+  const serious = r.findings.filter((f) => f.level === 'danger').length;
+  const check = r.findings.filter((f) => f.level === 'warning').length;
+  const things = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+  const failed = r.findings.some((f) => f.where === 'result');
+  const text = failed ? 'Already sent, but it failed: nothing changed except the Mana it used.'
+    : serious ? `Already sent, with ${serious} serious warning${serious === 1 ? '' : 's'}. It cannot be undone. If it gave spending rights, you can still cancel those.`
+    : check ? `Already sent, with ${things(check)} to check.` : 'Already sent. Nothing worrying found.';
+  return {
+    ...r,
+    verdict: { ...r.verdict, text },
+    findings: r.findings.map((f) => ({ ...f, text: past(f.text) })).filter((f) => f.text),
+  };
+}
+
+function finding(f, words) {
+  const li = el('li', { class: `finding level-${f.level}` }, el('span', { class: `pill pill-${f.level}`, text: words[f.level] }), ' ', el('span', { text: f.text }));
   if (f.where) li.append(' ', el('span', { class: 'hint', text: `(${f.where})` }));
   return li;
 }
@@ -129,11 +153,22 @@ export function shareLinkFor(input, network, href) {
   return url.href;
 }
 
-function render(r) {
+function render(r, sent = false) {
   ui.verdict.className = `answer ${VERDICT_CLASS[r.verdict.level]}`;
   ui.verdict.replaceChildren(el('p', {}, el('strong', { text: r.verdict.text })));
   const share = shareLinkFor(ui.input.value, ui.network.value, location.href);
   if (share) ui.verdict.append(el('p', {}, copyButton(share, 'Copy a link to this explanation')));
+
+  // After a sent transaction the useful next step is its wallet: cancel what it allowed, or see the rest.
+  // A sponsor may have paid: the wallet to look at is the one that gave the approval, then the one it was for.
+  const inHeader = (label) => r.header.find((h) => h.label === label)?.value;
+  const wallet = r.operations.find((o) => o.approvedBy)?.approvedBy ?? inHeader('For account') ?? inHeader('Paid by (Mana)');
+  const q = wallet ? `?address=${encodeURIComponent(wallet)}${ui.network.value === 'local' ? '&network=local' : ''}` : '';
+  const showNext = sent && wallet && ['mainnet', 'local'].includes(ui.network.value);
+  ui.verdict.append(...keepNodes(showNext ? actions([
+    { label: '✋ See what this wallet allows', href: `../allowances/${q}`, primary: r.verdict.level === 'danger' },
+    { label: '📜 See this wallet\'s history', href: `../wallet-history/${q}` },
+  ]) : null));
 
   ui.operations.replaceChildren();
   for (const op of r.operations) {
@@ -151,7 +186,7 @@ function render(r) {
 
   ui.findings.replaceChildren();
   const shown = r.findings.filter((f) => f.level !== 'ok');
-  for (const f of shown) ui.findings.append(finding(f));
+  for (const f of shown) ui.findings.append(finding(f, sent ? SENT_WORDS : LEVEL_WORDS));
   if (!shown.length) ui.findings.append(el('li', { text: 'None.' }));
 
   ui.resultBox.hidden = !r.receiptText;
@@ -183,7 +218,7 @@ function render(r) {
         }
         if (before !== 'offline') ui.status.append(el('span', { class: 'hint', text: ' This example was explained without reading the chain (its addresses are made up). Your own transactions are still checked on the network you picked.' }));
       });
-      ui.examples.append(b, ' ');
+      ui.examples.append(b);
     }
   } catch {
     ui.examples.textContent = '(examples could not be loaded)';

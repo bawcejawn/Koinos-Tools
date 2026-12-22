@@ -6,11 +6,13 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, describeError, formatAmount, isAddress,
   parseAddressList, parseNodeUrl, revokeInBatches, MAINNET_CHAIN_ID,
+  coverageGaps,
 } from '../lib/tools/allowances/src/allowances.js';
+import { buildKnowledge, checkFiles, describeSpender, KNOWN_APPS, loadSiteFiles, lookUpContract } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { utils } from 'koilib';
 import { showRelated } from '../assets/related.js';
 import { report } from '../assets/viewer.js';
-import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, remembered, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,7 @@ const el = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'),
   connect: $('connect'), tokens: $('tokens'), check: $('check'), status: $('status'), results: $('results'),
   summary: $('summary'), rows: $('rows'), revokeSelected: $('revoke-selected'), notes: $('notes'),
+  table: $('table'), report: $('report'), cancelTools: $('cancel-tools'),
   pickAll: $('pick-all'), pickUnlimited: $('pick-unlimited'), pickNone: $('pick-none'),
 };
 
@@ -26,6 +29,9 @@ const state = {
   view: null, // { provider, network, owner, rows } from the last check
   busy: false,
 };
+
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const allowances = (n) => count(n, 'allowance');
 
 function say(text, kind = '') {
   el.status.replaceChildren();
@@ -44,6 +50,8 @@ function setBusy(busy) {
   for (const b of [el.check, el.connect]) b.disabled = busy;
   for (const b of el.rows.querySelectorAll('button')) b.disabled = busy || !canRevoke();
   for (const box of el.rows.querySelectorAll('input.pick')) box.disabled = busy || !canRevoke() || box.dataset.done === '1';
+  // The big button in the report too: it is drawn while the check still runs, so it must wake up here.
+  for (const b of el.report.querySelectorAll('button')) b.disabled = busy;
   updateSelected();
 }
 
@@ -55,13 +63,13 @@ async function pickNode() {
     const provider = new TimeoutProvider([url]);
     const chainId = await provider.getChainId();
     const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
-    return { provider, network, knownTokens: network === 'mainnet' ? [...NETWORKS.mainnet.knownTokens] : [], label: url, custom: true };
+    return { provider, network, knownTokens: network === 'mainnet' ? [...NETWORKS.mainnet.knownTokens] : [], label: url, custom: true, url, chainId };
   }
   const preset = NETWORKS[choice];
   if (!preset) throw new Error('pick a network');
   const provider = new TimeoutProvider([...preset.rpc]);
   await assertNetwork(provider, preset.network);
-  return { provider, network: preset.network, knownTokens: [...preset.knownTokens], label: preset.label };
+  return { provider, network: preset.network, knownTokens: [...preset.knownTokens], label: preset.label, url: preset.rpc[0], chainId: preset.network === 'mainnet' ? MAINNET_CHAIN_ID : await provider.getChainId() };
 }
 
 el.network.addEventListener('change', () => {
@@ -71,9 +79,10 @@ el.network.addEventListener('change', () => {
 el.connect.addEventListener('click', async () => {
   let runAfter = false;
   if (!walletReady()) {
-    say('Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    say('No wallet found. On a computer, install Kondor (link above) and reload this page. On a phone, tap the wallet button at the top and pick Pocket Signer.', 'bad');
     return;
   }
+  const before = [...el.status.childNodes]; // the result of the last check, if there is one
   setBusy(true);
   say('Waiting for Kondor… pick an account in the Kondor window.');
   // kondor-js is always on the page; only the extension answers. Say so if nothing happens.
@@ -85,7 +94,9 @@ el.connect.addEventListener('click', async () => {
     state.connected = address;
     // Reconnected from memory: an address already there (from a link or typed) is kept.
     if (!(lastAnswerFromMemory() && el.owner.value.trim())) el.owner.value = address;
-    say(`Connected: ${address}`, 'ok');
+    // Reconnected from memory while a result is on the page: keep what it says (it may say a check failed).
+    if (state.view && lastAnswerFromMemory()) el.status.replaceChildren(...before);
+    else say(`Connected: ${address}`, 'ok');
     if (state.view) render(state.view);
     else runAfter = true;
   } catch (error) {
@@ -96,14 +107,17 @@ el.connect.addEventListener('click', async () => {
   }
   // Connected (or reconnected from memory on load) and nothing shown yet: show this wallet's allowances at
   // once, instead of a page that seems to do nothing until Check is pressed (Carl, 2026-12-09).
-  if (runAfter && !state.view && isAddress(el.owner.value.trim())) check();
+  if ((runAfter || linkWaiting) && !state.view && isAddress(el.owner.value.trim())) check();
 });
 
 el.check.addEventListener('click', () => check());
 
+let linkWaiting = false; // an address from the link, waiting for the remembered wallet to reconnect first
 async function check() {
+  linkWaiting = false;
   const owner = el.owner.value.trim();
   if (!isAddress(owner)) {
+    el.results.hidden = true; // never the last wallet's answer under a new address
     say('Type or paste a valid Koinos wallet address, or click Connect Kondor.', 'bad');
     return;
   }
@@ -126,11 +140,11 @@ async function check() {
     });
     state.view = { ...node, owner, ...result, ignored: extra.invalid };
     render(state.view);
+    nameSpenders(state.view);
     const problems = result.failed.length + (result.history.error ? 1 : 0);
-    const partial = result.skipped > 0 || result.incomplete.length > 0 || (result.history.available && !result.history.complete);
-    if (problems) say(`Found ${result.rows.length} allowance(s), but ${problems} check(s) failed, so the list may be incomplete. See the notes below the list.`, 'bad');
-    else if (partial) say(`Found ${result.rows.length} allowance(s) so far. Not everything could be checked: see the notes below the list.`, 'bad');
-    else say(result.rows.length ? `Found ${result.rows.length} allowance(s).` : 'No allowances found.', result.rows.length ? '' : 'ok');
+    if (problems) say(`Found ${allowances(result.rows.length)}, but ${count(problems, 'check')} failed, so the list may be incomplete. See the notes below the list.`, 'bad');
+    else if (coverageGaps(result).any) say(`Found ${allowances(result.rows.length)} so far. Not everything could be checked: see the notes below the list.`, 'bad');
+    else say(result.rows.length ? `Found ${allowances(result.rows.length)}.` : 'No allowances found.', result.rows.length ? '' : 'ok');
   } catch (error) {
     say(plain(error), 'bad');
   } finally {
@@ -163,26 +177,32 @@ function render(view) {
   el.results.hidden = false;
   el.rows.replaceChildren();
   const network = view.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain';
-  el.summary.textContent = `Wallet ${view.owner} on ${network}. ${view.checked.length} token(s) checked.` +
-    (canRevoke() ? '' : ' To cancel, connect this wallet with Kondor.');
+  el.summary.textContent = `Wallet ${view.owner} on ${network}. ${count(view.checked.length, 'token')} checked.`;
   // Big numbers, what they mean, and the action right here: cancel (Carl, 2026-12-06).
   const open = view.rows.map((r, i) => [r, i]).filter(([r]) => !r.done);
   const unlimited = open.filter(([r]) => r.unlimited).length;
-  const reportBox = document.getElementById('report');
-  report(reportBox, {
+  const spenders = new Set(open.map(([r]) => r.spender)).size;
+  // Someone else's wallet: looking is fine, cancelling is not possible, so offer the person's own.
+  const otherWallet = Boolean(state.connected && state.connected !== view.owner);
+  el.cancelTools.hidden = !open.length || !canRevoke();
+  el.table.hidden = !view.rows.length;
+  // Some reads failed, were cut short or are not possible on this node: never a green "nothing to do".
+  const gaps = coverageGaps(view);
+  report(el.report, {
     items: [
-      { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length ? 'warn' : 'good' },
+      { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length || gaps.any ? 'warn' : 'good' },
       { value: unlimited, label: 'unlimited (can take everything)', tone: unlimited ? 'bad' : 'good' },
       { value: view.checked.length, label: 'tokens checked', tone: 'info' },
     ],
-    says: !open.length ? 'No app or wallet can spend tokens from this wallet. Nothing to do.'
-      : `${open.length === 1 ? 'One app or wallet' : `${open.length} apps or wallets`} can spend tokens from this wallet without asking again${unlimited ? `, ${unlimited} of them with no limit` : ''}. Cancel the ones you no longer use: it costs only a little Mana.`,
-    mood: unlimited ? 'bad' : open.length ? 'warn' : 'good',
-    next: !open.length ? [] : canRevoke()
+    says: !open.length && gaps.any ? `Nothing found so far, but not everything could be checked. ${gaps.retry ? 'Click Check allowances again in a minute.' : 'See the notes below for what is missing.'}`
+      : !open.length ? 'No app or wallet can spend tokens from this wallet. Nothing to do.'
+      : `${spenders === 1 ? 'One app or wallet' : `${spenders} apps or wallets`} can spend tokens from this wallet without asking again.${unlimited ? ' Unlimited means it can take all of that token.' : ''} ${otherWallet ? 'This is not the wallet you connected, so you can look but not cancel.' : 'Cancel the ones you no longer use: it costs only a little Mana.'}`,
+    mood: unlimited ? 'bad' : open.length || gaps.any ? 'warn' : 'good',
+    next: otherWallet ? [{ label: '👛 Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
       ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
   });
-  if (reportBox && state.busy) reportBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  if (state.busy) el.report.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   for (const [i, row] of view.rows.entries()) {
     const tr = document.createElement('tr');
     tr.dataset.index = String(i);
@@ -195,15 +215,21 @@ function render(view) {
     const amount = document.createElement('span');
     amount.textContent = formatAmount(row.value, row.token.decimals ?? 0) + (row.token.decimals === null && !row.unlimited ? ' (raw units)' : '');
     if (row.unlimited) amount.className = 'bad';
+    const spender = document.createElement('div');
+    spender.className = 'spender';
+    drawSpender(spender, row);
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Cancel';
     button.disabled = state.busy || !canRevoke();
     button.addEventListener('click', () => revoke([i]));
-    const cells = [pick, tokenLabel(row.token), code(row.spender), amount, button];
-    for (const c of cells) {
+    // Nothing to tick or press when this wallet cannot cancel here: no greyed-out buttons.
+    const mine = canRevoke();
+    const cells = [[mine || row.done ? pick : null, ''], [tokenLabel(row.token), 'Token'], [spender, 'Who may spend it'], [amount, 'Amount'], [mine || row.done ? button : null, '']];
+    for (const [c, label] of cells) {
       const td = document.createElement('td');
-      td.append(c);
+      if (label) td.dataset.label = label;
+      if (c) td.append(c);
       tr.append(td);
     }
     if (row.unlimited) tr.dataset.unlimited = '1';
@@ -216,17 +242,60 @@ function render(view) {
   }
   el.notes.replaceChildren();
   const note = (text) => el.notes.append(Object.assign(document.createElement('li'), { textContent: text }));
-  if (view.unsupported.length) {
-    note(`Cannot list allowances (older token, or no token at that address): ${view.unsupported.map((t) => t.symbol ?? t.address).join(', ')}.`);
+  for (const t of gaps.unreadable) note(`You approved an app on ${t.symbol ?? t.address} before, but this token cannot list who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.`);
+  const others = view.unsupported.filter((t) => !gaps.unreadable.includes(t));
+  if (others.length) {
+    note(`Cannot list allowances (older token, or no token at that address): ${others.map((t) => t.symbol ?? t.address).join(', ')}.`);
   }
   for (const f of view.failed) note(`Could not check ${f.address}: ${f.message}`);
   if (view.history.error) note(`Could not read the wallet history: ${view.history.error} Only KOIN, VHP, the tokens you typed and tokens found so far were checked.`);
   else if (!view.history.available) note('This node has no account history, so only KOIN, VHP and the tokens you typed were checked.');
   else if (!view.history.complete) note(`Only the newest ${view.history.scanned} history entries were read. Type older tokens under "Also check these tokens".`);
   if (view.incomplete.length) note(`Some tokens have more allowances than this page reads (1,000): ${view.incomplete.join(', ')}.`);
-  if (view.skipped) note(`${view.skipped} more token(s) were not checked (limit 100).`);
+  if (view.skipped) note(`${count(view.skipped, 'more token')} ${view.skipped === 1 ? 'was' : 'were'} not checked (limit 100).`);
   if (view.ignored?.length) note(`Not token addresses, so skipped: ${view.ignored.join(', ')}.`);
   updateSelected();
+}
+
+// Who each spender is. The address is always there; the name and the advice come a moment later.
+function drawSpender(box, row) {
+  const who = row.who;
+  box.replaceChildren();
+  if (who) {
+    const name = document.createElement('strong');
+    name.className = who.level === 'danger' ? 'bad' : who.level === 'warning' ? 'warn' : '';
+    name.textContent = who.who;
+    box.append(name, document.createElement('br'));
+  }
+  box.append(code(row.spender));
+  if (who) box.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: who.note }));
+}
+
+// Looks up every spender (what it is, our lists, scam reports). Extra help only: a list or a node that
+// does not answer changes nothing about what can be cancelled, and the rows stay as they are.
+async function nameSpenders(view) {
+  if (!view.rows.length) return;
+  try {
+    const { files } = await loadSiteFiles(new URL('../', location.href).href);
+    const knowledge = buildKnowledge({ chainId: view.chainId, ...checkFiles(files).files, apps: KNOWN_APPS });
+    const todo = [...new Set(view.rows.map((r) => r.spender))];
+    const worker = async () => {
+      while (todo.length && state.view === view) {
+        const spender = todo.shift();
+        const found = describeSpender(spender, await lookUpContract(view.url, spender, knowledge, {}), knowledge);
+        if (state.view !== view) return;
+        for (const [i, row] of view.rows.entries()) {
+          if (row.spender !== spender) continue;
+          row.who = found;
+          const box = el.rows.querySelector(`tr[data-index="${i}"] .spender`);
+          if (box) drawSpender(box, row);
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  } catch {
+    // The addresses are already on the page.
+  }
 }
 
 function selected() {
@@ -329,9 +398,9 @@ async function revoke(indexes) {
       onStep: (s) => { step = s; say(prefix() + (steps[s] ?? s)); },
     });
     const last = blocks[blocks.length - 1];
-    if (left.length) say(`Cancelled ${cancelled}, but ${left.length} allowance(s) still show (last transaction ${last.transactionId}). Check again in a minute.`, 'bad');
-    else if (blocks.length > 1) say(`Cancelled ${cancelled} allowance(s) in ${blocks.length} transactions. Last one in block ${last.blockNumber}: ${last.transactionId}.`, 'ok');
-    else say(`Cancelled ${cancelled} allowance(s) in block ${last.blockNumber}. Transaction ${last.transactionId}.`, 'ok');
+    if (left.length) say(`Cancelled ${cancelled}, but ${allowances(left.length)} still ${left.length === 1 ? 'shows' : 'show'} (last transaction ${last.transactionId}). Check again in a minute.`, 'bad');
+    else if (blocks.length > 1) say(`Cancelled ${allowances(cancelled)} in ${blocks.length} transactions. Last one in block ${last.blockNumber}: ${last.transactionId}.`, 'ok');
+    else say(`Cancelled ${allowances(cancelled)} in block ${last.blockNumber}. Transaction ${last.transactionId}.`, 'ok');
   } catch (error) {
     // A batch that failed while waiting for its block may still land: never say it was not sent.
     const maybeSent = step === 'wait' || step === 'confirm';
@@ -360,13 +429,19 @@ function withTimeout(promise, ms, message) {
   ]).finally(() => clearTimeout(timer));
 }
 
-// A wallet address in the link (?address=1..., like every wallet page; the old ?owner= still works) is filled in,
-// but nothing runs until a click.
+// A wallet address in the link (?address=1..., like every wallet page; the old ?owner= still works) is filled in
+// and checked: looking only reads public data. Nothing is ever cancelled without a click and the wallet's yes.
 const linkParams = new URLSearchParams(location.search);
 const fromLink = linkParams.get('address') ?? linkParams.get('owner');
-if (fromLink && isAddress(fromLink)) el.owner.value = fromLink;
-const networkFromLink = new URLSearchParams(location.search).get('network');
-if (networkFromLink === 'local') {
+if (linkParams.get('network') === 'local') {
   el.network.value = 'local';
   el.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
+}
+if (fromLink && isAddress(fromLink)) {
+  el.owner.value = fromLink;
+  if (remembered('koinos')) {
+    // The remembered wallet reconnects first (no pop-up) and then this check runs, so Cancel works at once.
+    linkWaiting = true;
+    setTimeout(() => { if (linkWaiting && !state.busy) check(); }, 2500);
+  } else check();
 }

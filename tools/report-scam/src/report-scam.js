@@ -38,14 +38,26 @@ export function formFields(body) {
   return out;
 }
 
-/** The reported address or site, cleaned, or null when it is not one. */
+// Sites many people share: a report there is about one page or account (t.me/name), never the whole site.
+const SHARED_SITES = new Set(['github.com', 'gitlab.com', 'chromewebstore.google.com', 'twitter.com', 'x.com', 'sites.google.com', 'medium.com', 'npmjs.com', 't.me', 'discord.gg', 'discord.com', 'facebook.com', 'instagram.com', 'youtube.com', 'reddit.com', 'docs.google.com', 'forms.gle', 'bit.ly', 'tinyurl.com', 'linktr.ee']);
+const FREE_HOSTS = new Set(['github.io', 'gitlab.io', 'pages.dev', 'workers.dev', 'netlify.app', 'vercel.app', 'web.app', 'blogspot.com']); // <anyone>.<host>
+
+/** The reported address or site, cleaned, or null when it is not one. On a shared site: its first page part too (t.me/name). */
 export function cleanTarget(kind, text) {
   const raw = String(text ?? '').trim().split(/\s+/)[0] ?? '';
   if (kind === 'site') {
     try {
       const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
-      const host = u.hostname.toLowerCase().replace(/^www\./, '');
-      return ['http:', 'https:'].includes(u.protocol) && HOST.test(host) ? host : null;
+      let host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+      const desktop = host.replace(/^(m|mobile)\./, '');
+      if (SHARED_SITES.has(desktop)) host = desktop === 'twitter.com' ? 'x.com' : desktop; // one account, one name
+      if (!['http:', 'https:'].includes(u.protocol) || !HOST.test(host) || FREE_HOSTS.has(host)) return null;
+      if (!SHARED_SITES.has(host)) return host;
+      const parts = decodeURIComponent(u.pathname).toLowerCase().split('/').filter((x) => /^[\w@.~+-]+$/.test(x));
+      if (host === 't.me' && parts[0] === 's') parts.shift(); // t.me/s/name is the same channel
+      // github.com/<name>, x.com/<name>; but npmjs.com/package/<name>, a store's /detail/<name>/<id>, a doc's /document/d/<id>
+      const keep = { detail: 3, view: 2, site: 2, package: 2, invite: 2, channel: 2, user: 2, r: 2, c: 2, forms: 4, document: 3, spreadsheets: 3 }[parts[0]] ?? 1;
+      return parts.length ? `${host}/${parts.slice(0, keep).join('/')}` : null;
     } catch {
       return null;
     }
@@ -127,6 +139,23 @@ export function validateReports(file) {
 /** target -> report, for quick look-ups (addresses and site hosts). */
 export function indexReports(file) {
   return new Map((file?.reports ?? []).map((r) => [r.target, r]));
+}
+
+/**
+ * The report that covers what a person typed, or null: the same address, the same site, or a site under a reported
+ * one (app.scam.com when scam.com was reported). index: indexReports(file).
+ */
+export function findReport(index, text) {
+  const raw = String(text ?? '').trim();
+  if (ADDRESS.test(raw)) return index.get(raw) ?? null;
+  const target = cleanTarget('site', raw) ?? '';
+  if (target.includes('/')) return index.get(target) ?? null;
+  const parts = target.split('.');
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const r = index.get(parts.slice(i).join('.'));
+    if (r?.kind === 'site') return r;
+  }
+  return null;
 }
 
 /** One plain line for a report. */

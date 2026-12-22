@@ -150,8 +150,12 @@ export async function saveWithFingerprint(session, { nav = globalThis.navigator,
   const id = new Uint8Array(credential.rawId);
   const ext = credential.getClientExtensionResults?.()?.prf;
   if (ext && ext.enabled === false) throw new SaidHere(NO_PRF);
-  // Some phones give the secret only when the passkey is used, not when it is made: ask once more.
-  const secret = prfSecret(credential) ?? await askPasskey(nav, rpId, id, salt);
+  // The secret is always taken from a real fingerprint check of the new passkey, the same way "Open with fingerprint"
+  // will ask for it later (security review 2026-12-22): some phones give a different secret when the passkey is made,
+  // or none, and a copy locked with that one would never open again. So the phone asks twice, once.
+  const made = prfSecret(credential);
+  made?.fill(0);
+  const secret = await askPasskey(nav, rpId, id, salt);
   const aes = await aesFromSecret(secret, salt);
   secret.fill(0);
   const { iv, locked } = await session.lockWith(aes);

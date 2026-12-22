@@ -83,7 +83,7 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click(`[data-demo="${KOIN}"]`);
     await page.waitForFunction(() => /Only by vote/.test(document.querySelector('#answers').textContent));
     assert.match(await page.textContent('#next'), /chain memory/);
-    for (const c of n.calls) assert.equal(c.method, 'chain.invoke_system_call');
+    for (const c of n.calls) assert.ok(['chain.invoke_system_call', 'chain.read_contract'].includes(c.method), c.method); // the code, and the name of one we have no name for
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();
@@ -104,6 +104,36 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('.safety-q.unknown').count(), 4);
     assert.match(await page.textContent('#notes'), /changed since our whole-chain scan/);
     assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('what other pages here warn about shows on top: a reported scam, a copied name', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const FAKE = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir';
+    await pretendNode(page, { site, answers: {
+      ...node({ ...codes, [FAKE]: { value: metadata('e'.repeat(64)) } }),
+      'chain.read_contract': () => ({ result: bytesToBase64url(bytesField(1, new TextEncoder().encode('KOlN'))) }),
+    } });
+    await page.route('**/report-scam/reports.json', (route) => route.fulfill({ json: { standard: 'koinos-scam-reports/1', reports: [{ kind: 'contract', target: EGG, reason: 'drainer', issue: 7, reported: '2026-12-01' }] } }));
+    await page.goto(`${base}?address=${EGG}`);
+    await page.waitForSelector('.safety-verdict.bad');
+    assert.match(await page.textContent('#verdict'), /Reported as a scam.*#7.*Do not approve/);
+    assert.match(await page.textContent('#notes'), /Its code: No way to make more coins/);
+    await page.fill('#address', FAKE);
+    await page.click('#check');
+    await page.waitForFunction(() => /not the real KOIN/.test(document.querySelector('#verdict').textContent));
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('the scam reports do not load: the page says a warning may be missing', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: node(codes) });
+    await page.route('**/report-scam/reports.json', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto(`${base}?address=${EGG}`);
+    await page.waitForSelector('#result:not([hidden])');
+    assert.match(await page.textContent('#status'), /scam reports did not load, so a warning may be missing/);
     await page.close();
   });
 

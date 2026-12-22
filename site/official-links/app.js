@@ -1,13 +1,15 @@
-// Official links: the page. It reads only this site's own file (links.json) and never opens the link a
+// Official links: the page. It reads only this site's own files (links.json and the scam reports) and never opens the link a
 // person pastes. Everything from the file or the person is shown as text (textContent), never as HTML.
 
 import { checkLink, owns, projectOfContract, validateDirectory, parseSite } from '../lib/tools/official-links/src/official-links.js';
+import { reportLine } from '../lib/tools/report-scam/src/report-scam.js';
+import { REPORTS_MISSING, reports } from './reports.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { link: $('link'), check: $('check'), status: $('status'), verdict: $('verdict'), filter: $('filter'), projects: $('projects') };
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const KIND_WORDS = { chain: 'Koinos', wallet: 'Wallet', trade: 'Trade', games: 'Games', bridge: 'Bridge', staking: 'Staking', nft: 'NFTs', explorer: 'Explorer', tools: 'Tools', token: 'Token' };
-const LEVEL = { official: ['Real site', 'pill-ok', 'good'], danger: ['Fake', 'pill-danger', 'bad'], warning: ['Be careful', 'pill-warning', 'warn'], unknown: ['Not on our list', '', 'info'] };
+const LEVEL = { official: ['Real site', 'pill-ok', 'good'], danger: ['Fake', 'pill-danger', 'bad'], reported: ['Reported scam', 'pill-danger', 'bad'], warning: ['Be careful', 'pill-warning', 'warn'], unknown: ['Not on our list', '', 'info'] };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -44,15 +46,17 @@ function check() {
   ui.verdict.hidden = true;
   if (!directory) return say('The list did not load. Reload the page.', 'bad');
   if (!text) return say('Paste a link first, or tap an example.', 'bad');
-  say('');
+  say(reports ? '' : REPORTS_MISSING, reports ? '' : 'warn');
   if (ADDRESS.test(text)) {
+    const report = reports?.get(text);
+    if (report) return showVerdict('reported', `${reportLine(report)} Do not send to it or approve it.`);
     const found = projectOfContract(text, directory);
     return found
       ? showVerdict('official', `This is ${found.contract.name}, a contract of ${found.project.name}.`, found.project)
       : showVerdict('unknown', 'This contract is not on our list. Check it with the contract safety check before you use it.');
   }
-  const r = checkLink(text, directory);
-  showVerdict(r.level, r.text, r.project ?? null);
+  const r = checkLink(text, directory, reports);
+  showVerdict(r.report ? 'reported' : r.level, r.text, r.project ?? null);
 }
 
 function renderProjects() {

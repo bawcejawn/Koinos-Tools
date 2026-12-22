@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeReason, grade, reportCard, reportedReason } from '../src/report.js';
 import { REASONS, scamCodeIndex } from '../../report-scam/src/report-scam.js';
+import { addr } from '../../wallet-scanner/test/fake-node.js';
 import { fakeFetch } from './fake-node.js';
 import { KOIN, UP, mainnetState, siteFiles } from './fixtures.js';
 
@@ -40,4 +41,20 @@ test('code: a copy of checked code at an address nobody knows never says "source
   assert.match(copy.title, /a copy of checked code \(BUN\)/);
   assert.match(copy.detail, /not one we know/);
   assert.equal(codeReason({ ...contract, byAddress: true }, null).level, 'good');
+});
+
+test('report card: a token running verified code at an unlisted address is a copy, on the real card', async () => {
+  const files = siteFiles();
+  const sha = files.sourceIndex.records[0].codeSha256;
+  const state = await mainnetState();
+  const before = await run(UP, state);
+  state.code[UP].sha = sha;
+  const listed = await run(UP, state, { files });
+  assert.notEqual(byId(listed, 'code').title, byId(before, 'code').title);
+  assert.doesNotMatch(byId(listed, 'code').title, /a copy/, 'UP is on our lists');
+  const COPY = addr('a copy');
+  state.code[COPY] = { ...state.code[UP] };
+  state.tokens[COPY] = { ...state.tokens[UP] };
+  const card = await run(COPY, state, { files });
+  assert.match(byId(card, 'code').title, /^Code: a copy of checked code/);
 });

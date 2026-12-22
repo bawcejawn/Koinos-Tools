@@ -13,6 +13,7 @@ const CONTRACTS = [
   ['tools/escrow/contract/assembly/Escrow.ts', 'lock', 'escrow'], // AB-113
   ['tools/cross-chain-swap/contract/assembly/Htlc.ts', 'busy', 'htlc'], // AB-113
   ['tools/dao-voting/contract/assembly/DaoVoting.ts', 'lock', 'dao'],
+  ['tools/airdrop-claims/contract/assembly/AirdropClaims.ts', 'lock', 'claims'], // audit 2026-12-21
 ];
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -56,6 +57,7 @@ test('every contract with a busy lock is on the list (none can be missed again)'
 const ENTER_CONTRACTS = CONTRACTS.filter(([f]) => /_enter\(\)/.test(read(f)));
 const NO_ENTER = new Map([
   ['tools/gift-links/contract/assembly/Gifts.ts:initialize', 'runs once at set-up on empty storage, before any deposit; it only reads the KOIN symbol and decimals'],
+  ['tools/airdrop-claims/contract/assembly/AirdropClaims.ts:initialize', 'runs once in the upload transaction, on empty storage (the lock\'s space included), and calls no other contract'],
   ['tools/dao-voting/contract/assembly/DaoVoting.ts:initialize', 'runs once in the upload transaction, on empty storage, and calls no other contract'],
 ]);
 for (const [file] of ENTER_CONTRACTS) {

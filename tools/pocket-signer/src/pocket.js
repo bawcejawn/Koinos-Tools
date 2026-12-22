@@ -369,7 +369,7 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       await here(verifyPayTransaction(transaction.transaction, target, { ...expect, header }));
       if (transaction.transaction.id !== id) throw new SaidHere('The transaction changed after it was shown. Nothing was sent.');
       const receipt = await transaction.send({ broadcast: true });
-      if (receipt?.reverted) throw new SaidHere(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').slice(0, 120)}`);
+      if (receipt?.reverted) throw new SaidHere(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 120)}`);
       const done = await transaction.wait('byBlock', waitMs);
       return { transactionId: id, blockNumber: done.blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0) };
     },

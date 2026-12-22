@@ -21,7 +21,7 @@
 
 import { buildKnowledge, checkFiles, loadSiteFiles as loadScannerFiles, lookUpContract, MAINNET_CHAIN_ID, readChainId, readContractState, SITE_URL } from '../../wallet-scanner/src/scanner.js';
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
-import { describeLaunchToken, readLaunchToken, bpsToPercent } from '../../token-launch/src/settings.js';
+import { SUPPLY_NOTE, describeLaunchToken, readLaunchToken, bpsToPercent, supplyCertain } from '../../token-launch/src/settings.js';
 import { formatAmount, newProgress, readBalance, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
 import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
 import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/src/positions.js';
@@ -235,11 +235,17 @@ export function codeReason(contract, launch) {
   return { id: 'code', level: 'warn', title: 'Code: nobody has checked it here', detail: 'Its source is not verified, so it could hold rules you can\'t see, like making more tokens or blocking sales.' };
 }
 
+/** Supply of a launch template token: a build that can't prove its set-up is at most a C. */
+export function supplyReason(launch) {
+  if (!launch?.isLaunchToken || !launch.knownTemplate || launch.notSetUp || supplyCertain(launch)) return null;
+  return { id: 'supply', level: 'warn', cap: 'C', title: 'Supply: can\'t be fully confirmed', detail: SUPPLY_NOTE };
+}
+
 /** Changes: who may replace the code. */
 export function changesReason(contract, launch) {
   if (!contract?.isContract) return null;
   if (contract.state.system) return { id: 'changes', level: 'good', title: 'Changes: only by a governance vote', detail: contract.rule.text };
-  if (launch?.isLaunchToken && launch.knownTemplate && launch.settings?.code_locked && launch.uploadNeedsContract) return { id: 'changes', level: 'good', title: 'Changes: none, the code is locked forever', detail: 'Nobody, not even its creator, can replace it.' };
+  if (launch?.isLaunchToken && launch.knownTemplate && launch.settings?.code_locked && launch.uploadNeedsContract) return { id: 'changes', level: 'good', title: 'Changes: none, the code is locked', detail: 'Nobody, not even its creator, can replace it.' };
   if (contract.changedSinceChecked) return { id: 'changes', level: 'bad', title: 'Changes: its code changed with no notice we know of', detail: 'See the upgrade watcher for what changed.' };
   // Its upload switch is on (read now), so the chain asks its own code; and its code can never say yes.
   if (contract.state?.flags?.upload && neverUpgrades(contract.audit)) return { id: 'changes', level: 'good', title: 'Changes: none, nobody can replace its code', detail: 'Before any new code is put at this address, the chain asks the token\'s own code, and its code has no way to say yes. Not even its creator can change its rules.' };
@@ -387,10 +393,11 @@ export function grade(reasons) {
   const unchecked = reasons.filter((r) => r.level === 'unknown').length;
   let letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
   if (letter === 'A' && unchecked >= GRADING.uncheckedCap) letter = 'B';
+  // A reason can set the best grade by itself (a launch token whose supply can't be confirmed).
   // Too little known AND something to warn about can't be a B either (audit AB-131): unread code or one-key upgrades
   // with powers and taxes unchecked is at most a C.
   if (['A', 'B'].includes(letter) && unchecked >= GRADING.uncheckedCap && reasons.some((r) => r.level === 'warn' || r.level === 'bad')) letter = 'C';
-  // A reason with a cap (the same rare code as a reported scam): the best grade it allows.
+  // A reason with a cap (an unproven supply, the same rare code as a reported scam): the best grade it allows.
   const letters = GRADING.grades.map(([l]) => l);
   for (const { cap } of reasons) if (cap && letters.indexOf(letter) < letters.indexOf(cap)) letter = cap;
   const words = unchecked ? `${GRADE_WORDS[letter]} ${unchecked} check${unchecked === 1 ? '' : 's'} could not be made here, and cost${unchecked === 1 ? 's' : ''} nothing.` : GRADE_WORDS[letter];
@@ -564,6 +571,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
       reportedReason(knowledge, token, contract.audit),
       nameReason(knowledge.tokenList, token, info),
       codeReason(contract, launch),
+      contract.state.system ? null : supplyReason(launch),
       changesReason(contract, launch),
       powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info, address: token }),
       taxReason(contract.state.system ? { isLaunchToken: false } : launch, contract.audit),

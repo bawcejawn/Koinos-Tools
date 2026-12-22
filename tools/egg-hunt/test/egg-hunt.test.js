@@ -21,11 +21,16 @@ const egg = (over = {}) => ({
   maxFinds: 0, finds: 0, budget: 10n * E8, paid: 0n, ends: 0, paused: false, codeHash: '', created: 0, ...over,
 });
 
-test('mainnet set-up is cleared (audit 2026-12-19); no mainnet basket until Carl uploads the site\'s own', () => {
-  assert.equal(BASKETS.mainnet, null);
+test('mainnet set-up is cleared (audit 2026-12-19); the site\'s basket is null until Carl uploads it, then the same address everywhere', () => {
   assert.equal(MAINNET_READY, true);
   const file = JSON.parse(readFileSync(new URL('../../../site/egg-hunt/eggs.json', import.meta.url), 'utf8'));
-  assert.deepEqual(file, { basket: null, network: 'mainnet', updated: null, eggs: [] });
+  assert.equal(file.network, 'mainnet');
+  if (BASKETS.mainnet === null) {
+    assert.deepEqual(file, { basket: null, network: 'mainnet', updated: null, eggs: [] });
+  } else {
+    assert.match(BASKETS.mainnet, /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/);
+    assert.equal(file.basket, BASKETS.mainnet, 'eggs.json names the same basket as BASKETS.mainnet');
+  }
 });
 
 test('fixed reward: the same every find, never a part payment, stops at the cap, pause or end', () => {

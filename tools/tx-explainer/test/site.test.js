@@ -49,7 +49,7 @@ test('the site build copies the explainer and everything it imports', () => {
     assert.ok(TOOL_SOURCES.includes(dir), dir);
   }
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  for (const i of imports) assert.match(i, /^(koilib|\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency|kit)\/src\/[a-z-]+\.js)$/);
+  for (const i of imports) assert.match(i, /^(koilib|\.\.\/\.\.\/(abi-registry|token-list|wallet-scanner|upgrade-transparency|report-scam|kit)\/src\/[a-z-]+\.js)$/);
 });
 
 test('example buttons explain offline once and put the network setting back (UX fix 9)', async () => {
@@ -59,6 +59,31 @@ test('example buttons explain offline once and put the network setting back (UX 
   assert.match(click, /const before = ui\.network\.value;/);
   assert.match(click, /finally \{\s*ui\.network\.value = before;/);
   assert.doesNotMatch(click.slice(click.indexOf('finally')), /ui\.network\.value = 'offline'/);
+});
+
+test('a transaction that was already sent is never answered with "do not sign"', () => {
+  const src = readFileSync(new URL('../../../site/tx-explainer/app.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function alreadySent'), src.indexOf('function finding('));
+  const alreadySent = new Function(`${body.replace('export ', '')}; return alreadySent;`)();
+  const report = (...levels) => ({ verdict: { level: levels[0], text: 'x' }, findings: levels.map((level) => ({ level, text: 'It lets an app spend it all. Do not sign unless you know it.', where: 'operation 1' })) });
+  const bad = alreadySent(report('danger', 'warning'));
+  assert.match(bad.verdict.text, /Already sent, with 1 serious warning\. It cannot be undone/);
+  assert.equal(bad.verdict.level, 'danger');
+  for (const f of bad.findings) assert.equal(f.text, 'It lets an app spend it all.');
+  // Every "do not sign" the explainer can write is covered, in whatever form.
+  for (const [, text] of lib.matchAll(/text: ['`]([^'`]*do not sign[^'`]*)['`]/gi)) {
+    const [f] = alreadySent({ verdict: {}, findings: [{ level: 'danger', text }] }).findings;
+    assert.doesNotMatch(f?.text ?? '', /do not sign/i, text);
+  }
+  const reverted = report('warning');
+  reverted.findings[0].where = 'result';
+  assert.match(alreadySent(reverted).verdict.text, /it failed: nothing changed/);
+  assert.match(alreadySent(report('warning')).verdict.text, /1 thing to check/);
+  assert.match(alreadySent({ verdict: { level: 'ok' }, findings: [] }).verdict.text, /Nothing worrying/);
+});
+
+test('the examples sit beside the box, not in the folded About panel (phones)', () => {
+  assert.ok(page.indexOf('id="examples"') > page.indexOf('id="input"'));
 });
 
 test('share link: only for a sent transaction id on mainnet or the local kit', () => {

@@ -210,16 +210,18 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     const rows = await page.$$eval('#rows tr', (trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())));
     assert.equal(rows.length, 3);
     assert.match(rows[0][1], /TKN/);
-    assert.equal(rows[0][2], pageSpenders[0]);
+    assert.ok(rows[0][2].includes(pageSpenders[0]), rows[0][2]);
+    // Each spender is named: these are plain wallets, the riskiest kind.
+    await page.waitForFunction(() => [...document.querySelectorAll('#rows .spender')].every((s) => /A plain wallet, not an app/.test(s.textContent)), null, { timeout: 30_000 });
     assert.equal(rows[0][3], 'Unlimited'); // exact 64-bit math in the browser (2^64 - 1)
-    const amounts = Object.fromEntries(rows.map((r) => [r[2], r[3]]));
+    const amounts = Object.fromEntries(rows.map((r) => [pageSpenders.find((s) => r[2].includes(s)), r[3]]));
     assert.equal(amounts[pageSpenders[1]], '3');
     assert.equal(amounts[pageSpenders[2]], '0.00000001');
 
     // Cancel the unlimited one with its own button.
     await page.click('#rows tr:first-child button');
     await page.waitForSelector('#rows tr:first-child .ok', { timeout: 90_000 });
-    assert.match(await page.textContent('#status'), /Cancelled 1 allowance/);
+    assert.match(await page.textContent('#status'), /Cancelled 1 allowance in block/);
     assert.equal(signRequests, 2, 'the wallet is asked twice: dry run, then the real one');
     const { result } = await tokenAs().functions.allowance({ owner: D, spender: pageSpenders[0] });
     assert.equal(result?.value ?? '0', '0');
@@ -227,12 +229,15 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     assert.equal(other.value, '300000000');
 
     // Tick the other two and cancel them together, in one transaction (two more wallet requests).
+    // The big button in the report is awake after a check and after a cancel (it used to stay greyed out for good).
+    assert.equal(await page.locator('#report button').isEnabled(), true);
+    assert.match(await page.textContent('#report button'), /Cancel all 2 now/);
     await page.check('#rows tr:nth-child(2) input.pick');
     await page.check('#rows tr:nth-child(3) input.pick');
     assert.match(await page.textContent('#revoke-selected'), /\(2\)/);
     await page.click('#revoke-selected');
     await page.waitForFunction(() => document.querySelectorAll('#rows .ok').length === 3, null, { timeout: 90_000 });
-    assert.match(await page.textContent('#status'), /Cancelled 2 allowance/);
+    assert.match(await page.textContent('#status'), /Cancelled 2 allowances in block/);
     assert.equal(signRequests, 4);
     const left = await listAllowances(provider, TKN, D);
     assert.deepEqual(left.allowances, []);
@@ -271,9 +276,11 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     refuseAt = 0;
     await page.click('#pick-all');
     assert.match(await page.textContent('#revoke-selected'), /\(2\)$/);
-    await page.click('#revoke-selected');
+    await page.click('#pick-none');
+    // This time with the big "Cancel all 2 now" button in the report.
+    await page.click('#report button');
     await page.waitForFunction(() => document.querySelectorAll('#rows .ok').length === 12, null, { timeout: 90_000 });
-    assert.match(await page.textContent('#status'), /Cancelled 2 allowance/);
+    assert.match(await page.textContent('#status'), /Cancelled 2 allowances in block/);
     assert.deepEqual((await listAllowances(provider, TKN, D)).allowances, []);
 
     // A check that fails is never shown as "No allowances found": make the node fail token reads.
@@ -289,7 +296,7 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     await failing.fill('#custom-url', chain.rpcUrl);
     await failing.fill('#owner', D);
     await failing.click('#check');
-    await failing.waitForFunction(() => /check\(s\) failed/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    await failing.waitForFunction(() => /checks? failed/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
     assert.doesNotMatch(await failing.textContent('#status'), /No allowances found/);
     await failing.close();
 
@@ -297,7 +304,34 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     await page.fill('#owner', A);
     await page.click('#check');
     await page.waitForFunction(() => /Found|No allowances/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
-    assert.equal(await page.$$eval('#rows button:not([disabled])', (b) => b.length), 0);
+    assert.equal(await page.$$eval('#rows button, #rows input', (b) => b.length), 0, 'nothing to press for a wallet that is not connected');
+    assert.equal(await page.isVisible('#cancel-tools'), false);
+    // The next step is the person's own wallet, one click away.
+    assert.match(await page.textContent('#report button'), /Check my own wallet/);
+    await page.click('#report button');
+    await page.waitForFunction((d) => document.querySelector('#owner').value === d && /No allowances|Found/.test(document.querySelector('#status').textContent), D, { timeout: 60_000 });
+
+    // A link with an address, opened by a person whose wallet is remembered: connected and checked by itself, no click.
+    const toKit = (route) => route.continue({ url: route.request().url().replace('http://127.0.0.1:8280', chain.rpcUrl.replace(/\/$/, '')) });
+    const { transaction: again } = await tokenAs(dave).functions.approve({ owner: D, spender: many[1], value: '7' }, { rcLimit: '20000000' });
+    await again.wait('byBlock', 30_000);
+    await page.route('http://127.0.0.1:8280/**', toKit);
+    await page.evaluate((d) => localStorage.setItem('koinos-tools.wallet.koinos', JSON.stringify([d])), D);
+    const asked = signRequests;
+    await page.goto(`${base}/allowances/?address=${D}&network=local`);
+    await page.waitForFunction(() => /Found 1 allowance\./.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /Cancel it now/.test(document.querySelector('#report button')?.textContent ?? '') && !document.querySelector('#report button').disabled);
+    assert.equal(signRequests, asked, 'a link never asks the wallet to sign');
+    // The same link when token reads fail: never a green all-clear, and connecting never wipes the warning away.
+    await page.route('http://127.0.0.1:8280/**', (route) => ((route.request().postData() ?? '').includes('chain.read_contract') ? route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' }, body: 'bad gateway' }) : toKit(route)));
+    const seen = problems.length;
+    await page.goto(`${base}/allowances/?address=${D}&network=local`);
+    await page.waitForFunction(() => /checks? failed/.test(document.querySelector('#status').textContent), null, { timeout: 90_000 });
+    await page.waitForTimeout(1500);
+    assert.match(await page.textContent('#status'), /checks? failed/);
+    assert.match(await page.textContent('#report'), /not everything could be checked/);
+    assert.doesNotMatch(await page.textContent('#report'), /Nothing to do/);
+    problems.splice(seen, problems.length - seen, ...problems.slice(seen).filter((p) => !/502/.test(p)));
 
     assert.deepEqual(problems, []);
 

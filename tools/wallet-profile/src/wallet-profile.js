@@ -129,7 +129,7 @@ export async function readProfile(reader, address, { history = null, pages = LIM
   }
   const activity = readActivity(items, who);
   const found = await findOwned(reader, who, activity.contracts);
-  if (found.problems.length) notes.push(`${found.problems.length} contract(s) could not be read.`);
+  if (found.problems.length) notes.push(`${found.problems.length} contract${found.problems.length === 1 ? '' : 's'} could not be read.`);
   return {
     address: who,
     isContract: Boolean(code?.exists),

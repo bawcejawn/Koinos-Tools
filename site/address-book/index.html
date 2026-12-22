@@ -20,6 +20,7 @@
   <meta name="description" content="Save Koinos addresses under your own names, and check any address or @name before you send to it. Kept in your browser. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -54,8 +55,6 @@
       <li>Press <strong>Scan my history</strong> to find fake look-alikes of the people you pay.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
-    <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
-
     <h2>Check an address</h2>
     <div class="form">
       <details class="advanced">
@@ -88,6 +87,8 @@
       <ul id="findings" class="findings"></ul>
       <p id="result-links" class="links"></p>
     </section>
+
+    <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
 
     <h2 id="poisoning">Scan my history for fake look-alikes</h2>
     <p class="hint">Scammers send you a tiny transfer from an address that starts and ends like one you really use, so you
@@ -122,7 +123,7 @@
       <button id="import-button" type="button" class="secondary">Load a book file</button>
       <input id="import" type="file" accept=".json,application/json" hidden>
     </p>
-    <table>
+    <table class="stack">
       <thead><tr><th>Name</th><th>Address</th><th>Latest activity</th><th></th></tr></thead>
       <tbody id="entries"></tbody>
     </table>

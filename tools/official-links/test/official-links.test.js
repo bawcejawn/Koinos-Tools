@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildDirectory, checkLink, distance, mainLabel, owns, parseSite, projectOfContract, sharedName, skeleton, validateDirectory } from '../src/official-links.js';
+import { checkMessage } from '../src/message-check.js';
 import { buildFromRepo, fileText, OUT } from '../src/cli.js';
 
 const dir = JSON.parse(readFileSync(OUT, 'utf8'));
@@ -108,4 +109,19 @@ test('AB-129: the old github.io sites are never official; the GitHub repo and it
   assert.equal(level('https://gitlab.com/bawcejawn-group/koinos-tools'), 'official');
   // no site in the list is on a retired host or account
   for (const p of dir.projects) for (const site of p.sites) assert.notEqual(level(site), 'danger', site);
+});
+
+test('a reported scam site is a danger, also under its own name parts; a project\'s real site never is', () => {
+  const reports = new Map([['fake-koin.com', { kind: 'site', target: 'fake-koin.com', reason: 'fake-site', issue: 6 }], ['afewpools.com', { kind: 'site', target: 'afewpools.com', reason: 'other', issue: 7 }]]);
+  assert.equal(checkLink('https://app.fake-koin.com', dir).level, 'unknown');
+  for (const u of ['https://app.fake-koin.com/x', 'fake-koin.com']) {
+    const r = checkLink(u, dir, reports);
+    assert.equal(r.level, 'danger');
+    assert.match(r.text, /Reported as a scam/);
+  }
+  assert.equal(checkLink('https://afewpools.com', dir, reports).level, 'official');
+  const taken = new Map([['old.koindx.com', { kind: 'site', target: 'old.koindx.com', reason: 'fake-site', issue: 9 }]]);
+  assert.equal(checkLink('https://old.koindx.com', dir, taken).level, 'danger', 'a taken-over part of a real site');
+  assert.equal(checkLink('https://koindx.com', dir, taken).level, 'official');
+  assert.equal(checkMessage('See app.fake-koin.com for more', dir, reports).level, 'danger');
 });
