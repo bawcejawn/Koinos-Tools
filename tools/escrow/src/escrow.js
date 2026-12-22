@@ -78,7 +78,7 @@ export const UPGRADEABLE_TEMPLATES = Object.freeze({ 'afp-escrow/1': Object.free
 // upgrade is uploaded, a reviewed PR adds the new build here (an upload goes in only once every deal is closed, or set
 // aside because its token is frozen, so no maker needs a cancel in between).
 export const UPGRADEABLE_CODE = Object.freeze({
-  '18588e866d5c564730281571954f506c08a45e3545b578d80cbc9a43850f048f': 'afp-escrow/1',
+  'a845ef917135bfa4c52c706b09de534bd5677c04271c04c796e894c263844148': 'afp-escrow/1',
 });
 // network ('mainnet' | 'test') -> [{ address?, owner, feeTo? }] (feeTo: the published fee wallet; a quote to any other
 // wallet is refused). Empty: Koinos Tools lists none (A Few Pools lists its own).
@@ -562,9 +562,9 @@ export async function readFeeSettings({ provider, address }) {
  */
 export function takeFeeProblem(deal, fees, feeTo = '', settings = null) {
   if (!fees || typeof fees.feeGive !== 'bigint' || typeof fees.feeGet !== 'bigint' || fees.feeGive < 0n || fees.feeGet < 0n) return 'The escrow did not say this take\'s fees clearly.';
-  const most = (amount, token) => maxTakeFee(amount, settings?.caps?.[token] ?? 0n);
+  const most = (amount, token) => maxTakeFee(amount, settings?.caps?.[token] ?? 0n, settings?.bps ?? ESCROW_FEE_BPS);
   if (fees.feeGive > maxTakeFee(deal.giveAmount) || fees.feeGet > maxTakeFee(deal.getAmount)) return 'The escrow asks a fee above 0.15% of a side of this deal.';
-  if (fees.feeGive > most(deal.giveAmount, deal.giveToken) || fees.feeGet > most(deal.getAmount, deal.getToken)) return 'The escrow asks a fee above its own cap for a token of this deal.';
+  if (fees.feeGive > most(deal.giveAmount, deal.giveToken) || fees.feeGet > most(deal.getAmount, deal.getToken)) return 'The escrow asks a fee above its own rate or cap for a token of this deal.';
   if ((fees.feeGive > 0n || fees.feeGet > 0n) && !ADDRESS.test(fees.feeTo)) return 'The escrow\'s fee wallet is not a clear address.';
   // review L2: a published fee wallet for this escrow: fees go there only
   if ((fees.feeGive > 0n || fees.feeGet > 0n) && feeTo && fees.feeTo !== feeTo) return 'The escrow\'s fee goes to a different wallet than the one published for it.';
@@ -986,6 +986,12 @@ export async function sendEscrowAction({ provider, nodeUrl, signer, escrow, netw
   if ((action === 'create' || action === 'take') && e.paused) throw new Error(`${ESCROW_PAUSED} Nothing was sent.`);
   if (e.upgradeable && !e.cancelOnly && (action === 'create' || action === 'take') && (network === 'mainnet' || (secondProvider && secondNodeUrl))) {
     await confirmUpgradeableOnSecondNode({ provider: secondProvider, nodeUrl: secondNodeUrl, address: escrow, network, rules, first: e });
+  }
+  // AB-262: a cancel needs no second node (a maker must always get out), but when one was given and it names other code
+  // than the first, one of them is lying: stop. A second node that does not answer never blocks a cancel.
+  if (e.upgradeable && isCancel && secondNodeUrl) {
+    const other = await readContractState(secondNodeUrl, escrow).catch(() => null);
+    if (other?.exists && other.codeSha256 !== e.codeSha256) throw new Error('Two nodes disagree about the code of this escrow. Nothing was sent. Try again later or with another node.');
   }
   const me = signer.getAddress();
   const now = await chainNow(provider);

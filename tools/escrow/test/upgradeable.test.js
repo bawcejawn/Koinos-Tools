@@ -89,7 +89,7 @@ test('AB-164: fees above 0.15% of a side, or with no clear fee wallet, are refus
 });
 
 // ---------- a pretend node ----------
-function provider({ owner = OWNER, infoOwner = owner, announced = '0', until = '0', paused = false, fees = FEES, settings = SETTINGS, template = 'afp-escrow/1', seen = {} } = {}) {
+function provider({ owner = OWNER, infoOwner = owner, announced = '0', until = '0', paused = false, fees = FEES, settings = SETTINGS, template = 'afp-escrow/1', deal = DEAL, seen = {} } = {}) {
   return {
     getChainId: async () => MAINNET_CHAIN_ID,
     getHeadInfo: async () => ({ head_block_time: String(Date.now()) }),
@@ -100,8 +100,9 @@ function provider({ owner = OWNER, infoOwner = owner, announced = '0', until = '
       if (e === M.get_owner.entry_point) return enc({ value: owner }, 'escrow.address');
       if (e === M.get_upgrade.entry_point) return enc({ announced_at: announced, allowed_until: until }, 'escrow.upgrade_event');
       if (e === M.get_take_fees.entry_point) { seen.fees = (seen.fees ?? 0) + 1; return enc(fees, 'escrow.take_fees'); }
+      if (e === M.get_settings.entry_point && settings === null) throw new Error('timeout');
       if (e === M.get_settings.entry_point) return enc(settings, 'escrow.settings_info');
-      if (e === M.get_deal.entry_point) return enc(DEAL, 'escrow.deal');
+      if (e === M.get_deal.entry_point) return enc(deal, 'escrow.deal');
       // token reads (symbol, name, decimals; allowance probe answers "has approve")
       if (op.contract_id === KOIN || op.contract_id === GIVE) {
         const sym = op.contract_id === KOIN ? 'KOIN' : 'GIVE';
@@ -154,8 +155,9 @@ test('AB-165: only a listed address (mainnet), or a listed owner (test networks)
 
 // readContractState goes to the node over fetch: code with an unknown fingerprint, all three "authorizes" switches on
 // code: the byte its fingerprint is made of, per node; a function gets how often that node was asked (1, 2, ...)
-function fakeFetch({ flags = [1, 1, 1], code = 0xab, secondCode = code } = {}) {
+function fakeFetch({ flags: flagsNow = [1, 1, 1], code = 0xab, secondCode = code } = {}) {
   const metaOf = (byte) => {
+    const flags = typeof flagsNow === 'function' ? flagsNow() : flagsNow;
     const hash = Uint8Array.from([0x12, 0x20, ...Buffer.alloc(32, byte)]);
     const inner = [0x0a, hash.length, ...hash, ...[0x18, 0x20, 0x28].flatMap((t, i) => (flags[i] ? [t, 1] : []))];
     return b64(Uint8Array.from([0x0a, inner.length, ...inner]));
@@ -167,7 +169,9 @@ function fakeFetch({ flags = [1, 1, 1], code = 0xab, secondCode = code } = {}) {
     if (method === 'chain.invoke_system_call') {
       asked[url] = (asked[url] ?? 0) + 1;
       const c = String(url).startsWith(SECOND) ? secondCode : code;
-      meta = metaOf(typeof c === 'function' ? c(asked[url]) : c);
+      const byte = typeof c === 'function' ? c(asked[url]) : c;
+      if (byte === null) return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { message: 'node down' } }));
+      meta = metaOf(byte);
     }
     let result = method === 'chain.invoke_system_call' ? { value: meta } : method === 'chain.get_chain_id' ? { chain_id: MAINNET_CHAIN_ID } : null;
     if (method === 'chain.read_contract') result = await provider().readContract({ contract_id: params.contract_id, entry_point: Number(params.entry_point) }).catch(() => null);
@@ -268,9 +272,9 @@ test('AB-261: a token\'s cap limits the fee, per side; a token without a cap pay
   assert.equal(maxTakeFee(100000000000000n, 3000000000n), 3000000000n);
   assert.equal(maxTakeFee(1000n, 3000000000n), 2n, 'a cap never raises a fee');
   assert.equal(takeFeeProblem(d, { feeGive: 3000000000n, feeGet: full, feeTo: FEE_TO }, FEE_TO, caps), '');
-  assert.match(takeFeeProblem(d, { feeGive: 3000000001n, feeGet: full, feeTo: FEE_TO }, FEE_TO, caps), /above its own cap/);
+  assert.match(takeFeeProblem(d, { feeGive: 3000000001n, feeGet: full, feeTo: FEE_TO }, FEE_TO, caps), /above its own rate or cap/);
   assert.equal(takeFeeProblem(d, { feeGive: 0n, feeGet: 1n, feeTo: FEE_TO }, FEE_TO, { caps: { [KOIN]: 1n } }), '');
-  assert.match(takeFeeProblem(d, { feeGive: 0n, feeGet: 2n, feeTo: FEE_TO }, FEE_TO, { caps: { [KOIN]: 1n } }), /above its own cap/);
+  assert.match(takeFeeProblem(d, { feeGive: 0n, feeGet: 2n, feeTo: FEE_TO }, FEE_TO, { caps: { [KOIN]: 1n } }), /above its own rate or cap/);
 });
 
 test('AB-261: a deal made by the fee wallet itself can be taken (the contract charges its fee like any other)', () => {
@@ -295,7 +299,7 @@ test('AB-261: a take in a capped token: the capped quote goes through, a quote a
   assert.equal(ok.seen1.estimate, true, ok.error?.message);
   const bad = await take({ first: { settings } });
   assert.equal(bad.seen1.estimate, undefined);
-  assert.match(bad.error.message, /above its own cap.*Nothing was sent\.$/);
+  assert.match(bad.error.message, /above its own rate or cap.*Nothing was sent\.$/);
 });
 
 test('AB-262: the pinned list is frozen and holds only sha256 fingerprints of known templates', () => {
@@ -328,11 +332,12 @@ test('AB-262: the second node must read the same code', async () => {
 });
 
 test('AB-262: code that changes while the wallet is open stops the send; unchanged code is sent', async () => {
-  const go = async (codeNow) => {
+  const go = async (codeNow, { flagsNow = [1, 1, 1], action = 'take' } = {}) => {
     const wallet = new Signer({ privateKey: randomBytes(32) }); // made here, for a pretend node only
     const sent = [];
     let signed = 0;
-    const p = Object.assign(provider(), {
+    const deal = action === 'cancel' ? { ...DEAL, maker: wallet.getAddress() } : DEAL;
+    const p = Object.assign(provider({ deal }), {
       getAccountRc: async () => '100000000000',
       call: async () => ({}),
       getNonce: async () => 0,
@@ -342,12 +347,12 @@ test('AB-262: code that changes while the wallet is open stops the send; unchang
     });
     const signer = { getAddress: () => wallet.getAddress(), signTransaction: async (tx) => { signed += 1; return wallet.signTransaction(tx); } };
     const realFetch = globalThis.fetch;
-    globalThis.fetch = fakeFetch({ code: () => (signed >= 2 ? codeNow : 0xab), secondCode: 0xab }); // 1st: the dry run, 2nd: the real one
+    globalThis.fetch = fakeFetch({ code: () => (signed >= 2 ? codeNow : 0xab), flags: () => (signed >= 2 ? flagsNow : [1, 1, 1]), secondCode: 0xab }); // 1st: the dry run, 2nd: the real one
     let error;
     try {
       await sendEscrowAction({
-        provider: p, nodeUrl: FIRST, signer, escrow: ESCROW, network: 'mainnet', action: 'take', id: 7n, waitMs: 10,
-        expect: { ...normalizeDeal(DEAL), feeGive: 150000n, feeGet: 15000000n }, verified: [KOIN, GIVE], secondProvider: provider(), secondNodeUrl: SECOND,
+        provider: p, nodeUrl: FIRST, signer, escrow: ESCROW, network: 'mainnet', action, id: 7n, waitMs: 10,
+        expect: { ...normalizeDeal(deal), feeGive: 150000n, feeGet: 15000000n }, verified: [KOIN, GIVE], secondProvider: provider(), secondNodeUrl: SECOND,
         shown: { [KOIN]: { decimals: 8, symbol: 'KOIN' }, [GIVE]: { decimals: 8, symbol: 'GIVE' } }, ...LIST(),
       });
     } catch (e) { error = e; } finally { globalThis.fetch = realFetch; }
@@ -359,4 +364,44 @@ test('AB-262: code that changes while the wallet is open stops the send; unchang
   assert.equal(changed.signed, 2, `never reached the wallet: ${changed.error?.message}`);
   assert.equal(changed.sent.length, 0);
   assert.match(changed.error.message, /code changed while you were signing\. Nothing was sent\.$/);
+  // a switch turned off meanwhile, or a node that stops answering: not sent either
+  const off = await go(0xab, { flagsNow: [1, 0, 1] });
+  assert.deepEqual([off.signed, off.sent.length], [2, 0]);
+  assert.match(off.error.message, /code changed while you were signing/);
+  const silent = await go(null);
+  assert.deepEqual([silent.signed, silent.sent.length], [2, 0]);
+  assert.match(silent.error.message, /Could not read the escrow's code again right before sending\. Nothing was sent/);
+  // a cancel is checked the same way: unknown code would run with the maker's signature
+  const cancel = await go(0xab, { action: 'cancel' });
+  assert.equal(cancel.sent.length, 1, `cancel not sent: ${cancel.error?.message}`);
+  const cancelChanged = await go(0xcd, { action: 'cancel' });
+  assert.deepEqual([cancelChanged.signed, cancelChanged.sent.length], [2, 0]);
+  assert.match(cancelChanged.error.message, /code changed while you were signing/);
+});
+
+test('AB-262: a maker\'s cancel at a listed escrow with another owner still needs reviewed code', async () => {
+  const handed = { owner: STRANGER, infoOwner: STRANGER };
+  const ok = await take({ action: 'cancel', expect: null, first: handed });
+  assert.equal(ok.seen1.estimate, true, ok.error?.message); // reviewed code: the maker gets out
+  const r = await take({ action: 'cancel', expect: null, first: handed, fetchOpts: { code: 0xcd } });
+  assert.equal(r.seen1.estimate, undefined);
+  assert.match(r.error.message, /runs code this site has not checked/);
+});
+
+test('AB-262: a cancel stops when a second node names other code, and goes on when that node does not answer', async () => {
+  const lie = await take({ action: 'cancel', expect: null, fetchOpts: { secondCode: 0xcd } });
+  assert.equal(lie.seen1.estimate, undefined);
+  assert.match(lie.error.message, /Two nodes disagree about the code of this escrow\. Nothing was sent/);
+  const silent = await take({ action: 'cancel', expect: null, fetchOpts: { secondCode: null } });
+  assert.equal(silent.seen1.estimate, true, silent.error?.message);
+});
+
+test('AB-261: the escrow\'s own lower rate is the limit; a take whose fee settings can\'t be read is not sent', async () => {
+  const d = normalizeDeal(DEAL);
+  const at10 = { bps: 10n, feeTo: FEE_TO, caps: {} };
+  assert.equal(takeFeeProblem(d, { feeGive: 100000n, feeGet: 10000000n, feeTo: FEE_TO }, FEE_TO, at10), '');
+  assert.match(takeFeeProblem(d, { feeGive: 100001n, feeGet: 10000000n, feeTo: FEE_TO }, FEE_TO, at10), /above its own rate or cap/);
+  const r = await take({ first: { settings: null } });
+  assert.equal(r.seen1.estimate, undefined);
+  assert.match(r.error.message, /Could not read this escrow's fee settings.*Nothing was sent/);
 });
