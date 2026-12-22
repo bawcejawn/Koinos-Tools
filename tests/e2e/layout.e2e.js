@@ -480,6 +480,10 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       await page.goto(`${base}${path}?network=local&step=${path === 'token-launch/' ? 2 : 1}`);
       await page.waitForFunction(() => /you are on a test chain/.test(document.getElementById('where').textContent));
       assert.equal(await page.isVisible('#network'), true);
+      // your own node may be on mainnet: the line never calls it a test chain
+      await page.selectOption('#network', 'custom');
+      assert.match(await page.textContent('#where'), /Your own node.*sends nothing through it/);
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
       await page.selectOption('#network', 'mainnet');
       assert.match(await page.textContent('#where'), /Koinos mainnet/);
       assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);

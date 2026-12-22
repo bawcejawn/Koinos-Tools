@@ -115,7 +115,17 @@ test('networkLine: your own node is never called a test chain before it has said
   pick('mainnet');
   assert.equal(text(), 'Works on Koinos mainnet.');
   assert.equal(line.className, 'where good');
-  // every page where "another node" may be mainnet passes its own words
+  // a page without words of its own (token lock, shared wallet, polls, launch, claims) does not guess either
+  const plain = { className: 'where good', childNodes: ['Works on Koinos mainnet.'], replaceChildren(...c) { this.childNodes = c; } };
+  networkLine(network, plain);
+  pick('custom');
+  assert.match(plain.childNodes.join(''), /Your own node.*for test chains only.*on Koinos mainnet, this page sends nothing/);
+  assert.doesNotMatch(plain.childNodes.join(''), /you are on|fake coins/);
+  pick('local');
+  assert.match(plain.childNodes.join(''), /you are on a test chain with fake coins/);
+  pick('mainnet');
+  assert.equal(plain.childNodes.join(''), 'Works on Koinos mainnet.');
+  // every page that sends through your own mainnet node passes its own words
   const airdrop = readFileSync(new URL('../site/airdrop/app.js', import.meta.url), 'utf8');
   assert.match(airdrop, /networkLine\(\$\('network'\), \$\('where'\), \{ custom: /);
   assert.match(airdrop, /showNetwork\(network\);/);
