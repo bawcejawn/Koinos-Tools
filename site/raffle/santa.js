@@ -37,7 +37,10 @@ function load() {
     return s && Array.isArray(s.names) && typeof s.secret === 'string' ? s : null;
   } catch { return null; }
 }
-const save = (s) => localStorage.setItem(STORE, JSON.stringify(s));
+// True when this browser kept it. Private windows and full or blocked storage say no.
+function save(s) {
+  try { localStorage.setItem(STORE, JSON.stringify(s)); return true; } catch { return false; }
+}
 
 const plain = (e) => (/fetch|network|timed out|abort/i.test(String(e?.message)) ? 'The node did not answer. Wait a moment and press the button again.' : e.message);
 
@@ -69,7 +72,8 @@ $('santa-lock').addEventListener('click', async () => {
     const secret = newSecret();
     const { fingerprint } = await lockSanta(names, secret);
     const s = { names, secret, fingerprint, start: santaStart(head.height), drawn: false };
-    save(s);
+    // Without the saved secret code nobody could ever make the links, so never hand out a message to post.
+    if (!save(s)) throw new Error('Nothing was locked: this browser will not save anything for this page, so the draw could not be finished later. Open the page in a normal window (not a private one), or free some space, then press Lock again.');
     $('santa-links-box').hidden = true;
     $('santa-after').hidden = true;
     say('santa-lock-status', `Locked ${names.length} names. Post the message below in your group chat now, before block ${s.start}.`, 'ok');
@@ -91,7 +95,7 @@ $('santa-draw').addEventListener('click', async () => {
     const blockIds = await blocksOrWait(s.start, 'santa-draw-status');
     if (!blockIds) return;
     const { pairs } = await drawSanta({ names: s.names, secret: s.secret, fingerprint: s.fingerprint, blockIds });
-    save({ ...s, drawn: true });
+    save({ ...s, drawn: true }); // only a reminder: the links below work either way
     const list = $('santa-links');
     list.replaceChildren();
     for (const p of pairs) {

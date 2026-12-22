@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { claims, filesOf, formatSummary, networkChanged, parseArgs, planRuns, seedsIn, usesChain } from '../scripts/full-check.js';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { claims, filesOf, formatSummary, makeLane, networkChanged, parseArgs, planRuns, seedsIn, usesChain } from '../scripts/full-check.js';
 import { runInLanes } from '../scripts/lanes.js';
 
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
@@ -80,4 +84,15 @@ test('the summary says why each one failed, and the line that runs only those ag
   const s = formatSummary([{ name: 'test:escrow', ok: false, ms: 1, why: ['  ✗ a deal is taken', '    in tools/escrow/e2e/escrow.e2e.js:99'] }, { name: 'test', ok: false, ms: 1, why: [] }]);
   assert.match(s, /### test:escrow\n\n```text\n  ✗ a deal is taken\n    in tools\/escrow\/e2e\/escrow\.e2e\.js:99\n```/);
   assert.match(s, /npm run full-check -- --only escrow,test\n/);
+});
+
+test('--jobs: git lists the same files in a lane as in the repo, since some tests ask it', (t) => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  if (!existsSync(join(root, '.git'))) return t.skip('this copy of the repo has no .git');
+  const base = mkdtempSync(join(tmpdir(), 'kt-lane-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const listed = (cwd) => spawnSync('git', ['ls-files'], { cwd, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  const lane = makeLane(base, 1);
+  assert.ok(listed(root).length > 0);
+  assert.equal(listed(lane), listed(root));
 });

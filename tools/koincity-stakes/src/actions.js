@@ -13,7 +13,7 @@
 //    before anything is sent.
 
 import { Transaction } from 'koilib';
-import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, assertNotRevertedInBlock, saidNoIn, estimateMana } from '../../koilib-fixes/src/index.js';
 import { assertExact64, assertNetwork, MAINNET_CHAIN_ID } from '../../allowances/src/allowances.js';
 import { encodeMessage, argsBase64 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
@@ -153,6 +153,7 @@ export async function runAction({ provider, signer, action, params, contracts = 
   if (receipt?.reverted) refuse(`KoinCity's contract refused it: ${(receipt.logs ?? []).join('; ') || 'reverted'}. Nothing moved, but some Mana was used.`);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  await assertNotRevertedInBlock(provider, id, blockNumber); // wait() only says which block holds it, not that it worked
   return { transactionId: id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), events: receipt?.events ?? [] };
 }
 
@@ -163,6 +164,7 @@ export async function runAction({ provider, signer, action, params, contracts = 
 export function describeActionError(error, step, transactionId = '') {
   const message = String(error?.message ?? error);
   if (error?.name === 'ActionError') return message;
+  if (error?.revertedInBlock) return `It failed on chain, so nothing moved. ${message}.`;
   if (step === 'send' || step === 'wait') {
     return `It was sent${transactionId ? ` (transaction ${transactionId})` : ''}, but the node did not confirm it in time. It may still go through: click Show stakes again in a minute before trying again.`;
   }

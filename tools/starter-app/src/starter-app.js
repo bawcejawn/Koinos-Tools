@@ -6,9 +6,9 @@ export const TEMPLATE = 'tools/starter-app/template';
 // its SHA-256 matches, and get.mjs refuses the template unless it matches the fingerprint. Nothing from main is run.
 // scripts/installer-pin.js re-pins these; tests check them against scripts/installer-pin.json and git.
 export const PIN = Object.freeze({
-  commit: 'ab6bc99c68077fe0d4e73b6a2a1097206418d9a1',
-  getSha256: 'f3fb1d09ed337a69a43e2c9107407f87481a33a3ecdd5f8838c862dd238f34fc',
-  treeSha256: 'fa8574eb01ac24c0a28c981c782ac2ebc7d6229ac831ef2818c0f5cc5033c2e8',
+  commit: 'ba8c6a735e1dba54b777561efba3f23aa13e0eb5',
+  getSha256: '52a93ac89cbe65356aa57a84e8ea11cb28bcd29c63ba4b5000e202835df4eb06',
+  treeSha256: 'e450fd6d7fc7257ecb0a624f7794fe9d2b83b6a299d1f20f3322ce5c06885e12',
 });
 // GitHub's raw link: the stored bytes of get.mjs at the pinned commit.
 const RAW = 'https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/';
@@ -19,10 +19,15 @@ export const DEFAULT_FOLDER = 'my-koinos-app';
 export const FILES = Object.freeze([
   Object.freeze({ name: 'config.js', what: 'Your settings: app name, node, which tokens to show.' }),
   Object.freeze({ name: 'index.html', what: 'The page: balances and a Send box.' }),
-  Object.freeze({ name: 'app.js', what: 'Connect, read balances, send with a preview before signing.' }),
+  Object.freeze({ name: 'app.js', what: 'What happens on Connect, Refresh and Send.' }),
+  Object.freeze({ name: 'send.js', what: 'Sends any contract call safely: preview, wallet, Mana, and a clear end. Use it for your own contract.' }),
+  Object.freeze({ name: 'mana-station.js', what: 'Lets a Mana Station pay your users\' Mana, when you set one in config.js.' }),
+  Object.freeze({ name: 'contract/', what: 'A small contract of your own (a guestbook) to change, build and put on the test chain.' }),
+  Object.freeze({ name: 'guestbook.js', what: 'The card in the app that reads and signs that contract.' }),
   Object.freeze({ name: 'koinos.js', what: 'Small helpers (amounts, addresses, Mana limit), all tested.' }),
   Object.freeze({ name: 'connect-button-kit.js', what: 'A Connect button that never hangs.' }),
   Object.freeze({ name: 'serve.js', what: 'npm start runs it on your computer; npm run build makes dist/ to publish.' }),
+  Object.freeze({ name: 'practice.js', what: 'npm run practice: the same app with fake coins and a throwaway wallet.' }),
   Object.freeze({ name: 'test/koinos.test.js', what: 'npm test checks every helper.' }),
 ]);
 

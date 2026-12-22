@@ -34,7 +34,12 @@ const plain = (t, max = 40) => String(t ?? '').replace(/[^\x20-\x7e]/g, '?').sli
 const NOTE_PREFIX = 'koinos-tools:cross-chain-swap:offer:';
 const OLD_SECRET_PREFIX = 'koinos-tools:cross-chain-swap:secret:';
 function saveNote(hashlock, note) {
-  localStorage.setItem(`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer }));
+  try {
+    localStorage.setItem(`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer }));
+    return true;
+  } catch {
+    return false; // blocked or full: the offer goes on, only "My offers" can't list it later
+  }
 }
 function loadNote(hashlock) {
   try {
@@ -45,9 +50,16 @@ function loadNote(hashlock) {
   }
 }
 // Version 1 of this page kept secrets in localStorage (test networks only). They are removed on sight.
+// Every key this browser keeps for this site (none when the browser blocks storage).
+function storedKeys() {
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k) => typeof k === 'string');
+  } catch {
+    return [];
+  }
+}
 function forgetOldSecrets() {
-  const old = [];
-  for (let i = 0; i < localStorage.length; i += 1) if (localStorage.key(i)?.startsWith(OLD_SECRET_PREFIX)) old.push(localStorage.key(i));
+  const old = storedKeys().filter((k) => k.startsWith(OLD_SECRET_PREFIX));
   for (const k of old) localStorage.removeItem(k);
   return old.length;
 }
@@ -525,7 +537,7 @@ $('make').addEventListener('click', async () => {
     const deadline = makerDeadlineFrom(await nowOn(f.give));
     const lock = await lockOn(f.give, f.giveContract, { sender: f.sender, receiver: f.takerReceive, token: f.giveToken, amount: f.giveAmount, hashlock, deadline }, stepper('make-status'));
     const offer = checkOffer({ ...terms, makerLock: String(lock.id), makerDeadline: lock.deadline });
-    saveNote(hashlock, { offer });
+    const noted = saveNote(hashlock, { offer });
     // the lock number and deadline join the backup in memory, so a reply link can't point at another lock
     state.backups.set(hashlock, { secret, offer });
     hideBackup();
@@ -534,7 +546,7 @@ $('make').addEventListener('click', async () => {
     $('link').value = link;
     share('Send this offer link to the other person:', link);
     await openSwap(link).catch(() => {});
-    say('make-status', `Done: your coins are locked (lock ${lock.id}). Send the offer link below to the other person.`, 'ok');
+    say('make-status', `Done: your coins are locked (lock ${lock.id}). Send the offer link below to the other person.${noted ? '' : ' This browser could not remember the offer, so keep a copy of the link and of your swap backup.'}`, 'ok');
   } catch (e) {
     say('make-status', f.give.kind === 'koinos' ? describeError(e, 'sign') : walletError(e), 'bad');
   } finally {
@@ -908,9 +920,8 @@ $('deploy').addEventListener('click', async () => {
 
 function showMyOffers() {
   const items = [];
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (!key?.startsWith(NOTE_PREFIX)) continue;
+  for (const key of storedKeys()) {
+    if (!key.startsWith(NOTE_PREFIX)) continue;
     const note = loadNote(key.slice(NOTE_PREFIX.length));
     let offer;
     try {

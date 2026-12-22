@@ -24,6 +24,7 @@ import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/set
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, neverUpgrades, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { plainText, tokenText } from '../../kit/src/text.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -124,7 +125,8 @@ export async function rpc(url, method, params, { fetchFn = globalThis.fetch, tim
       if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
       const body = await res.json();
       if (body?.error) throw new NodeSaid(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
-      return body?.result ?? {};
+      if (!body || typeof body !== 'object' || !('result' in body)) throw new Error('the node sent an answer with no result'); // not "empty": a lost answer must never read as 0
+      return body.result ?? {};
     } catch (e) {
       if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
       throw e;
@@ -649,12 +651,12 @@ export function buildFindings(report) {
     } else if (check.status === 'known-lookalike') {
       f.push({ ...base, level: 'danger', title: `You hold ${held}, a known copy${check.real ? ` of ${check.real.symbol}` : ''}.`, detail: `${check.lookalike.reason ?? ''} It is not the real token. Do not buy more or trade it as if it were.`.trim() });
     } else if (check.status === 'lookalike') {
-      f.push({ ...base, level: 'danger', title: `You hold ${held}: its name reads like ${check.real.symbol}, but it is a different token.`, detail: `${t.symbol !== check.real.symbol ? `Its symbol is "${t.symbol}", not "${check.real.symbol}": the letters only look alike. ` : ''}The real ${check.real.symbol} is at ${check.real.address}. This one is at ${t.address}. ${check.warnings.join(' ')}`.trim() });
+      f.push({ ...base, level: 'danger', title: `You hold ${held}: its name reads like ${check.real.symbol}, but it is a different token.`, detail: `${t.symbol !== check.real.symbol ? `Its symbol is "${t.symbol}", not "${check.real.symbol}": the letters only look alike. ` : ''}The real ${check.real.symbol} is at ${check.real.address}. This one is at ${t.address}. ${plainText(check.warnings.join(' '))}`.trim() });
     } else if (check.status === 'verified') {
       verifiedHeld.push(t.symbol);
     } else {
       const tier = check.status === 'listed' ? tierOf(check.token) : 'not listed';
-      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${check.warnings.join(' ')}` : ''}` });
+      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${plainText(check.warnings.join(' '))}` : ''}` });
     }
   }
   // What the code of other tokens held can do (tools/contract-audit), when it gives someone power
@@ -891,8 +893,11 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   let done = 0;
   const tokens = await mapLimit(tokenAddresses, max.concurrency, async (address) => {
     const t = { address };
+    let said;
     try {
-      Object.assign(t, await readTokenInfo(url, address, opts));
+      const info = await readTokenInfo(url, address, opts);
+      said = info.symbol; // compared as the chain gave it; shown without hidden characters
+      Object.assign(t, info, { symbol: tokenText(info.symbol), name: tokenText(info.name) });
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
       // A contract that moved tokens but answers no symbol is not a token: not a failure.
@@ -913,7 +918,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       t.error = String(error?.message ?? error).slice(0, 200);
       failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address, retry: !(error instanceof NodeSaid) });
     }
-    if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
+    if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: said });
     t.audit = familyOf(knowledge.audit, { address });
     onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
     return t;

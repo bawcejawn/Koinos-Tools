@@ -198,3 +198,9 @@ test('code that makes its coins once, at an address we have not seen set up: the
   const replaced = checkContract({ address: EGG, live: live(shaOf(EGG), sealed), memory: { codeSha256: shaOf(EGG), uploads: 2 }, audit });
   assert.equal(replaced.supplyUnproven, true);
 });
+
+test('an upgraded contract whose new fingerprint chain memory could not read counts as changed; a new one does not', () => {
+  const seen = (uploads) => checkContract({ address: EGG, live: live(shaOf(EGG)), memory: { codeSha256: null, uploads }, audit }).changedSinceAudit;
+  assert.equal(seen(2), true);
+  assert.equal(seen(1), false);
+});

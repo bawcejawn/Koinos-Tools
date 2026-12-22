@@ -6,6 +6,7 @@ import { sameNameGroup, validateSameNames } from '../lib/tools/token-list/src/sa
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { indexReports, reportLine, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
+import { plainText, tokenText } from '../lib/tools/kit/src/text.js';
 import { copyButton } from '../assets/copy.js';
 import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
 
@@ -173,15 +174,15 @@ async function check(list, text) {
   }
   const result = checkToken(list, { address: query, symbol: info.symbol });
   // (A listed but unverified address was answered above by search(); here it is on no list.)
-  const named = `It calls itself “${info.symbol}” (${info.name}).`;
+  const named = `It calls itself “${tokenText(info.symbol)}” (${tokenText(info.name)}).`;
   if (result.status === 'lookalike') {
     return show('danger',
       el('p', {}, el('strong', { class: 'bad', text: `✗ Look-alike: this is NOT the real ${result.real.symbol}.` })),
-      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings, nextSteps({ real: result.real, address: result.real.address }));
+      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings.map(plainText), nextSteps({ real: result.real, address: result.real.address }));
   }
   // A token launched from our launch page says what its taxes, owner and code lock are: show it.
   const launch = await launchLines(query);
-  return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings, ...launch.lines,
+  return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings.map(plainText), ...launch.lines,
     'Not being listed does not make it fake. Check its address with its own project before you trade.', nextSteps({ address: query }));
 }
 
@@ -213,18 +214,28 @@ function showSameNames(list) {
   $('same-names').hidden = false;
 }
 
+// Without the list nothing can be told apart: say so wherever a check is asked for, instead of a button that does nothing.
+function listFailed(text) {
+  $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text })));
+  const say = () => show('unsure', 'Not checked: the token list did not load. This does not mean the token is safe. Reload the page to try again.');
+  $('check').addEventListener('click', say);
+  $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') say(); });
+  for (const button of document.querySelectorAll('[data-demo]')) button.addEventListener('click', say);
+  if (new URLSearchParams(location.search).get('q')) say();
+}
+
 async function main() {
   let list;
   try {
     const res = await fetch('mainnet.json', { cache: 'no-cache' });
     list = await res.json();
   } catch (e) {
-    $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list could not be loaded (${e.message}). Reload the page to try again.` })));
+    listFailed(`The list could not be loaded (${e.message}). Reload the page to try again.`);
     return;
   }
   const errors = validateList(list);
   if (errors.length) {
-    $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list file has a problem: ${errors[0]}` })));
+    listFailed(`The list file has a problem: ${errors[0]}`);
     return;
   }
   // Optional: every same-name token on chain. Left out (never trusted) when missing or damaged.

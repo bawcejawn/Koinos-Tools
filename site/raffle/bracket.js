@@ -39,7 +39,11 @@ function load() {
     return { players: readPlayers(s.players.join('\n')), start: s.start, fingerprint: String(s.fingerprint ?? ''), winners: Array.isArray(s.winners) ? s.winners : [] };
   } catch { return null; }
 }
-const save = (s) => localStorage.setItem(STORE, JSON.stringify(s));
+// True when this browser kept it. Private windows and full or blocked storage say no.
+function save(s) {
+  try { localStorage.setItem(STORE, JSON.stringify(s)); return true; } catch { return false; }
+}
+const NOT_KEPT = 'This browser will not save it, so copy the share link before you close this page.';
 
 // The bracket being shown: { players, start, fingerprint, seeds, winners, fromLink }.
 let state = null;
@@ -98,8 +102,9 @@ function render() {
 function tick(r, i, who) {
   try {
     state.winners = setWinner(state.seeds, state.winners, r, i, who);
-    if (!state.fromLink) save({ players: state.players, start: state.start, fingerprint: state.fingerprint, winners: state.winners });
+    const kept = state.fromLink || save({ players: state.players, start: state.start, fingerprint: state.fingerprint, winners: state.winners });
     render();
+    if (!kept) say(NOT_KEPT);
   } catch (e) {
     say(e.message, 'bad');
   }
@@ -139,12 +144,12 @@ $('bracket-lock').addEventListener('click', async () => {
     const head = await readHead(node());
     const { fingerprint } = await lockBracket(players);
     state = { players, start: bracketStart(head.height), fingerprint, seeds: null, winners: [], fromLink: false };
-    save({ players, start: state.start, fingerprint, winners: [] });
+    const kept = save({ players, start: state.start, fingerprint, winners: [] });
     $('bracket-view').hidden = true;
     $('bracket-message').textContent = lockMessage({ fingerprint, start: state.start, count: players.length });
     $('bracket-lock-box').hidden = false;
     $('bracket-make').disabled = false;
-    say(`Locked ${players.length} players. Post the message below now, before block ${state.start}.`, 'ok', 'bracket-lock-status');
+    say(`Locked ${players.length} players. Post the message below now, before block ${state.start}.${kept ? '' : ' This browser will not save it: keep this page open until the bracket is made.'}`, 'ok', 'bracket-lock-status');
     say('');
   } catch (e) {
     say(plain(e), 'bad', 'bracket-lock-status');

@@ -299,6 +299,7 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   const info = normalizeInfo((await c.functions.get_station_info({})).result);
   if (!info.template) return { ...base, notSetUp: true, info, reason: 'This station is not set up yet.' };
   const chainId = await provider.getChainId().catch(() => '');
+  if (!chainId) return { ...base, info, reason: 'The node did not say which chain it is on. Try again.' }; // the KOIN check below needs it
   if (isMainnetChainId(chainId) && info.koin !== MAINNET_KOIN) return { ...base, info, reason: `It was set up with a KOIN contract that is not the real one (${MAINNET_KOIN}). Do not use it.` };
   if (!sealed) return { ...base, info, reason: 'It was uploaded with a safety switch off: its key could still act for it.' };
   let proof;
@@ -313,9 +314,7 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   if (!proof.ok) return { ...base, info, reason: `${proof.reason} Do not use it.` };
   const upgrade = await readUpgrade({ provider, contract: address, abi: MANA_SPONSOR_ABI });
   const head = await provider.getHeadInfo().catch(() => null);
-  const upgradeChain = await provider.getChainId().catch(() => '');
-  if (!upgradeChain) return { ...base, info, upgrade, reason: 'The node did not say which chain it is on. Try again.' };
-  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(upgradeChain) });
+  const said = describeUpgrade(upgrade, { now: Number(head?.head_block_time ?? Date.now()), codes: UPGRADE_CODES, mainnet: isMainnetChainId(chainId) });
   if (said.level === 'danger') return { ...base, info, upgrade, reason: said.text };
   const prices = ((await c.functions.get_prices({})).result?.prices ?? []).map(normalizePrice);
   return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level };

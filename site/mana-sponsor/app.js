@@ -4,6 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { NETWORKS } from '../lib/tools/kit/src/chain-read.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { parseAmount } from '../lib/tools/token-launch/src/settings.js';
 import { readToken, sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import {
@@ -162,10 +163,10 @@ $('station-pick').addEventListener('change', () => {
   if (v) openStation({ asked: true });
 });
 
-if (params.get('network') === 'local' || params.get('rpc')) {
+if (params.get('network') === 'local' || isLocalNode(params.get('rpc'))) { // a stranger's node is never picked
   const network = $('network');
-  network.value = params.get('rpc') ? 'custom' : 'local';
-  if (params.get('rpc')) $('custom-url').value = params.get('rpc');
+  network.value = isLocalNode(params.get('rpc')) ? 'custom' : 'local';
+  if (network.value === 'custom') $('custom-url').value = params.get('rpc');
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
@@ -374,7 +375,9 @@ $('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSta
 // A link can name a station (?station=1...); on mainnet the page opens the first known station by itself.
 if (ADDRESS.test(params.get('station') ?? '')) {
   fillStationPick(params.get('station'));
-  openStation();
+  // A stranger's node named in the link is never opened by itself: it could describe a real station falsely.
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openStation();
+  else say('look-status', 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.', 'bad');
 } else if (knownStations().length) {
   fillStationPick(knownStations()[0].address);
   openStation();

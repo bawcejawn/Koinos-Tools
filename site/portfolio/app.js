@@ -36,9 +36,19 @@ function sayGoal(text, kind = '') {
   ui.goalStatus.textContent = text;
 }
 
+// The browser may block or fill up its storage (private mode, strict settings). This stands in for it on this page, so
+// the page still works and nothing throws: setItem answers false when the browser did not keep it.
+const localStorage = {
+  getItem(key) { try { return window.localStorage.getItem(key); } catch { return null; } },
+  setItem(key, text) { try { window.localStorage.setItem(key, text); return true; } catch { return false; } },
+  removeItem(key) { try { window.localStorage.removeItem(key); } catch { /* blocked: nothing was kept */ } },
+};
+let goalKept = true;
+const goalSaid = () => `${goalKept ? 'Goal saved on this computer.' : 'Goal set, but this browser could not save it: it is gone when you close the page.'} Show a portfolio, or try the sample, to see the bar.`;
+
 function rememberGoal(goal) {
   savedGoal = goal;
-  localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
+  goalKept = localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
 }
 
 function forgetGoal() {
@@ -77,7 +87,7 @@ function paintGoal() {
   }
   if (held === null) {
     ui.goalWrap.hidden = true;
-    sayGoal('Goal saved on this computer. Show a portfolio, or try the sample, to see the bar.');
+    sayGoal(goalSaid());
     return;
   }
   const progress = goalProgress(savedGoal, held);
@@ -111,7 +121,7 @@ ui.goalSave.addEventListener('click', () => {
     rememberGoal(goal);
     paintGoal();
     if (!lastPortfolio && exampleHeld === null && ui.goalWrap.hidden) {
-      sayGoal('Goal saved on this computer. Show a portfolio, or try the sample, to see the bar.');
+      sayGoal(goalSaid());
     }
   } catch (error) {
     sayGoal(error.message, 'bad');
