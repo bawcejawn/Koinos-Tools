@@ -21,7 +21,7 @@
 
 import { buildKnowledge, checkFiles, loadSiteFiles as loadScannerFiles, lookUpContract, MAINNET_CHAIN_ID, readChainId, readContractState, SITE_URL } from '../../wallet-scanner/src/scanner.js';
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
-import { SUPPLY_NOTE, describeLaunchToken, readLaunchToken, bpsToPercent, supplyCertain } from '../../token-launch/src/settings.js';
+import { supplyNote, describeLaunchToken, readLaunchToken, bpsToPercent, supplyCertain } from '../../token-launch/src/settings.js';
 import { formatAmount, newProgress, readBalance, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
 import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
 import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/src/positions.js';
@@ -236,10 +236,10 @@ export function codeReason(contract, launch) {
   return { id: 'code', level: 'warn', title: 'Code: nobody has checked it here', detail: 'Its source is not verified, so it could hold rules you can\'t see, like making more tokens or blocking sales.' };
 }
 
-/** Supply of a launch template token: a build that can't prove its set-up is at most a C. */
+/** Supply of a launch template token: a token whose clean set-up isn't proven is at most a C. */
 export function supplyReason(launch) {
   if (!launch?.isLaunchToken || !launch.knownTemplate || launch.notSetUp || supplyCertain(launch)) return null;
-  return { id: 'supply', level: 'warn', cap: 'C', title: 'Supply: can\'t be fully confirmed', detail: SUPPLY_NOTE };
+  return { id: 'supply', level: 'warn', cap: 'C', title: 'Supply: can\'t be fully confirmed', detail: supplyNote(launch) };
 }
 
 /** Changes: who may replace the code. */

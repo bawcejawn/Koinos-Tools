@@ -15,7 +15,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | --- | --- | --- | --- |
 | `tools/escrow` (Escrow) | `63e46048…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2 (AB-154 folded in on 2026-12-12: the take names the maker, a cancel records where the tokens went). The Base escrow version 3 build is `bafd13f6…` (same two changes). | A Few Pools owns escrow: no new upload from here. |
 | `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | each group uploads its own | Passed on 2026-12-22. Each group uploads its own from the page |
-| `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | **Partly paused on mainnet**: only a fixed supply with locked code can be launched. New version coming; it needs its own audit pass |
+| `tools/token-launch` (Launch a token) | `9c35766d…` | each person uploads their own token | Passed on 2026-12-22 (version 3). Each person uploads their own from the page |
 | `tools/book-rewards` (Book reward token BUN) | `3083ff7b…` | **live**, sealed (educational token) | none: sealed |
 | `tools/book-flour` (Book taxed token FLOUR) | `5e6b4ff0…` | **live**, sealed (educational token) | none: sealed |
 | `tools/book-sponsor` (Book Mana sponsor) | `fdc1ebd4…` | **live**: the first sponsor (`1PZcw…`, 1 KOIN cap) and the second one the book uses now (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`, real claims ON) | none |
