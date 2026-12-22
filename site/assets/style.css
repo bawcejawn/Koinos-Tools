@@ -56,6 +56,8 @@
 .skip-link:focus { transform: none; }
 [tabindex="-1"]:focus { outline: none; } /* moved to by the page, never by Tab */
 main, .tool-main { scroll-margin-top: 72px; }
+/* Anything a link or button jumps to stops below the bar at the top, not under it (:where: a page's own rule wins). */
+:where(body.shell main :is(summary, h2, h3, [id])) { scroll-margin-top: 72px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
@@ -586,6 +588,7 @@ main.with-side > .tool-main > h2:first-child, main.with-side > .tool-main > sect
 .more-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px rgba(40, 20, 90, .1); }
 body.shell > footer { max-width: 1200px; }
 .site-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1.2rem; padding: 1.5rem 0 1rem; margin-bottom: 1rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+@media (min-width: 1100px) { .site-foot { grid-template-columns: repeat(7, minmax(0, 1fr)); } } /* six groups and Koinos Tools, side by side */
 .site-foot h3 { font-size: .95rem; margin: 0 0 .4rem; color: var(--text); }
 .site-foot ul { list-style: none; margin: 0 0 .3rem; padding: 0; }
 .site-foot li { margin: .2rem 0; }
@@ -1297,7 +1300,7 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 
 /* Phones (Dec 16 check): Home started "What do you want to do?" below the first screen. The facts become one row
    that scrolls, the two guide banners sit side by side without their second line, and the book's share line waits
-   for a bigger screen (the book has its own Share button). Rows that scroll sideways show a soft edge where more is. */
+   for a bigger screen (the book has its own Share button). Rows that scroll sideways fade out where more is. */
 @media (max-width: 600px) {
   header.hero .facts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .15rem; }
   header.hero .facts::-webkit-scrollbar { display: none; }
@@ -1315,11 +1318,12 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
   .hub a.task { padding: .65rem .8rem; }
   main.guide.with-side { padding-top: .9rem; }
   main.guide.with-side .about-box { margin-top: 0; }
-  header.hero .facts, body.shell > header.page-hero .facts, .family-tabs, .wizard-chips {
-    background: linear-gradient(to right, var(--bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
-      linear-gradient(to left, var(--bg) 30%, transparent) right / 1.5rem 100% no-repeat local,
-      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .2), transparent) right / .7rem 100% no-repeat scroll;
+  /* The end fades out whatever is behind the row; the space at the end lets the last pill scroll clear of the fade. */
+  header.hero .facts, body.shell > header.page-hero .facts, .wizard-chips {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
   }
+  header.hero .facts::after, body.shell > header.page-hero .facts::after, .wizard-chips::after { content: ""; flex: 0 0 1.3rem; }
   /* A family's tabs (2 to 5 of them) wrap onto a second line instead of hiding past the edge. */
   .family-tabs { flex-wrap: wrap; overflow-x: visible; background: none; }
   .family-tabs > * { white-space: normal; }
