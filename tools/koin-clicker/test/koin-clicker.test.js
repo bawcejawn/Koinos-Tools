@@ -1,7 +1,7 @@
 // Koin clicker daily: the rules, as functions of time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, tap, view, manaAt, goldWindows, result, readBest, GAME_MS, MANA_MAX, MANA_PER_SECOND, GOLD_POINTS, GOLD_TIMES } from '../src/koin-clicker.js';
+import { newGame, tap, view, manaAt, goldWindows, result, readBest, GAME_MS, MANA_MAX, MANA_PER_SECOND, GOLD_POINTS, GOLD_TIMES, MEDALS, medalFor } from '../src/koin-clicker.js';
 
 const T0 = 1_000_000;
 const outsideGold = (g) => {
@@ -76,7 +76,7 @@ test('result: lesson, new best, share text', () => {
   const r = result({ seed: 20261208, score: 180, taps: 150, golds: 8, empty: 0 }, { best: 100 });
   assert.equal(r.newBest, true);
   assert.match(r.lesson, /never ran out/);
-  assert.equal(r.share, 'Koin clicker (2026-12-08): 180 points, 8 gold taps 🪙\nhttps://koinos-tools.pages.dev/koin-clicker/');
+  assert.equal(r.share, 'Koin clicker (2026-12-08): 180 points, 8 gold taps 🥉\nhttps://koinos-tools.pages.dev/koin-clicker/');
   assert.match(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 30 }).lesson, /no Mana, no send/);
   assert.match(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 1 }).lesson, /steady rhythm/);
   assert.equal(result({ seed: 5, score: 10, taps: 10, golds: 0, empty: 0 }, { best: 10 }).newBest, false);
@@ -88,4 +88,18 @@ test('readBest: only today\'s record counts; anything odd is no record', () => {
   for (const bad of [null, '', 'nope', '{"day":20261208,"best":-1}', '{"day":20261208,"best":"9"}', '{"day":20261208,"best":1e9}']) {
     assert.equal(readBest(bad, 20261208), 0, String(bad));
   }
+});
+
+test('medals: one for each mark, what is next, nothing below bronze and nothing above diamond', () => {
+  assert.deepEqual([99, 100, 200, 280, 340, 900].map((n) => medalFor(n).medal?.name ?? null), [null, 'Bronze', 'Silver', 'Gold', 'Diamond', 'Diamond']);
+  assert.deepEqual([medalFor(0).toNext, medalFor(150).toNext, medalFor(279).toNext], [100, 50, 1]);
+  assert.equal(medalFor(340).next, null);
+  // the top medal can be reached: every gold moment tapped 10 times a second with Mana saved for it, the rest between
+  let game = newGame({ seed: 20261208, now: 0 });
+  for (let t = 0; t < 30_000; t += 100) {
+    const v = view(game, t);
+    const soon = game.gold.some((w) => w.start > t && w.start - t < 3_000);
+    if (v.gold || (!soon && v.mana > 15)) game = tap(game, t).game;
+  }
+  assert.ok(game.score >= MEDALS[0].from, `a perfect game scores ${game.score}`);
 });

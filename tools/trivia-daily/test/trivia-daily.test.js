@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { QUESTIONS, TOPICS, DAILY, dayQuestions, daySeed, result, sourceUrl } from '../src/trivia-daily.js';
+import { QUESTIONS, TOPICS, DAILY, dayQuestions, daySeed, result, sourceUrl, todaysQuestions } from '../src/trivia-daily.js';
 
 const root = new URL('../../../', import.meta.url);
 
@@ -54,6 +54,12 @@ test('dayQuestions: the same seed gives the same five; 5 different questions, 4 
   assert.equal(spots.size, 4);
 });
 
+test('the right answer cannot be guessed by its length', () => {
+  const longest = QUESTIONS.filter((q) => q.right.length > Math.max(...q.wrong.map((w) => w.length)));
+  assert.ok(longest.length <= QUESTIONS.length / 4, `longest in ${longest.length} of ${QUESTIONS.length}: ${longest.map((q) => q.id).join(', ')}`);
+  for (const q of longest) assert.ok(q.right.length < 1.5 * Math.max(...q.wrong.map((w) => w.length)), q.id);
+});
+
 test('dayQuestions refuses bad seeds and counts', () => {
   assert.throws(() => dayQuestions(-1), /seed/);
   assert.throws(() => dayQuestions(1.5), /seed/);
@@ -76,4 +82,21 @@ test('result: score, words and share text with a date or a set number', () => {
   assert.match(result([true, true, true, true, true], { seed: 5 }).share, /^Koinos trivia \(set 5\): 5\/5/);
   assert.match(result([true, true, true, true, true]).words, /Perfect/);
   assert.match(result([false, false, false, false, false]).words, /A start/);
+});
+
+test('today\'s five: no question comes back until every other one had its day, and everyone gets the same', () => {
+  const DAY_MS = 86_400_000;
+  const deals = Math.floor(QUESTIONS.length / DAILY);
+  const cycle = Math.ceil(20_000 / deals) * deals; // the first day of a fresh shuffle
+  const ids = [];
+  for (let d = 0; d < deals; d += 1) {
+    const five = todaysQuestions((cycle + d) * DAY_MS + 5000);
+    assert.equal(five.length, DAILY);
+    for (const q of five) assert.equal(q.options.filter((o) => o.right).length, 1);
+    ids.push(...five.map((q) => q.id));
+  }
+  assert.equal(new Set(ids).size, deals * DAILY, 'no repeats inside one deal');
+  assert.deepEqual(todaysQuestions(cycle * DAY_MS), todaysQuestions((cycle + 1) * DAY_MS - 1), 'the same all day');
+  assert.notDeepEqual(todaysQuestions((cycle + deals) * DAY_MS).map((q) => q.id), ids.slice(0, DAILY), 'then shuffled again');
+  assert.throws(() => todaysQuestions(NaN), /time/);
 });

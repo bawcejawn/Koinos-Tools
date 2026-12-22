@@ -57,22 +57,25 @@ test('word-of-the-block page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(base);
     await page.waitForFunction(() => /Guess 1 of 6/.test(document.querySelector('#status').textContent));
     assert.match(await page.textContent('#proof'), new RegExp(`block 49,999 \\(${idOf(c.seedHeight)}\\), the last block of 2026-12-08`));
-    await page.fill('#guess', 'xyz');
-    await page.press('#guess', 'Enter');
+    await page.keyboard.type('xyz');
+    await page.keyboard.press('Enter');
     assert.match(await page.textContent('#status'), /Five letters/);
-    await page.fill('#guess', wrong[0]);
-    await page.click('#go');
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+    // the letter keys on the page, as on a phone
+    for (const l of wrong[0]) await page.click(`#keys [data-key="${l}"]`);
+    await page.click('#keys [data-key="Enter"]');
     assert.match(await page.textContent('#status'), /Guess 2 of 6/);
     assert.equal(await page.locator('#board .word-row').first().locator('.word-cell.is-right, .word-cell.is-near, .word-cell.is-no').count(), 5);
-    await page.fill('#guess', answer.toUpperCase());
-    await page.press('#guess', 'Enter');
+    assert.match(await page.getAttribute(`#keys [data-key="${wrong[0][0]}"]`, 'class'), /is-(right|near|no)/);
+    await page.keyboard.type(answer.toUpperCase());
+    await page.keyboard.press('Enter');
     await page.waitForSelector('#end:not([hidden])');
     assert.match(await page.textContent('#final'), new RegExp(`got it in 2! The word was ${answer.toUpperCase()}`));
     const share = await page.textContent('#share');
     assert.match(share, /^Word of the block 2026-12-09: 2\/6\n/);
-    assert.doesNotMatch(share.split('\n').slice(1).join(''), /[a-z]/i);
-    assert.equal(await page.textContent('#streak'), 'Streak: 1 day · best 1');
-    assert.ok(await page.locator('#guess').isDisabled());
+    assert.doesNotMatch(share.split('\n').slice(1, -1).join(''), /[a-z]/i);
+    assert.equal(await page.textContent('#streak'), '🔥 Streak: 1 day · best 1');
+    assert.ok(await page.locator('#keys').isHidden());
     // reload: the finished game and streak come back from this browser
     await page.reload();
     await page.waitForSelector('#end:not([hidden])');
@@ -93,7 +96,7 @@ test('word-of-the-block page', { timeout: 5 * 60_000 }, async (t) => {
     await page.clock.setFixedTime(DAY * DAY_MS + 30_000);
     await page.goto(base);
     await page.waitForFunction(() => /being locked/.test(document.querySelector('#status').textContent));
-    assert.ok(await page.locator('#guess').isDisabled());
+    assert.ok(await page.locator('#keys').isHidden());
     await context.close();
 
     const ctx2 = await browser.newContext();

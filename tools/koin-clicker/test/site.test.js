@@ -21,11 +21,11 @@ test('no key or seed fields, no forms or frames', () => {
   assert.match(page, /never asks for a private key or seed phrase/);
 });
 
-test('nothing is read, signed or sent; the only thing saved is today\'s best under its own key', () => {
+test('nothing is read, signed or sent; the best score of each day is saved by play.js only', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|window\.kondor|sessionStorage|createReader|fetch\(|XMLHttpRequest|WebSocket/i);
   assert.doesNotMatch(code(lib), /localStorage/);
   const uses = [...code(app).matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => `${m[1]}(${m[2]})`);
-  assert.deepEqual(uses, ['getItem(BEST_KEY)', 'setItem(BEST_KEY)']);
+  assert.deepEqual(uses, ['getItem(BEST_KEY)']);
   assert.match(lib, /BEST_KEY = 'koinos-tools\.koin-clicker\.best\.v1'/);
   assert.match(page, /connect-src 'self';/);
 });
