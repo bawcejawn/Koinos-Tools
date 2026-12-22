@@ -10,6 +10,8 @@
 // <nav class="paths jobs"> of <button class="path-tile" data-steps="1 3">: nothing else shows until one is picked, then
 // only that job's steps, counted "Step 1 of 2". An element with data-job="vote ask" shows only for those jobs
 // (each button's data-name). A link to a step or a vote picks the job that holds it.
+// A step that must be filled in first: data-wizard-needs="id id" on its card, with data-wizard-needs-say="Open a wallet
+// first." Next stays put and says it while one of those is empty or hidden. The step buttons still go anywhere.
 // Text only: headings are read with textContent and written back with textContent.
 
 const app = document.querySelector('section.steps-app');
@@ -55,6 +57,19 @@ export function startWizard() {
     card.append(row);
     return row;
   });
+  // Is what this step asks for there? If not, say so beside the button and go to the first empty box.
+  function ready(card, row) {
+    const missing = (card.dataset.wizardNeeds ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).find((el) => {
+      if (!el) return false; // a page's typo must not trap anyone
+      if (el.matches('input, select, textarea')) return !el.value.trim();
+      return el.hidden || !el.textContent.trim();
+    });
+    row.querySelector('.wizard-missing')?.remove();
+    if (!missing) return true;
+    row.append(make('p', { class: 'wizard-missing', role: 'alert' }, card.dataset.wizardNeedsSay || 'Fill in this step first.'));
+    if (missing.matches('input, select, textarea')) missing.focus();
+    return false;
+  }
   function drawRoute() {
     route.forEach((k, at) => { chipButtons[k].querySelector('.n').textContent = String(at + 1); });
     chipButtons.forEach((b, k) => { b.parentElement.hidden = !route.includes(k); });
@@ -70,7 +85,7 @@ export function startWizard() {
       }
       if (at >= 0 && at < route.length - 1) {
         const next = make('button', { type: 'button', class: 'next' }, `Next: ${titles[route[at + 1]]} →`);
-        next.addEventListener('click', () => show(route[at + 1], true));
+        next.addEventListener('click', () => { if (ready(cards[k], row)) show(route[at + 1], true); });
         buttons.push(next);
       }
       row.replaceChildren(...buttons);

@@ -120,6 +120,19 @@ export function waysToGetMana({ open, prices = [], ownerShort = '' } = {}) {
   ];
 }
 
+/**
+ * What a station gives in one line, for the top of "I need Mana". A paused or empty station says that before anything
+ * else, so nobody is promised Mana it can't pay. plan: the connected wallet's own active plan, or null.
+ */
+export function stationOffer({ open, prices = [], info, rc = 0n, plan = null } = {}) {
+  if (info?.paused) return 'This station is paused: it pays for nothing right now.';
+  if (rc <= (info?.rules?.keepMana ?? 0n)) return 'This station has no Mana to give right now. Try again later.';
+  if (plan?.manaPerDay > 0n) return `Your wallet has ${mana(plan.manaPerDay)} a day here.`;
+  const selling = prices.some(isSelling);
+  if (open?.on && open.targets?.length) return `Any wallet can use ${mana(open.walletDay)} a day free here, in the apps this station covers.`;
+  return selling ? 'You can buy Mana by the day here.' : 'This station gives Mana only to wallets its owner adds.';
+}
+
 /** The owner's to-do list for a station: Mana in it, prices, open mode. Each item: { done, job, text }. */
 export function ownerTodo({ rc = 0n, rules, prices = [], open } = {}) {
   const keep = rules?.keepMana ?? 0n;

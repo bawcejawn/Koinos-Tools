@@ -1097,7 +1097,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(await page.isVisible('#panel-get'), 'everyone else lands on Get Mana');
     await statusIs('me', /not on the station/);
     await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
-    // The ways to get Mana here, price cards, and the total as the person types.
+    // The answer first, then the ways to get Mana here, price cards, and the total as the person types.
+    await statusIs('offer', /^Any wallet can use 3 Mana a day free here/);
+    assert.ok(await page.isVisible('#offer'));
     assert.match(await page.textContent('#ways'), /Free play[\s\S]*A free spot[\s\S]*Buy a plan/);
     assert.ok(await page.isHidden('#prices-empty'));
     await page.fill('#plan-mana', '5');
@@ -1120,12 +1122,13 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(plan.manaPerDay, 5n * MANA);
     assert.ok(await tokenOf(OWNER) > ownerBefore);
     await statusIs('me', /Plan: 5 Mana a day/);
+    await statusIs('offer', /^Your wallet has 5 Mana a day here/);
 
     // A new station, set up from the page with the new account.
     await page.selectOption('#wallet', OWNER);
     await page.click('.path-tile[data-path="new"]');
     assert.equal(await page.getAttribute('.path-tile[data-path="new"]', 'aria-pressed'), 'true');
-    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run'));
+    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run') && await page.isHidden('#offer'));
     await page.waitForFunction(() => !document.getElementById('setup').disabled);
     await page.selectOption('#setup-account', newStation.getAddress());
     await page.fill('#setup-owner', OWNER);

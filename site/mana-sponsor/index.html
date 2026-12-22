@@ -71,6 +71,7 @@
           <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>I want my own station</strong><span>About 170 KOIN and one signature.</span></button>
         </div>
 
+        <p id="offer" class="answer-big" role="status" aria-live="polite" hidden></p>
         <div class="ms-bar">
           <div class="ms-field" id="station-row">
             <label for="station-pick">Station</label>
@@ -186,10 +187,6 @@
           <div id="owner-tools" hidden>
             <h3>Your station at a glance</h3>
             <ul id="owner-todo" class="ms-todo"></ul>
-            <h3>Today at your station</h3>
-            <div id="gauges" class="gauges ms-gauges"></div>
-            <h3>Wallets on the station</h3>
-            <ul id="senders" class="ms-lines ms-senders"></ul>
             <h3>Pick a job</h3>
             <div class="owner-grid">
             <details class="job">
@@ -336,6 +333,12 @@
               </div>
             </details>
             </div>
+            <h3>Today at your station</h3>
+            <div id="gauges" class="gauges ms-gauges"></div>
+            <details id="senders-fold">
+              <summary id="senders-title">Wallets on the station</summary>
+              <ul id="senders" class="ms-lines ms-senders"></ul>
+            </details>
           </div>
         </div>
 
@@ -345,7 +348,7 @@
           <li><span aria-hidden="true">⚡</span><strong>Mana every day</strong><span>KOIN makes Mana, refilled in about 5 days.</span></li>
           <li><span aria-hidden="true">✅</span><strong>Users send free</strong><span>It pays their Mana, up to the limits you set.</span></li>
         </ol>
-          <p class="ms-panel-lead">Anyone can start their own station for their app or game. You need Kondor, about 170 KOIN for the set-up (50 of it is the set-up fee), and KOIN in the station for its Mana.</p>
+          <p class="ms-panel-lead">Anyone can start their own station for their app or game. Six short steps, one signature.</p>
           <ol class="checklist">
             <li><span class="n" aria-hidden="true">1</span><div><strong>Make a new account in Kondor.</strong> Open Kondor, add an account, and name it "My station". It becomes the station.</div></li>
             <li><span class="n" aria-hidden="true">2</span><div><strong>Connect</strong> at the top and share it with this page, then pick it here.
@@ -356,11 +359,15 @@
             <li><span class="n" aria-hidden="true">4</span><div><strong>Put about 170 KOIN in the new account first.</strong> 50 KOIN is the set-up fee. Uploading the station's code needs more than 60 Mana, and 1 KOIN gives up to 1 Mana. What is left stays in the station as its Mana.</div></li>
             <li><span class="n" aria-hidden="true">5</span><div><strong>Press Set up</strong> and approve in Kondor.
               <div class="row"><button id="setup" type="button" disabled>Set up the station</button></div></div></li>
-            <li><span class="n" aria-hidden="true">6</span><div><strong>Fill it with KOIN.</strong> Each KOIN in the station gives up to 1 Mana, refilled in about 5 days. You can take KOIN out again any time (Run my station).</div></li>
+            <li><span class="n" aria-hidden="true">6</span><div><strong>Fill it with KOIN.</strong> Each KOIN in the station gives up to 1 Mana, refilled in about 5 days. You can take KOIN out again any time ("I own a station").</div></li>
           </ol>
           <p class="ms-fee-line">💜 <strong>What Koinos Tools gets:</strong> a one-time set-up fee of 50 KOIN, paid by the set-up itself, and 10% of each plan your station sells (you keep 90%). Both are built into the station's code and keep these tools free.</p>
+          <details>
+            <summary>The limits it starts with (change them any time)</summary>
           <ul class="facts" aria-label="Starting limits"><li>5 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
-          <p class="small">You can change every limit any time in Run my station. The new account's own key can do nothing after the set-up.</p>
+          <p class="small">You can change every limit any time in "I own a station".</p>
+          </details>
+          <p class="small">The new account's own key can do nothing after the set-up.</p>
           <p id="setup-koin-row" hidden><label for="setup-koin">Test chain only: its KOIN contract ("npm run chain" prints it as "Test KOIN"; filled in by itself when the local test chain runs on this computer)</label>
             <input id="setup-koin" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40"></p>
           <details class="advanced">

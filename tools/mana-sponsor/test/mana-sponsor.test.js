@@ -247,6 +247,22 @@ test('the "I need Mana" tab: ways to get Mana, and a plan\'s total as the person
   assert.match(done[2].text, /1 covered contract\./);
 });
 
+test('one line says what a station gives, and never promises Mana it can not pay', async () => {
+  const { stationOffer } = await import('../src/mana-sponsor.js');
+  const price = normalizePrice({ token: B, ...Object.fromEntries(Object.entries(DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true });
+  const open = { on: true, walletDay: 60n * MANA, targets: [{}] };
+  const base = { info: { paused: false, rules: { keepMana: 100n * MANA } }, rc: 500n * MANA, prices: [price], open };
+  assert.match(stationOffer(base), /^Any wallet can use 60 Mana a day free here, in the apps this station covers\.$/);
+  assert.match(stationOffer({ ...base, plan: { manaPerDay: 5n * MANA } }), /^Your wallet has 5 Mana a day here\.$/);
+  assert.match(stationOffer({ ...base, open: { on: true, walletDay: MANA, targets: [] } }), /buy Mana by the day/, 'open mode that covers no app gives nothing');
+  assert.match(stationOffer({ ...base, open: { on: false } }), /buy Mana by the day/);
+  assert.match(stationOffer({ ...base, open: { on: false }, prices: [{ ...price, active: false }] }), /only to wallets its owner adds/);
+  for (const plan of [null, { manaPerDay: 5n * MANA }]) {
+    assert.match(stationOffer({ ...base, plan, info: { ...base.info, paused: true } }), /paused/);
+    assert.match(stationOffer({ ...base, plan, rc: 100n * MANA }), /no Mana to give/);
+  }
+});
+
 test('the Check before you sign box says where the money goes on a /4 station', () => {
   const base = { station: A, wallet: B, manaPerDay: 10n * MANA, days: 7, price: 2_000_000n, until: NOW, token: usd };
   assert.match(planReview(base).join('\n'), /You pay: 0\.02 vUSDT, straight to the station's owner\. No refunds\./);

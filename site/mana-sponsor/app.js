@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
+  ownerTodo, stationLines, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -46,8 +46,16 @@ function choosePath(path, { picked = false, scroll = false } = {}) {
   if (picked) state.picked = true;
   for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === path));
   for (const panel of document.querySelectorAll('.ms-panel')) panel.hidden = !ALL_PANELS && panel.dataset.panel !== path;
+  showOffer();
   // No wallet yet? The next thing to do is the station and wallet row, above the panel.
   if (scroll) (path !== 'new' && !$('wallet').value ? $('station-row').parentElement : $(`panel-${path}`)).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// The answer first, on "I need Mana": what the open station gives this wallet, in one line.
+function showOffer() {
+  const text = state.read ? state.offer : '';
+  $('offer').textContent = text;
+  $('offer').hidden = !text || (!ALL_PANELS && state.path !== 'get');
 }
 
 // A new tab drops a box made on another tab: Sign never sits under a panel it did not come from.
@@ -271,11 +279,25 @@ function forgetStation() {
   clearReview();
   for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
   $('prices').replaceChildren();
-  $('ways').replaceChildren();
+  $('ways').replaceChildren(small('Pick a station above to see them.'));
+  showStationWait('');
+  showOffer();
   fillAppHelp();
   showPricesEmpty(true, 'Pick a station above to see its prices.');
   updateTotal();
 }
+
+const small = (text) => Object.assign(document.createElement('p'), { className: 'small', textContent: text });
+
+// Under the station box while nothing is open: which station is being read, or how to pick one.
+function showStationWait(name) {
+  $('station-empty').querySelector('p').replaceChildren(...(name
+    ? [Object.assign(document.createElement('strong'), { textContent: `Opening ${name}…` })]
+    : [Object.assign(document.createElement('strong'), { textContent: 'No station open yet.' }), ' Pick a station above (or "Another station" to type its address) to see its Mana, its prices and what it gives your wallet.']));
+}
+
+const stationName = (address) => KNOWN_STATIONS.mainnet.find((k) => k.address === address && pickNetworkSafe() === 'mainnet')?.name
+  ?? `Mana Station ${address.slice(0, 6)}…${address.slice(-4)}`;
 
 function showPricesEmpty(empty, text) {
   $('prices-empty').hidden = !empty;
@@ -288,7 +310,7 @@ async function openStation({ asked = false } = {}) {
   const address = $('station').value.trim();
   // A new address empties the dashboard; reading the same station again keeps it on screen (no flicker).
   // Another station also drops the Check before you sign box: it was made for the last one.
-  if (address !== state.station) { clearReview(); $('station-card').hidden = true; $('station-empty').hidden = false; }
+  if (address !== state.station) { clearReview(); $('station-card').hidden = true; $('station-empty').hidden = false; $('offer').hidden = true; }
   if (!ADDRESS.test(address)) {
     // Only a press of Open says so: an empty box on its own is not a mistake.
     say('look-status', asked ? 'Type the station\'s address (it starts with 1).' : '', asked ? 'bad' : '');
@@ -298,6 +320,15 @@ async function openStation({ asked = false } = {}) {
   const seq = ++state.readSeq;
   const stale = () => seq !== state.readSeq;
   say('look-status', 'Reading the station…');
+  if (address !== state.station) { // a picked station is on its way: nobody is told to pick one
+    state.read = null;
+    showOffer();
+    showStationWait(stationName(address));
+    $('ways').replaceChildren(small('Reading the station…'));
+    $('prices').replaceChildren();
+    showPricesEmpty(true, 'Reading the prices…');
+    $('plan-token').replaceChildren(option('', 'Reading the prices…'));
+  }
   try {
     const { provider, nodeUrl } = conn();
     // Read everything first; then, if no newer read has started, fill the page in one go.
@@ -345,8 +376,10 @@ async function openStation({ asked = false } = {}) {
     $('fee-note').hidden = !FEE_TEMPLATES.includes(read.knownTemplate);
     const selling = read.prices.some(isSelling);
     showPricesEmpty(!selling, 'This station is not selling plans yet: its owner has not set prices. You can still get Mana by free play or a free spot (above).');
-    const known = KNOWN_STATIONS.mainnet.find((k) => k.address === address && conn().net.network === 'mainnet');
-    $('station-name').textContent = known ? known.name : `Mana Station ${address.slice(0, 6)}…${address.slice(-4)}`;
+    $('station-name').textContent = stationName(address);
+    const plan = mineRead && senderStatus(mineRead.plan) === 'active' ? mineRead.plan : null;
+    state.offer = stationOffer({ open, prices: read.prices, info: read.info, rc, plan });
+    showOffer();
     const owner = read.info.owner;
     $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
     updateTotal();
@@ -427,6 +460,7 @@ async function showOwnerTools() {
     return item;
   }));
   const list = await listSenders(conn().provider, state.station);
+  $('senders-title').textContent = `Wallets on the station (${list.length})`;
   $('senders').replaceChildren(...(list.length ? list.map((p) => li(`${p.sender}: ${walletLines(p, null)[0]}`)) /* the line already names the wallet's label */ : [li('No wallets yet.')]));
 }
 
