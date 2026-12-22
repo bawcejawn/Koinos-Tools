@@ -75,8 +75,8 @@ export const isRetiredEscrow = (address) => RETIRED_ESCROWS.includes(String(addr
 export const UPGRADEABLE_TEMPLATES = Object.freeze({ 'afp-escrow/1': Object.freeze({ fees: true }) });
 // AB-262: SHA-256 of every reviewed build of an upgradeable escrow -> its template. Whatever code sits at the address
 // runs inside the signer's transaction, so unknown code gets nothing sent to it, not even a cancel. Before an announced
-// upgrade is uploaded, a reviewed PR adds the new build here (an upload goes in only once every deal is closed, or set
-// aside because its token is frozen, so no maker needs a cancel in between).
+// upgrade is uploaded, a reviewed PR adds the new build here, next to the old one: deals set aside because their token
+// is frozen stay open across the upload, and their makers can't cancel here while the new build is not listed.
 export const UPGRADEABLE_CODE = Object.freeze({
   'a845ef917135bfa4c52c706b09de534bd5677c04271c04c796e894c263844148': 'afp-escrow/1',
 });
