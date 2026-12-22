@@ -30,7 +30,7 @@ import { buildAttackContract, buildFastDao } from './build-test-contracts.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import {
   TEMPLATE_SHA256, buildCreateOperations, buildDeployOperations, buildProposeOperations, buildVoteOperations, buildWithdrawOperations,
-  createDao, deployDaoContract, listDaos, listProposals, readBallot, readDao, readDaoContract, readProposal, readTokenMeta, sendDaoAction,
+  createDao, deployDaoContract, describeProposal, listDaos, listProposals, readBallot, readDao, readDaoContract, readProposal, readTokenMeta, sendDaoAction,
 } from '../src/dao.js';
 
 const PROJECT = 'koinos-tools-dao-voting-test';
@@ -140,7 +140,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     assert.equal(c.ok, true, c.reason);
     assert.equal(c.daoCount, 0n);
     const info = (await dao(S).functions.get_info({})).result;
-    assert.deepEqual([info.template, info.dao_count ?? '0'], ['koinos-tools-dao-voting/2', '0']);
+    assert.deepEqual([info.template, info.dao_count ?? '0'], ['koinos-tools-dao-voting/3', '0']);
     assert.ok(info.setup_transaction && Number(info.setup_height) > 0, 'the set-up proof is recorded (AB-125)');
     await assert.rejects(deployDaoContract({ provider, nodeUrl, signer: deployer, bytecode, network: 'test' }), /already has a contract/);
   });
@@ -339,7 +339,11 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await assert.rejects(readProposal({ provider, address: S, dao: D, id: 99n }), /no proposal/);
   });
 
-  // TEST ONLY build with a fast clock (an hour = 1 s, a day = 24 s), so votes end during the test.
+  // TEST ONLY build with a fast clock (an hour = 1 s, a day = 24 s, so votes stay locked 24 s after the end), so
+  // votes end during the test; its late-vote window is 12 s and the end moves at most 6 s past the first end.
+  const headTime = async () => Number((await provider.getHeadInfo()).head_block_time);
+  const waitUntil = async (ms) => { while (await headTime() < ms) await sleep(1000); };
+  const HOLD = 24_000;
   const fastKey = await fresh();
   const F = fastKey.getAddress();
   let fastUploaded = false;
@@ -378,6 +382,8 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     assert.equal(await result(pass), 'passed');
     assert.equal(await result(low), 'turnout too low');
     assert.match(await raw(alice, await vote(F, FD, A, pass, 1, E8)), /voting has ended/);
+    assert.match(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id: pass, voter: A })), /locked for 24 hours after voting ends/);
+    await waitUntil(end + HOLD + 1000);
     const aBefore = await balance(TKN, A);
     const cBefore = await balance(TKN, C);
     assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id: pass, voter: A })), 'ok');
@@ -389,6 +395,76 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     for (const [id, who] of [[edge, A], [edge, B], [pass, B], [low, A]]) assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FD, id, voter: who })), 'ok');
     assert.equal(await balance(TKN, F), 0n, 'every locked token went back');
     assert.equal(await result(edge), 'rejected');
+  });
+
+  await t.test('late votes (fast-clock test build): a last-minute change adds time, the big yes can\'t leave, bought votes stay locked, and the limit holds', async () => {
+    await fastContract();
+    const LD = await rawCreate(F, alice, { name: 'Late' });
+    const propose = async (title) => {
+      assert.equal(await raw(alice, await buildProposeOperations(F, { dao: String(LD), proposer: A, title, link: '', start_delay_hours: 0, days: 1 })), 'ok');
+      return (await listProposals({ provider, address: F, dao: LD, limit: 1 }))[0].id;
+    };
+    const read = (id) => readProposal({ provider, address: F, dao: LD, id });
+
+    // 1. a big yes, then a NO bought in the last window turns it to rejected: the end moves, the other side gets time
+    const one = await propose('Late flip');
+    assert.equal(await raw(alice, await vote(F, LD, A, one, 1, 60n * E8)), 'ok');
+    const first = await read(one);
+    assert.equal(first.firstEnd, first.end);
+    await waitUntil(first.end - 11_000);
+    assert.match(await raw(alice, await buildWithdrawOperations(F, { dao: LD, id: one, voter: A })), /last hour of a vote/, 'the big yes can\'t leave in the last window');
+    assert.equal(await raw(bob, await vote(F, LD, B, one, 2, 100n * E8)), 'ok');
+    const flipped = await read(one);
+    assert.ok(flipped.end > first.end, 'the end moved');
+    assert.equal(flipped.firstEnd, first.end, 'the first end is kept');
+    assert.match(describeProposal(flipped, { quorum: 50n * E8 }, null, await headTime()).status, /Voting got longer/);
+    assert.match(await raw(bob, await buildWithdrawOperations(F, { dao: LD, id: one, voter: B })), /last hour of a vote/, 'the bought NO can\'t leave either');
+    // a vote that does not change the result leaves the end alone
+    assert.equal(await raw(bob, await vote(F, LD, B, one, 2, E8)), 'ok');
+    assert.equal((await read(one)).end, flipped.end);
+    await waitUntil(flipped.end + 1000);
+    assert.equal((await read(one)).result, 'rejected');
+    assert.match(await raw(bob, await buildWithdrawOperations(F, { dao: LD, id: one, voter: B })), /locked for 24 hours after voting ends/, 'bought votes can\'t be sold right after');
+    await waitUntil(flipped.end + HOLD + 1000);
+    for (const [who, s] of [[B, bob], [A, alice]]) assert.equal(await raw(s, await buildWithdrawOperations(F, { dao: LD, id: one, voter: who })), 'ok');
+
+    // 2. near the limit: a change INTO passing that could not leave NO a full window is refused; one that changes nothing is taken
+    const two = await propose('At the limit');
+    assert.equal(await raw(alice, await vote(F, LD, A, two, 1, 60n * E8)), 'ok');
+    const p2 = await read(two);
+    await waitUntil(p2.end - 11_000);
+    assert.equal(await raw(bob, await vote(F, LD, B, two, 2, 100n * E8)), 'ok', 'flips to rejected and moves the end');
+    const now2 = await read(two);
+    assert.ok(now2.end > p2.end, 'the end moved');
+    // from here a change would need the end past the limit (first end + 6 s), so flipping it back is refused
+    await waitUntil(p2.firstEnd - 4_000);
+    assert.ok(await headTime() < now2.end, 'still voting');
+    assert.match(await raw(alice, await vote(F, LD, A, two, 1, 100n * E8)), /makes it pass this late is refused/, 'a change INTO passing past the limit is refused');
+    assert.equal(await raw(alice, await vote(F, LD, A, two, 1, E8)), 'ok', 'a vote that changes nothing is still taken');
+    await waitUntil(now2.end + 1000);
+    assert.equal((await read(two)).result, 'rejected');
+    assert.ok(now2.end <= p2.firstEnd + 6_000, 'never past the limit');
+    await waitUntil(now2.end + HOLD + 1000);
+    for (const [who, s] of [[B, bob], [A, alice]]) assert.equal(await raw(s, await buildWithdrawOperations(F, { dao: LD, id: two, voter: who })), 'ok');
+
+    // 3. from the passing side: a late pass, then a NO past the limit is taken (NO always gets to answer), the end stops at the limit
+    const three = await propose('Answer a late pass');
+    assert.equal(await raw(alice, await vote(F, LD, A, three, 1, 60n * E8)), 'ok');
+    assert.equal(await raw(bob, await vote(F, LD, B, three, 2, 100n * E8)), 'ok', 'rejected before the last window');
+    const p3 = await read(three);
+    await waitUntil(p3.end - 11_000);
+    assert.equal(await raw(alice, await vote(F, LD, A, three, 1, 200n * E8)), 'ok', 'a late pass, still inside the limit');
+    const passed = await read(three);
+    assert.ok(passed.end > p3.end, 'the end moved');
+    await waitUntil(p3.firstEnd - 4_000);
+    assert.ok(await headTime() < passed.end, 'still voting');
+    assert.equal(await raw(bob, await vote(F, LD, B, three, 2, 300n * E8)), 'ok', 'NO answers even though the end can\'t give a full window any more');
+    const answered = await read(three);
+    assert.equal(answered.end, p3.firstEnd + 6_000, 'the end goes to the limit, never past it');
+    await waitUntil(answered.end + 1000);
+    assert.equal((await read(three)).result, 'rejected');
+    await waitUntil(answered.end + HOLD + 1000);
+    for (const [who, s] of [[B, bob], [A, alice]]) assert.equal(await raw(s, await buildWithdrawOperations(F, { dao: LD, id: three, voter: who })), 'ok');
   });
 
   await t.test('a 100% DAO (fast-clock test build): passes when nobody votes no, rejected by a single no', async () => {
@@ -407,6 +483,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
     assert.equal((await readProposal({ provider, address: F, dao: U, id: ids[0] })).result, 'passed');
     assert.equal((await readProposal({ provider, address: F, dao: U, id: ids[1] })).result, 'rejected');
+    await waitUntil(end + HOLD + 1000);
     for (const id of ids) for (const [who, s] of [[A, alice], [B, bob]]) assert.equal(await raw(s, await buildWithdrawOperations(F, { dao: U, id, voter: who })), 'ok');
   });
 
@@ -622,6 +699,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     const end = (await readProposal({ provider, address: F, dao: FK, id: 1n })).end;
     while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
     assert.equal((await readProposal({ provider, address: F, dao: FK, id: 1n })).result, 'passed');
+    await waitUntil(end + HOLD + 1000);
     const eBefore = await kBal(ER);
     assert.equal(await raw(dave, await buildWithdrawOperations(F, { dao: FK, id: 1n, voter: DV })), 'ok');
     assert.equal(await raw(carol, await buildWithdrawOperations(F, { dao: FK, id: 1n, voter: ER })), 'ok', 'a stranger returns erin\'s KOIN');
