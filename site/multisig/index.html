@@ -212,8 +212,8 @@
     <details>
       <summary>For developers</summary>
       <p>The template is AssemblyScript (<code>koinos-tools-multisig/2</code>), MIT licensed. Code fingerprint (SHA-256)
-        of the build this page uploads: <code id="fingerprint" class="addr"></code>. CI rebuilds it and checks the
-        fingerprint on every change.</p>
+        of the build this page uploads: <code id="fingerprint" class="addr"></code>. Its tests rebuild it
+        and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Owners act with normal one-signature transactions (<code>propose</code>, <code>approve</code>,
         <code>revoke</code>, <code>cancel</code>), so it works with Kondor as it is. <code>approve</code> carries the
         SHA-256 of the exact calls the owner reviewed, and the wallet refuses it if the stored calls differ. Approving

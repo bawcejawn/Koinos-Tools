@@ -18,7 +18,7 @@ https://koinos-tools.pages.dev/escrow/
 |---|---|
 | `contract/assembly/Escrow.ts` | The contract (AssemblyScript, template `koinos-tools-escrow/2`; the live mainnet escrow runs version 1, see "Versions" below). |
 | `contract/messages.js` | Its messages and methods, the single source. `node scripts/contract-codegen.js tools/escrow/contract` writes `assembly/index.ts`, `assembly/proto.ts`, `escrow.proto`, `escrow-abi.json` and `src/abi.js`. |
-| `contract/wasm.sha256` | Fingerprint of the build. CI rebuilds the contract and checks it. |
+| `contract/wasm.sha256` | Fingerprint of the build. `npm run test:escrow` rebuilds the contract and checks it. |
 | `src/escrow.js` | Read deals, put them in plain words, build, check and send actions (browser and Node.js). |
 | `test/` | Fast tests (`npm test`). |
 | `e2e/escrow.e2e.js` | Everything on a real local chain, plus the page in a browser (`npm run test:escrow`, needs Docker). |

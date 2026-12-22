@@ -1,6 +1,6 @@
 // Finds published builds of Koinos contracts (wasm files in GitHub releases and npm packages) and
 // records the sha256 of each one, so a code family on chain can be matched to its public source.
-// Only public files are read; nothing is run. Meant for a GitHub Action (the cloud session cannot
+// Only public files are read; nothing is run. Run by hand (the cloud session cannot
 // reach GitHub's API for other repos). Writes one JSON list:
 //   [{ codeSha256, source: 'github'|'npm', where, version, file, url }]
 //

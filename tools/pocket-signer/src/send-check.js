@@ -141,3 +141,70 @@ export function tokenWarnings(list, { address, symbol, menu = false }) {
   if (r.status === 'unknown') out.push({ level: 'warning', text: 'This token is not on the verified token list. Make sure the token address came from someone you trust.' });
   return out;
 }
+
+// ---------- Look-alike receivers (address poisoning; security review 2026-12-22) ----------
+//
+// A scammer makes an address that starts and ends like one you really send to, then sends you a tiny transfer from
+// it so it shows in your history. Before a send, your newest history is read (read only, from the same public
+// nodes) and a receiver that looks like one you sent to before, without being it, is a "Do not sign".
+
+/** Two different addresses that start and end the same way (the address book's rule: 4+3 or 3+4 letters). */
+export function looksAlike(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a === b || a.length < 26 || b.length < 26) return false;
+  const start = (n) => a.slice(0, n) === b.slice(0, n);
+  const end = (n) => a.slice(-n) === b.slice(-n);
+  return (start(4) && end(3)) || (start(3) && end(4));
+}
+
+/**
+ * "Do not sign" warnings for sending to `to`, from the owner's history items (wallet history's readEntry output).
+ * Only sends the owner really made count as "sent before": a transaction the owner paid for (or whose nonce is the
+ * owner's), with the transfer event coming from a contract that transaction called. Anyone can make a contract emit
+ * a look-alike "transfer" naming you, and a node can make up history, so such entries could otherwise make a fake
+ * look familiar. Extra entries can only add a warning, never take one away: `to` is compared with every OTHER
+ * address sent to, even when `to` itself was sent to before. A history that did not load (null) adds nothing.
+ */
+export function receiverWarnings(owner, to, items, decodeTokenEvent) {
+  const sentTo = new Set();
+  for (const item of items ?? []) {
+    if (item?.kind !== 'tx' || item.reverted || (item.payee || item.payer) !== owner) continue;
+    const called = new Set((item.operations ?? []).filter((op) => op?.kind === 'call').map((op) => op.contract));
+    for (const e of item.events ?? []) {
+      if (!called.has(e.source) || String(e.data ?? '').length > 4096) continue; // a transfer event is ~60 bytes
+      const ev = decodeTokenEvent(e.name, e.data);
+      if (ev?.kind === 'transfer' && ev.from === owner && ev.to !== owner) sentTo.add(ev.to);
+    }
+  }
+  const like = [...sentTo].filter((real) => real !== to && looksAlike(to, real));
+  return like.slice(0, 2).map((real) => ({
+    level: 'danger',
+    text: `This address starts and ends like ${real}, an address you sent to before, but it is a DIFFERENT address. Scammers send tiny amounts from look-alike addresses so you copy theirs from your history. Check every letter.`,
+  }));
+}
+
+/**
+ * The owner's recent history for receiverWarnings, read newest first. Strangers can push the owner's own sends down
+ * the list with cheap "dust" transfers, so this keeps reading older pages until it holds `wanted` transactions the
+ * owner paid for, or `maxPages` pages, or the time budget is spent. `readPage(before)` answers { items, next }.
+ * Best effort: a first page that fails gives null (no check); a later page that fails keeps what was read.
+ */
+export async function recentOwnHistory(readPage, owner, { maxPages = 5, wanted = 20, budgetMs = 5_000, now = Date.now } = {}) {
+  const end = now() + budgetMs;
+  const items = [];
+  let before = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const left = end - now();
+    if (left <= 0) break;
+    let answer;
+    try {
+      answer = await readPage(before, left);
+    } catch {
+      return page === 0 ? null : items;
+    }
+    items.push(...(Array.isArray(answer?.items) ? answer.items : []));
+    const own = items.filter((i) => i?.kind === 'tx' && !i.reverted && (i.payee || i.payer) === owner).length;
+    if (own >= wanted || answer?.next === null || answer?.next === undefined) break;
+    before = answer.next;
+  }
+  return items;
+}

@@ -3,11 +3,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
 import { base58Decode, bytesField, bytesToBase64url, concatBytes, uint64Field } from '../../kit/src/chain-read.js';
+import { setupBlocks, setupFields } from '../../kit/testing/setup-proof.js';
 import { ENTRY } from '../src/abi.js';
 import { TEMPLATE_SHA256, weekBoard } from '../src/game-kit.js';
 
@@ -16,7 +18,8 @@ const G = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir'; // real address shapes, only as 
 const O = '17Ufp79MpoKSppwg6aieg119jQdTSnCgPY';
 const ME = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const B = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
-const READS = ['chain.get_head_info', 'chain.invoke_system_call', 'chain.read_contract'];
+const WASM = readFileSync(new URL('../contract/build/game-kit.wasm', import.meta.url));
+const READS = ['chain.get_head_info', 'block_store.get_blocks_by_height', 'chain.invoke_system_call', 'chain.read_contract'];
 const DAY = 86_400_000;
 const TODAY = 20431;
 
@@ -24,11 +27,11 @@ const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
 const ab = (a) => base58Decode(a);
 const entry = (p, score, at) => bytesField(2, concatBytes(bytesField(1, ab(p)), uint64Field(2, score), uint64Field(3, at)));
 
-function answers({ code = TEMPLATE_SHA256, name = 'Bakery dash', player, board } = {}) {
+function answers({ code = TEMPLATE_SHA256, name = 'Bakery dash', player, board, setup = {} } = {}) {
   const hash = Uint8Array.from([0x12, 0x20, ...Buffer.from(code, 'hex')]);
   const meta = concatBytes(bytesField(1, hash), uint64Field(3, 1), uint64Field(4, 1), uint64Field(5, 1));
   const reads = {
-    [ENTRY.get_settings]: concatBytes(str(1, name), bytesField(2, ab(O)), str(4, 'koinos-tools-game-kit/1'), uint64Field(6, 42)),
+    [ENTRY.get_settings]: concatBytes(str(1, name), bytesField(2, ab(O)), str(4, 'koinos-tools-game-kit/2'), uint64Field(6, 42), setupFields()),
     [ENTRY.get_player]: player ?? new Uint8Array(),
     [ENTRY.get_board]: board ?? new Uint8Array(),
     [ENTRY.get_badges]: concatBytes(
@@ -38,6 +41,7 @@ function answers({ code = TEMPLATE_SHA256, name = 'Bakery dash', player, board }
   };
   return {
     'chain.get_head_info': { head_topology: { height: '100', id: '0x01' }, head_block_time: String(TODAY * DAY + 5000) },
+    'block_store.get_blocks_by_height': setupBlocks(G, ENTRY.initialize, { bytecode: WASM, ...setup }),
     'chain.invoke_system_call': { value: bytesToBase64url(bytesField(1, meta)) },
     'chain.read_contract': (p) => ({ result: bytesToBase64url(reads[p.entry_point] ?? new Uint8Array()) }),
   };
@@ -108,6 +112,12 @@ test('game-kit page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#check');
     assert.match(await page.textContent('#status'), /Board: a whole number/);
     await page.close();
+    const unclean = await browser.newPage();
+    await pretendNode(unclean, { site, answers: answers({ setup: { reverted: true } }) });
+    await unclean.goto(`${base}?game=${G}`);
+    await unclean.waitForFunction(() => /set-up transaction was reverted\. Don't trust this game/.test(document.querySelector('#status').textContent));
+    assert.ok(await unclean.locator('#board-box').isHidden());
+    await unclean.close();
     const down = await browser.newPage();
     await pretendNode(down, { site, down: ['https://api.koinos.io', 'https://api.koinosblocks.com'] });
     await down.goto(`${base}?game=${G}`);

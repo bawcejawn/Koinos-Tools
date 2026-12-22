@@ -1,4 +1,4 @@
-// Boss raid: read one raid contract (koinos-tools-boss-raid/2) and put it in plain words. Runs in Node.js 22+ and in
+// Boss raid: read one raid contract (koinos-tools-boss-raid/3) and put it in plain words. Runs in Node.js 22+ and in
 // the browser. READ ONLY: every read goes through the starter kit's client (tools/kit/src/chain-read.js), which
 // refuses anything that writes, and every answer is decoded with fixed code here (no ABI from the chain).
 //
@@ -7,20 +7,22 @@
 // a new boss appears). Sending a hit (signed in the person's own wallet)
 // and putting a raid on a chain are in ./send.js.
 
-import { addressBytes, base58Encode, bytesField, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
+import { addressBytes, base58Encode, bytesField, bytesToBase64url, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
 
 const base64ToBytes = (s) => {
   const b = String(s).replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b + '='.repeat((4 - (b.length % 4)) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 };
+import { readerSetupProof } from '../../kit/src/setup-proof.js';
 import { ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-boss-raid/2';
+export const TEMPLATE = 'koinos-tools-boss-raid/3';
 // SHA-256 of every boss raid build this repo published -> template name (the newest = contract/wasm.sha256).
-// Build /1 (9c9f7d27…, one-step hit) was never cleared for mainnet and is no longer accepted (AB-137).
+// Builds /1 (9c9f7d27…, one-step hit, AB-137) and /2 (459b218f…, no saved set-up) were never cleared for mainnet and are
+// no longer accepted.
 export const TEMPLATE_CODE = Object.freeze({
-  '459b218f34921d207f236714e1503964ebbc9906bc77443cf7919a0687d6e0b1': TEMPLATE,
+  '07ddb24b12e94a647d6c1e3d8af474b1eb68620d4b22ef507b432942066f095b': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -53,7 +55,7 @@ export function decodeSettings(b) {
   const f = readFields(b);
   return {
     name: text(f, 1), template: text(f, 2), health: big(f, 3), maxHit: big(f, 4), players: big(f, 5), minRc: big(f, 6),
-    strikeBlocks: Number(big(f, 7)),
+    strikeBlocks: Number(big(f, 7)), setupTransaction: bytesToBase64url(bytes(f, 8)), setupHeight: big(f, 9),
   };
 }
 
@@ -124,8 +126,9 @@ export async function rollDamage(seed, player, day, maxHit) {
 // ---------- reading ----------
 
 /**
- * Checks the address runs a boss raid build published here, put on the chain sealed, and set up; reads its settings
- * and the boss. Returns { ok: true, settings, boss, codeSha256 } or { ok: false, reason }.
+ * Checks the address runs a boss raid build published here, put on the chain sealed, and set up from a clean start
+ * (its set-up transaction is read back from the chain: tools/kit/src/setup-proof.js); reads its settings and the boss.
+ * Returns { ok: true, settings, boss, codeSha256 } or { ok: false, reason } (unread: true = the node did not answer).
  */
 export async function readRaid(reader, address) {
   await addressBytes(address);
@@ -138,6 +141,8 @@ export async function readRaid(reader, address) {
   }
   const settings = decodeSettings(await reader.readContract(address, ENTRY.get_settings));
   if (settings.health === 0n) return { ok: false, codeSha256: code.codeSha256, reason: 'This raid was never set up.' };
+  const proof = await readerSetupProof(reader, address, settings, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: code.codeSha256, unread: Boolean(proof.unread), reason: proof.unread ? proof.reason : `${proof.reason} Don't trust this raid.` };
   const boss = decodeBoss(await reader.readContract(address, ENTRY.get_boss));
   return { ok: true, codeSha256: code.codeSha256, settings, boss };
 }

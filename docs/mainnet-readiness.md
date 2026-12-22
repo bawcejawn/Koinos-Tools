@@ -3,32 +3,38 @@
 Stress test of 2026-12-06. Everything here was tested on a private local test chain only. Nothing was
 sent to Koinos mainnet.
 
-## What is live and what changed since (updated 2026-12-11)
+## Where each contract stands now (updated 2026-12-22)
 
 The report below is the 2026-12-06 stress test; its fingerprints are the builds reviewed that day. Several builds
-changed in the Dec 8 and Dec 10 audit rounds, so before any upload compare the build the page offers with the
+changed in later audit rounds, and the contracts were audited again on 2026-12-21 and 22 (not escrow
+and cross-chain swaps, which A Few Pools runs). This table has the result; it wins over anything older further down. Before any upload compare the build the page offers with the
 current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.test.js` keeps this table current).
 
 <!-- current-builds -->
 | Contract | Current build | On mainnet | Before an upload |
 | --- | --- | --- | --- |
 | `tools/escrow` (Escrow) | `63e46048…` | **Version 1 is live** at `1JdWbd5SrK4rkmqNABubLr4q8JPbpq5vhJ` (no deals made yet). The current build is version 2 (AB-154 folded in on 2026-12-12: the take names the maker, a cancel records where the tokens went). The Base escrow version 3 build is `bafd13f6…` (same two changes). | A Few Pools owns escrow: no new upload from here. |
-| `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | no | **Do not upload** until approve binds the exact calls (AB-032, AB-121); version 2 does that and needs its own audit first. |
-| `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | the page offers only listed builds |
-| `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |
+| `tools/multisig` (2-of-3 multisig) | `6b1eac37…` | each group uploads its own | Passed on 2026-12-22. Each group uploads its own from the page |
+| `tools/token-launch` (Launch a token) | `fbf0c6a1…` | each person uploads their own token | **Partly paused on mainnet**: only a fixed supply with locked code can be launched. New version coming; it needs its own audit pass |
+| `tools/book-rewards` (Book reward token BUN) | `3083ff7b…` | **live**, sealed (educational token) | none: sealed |
+| `tools/book-flour` (Book taxed token FLOUR) | `5e6b4ff0…` | **live**, sealed (educational token) | none: sealed |
 | `tools/book-sponsor` (Book Mana sponsor) | `fdc1ebd4…` | **live**: the first sponsor (`1PZcw…`, 1 KOIN cap) and the second one the book uses now (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`, real claims ON) | none |
-| `tools/gift-links` (Gift links) | `d6f5642a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
-| `tools/airdrop-claims` (Airdrop claims) | `856af71a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
-| `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | the site's own basket: Carl's upload after the Dec 17 audit, with his upgrade wallet; baskets other people make are sealed |
-| `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5, paired approvals; also `4c1775f6…` = /4 and `d4533ced…` = /3, Carl's own station, live Dec 19, to be upgraded to /5) | no | /3: Carl's own station, with his upgrade wallet. /4 (Dec 20): every new station, sealed, gives Koinos Tools 10% of each sale |
-| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
-| `tools/token-lock` (Token lock and staking) | `6198abf0…` | no | Carl's upload |
+| `tools/gift-links` (Gift links) | `d6f5642a…` | no | Passed on 2026-12-22. Carl's upload, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
+| `tools/airdrop-claims` (Airdrop claims) | `856af71a…` | no | Passed on 2026-12-22 (build 6). Carl's upload, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
+| `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | Passed on 2026-12-22 for the site's own basket: Carl's upload, with his upgrade wallet. Baskets other people make are sealed, and wait for the next version |
+| `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5) | **live**: Carl's own station runs /3 (`d4533ced…`) since 2026-12-19; /5 not yet | /5 passed on 2026-12-22: Carl announces it, waits 2 days, then uploads it to his own station with his upgrade wallet. Every new station is sealed and gives Koinos Tools 10% of each sale |
+| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Passed on 2026-12-22. Carl's upload once he says yes to its permanent limits, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
+| `tools/token-lock` (Token lock and staking) | `6198abf0…` | each person uploads their own | Passed on 2026-12-22. Each person uploads their own from the page |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
+| `tools/token-launch/splitter-contract` (Tax splitter) | `d39acf27…` | no, the page's mainnet switch is off | Passed on 2026-12-22. Waits for the new launch token version and Carl's own audit |
+| `tools/community-polls` (Community polls) | version 1 | each community uploads its own | **New polls are paused on mainnet**, new version coming |
+| `tools/game-kit` and `tools/boss-raid` (Game kit, Boss raid) | version in the repo | no | The pages refuse mainnet until Carl decides |
 <!-- /current-builds -->
 
-## The short answer
+## The 2026-12-06 review
 
-No contract has a known way to steal, mint or freeze anyone's tokens. Six independent reviewers read
+This is what was found that day, about the builds of that day. Several verdicts changed later: for what is cleared
+now, use the table above. Six independent reviewers read
 every contract without seeing each other's notes, and none found a critical or high problem. They and
 the new stress tests found 16 smaller problems. All of them are fixed or written down below. Three
 contracts changed because of this work: the launch token, the multisig and (in their own pull requests)
@@ -36,14 +42,14 @@ airdrop claims and the cross-chain swap. The book's two new contracts came later
 treatment: two high problems in the Mana sponsor (ways to waste its Mana for free) were found and fixed
 before anything went to mainnet.
 
-| Contract or tool | Verdict | Waiting on |
+| Contract or tool | Verdict on 2026-12-06 | Waiting on |
 | --- | --- | --- |
-| Launch a token (`tools/token-launch`) | **Pass** | nothing |
+| Launch a token (`tools/token-launch`) | **Pass** (then) | the new version (see the table above) |
 | Token lock and staking (`tools/token-lock`) | **Pass** | nothing |
 | 2-of-3 multisig (`tools/multisig`) | **Pass** (after this PR's fix) | nothing |
 | Escrow (`tools/escrow`) | **Pass** (then) | Version 1 went live on 2026-12-08; later audit rounds changed the build (see the table above) |
 | DAO voting (`tools/dao-voting`) | **Pass** (shared contract `/2`, 2026-12-08: retested and reviewed) | Carl's upload (one shared contract for every DAO) |
-| Community polls (`tools/community-polls`) | **Pass**, with a note | nothing |
+| Community polls (`tools/community-polls`) | **Pass** (then), with a note | the new version (see the table above) |
 | Airdrop claims (`tools/airdrop-claims`) | **Pass** (PR 64's fixes merged inside PR 84) | Carl's upload |
 | Airdrop sender (`tools/airdrop`) | **Pass** (after this PR's fix) | nothing |
 | Cross-chain swap (`tools/cross-chain-swap`) | **Pass** (4 review fixes merged in PR 85); mainnet switch stays off | Carl's uploads, then one PR turns the switch on |
@@ -410,13 +416,12 @@ Claude never does any of these. Do them in this order, one at a time, and stop i
 different from what is written here.
 
 **Before anything:**
-1. On a spare PC, paste the one line from "How to run every test yourself". Wait for `EVERYTHING PASSED`.
-2. Check that PR 84 (airdrop claims), PR 85 (cross-chain fixes) and PR 87 (this report) are merged on GitHub
-   (Pull requests tab, Closed).
+1. Check the table at the top: upload only what it says has passed.
+2. On a spare PC, paste the one line from "How to run every test yourself". Wait for `EVERYTHING PASSED`.
 
 **Gift links, airdrop claims, the site's egg basket and Mana Station** are upgradeable openly (2-day notice, a separate
-upgrade-only Kondor account): follow [ops/upgradeable-contracts.md](ops/upgradeable-contracts.md). Its first step puts the
-upgrade wallet's address in the code; until then every mainnet set-up is sealed for good.
+upgrade-only Kondor account): follow [ops/upgradeable-contracts.md](ops/upgradeable-contracts.md). The upgrade
+wallet's address is already in the code.
 
 **For each shared contract you upload (airdrop claims first; escrow only if A Few Pools will use it):**
 1. Open Kondor, click your account name at the top, then **Create new account**. Name it after the
@@ -434,15 +439,16 @@ upgrade wallet's address in the code; until then every mainnet set-up is sealed 
    uploaded together with an approve would pass the page's code check. The pull request that adds the address
    also pins it, so the page then refuses look-alike copies.
 
-**Per-person contracts** (launch token, token lock, multisig, polls) need no upload from you. The DAO
+**Per-person contracts** (launch token, token lock, multisig, polls) need no upload from you; the table at the top
+says which are paused on mainnet. The DAO
 voting contract is shared: one upload, then every DAO is made inside it. Anyone
 uses them from the page. For your first real one, start small: launch a test token with a tiny supply,
 or put a small amount in a token lock, and check the result on the page before doing anything big.
 
 **Already set up (2026-12-07):**
 - BUN, FLOUR and the book's Mana sponsor are on mainnet and funded. They were built, stress-tested and
-  reviewed (PR 86, PR 95). The book's real-claim code is built (PR 151) but off: a claim costs about
-  1.6 KOIN of Mana and this sponsor's cap is 1.0, locked, so a second sponsor is planned. The FLOUR/BUN pool
+  reviewed (PR 86, PR 95). A claim costs about 1.6 KOIN of Mana and the first
+  sponsor's cap is 1.0, locked, so a second sponsor was set up and the book's real claims use it. The FLOUR/BUN pool
   was not created yet. Do not edit the sealed tokens.
 
 **Later, when they are ready:**
