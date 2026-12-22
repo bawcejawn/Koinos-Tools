@@ -65,3 +65,11 @@ test('guided tour: every picture it names is there, with words for people who ca
   assert.deepEqual(files, STOPS.filter((s) => s.pic).map((s) => `${s.id}.webp`).sort());
   for (const f of files) assert.ok(readFileSync(new URL(`site/site-tour/pics/${f}`, root)).length < 40_000, `${f} is small`);
 });
+
+test('what a check says ("could not reach a node", "a typo") comes before the example, so on a phone it is by the button', () => {
+  const wrong = pages.filter((p) => {
+    const sample = p.html.search(/<figure class="sample" data-until/);
+    return sample > -1 && p.html.includes('class="try-it"') && p.html.indexOf('id="status"') > sample;
+  });
+  assert.deepEqual(wrong.map((p) => p.id), [], 'put <p id="status"> just before the <figure class="sample">, inside .try-it');
+});
