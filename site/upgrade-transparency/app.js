@@ -181,8 +181,15 @@ function watchedCard(c) {
 }
 
 // What changed, one line each, starting with a capital letter.
+// Each change in plain words; the code fingerprints stay, small, for whoever wants to compare them.
+function changeWords(ch) {
+  if (ch.startsWith('code changed')) return ['Its code was replaced. ', el('span', { class: 'hint', text: `Code changed: ${ch.slice('code changed: '.length)}` })];
+  const words = ch.replace(/^\w+ turned (on|off): /, 'New rule: ');
+  return [words[0].toUpperCase() + words.slice(1)];
+}
+
 function changeList(changes) {
-  return el('ul', { class: 'notes change-list' }, ...changes.map((ch) => el('li', { text: ch[0].toUpperCase() + ch.slice(1) })));
+  return el('ul', { class: 'notes change-list' }, ...changes.map((ch) => el('li', {}, ...changeWords(ch))));
 }
 
 async function fillWatchedCard(card, c) {

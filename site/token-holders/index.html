@@ -20,6 +20,7 @@
   <meta name="description" content="Who holds a Koinos token, how much is there, and how spread out is it? A free, read-only page that reads the chain itself.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -99,6 +100,7 @@
         <thead><tr><th>#</th><th>Account</th><th>Balance</th><th>Share of supply</th></tr></thead>
         <tbody id="holders"></tbody>
       </table>
+      <p><button type="button" id="all-holders" class="secondary" hidden>Show more holders</button></p>
       <p class="notes">“Contract” means the account is a program, such as a swap pool, a bridge or a staking
         contract, not a person. Many tokens are held mostly by pools. Accounts link to KoinosScan.</p>
       <div class="form find-me">

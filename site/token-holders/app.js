@@ -101,6 +101,13 @@ function shareBar(s) {
   box.hidden = false;
 }
 
+let showAll = false;
+$('all-holders').addEventListener('click', () => {
+  showAll = true;
+  for (const tr of $('holders').rows) tr.hidden = false;
+  $('all-holders').hidden = true;
+});
+
 async function render() {
   const { info, progress, url, token } = current;
   const s = summarize(progress, info);
@@ -144,6 +151,11 @@ async function render() {
   });
   $('holders').replaceChildren(...(body.length ? body : [el('tr', {}, el('td', { colspan: '4', text: 'No holders found yet.' }))]));
   labelCells($('holders'));
+  // The ten largest answer the question; the rest is one press away.
+  const later = [...$('holders').rows].slice(10);
+  for (const tr of later) tr.hidden = !showAll;
+  $('all-holders').hidden = showAll || !later.length;
+  $('all-holders').textContent = `Show the next ${later.length} holders`;
   // Which of the largest holders are contracts (pools, bridges...): one read each, a few at a time.
   const unknown = rows.slice(0, CONTRACT_CHECKS).map((h) => h.address).filter((a) => !contracts.has(`${url} ${a}`));
   await mapLimit(unknown, 4, async (a) => {
@@ -186,6 +198,7 @@ async function read({ further = false } = {}) {
   try {
     if (!further || !current || current.token !== token || current.url !== url) {
       say('Reading the token…');
+      showAll = false;
       $('results').hidden = true;
       const chainId = await readChainId(url);
       const info = await readToken(url, token);

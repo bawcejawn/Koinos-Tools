@@ -1640,3 +1640,4 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .mana-spot { background: linear-gradient(135deg, #fff6dc, #f1ecff); }
 @media (prefers-color-scheme: dark) { .mana-spot { background: linear-gradient(135deg, #3a2e0e, #221a3d); } }
 @media (max-width: 700px) { .spotlight { flex-wrap: wrap; } .spotlight .go { margin-left: 3.2rem; } }
+@media (max-width: 600px) { #stats.cards { grid-template-columns: 1fr 1fr; gap: .5rem; } }
