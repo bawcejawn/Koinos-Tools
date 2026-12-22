@@ -12,7 +12,7 @@ import { buildKnowledge, encodeMessage } from '../../wallet-scanner/src/scanner.
 import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 import {
   KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatUsd, formatUsdPrice,
-  readHoldings, readPortfolio, readPrices, valueHoldings,
+  readHoldings, readPortfolio, readPrices, revalue, valueHoldings,
 } from '../src/portfolio.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -112,6 +112,28 @@ test('values: a pool with little KOIN in it is called out', () => {
   assert.match(rows[0].notes.map((n) => n.text).join(' '), /Not a verified token/);
   assert.equal(rows[0].usd, null, 'no dollar price without the KOIN price');
   assert.equal(rows[0].counted, true);
+});
+
+test('values: a made-up price in a tiny pool never inflates the total', () => {
+  // 1 KOIN against 0.001 of the token: the pool price says a wallet with a million of them holds a billion KOIN.
+  const pool = { tokenA: KOIN, tokenB: ODD, reserveA: E8, reserveB: 100_000n, model: 'uniswap-v2', feeBps: 25, address: addr('pool') };
+  const { rows, totals } = valueHoldings([holding(ODD, 'ODD', 1_000_000n * E8, 'unknown')], { pools: { [ODD]: pool }, koinUsd: { price: 0.02 } });
+  assert.ok(totals.koin < E8, 'never more than the pool can pay');
+  assert.equal(rows[0].koinValue, rows[0].sellKoin);
+  assert.ok(totals.usd < 0.02);
+});
+
+test('values: junk is not counted, until the person says it is not junk', () => {
+  const pool = { tokenA: KOIN, tokenB: ODD, reserveA: THIN_KOIN * 2n, reserveB: 1000n * E8, model: 'uniswap-v2', feeBps: 25, address: addr('pool') };
+  const junk = holding(ODD, 'claim.top', E8, 'unknown');
+  const prices = { pools: { [ODD]: pool }, koinUsd: { price: 0.02 } };
+  const out = valueHoldings([junk], prices);
+  assert.equal(out.totals.koin, 0n);
+  assert.equal(out.totals.uncounted, 1);
+  assert.equal(out.rows[0].counted, false);
+  const base = { holdings: [junk], prices, reports: new Map() };
+  assert.ok(revalue(base, new Set([ODD])).totals.koin > 0n);
+  assert.equal(revalue(base).totals.koin, 0n);
 });
 
 test('values: copies are never counted, unread tokens and tokens with no pool are left out of the total', () => {
@@ -230,4 +252,13 @@ test('formatting', () => {
   assert.equal(formatKoin(123456789n), '1.2346 KOIN');
   assert.equal(formatKoin(5n), '0.00000005 KOIN');
   assert.equal(formatKoin(null), '–');
+});
+
+test('when the token list did not load, an unknown token counts for what selling it would pay', () => {
+  const pool = { venue: 'afp', tokenA: KOIN, tokenB: ODD, reserveA: 50_000n * E8, reserveB: 200_000n * E8, feeBps: 30 };
+  const row = (check) => valueHoldings([{ ...holding(ODD, 'ODD', 10_000n * E8), check }], { pools: { [ODD]: pool }, koinUsd: null }).rows[0];
+  const lost = row(null);
+  assert.ok(lost.koinValue < 2_500n * E8, 'less than the pool price');
+  assert.equal(lost.koinValue, lost.sellKoin);
+  assert.equal(lost.koinValue, row({ status: 'unknown' }).koinValue);
 });

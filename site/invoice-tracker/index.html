@@ -20,6 +20,7 @@
   <meta name="description" content="For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="invoice.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -118,6 +119,7 @@
         <label class="secondary file-button" for="open-file">Open a list file</label>
         <input id="open-file" type="file" accept=".json,application/json" hidden></p>
       <p id="list-status" class="result" role="status" aria-live="polite"></p>
+      <p id="damaged" hidden><button type="button" id="save-damaged" class="secondary">Save the old list as it was</button></p>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>

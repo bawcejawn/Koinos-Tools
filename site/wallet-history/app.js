@@ -6,6 +6,7 @@ import { dayLabel } from '../lib/tools/wallet-history/src/days.js';
 import { EXPLORERS, LIMITS, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { keepNodes, report } from '../assets/viewer.js';
@@ -21,7 +22,7 @@ const FILTERS = {
   all: () => true,
   in: (w) => w.moves.some((m) => m.direction === 'in'),
   out: (w) => w.moves.some((m) => m.direction === 'out'),
-  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn') || w.tags.includes('liquidity'),
+  swap: (w) => w.tags.includes('swap') || w.tags.includes('burn') || w.tags.includes('liquidity') || w.tags.includes('exchange'),
   approval: (w) => w.tags.includes('approval'),
   failed: (w) => w.failed,
   block: (w) => w.tags.includes('block'),
@@ -88,15 +89,20 @@ ui.save.addEventListener('click', () => save());
 let busy = false;
 ui.showSpam.addEventListener('change', () => render());
 
+// One read at a time, from the @name look-up to the last answer, so a history never lands under another address.
 async function start() {
   if (busy) return;
-  const owner = ui.owner.value.trim();
+  busy = true;
+  ui.show.disabled = true;
   try {
-    await addressBytes(owner);
-  } catch {
-    say('Type or paste a valid Koinos wallet address (it starts with 1). Check for a typo.', 'bad');
-    return;
+    await readWallet();
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
   }
+}
+
+async function readWallet() {
   const choice = ui.network.value;
   let url;
   try {
@@ -105,8 +111,25 @@ async function start() {
     say(error.message, 'bad');
     return;
   }
-  busy = true;
-  ui.show.disabled = true;
+  let owner = ui.owner.value.trim();
+  try {
+    if (owner.startsWith('@') && choice === 'mainnet') {
+      say('Looking up the @name…');
+      const typed = owner;
+      owner = (await resolveInput(typed, { url, chainId: MAINNET_CHAIN_ID })).address;
+      if (ui.owner.value.trim() !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
+      ui.owner.value = owner;
+    }
+  } catch (error) {
+    say(plainError(error), 'bad');
+    return;
+  }
+  try {
+    await addressBytes(owner);
+  } catch {
+    say('Type or paste a valid Koinos wallet address (it starts with 1) or an @name. Check for a typo.', 'bad');
+    return;
+  }
   ui.results.hidden = true;
   try {
     say('Reading the lists…');
@@ -123,9 +146,6 @@ async function start() {
     ui.results.hidden = false;
   } catch (error) {
     say(plainError(error, 'Could not read the history: '), 'bad');
-  } finally {
-    busy = false;
-    ui.show.disabled = false;
   }
 }
 
@@ -264,7 +284,7 @@ function save() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-// An address in the link (?address=1...) is filled in; nothing is read until Show history is clicked.
+// An address in the link (?address=1...) is filled in and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address');
 if (fromLink && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
@@ -272,3 +292,4 @@ if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+if (ui.owner.value && ui.owner.value === fromLink && ui.network.value === 'mainnet') start();

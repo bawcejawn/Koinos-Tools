@@ -159,7 +159,7 @@ test('Mana calculator on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     const table = await page.textContent('#costs');
     assert.match(table, /Send KOIN/);
     assert.match(table, /Approve a spender/);
-    assert.match(await page.textContent('#costs-note'), /measured by GitHub/);
+    assert.match(await page.textContent('#costs-note'), /^From recent mainnet blocks, measured .+ ago/);
     assert.ok(nodeCalls.includes('chain.get_account_rc') && nodeCalls.includes('chain.read_contract'));
 
     // A typo in an address is caught before anything is asked.

@@ -2,6 +2,7 @@
 // from the chain (symbols) is shown with textContent, never as HTML.
 
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, readChainId, readPositions } from '../lib/tools/liquidity-positions/src/positions.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { actions, afpSwap, afpUrl, report } from '../assets/viewer.js';
@@ -64,22 +65,39 @@ ui.network.addEventListener('change', showRows);
 ui.show.addEventListener('click', () => show());
 
 let busy = false;
+// One read at a time, from the @name look-up to the last answer, so results never land under another address.
 async function show() {
   if (busy) return;
+  busy = true;
+  ui.show.disabled = true;
+  try {
+    await readWallet();
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
+  }
+}
+
+async function readWallet() {
   const choice = ui.network.value;
   let owner;
   let url;
   let venues = MAINNET;
   try {
-    owner = await checkAddress(ui.owner.value);
     url = nodeUrl(choice);
+    if (choice === 'mainnet' && ui.owner.value.trim().startsWith('@')) {
+      say('Looking up the @name…');
+      const typed = ui.owner.value;
+      const { address } = await resolveInput(typed, { url, chainId: MAINNET_CHAIN_ID });
+      if (ui.owner.value !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
+      ui.owner.value = address;
+    }
+    owner = await checkAddress(ui.owner.value);
     if (choice !== 'mainnet') venues = await testVenues();
   } catch (error) {
     say(error.message, 'bad');
     return;
   }
-  busy = true;
-  ui.show.disabled = true;
   ui.results.hidden = true;
   try {
     say('Connecting to the node…');
@@ -94,9 +112,6 @@ async function show() {
     say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read the positions: '), 'bad');
-  } finally {
-    busy = false;
-    ui.show.disabled = false;
   }
 }
 
@@ -160,7 +175,7 @@ function render(v, choice, onMainnet) {
   ui.results.hidden = false;
 }
 
-// The address in a link (?address=1...) is filled in; nothing is read until Show positions is clicked.
+// The address in a link (?address=1...) is filled in and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address') ?? '';
 if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
@@ -169,3 +184,4 @@ if (params.get('network') === 'local') {
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
 showRows();
+if (ui.owner.value === fromLink && fromLink && ui.network.value === 'mainnet') show();

@@ -2,18 +2,19 @@
 // wallet history tool's reads and words, keeps one year, and makes two CSV files in the browser. Everything from the
 // chain is shown as text (textContent); CSV cells that look like formulas are made harmless (csvCell).
 
-import { loadAbiNames, loadHistory, makeContext } from '../lib/tools/wallet-history/src/history.js';
-import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { addTimes, loadAbiNames, loadHistory, makeContext } from '../lib/tools/wallet-history/src/history.js';
+import { MAINNET_CHAIN_ID, loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { LIMITS, TYPE_WORDS, collectYear, koinlyCsv, plainCsv, summary, taxRows } from '../lib/tools/tax-report/src/tax-report.js';
+import { LIMITS, TYPE_WORDS, collectYear, koinlyCsv, plainCsv, summary, taxRows, unreadRows } from '../lib/tools/tax-report/src/tax-report.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { report } from '../assets/viewer.js';
 
 const NODES = { mainnet: 'https://api.koinos.io', local: 'http://127.0.0.1:8280' };
 const $ = (id) => document.getElementById(id);
-const ui = { address: $('address'), year: $('year'), make: $('make'), network: $('network'), status: $('status'), result: $('result'), summary: $('summary'), rows: $('rows') };
-const state = { rows: [], owner: '', year: 0, busy: false };
+const ui = { address: $('address'), year: $('year'), make: $('make'), network: $('network'), status: $('status'), result: $('result'), summary: $('summary'), rows: $('rows'), skipJunk: $('skip-junk') };
+const state = { rows: [], got: null, reports: new Map(), owner: '', year: 0, busy: false };
 
 const params = new URLSearchParams(location.search);
 const thisYear = new Date().getUTCFullYear();
@@ -37,7 +38,8 @@ function el(tag, text = '', cls = '') {
   if (cls) node.className = cls;
   return node;
 }
-const sideText = (s) => (s ? `${s.amount} ${s.symbol}` : '');
+const sideText = (s) => (!s ? '' : s.amount === '' ? `${s.symbol}, amount not readable` : `${s.amount} ${s.symbol}`);
+const amount = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 8 });
 
 function drawRows(rows) {
   ui.rows.replaceChildren(...rows.slice(0, 500).map((r) => {
@@ -66,18 +68,76 @@ function download(text, name) {
   }, 1000);
 }
 
+// The totals, table and files from what was read. Ticking the junk box only redraws: nothing is read again.
+function show() {
+  const { got, year, reports } = state;
+  const all = taxRows(got.items, { reports });
+  const rows = ui.skipJunk.checked ? taxRows(got.items, { reports, skipJunk: true }) : all;
+  state.rows = rows;
+  const s = summary(rows);
+  const notes = [];
+  if (got.capped) notes.push(`This wallet has more than ${LIMITS.maxEntries.toLocaleString('en-US')} history entries: the report stops there, so it may miss the start of ${year}.`);
+  if (got.undated) notes.push(`${got.undated} entr${got.undated === 1 ? 'y' : 'ies'} could not be dated by the node and ${got.undated === 1 ? 'is' : 'are'} left out. Make the report again in a minute to try for ${got.undated === 1 ? 'it' : 'them'}.`);
+  const unread = unreadRows(rows);
+  if (unread) notes.push(`${unread} row${unread === 1 ? ' has' : 's have'} a token whose amount could not be read: that amount is not in the Koinly file, so add it by hand.`);
+  if (state.weak) notes.push('Our token list or scam reports did not load, so junk and copied tokens may be in here. Make the report again in a minute.');
+  const junk = all.length - rows.length;
+  if (junk) notes.push(`${junk} row${junk === 1 ? '' : 's'} of junk tokens left out.`);
+  report(ui.summary, {
+    items: [
+      { value: String(s.rows), label: `rows in ${year}` },
+      { value: String(s.counts.trade + s.counts.gain + s.counts.loss), label: 'swaps and trades' },
+      { value: String(s.counts.deposit + s.counts.airdrop), label: 'received' },
+      { value: String(s.counts.withdrawal), label: 'sent' },
+      { value: String(s.counts.reward), label: 'block rewards' },
+      ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
+    ],
+    says: s.rows
+      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.${notes.length ? ` ${notes.join(' ')}` : ''}`
+      : `Nothing moved in this wallet in ${year}.${notes.length ? ` ${notes.join(' ')}` : ''}`,
+    mood: got.capped || got.undated || unread || state.weak ? 'warn' : 'info',
+    next: [],
+  });
+  drawRows(rows);
+  $('save-koinly').disabled = !rows.length;
+  $('save-plain').disabled = !rows.length;
+  ui.result.hidden = false;
+  say(`Done: ${rows.length} row${rows.length === 1 ? '' : 's'} for ${year}. Nothing was signed or sent.`, 'ok');
+}
+
+// One report at a time, from the @name look-up to the last page, so a report never lands under another address.
 async function make() {
   if (state.busy) return;
-  const owner = ui.address.value.trim();
+  state.busy = true;
+  ui.make.disabled = true;
+  try {
+    await makeReport();
+  } finally {
+    state.busy = false;
+    ui.make.disabled = false;
+  }
+}
+
+async function makeReport() {
+  let owner = ui.address.value.trim();
+  const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
+  try {
+    if (owner.startsWith('@') && choice === 'mainnet') {
+      say('Looking up the @name…');
+      const typed = owner;
+      owner = (await resolveInput(typed, { url: NODES.mainnet, chainId: MAINNET_CHAIN_ID })).address;
+      if (ui.address.value.trim() !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
+      ui.address.value = owner;
+    }
+  } catch (e) {
+    return say(plainError(e), 'bad');
+  }
   try {
     await addressBytes(owner);
   } catch {
-    return say('Paste a Koinos wallet address (it starts with 1), or press Connect wallet. Check for a typo.', 'bad');
+    return say('Paste a Koinos wallet address (it starts with 1) or an @name, or press Connect wallet. Check for a typo.', 'bad');
   }
   const year = Number(ui.year.value);
-  const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
-  state.busy = true;
-  ui.make.disabled = true;
   ui.result.hidden = true;
   try {
     say('Reading the lists…');
@@ -89,42 +149,18 @@ async function make() {
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const ctx = makeContext({ chainId, files: site.files, notes: [...site.notes, ...abi.notes], registry: abi.registry, abis: abi.abis, chain: { url } });
     const got = await collectYear((before) => loadHistory(url, owner, ctx, { before, limit: 100 }), year, {
+      redate: (items) => addTimes(url, items),
       onProgress: ({ read, found }) => say(`Reading the history… ${read} entries read, ${found} in ${year}.`),
     });
-    const rows = taxRows(got.items);
-    Object.assign(state, { rows, owner, year });
-    const s = summary(rows);
-    const notes = [];
-    if (got.capped) notes.push(`This wallet has more than ${LIMITS.maxEntries.toLocaleString('en-US')} history entries: the report stops there, so it may miss the start of ${year}.`);
-    if (got.undated) notes.push(`${got.undated} entr${got.undated === 1 ? 'y' : 'ies'} could not be dated by the node and ${got.undated === 1 ? 'is' : 'are'} left out.`);
-    report(ui.summary, {
-      items: [
-        { value: String(s.rows), label: `rows in ${year}` },
-        { value: String(s.counts.trade), label: 'swaps and trades' },
-        { value: String(s.counts.deposit + s.counts.airdrop), label: 'received' },
-        { value: String(s.counts.withdrawal), label: 'sent' },
-        { value: String(s.counts.reward), label: 'block rewards' },
-        ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
-      ],
-      says: s.rows
-        ? `Most moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${+t.in.toFixed(8)}, out ${+t.out.toFixed(8)})`).join(', ')}.${notes.length ? ` ${notes.join(' ')}` : ''}`
-        : `Nothing moved in this wallet in ${year}.${notes.length ? ` ${notes.join(' ')}` : ''}`,
-      mood: got.capped || got.undated ? 'warn' : 'info',
-      next: [],
-    });
-    drawRows(rows);
-    $('save-koinly').disabled = !rows.length;
-    $('save-plain').disabled = !rows.length;
-    ui.result.hidden = false;
-    say(`Done: ${rows.length} rows for ${year}. Nothing was signed or sent.`, 'ok');
+    const weak = choice === 'mainnet' && (!ctx.knowledge.tokenList || ctx.knowledge.notes.some((n) => /scam/i.test(n)));
+    Object.assign(state, { got, reports: ctx.knowledge.reports, weak, owner, year });
+    show();
   } catch (e) {
     say(plainError(e, 'Could not make the report: '), 'bad');
-  } finally {
-    state.busy = false;
-    ui.make.disabled = false;
   }
 }
 
+ui.skipJunk.addEventListener('change', () => { if (state.got && !ui.result.hidden) show(); });
 ui.make.addEventListener('click', make);
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
 $('save-koinly').addEventListener('click', () => download(koinlyCsv(state.rows), `koinos-${state.year}-koinly-${state.owner}.csv`));
