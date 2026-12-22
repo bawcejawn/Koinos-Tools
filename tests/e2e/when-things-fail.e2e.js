@@ -54,6 +54,7 @@ test('pages say plainly what went wrong', { timeout: 5 * 60_000 }, async (t) => 
 
     await t.test(`storage ${name}: Secret Santa refuses to lock, so nobody posts a draw that can't be finished`, async () => {
       const { page, errors } = await open('raffle/', { init, answers: { 'chain.get_head_info': HEAD } });
+      await page.click('[data-mode="santa"]');
       await page.fill('#santa-names', 'Ana\nBen\nCleo');
       await page.click('#santa-lock');
       await says(page, 'santa-lock-status', '^Nothing was locked: this browser will not save');
@@ -64,6 +65,7 @@ test('pages say plainly what went wrong', { timeout: 5 * 60_000 }, async (t) => 
 
     await t.test(`storage ${name}: a bracket still locks, with a warning to keep the page open`, async () => {
       const { page, errors } = await open('raffle/', { init, answers: { 'chain.get_head_info': HEAD } });
+      await page.click('[data-mode="bracket"]');
       await page.fill('#bracket-players', 'Ana\nBen\nCleo');
       await page.click('#bracket-lock');
       await says(page, 'bracket-lock-status', 'Locked 3 players.*keep this page open');
