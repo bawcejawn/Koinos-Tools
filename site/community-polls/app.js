@@ -7,6 +7,8 @@ import {
   ADDRESS, NETWORKS, NEW_POLLS_ON_MAINNET, PAUSED_NOTE, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
+import { countAgain, describeRecount } from '../lib/tools/community-polls/src/recount.js';
+import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
@@ -252,10 +254,45 @@ async function itemCard(item, ctx) {
     card.append(row);
   }
   if (item.mode === 1 && item.voters > 0) {
+    card.append(el('p', { class: 'notice not-final' }, el('strong', { text: 'Not a final result. ' }),
+      'Tokens passed on after a vote can be counted twice. Count everyone again before you act on it: it is free, and nobody signs.'));
+    const found = el('div', { class: 'recounted' });
+    card.append(el('div', { class: 'row' }, countButton(item, ctx, meta, found)), found);
     const who = el('input', { class: 'recount-voter', type: 'text', placeholder: 'Voter address to recount', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Voter address to recount' });
-    card.append(el('div', { class: 'row' }, who, actionButton('Recount', 'recount', item, ctx, () => ({ voter: who.value.trim() }))));
+    card.append(el('details', {}, el('summary', { text: 'Correct one vote on the chain' }),
+      el('p', { class: 'hint', text: 'Anyone can do this. It costs a little Mana.' }),
+      el('div', { class: 'row' }, who, actionButton('Recount', 'recount', item, ctx, () => ({ voter: who.value.trim() })))));
   }
   return card;
+}
+
+// Reads every voter's balance again and shows the true count under the question. Nothing is signed or sent.
+function countButton(item, ctx, meta, box) {
+  const b = el('button', { type: 'button', class: 'count-again', text: 'Count everyone again' });
+  b.addEventListener('click', async () => {
+    if (state.busy) return;
+    setBusy(true);
+    const line = el('p', { role: 'status', text: 'Finding the voters…' });
+    box.replaceChildren(line);
+    try {
+      const { net, address } = ctx.poll;
+      const result = await countAgain({
+        reader: createReader({ network: 'custom', nodes: [net.rpc] }), poll: address,
+        readItem: () => readItem({ provider: provider(net), address, id: item.id }), onStep: (text) => { line.textContent = text; },
+      });
+      const words = describeRecount(result, meta);
+      const list = el('ul', { class: 'findings' }, ...result.changed.slice(0, 50).map((v) => el('li', { class: 'finding' },
+        `${v.choice === 'up' ? '👍' : '👎'} ${v.voter}: counted ${words.amount(v.was)}, holds ${words.amount(v.now)} now. `,
+        actionButton('Correct it', 'recount', item, ctx, { voter: v.voter }))));
+      box.replaceChildren(el('div', { class: `answer ${words.same ? 'good' : 'unsure'}` }, ...words.lines.map((t, i) => (i ? el('p', { text: t }) : el('p', {}, el('strong', { text: t }))))), list);
+      if (result.changed.length > 50) box.append(el('p', { class: 'hint', text: `And ${result.changed.length - 50} more.` }));
+    } catch (e) {
+      box.replaceChildren(el('p', { class: 'result bad', text: describeError(e, 'check') }));
+    } finally {
+      setBusy(false);
+    }
+  });
+  return b;
 }
 
 const VOTE_WORDS = { up: 'You vote 👍 thumbs up', down: 'You vote 👎 thumbs down', none: 'Your vote is taken back' };

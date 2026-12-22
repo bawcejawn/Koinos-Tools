@@ -9,7 +9,8 @@ down. Page: https://koinos-tools.pages.dev/community-polls/
 - A wallet signs its own vote and can change it or take it back at any time.
 - Each question has a rule, fixed for good at its first vote: one wallet, one vote (mode 0), or the voter's
   balance of one token (mode 1). Mode 1 is advisory: the balance is read when the wallet votes, and anyone can
-  `recount` a voter later. For a binding vote with locked tokens, use [DAO voting](../dao-voting/).
+  `recount` a voter later. **Count everyone again** on the page (`src/recount.js`, `countAgain`) reads every voter's
+  balance now, without a transaction, and refuses to answer when it did not find every vote. For a binding vote with locked tokens, use [DAO voting](../dao-voting/).
 - The owner can hand the role over (offer, then the new wallet accepts).
 - New code needs two keys: the owner announces it (`announce_upgrade`), then, after 24 hours of notice and within the next 24 hours, ONE upload (never in the same transaction: audit AB-034), paid by
   the owner wallet and signed by the poll address's own key. The page warns everyone while that window is open,
