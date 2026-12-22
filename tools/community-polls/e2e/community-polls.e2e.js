@@ -18,6 +18,7 @@ import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { RAW_PLANTER_ABI } from '../../escrow/e2e/contracts/raw-planter/abi.js';
 import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/abi.js';
 import { createReader } from '../../kit/src/chain-read.js';
 import { POLLS_ABI } from '../src/abi.js';
@@ -166,6 +167,58 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsafe', owner: O });
       ops[0].upload_contract[flag] = false;
       assert.match(await raw(other, ops), /all three 'authorizes' options/, flag);
+    }
+  });
+
+  await t.test('attack: records left by other code before set-up are refused, and a hand-made poll has no proof', async () => {
+    const planter = utils.encodeBase64url(buildAttackContract('raw-planter'));
+    const newKey = async () => { const k = await chain.newAccount({ koin: '500', token: '0' }); k.provider = provider; return k; };
+    // records: [space, key, value]; the planter goes on the address first, with its key keeping every power
+    const plant = async (key, records) => {
+      const id = key.getAddress();
+      const c = new Contract({ id, abi: RAW_PLANTER_ABI });
+      const ops = [{ upload_contract: { contract_id: id, bytecode: planter, abi: '{}' } }];
+      for (const [space, k, v] of records) ops.push((await c.functions.plant({ space, key: utils.encodeBase64url(k), value: utils.encodeBase64url(v) }, { onlyOperation: true })).operation);
+      assert.equal(await raw(key, ops), 'ok');
+    };
+    const one = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]);
+    const vote = Buffer.concat([one, utils.decodeBase58(A)]);
+    const encode = async (type, value) => pollC(P).serializer.serialize(value, type);
+    const cases = [
+      ['a question', [1, one, await encode('polls.item', { id: '1', question: 'Old?', up: '5' })]],
+      ['a vote', [2, vote, await encode('polls.choice', { value: 1, weight: '2' })]],
+      ['a name in the settings', [0, new Uint8Array(0), await encode('polls.settings', { name: 'Old' })]],
+      ['a question count', [0, new Uint8Array(0), await encode('polls.settings', { item_count: '3' })]],
+      ['an offered owner', [0, new Uint8Array(0), await encode('polls.settings', { pending_owner: B })]],
+      ['a set-up height', [0, new Uint8Array(0), await encode('polls.settings', { setup_height: '7' })]],
+    ];
+    for (const [what, record] of cases) {
+      const key = await newKey();
+      await plant(key, [record]);
+      assert.match(await raw(key, await buildDeployOperations(key.getAddress(), bytecode, { name: 'Clean?', owner: O })), /already holds data from other code/, what);
+    }
+    // The whole poll written by hand, then sealed under the published code without set-up. It claims, in turn, the
+    // honest poll's set-up transaction, its own upload transaction, and none.
+    const honest = (await readPoll({ nodeUrl, provider, address: P })).settings;
+    for (const [claim, why] of [
+      [{ setup_transaction: honest.setupTransaction, setup_height: String(honest.setupHeight) }, /for another address/],
+      [{ setup_transaction: utils.encodeBase64url(new Uint8Array(34).fill(18)), setup_height: String(honest.setupHeight) }, /./],
+      [{}, /does not say how it was set up/],
+    ]) {
+      const key = await newKey();
+      const id = key.getAddress();
+      await plant(key, [
+        [0, new Uint8Array(0), await encode('polls.settings', { name: 'Fake', owner: O, template: 'koinos-tools-polls/2', item_count: '1', ...claim })],
+        [1, one, await encode('polls.item', { id: '1', question: 'Rigged?', up: '999', voters: 999, locked: true, opened_at: '1' })],
+      ]);
+      const [upload] = await buildDeployOperations(id, bytecode, { name: 'x', owner: O });
+      assert.equal(await raw(key, [upload]), 'ok');
+      assert.equal((await pollC(id).functions.get_settings({})).result.name, 'Fake', 'the planted settings are really there');
+      const r = await readPoll({ nodeUrl, provider, address: id });
+      assert.equal(r.ok, false);
+      assert.match(r.reason, why);
+      assert.match(r.reason, /may hold votes nobody cast/);
+      await assert.rejects(act(alice, { action: 'vote', id: 1n, choice: 'up' }, id), /may hold votes nobody cast/);
     }
   });
 
