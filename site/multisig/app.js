@@ -11,7 +11,7 @@ import {
 import { plainError } from '../assets/errors.js';
 import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -309,7 +309,7 @@ async function showProposals() {
   if (!state.wallet) return;
   try {
     const proposals = await listProposals(conn().provider, state.wallet);
-    if (!proposals.length) list.append(el('li', { class: 'finding', text: 'No proposals yet.' }));
+    if (!proposals.length) list.append(el('li', { class: 'finding', text: 'Nothing is waiting for you. A payment another owner asks for shows here.' }));
     for (const p of proposals) list.append(await proposalItem(p));
     $('older-row').hidden = BigInt(proposals.length) >= state.info.proposalCount;
   } catch (e) {
@@ -493,6 +493,10 @@ $('setup').addEventListener('click', async () => {
     setBusy(false);
   }
 });
+
+nextNeeds('ms-address', (job) => (job === 'make' || state.wallet ? '' : 'Paste the shared wallet\'s address and press Open first. No shared wallet yet? Press Set one up.'));
+nextNeeds('proposals-list', () => (state.built ? '' : 'Pick a payment above first. If none is there, nothing is waiting for you.'));
+nextNeeds('send-review', () => (state.built ? '' : 'Fill in the boxes and press Review first.'));
 
 async function loadCode() {
   try {

@@ -2,7 +2,7 @@
 // the transfers in batches, each signed by the person's own Kondor wallet. This file never sees a
 // private key. Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
-import { networkLine, sayAt } from '../assets/setup-help.js';
+import { networkLine, nextNeeds, sayAt } from '../assets/setup-help.js';
 import { TimeoutProvider, getMana, formatMana } from '../lib/tools/koilib-fixes/src/index.js';
 import { MAINNET_CHAIN_ID, NETWORKS, parseNodeUrl } from '../lib/tools/allowances/src/allowances.js';
 import { FAIL, PASS, auditToken, loadSiteFiles, senderBalance } from '../lib/tools/airdrop/src/audit.js';
@@ -699,6 +699,10 @@ function deliverMode() {
 }
 
 function showDeliver() {
+  // A choice that can not work yet is not offered: claims need their shared contract on mainnet.
+  const onlySend = $('network').value === 'mainnet' && !CLAIMS_CONTRACTS.mainnet;
+  $('deliver-choice').hidden = onlySend;
+  if (onlySend) document.querySelector('input[name="deliver"][value="send"]').checked = true;
   const claim = deliverMode() === 'claim';
   $('claim-box').hidden = !claim;
   $('expiry-row').hidden = document.querySelector('input[name="expiry"]:checked')?.value !== 'date';
@@ -909,3 +913,5 @@ showNetwork();
   $('holders-box').hidden = !holders;
 }
 showDeliver();
+nextNeeds('token', () => (state.audit ? '' : 'Paste a token address and press Check the token first.'));
+nextNeeds('list', () => (state.plan ? '' : 'Connect Kondor and press Check the list first.'));

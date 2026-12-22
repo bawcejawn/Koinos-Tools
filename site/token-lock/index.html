@@ -73,6 +73,7 @@
     <section class="step-card" data-wizard-param="lock">
     <h3>Your wallet</h3>
     <div class="form">
+      <p class="notice" data-job="lock">🔒 Tokens are locked inside a <strong>token lock</strong>, which each project sets up once. First time? <button type="button" class="secondary" data-open-box="setup-box">Set up my own</button> Already have its address? Go on here.</p>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
@@ -85,7 +86,7 @@
         <input id="locker" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open" class="secondary">Open</button>
       </div>
-      <p class="hint">No token lock address? <button type="button" class="secondary" data-open-box="setup-box">Set up your own</button></p>
+      <p class="hint" data-job="find stake">No token lock address? <button type="button" class="secondary" data-open-box="setup-box">Set up your own</button></p>
       </div>
       <details class="advanced">
         <summary>Advanced: network</summary>

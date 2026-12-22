@@ -202,6 +202,7 @@ async function find() {
   try {
     const n = await node();
     state.address = address;
+    $('claims-sample')?.remove(); // a real answer from here on
     const r = await readClaims(n.provider, n.claimsId, address);
     await showOpen().catch(() => {});
     state.claims = r.claims;
@@ -341,6 +342,7 @@ async function showCampaign(id) {
     const t = await tokenFacts(c.token);
     const now = await headTime();
     const e = describeExpiry(c, now);
+    $('claims-sample')?.remove();
     $('campaign-box').hidden = false;
     $('campaign-title').textContent = `Airdrop #${c.id}${c.title && t.pass ? `: "${c.title}" (name chosen by the sender)` : ''}`;
     const left = c.total - c.claimed - c.burned;

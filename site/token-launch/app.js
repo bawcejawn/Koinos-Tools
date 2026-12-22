@@ -6,7 +6,7 @@ import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
-import { networkLine, payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
@@ -225,6 +225,13 @@ function liveCheck() {
 for (const id of Object.keys(LIVE_CHECKS)) {
   $(id).addEventListener('input', () => { touched.add(id); liveCheck(); });
 }
+
+nextNeeds('name', () => {
+  for (const id of Object.keys(LIVE_CHECKS)) touched.add(id);
+  liveCheck();
+  return $('form-check').hidden ? '' : 'Something above still needs filling in: see the line in red.';
+});
+nextNeeds('manage-token', () => (state.token ? '' : 'Paste your token\'s address and press Read first.'));
 
 // "You will need about N KOIN", at the top, from mainnet's prices today (read only).
 async function showLaunchCost() {

@@ -8,7 +8,7 @@ import {
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { networkLine, payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -572,6 +572,10 @@ $('deploy').addEventListener('click', async () => {
 });
 
 // ---------- start ----------
+
+nextNeeds('poll', (job) => (job === 'make' || state.poll ? '' : 'Paste a poll address and press Open first. Your community shares it as a link.'));
+if (!NEW_POLLS_ON_MAINNET) $('make-tile-note').textContent = 'Opens soon on mainnet, practise now';
+
 
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';

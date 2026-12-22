@@ -5,7 +5,7 @@
 import { MAX_WINNERS, announcementText, checkAnnouncement, draw, hashEntries, officialRulesText, parseEntries, resultText, startHeight } from '../lib/tools/raffle/src/draw.js';
 import { BLOCK_MS, NETWORKS, readChainId, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { networkLine } from '../assets/setup-help.js';
+import { networkLine, nextNeeds } from '../assets/setup-help.js';
 import { linkWithList, listFromHash, unpackList } from '../lib/tools/raffle/src/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -164,11 +164,16 @@ $('lock').addEventListener('click', async () => {
   let n;
   try {
     net = pickNetwork();
-    rules = officialRulesText(rulesFields());
     ids = entries();
     n = winners();
   } catch (e) {
     say('lock-status', `${nodeError(e)} (Fix it in step 1, The entries.)`, 'bad');
+    return;
+  }
+  try {
+    rules = officialRulesText(rulesFields());
+  } catch (e) {
+    say('lock-status', nodeError(e), 'bad');
     return;
   }
   setBusy(true);
@@ -346,3 +351,14 @@ if (packed) {
     showCount();
   }).catch((e) => say('draw-status', e.message, 'bad'));
 }
+
+nextNeeds('entries', () => {
+  try {
+    entries();
+    winners();
+    return '';
+  } catch (e) {
+    return $('entries').value.trim() ? e.message : 'Paste your entries first, one per line.';
+  }
+});
+nextNeeds('lock', () => (/^[0-9a-f]{64}$/i.test($('hash').value.trim()) ? '' : 'Press Lock the list first. Checking someone else\'s draw? Pick step 3 at the top.'));

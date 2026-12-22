@@ -119,7 +119,7 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await host.page.click('#sample-draw');
     await host.page.waitForSelector('#sample-box:visible', { timeout: 60_000 });
     assert.equal(await host.page.locator('#sample-picks tr').count(), 4, '2 winners and 2 alternates');
-    assert.match(await host.page.textContent('#sample-box'), /Sample, not a real draw/);
+    assert.match(await host.page.textContent('#sample-box'), /Example, not a real draw/);
     for (const id of ['entries', 'hash', 'start']) assert.equal(await host.page.inputValue(`#${id}`), '', `the sample never fills ${id}`);
     assert.equal(await host.page.inputValue('#winners'), '1');
     assert.equal(await host.page.isVisible('#result-box'), false, 'no result to post by mistake');

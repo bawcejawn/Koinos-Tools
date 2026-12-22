@@ -151,6 +151,28 @@ export function sayAt(button, status, text, kind = '') {
   (button.closest('.row') ?? button).after(line);
 }
 
+/**
+ * "Next" waits until a step has what the next one needs, and says in one line what is missing. The step buttons at the
+ * top still go anywhere. inside: the id of something in that step; missing(job): the line, or '' when all is there.
+ */
+export function nextNeeds(inside, missing) {
+  const card = document.getElementById(inside)?.closest('.step-card');
+  card?.addEventListener('click', (e) => {
+    const next = e.target.closest?.('.wizard-buttons .next');
+    if (!next) return;
+    clearSaidAt();
+    const text = missing(document.querySelector('nav.jobs [aria-pressed="true"]')?.dataset.name ?? '');
+    if (!text) return;
+    e.stopPropagation();
+    const line = document.createElement('p');
+    line.className = 'result bad';
+    line.dataset.saidAt = '';
+    line.setAttribute('role', 'alert');
+    line.textContent = text;
+    next.closest('.wizard-buttons').before(line);
+  }, true); // before wizard.js hears it
+}
+
 /** Takes away the messages sayAt put into the steps. */
 export function clearSaidAt() {
   for (const old of document.querySelectorAll('[data-said-at]')) old.remove();

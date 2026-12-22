@@ -317,7 +317,9 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.deepEqual(await shown(), [0], `${path}: only the first step`);
       assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step 1 of ${total}: `), path);
       assert.equal(await page.$$eval('.wizard-chips button', (b) => b.length), total, path);
-      await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      if (path === 'raffle/') await page.fill('#entries', 'alice\nbob\ncarol'); // Next waits for a list
+      if (path === 'airdrop/') await page.click('.wizard-chips li:nth-child(2) button'); // Next waits for a checked token
+      else await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
       assert.deepEqual(await shown(), [1], `${path}: Next opens step 2`);
       assert.equal(await page.$eval('nav.wizard-nav progress', (p) => p.value), 2, path);
       assert.equal(await page.$eval('.wizard-chips li:nth-child(2) button', (b) => b.getAttribute('aria-current')), 'step', path);
@@ -377,7 +379,8 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
         for (const [at, k] of steps.entries()) {
           assert.deepEqual(await shown(), [k], `${path} ${name}`);
           assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step ${at + 1} of ${steps.length}: `));
-          if (at < steps.length - 1) await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+          // the step buttons go anywhere, also with nothing filled in (Next waits, below)
+          if (at < steps.length - 1) await page.click(`.wizard-chips li:nth-child(${steps[at + 1] + 1}) button`);
         }
       }
       // "Set one up" beside the empty address box opens the set-up step, also a second time
@@ -396,6 +399,32 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.match(await page.textContent('#where'), /Koinos mainnet/);
       assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
     }
+    // Next waits until the step has what the next one needs, and says what is missing; then it goes on
+    const next = () => page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+    const stops = async (k, says) => {
+      await next();
+      assert.deepEqual(await shown(), [k], `Next waits: ${says}`);
+      assert.match(await page.textContent('.step-card:not([hidden]) [data-said-at]'), says);
+    };
+    for (const [path, job, says] of [['multisig/', 'send', /press Open first/], ['token-lock/', 'lock', /press Open first/], ['community-polls/', 'vote', /press Open first/],
+      ['token-launch/', 'launch', /still needs filling in/], ['airdrop/', '', /press Check the token first/], ['raffle/', '', /Paste your entries first/]]) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+      if (job) await page.click(`nav.jobs [data-name="${job}"]`);
+      await stops(0, says);
+      await stops(0, says);
+      assert.equal(await page.locator('[data-said-at]').count(), 1, `${path}: said once`);
+    }
+    await page.fill('#entries', 'alice\nbob\ncarol');
+    await next();
+    assert.deepEqual(await shown(), [1], 'raffle: with entries, Next goes on');
+    await stops(1, /Press Lock the list first/);
+    await page.goto(`${base}token-launch/`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+    await page.click('nav.jobs [data-name="launch"]');
+    for (const [id, v] of [['name', 'Rye Token'], ['symbol', 'RYE'], ['supply', '1000']]) await page.fill(`#${id}`, v);
+    await next();
+    assert.deepEqual(await shown(), [1], 'launch: with a name, symbol and supply, Next goes on');
     // a shared link never opens on the choices with its answer hidden
     for (const [link, k] of [['airdrop-claims/?id=3', 0], ['airdrop-claims/?address=1BadAddress', 0], ['multisig/?wallet=1BadAddress', 0],
       ['token-lock/?lock=1BadAddress', 0], ['community-polls/?poll=1BadAddress', 0], ['community-polls/?poll=1BadAddress&item=3', 1]]) {

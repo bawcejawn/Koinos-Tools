@@ -13,7 +13,7 @@ import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
 import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -651,6 +651,11 @@ $('setup').addEventListener('click', async () => {
     setBusy(false);
   }
 });
+
+nextNeeds('locker', (job) => (job === 'make' || state.locker ? '' : 'Paste the token lock\'s address and press Open first. No address? Press Set up my own.'));
+nextNeeds('lk-review', () => (state.built ? '' : 'Fill in the boxes and press Review first.'));
+nextNeeds('locks-list', () => (state.built ? '' : 'Find a lock and press one of its buttons first. Only looking? Then you are done here.'));
+nextNeeds('pl-review', () => (state.built ? '' : 'Open a pool and press one of its buttons, or fill in a new pool and press Review.'));
 
 async function loadCode() {
   try {
