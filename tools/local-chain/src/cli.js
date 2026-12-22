@@ -95,6 +95,14 @@ async function start(options) {
     if (stopping) return new Promise(() => {}); // the signal handler finishes and exits
     throw error;
   }
+  // Name KOIN "koin" in the chain's name service, as on mainnet: contracts that look KOIN up that way (Mana Station's
+  // set-up fee, for one) refuse a chain without it. A failure here only loses those contracts; the chain still runs.
+  let nameService = '';
+  try {
+    nameService = await chain.installNameService();
+  } catch (error) {
+    say(`(Could not add the name service: ${error.message}. Contracts that look up "koin" by name will refuse to set up.)\n`);
+  }
   faucet = createFaucet(chain);
   const faucetPort = await listen(faucet, options.faucetPort);
   say(`
@@ -103,6 +111,7 @@ Ready.
   Chain ID:         ${info.chainId}
   Test KOIN:        ${info.koin.address}  (${info.koin.symbol}, ${info.koin.decimals} decimals)
   Test token:       ${info.testToken.address}  (${info.testToken.symbol}, ${info.testToken.decimals} decimals)
+  Name service:     ${nameService || 'not added'}  (names Test KOIN "koin", as on mainnet)
   Faucet:           http://127.0.0.1:${faucetPort}  (POST /fund {"address": "..."})
   Details saved in: ${join(RUN_DIR, 'chain-info.json')}
 

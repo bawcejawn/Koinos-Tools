@@ -114,9 +114,9 @@ function pickNetwork() {
   if (choice === 'mainnet') return { label: NETWORKS.mainnet.label, rpc: NETWORKS.mainnet.nodes[0], nodes: [...NETWORKS.mainnet.nodes], network: 'mainnet' };
   let url;
   try {
-    url = new URL(choice === 'local' ? 'http://127.0.0.1:8080' : $('custom-url').value.trim());
+    url = new URL(choice === 'local' ? NETWORKS.local.nodes[0] : $('custom-url').value.trim());
   } catch {
-    throw new Error('Type the node address, like http://127.0.0.1:8080.');
+    throw new Error(`Type the node address, like ${NETWORKS.local.nodes[0]}.`);
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
   const rpc = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
@@ -169,8 +169,26 @@ if (params.get('network') === 'local' || params.get('rpc')) {
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+// Test chains: their KOIN contract is not fixed, so set-up asks for it (a link may give it as ?koin=). On this
+// computer's local test chain kit, the kit's helper says it (GET /info; it answers pages on this computer only).
+const KIT_INFO = 'http://127.0.0.1:8281/info';
+async function showSetupKoin() {
+  const test = $('network').value !== 'mainnet';
+  $('setup-koin-row').hidden = !test;
+  if (!test || $('setup-koin').value.trim()) return;
+  if (params.get('koin')) { $('setup-koin').value = params.get('koin'); return; }
+  if ($('network').value !== 'local') return;
+  try {
+    const info = await (await fetch(KIT_INFO)).json();
+    const koin = String(info?.koin?.address ?? '');
+    if (ADDRESS.test(koin) && !$('setup-koin').value.trim()) $('setup-koin').value = koin;
+  } catch { /* not running, or a page not on this computer: the box stays for typing */ }
+}
+showSetupKoin();
 function networkChanged() {
   $('custom-row').hidden = $('network').value !== 'custom';
+  $('setup-koin').value = '';
+  showSetupKoin();
   showWhere();
   // Another network: the last station is not on it. Forget it and offer that network's stations.
   state.readSeq++;
@@ -758,7 +776,8 @@ $('setup').addEventListener('click', async () => {
     if (account === owner) throw new Error('The owner must be your main wallet, not the new station account.');
     state.busy = true;
     const { provider, nodeUrl, net } = conn();
-    const koin = net.network === 'mainnet' ? MAINNET_KOIN : (params.get('koin') ?? '');
+    const koin = net.network === 'mainnet' ? MAINNET_KOIN : $('setup-koin').value.trim();
+    if (net.network !== 'mainnet' && !ADDRESS.test(koin)) throw new Error('Test chain: type its KOIN contract address in the box above Set up ("npm run chain" prints it as "Test KOIN").');
     const done = await setupStation({
       provider, nodeUrl, signer: signerFor(account), bytecode: state.bytecode, network: net.network,
       settings: { koin, owner, rules: { ...STARTING_RULES }, upgrader: $('setup-upgrader').value.trim() }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),

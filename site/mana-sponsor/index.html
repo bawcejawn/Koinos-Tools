@@ -98,7 +98,7 @@
             <option value="custom">Another node</option>
           </select>
           <p id="custom-row" hidden><label for="custom-url">Node address</label>
-            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200"></p>
+            <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200"></p>
         </details>
 
         <div id="station-card" class="ms-dash" hidden>
@@ -133,7 +133,7 @@
         <div class="paths ms-tabs" role="group" aria-label="What do you want to do?">
           <button type="button" class="path-tile" data-path="get" aria-pressed="false" aria-controls="panel-get"><span class="path-icon" aria-hidden="true">⛽</span><strong>I need Mana</strong><span>Free play, a free spot, or a plan for my wallet or app.</span></button>
           <button type="button" class="path-tile" data-path="run" aria-pressed="false" aria-controls="panel-run"><span class="path-icon" aria-hidden="true">🛠️</span><strong>I own this station</strong><span>Add wallets, set prices and limits, open mode.</span></button>
-          <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>I want my own station</strong><span>Set one up with one signature.</span></button>
+          <button type="button" class="path-tile" data-path="new" aria-pressed="false" aria-controls="panel-new"><span class="path-icon" aria-hidden="true">✨</span><strong>I want my own station</strong><span>About 170 KOIN and one signature.</span></button>
         </div>
 
         <div id="panel-get" class="ms-panel" data-panel="get">
@@ -238,7 +238,7 @@
                 <label for="op-week">Each wallet, Mana a week (empty or 0 = no weekly limit; weeks start Monday 00:00 UTC)</label><input id="op-week" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="12">
                 <label for="op-pool">All open wallets together, Mana a day</label><input id="op-pool" type="text" inputmode="decimal" placeholder="20000" autocomplete="off" maxlength="12">
                 <label for="op-hour">Most of that in one hour, % (empty or 0 = no hourly limit)</label><input id="op-hour" type="number" min="0" max="100" step="1" placeholder="10">
-                <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd</label>
+                <label for="op-targets">Covered contracts, one per line (up to 32): the address, then optionally one method number like 0x12ab34cd (the method's entry_point in the contract's ABI)</label>
                 <textarea id="op-targets" rows="3" spellcheck="false"></textarea>
                 <p class="small">Token transfers and burns are never paid for in open mode, approvals only as a free stake on stations that list them (next job), and each wallet must sign its own transaction.</p>
                 <button id="op-save" type="button">Check before you sign</button>
@@ -252,7 +252,7 @@
               <summary><span aria-hidden="true">🔗</span> Free stakes: paired approvals</summary>
               <p>A stake needs two steps in one transaction: an approval, then the deposit. List the deposit here and the station pays for that approval too, but only when the deposit comes right after it, for the same amount, from the signing wallet's own tokens. Every other approval is still refused.</p>
               <div class="form">
-                <label for="pr-list">One per line (up to 8): token address, the contract it is approved for, that contract's method number, the number of the method's field that holds the amount, then the method's field types in order. Empty = off.</label>
+                <label for="pr-list">One per line (up to 8): token address, the contract it is approved for, that contract's method number (its entry_point in the ABI, like 0x7bb5c436), the number of the method's field that holds the amount, then the method's field types in order. Empty = off.</label>
                 <textarea id="pr-list" rows="3" spellcheck="false" placeholder="1Abc...token 1Def...vault 0x7bb5c436 3 bytes,bytes,uint64,string"></textarea>
                 <p class="small">The field types come from the contract's ABI or .proto (ask its developer). The station refuses any call whose arguments don't match them exactly. List only contracts you trust that take the tokens from the signing wallet (your own vault): the station checks the amount, not what the contract does with it. The deposit must also be covered (open mode or the wallet's list). Needs a station on the newest code.</p>
                 <button id="pr-save" type="button">Check before you sign</button>
@@ -282,7 +282,7 @@
                 <select id="pc-target"></select>
                 <label for="pc-contract">Or another contract</label>
                 <input id="pc-contract" type="text" placeholder="1... (leave empty to use the one picked above)" autocomplete="off" spellcheck="false" maxlength="40">
-                <label for="pc-method">Method number (needed when the contract is covered for one method only)</label>
+                <label for="pc-method">Method number (needed when the contract is covered for one method only): the method's entry_point in the contract's ABI, like 0x12ab34cd</label>
                 <input id="pc-method" type="text" placeholder="0x12ab34cd" autocomplete="off" spellcheck="false" maxlength="10">
                 <label for="pc-mana">Mana for the transaction (rc_limit): what it costs when the wallet pays, plus 1.5 for the station's own check</label>
                 <input id="pc-mana" type="text" inputmode="decimal" value="1" autocomplete="off" maxlength="12">
@@ -362,6 +362,8 @@
           <p class="ms-fee-line">💜 <strong>What Koinos Tools gets:</strong> a one-time set-up fee of 50 KOIN, paid by the set-up itself, and 10% of each plan your station sells (you keep 90%). Both are built into the station's code and keep these tools free.</p>
           <ul class="facts" aria-label="Starting limits"><li>5 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
           <p class="small">You can change every limit any time in Run my station. The new account's own key can do nothing after the set-up.</p>
+          <p id="setup-koin-row" hidden><label for="setup-koin">Test chain only: its KOIN contract ("npm run chain" prints it as "Test KOIN"; filled in by itself when the local test chain runs on this computer)</label>
+            <input id="setup-koin" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40"></p>
           <details class="advanced">
             <summary>Advanced: upgrade wallet (only for Koinos Tools' own station)</summary>
             <label for="setup-upgrader">Upgrade wallet (leave empty and your station is sealed for good)</label>
@@ -382,9 +384,9 @@
     </section>
 
     <h2>Code example</h2>
-    <p>An app sends a transaction that the station pays for: the station is the payer, the user's wallet is the payee and signs. Set its Mana limit (rcLimit) to what the call costs when the wallet pays, plus 1.5 Mana for the station's own check: too low and the node refuses it ("insufficient rc"). The whole limit counts against the wallet's day.</p>
+    <p>An app sends a transaction that the station pays for: the station is the payer, the user's wallet is the payee and signs. Set its Mana limit (rcLimit) to what the call costs when the wallet pays, plus 1.5 Mana for the station's own check: too low and the node refuses it ("insufficient rc"). The whole limit counts against the wallet's day. The import below comes from Koinos Tools (MIT): clone <a href="https://github.com/bawcejawn/Koinos-Tools" target="_blank" rel="noopener">github.com/bawcejawn/Koinos-Tools</a> next to your app (it uses files from several tool folders, so take the whole repo) and run <code>npm ci</code> in it.</p>
     <div class="code"><button type="button" class="copy" data-copy="snippet">Copy</button><pre id="snippet">import { Transaction } from 'koilib';
-import { sponsoredOptions } from './mana-sponsor/src/sponsor.js'; // from Koinos Tools (MIT)
+import { sponsoredOptions } from '../Koinos-Tools/tools/mana-sponsor/src/sponsor.js'; // Koinos Tools (MIT), cloned next to your app
 
 // The user's wallet (Kondor signer) is the payee and signs; the station pays the Mana.
 const tx = new Transaction({
