@@ -143,6 +143,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     assert.equal(await page.evaluate(() => window.pwned), undefined);
 
     // Add your node: http is refused in plain words; a working https node gets its entry to copy.
+    await page.click('#add-public > summary');
     await page.fill('#add-url', 'http://127.0.0.1:8080');
     await page.fill('#add-operator', 'My Project');
     await page.fill('#add-source', 'https://new-node.example/about');

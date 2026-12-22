@@ -17,7 +17,7 @@ export const STOPS = Object.freeze([
     icon: '👋',
     title: 'Welcome',
     says: 'Koinos Tools is a free set of pages for the Koinos blockchain: see your coins, send and receive, check that a token or link is safe, and learn as you go.',
-    look: 'Every page starts with "What it is", "Why it matters" and "How to use it". Nothing here costs money, and no page ever asks for your private key or seed phrase.',
+    look: 'The tool comes first on every page. "How it works" under its name says what it is, why it matters and how to use it. Nothing here costs money, and no page ever asks for your private key or seed phrase.',
     tries: [{ page: 'contents', label: 'See every tool on one page' }],
   },
   {

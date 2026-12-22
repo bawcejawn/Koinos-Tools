@@ -49,7 +49,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a token's address (or pick one from the list).</li>
+      <li>Pick a token: its big moves show by themselves. Or paste an address.</li>
       <li>Pick how big a move counts (default: half a percent of all the coins), then press <strong>Show big moves</strong>.</li>
       <li>Read each move: red means into a pool (a sell), green out of one (a buy).</li>
       <li>Press <strong>Read further back</strong> for older moves.</li>
@@ -57,10 +57,12 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Big holder moves">
+      <h2>Are the big holders selling?</h2>
+      <div class="try-it">
       <div class="form">
-        <label for="pick">Pick a verified token</label>
+        <label for="pick">Pick a token</label>
         <select id="pick"><option value="">Loading the token list…</option></select>
-        <label for="address">or paste a token address</label>
+        <label for="address">or paste its address</label>
         <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <label for="min">A big move is at least</label>
         <select id="min">
@@ -70,6 +72,13 @@
           <option value="0.05">5% of all the coins</option>
         </select>
         <button id="check" type="button">Show big moves</button>
+      </div>
+    <figure class="sample" data-until="result" aria-label="An example answer with made-up numbers">
+      <figcaption class="sample-tag">Example, not a real token</figcaption>
+      <p class="sample-big">2 big sells this week</p>
+      <p>More coins went into pools than came out: watch the price.</p>
+      <ul><li><strong>🔴 Into a pool (a sell)</strong><span>1.2% of all coins</span></li><li><strong>🔴 Into a pool (a sell)</strong><span>0.8%</span></li><li><strong>🟢 Out of a pool (a buy)</strong><span>0.6%</span></li></ul>
+    </figure>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>

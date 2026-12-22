@@ -57,9 +57,11 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="portfolio" aria-label="Your wallet"></nav>
-    <h2>See a portfolio</h2>
+    <h2>What is in your wallet, and what is it worth?</h2>
+    <div class="try-it">
+    <div>
     <div class="form">
-      <label for="owners">Wallet addresses (one per line, up to 10)</label>
+      <label for="owners">Any wallet address <span class="hint">(up to 10, one per line)</span></label>
       <textarea id="owners" data-wallet-cta data-wallet-run="show" data-wallet-fill="koinos" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
       <details>
         <summary>Also check these tokens (optional)</summary>
@@ -81,6 +83,14 @@
         </div>
       </details>
     </div>
+    </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big">$48.20</p>
+      <p>Three tokens, about 3,140 KOIN in all.</p>
+      <ul><li><strong>KOIN</strong><span>2,500 · $38.40</span></li><li><strong>VHP</strong><span>600 · $9.20</span></li><li><strong>UP</strong><span>40 · $0.60</span></li></ul>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
@@ -96,8 +106,8 @@
       <p><a id="share" href="#">Link to this portfolio</a> <span class="hint">(fills in the wallets; it reads when you click Show portfolio)</span></p>
     </section>
 
-    <section id="goal" class="goal-card" aria-label="Savings goal">
-      <h2>Savings goal</h2>
+    <details id="goal" class="goal-card">
+      <summary>🎯 Saving up? Set a goal and watch the bar fill</summary>
       <p class="hint">A name and a number, kept in this browser only. It is not sent anywhere.</p>
       <div class="form">
         <label for="goal-name">Goal</label>
@@ -121,7 +131,7 @@
         <div id="goal-track" class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         <p id="goal-cheer" class="goal-cheer" hidden></p>
       </div>
-    </section>
+    </details>
     </section>
 
     <h2>Code example</h2>

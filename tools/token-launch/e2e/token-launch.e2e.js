@@ -858,7 +858,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await page.isVisible('#paused-note'), !ALL_OPTIONS_ON_MAINNET);
     await page.goto(`${base}/token-launch/?steps=all&network=local&rpc=${encodeURIComponent(url)}`);
     for (const id of ['opt-team', 'opt-mint', 'lock-code']) assert.equal(await page.isDisabled(`#${id}`), false, id);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await page.fill('#name', 'Page Token');
     await page.fill('#symbol', 'PAGE');
     await page.fill('#supply', '5000');

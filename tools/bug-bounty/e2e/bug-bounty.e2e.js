@@ -55,6 +55,7 @@ test('bug bounty page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, seen, node } = await open(LIST);
     await page.waitForFunction(() => /Done/.test(document.querySelector('#status').textContent));
     assert.equal(await page.locator('.bounty-card').count(), 2);
+    assert.ok(await page.locator('#example').isHidden(), 'the example never stands next to real bounties');
     assert.match(await page.textContent('[data-bounty="funded-one"] .bounty-funding'), /Funded: 5000 KOIN held, enough for the top reward of 1000 KOIN/);
     assert.match(await page.textContent('[data-bounty="short-one"] .bounty-funding'), /holds 10 KOIN, less than the top reward/);
     assert.match(await page.textContent('[data-bounty="short-one"] h3'), /<img src=x/);
@@ -76,6 +77,7 @@ test('bug bounty page', { timeout: 5 * 60_000 }, async (t) => {
     const empty = await open({ format: FORMAT, bounties: [] });
     await empty.page.waitForSelector('#bounties p');
     assert.match(await empty.page.textContent('#bounties'), /No bounties posted yet/);
+    assert.match(await empty.page.textContent('#example'), /Example, not a real bounty/);
     await empty.page.close();
     const bad = await open({ format: FORMAT, bounties: [b('x!', {})] });
     await bad.page.waitForSelector('#status.bad');
