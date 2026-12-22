@@ -96,15 +96,18 @@ async function start(options) {
     throw error;
   }
   // As on mainnet, contracts can ask the chain where KOIN is (System.getContractAddress('koin')); the Mana Station does.
-  starting = chain.installNameService();
+  // Not in `starting`: Ctrl+C must not wait for it (no more blocks come then, and chain.stop() clears up by itself).
+  let faucetPort;
   try {
-    await starting;
+    await chain.installNameService();
+    if (stopping) return new Promise(() => {});
+    faucet = createFaucet(chain);
+    faucetPort = await listen(faucet, options.faucetPort);
   } catch (error) {
     if (stopping) return new Promise(() => {});
+    await chain.stop().catch(() => {}); // never leave its containers running
     throw error;
   }
-  faucet = createFaucet(chain);
-  const faucetPort = await listen(faucet, options.faucetPort);
   say(`
 Ready.
   Node (JSON-RPC):  ${info.rpcUrl}

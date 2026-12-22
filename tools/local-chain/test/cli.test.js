@@ -31,4 +31,7 @@ test('the started chain knows KOIN by name, as mainnet does, before it says Read
   const code = readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
   const order = ['chain.start()', 'chain.installNameService()', 'createFaucet(chain)', 'Ready.'].map((x) => code.indexOf(x));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order.join());
+  // Ctrl+C must not wait for it, and when it fails nothing is left running.
+  assert.doesNotMatch(code, /starting = chain\.installNameService/);
+  assert.match(code, /installNameService\(\);[\s\S]*?catch \(error\) \{[\s\S]*?await chain\.stop\(\)/);
 });

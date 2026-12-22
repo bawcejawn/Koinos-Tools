@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { check, entryPoint, filesFor } from '../contract/generate.js';
 import * as messages from '../contract/messages.js';
 import { deploy } from '../contract/deploy.js';
-import { readMessages } from '../guestbook.js';
+import { mountGuestbook, readMessages } from '../guestbook.js';
 import { practiceContract } from '../practice.js';
 
 const ME = '1NsQbH5AhQXgtSNg1ejpFqTi2hmCWz1eQS';
@@ -57,4 +57,15 @@ test('messages: fields the chain left out are filled in, and an empty guestbook 
   assert.deepEqual(await readMessages(contract({ total: '0' })), []);
   assert.deepEqual(await readMessages(contract({ entries: [{ signer: ME, message: 'hi', time: '5' }, {}] })),
     [{ signer: ME, message: 'hi', time: 5 }, { signer: '', message: '', time: 0 }]);
+});
+
+test('the card: hidden without an address; a typo in config.js is said in the card and stops nothing else', () => {
+  const card = { hidden: true };
+  const said = [];
+  const mount = (address) => mountGuestbook({ $: () => card, say: (...x) => said.push(x), address, isAddress: () => { throw new Error('base58'); }, Contract: class { constructor() { throw new Error('never'); } } });
+  assert.equal(mount(''), null);
+  assert.equal(card.hidden, true);
+  assert.equal(mount('0oops'), null);
+  assert.equal(card.hidden, false);
+  assert.match(said[0][1], /typo/);
 });

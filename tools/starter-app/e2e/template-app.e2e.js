@@ -412,6 +412,34 @@ test('starter app on a local chain: connect, balances, send with the preview, ca
       assert.deepEqual(problems, []);
       await page.close();
 
+      // README: "You don't need the KOIN card? Delete its section": the rest keeps working.
+      const html = files['index.html']();
+      const cut = html.replace(/<section class="card" aria-labelledby="send-title">[\s\S]*?<\/section>/, '');
+      assert.notEqual(cut, html);
+      const slim = createAppServer(TEMPLATE, ROOT, { files: { ...files, 'index.html': () => cut } });
+      await new Promise((r) => slim.listen(0, '127.0.0.1', r));
+      try {
+        const p = await browser.newPage();
+        const errors = [];
+        p.on('pageerror', (e) => errors.push(e.message));
+        await p.route(`${PAGES}**`, async (route) => {
+          const res = await route.fetch({ url: route.request().url().replace(PAGES, siteBase) });
+          await route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': '*' } });
+        });
+        await p.goto(`http://127.0.0.1:${slim.address().port}/`);
+        await connect(p);
+        await p.waitForSelector('#sign:not([disabled])');
+        await p.fill('#message', 'slim');
+        await p.click('#sign');
+        await p.waitForSelector('[data-preview=continue]:not([disabled])', { timeout: 60_000 });
+        await p.click('[data-preview=continue]');
+        await p.waitForFunction(() => document.querySelector('#guestbook-status').textContent.startsWith('Done'), null, { timeout: 45_000 });
+        assert.deepEqual(errors, []);
+        await p.close();
+      } finally {
+        slim.close();
+      }
+
       // --no-koin: a person with nothing is told why, not left with a riddle.
       const none = await startPractice({ kit, root: TEMPLATE, Signer, place, koin: '0' });
       const poor = createAppServer(TEMPLATE, ROOT, { files: none.files });

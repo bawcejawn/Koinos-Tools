@@ -60,13 +60,13 @@ The app now shows a Guestbook card that signs your own contract. To make it your
 4. Run `npm run contract:deploy` again, then reload the page. Each deploy is a new, empty contract at a new address. After you
    restart the test chain, run it again too.
 
-You don't need the KOIN card? Delete its section in `index.html` and `send()` in `app.js`. A read calls
-`contract.functions.name(args)` and leaves empty fields out of the answer; a change goes through `sendCalls`, which says "Done" only
+You don't need the KOIN card? Delete its section (Send KOIN) in `index.html`; the rest keeps working. A read calls
+`contract.functions.name(args)`; an empty field can be missing from the answer, so always give a default. A change goes through `sendCalls`, which says "Done" only
 after a block shows it worked. Keep its "may have gone through" line: without it people send twice.
 
-**A contract somebody else made, or built with the Koinos SDK's own tool?** Its ABI file uses older names, and koilib 10 then
-treats reads as sends ("signer not found"). Rename `input` to `argument`, `output` to `return`, `entryPoint` to `entry_point`,
-`readOnly` to `read_only`, `types` to `koilib_types` and `(koinos.btype)` to `(btype)`. Use a file you trust: never an ABI read from
+**A contract somebody else made, or built with the Koinos SDK's own tool?** Its `…-abi.json` uses older names, and koilib 10 then
+treats reads as sends ("signer not found"). In each method rename `input` to `argument`, `output` to `return`, `entryPoint` to
+`entry_point` and `readOnly` to `read_only`. Use a file you trust: never an ABI read from
 the chain or typed by a person.
 
 **Before real coins:**

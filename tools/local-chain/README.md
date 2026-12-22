@@ -98,7 +98,7 @@ a fresh test PC: set `KT_INSTALLER_TESTS=1` first (in PowerShell: `$env:KT_INSTA
 
 ## Mana costs far less here
 
-The rules are the same, the prices are not: a 30 KB contract upload takes about 0.01 Mana here and about 30 on mainnet. Never copy a
+The rules are the same, the prices are not: a 30 KB contract upload takes about 0.01 Mana here and more than 20 on mainnet. Never copy a
 Mana number or an `rc_limit` from a test to mainnet; the [pre-deploy checklist](https://koinos-tools.pages.dev/predeploy-check/) shows
 what an upload takes there.
 

@@ -136,13 +136,13 @@
     {
       "id": "abi-shape",
       "topic": "contracts",
-      "fact": "koilib 10 reads ABIs with argument, return, entry_point, read_only and koilib_types, and the option (btype). The Koinos SDK's own tool writes input, output, entryPoint, readOnly, types and (koinos.btype): rename them, or reads are treated as sends and fail with signer not found.",
+      "fact": "koilib 10 reads each ABI method's argument, return, entry_point and read_only. The JSON ABI that the Koinos SDK's own tool writes says input, output, entryPoint and readOnly: rename them, or reads are treated as sends and fail with signer not found.",
       "source": "tools/starter-app/template/README.md"
     },
     {
       "id": "empty-fields",
       "topic": "apps",
-      "fact": "Protobuf leaves out empty values: in koilib a 0, false, empty text or empty list is missing from result, and result itself is undefined when everything is empty. Always write result?.value ?? '0'.",
+      "fact": "Protobuf does not send empty values. koilib 10 fills in some of them (uint64 '0', lists [], bytes '') but leaves out false, uint32 0, empty text and unset messages, and result itself is undefined when the whole answer is empty. Always write a default, like result?.value ?? '0'.",
       "source": "tools/starter-app/template/guestbook.js"
     },
     {
@@ -178,7 +178,7 @@
     {
       "id": "local-chain-mana",
       "topic": "mana",
-      "fact": "Mana prices on a local test chain are far lower than on mainnet: a 30 KB contract upload costs about 0.01 Mana there and about 30 on mainnet. Never copy a Mana number or rc_limit measured on a test chain to mainnet.",
+      "fact": "Mana prices on a local test chain are far lower than on mainnet: a 30 KB contract upload costs about 0.01 Mana there and more than 20 on mainnet. Never copy a Mana number or rc_limit measured on a test chain to mainnet.",
       "source": "tools/local-chain/README.md"
     }
   ]

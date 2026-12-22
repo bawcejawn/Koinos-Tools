@@ -72,24 +72,24 @@ async function refresh() {
 }
 
 function updateSend() {
-  $('send').disabled = busy || !me;
+  if ($('send')) $('send').disabled = busy || !me; // you may have removed the Send card
   guestbook?.update();
 }
 
 /**
- * Sends calls for the connected account: the preview box, then the wallet, then waits for the block. statusId: the line
+ * Sends calls for the connected account. operations: a function that makes them. The preview box, then the wallet, then waits for the block. statusId: the line
  * that shows how it goes. done: said when a block shows it worked. look: what to check when nobody knows yet. Returns true when
  * it worked.
  */
 async function sendCalls({ statusId, from, operations, abis, done, look }) {
   if (busy) return false;
   busy = true;
-  updateSend();
   try {
+    updateSend();
     const result = await sendOperations({
       provider,
       from,
-      operations,
+      operations: await operations(),
       abis, // so Kondor shows the call in words
       maxManaKoin: CONFIG.maxManaKoin,
       station,
@@ -124,9 +124,11 @@ async function send() {
   } catch (e) {
     return say('send-status', e.message, 'bad');
   }
-  const { operation } = await koin.functions.transfer({ from, to, value }, { onlyOperation: true });
   const ok = await sendCalls({
-    statusId: 'send-status', from, operations: [operation], abis: { [CONFIG.koin.address]: utils.tokenAbi },
+    statusId: 'send-status',
+    from,
+    operations: async () => [(await koin.functions.transfer({ from, to, value }, { onlyOperation: true })).operation],
+    abis: { [CONFIG.koin.address]: utils.tokenAbi },
     done: `sent ${fromUnits(value, CONFIG.koin.decimals)} ${CONFIG.koin.symbol}`, look: 'Check your balance before you send again.',
   });
   if (!ok) return;
@@ -146,6 +148,6 @@ mountConnectButton($('wallet'), {
   },
 });
 $('refresh').addEventListener('click', refresh);
-$('send').addEventListener('click', send);
-guestbook = mountGuestbook({ $, say, address: CONFIG.guestbook, Contract, provider, account: () => me, isBusy: () => busy, sendCalls });
+$('send')?.addEventListener('click', send);
+guestbook = mountGuestbook({ $, say, address: CONFIG.guestbook, isAddress: utils.isChecksumAddress, Contract, provider, account: () => me, isBusy: () => busy, sendCalls });
 showNetwork();
