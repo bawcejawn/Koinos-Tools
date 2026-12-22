@@ -41,8 +41,6 @@ const opener = window.opener;
 const LINKED = Boolean(opener);
 if (!LINKED) $('page').hidden = false;
 
-$('origin-name').textContent = location.origin;
-
 let session = null;
 let idle = null;
 let pending = null; // the prepared send, or a page's request, shown in the check box
@@ -198,6 +196,7 @@ function show(connected) {
   $('open-card').hidden = connected;
   showSaved();
   for (const id of ['wallet-card', 'send-card', 'proof-card']) $(id).hidden = !connected;
+  document.body.classList.toggle('key-open', connected); // a key is open: no first-screen pills
   if (!connected) $('check-card').hidden = true;
 }
 
@@ -272,6 +271,7 @@ function disconnect(why = '', { forget = false } = {}) {
     LINK.shared = false;
     post({ type: 'disconnected' });
   }
+  if (LINK.origin) $('link-state').textContent = 'wants to connect';
   showShare();
 }
 
@@ -297,7 +297,7 @@ function showBackupNeed() {
   $('copy-address').disabled = Boolean(session && needsBackup);
   $('idle-note').textContent = session && needsBackup
     ? 'This new key has no backup yet. If this tab closes, stays quiet for 5 minutes, or is left in the background for more than a minute, the key is gone for good.'
-    : 'Disconnects by itself after 5 minutes with no taps.';
+    : 'Disconnect, closing this tab or 5 minutes with no taps wipe the key from this tab.';
   showShare();
 }
 function backedUp() {
@@ -397,7 +397,7 @@ function showSaved() {
   $('saved-box').hidden = !saved;
   $('saved-address').textContent = saved?.address ?? '';
   $('save-fingerprint').disabled = !possible;
-  $('fingerprint-box').hidden = !possible; // no passkey support here: no offer that cannot work
+  $('fingerprint-box').hidden = !possible || !session; // no passkey support here: no offer that cannot work
   // Plain to find (Carl, 2026-12-09): a tip before the key is open, the offer in plain view after.
   $('fingerprint-tip').hidden = Boolean(saved) || !possible;
   const thisOne = Boolean(saved && session && saved.address === session.address);
@@ -862,7 +862,7 @@ function showShare() {
   $('share-card').hidden = !asking;
   $('share-yes').disabled = !session || needsBackup;
   $('share-needs-key').hidden = Boolean(session) && !needsBackup;
-  $('share-needs-key').textContent = session && needsBackup ? 'Save this new key\'s backup first (under "Save a backup of this key"), then share.' : 'Open your key below first.';
+  $('share-needs-key').textContent = session && needsBackup ? 'Save this new key\'s backup first (under "Save a backup of this key"), then share.' : 'Step 1 first: open your key above.';
 }
 
 function hello() {
@@ -887,10 +887,12 @@ function linkUp(origin) {
   LINK.origin = origin;
   LINK.name = siteName(origin);
   $('link-name').textContent = LINK.name;
+  $('share-site').textContent = LINK.name;
+  $('share-site2').textContent = LINK.name;
   $('link-origin').textContent = origin;
   $('link-card').hidden = false;
   $('page').hidden = false;
-  say('link-status', `Open your key below, then go back to the ${LINK.name} tab.`);
+  say('link-status', 'Open your key below.');
   // A key opened before the site's first message: the same key shared with it earlier in this tab needs no Share.
   if (session && sharedBefore(origin, session.address)) shareNow({ again: true });
 }
@@ -987,13 +989,14 @@ function onLinkMessage(event) {
 function shareNow({ again = false } = {}) {
   if (!session || !LINK.origin || needsBackup) return;
   LINK.shared = true;
+  $('link-state').textContent = 'is connected';
   rememberShare(LINK.origin, session.address);
   for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });
   LINK.asks = [];
   showShare();
   hello();
   if (!again) {
-    say('link-status', 'Address shared.', 'good');
+    say('link-status', `Address shared with ${LINK.name}. Go back to its tab to carry on.`, 'good');
     showBack();
   } else {
     // Said every time, so the person sees where it went; Disconnect forgets it.
@@ -1006,7 +1009,8 @@ $('share-no').addEventListener('click', () => {
   for (const id of LINK.asks) reply(id, 'refused', { message: 'You chose not to share your address. Nothing was shared.' });
   LINK.asks = [];
   showShare();
-  say('link-status', 'Not shared.');
+  $('link-state').textContent = 'is not connected';
+  say('link-status', `You chose not to share. ${LINK.name} got nothing. You can still use Pocket Signer here.`);
 });
 
 // ---- Fewer taps for a linked site: its request first, and a way back ----

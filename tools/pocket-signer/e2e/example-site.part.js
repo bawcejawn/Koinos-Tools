@@ -121,7 +121,9 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     const [p] = await Promise.all([context.waitForEvent('page'), page.click('#connect')]);
     popup = p;
     await popup.waitForSelector('#share-card:not([hidden])');
-    assert.match(await popup.textContent('#link-card'), /check the address bar/i, 'the link card reminds to check the address bar');
+    assert.match(await popup.textContent('#open-card .address-check'), /check the address bar/i, 'the key box says to check the address bar');
+    assert.match(await popup.textContent('#link-title'), /wants to connect/, 'step 1: the site wants to connect');
+    assert.match(await popup.textContent('#share-title'), /Share your address with .+\?/, 'step 2 names the site');
     await popup.fill('#key-input', me.getPrivateKey('wif'));
     await popup.click('#open-key');
     await popup.click('#share-yes');
