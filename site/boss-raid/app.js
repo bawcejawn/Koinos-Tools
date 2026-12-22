@@ -5,7 +5,7 @@
 
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
-import { describeError } from '../lib/tools/escrow/src/escrow.js';
+import { describeError } from '../lib/tools/kit/src/landed.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { BOSS_RAID_ABI, checkHit, sendHit } from '../lib/tools/boss-raid/src/send.js';
 import {

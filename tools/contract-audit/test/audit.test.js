@@ -311,3 +311,9 @@ test('add refuses code without a source record, and an address the watch list do
   await assert.rejects(laterFamily({ ...base, sourceIndex, watchlist: { contracts: [] } }), /watch list/);
   await assert.rejects(laterFamily({ ...base, sourceIndex, watchlist: { contracts: [{ address: '1abc', known: { codeSha256: 'f'.repeat(64) } }] } }), /watch list/);
 });
+
+test('contracts whose fingerprint could not be read are in no family, and never stop the audit', async () => {
+  const blank = { ...memory, index: { ...memory.index, contracts: memory.index.contracts.map((c, i) => (i % 3 ? c : { ...c, codeSha256: null })) } };
+  const a = await buildAudit({ memory: blank, later: [], date: '2026-01-01' });
+  assert.ok(a.families.length > 0 && a.families.every((f) => /^[0-9a-f]{64}$/.test(f.codeSha256)));
+});

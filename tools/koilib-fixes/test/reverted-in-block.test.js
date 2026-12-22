@@ -4,12 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { Signer } from 'koilib';
 import { describeActionError, runAction } from '../../koincity-stakes/src/actions.js';
 import { sendStamp } from '../../proof-of-when/src/stamp.js';
 import { createName, describeError as nameError } from '../../names/src/create.js';
 import { sendGift } from '../../gift-links/src/direct.js';
-import { assertFreeClaimLanded } from '../../gift-links/src/gifts.js';
+import { assertFreeClaimLanded, buildTakeBackOperations, describeError as giftError } from '../../gift-links/src/gifts.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { describeError as payError, payRequest } from '../../pay-links/src/pay.js';
 import { checkRequest } from '../../pay-links/src/request.js';
 
@@ -86,8 +88,49 @@ test('the words people read name the failure, never "it may still go through"', 
 test('a free gift claim the block reverted is never "Claimed!": it says the free try is used up', async () => {
   const bad = node(true);
   bad.sent.push('0xclaim');
-  await assert.rejects(assertFreeClaimLanded(bad, '0xclaim', 9), /failed in its block \(transaction reverted: insufficient rc\), so the gift's free try is used up/);
+  await assert.rejects(assertFreeClaimLanded(bad, '0xclaim', 9), (e) => {
+    // what the page shows, not "raise the Mana limit" (nobody can) or "did not confirm it in time" (it did fail)
+    assert.match(giftError(e, 'confirm'), /^The free claim was sent but failed \(transaction reverted: insufficient rc\), so the gift's free try is used up/);
+    return true;
+  });
   const good = node(false);
   good.sent.push('0xclaim');
   await assertFreeClaimLanded(good, '0xclaim', 9);
+});
+
+test('the shared sending pipeline (gift links, polls, DAO votes, games, egg hunt) says a reverted send failed', async () => {
+  const run = async (provider) => {
+    const signer = newSigner();
+    return signAndSend({ provider, signer, chainId: CHAIN, network: 'test', payer: signer.getAddress(), operations: await buildTakeBackOperations(TOKEN, '7'), waitMs: 1000, onStep: () => {} });
+  };
+  const bad = node(true);
+  await assert.rejects(run(bad), (e) => {
+    assert.match(giftError(e, 'wait'), /^It failed on chain, so nothing changed .*insufficient rc/);
+    return true;
+  });
+  assert.equal(bad.sent.length, 1, 'it really was sent');
+  assert.equal((await run(node(false))).blockNumber, 9);
+});
+
+test('no tool sends through the escrow pipeline without that last look', () => {
+  // Escrow and cross-chain swaps have their own audit. The claims upload reads the whole contract back afterwards.
+  const own = new Set(['escrow', 'cross-chain-swap', 'airdrop-claims', 'kit']);
+  const root = new URL('../../', import.meta.url);
+  const wrong = [];
+  for (const tool of readdirSync(root)) {
+    const src = new URL(`${tool}/src/`, root);
+    if (own.has(tool) || !existsSync(src)) continue;
+    for (const f of readdirSync(src).filter((n) => n.endsWith('.js'))) {
+      const text = readFileSync(new URL(f, src), 'utf8');
+      if (/import \{[^}]*\bsignAndSend\b[^}]*\} from '[^']*escrow\/src\/escrow\.js'/.test(text)) wrong.push(`${tool}/${f}`);
+    }
+  }
+  assert.deepEqual(wrong, [], 'use tools/kit/src/landed.js');
+});
+
+test('a stamp whose block could not be read says it was sent, with its id, so nobody pays twice', async () => {
+  const provider = node(false);
+  provider.call = async (method) => { if (method.startsWith('block_store.')) throw new Error('timeout'); return {}; };
+  const signer = newSigner();
+  await assert.rejects(SENDS['a Proof of when stamp'](provider, signer), (e) => e.sentId === provider.sent[0] && /was sent .* before you stamp again/.test(e.message));
 });

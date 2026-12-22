@@ -15,9 +15,10 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
-  parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
+  parseAmount, readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { DAO_VOTING_ABI, ENTRY } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-dao-voting/2';

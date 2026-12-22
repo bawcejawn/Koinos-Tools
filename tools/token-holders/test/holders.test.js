@@ -3,10 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  READ_METHODS, checkProgress, concentrationWords, entriesRead, formatAmount, formatShare, isComplete, newProgress, oldestReadTime, readMore, readToken, rpc, share, summarize, toFile, touchedAccounts, validateFile,
+  ENTRY_POINTS, READ_METHODS, checkProgress, concentrationWords, entriesRead, formatAmount, formatShare, isComplete, newProgress, oldestReadTime, readMore, readToken, rpc, share, summarize, toFile, touchedAccounts, validateFile,
 } from '../src/holders.js';
 import { fakeNode, randomAddress } from './fake-node.js';
-import { ENTRY_POINTS } from '../src/holders.js';
 
 const URL_ = 'https://node.test';
 

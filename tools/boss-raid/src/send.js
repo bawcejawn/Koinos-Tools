@@ -6,7 +6,8 @@
 // wallet opens is in checkHit / readSetupForm, which read nothing (easy to test).
 
 import { Contract, utils } from 'koilib';
-import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
 import { DEFAULT_MIN_RC, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE_CODE, dayOf, readHitEvent, readPlayer, readRaid, strikeWindow } from './boss-raid.js';

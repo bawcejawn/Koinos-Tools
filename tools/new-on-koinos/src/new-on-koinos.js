@@ -6,7 +6,7 @@
 // and how much else that wallet made, its grade when it is a token, and warning signs (a copied name, code
 // nobody else runs, a brand-new maker). The page reads only that file.
 
-import { auditFamilies } from '../../chain-memory/src/summary.js';
+import { auditFamilies, hasFingerprint } from '../../chain-memory/src/summary.js';
 
 export const NEW_STANDARD = 'koinos-new-on-chain/1';
 export const DAYS = 30;
@@ -72,7 +72,7 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
   const byAddress = new Map(index.contracts.map((c) => [c.address, c]));
   const families = auditFamilies(audit);
   const sameCode = new Map();
-  for (const c of index.contracts) sameCode.set(c.codeSha256, (sameCode.get(c.codeSha256) ?? 0) + 1);
+  for (const c of index.contracts) if (hasFingerprint(c)) sameCode.set(c.codeSha256, (sameCode.get(c.codeSha256) ?? 0) + 1);
   const made = new Map(); // payer -> first uploads paid, oldest first: [height]
   for (const u of uploads) {
     const c = byAddress.get(u.contract);
@@ -100,10 +100,11 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
     else if (c.token && !lp) title = `${plainText(c.token.name, 40) || 'A token'} (${plainText(c.token.symbol, 16) || '?'})`;
     else if (lp) title = 'A KoinDX pool share';
     else if (family && family.confidence !== 'unknown') title = `${family.confidence === 'likely' ? 'Likely: ' : ''}${family.name}`;
+    else if (!hasFingerprint(c)) title = 'A contract (code not read yet)';
     else title = others > 0 ? `A contract with the same code as ${others} other${others === 1 ? '' : 's'}` : 'Contract with one-off code';
     const flags = [];
     if (c.token && !lp) flags.push(...sameNameFlags(sameNames, c.address, c.token.symbol));
-    if (first && others === 0 && (!family || family.confidence === 'unknown') && !label) flags.push('new-code');
+    if (first && hasFingerprint(c) && others === 0 && (!family || family.confidence === 'unknown') && !label) flags.push('new-code');
     const paid = u.payer ? (made.get(u.payer) ?? []) : [];
     if (first && u.payer && paid.length === 1) flags.push('new-maker');
     if (u.payer && paid.length >= 10) flags.push('busy-maker');

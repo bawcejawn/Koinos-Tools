@@ -128,8 +128,16 @@ export async function readToken(url, token, options = {}) {
   // Some system tokens (the old KOIN contract 15DJN4…) refuse total_supply to a read ("user code
   // cannot access system space", mainnet 2026-12-16) but answer their name and symbol: still a
   // token, with the supply counted from the holders found.
-  if (supplyError && !symbol && !name) throw new Error(`this address did not answer as a token (${supplyError.message})`);
-  if (decimalsError) throw new Error(`the token's decimals could not be read, so amounts would be wrong (${decimalsError.message}). Try again`);
+  if (supplyError && !symbol && !name) {
+    const error = new Error(`this address did not answer as a token (${supplyError.message})`);
+    error.lostRead = !/^the node said/.test(String(supplyError.message)); // a busy node, not proof that it is no token
+    throw error;
+  }
+  if (decimalsError) {
+    const error = new Error(`the token's decimals could not be read, so amounts would be wrong (${decimalsError.message}). Try again`);
+    error.lostRead = true;
+    throw error;
+  }
   return { symbol, name, decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, totalSupply };
 }
 

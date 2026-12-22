@@ -23,8 +23,9 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount, parseAmount, readTokenMeta,
-  sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, GIFTS_ABI } from './abi.js';
 import { uploadCost } from '../../airdrop-claims/src/deploy.js';
 import { rpc as readLimits } from '../../token-launch/src/settings.js';
@@ -479,13 +480,20 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   return { ...sent, gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 
+// Final, and said as it is (describeError): the gift pays only one free try, whatever the reason it failed.
+function freeTryGone(logs) {
+  const error = new Error(`The free claim was sent but failed (${(logs ?? []).join('; ') || 'no reason given'}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  error.revertedInBlock = true;
+  return error;
+}
+
 /** After a free claim's block: an error when the block reverted it (the gift is still there, but its one free try is gone). */
 export async function assertFreeClaimLanded(provider, transactionId, blockNumber) {
   try {
     await assertNotRevertedInBlock(provider, transactionId, blockNumber);
   } catch (e) {
     if (!e?.revertedInBlock) throw e;
-    throw new Error(`The free claim was sent but failed in its block (${e.logs.join('; ') || 'reverted'}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+    throw freeTryGone(e.logs);
   }
 }
 
@@ -541,7 +549,7 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
     try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
     throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
   }
-  if (receipt?.reverted) throw new Error(`The free claim was sent but failed (${(receipt.logs ?? []).join('; ')}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  if (receipt?.reverted) throw freeTryGone(receipt.logs);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');
@@ -603,4 +611,4 @@ export async function deployGifts({ provider, nodeUrl, signer, bytecode, network
   return { contract, ...sent };
 }
 
-export { describeError } from '../../escrow/src/escrow.js';
+export { describeError } from '../../kit/src/landed.js';

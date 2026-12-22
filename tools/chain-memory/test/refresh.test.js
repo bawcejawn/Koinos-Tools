@@ -227,4 +227,11 @@ test('an upgrade whose new fingerprint can not be read never keeps the old one',
   fails = 0;
   const retried = await refresh(known, { call: failing(2), log: () => {}, pause: async () => {} });
   assert.equal(retried.memory.index.contracts.find((c) => c.address === OLD).codeSha256, HASH, 'a busy node is asked again');
+
+  // An answer with no fingerprint in it is a lost read too, and the next refresh fills the hole.
+  const empty = async (method, params) => (method === 'chain.invoke_system_call' ? {} : node.call(method, params));
+  const hole = await refresh(known, { call: empty, maxBlocks: 100, log: () => {}, pause: async () => {} });
+  assert.equal(hole.memory.index.contracts.find((c) => c.address === OLD).codeSha256, null);
+  const healed = await refresh(hole.memory, { call: node.call, log: () => {}, pause: async () => {} });
+  assert.equal(healed.memory.index.contracts.find((c) => c.address === OLD).codeSha256, HASH);
 });

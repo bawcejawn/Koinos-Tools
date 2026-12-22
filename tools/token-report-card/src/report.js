@@ -534,7 +534,8 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   let info;
   try {
     info = await readToken(url, token, options);
-  } catch {
+  } catch (e) {
+    if (e?.lostRead) throw new Error('The node did not answer for this token. Try again in a minute.'); // never a failing grade for a busy node
     const reasons = [{ id: 'code', level: 'bad', fail: true, title: 'Not a token', detail: 'This contract did not answer like a token (no total supply).' }];
     return { token, info: null, chainId, reasons, grade: grade(reasons), pools: [], swap: null, notes: knowledge.notes };
   }

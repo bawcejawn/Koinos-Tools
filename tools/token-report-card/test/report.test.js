@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GRADING, IMPROVE, KOIN as LIB_KOIN, improvements, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, supplyReason, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
+import { ENTRY_POINTS } from '../../token-holders/src/holders.js';
 import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
 import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
 
@@ -339,4 +340,18 @@ test('fair holders: a contract holding most of the supply is a warning to look, 
   assert.equal(holderReasons(summary, { '1Big': 'contract' }, { decimals: 0, symbol: 'T' })[0].level, 'warn');
   assert.match(holderReasons(summary, { '1Big': 'contract' }, { decimals: 0, symbol: 'T' })[0].title, /one contract holds 70%/);
   assert.equal(holderReasons(summary, { '1Big': 'wallet' }, { decimals: 0, symbol: 'T' })[0].level, 'bad');
+});
+
+test('report card: a node that loses the token reads is "try again", never a failing "Not a token" card', async () => {
+  const state = await mainnetState();
+  const real = fakeFetch(state);
+  for (const lost of [['decimals'], ['symbol', 'name', 'decimals', 'totalSupply']]) {
+    const entries = new Set(lost.map((e) => ENTRY_POINTS[e]));
+    const fetchFn = async (url, options) => {
+      const body = JSON.parse(options.body);
+      if (body.method === 'chain.read_contract' && body.params.contract_id === UP && entries.has(Number(body.params.entry_point))) return new Response('busy', { status: 500 });
+      return real(url, options);
+    };
+    await assert.rejects(reportCard({ url: URL_, token: UP, files: siteFiles(), fetchFn }), /did not answer for this token. Try again/);
+  }
 });
