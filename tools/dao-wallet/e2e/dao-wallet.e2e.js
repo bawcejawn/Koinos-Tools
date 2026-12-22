@@ -512,12 +512,16 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     await page.fill('#new-cap', '40');
     await page.fill('#new-month', '60');
     await page.check('#setup-confirm');
+    assert.equal(await page.inputValue('#setup-payer'), A, 'your main wallet pays the set-up Mana by default');
+    await waitFor(page, 'setup-cost', /Needs about .* Mana/);
+    const koinBefore = await balance(info.koin.address, NEW);
     await page.click('#setup');
     await waitFor(page, 'setup-status', /Read the rules/);
     assert.match(await page.textContent('#setup-review'), /at most 40% of the treasury/);
     await page.click('#setup');
     await waitFor(page, 'setup-status', /Done: your DAO wallet is at/);
     assert.equal(await page.inputValue('#dao-wallet'), NEW);
+    assert.equal(await balance(info.koin.address, NEW), koinBefore, 'the new account paid nothing: no KOIN stuck on the DAO wallet');
     await waitFor(page, 'rules', /Nobody can change these rules/);
     assert.equal(await page.locator('#rules b').count(), 0, 'names are shown as text, never as HTML');
     assert.match(await page.textContent('#rules'), /<b>Page treasury<\/b>/);

@@ -14,9 +14,12 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
-  parseAmount, readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
+  parseAmount, readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+// sends wait for their block and then check the block did not revert them, so a failed payment never reads as done
+import { describeError, signAndSend } from '../../kit/src/landed.js';
+import { sendSetup } from '../../token-lock/src/setup-send.js';
 import { DAO_WALLET_ABI, ENTRY } from './abi.js';
 
 export const TEMPLATE = 'koinos-tools-dao-wallet/1';
@@ -567,9 +570,11 @@ export async function sendAction({ provider, nodeUrl, signer, contract, network,
 
 /**
  * Puts a new DAO wallet on a chain from a NEW, empty account (its address becomes the DAO wallet's), with its rules.
- * The code must be a build this repo published. expect: the rules the person read. Returns { contract, transactionId, blockNumber, rcUsed, info }.
+ * The code must be a build this repo published. expect: the rules the person read. payerSigner (optional): your main
+ * wallet, which pays the Mana, so no KOIN has to go to the new account, where it would stay for good.
+ * Returns { contract, transactionId, blockNumber, rcUsed, info }.
  */
-export async function deployDaoWallet({ provider, nodeUrl, signer, bytecode, network, form, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
+export async function deployDaoWallet({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   if (network === 'mainnet' && !MAINNET_READY) throw new Error(MAINNET_OFF);
   onStep('check');
@@ -591,7 +596,7 @@ export async function deployDaoWallet({ provider, nodeUrl, signer, bytecode, net
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account for the DAO wallet. Nothing was sent.');
   await checkSetupAccount(provider, contract, { network });
   const operations = await buildDeployOperations(contract, bytecode, args);
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: contract, operations, waitMs, onStep });
+  const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });
   onStep('confirm');
   const c = await readDaoWallet({ nodeUrl, provider, address: contract });
   if (!c.ok) throw new Error(`Sent (transaction ${sent.transactionId}), but the DAO wallet does not read back as expected yet: ${c.reason}`);

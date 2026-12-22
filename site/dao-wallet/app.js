@@ -9,6 +9,8 @@ import {
   readProposeForm, readSetupForm, readSpending, checkWalletAllowances, paymentTokenProblem, readSupply, shareWords, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
 } from '../lib/tools/dao-wallet/src/dao-wallet.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
 const timeLeftWords = (ms) => (ms >= 2 * HOUR_MS ? `about ${Math.ceil(ms / HOUR_MS)} hours` : `about ${Math.max(1, Math.ceil(ms / 60_000))} minutes`);
@@ -44,7 +46,7 @@ function fromWallet(error) {
   return e;
 }
 
-const LOCKED_WHILE_BUSY = ['connect', 'open', 'recent', 'older', 'read-proposal', 'propose', 'setup', 'network', 'dao-wallet', 'custom-url', 'wallet', 'setup-account'];
+const LOCKED_WHILE_BUSY = ['connect', 'open', 'recent', 'older', 'read-proposal', 'propose', 'setup', 'network', 'dao-wallet', 'custom-url', 'wallet', 'setup-account', 'setup-payer'];
 function setBusy(busy) {
   state.busy = busy;
   for (const id of LOCKED_WHILE_BUSY) $(id).disabled = busy;
@@ -249,6 +251,7 @@ $('connect').addEventListener('click', async () => {
       .map((a) => ({ address: String(a.address), name: String(a.name ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 40) }));
     if (!state.accounts.length) throw new Error('Kondor did not share an account.');
     fillAccounts();
+    payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
     say('open-status', $('wallet').value ? 'Connected.' : 'Connected. Pick your wallet.', 'ok');
   } catch (e) {
@@ -656,14 +659,15 @@ $('setup').addEventListener('click', async () => {
         el('ul', {}, ...describeRules(info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${args.token}` })),
         el('p', { class: 'hint', text: shareWords({ bond: info.proposalThreshold, quorum: info.quorum, supply: await readSupply({ provider: provider(net), token: args.token }), symbol: meta.symbol }).join(' ') }));
       $('setup').textContent = 'Set up';
-      say('setup-status', 'Read the rules, then press Set up. Your wallet opens twice, for the new account.', 'ok');
+      say('setup-status', 'Read the rules, then press Set up. Your wallet asks to sign for the new account (and for your main wallet, if it pays the Mana).', 'ok');
       return;
     }
     if (!state.bytecode) state.bytecode = await loadCode();
+    const payer = payers.payer();
     const r = await deployDaoWallet({
-      provider: provider(net), nodeUrl: net.rpc, signer: signerFor(account, account), bytecode: state.bytecode, network: net.network, form,
+      provider: provider(net), nodeUrl: net.rpc, signer: signerFor(account, account), payerSigner: payer ? signerFor(payer, account) : undefined, bytecode: state.bytecode, network: net.network, form,
       expect: state.setupArgs, verified: verifiedList(), allowUnverified: $('setup-unverified-ok').checked,
-      onStep: (s) => { step = s; say('setup-status', { ...STEPS, check: 'Checking the network, the new account and the token…', confirm: 'Checking the DAO wallet on the chain…' }[s] ?? s); },
+      onStep: (s) => { step = s; say('setup-status', { ...STEPS, ...signSteps(Boolean(payer)), check: 'Checking the network, the new account and the token…', confirm: 'Checking the DAO wallet on the chain…' }[s] ?? s); },
     });
     unreviewSetup();
     $('dao-wallet').value = r.contract;
@@ -700,6 +704,17 @@ for (const id of ['custom-url', 'setup-account']) $(id).addEventListener('input'
 for (const id of ['title', 'link', 'pay-token', 'pay-to', 'pay-amount', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
 for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'new-delay', 'new-window', 'new-cap', 'new-month', 'setup-unverified-ok', 'setup-confirm']) $(id).addEventListener('input', unreviewSetup);
 $('fingerprint').textContent = TEMPLATE_SHA256;
+
+// Who pays the set-up's Mana: your main wallet by default, so no KOIN has to sit on the new account for good.
+const payers = payerPicker({
+  select: $('setup-payer'), wallet: $('wallet'), account: $('setup-account'), cost: $('setup-cost'),
+  readCost: async (payer) => {
+    if (!state.bytecode) state.bytecode = await loadCode();
+    return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: DAO_WALLET_ABI });
+  },
+});
+$('custom-url').addEventListener('change', () => payers.refresh());
+$('network').addEventListener('change', () => payers.refresh());
 $('path-open').addEventListener('click', (e) => {
   e.preventDefault();
   $('dao-wallet').focus();

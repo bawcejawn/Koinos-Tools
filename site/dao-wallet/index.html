@@ -108,13 +108,16 @@
     <section class="step-card" data-wizard-param="new">
     <h3>2. Make a wallet for your group</h3>
       <ol class="dw-howto">
-        <li>In <a href="../which-wallet/">Kondor</a> (the Koinos wallet add-on for your browser), add a <strong>new account</strong> and send it KOIN for the set-up's Mana (it stays there). That account becomes the group's wallet, so it must be new and is never used for anything else.</li>
+        <li>In <a href="../which-wallet/">Kondor</a> (the Koinos wallet add-on for your browser), add a <strong>new account</strong>. It becomes the group's wallet, so it must be new and is never used for anything else. It needs no KOIN: your main wallet pays the set-up's Mana.</li>
         <li>Connect, pick that new account below and fill in four things.</li>
         <li>Press <strong>Review</strong>, then <strong>Set up</strong>, and share the address with your group.</li>
       </ol>
       <div class="form">
         <label for="setup-account">The new account</label>
         <select id="setup-account"><option value="">Connect first (step 1)</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect first (step 1)</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label for="new-name">Name</label>
         <input id="new-name" type="text" placeholder="My Club treasury" autocomplete="off" maxlength="40">
         <label for="new-token">Your group's token: members vote with it (its contract address)</label>
