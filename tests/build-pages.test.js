@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PUBLISH_STEPS, STEPS } from '../scripts/build-pages.js';
+import { PUBLISH_STEPS, STEPS, buildFolders } from '../scripts/build-pages.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const names = STEPS.map((s) => (Array.isArray(s) ? s[0] : s));
@@ -30,4 +30,10 @@ test('no publish step reads a Koinos node (only scam-reports reads this repo\'s 
   for (const n of nodeReaders) assert.ok(!names.includes(n), n);
   const scam = STEPS.find((s) => Array.isArray(s) && s[0] === 'scam-reports');
   assert.deepEqual(scam, ['scam-reports', '--github', '--keep-on-fail']);
+});
+
+test('contract builds run side by side, so each one is known by the folders it writes to, also through other builds', () => {
+  for (const b of PUBLISH_STEPS.builds) assert.ok(buildFolders(pkg.scripts, b).size > 0, `${b} names its folder with --prefix`);
+  const sponsor = buildFolders(pkg.scripts, 'build:book-sponsor-contract');
+  for (const f of buildFolders(pkg.scripts, 'build:book-rewards-contract')) assert.ok(sponsor.has(f), `the sponsor build also builds ${f}`);
 });

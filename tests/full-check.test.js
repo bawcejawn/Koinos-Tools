@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatSummary, parseArgs, planRuns, seedsIn } from '../scripts/full-check.js';
+import { claims, filesOf, formatSummary, networkChanged, parseArgs, planRuns, seedsIn, usesChain } from '../scripts/full-check.js';
+import { runInLanes } from '../scripts/lanes.js';
 
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
 
@@ -21,7 +22,7 @@ test('--only and --from pick and resume, and refuse unknown names', () => {
   assert.equal(from.length, all.length - all.indexOf('test:multisig'));
   assert.throws(() => planRuns(scripts, { only: ['nope'] }), /No test called "nope"/);
   assert.throws(() => planRuns(scripts, { from: 'nope' }), /No test called "nope"/);
-  assert.deepEqual(parseArgs(['--only', 'a, b', '--from', 'b', '--list']), { only: ['a', 'b'], from: 'b', list: true });
+  assert.deepEqual(parseArgs(['--only', 'a, b', '--from', 'b', '--list']), { only: ['a', 'b'], from: 'b', list: true, jobs: 1, at: '' });
   assert.throws(() => parseArgs(['--rm']), /Unknown option/);
 });
 
@@ -31,4 +32,52 @@ test('the summary says plainly what failed, with the seeds to replay', () => {
   assert.match(s, /\| test:escrow \| FAIL \| 2\.0 min \| 42 \|/);
   assert.match(formatSummary([{ name: 'test', ok: true, ms: 1 }]), /Everything passed/);
   assert.deepEqual(seedsIn('x # stress seed 12 (replay) y stress seed 7'), ['12', '7']);
+});
+
+test('--jobs and --at are checked', () => {
+  assert.equal(parseArgs(['--jobs', '3']).jobs, 3);
+  for (const bad of ['0', '9', 'x', '1.5']) assert.throws(() => parseArgs(['--jobs', bad]), /number from 1 to 8/);
+  assert.equal(parseArgs(['--at', '2027-01-01T00:03:00Z']).at, '2027-01-01T00:03:00Z');
+  assert.throws(() => parseArgs(['--at', 'midnight']), /"midnight" is not a time/);
+});
+
+test('--jobs: tests that share a port or a Docker project are known, and every chain test claims its port', () => {
+  const chain = Object.keys(scripts).filter((n) => n.startsWith('test:') && usesChain(scripts, n));
+  assert.ok(chain.length > 40, `${chain.length} tests start a local chain`);
+  for (const n of chain) {
+    const c = [...claims(scripts, n)];
+    assert.ok(c.some((x) => /^\d+$/.test(x)), `${n} names its port as a plain number`);
+    assert.ok(c.some((x) => x.startsWith('koinos-tools-')), `${n} names its Docker project`);
+  }
+  assert.equal(usesChain(scripts, 'test:glossary'), false);
+  assert.deepEqual(filesOf({ a: 'npm run b && node --test x/one.e2e.js', b: 'node --test two.e2e.js && npm run a' }, 'a'), ['x/one.e2e.js', 'two.e2e.js']);
+});
+
+test('--jobs: every test runs once, side by side, but never two that need the same thing', async () => {
+  const needs = { a: ['8380'], b: ['8380'], c: ['8390'], d: [], e: ['8390', '8380'] };
+  const running = new Set();
+  const done = [];
+  let most = 0;
+  await runInLanes(Object.keys(needs), [1, 2, 3], (n) => new Set(needs[n]), async (n) => {
+    for (const other of running) assert.ok(!needs[other].some((x) => needs[n].includes(x)), `${n} ran next to ${other}`);
+    running.add(n);
+    most = Math.max(most, running.size);
+    await new Promise((r) => setTimeout(r, 5));
+    running.delete(n);
+    done.push(n);
+  });
+  assert.deepEqual([...done].sort(), Object.keys(needs));
+  assert.equal(most, 3);
+});
+
+test('--jobs: only a page cut off by another lane\'s Docker network gets a second run, and the summary says so', () => {
+  assert.equal(networkChanged("'Failed to load resource: net::ERR_NETWORK_CHANGED'"), true);
+  assert.equal(networkChanged('page.goto: net::ERR_CONNECTION_REFUSED, Timeout 30000ms exceeded'), false);
+  assert.match(formatSummary([{ name: 'test:x', ok: true, ms: 1, again: true }]), /pass \(second run, alone/);
+});
+
+test('the summary says why each one failed, and the line that runs only those again', () => {
+  const s = formatSummary([{ name: 'test:escrow', ok: false, ms: 1, why: ['  ✗ a deal is taken', '    in tools/escrow/e2e/escrow.e2e.js:99'] }, { name: 'test', ok: false, ms: 1, why: [] }]);
+  assert.match(s, /### test:escrow\n\n```text\n  ✗ a deal is taken\n    in tools\/escrow\/e2e\/escrow\.e2e\.js:99\n```/);
+  assert.match(s, /npm run full-check -- --only escrow,test\n/);
 });

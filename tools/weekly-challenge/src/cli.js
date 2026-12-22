@@ -1,4 +1,4 @@
-// The scheduled weekly challenge update (run by .github/workflows/pages.yml every 30 minutes, after This week on Koinos):
+// The weekly challenge update (run it after This week on Koinos; nothing runs it on a timer: docs/ops/data-refresh.md):
 //   npm run weekly-challenge -- [--week site/this-week/data/week.json] [--previous <challenge.json file>] [--out site/weekly-challenge/data]
 // Keeps this week's goal and target as they are; on the first run of a new week it saves last week's result and sets
 // the new target from last week's counts. NO network: it reads only the two files named. Without --out it only prints.

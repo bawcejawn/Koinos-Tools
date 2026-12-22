@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { recheck } from '../src/recheck.js';
 import { MAINNET_CHAIN_ID, NOTICE_STANDARD, WATCHLIST_STANDARD } from '../src/upgrades.js';
 import { KOIN, SHA_A, SHA_B, TOKEN, VHP, fakeNode, transferEntry, uploadEntry } from './helpers.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 const OFF = { call: false, transaction: false, upload: false };
 const ON = { call: true, transaction: true, upload: true };
@@ -51,7 +52,8 @@ test('recheck catches a code change, a moved system name, a new system contract 
   assert.deepEqual(r.updates.map((u) => [u.address, u.known.codeSha256]), [[TOKEN, 'c'.repeat(64)]]);
 });
 
-test('recheck: nothing recorded, a node that fails, a bad file and a wrong chain', async () => {
+test('recheck: nothing recorded, a node that fails, a bad file and a wrong chain', async (t) => {
+  skipWaits(t);
   const fresh = list();
   fresh.contracts[1].known = null;
   const r = await recheck({ list: fresh, nodes: ['https://n.example'], options: { fetchFn: chain().fetchFn }, log: quiet });
@@ -101,7 +103,8 @@ test('a changed contract says who uploaded the new code, when, with which flags,
   assert.match(line, /paid by 1PayerAddressx+, 2 signature\(s\), operations: upload 1DdER\w+; call 1DdER\w+ entry 42/);
 });
 
-test('when the uploads cannot be read, the change is still reported with a plain note', async () => {
+test('when the uploads cannot be read, the change is still reported with a plain note', async (t) => {
+  skipWaits(t);
   const node = chain({
     contracts: { [KOIN]: { codeSha256: SHA_A, system: true, flags: ON }, [TOKEN]: { codeSha256: SHA_A, flags: OFF } },
     fail: { 'account_history.get_account_history': 'plugin not enabled' },

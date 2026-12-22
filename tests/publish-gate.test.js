@@ -13,7 +13,7 @@ const hasGit = spawnSync('git', ['--version']).status === 0;
 const SCRIPTS = new URL('../scripts/', import.meta.url);
 
 // A tiny "repo": the two real gate scripts, a package.json whose test passes or fails, and an origin with main.
-function makeCopy({ testPasses = true } = {}) {
+function makeCopy({ testPasses = true, contractBuilds = true } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'kt-gate-'));
   const origin = join(base, 'origin.git');
   const work = join(base, 'work');
@@ -27,13 +27,13 @@ function makeCopy({ testPasses = true } = {}) {
   git(work, 'checkout', '-q', '-b', 'main');
   mkdirSync(join(work, 'scripts'));
   mkdirSync(join(work, 'site'));
-  for (const f of ['build-pages.js', 'publish-gate.js']) copyFileSync(new URL(f, SCRIPTS), join(work, 'scripts', f));
+  for (const f of ['build-pages.js', 'publish-gate.js', 'lanes.js', 'failures.js']) copyFileSync(new URL(f, SCRIPTS), join(work, 'scripts', f));
   writeFileSync(join(work, 'site', 'index.html'), '<p>hi</p>\n');
   writeFileSync(join(work, 'a.test.js'), `import { test } from 'node:test'; import assert from 'node:assert';\ntest('planted', () => assert.equal(1, ${testPasses ? 1 : 2}));\n`);
   // its own one-build list (AB-144: build-pages.js reads scripts/publish-steps.json): a contract build, the tests, the site
   writeFileSync(join(work, 'scripts', 'publish-steps.json'), JSON.stringify({ builds: ['build:x-contract'], site: ['build:site'] }));
   const say = (w) => `node -e "console.log('${w}')"`;
-  writeFileSync(join(work, 'package.json'), JSON.stringify({ name: 'gate', private: true, type: 'module', scripts: { test: 'node --test a.test.js', 'build:x-contract': say('contract built'), 'build:site': say('SITE BUILT') } }));
+  writeFileSync(join(work, 'package.json'), JSON.stringify({ name: 'gate', private: true, type: 'module', scripts: { test: 'node --test', 'build:x-contract': contractBuilds ? say('contract built') : `${say('contract broken')} && exit 3`, 'build:site': say('SITE BUILT') } }));
   git(work, 'add', '-A');
   git(work, 'commit', '-q', '-m', 'main');
   git(work, 'remote', 'add', 'origin', origin);
@@ -52,7 +52,7 @@ test('gate: a clean copy of main with passing tests gets past the gate (then run
   assert.deepEqual(checkTree({ cwd: c.work }).problems, []);
   const r = build(c.work);
   assert.match(r.out, /Publish gate: clean copy of main [0-9a-f]{40}/);
-  assert.match(r.out, /== npm run build:x-contract ==[\s\S]*== npm run test ==[\s\S]*== npm run build:site ==/);
+  assert.match(r.out, /build:x-contract: built[\s\S]*Every test passed \(1 in [\s\S]*== npm run build:site ==/);
   assert.match(r.out, /SITE BUILT/, 'tests passed, so the site was built');
   assert.equal(r.status, 0);
 });
@@ -63,8 +63,18 @@ test('gate: a failing test stops the build before anything to upload is built', 
   const r = build(c.work);
   assert.notEqual(r.status, 0);
   assert.match(r.out, /Stopped: npm run test failed\. Nothing to upload yet\./);
+  assert.match(r.out, /✗ planted\n {4}in .*a\.test\.js:2\n/, 'it ends with which test failed and where');
   assert.doesNotMatch(r.out, /build:site|SITE BUILT/);
   assert.doesNotMatch(r.out, /Done, from main/);
+});
+
+test('gate: a contract build that fails stops everything, and shows what it printed', { skip: !hasGit }, (t) => {
+  const c = makeCopy({ contractBuilds: false });
+  t.after(c.done);
+  const r = build(c.work);
+  assert.notEqual(r.status, 0);
+  assert.match(r.out, /Stopped: npm run build:x-contract failed\. Nothing to upload yet\.[\s\S]*contract broken/);
+  assert.doesNotMatch(r.out, /npm test|SITE BUILT/);
 });
 
 test('gate: an edited, a new or a deleted file is refused, and nothing runs', { skip: !hasGit }, (t) => {

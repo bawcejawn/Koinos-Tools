@@ -59,6 +59,25 @@ Also run by hand, the same way: supporters wall (`npm run supporters-wall`), spo
 (`npm run sponsor-spots -- --issues <file>`), the weekly challenge target (`npm run weekly-challenge`, after This week)
 and the weekly social posts (`npm run auto-post`): none of them has a GitHub workflow.
 
+## Saved data that nothing refreshes (checked 2026-12-22)
+
+Compared with the runner's `publish.mjs` (the copy from 2026-12-12) and `scripts/publish-steps.json`:
+
+| Page | File | What people see meanwhile |
+|---|---|---|
+| Report a scam | `site/report-scam/reports.json` | Only a hand-made `npm run build:pages` runs `scam-reports`; the runner does not. A report confirmed on GitHub (label `scam-confirmed`) does not appear on the page |
+| Tip jar, supporters wall | `site/tip-jar/supporters.json` | Empty until someone runs `npm run supporters-wall`, so a tip never shows |
+| Weekly challenge | `site/weekly-challenge/data/challenge.json` | Never written. The page works the goal out itself, but past weeks stay empty |
+| Sponsor spots | `site/sponsor-spots/spots.json` | Nothing to refresh while bookings are closed (no price set) |
+| Known contracts, KoinDX pairs, token list, ABI registry, price feed pools | `mainnet.json`, `koindx-pairs.json`, `registry.json` | The checked files of 2026-12-05 to 2026-12-16, dated on the page. The weekly rechecks in the table above have no runner job: run them by hand |
+
+The first three need one step each in the runner's `publish.mjs` (Carl's PC, with his OK): `scam-reports --github
+--keep-on-fail`, `supporters-wall --out site/tip-jar/supporters.json`, and after This week `weekly-challenge --out
+site/weekly-challenge/data` with the published file as `--previous`.
+
+The runner starts each step without npm, so it only accepts scripts of the form `node <file> ...` in `package.json` and
+skips any other: `tests/runner-steps.test.js` keeps the ones it runs that way.
+
 ## Why these two places
 
 - **Cloudflare Worker with a Cron Trigger** (Carl already hosts sites on Cloudflare). The free plan allows 5 cron
