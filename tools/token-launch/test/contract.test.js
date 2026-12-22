@@ -70,7 +70,7 @@ test('the contract source has no hidden powers', () => {
   for (const word of ['pause', 'blacklist', 'blocklist', 'freeze']) assert.doesNotMatch(src.toLowerCase().replace(/\/\/.*$/gm, ''), new RegExp(word), word);
   // Owner checks go through requireOwner, which needs the owner's authority AND a direct call (no other
   // contract inside a transaction the owner signed).
-  assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, s\.owner\), "the owner must call the token directly/);
+  assert.match(src, /System\.require\(caller\.length == 0 \|\| Arrays\.equal\(caller, owner\), "the owner must call the token directly/);
   for (const m of ['set_taxes', 'set_tax_to', 'lock_code', 'transfer_ownership', 'limit_minting', 'set_tax_burn', 'loosen_limits', 'set_trading_start', 'set_metadata']) {
     assert.match(src, new RegExp(`${m}\\([^)]*\\): token\\.empty_object \\{\\n\\s+const s = this\\.requireOwner\\(\\);`), m);
   }
@@ -120,4 +120,24 @@ test('AB-135: the wallet limit counts plain wallets only, so a shared contract c
   assert.match(src, /if \(limited && s\.max_wallet > 0 && !toPool && isPlainWallet\(args\.to\)\) \{/);
   // the trade limit still applies to every buy and sell
   assert.match(src, /if \(limited && s\.max_tx > 0 && \(fromPool \|\| toPool\) && !\(fromPool && toPool\)\) \{/);
+});
+
+test('template /3: a launch only on an empty address, its set-up saved, and owner actions on fresh settings', () => {
+  const src = read('assembly/LaunchToken.ts');
+  const init = src.slice(src.indexOf('  initialize(args'), src.indexOf('\n  }\n', src.indexOf('  initialize(args')));
+  // every list the token uses is checked before anything is written
+  for (const map of ['balances', 'allowances', 'pools', 'exempt']) {
+    assert.match(init, new RegExp(`this\\.${map}\\.getNext\\(empty\\) == null`), map);
+    assert.match(src, new RegExp(`  ${map}: Storage\\.Map<`));
+  }
+  assert.equal((src.match(/^  \w+: Storage\.(Map|Obj)</gm) ?? []).length, 6, 'a new storage space needs its own check in initialize');
+  assert.match(init, /this\.supply\.get\(\)!\.value == 0/);
+  assert.ok(init.indexOf('getNext(empty)') < init.search(/\.put\(/), 'checked before the first write');
+  assert.match(init, /const s = new token\.token_settings\(\);/);
+  assert.match(init, /s\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;/);
+  assert.match(init, /s\.setup_height = System\.getHeadInfo\(\)\.head_topology!\.height;/);
+  // requireOwner hands out settings read after the authority check
+  const owner = src.slice(src.indexOf('  requireOwner()'), src.indexOf('\n  }\n', src.indexOf('  requireOwner()')));
+  assert.ok(owner.indexOf('requireAuthority(') < owner.indexOf('const s = this.ready()'));
+  assert.match(owner, /Arrays\.equal\(s\.owner, owner\)/);
 });
