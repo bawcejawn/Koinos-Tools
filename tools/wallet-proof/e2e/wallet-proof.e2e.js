@@ -132,6 +132,19 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#findings li').count(), 0, 'nothing to watch out for: only the big line');
     await page.fill('#expect-name', 'Bo');
     assert.match(await page.textContent('#verdict'), /Press Check again/, 'green does not stay for other words');
+    assert.equal(await page.locator('#checked li').count(), 0, 'nor do its ticks');
+    await page.fill('#expect-name', 'Bob');
+    // A slow check must not turn green for words changed while it ran.
+    await page.evaluate(() => {
+      const real = crypto.subtle.digest.bind(crypto.subtle);
+      window.digests = 0;
+      crypto.subtle.digest = async (...a) => { await new Promise((r) => setTimeout(r, 300)); const d = await real(...a); window.digests += 1; return d; };
+    });
+    await page.click('#recheck');
+    await page.fill('#expect-name', 'Eve');
+    await page.waitForFunction(() => window.digests > 0);
+    await page.waitForTimeout(300);
+    assert.equal(await page.getAttribute('#verdict', 'class'), 'answer unsure');
     await page.fill('#expect-name', 'Bob');
     await page.fill('#expect', code === 'Zz9yXw8v' ? 'Yy8xWv7u' : 'Zz9yXw8v');
     await page.click('#recheck');
