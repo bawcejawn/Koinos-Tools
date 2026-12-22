@@ -69,17 +69,21 @@
       <li><span aria-hidden="true">⏳</span><strong>Time to object</strong><span>A last chance to say no.</span></li>
       <li><span aria-hidden="true">✅</span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
     </ol>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false" id="job-vote"><span class="path-icon" aria-hidden="true">🗳️</span><strong>Vote or pay</strong><span>My group has a wallet and a payment to decide</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false" id="job-ask"><span class="path-icon" aria-hidden="true">✋</span><strong>Ask for a payment</strong><span>Let the members vote on paying someone</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false" id="job-make"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures</span></button>
+    </nav>
     <section class="step-card">
-    <h3>1. Open your group's wallet</h3>
-    <div class="paths dw-paths" role="group" aria-label="What do you want to do?">
-      <a class="path-tile" href="#dao-wallet" id="path-open"><span class="path-icon" aria-hidden="true">🔗</span><strong>My group has one</strong><span>Paste its address below, or open the link someone shared.</span></a>
-      <a class="path-tile" href="?new=1" id="path-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures.</span></a>
-    </div>
+    <h3>1. Your group's wallet and yours</h3>
     <div class="form">
+      <div data-job="vote ask">
       <label for="dao-wallet">DAO wallet address</label>
       <div class="row">
         <input id="dao-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open">Open</button>
+      </div>
       </div>
       <label for="wallet">Your wallet (to vote or ask)</label>
       <div class="row">
@@ -154,9 +158,10 @@
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="step-card" data-wizard-param="proposal">
+    <section class="step-card" data-wizard-param="proposal wallet">
     <h3>3. Vote and pay</h3>
     <p id="vote-status" class="result" role="status" aria-live="polite"></p>
+    <div id="key-note"></div>
     <div id="proposals"><p class="hint">Open your group's wallet in step 1 to see what it is voting on.</p></div>
     <div class="row dw-find" id="find-row" hidden>
       <button type="button" id="recent" class="secondary">Newest</button>

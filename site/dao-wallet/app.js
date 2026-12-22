@@ -29,10 +29,13 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function say(id, text, kind = '') {
-  const box = $(id);
-  box.className = `result${kind ? ` ${kind}` : ''}`;
-  box.textContent = text;
+// ids: one status line, or several (opening a wallet writes in step 1 and in step 3, where a shared link lands)
+function say(ids, text, kind = '') {
+  for (const id of [ids].flat()) {
+    const box = $(id);
+    box.className = `result${kind ? ` ${kind}` : ''}`;
+    box.textContent = text;
+  }
 }
 
 function withTimeout(promise, ms, message) {
@@ -137,6 +140,7 @@ async function showTreasury(dw) {
 }
 
 async function openWallet() {
+  $('key-note').replaceChildren();
   const net = pickNetwork();
   const address = walletAddress();
   const d = await readDaoWallet({ nodeUrl: net.rpc, provider: provider(net), address });
@@ -175,11 +179,16 @@ async function openWallet() {
         el('li', { text: `Payments asked for so far: ${d.info.proposalCount}.` }))));
   // A block-producing key registered on the address before set-up stays for good (audit): warn about VHP only.
   const key = await blockKeyState({ provider: provider(net), address, network: net.network });
-  if (key === 'found') {
-    box.prepend(el('p', { class: 'dw-key danger' }, el('strong', { text: 'DANGER: this DAO wallet\'s address has a block-producing key. ' }),
-      'It was registered before the wallet was set up, and nothing can remove it. Don\'t send it VHP, and don\'t vote yes on a payment in VHP.'));
-  } else if (key === 'unknown') {
-    box.prepend(el('p', { class: 'dw-key' }, 'Could not check whether this DAO wallet\'s address has a block-producing key. Open it again in a minute before you send it VHP.'));
+  // shown in step 1 and again in step 3, next to the payments, where a shared link lands and Vote yes is pressed
+  const keyNote = () => (key === 'found'
+    ? el('p', { class: 'dw-key danger' }, el('strong', { text: 'DANGER: this DAO wallet\'s address has a block-producing key. ' }),
+      'It was registered before the wallet was set up, and nothing can remove it. Don\'t send it VHP, and don\'t vote yes on a payment in VHP.')
+    : key === 'unknown'
+      ? el('p', { class: 'dw-key' }, 'Could not check whether this DAO wallet\'s address has a block-producing key. Open it again in a minute before you send it VHP, or vote yes on a payment in VHP.')
+      : null);
+  if (keyNote()) {
+    box.prepend(keyNote());
+    $('key-note').replaceChildren(keyNote());
   }
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the voting token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
@@ -499,7 +508,7 @@ async function run(id, fn) {
   }
 }
 
-$('open').addEventListener('click', () => run('open-status', async () => {
+$('open').addEventListener('click', () => run(['open-status', 'vote-status'], async () => {
   forget();
   const dw = await openWallet();
   await showProposals(await listProposals({ provider: provider(dw.net), address: dw.address, limit: 10 }), dw);
@@ -724,10 +733,6 @@ const payers = payerPicker({
 });
 $('custom-url').addEventListener('change', () => payers.refresh());
 $('network').addEventListener('change', () => payers.refresh());
-$('path-open').addEventListener('click', (e) => {
-  e.preventDefault();
-  $('dao-wallet').focus();
-});
 
 // The folded rules say in one line what they are set to, so nobody has to open them to know.
 function summarizeRules() {
@@ -764,7 +769,7 @@ if ($('dao-wallet').value) {
   } catch {
     local = false;
   }
-  if (!local) say('open-status', 'This link uses another node. Check its address under Network, then press Open.');
+  if (!local) say(['open-status', 'vote-status'], 'This link uses another node. Check its address under Network in step 1, then press Open.');
   else if ($('proposal-id').value) {
     run('vote-status', async () => {
       const dw = await current();
