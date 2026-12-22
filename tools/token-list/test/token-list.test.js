@@ -393,6 +393,7 @@ test('a token with a giant name cannot freeze the page, and is always warned abo
   }
   // Hidden characters cannot push the real letters out of sight.
   assert.equal(check(`${'\u200b'.repeat(5000)}KO|N`).status, 'lookalike');
+  for (const pad of [' ', '.', '-', '. ', '|', '🪙', '~_~ ']) assert.equal(check(`${pad.repeat(400)}KO|N`).status, 'lookalike', `padded with ${pad}`);
   assert.equal(check(`KOIN${'!'.repeat(5000)}`).status, 'lookalike');
   assert.equal(check('KOINDXX').warnings.some((w) => /characters long/.test(w)), false);
   // A very long search text is answered at once too.

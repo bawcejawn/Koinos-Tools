@@ -118,6 +118,7 @@ const DRAWN = Object.entries({
   '\\/\\/': 'w', '|\\/|': 'm', '/\\/\\': 'm', '|\\|': 'n', '/\\/': 'n', '|-|': 'h', '|_|': 'u', '|=|': 'h', '()': 'o', '[]': 'o', '{}': 'o', '<>': 'o', '\\/': 'v', '/\\': 'a', '|<': 'k', '|{': 'k',
   '|(': 'k', '|)': 'd', '|>': 'p', '|*': 'p', '|°': 'p', '|]': 'd', vv: 'w', rn: 'm',
 }).sort((a, b) => b[0].length - a[0].length);
+const IN_DRAWN = new Set(DRAWN.flatMap(([drawn]) => [...drawn]));
 
 // Emoji letters: 🅚 🅺 🇰 are letters to a reader but signs to a computer.
 function emojiLetter(c) {
@@ -136,9 +137,17 @@ let lastReading = { text: null, key: '', chars: [] };
 export function reading(text) {
   const t = String(text ?? '');
   if (lastReading.text !== t) {
-    // Hidden characters are dropped before the cut, so they cannot push the real letters past it.
-    const shown = t.normalize('NFKD').replace(/\p{M}|\p{C}/gu, '').slice(0, READ_AT_MOST * 2).toLowerCase();
-    lastReading = { text: t, key: look(t), chars: [...shown].slice(0, READ_AT_MOST) };
+    // Hidden characters, spaces, dots and long runs of one sign are dropped before the cut, so they cannot push the
+    // real letters past it.
+    const shown = t.normalize('NFKD').replace(/\p{M}|\p{C}/gu, '').toLowerCase();
+    const chars = [];
+    const matters = new Map();
+    for (const c of shown) {
+      if (!matters.has(c)) matters.set(c, look(c) !== '' || SIGN.has(c) || IN_DRAWN.has(c) || emojiLetter(c) !== null);
+      const run = chars.length > 2 && !/[\p{L}\p{N}]/u.test(c) && chars.slice(-3).every((x) => x === c);
+      if (matters.get(c) && !run && chars.push(c) === READ_AT_MOST) break;
+    }
+    lastReading = { text: t, key: look(t), chars };
   }
   return lastReading;
 }
