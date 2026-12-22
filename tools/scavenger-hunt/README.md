@@ -12,6 +12,8 @@ Page: https://koinos-tools.pages.dev/scavenger-hunt/
 - `blockFacts` reads one block (`block_store.get_blocks_by_height`) through the starter kit's read-only client
   (`tools/kit/src/chain-read.js`): its id, transaction count, UTC day and producer. `isRight` compares answers without
   case or spaces.
+- `hintFor`: a hint after two misses (how long the answer is), then its first character. Each block clue has a button
+  that shows the block right on the page, so no explorer is needed.
 - `readProgress` / `solve` / `shareLine`: found clues and badges, kept only in the person's browser
   (`koinos-tools.scavenger-hunt.v1`). The share line shows squares, never answers.
 - It never signs, sends or stores anything on chain, and never asks for a wallet.

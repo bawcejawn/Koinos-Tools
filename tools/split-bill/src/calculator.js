@@ -66,3 +66,28 @@ export function splitPlain({ total, tip = '', people }) {
     shares: list.map((p, i) => ({ who: p.who, amount: money(parts[i]) })),
   };
 }
+
+/**
+ * Dollar shares as KOIN at a price: { total, shares: [{ who, amount }] } as plain text with 2 decimals.
+ * price: dollars for one KOIN. Every share is rounded to the nearest 0.01 KOIN, and the total is their sum.
+ */
+export function sharesInKoin(split, price) {
+  const scaled = Number.isFinite(price) && price > 0 ? BigInt(Math.round(price * 1e12)) : 0n;
+  if (scaled <= 0n) throw new Error('The KOIN price could not be read right now. Try again in a minute, or type the KOIN amounts yourself.');
+  let total = 0n;
+  const plain = (v) => money(v).replace(/,/g, '');
+  const shares = split.shares.map((s) => {
+    const cents = BigInt(s.amount.replace(/[,.]/g, ''));
+    const koin = (cents * 10n ** 12n + scaled / 2n) / scaled;
+    const amount = koin > 0n || cents === 0n ? koin : 1n;
+    total += amount;
+    return { who: s.who, amount: plain(amount) };
+  });
+  return { total: plain(total), shares };
+}
+
+/** What the page says after dollars were changed into KOIN. thin: so little money in the pools that one swap moves the price. */
+export function koinPriceLine(split, koin, price, thin = false) {
+  const check = thin ? ' Check this price first: little money is in the pools right now, so one swap can move it.' : '';
+  return `$${split.total} is about ${koin.total} KOIN at $${Number(price.toPrecision(3))} per KOIN, right now. The shares are filled in below: add who gets paid back, then press Split it.${check}`;
+}

@@ -62,15 +62,6 @@
 
     <section class="app-card">
       <p id="where" class="where good">Payments on <strong>Koinos mainnet</strong>, paid in your own Kondor wallet.</p>
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-        </select>
-      </details>
-
       <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span class="hint">Fills in your address to get paid, or lets you pay a link.</span></p>
 
       <section id="make" class="panel">
@@ -129,6 +120,15 @@
         <p id="pay-status" class="result" role="status" aria-live="polite"></p>
         <p class="hint">No Kondor yet? <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl" target="_blank" rel="noopener noreferrer">Get Kondor for Chrome</a>. Want to ask for a payment yourself? <a href="./">Make your own link</a>. Want to give someone tokens instead? <a href="../gift-links/">Send a gift link</a>.</p>
       </section>
+
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
     </section>
 
     <section id="qr-any-card" class="app-card">

@@ -72,6 +72,15 @@ test('amounts: typed text to raw units and back, with plain errors', () => {
   assert.equal(formatAmount(7n, 0), '7');
 });
 
+test('an amount is checked before a link is made: blank, zero and decimal commas in plain words', async () => {
+  const { typedAmount } = await import('../src/request.js');
+  assert.equal(typedAmount(' 1,000.5 '), '1000.5');
+  assert.equal(typedAmount('0.5'), '0.5');
+  for (const bad of ['0', '0.00']) assert.throws(() => typedAmount(bad), /more than 0/, bad);
+  for (const bad of ['', 'abc', '-5']) assert.throws(() => typedAmount(bad), /Type the amount as a number/, bad);
+  for (const bad of ['0,5', '1,500']) assert.throws(() => typedAmount(bad), /Use a dot for decimals/, bad);
+});
+
 test('notes are one line of plain text, capped', () => {
   assert.equal(cleanNote('  Bread\n and\tbuns  '), 'Bread and buns');
   assert.equal(cleanNote('a‮b​c'), 'a b c');
@@ -210,6 +219,9 @@ test('receipts: only for a paid request; amounts, payers, transactions and the c
   const text = receiptText(r);
   assert.match(text, /^Receipt AbCdEfGh1234\nPaid: 5 KOIN\nTo: 1Payee \(@sam\)\nFor: Two loaves\n/);
   assert.match(text, /From 1Jo: 3 KOIN, transaction 0x1220aa/);
+  const dated = receiptFor({ req, token, result: { ...result, payments: [{ ...result.payments[0], time: Date.UTC(2026, 11, 9, 8, 5) }] }, link: 'x' });
+  assert.equal(dated.payments[0].when, '2026-12-09 08:05 UTC', 'the day it was paid, not only the day it was checked');
+  assert.match(receiptText(dated), /2026-12-09 08:05 UTC, from 1Jo: 3 KOIN/);
   assert.match(text, /Checked on chain: 2026-12-11\nAnyone can check it again: https:\/\/koinos-tools\.pages\.dev\/pay-links\/\?to=1Payee$/);
 });
 

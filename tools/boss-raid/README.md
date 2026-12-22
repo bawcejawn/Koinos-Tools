@@ -32,6 +32,12 @@ Page: https://koinos-tools.pages.dev/boss-raid/
   `/1` (which the reader no longer accepts); a hit that misses the window is lost. A contract can't read an older
   block's id, so this can't be closed fully. Nothing of value is won.
 
+## Practice boss
+
+`src/practice.js` and `site/boss-raid/practice.js`: a boss for one person, kept only in their browser
+(`koinos-tools.boss-raid.practice.v1`), so anyone can try a hit with no wallet. It uses the real damage rule with two
+random numbers in place of the two block ids, 3 hits a UTC day. Nothing is read from a node, signed or sent.
+
 ## Putting a raid on a chain
 
 Make a NEW, empty account (its address becomes the raid's), then call `deployRaid` with
@@ -42,7 +48,7 @@ once sealed. Mainnet is refused until the contract has had its audits.
 ## Tests
 
 - `npm test`: the contract's rules from its source (`test/contract.test.js`), the reader, the damage rule and every
-  check (`test/boss-raid.test.js`), and the page's safety checks (`test/site.test.js`).
+  check (`test/boss-raid.test.js`), the practice boss (`test/practice.test.js`), and the page's safety checks (`test/site.test.js`).
 - `npm run test:boss-raid` (Docker): on a real local chain, set up and every refusal, the seal, hits with the damage
   checked against the block they landed in, slaying and new bosses, the top 10, a relay attack, a TEST ONLY 4-second
   day, then the page with a stand-in Kondor on the same chain.

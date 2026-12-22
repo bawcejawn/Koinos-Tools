@@ -137,6 +137,14 @@ test('the whole view: A Few Pools first, both compared, and a node with no histo
   await assert.rejects(checkAddress('nope'), /not a valid Koinos address/);
 });
 
+test('an event that names the two tokens the other way round is compared the right way round', async () => {
+  const state = chain();
+  state.history[OWNER] = [tx(1, [ev(AFP, 'pool.liquidity_event', await afpLiquidity({ account: OWNER, tokenA: KOIN, tokenB: UP, amountA: 11n * E8, amountB: 90n * E8, shares: 100n, added: true }))])];
+  const v = await readPositions({ url: 'https://node.test', owner: OWNER, fetchFn: fakeFetch(state) });
+  const afp = v.positions.find((p) => p.venue === 'afp');
+  assert.deepEqual([afp.nowValue, afp.heldValue], [20n * E8, 20n * E8], 'held 11 KOIN + 90 UP, not 90 KOIN + 11 UP');
+});
+
 test('pools only in the history are checked too, and other venues can be given (a test chain)', async () => {
   const state = chain();
   const EXTRA = '1LABBCGEe1LfnQY5o4EVPQATRaw5wxhq2F';

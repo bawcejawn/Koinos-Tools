@@ -414,6 +414,11 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const before = await readRaid(reader, R);
     await page.goto(`${base}/boss-raid/?steps=all&network=local&raid=${R}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    // the practice boss needs no wallet and no chain: one hit takes health off and uses one of the three
+    await page.click('#practice-hit');
+    await waitFor('practice-left', /2 practice hits left today/);
+    assert.match(await page.textContent('#practice-log'), /^Your last hits: [\d,]+ · best [\d,]+$/);
+    assert.doesNotMatch(await page.textContent('#practice-health'), /20,000 of 20,000/);
     await page.waitForSelector('#boss:not([hidden])');
     assert.match(await page.textContent('#boss-title'), new RegExp(`Bakery dragon: boss ${before.boss.round}`));
     assert.match(await page.textContent('#boss-words'), new RegExp(`${before.boss.left} of 5 health left`));

@@ -24,7 +24,7 @@ test('no key or seed fields, no forms or frames', () => {
 test('read only: nothing is signed or sent; reads are the wallet history tool\'s, files are made in the browser', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|fetch\(|innerText/i);
   assert.match(app, /loadHistory\(url, owner, ctx, \{ before, limit: 100 \}\)/);
-  assert.match(lib, /import \{ csvCell, KOIN \} from '\.\.\/\.\.\/wallet-history\/src\/history\.js';/, 'formula-looking cells are made harmless');
+  assert.match(lib, /import \{ VHP, csvCell, KOIN, netMoves \} from '\.\.\/\.\.\/wallet-history\/src\/history\.js';/, 'formula-looking cells are made harmless');
   assert.match(app, /isMainnetChainId\(chainId\)/);
 });
 

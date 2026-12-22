@@ -152,7 +152,9 @@ function preview() {
   } catch (e) {
     $('make-message').textContent = 'Fill in the boxes to see the message.';
     $('make-sign').disabled = true;
-    say('make-status', e.message, 'bad');
+    // An empty form is not a mistake: say what is wrong only once something is typed.
+    const started = state.logo || ['make-token', 'make-name', 'make-about', 'make-links'].some((id) => $(id).value.trim());
+    say('make-status', started ? e.message : '', started ? 'bad' : '');
   }
 }
 for (const id of ['make-token', 'make-name', 'make-about', 'make-links']) $(id).addEventListener('input', preview);

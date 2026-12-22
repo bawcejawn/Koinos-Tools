@@ -73,24 +73,29 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
 
     const first = hunt.find((c) => c.kind === 'block');
     const box = page.locator(`[data-clue="${first.n}"]`);
-    await box.locator('button').click();
+    await box.locator('.hunt-check').click();
     assert.match(await box.locator('.hunt-say').textContent(), /Type an answer first/);
     await box.locator('input').fill('definitely wrong');
     await box.locator('input').press('Enter');
     await page.waitForFunction((n) => /Not quite/.test(document.querySelector(`[data-clue="${n}"] .hunt-say`).textContent), first.n);
     assert.equal(await page.locator('.hunt-clue.is-found').count(), 0);
+    // a second miss gives a hint; the block itself can be read right here
+    await box.locator('input').press('Enter');
+    await page.waitForFunction((n) => /Hint: the answer is \d+ character/.test(document.querySelector(`[data-clue="${n}"] .hunt-say`).textContent), first.n);
+    await box.locator('.hunt-look').click();
+    await page.waitForFunction(([n, h]) => document.querySelector(`[data-clue="${n}"] .hunt-block`)?.textContent.includes(h), [first.n, idOf(first.height)]);
 
     for (const [i, clue] of hunt.entries()) {
       const c = page.locator(`[data-clue="${clue.n}"]`);
       await c.locator('input').fill(` ${rightAnswer(clue).toUpperCase()} `);
-      await c.locator('button').click();
+      await c.locator('.hunt-check').click();
       await page.waitForFunction((n) => document.querySelector(`[data-clue="${n}"]`)?.classList.contains('is-found'), clue.n);
       if (i === 0) assert.match(await page.textContent('#final'), /1 of 10 found/);
     }
     await page.waitForSelector('#end:not([hidden])');
     assert.match(await page.textContent('#final'), /All ten found/);
     const share = await page.textContent('#share');
-    assert.equal(share, 'Chain scavenger hunt, week of 2026-12-07: 10/10 🏅\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩');
+    assert.equal(share, 'Chain scavenger hunt, week of 2026-12-07: 10/10 🏅\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩\nhttps://koinos-tools.pages.dev/scavenger-hunt/');
     assert.match(await page.textContent('#badges'), /🏅/);
     // each block was read once, and only blocks and the head were read
     const blockReads = node.calls.filter((c) => c.method === 'block_store.get_blocks_by_height').map((c) => c.params.ancestor_start_height);
@@ -133,13 +138,13 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     const block = hunt.find((c) => c.kind === 'block');
     const b = page.locator(`[data-clue="${block.n}"]`);
     await b.locator('input').fill(rightAnswer(block));
-    await b.locator('button').click();
+    await b.locator('.hunt-check').click();
     await page.waitForFunction((n) => /did not load/.test(document.querySelector(`[data-clue="${n}"] .hunt-say`).textContent), block.n, { timeout: 120_000 });
-    assert.ok(await b.locator('button').isEnabled());
+    assert.ok(await b.locator('.hunt-check').isEnabled());
     const word = hunt.find((c) => c.kind === 'knowledge');
     const w = page.locator(`[data-clue="${word.n}"]`);
     await w.locator('input').fill(word.answer);
-    await w.locator('button').click();
+    await w.locator('.hunt-check').click();
     await page.waitForSelector(`[data-clue="${word.n}"].is-found`);
     assert.deepEqual(seen.dialogs, []);
     await context.close();

@@ -137,7 +137,14 @@ test('hand-read code: the same code with its upload switch off can be replaced b
   const none = powersReason(c(true), null, { info: { totalSupply: '0' } });
   assert.equal(none.level, 'warn');
   assert.match(none.title, /can still be made/);
-  assert.equal(powersReason(c(true), null, { info: { totalSupply: '5' } }).level, 'good');
+  assert.equal(powersReason(c(true), null, { info: { totalSupply: '5' }, address: family.addresses[0] }).level, 'good');
+  // The same code at an address our whole-chain read does not cover: its supply is not called certain.
+  for (const address of [null, KOINDX_OTHER]) {
+    const unseen = powersReason(c(true), null, { info: { totalSupply: '5' }, address });
+    assert.equal(unseen.level, 'warn');
+    assert.match(unseen.title, /can't be fully confirmed/);
+    assert.equal(unseen.noTop, true, 'never the top grade');
+  }
   // A family with no hand-read facts is judged as before.
   const plain = { ...family, facts: undefined, powers: [{ id: 'mint', level: 'watch', words: 'Can create new coins (more supply).', functions: ['mint'] }] };
   assert.equal(powersReason({ ...c(true), audit: plain }, null, { info: { totalSupply: '5' } }).level, 'warn');

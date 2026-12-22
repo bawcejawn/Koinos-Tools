@@ -94,7 +94,13 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     const page = await context.newPage();
     const seen = watchPage(page);
     const history = [];
-    const node = await pretendNode(page, { site, answers: { 'account_history.get_account_history': historyAnswer(history) } });
+    // The payment was made on 2 December, whatever day it is checked.
+    const PAID_BLOCK = `0x1220${'ab'.repeat(32)}`;
+    const node = await pretendNode(page, { site, answers: {
+      'account_history.get_account_history': historyAnswer(history),
+      'transaction_store.get_transactions_by_id': ({ transaction_ids: ids }) => ({ transactions: ids.map((id) => ({ transaction: { id }, containing_blocks: [PAID_BLOCK] })) }),
+      'block_store.get_blocks_by_id': () => ({ block_items: [{ block_id: PAID_BLOCK, block_height: '5', block: { header: { timestamp: String(Date.UTC(2026, 11, 2, 12)) } } }] }),
+    } });
     await page.goto(base);
     await fillInvoice(page, { billTo: 'Lee', lines: [['Lessons', '4', '25']], payTo: ME, payAmount: '100' });
     await page.click('#save');
@@ -113,7 +119,9 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /1 invoice\(s\) are now paid/.test(document.querySelector('#list-status').textContent));
     assert.match(await page.textContent('#list'), /Paid/);
     assert.match(await page.textContent('#paper'), /Paid/);
-    for (const c of node.calls) assert.equal(c.method, 'account_history.get_account_history');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.invoices')).invoices[0].paid.on), '2026-12-02');
+    // The history, and the date of the payment that finished it. Reads only.
+    for (const c of node.calls) assert.match(c.method, /^(account_history\.get_account_history|transaction_store\.get_transactions_by_id|block_store\.get_blocks_by_id)$/);
     assert.deepEqual(seen.errors, []);
     await context.close();
   });
@@ -167,6 +175,44 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#list tr').count(), 1, 'first press only asks');
     await page.click('#list button:has-text("Sure? Delete")');
     await page.waitForSelector('#list-table[hidden]', { state: 'attached' });
+    await context.close();
+  });
+
+  await t.test('nothing is lost: a wallet address in the closed KOIN part, a damaged list, two tabs, a phone screen', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    const page = await context.newPage();
+    const seen = watchPage(page);
+    await pretendNode(page, { site, answers: {} });
+    await page.goto(base);
+    // Connect wallet fills the address while "Get paid in KOIN" stays closed: a plain USD invoice still saves.
+    await page.evaluate((a) => { document.querySelector('#pay-to').value = a; }, ME);
+    await fillInvoice(page, { billTo: 'Ana', lines: [['Cake', '1', '80']] });
+    const box = await page.locator('#lines input').nth(0).boundingBox();
+    assert.ok(box.width > 250, `the description box is wide on a phone (${box.width}px)`);
+    assert.ok(await page.locator('#list-table').isHidden(), 'no empty table headings');
+    await page.click('#save');
+    await page.waitForFunction(() => /saved/.test(document.querySelector('#status').textContent));
+    assert.ok(await page.locator('#copy-link').isHidden());
+    // Opened, with no amount: a clear message.
+    await page.click('#koin-box summary');
+    await page.evaluate((a) => { document.querySelector('#pay-to').value = a; }, ME);
+    await fillInvoice(page, { billTo: 'Ben', lines: [['Pie', '1', '9']] });
+    await page.click('#save');
+    await page.waitForFunction(() => /Type the amount in KOIN/.test(document.querySelector('#status').textContent));
+    // A second tab sees what the first one saved, so it cannot write over it.
+    const second = await context.newPage();
+    await pretendNode(second, { site, answers: {} });
+    await second.goto(base);
+    await page.fill('#pay-amount', '7');
+    await page.click('#save');
+    await second.waitForFunction(() => document.querySelectorAll('#list tr').length === 2);
+    // A list that cannot be read is put aside, not thrown away.
+    await page.evaluate(() => localStorage.setItem('koinos-tools.invoices', '{"broken'));
+    await page.reload();
+    await page.waitForFunction(() => /could not be read/.test(document.querySelector('#list-status').textContent));
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-damaged')]);
+    assert.equal(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'), '{"broken');
+    assert.deepEqual(seen.errors, []);
     await context.close();
   });
 });

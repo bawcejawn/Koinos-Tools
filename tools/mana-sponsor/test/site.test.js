@@ -121,3 +121,23 @@ test('prices job names the payment token on every price, and the tank shows an e
   const css = read('site/assets/style.css');
   assert.doesNotMatch(css.match(/\.ms-tank \{[^}]*\}/)[0], /color: #fff/, 'the Mana card is light, with dark text');
 });
+
+test('a fresh tester on the local test chain kit (developer tools review, 2026-12-22): its port, its KOIN, method numbers, set-up cost up front', () => {
+  const html = read('site/mana-sponsor/index.html');
+  const app = read('site/mana-sponsor/app.js');
+  // The "Local test chain" choice uses the kit's node (8280), never a hard-coded 8080.
+  assert.match(app, /NETWORKS\.local\.nodes\[0\]/);
+  assert.doesNotMatch(app + html, /127\.0\.0\.1:8080/);
+  // Set-up on a test chain asks for its KOIN in a box (shown off mainnet only), filled from ?koin= or the kit's /info.
+  assert.match(html, /id="setup-koin-row" hidden/);
+  assert.match(app, /http:\/\/127\.0\.0\.1:8281\/info/);
+  assert.match(app, /\$\('setup-koin'\)\.value\.trim\(\)/);
+  // Method numbers are explained where people type them.
+  assert.match(html, /entry_point in the contract's ABI/);
+  // What a new station costs, on the tile that starts it.
+  assert.match(html, /I want my own station<\/strong><span>About 170 KOIN/);
+  // The code example says where its import comes from and matches the +1.5 Mana rule.
+  assert.match(html, /clone <a href="https:\/\/github\.com\/bawcejawn\/Koinos-Tools"/);
+  assert.match(html, /rcLimit: 250_000_000n/);
+  assert.doesNotMatch(html, /rcLimit: 50_000_000n/);
+});

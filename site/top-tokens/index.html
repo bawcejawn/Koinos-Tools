@@ -99,10 +99,10 @@ console.log(sortRows(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf
       <ul>
         <li>Which tokens: every token on this site's token list, tried against KOIN on A Few Pools, plus KoinDX's KOIN pairs
           (the same reads as the pool depth board). Only pools that hold KOIN count.</li>
-        <li>Price: all of a token's KOIN pools together (KOIN in them divided by the token in them). Dollars: the KOIN price from
+        <li>Price: from the token's KOIN pool with the most KOIN (KOIN in it divided by the token in it). Dollars: the KOIN price from
           the stablecoin pools (the KOIN price page).</li>
-        <li>This week: <code>snapshots.json</code> keeps past prices. It is made by a small read-only command (see the tool's README), run by hand or by
-          a job on your own computer (never by GitHub Actions). Without a snapshot from about a week ago the column shows –.</li>
+        <li>This week: <code>snapshots.json</code> keeps past prices. It is made by a small read-only command (see the tool's README), run by a job
+          on the owner's computer. Without a snapshot from about a week ago the column is left out.</li>
         <li>Biggest movers leave out thin pools (under 1,000 KOIN): one trade moves those a lot.</li>
         <li>Charts are KoinFlow's: we link to them and draw none of our own. Read only: nothing is signed or sent.</li>
       </ul>

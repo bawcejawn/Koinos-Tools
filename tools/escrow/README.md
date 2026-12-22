@@ -74,16 +74,20 @@ A Few Pools runs its own Koinos escrow (Carl, 2026-12-15): version 2's deals, pl
 after a 24-hour notice, a pause, and a fee taken inside the take (at most 0.15% of each side). Koinos Tools charges no
 fee and lists none of these itself; `src/escrow.js` only knows how to use one safely (A Few Pools audit AB-164, AB-165):
 
-- **Trusted by address and owner, never by a code fingerprint** (the code can change): only an escrow listed in
-  `UPGRADEABLE_ESCROWS` with its owner (on a test network an entry with no address stands for any escrow of that
-  owner), and only while `get_owner` still says that owner. A new entry goes in only by a reviewed pull request.
+- **Trusted by address, owner and code:** only an escrow listed in `UPGRADEABLE_ESCROWS` with its owner (on a test
+  network an entry with no address stands for any escrow of that owner), only while `get_owner` still says that owner,
+  and only while it runs a build in `UPGRADEABLE_CODE` (audit AB-262). Its code can change, so the fingerprint is read
+  before anything is built, on the second node too, and once more after signing, right before sending. Unknown code gets
+  nothing, not even a cancel: it would run with the signer's authority. A new entry or build goes in only by a reviewed
+  pull request, before the announced upload.
 - **No new deal and no take while an upgrade is pending** (`get_upgrade`: announced and its window not over, the
   contract's own rule) **or the escrow is paused.** On mainnet the second node must say the same owner, upgrade and
-  pause. Cancel always works: at an address listed by name, a maker can cancel even when the owner changed or the
+  pause. Cancel works (on reviewed code): at an address listed by name, a maker can cancel even when the owner changed or the
   escrow's answers can't be read (`readEscrow` then says `ok: false, cancelOnly: true`).
 - **Fee wallet:** an entry may name its published `feeTo`; a fee quoted to any other wallet is refused.
 - **Fees:** `readTakeFees` asks the escrow what a take by this taker pays; `takeFeeProblem` refuses more than 0.15%
-  of a side; `takeFeeLines` says it in plain words. The take names the fees (`take_args` fields 8 and 9, which the
+  of a side, rounded up to a whole unit and limited by the token's cap (`readFeeSettings`), exactly as the contract
+  counts it (AB-261); a maker who is the fee wallet pays and charges like anyone else; `takeFeeLines` says it in plain words. The take names the fees (`take_args` fields 8 and 9, which the
   escrow checks), the approval covers `get_amount + fee_get`, and on mainnet the second node must quote the same
   fees. A taken deal keeps `feeGive`, `feeGet` and `feeTo` (fields 15 to 17). The page must pass the fees it showed
   as `expect.feeGive` and `expect.feeGet`.

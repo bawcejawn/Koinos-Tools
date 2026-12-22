@@ -4,7 +4,7 @@
 // chain, the book or a loaded file is shown with textContent, never as HTML.
 
 import {
-  LIMITS, MAINNET_CHAIN_ID, bookFile, checkAddress, loadBook, makeKnowledge, mergeBooks, removeEntry, resolveInput, saveEntry, storeBook,
+  LIMITS, MAINNET_CHAIN_ID, STORAGE_KEY, bookFile, checkAddress, loadBook, makeKnowledge, mergeBooks, removeEntry, resolveInput, saveEntry, storeBook,
 } from '../lib/tools/address-book/src/address-book.js';
 import { describe, makeContext as historyContext, readHistoryPage, addTimes, tokenOf, amountWords } from '../lib/tools/wallet-history/src/history.js';
 import { scanForPoisoning, splitForShow } from '../lib/tools/address-book/src/poisoning.js';
@@ -116,6 +116,16 @@ function renderBook() {
     remove.addEventListener('click', () => {
       keep(removeEntry(book, e.address));
       say(ui.bookStatus, `Removed "${e.label}".`, 'ok');
+      const undo = el('button', { type: 'button', class: 'secondary small', text: 'Undo' });
+      undo.addEventListener('click', async () => {
+        try {
+          if (!book.entries.some((x) => x.address === e.address)) keep(await saveEntry(book, e));
+          say(ui.bookStatus, `"${e.label}" is back.`, 'ok');
+        } catch (error) {
+          say(ui.bookStatus, error.message, 'bad');
+        }
+      });
+      ui.bookStatus.append(' ', undo);
     });
     actions.append(checkIt, edit, remove);
     ui.entries.append(el('tr', {}, name, addr, act, el('td', {}, actions)));
@@ -328,6 +338,13 @@ poison.scan.addEventListener('click', async () => {
 });
 
 // ---- start ----
+
+// Another tab (or Pay me links) changed the book: show that one, so saving here never writes over it.
+window.addEventListener('storage', async (e) => {
+  if (e.key !== STORAGE_KEY) return;
+  book = (await loadBook(storage)).book;
+  renderBook();
+});
 
 (async () => {
   const loaded = await loadBook(storage);

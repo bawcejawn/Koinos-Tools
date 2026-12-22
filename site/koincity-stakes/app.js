@@ -4,6 +4,7 @@
 // titles, token names, symbols) is shown with textContent, never as HTML.
 
 import { MAINNET, MAINNET_CHAIN_ID, checkAddress, formatAmount, readChainId, readKoinCity } from '../lib/tools/koincity-stakes/src/stakes.js';
+import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, nice, report } from '../assets/viewer.js';
@@ -62,16 +63,35 @@ ui.network.addEventListener('change', showRows);
 ui.show.addEventListener('click', () => show());
 
 let busy = false;
+// One read at a time, from the @name look-up to the last answer, so results never land under another address.
 async function show() {
   if (busy) return;
+  busy = true;
+  ui.show.disabled = true;
+  try {
+    await readWallet();
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
+  }
+}
+
+async function readWallet() {
   closeConfirm();
   const choice = ui.network.value;
   let owner;
   let url;
   let contracts = MAINNET;
   try {
-    owner = await checkAddress(ui.owner.value);
     url = nodeUrl(choice);
+    if (choice === 'mainnet' && ui.owner.value.trim().startsWith('@')) {
+      say('Looking up the @name…');
+      const typed = ui.owner.value;
+      const { address } = await resolveInput(typed, { url, chainId: MAINNET_CHAIN_ID });
+      if (ui.owner.value !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
+      ui.owner.value = address;
+    }
+    owner = await checkAddress(ui.owner.value);
     if (choice !== 'mainnet') {
       contracts = {
         staking: await checkAddress(ui.staking.value).catch(() => { throw new Error('Paste the address of your test copy of the staking contract (under Advanced).'); }),
@@ -82,8 +102,6 @@ async function show() {
     say(error.message, 'bad');
     return;
   }
-  busy = true;
-  ui.show.disabled = true;
   ui.results.hidden = true;
   try {
     say('Connecting to the node…');
@@ -107,9 +125,6 @@ async function show() {
     say(`Done: ${new Date().toLocaleString()}.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read KoinCity: '), 'bad');
-  } finally {
-    busy = false;
-    ui.show.disabled = false;
   }
 }
 
@@ -129,10 +144,13 @@ function render(v, choice, onMainnet) {
   const sums = new Map();
   for (const st of v.stakes) {
     if (st.rewards <= 0n || st.words.flag.level === 'danger' || st.rewardsToken.decimals === null) continue;
-    const key = `${st.rewardsToken.symbol}|${st.rewardsToken.decimals}`;
-    sums.set(key, (sums.get(key) ?? 0n) + st.rewards);
+    // By address: two different tokens can share a name.
+    const key = st.rewardsToken.address ?? st.rewardsToken.symbol;
+    const sum = sums.get(key) ?? { token: st.rewardsToken, raw: 0n };
+    sum.raw += st.rewards;
+    sums.set(key, sum);
   }
-  const waitingText = [...sums].map(([k, raw]) => { const [sym, dec] = k.split('|'); return `${nice(formatAmount(raw, Number(dec)))} ${sym}`; });
+  const waitingText = [...sums.values()].map(({ token, raw }) => `${nice(formatAmount(raw, token.decimals))} ${token.symbol}`);
   const stakedTotal = v.stakes.filter((st) => st.staked > 0n).length;
   const items = [
     { value: waitingText.length ? waitingText.join(' + ') : '0', label: 'rewards waiting to claim', tone: waitingText.length ? 'good' : 'info' },
@@ -147,7 +165,7 @@ function render(v, choice, onMainnet) {
     mood = 'good';
   } else if (stakedTotal) says = 'Your tokens are staked and working. No rewards are waiting yet: check back later.';
   if (copies) { says += ` Careful: ${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token, so those rewards are likely worthless.`; mood = 'warn'; }
-  const firstReward = [...sums.keys()][0]?.split('|')[0];
+  const firstReward = [...sums.values()][0]?.token.symbol;
   report(ui.summary, {
     items, says, mood,
     next: [
@@ -276,7 +294,7 @@ async function run(item) {
     return;
   }
   if (!walletReady()) {
-    say('Kondor was not found. Install the Kondor extension, reload this page, and try again.', 'bad');
+    say('Kondor was not found. On a computer, install the Kondor extension and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
     return;
   }
   busy = true;
@@ -304,7 +322,7 @@ async function run(item) {
 // When the wallet connects (or changes), redraw so the buttons show for the right wallet.
 document.addEventListener('koinos-tools:wallet', () => { if (view.v) render(view.v, view.choice, view.network === 'mainnet'); });
 
-// The address in a link (?address=1...) is filled in; nothing is read until Show stakes is clicked.
+// The address in a link (?address=1...) is filled in and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = params.get('address') ?? '';
 if (/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.owner.value = fromLink;
@@ -313,3 +331,4 @@ if (params.get('network') === 'local') {
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
 showRows();
+if (ui.owner.value === fromLink && fromLink && ui.network.value === 'mainnet') show();

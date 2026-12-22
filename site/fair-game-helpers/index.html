@@ -20,6 +20,7 @@
   <meta name="description" content="A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="game-night.js"></script>
@@ -59,12 +60,17 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads one public block from the chain.</p>
 
-    <section id="game-night" class="fair-box" aria-label="Game night">
+    <section id="game-night" class="fair-box night" aria-label="Game night">
       <h3>Game night: coin, dice, teams, whose turn</h3>
-      <p class="hint">No wallet, no crypto needed. The answer comes from a Koinos block about a minute ahead, so nobody at the table can cheat.</p>
+      <p class="hint">No wallet, no crypto needed. The answer comes from a Koinos block that is not made yet, so nobody at the table can cheat. It takes about 4 minutes.</p>
       <div class="form">
-        <label for="night-kind">What to do</label>
-        <select id="night-kind">
+        <div id="night-picks" class="night-picks" role="group" aria-label="What to do">
+          <button type="button" data-kind="coin"><b aria-hidden="true">🪙</b> Coin</button>
+          <button type="button" data-kind="dice"><b aria-hidden="true">🎲</b> Dice</button>
+          <button type="button" data-kind="teams"><b aria-hidden="true">👥</b> Teams</button>
+          <button type="button" data-kind="turns"><b aria-hidden="true">🔢</b> Whose turn</button>
+        </div>
+        <select id="night-kind" class="night-kind" tabindex="-1" aria-hidden="true">
           <option value="coin">Flip a coin</option>
           <option value="dice">Roll dice</option>
           <option value="teams">Pick teams</option>
@@ -86,16 +92,21 @@
           <label for="night-count">Dice</label>
           <input id="night-count" type="number" min="1" max="100" value="2">
         </div>
-        <button id="night-start" type="button">Start</button>
+        <button id="night-start" class="play-big" type="button">Start</button>
       </div>
       <p id="night-status" class="result" role="status" aria-live="polite"></p>
+      <div id="night-wait" class="night-wait" hidden>
+        <span id="night-spin" class="night-spin" aria-hidden="true"></span>
+        <div class="night-bar" aria-hidden="true"><span id="night-bar"></span></div>
+      </div>
+      <div id="night-result" class="answer good" hidden>
+        <p id="night-big" class="night-big" aria-hidden="true"></p>
+        <div id="night-answer"></div>
+        <p id="night-proof" class="hint"></p>
+      </div>
       <div id="night-share" hidden>
         <p class="hint">Send this link to everyone at the table now: they see the same answer when the block is done.</p>
         <div class="code"><button type="button" class="copy" data-copy="night-link">Copy</button><pre id="night-link"></pre></div>
-      </div>
-      <div id="night-result" class="answer good" hidden>
-        <div id="night-answer"></div>
-        <p id="night-proof" class="hint"></p>
       </div>
     </section>
 

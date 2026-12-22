@@ -76,8 +76,7 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('mainnet: stakes, a copied reward token in red, locks I receive, A Few Pools first', async () => {
     const { page, errors, dialogs, state } = await open(`?address=${A}`);
     assert.equal(await page.inputValue('#owner'), A, 'the link fills the address');
-    assert.equal(state.calls.length, 0, 'nothing is read before the click');
-    await page.click('#show');
+    // A mainnet link with a wallet in it reads right away: public data, nothing to sign.
     await page.waitForSelector('#results:not([hidden])');
     const summary = await page.textContent('#summary');
     assert.match(summary, /2 KOIN\s*rewards waiting to claim/);

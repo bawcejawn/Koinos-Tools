@@ -168,13 +168,12 @@ test('This week column while prices are still being collected: a plain date, nev
   const now = Date.UTC(2026, 11, 14, 12);
   const at = weekReadyAt(file, now);
   assert.equal(at, first + R.weekMs - R.weekSlackMs);
-  assert.match(weekNote({ since: null, readyAt: at, saved: true }), /^Collecting prices: the This week column fills in about \w{3}, Dec 1[67]/);
+  assert.match(weekNote({ since: null, readyAt: at, saved: true }), /^Collecting prices: the This week column appears about \w{3}, Dec 1[67]/);
   assert.equal(weekReadyAt({ snapshots: [] }, now), null);
   assert.match(weekNote({ since: null, readyAt: null, saved: false }), /no prices are saved yet/);
   assert.match(weekNote({ since: first, readyAt: null, saved: true }), /^This week = since/);
   const page = (await import('node:fs')).readFileSync(new URL('../../../site/top-tokens/app.js', import.meta.url), 'utf8');
-  assert.match(page, /state\.collecting/);
-  assert.match(page, /'Soon'/);
+  assert.match(page, /state\.noWeek/, 'the column is left out while it has nothing to show');
 });
 
 test('saved prices that stopped over a week ago: the note says they are out of date, no "Soon" forever', async () => {
@@ -186,4 +185,21 @@ test('saved prices that stopped over a week ago: the note says they are out of d
   assert.equal(snapshotsStale(file, now), true);
   assert.match(weekNote({ since: null, readyAt: null, saved: true, stale: true }), /out of date/);
   assert.equal(snapshotsStale(file, t + 3600e3), false);
+});
+
+test('a small forgotten pool never bends the price, and a price from another pool is never a weekly move', () => {
+  const both = [{ venue: 'afp', token: UP, koin: 20_000n * E8, other: 20_000n * E8 }, { venue: 'koindx', token: UP, koin: 100n * E8, other: 100_000n * E8 }];
+  const [row] = boardRows(both, { symbols });
+  assert.equal(row.price, 1);
+  assert.equal(row.depth, 20_100, 'the KOIN of both pools');
+  assert.equal(row.from, 'afp');
+  assert.equal(row.thin, false);
+  const now = 30 * DAY;
+  const file = addSnapshot(emptySnapshots(), snapshotOf([row], now - 7 * DAY));
+  assert.equal(withWeek([row], file, now).rows[0].week, 0);
+  const [left] = boardRows(both.slice(1), { symbols }); // the big pool did not load
+  assert.equal(left.thin, true);
+  assert.equal(withWeek([left], file, now).rows[0].week, null);
+  const older = { ...file, snapshots: file.snapshots.map(({ from, ...s }) => s) }; // saved before pools were named
+  assert.equal(withWeek([row], older, now).rows[0].week, null, 'two pools: nobody can say which price that was');
 });

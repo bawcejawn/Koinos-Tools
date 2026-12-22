@@ -13,6 +13,7 @@ import {
 import { ADDRESS, EGG_HUNT_ABI, MAINNET_READY, deployBasket, describeError, sendEggAction, sha256Hex } from '../lib/tools/egg-hunt/src/send.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
+import { confetti, sound } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, pending: null, metas: {}, bytecode: null };
@@ -97,6 +98,11 @@ function showWhere() {
     ? '. No eggs on mainnet yet: the hunt starts once the egg contract passes its audits. Want to try it now with test coins? Pick Local test chain in step 1.'
     : '.');
 }
+// The first thing a visitor wants to know: can I play now?
+$('egg-open').textContent = BASKETS.mainnet ? 'Eggs are hiding right now!' : 'The basket opens soon';
+$('egg-open-words').textContent = BASKETS.mainnet
+  ? 'Look around the site for a small 🥚, or press Show the eggs in step 2 for the clues.'
+  : 'No eggs are hidden yet. Until then, the five daily games at the top need no wallet at all.';
 $('network').addEventListener('change', () => { showWhere(); forget(); });
 $('basket').addEventListener('change', forget);
 showWhere();
@@ -249,6 +255,8 @@ async function eggCard(egg, ctx) {
       const { net, reader, provider, basket } = ctx;
       review(describeFind({ basket, egg, finder, reward, meta, word: w }), async (onStep) => {
         const r = await sendEggAction({ provider, reader, signer: signerFor(finder, basket), basket, network: net.network, action: 'find', args: { id: egg.id, word: w, minAmount: reward }, onStep });
+        confetti(90);
+        sound('win');
         return `Found! ${formatUnits(r.result.got, meta.decimals)} ${meta.symbol} sent to your wallet (block ${r.blockNumber}).`;
       });
     } catch (e) {
