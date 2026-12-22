@@ -8,6 +8,7 @@ Page: https://koinos-tools.pages.dev/weekly-challenge/
 - `src/weekly-challenge.js`: pure functions, no network. Six goals take turns week by week (`GOALS`: wallets, A Few
   Pools moves, transactions, @name moves, KoinDX swaps, different contracts). `progress` counts the week from
   This week on Koinos's file (`site/this-week/data/week.json`, irreversible mainnet blocks, refreshed every 30 minutes).
+  `paceOf` says whether the bar is ahead of or behind an even pace for the week.
 - `setChallenge` (run by `src/cli.js`, `npm run weekly-challenge`, in the Pages build after This week on Koinos):
   keeps the published `challenge.json` during a week; on a new week it saves last week's result (last 12 kept) and
   sets the target once: last week's count + 10%, rounded to two leading digits, never below the goal's floor.

@@ -25,3 +25,11 @@ test('bad options are refused', () => {
   assert.throws(() => parseCli(['--block-time', '0']), /between/);
   assert.throws(() => parseCli(['--colour']), /Unknown option/);
 });
+
+test('start adds the name service, so set-ups that look up "koin" work on `npm run chain` (as on mainnet)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
+  const start = source.slice(source.indexOf('async function start('), source.indexOf('async function fund('));
+  assert.match(start, /await chain\.installNameService\(\)/);
+  assert.match(start, /Name service:/);
+});

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createReader } from '../../kit/src/chain-read.js';
 import {
   CLUES, KNOWLEDGE, SCAN_TOP, STORE_KEY, answerOf, blockFacts, clueContracts, clueTokens, isRight, makeHunt, readProgress,
-  shareLine, solve, tidy, weekOf, weekStart,
+  shareLine, solve, tidy, weekOf, weekStart, hintFor,
 } from '../src/scavenger-hunt.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -176,7 +176,18 @@ test('progress: found clues for this week, the badge on the tenth, bad or old da
 test('the share line shows squares, never answers', () => {
   let p = readProgress(null, WEEK);
   p = solve(solve(p, 1), 4);
-  assert.equal(shareLine(p), 'Chain scavenger hunt, week of 2026-12-07: 2/10\n🟩⬜⬜🟩⬜⬜⬜⬜⬜⬜');
+  assert.equal(shareLine(p), 'Chain scavenger hunt, week of 2026-12-07: 2/10\n🟩⬜⬜🟩⬜⬜⬜⬜⬜⬜\nhttps://koinos-tools.pages.dev/scavenger-hunt/');
   for (let n = 1; n <= 10; n += 1) p = solve(p, n);
-  assert.equal(shareLine(p), 'Chain scavenger hunt, week of 2026-12-07: 10/10 🏅\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩');
+  assert.equal(shareLine(p), 'Chain scavenger hunt, week of 2026-12-07: 10/10 🏅\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩\nhttps://koinos-tools.pages.dev/scavenger-hunt/');
+});
+
+test('a hint comes after two misses, then the first character, and never the whole answer', () => {
+  const clue = { kind: 'knowledge', answer: 'mana' };
+  assert.equal(hintFor(clue, null, 0), '');
+  assert.equal(hintFor(clue, null, 1), '');
+  assert.equal(hintFor(clue, null, 2), 'Hint: the answer is 4 characters long.');
+  assert.equal(hintFor(clue, null, 3), 'Hint: it is 4 characters long and starts with "m".');
+  assert.equal(hintFor(clue, null, 9), hintFor(clue, null, 3));
+  // one character: saying the first one would give it away
+  assert.equal(hintFor({ kind: 'knowledge', answer: '6' }, null, 5), 'Hint: the answer is 1 character long.');
 });

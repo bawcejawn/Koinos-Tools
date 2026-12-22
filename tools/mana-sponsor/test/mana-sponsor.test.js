@@ -1,6 +1,7 @@
 // Mana sponsor page helpers: the station card and the "Check before you sign" lines say what happens, in plain words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceCard, priceLine, stationGauges, stationLines, walletGauge, walletLines } from '../src/mana-sponsor.js';
 import { Serializer } from 'koilib';
 import { MANA_SPONSOR_ABI } from '../src/abi.js';
@@ -95,7 +96,9 @@ test('check before you sign: every owner action in words', () => {
   assert.match(ownerReview('withdraw', { to: A, value: 150_000_000n }, s).join('\n'), /Send 1.5 KOIN/);
   assert.match(ownerReview('set_owner', { owner: A }, s).join('\n'), /can do nothing/);
   assert.match(ownerReview('set_paused', { paused: true }, s).join('\n'), /Pause/);
-  assert.match(ownerReview('set_rules', { rules: checkRules(STARTING_RULES) }, s).join('\n'), /Most per transaction 2 Mana/);
+  assert.match(ownerReview('set_rules', { rules: checkRules(STARTING_RULES) }, s).join('\n'), /Most per transaction 5 Mana/);
+  // The set-up page's chips say the same starting limit, with room for the station's own check.
+  assert.match(readFileSync(new URL('../../../site/mana-sponsor/index.html', import.meta.url), 'utf8'), /<li>5 Mana per transaction<\/li>/);
   assert.match(ownerReview('set_price', { token: B, ...DEFAULT_PRICES, max_per_purchase: 0n }, { ...s, token: usd }).join('\n'), /30 days 0.75 vUSDT[\s\S]*no limit/);
   assert.throws(() => ownerReview('nope', {}, s), /Unknown/);
 });
@@ -279,7 +282,7 @@ test('use this station in your app: code, AI prompt, method numbers, the would-p
   assert.throws(() => parseMethod('0x0'), /not a method/);
   assert.throws(() => parseMethod('0x123456789'), /not a method number/);
   assert.equal(payCheckText({ ok: true, kind: 'open', leftToday: 60n * MANA, leftWeek: 420n * MANA }),
-    '✅ Yes, through open mode (free play). After it, this wallet has 60 Mana left today, 420 Mana this week. The wallet must sign the transaction itself.');
+    '✅ Yes, through open mode (free play). After it, this wallet has 60 Mana left today, 420 Mana this week. The wallet must sign the transaction itself. This checks the station\'s limits, not what the transaction will cost: set its Mana (rc_limit) to what it costs when the wallet pays plus 1.5 Mana, or the node stops it with "insufficient rc".');
   assert.match(payCheckText({ ok: true, kind: 'sender', leftToday: 5n * MANA, leftWeek: 0n }), /through its list of wallets\. After it, this wallet has 5 Mana left today\. /);
   assert.equal(payCheckText({ ok: false, reason: 'contract not covered.' }), '❌ No, the station would not pay: contract not covered.');
   assert.match(payCheckText({ ok: false, reason: '' }), /no reason given\.$/);

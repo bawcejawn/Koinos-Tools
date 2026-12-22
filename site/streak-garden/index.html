@@ -20,6 +20,7 @@
   <meta name="description" content="Water your plant once a day; it grows with your streak, and one free rain day a week covers a missed day.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -35,8 +36,8 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>A plant that grows while you keep a daily streak. Press Water once a day: a seed becomes a sprout at 3 days,
-          a seedling at 7, a bush at 14, flowers at 30 and a tree at 100.</p>
+        <p>A plant that grows a little every single day you water it: a new leaf, a bud, a flower. A seed becomes a sprout
+          at 3 days, a seedling at 7, a bush at 14, flowers at 30 and a tree at 100.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -56,17 +57,25 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
       Your garden stays only in this browser.</p>
 
-    <section id="garden" class="garden" aria-label="Your garden">
-      <div id="plant" class="garden-plant" aria-hidden="true">🟫</div>
+    <section id="garden" class="play-stage garden" aria-label="Your garden">
+      <div id="scene" class="garden-scene">
+        <span class="garden-sun" aria-hidden="true"></span>
+        <span class="garden-cloud" aria-hidden="true"></span>
+        <svg id="plant" class="garden-plant" viewBox="0 0 240 240" role="img" aria-label="Your plant"></svg>
+        <span id="visitor" class="garden-visitor" aria-hidden="true" hidden></span>
+        <div id="drops" class="garden-drops" aria-hidden="true"></div>
+      </div>
       <p id="stage" class="garden-stage">Bare soil</p>
       <p id="growth" class="garden-growth"></p>
+      <div class="garden-meter" aria-hidden="true"><span id="meter"></span></div>
+      <p class="actions"><button id="water" class="play-big" type="button">💧 Water</button></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
       <ul class="facts garden-numbers" aria-label="Your streak">
         <li id="streak">0 days</li><li id="best">Best: 0</li><li id="rain">Rain day: free this week</li>
       </ul>
       <ol id="week" class="garden-week" aria-label="The last 7 days"></ol>
-      <p class="actions"><button id="water" type="button">💧 Water</button></p>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
-      <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+      <div id="after" class="play-after" hidden></div>
+      <div id="share-box" class="code" hidden><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
     </section>
 
     <h2>Code example</h2>

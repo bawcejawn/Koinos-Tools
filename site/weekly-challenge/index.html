@@ -20,6 +20,7 @@
   <meta name="description" content="One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -55,18 +56,21 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads two files on this site, counted from public blocks.</p>
 
-    <section id="challenge" class="challenge" aria-label="Weekly challenge">
+    <section id="challenge" class="play-stage challenge" aria-label="Weekly challenge">
       <p id="status" class="result" role="status" aria-live="polite">Loading this week's goal…</p>
+      <button id="retry" type="button" class="secondary" hidden>Try again</button>
       <div id="goal" hidden>
         <p class="challenge-icon" id="icon" aria-hidden="true"></p>
         <h2 class="challenge-title" id="title"></h2>
         <p class="challenge-says" id="says"></p>
-        <div class="challenge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="fill"></span></div>
+        <div class="challenge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="fill"></span><i id="runner" aria-hidden="true">🏃</i><i id="due" title="Where the bar should be by now" hidden></i></div>
         <p class="challenge-words" id="words"></p>
+        <p class="challenge-pace" id="pace"></p>
         <p class="challenge-when" id="when"></p>
         <h3>How you can help</h3>
         <p class="challenge-help" id="help"></p>
         <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <p id="after" class="actions"></p>
         <h3>Past weeks</h3>
         <ul class="challenge-past" id="past"></ul>
       </div>
