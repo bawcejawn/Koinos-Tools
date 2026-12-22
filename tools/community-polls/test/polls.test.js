@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  checkPollAction, describeItem, describePoll, normalizeItem, normalizeSettings, normalizeUpgrade, readOpenForm, readSetupForm,
+  NEW_POLLS_ON_MAINNET, PAUSED_NOTE, RESULTS_NOTE, TEMPLATE_SHA256, checkPollAction, deployPoll, describeItem, describePoll, normalizeItem, normalizeSettings, normalizeUpgrade, provesSetup, readOpenForm, readSetupForm,
 } from '../src/polls.js';
 
 const OWNER = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -116,4 +116,19 @@ test('checks: on mainnet a token off the verified list needs the risk box', () =
   assert.equal(v({ allowUnverified: true }), 1);
   assert.equal(v({ verified: [TOKEN] }), 1);
   assert.equal(checkPollAction({ ...base, network: 'mainnet', action: 'open', token: '' }), 0, 'a one-wallet question runs no token code');
+});
+
+test('a poll whose set-up is not proven says so, and new polls on mainnet are paused while the newest build can\'t prove it', async () => {
+  const calm = { announcedAt: 0, allowedUntil: 0 };
+  assert.equal(describePoll(poll.settings, calm, 1).lines[0], RESULTS_NOTE);
+  assert.ok(!describePoll(poll.settings, calm, 1, true).lines.includes(RESULTS_NOTE));
+  assert.match(RESULTS_NOTE, /only as honest as whoever made it/);
+  assert.equal(provesSetup('bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0'), false);
+  assert.equal(provesSetup('00'.repeat(32)), false, 'unknown code never counts');
+  assert.equal(NEW_POLLS_ON_MAINNET, provesSetup(TEMPLATE_SHA256));
+  if (NEW_POLLS_ON_MAINNET) return;
+  // refused before the node or the wallet is asked anything
+  const never = async () => { throw new Error('asked'); };
+  await assert.rejects(deployPoll({ provider: { getChainId: never }, nodeUrl: 'http://x', signer: { getAddress: () => OTHER, signTransaction: never }, bytecode: new Uint8Array(4), network: 'mainnet', form: { name: 'A', owner: OWNER } }),
+    (e) => e.message === `${PAUSED_NOTE} Nothing was sent.`);
 });
