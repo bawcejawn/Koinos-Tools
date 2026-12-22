@@ -212,3 +212,26 @@ test('upload times: kept when they are block times, dropped otherwise, and check
   assert.equal(twice.length, 1);
   assert.equal(twice[0].time, 1_765_000_000_000);
 });
+
+test('an upgrade whose new fingerprint can not be read never keeps the old one', async () => {
+  const known = { ...base, index: { ...base.index, contracts: base.index.contracts.map((c) => (c.address === OLD ? { ...c, codeSha256: 'a'.repeat(64) } : c)) } };
+  const node = fakeNode();
+  let fails = 0;
+  const failing = (times) => async (method, params) => {
+    if (method === 'chain.invoke_system_call' && fails < times) { fails += 1; throw new Error('busy'); }
+    return node.call(method, params);
+  };
+  const lost = await refresh(known, { call: failing(Infinity), log: () => {}, pause: async () => {} });
+  assert.equal(lost.memory.index.contracts.find((c) => c.address === OLD).codeSha256, null, 'unknown, not the old code');
+  assert.deepEqual(checkMemory(lost.memory, { base }), []);
+  fails = 0;
+  const retried = await refresh(known, { call: failing(2), log: () => {}, pause: async () => {} });
+  assert.equal(retried.memory.index.contracts.find((c) => c.address === OLD).codeSha256, HASH, 'a busy node is asked again');
+
+  // An answer with no fingerprint in it is a lost read too, and the next refresh fills the hole.
+  const empty = async (method, params) => (method === 'chain.invoke_system_call' ? {} : node.call(method, params));
+  const hole = await refresh(known, { call: empty, maxBlocks: 100, log: () => {}, pause: async () => {} });
+  assert.equal(hole.memory.index.contracts.find((c) => c.address === OLD).codeSha256, null);
+  const healed = await refresh(hole.memory, { call: node.call, log: () => {}, pause: async () => {} });
+  assert.equal(healed.memory.index.contracts.find((c) => c.address === OLD).codeSha256, HASH);
+});

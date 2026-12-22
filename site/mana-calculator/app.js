@@ -216,7 +216,9 @@ $('plan').addEventListener('submit', (e) => {
   const count = Number($('plan-count').value.trim());
   answer.className = 'result';
   if (!row) {
-    answer.textContent = 'Pick an action first (costs are still loading, or add your own above).';
+    answer.textContent = costsFailed && !costsInfo
+      ? 'The measured costs did not load. Reload the page, or add your own cost above.'
+      : 'Pick an action first (costs are still loading, or add your own above).';
     return;
   }
   if (!Number.isInteger(count) || count < 1 || count > 100_000) {

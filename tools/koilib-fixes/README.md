@@ -46,7 +46,7 @@ from local-koinos; the kit now uses the Koinos Box KCS-4 token, whose calls cost
 In your own project (Node.js 22 or newer), install this repo at an exact tested commit:
 
 ```sh
-npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1
+npm install github:bawcejawn/Koinos-Tools#ba8c6a735e1dba54b777561efba3f23aa13e0eb5
 ```
 
 Then:

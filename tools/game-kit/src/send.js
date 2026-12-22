@@ -6,7 +6,8 @@
 // before the wallet opens is in checkGameAction, which reads nothing (easy to test).
 
 import { Contract, utils } from 'koilib';
-import { ADDRESS, checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
+import { signAndSend } from '../../kit/src/landed.js';
 import { GAME_KIT_ABI } from './abi.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
 import {
