@@ -64,7 +64,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     [PIE]: { symbol: 'PIE', name: 'Pie', decimals: 2, balance: 12_345n },
     [FAKE_KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8, balance: 5_000_000_000n },
   };
-  async function open({ clock = false, down = [], submitError = null, byNode = {} } = {}) {
+  async function open({ clock = false, down = [], submitError = null, byNode = {}, block = 'landed' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     if (clock) await page.clock.install();
@@ -97,7 +97,14 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
           return { receipt: { id: transaction.id, rc_used: '350000', reverted: false, events: [], logs: [] } };
         },
         'chain.get_head_info': { head_topology: { height: '100', id: '0x1220aa' } },
-        'block_store.get_blocks_by_height': () => ({ block_items: [{ block_id: '0x1220bb', block_height: '100', block: { transactions: submitted.map((x) => ({ id: x.id })) } }] }),
+        // The block's own receipts: 'landed', 'reverted' (the block refused what the node's first check took), or
+        // 'none' (a node that cannot show them).
+        'block_store.get_blocks_by_height': () => ({ block_items: [{
+          block_id: '0x1220bb',
+          block_height: '100',
+          block: { transactions: submitted.map((x) => ({ id: x.id })) },
+          ...(block === 'none' ? {} : { receipt: { transaction_receipts: submitted.map((x) => ({ id: x.id, reverted: block === 'reverted', rc_used: '350000', logs: block === 'reverted' ? ['insufficient rc'] : [] })) } }),
+        }] }),
       },
     });
     await page.goto(`${site}/`);
@@ -150,6 +157,26 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(problems, []);
     await context.close();
   });
+
+  for (const [block, words, where] of [['reverted', /node says the block refused it.*Check your balance or history.*insufficient rc/, '#send-status'], ['none', /could not show the block's result/, '#send-status']]) {
+    await t.test(`a send whose block ${block === 'reverted' ? 'reverted it' : 'result the node cannot show'} is never "Sent"`, async () => {
+      const { page, submitted, context } = await open({ block });
+      await page.fill('#key-input', wif);
+      await page.click('#open-key');
+      await page.waitForSelector('#wallet-card:not([hidden])');
+      await page.fill('#to', to);
+      await page.fill('#amount', '1');
+      await page.click('#review');
+      await page.waitForSelector('#sign:not([disabled])');
+      await page.click('#sign');
+      await page.waitForFunction(([sel, src]) => new RegExp(src).test(document.querySelector(sel).textContent), [where, words.source], { timeout: 30_000 });
+      assert.equal(submitted.length, 1, 'it was sent');
+      assert.doesNotMatch(await page.textContent('#send-status'), /^Sent/);
+      assert.ok(await page.isHidden('#check-card'), 'the box (and its "nothing was sent" Cancel) is gone');
+      assert.match(await page.getAttribute(where, 'class'), /\bbad\b/);
+      await context.close();
+    });
+  }
 
   await t.test('Sign sends one transfer, signed by this key; Disconnect wipes it', async () => {
     const { page, problems, submitted, context, requests } = await open();
@@ -378,6 +405,9 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#review');
     await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
     assert.match(await page.textContent('#check-warnings'), /Look-alike/);
+    // The headline counts the send's own checks too: never calmer than the warning under it (review 2026-12-22).
+    assert.match(await page.getAttribute('#verdict', 'class'), /\bdanger\b/);
+    assert.match(await page.textContent('#verdict'), /Do not sign/);
     await page.waitForTimeout(1000);
     assert.equal(await page.isDisabled('#sign'), true, 'Sign waits for the tick');
     await page.check('#risk-ok');
@@ -401,6 +431,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', '1');
     await page.click('#review');
     await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
+    assert.match(await page.getAttribute('#verdict', 'class'), /\bdanger\b/, `verdict: ${await page.textContent('#verdict')}`);
     await page.waitForTimeout(1000);
     assert.equal(await page.isDisabled('#sign'), true);
     await page.click('#cancel');
