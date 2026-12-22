@@ -65,7 +65,7 @@ export function readPeople(text) {
     }
     // "Ana 50" is almost always a name and an amount: as a name it would split the bill wrongly without a word.
     const missing = /^(\S*[^\s\d].*?)\s+(\d+[.,]\d+|\d{2,})$/.exec(line);
-    if (missing && !/^(table|person|guest|room|seat|team|group|no\.?|nr\.?|#)$/i.test(missing[1].split(/\s+/).at(-1))) throw new Error(`Is ${missing[2]} an amount? Put a colon before it, like "${cleanLabel(missing[1])}: ${missing[2]}". If it is part of the name, write it without the space.`);
+    if (missing && !/^(table|person|player|guest|room|seat|team|group|no\.?|nr\.?|#)$/i.test(missing[1].split(/\s+/).at(-1))) throw new Error(`Is ${missing[2]} an amount? Put a colon before it, like "${cleanLabel(missing[1])}: ${missing[2]}". If it is part of the name, write it without the space.`);
     const who = cleanLabel(line);
     if (!who) throw new Error(`Give each person a name ("${cleanNote(line, 30)}" has only an amount).`);
     people.push({ who, amount: null });

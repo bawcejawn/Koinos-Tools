@@ -2,6 +2,7 @@
 #list-table[hidden] { display: none; }
 @media (max-width: 600px) {
   /* Each invoice line becomes a small card: the description on its own row, then quantity, price and Remove. */
+  .invoice-lines { margin-top: 1rem; }
   .invoice-lines, .invoice-lines tbody { display: block; width: 100%; }
   .invoice-lines thead { display: none; }
   .invoice-lines tr {

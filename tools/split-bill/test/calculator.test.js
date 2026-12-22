@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
+import { koinPriceLine, sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
 
 const cents = (text) => BigInt(text.replace(/[,.]/g, ''));
 const sum = (r) => r.shares.reduce((a, s) => a + cents(s.amount), 0n);
@@ -72,4 +72,10 @@ test('dollar shares become KOIN at the price, never one for one', () => {
   assert.equal(k.total, '5760.00', 'the total is the sum of the shares, with no thousands commas');
   assert.equal(sharesInKoin(splitPlain({ total: '0.01', people: '1' }), 100).shares[0].amount, '0.01', 'never rounded down to nothing');
   for (const bad of [null, 0, NaN, -1]) assert.throws(() => sharesInKoin(split, bad), /price could not be read/);
+});
+
+test('the KOIN price line warns when little money sets the price', () => {
+  const split = { total: '110.00' };
+  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461), /^\$110\.00 is about 7115\.13 KOIN at \$0\.0155 per KOIN, right now\. .*press Split it\.$/);
+  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461, true), /Check this price first: little money is in the pools/);
 });

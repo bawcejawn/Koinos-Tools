@@ -2,12 +2,14 @@
 // copies the shares into the "Split a bill" form below, where a person still checks everything; for dollar amounts
 // it first reads the KOIN price (the only thing read here, and only on that press).
 // Every text is set with textContent.
-import { sharesInKoin, splitPlain } from '../lib/tools/split-bill/src/calculator.js';
+import { koinPriceLine, sharesInKoin, splitPlain } from '../lib/tools/split-bill/src/calculator.js';
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { plainError } from '../assets/errors.js';
 
 const $ = (id) => document.getElementById(id);
 let last = null;
+// The line about the KOIN price is only true for the amounts it filled in.
+const dropNote = () => { $('koin-note').hidden = true; };
 let pressed = false; // after the first Work it out, sums update as the person types
 
 function work() {
@@ -35,6 +37,7 @@ function work() {
 }
 
 for (const id of ['calc-total', 'calc-tip', 'calc-people']) $(id).addEventListener('input', () => { if (pressed) work(); });
+for (const id of ['total', 'people', 'token-pick', 'calc-total', 'calc-tip', 'calc-people', 'calc-money']) $(id).addEventListener('input', dropNote);
 $('calc-go').addEventListener('click', () => { pressed = true; work(); });
 $('calc-koin').addEventListener('click', async () => {
   if (!last) return;
@@ -48,9 +51,10 @@ $('calc-koin').addEventListener('click', async () => {
       // 86.40 dollars is not 86.40 KOIN: the shares are changed at the KOIN price of this moment.
       note.className = 'result';
       note.textContent = 'Reading the KOIN price…';
-      const { price } = await readKoinUsd({ url: 'https://api.koinos.io' });
+      const { price, thin } = await readKoinUsd({ url: 'https://api.koinos.io' });
+      if (last !== split) throw new Error('The bill changed while the price was read. Press the button again.');
       koin = sharesInKoin(split, price);
-      said = `$${split.total} is about ${koin.total} KOIN at $${Number(price.toPrecision(3))} per KOIN, right now. The shares are filled in below: add who gets paid back, then press Split it.`;
+      said = koinPriceLine(split, koin, price, thin);
     }
     // Amounts are copied as text (the KOIN form checks them again); nothing is sent.
     $('token-pick').value = 'KOIN';

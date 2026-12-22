@@ -124,6 +124,8 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     const koin = Number(await page.inputValue('#total'));
     assert.ok(koin > 7000 && koin < 7250, `110 dollars is about 7,115 KOIN, got ${koin}`);
     assert.match(await page.textContent('#koin-note'), /^\$110\.00 is about [\d.]+ KOIN at \$0\.0155 per KOIN/);
+    await page.fill('#total', '7000');
+    assert.ok(await page.isHidden('#koin-note'), 'the price line goes when the amounts are changed by hand');
     await page.unroute('https://api.koinos.io/**', priced);
     await page.selectOption('#calc-money', 'koin');
     await page.click('#calc-koin');

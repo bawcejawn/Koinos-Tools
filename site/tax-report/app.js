@@ -104,14 +104,28 @@ function show() {
   say(`Done: ${rows.length} row${rows.length === 1 ? '' : 's'} for ${year}. Nothing was signed or sent.`, 'ok');
 }
 
+// One report at a time, from the @name look-up to the last page, so a report never lands under another address.
 async function make() {
   if (state.busy) return;
+  state.busy = true;
+  ui.make.disabled = true;
+  try {
+    await makeReport();
+  } finally {
+    state.busy = false;
+    ui.make.disabled = false;
+  }
+}
+
+async function makeReport() {
   let owner = ui.address.value.trim();
   const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
   try {
     if (owner.startsWith('@') && choice === 'mainnet') {
       say('Looking up the @name…');
-      owner = (await resolveInput(owner, { url: NODES.mainnet, chainId: MAINNET_CHAIN_ID })).address;
+      const typed = owner;
+      owner = (await resolveInput(typed, { url: NODES.mainnet, chainId: MAINNET_CHAIN_ID })).address;
+      if (ui.address.value.trim() !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
       ui.address.value = owner;
     }
   } catch (e) {
@@ -123,9 +137,6 @@ async function make() {
     return say('Paste a Koinos wallet address (it starts with 1) or an @name, or press Connect wallet. Check for a typo.', 'bad');
   }
   const year = Number(ui.year.value);
-  if (state.busy) return; // pressed twice while the @name was looked up
-  state.busy = true;
-  ui.make.disabled = true;
   ui.result.hidden = true;
   try {
     say('Reading the lists…');
@@ -144,9 +155,6 @@ async function make() {
     show();
   } catch (e) {
     say(plainError(e, 'Could not make the report: '), 'bad');
-  } finally {
-    state.busy = false;
-    ui.make.disabled = false;
   }
 }
 

@@ -13,7 +13,7 @@ import { plainError } from '../assets/errors.js';
 const $ = (id) => document.getElementById(id);
 const NODES = Object.freeze({ mainnet: 'https://api.koinos.io', local: 'http://127.0.0.1:8280' });
 const PAY_BASE = new URL('../pay-links/', location.href).href;
-const state = { invoices: [], chain: new Map(), shown: null };
+const state = { invoices: [], chain: new Map(), shown: null, damaged: null };
 
 const params = new URLSearchParams(location.search);
 const network = $('network');
@@ -69,32 +69,32 @@ async function load() {
   }
   // The next save writes over the list, so one that could not be read whole is put aside first: nothing is lost.
   const putAside = () => {
+    state.damaged = text;
     try {
       localStorage.setItem(DAMAGED_KEY, text);
+      return 'The old list is kept: save it as a file below.';
     } catch {
-      // no room: the button below still has nothing newer to offer
+      return 'This browser has no room to keep the old list: save it as a file below before you close this page.';
     }
   };
   try {
     const { invoices, dropped } = await readList(text, { base: PAY_BASE });
     state.invoices = invoices;
     if (dropped) {
-      putAside();
-      say('list-status', `${dropped} saved invoice(s) could not be read and are not in the list. The old list is kept: save it as a file below.`, 'bad');
+      say('list-status', `${dropped} saved invoice(s) could not be read and are not in the list. ${putAside()}`, 'bad');
     }
   } catch {
     state.invoices = [];
-    putAside();
-    say('list-status', 'The saved list could not be read, so this one starts empty. The old list is kept: save it as a file below, or open a list file you saved.', 'bad');
+    say('list-status', `The saved list could not be read, so this one starts empty. ${putAside()} You can also open a list file you saved.`, 'bad');
   }
   showDamaged();
 }
 function showDamaged() {
-  let kept = null;
+  let kept = state.damaged; // this visit's, even when the browser had no room for it
   try {
-    kept = localStorage.getItem(DAMAGED_KEY);
+    kept ??= localStorage.getItem(DAMAGED_KEY);
   } catch {
-    kept = null;
+    // storage is blocked: only this visit's copy
   }
   $('damaged').hidden = !kept;
   return kept;

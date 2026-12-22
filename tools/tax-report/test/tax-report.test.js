@@ -151,6 +151,8 @@ test('a fake KOIN is never added to the real one, and is named by its address', 
   assert.match(koinlyCsv(rows), new RegExp(`,999,KOIN:${UP},`));
   assert.equal(taxRows(items, { skipJunk: true }).length, 1, 'junk sent to the wallet can be left out');
   assert.equal(taxRows(items, { skipJunk: true, notSpam: new Set([UP]) }).length, 2, 'unless the person said it is not junk');
+  const sold = [...items, item(3, 'x', ['swap'], [out(fake, 99900000000n), into(koin, 5n)])];
+  assert.equal(taxRows(sold, { skipJunk: true }).length, 3, 'a token that was also sold keeps its receipt, or the sale would have no source');
 });
 
 test('totals are exact, and KOIN comes first whatever else moved', () => {
@@ -170,7 +172,7 @@ test('a token with no readable decimals never puts raw units in the tax file', (
 test('entries a busy node could not date are asked for again before they are left out', async () => {
   const waits = [];
   let tries = 0;
-  const page = { items: [{ time: null }, { time: T('2025-05-01T00:00:00Z') }], next: null };
+  const page = { items: [{ kind: 'tx', id: '0x1', time: null }, { time: T('2025-05-01T00:00:00Z') }], next: null };
   const r = await collectYear(async () => page, 2025, {
     wait: async (ms) => waits.push(ms),
     redate: async (items) => { tries += 1; if (tries === 2) items[0].time = T('2025-06-01T00:00:00Z'); },
@@ -178,6 +180,8 @@ test('entries a busy node could not date are asked for again before they are lef
   assert.equal(r.items.length, 2);
   assert.equal(r.undated, 0);
   assert.deepEqual(waits, [1500, 3000]);
-  const never = await collectYear(async () => ({ items: [{ time: null }], next: null }), 2025, { wait: async () => {}, redate: async () => {} });
+  const never = await collectYear(async () => ({ items: [{ kind: 'tx', id: '0x1', time: null }], next: null }), 2025, { wait: async () => {}, redate: async () => {} });
   assert.equal(never.undated, 1);
+  const hopeless = await collectYear(async () => ({ items: [{ kind: 'unknown' }, { kind: 'tx', id: null, time: null }], next: null }), 2025, { wait: async () => assert.fail('nothing to ask again for'), redate: async () => {} });
+  assert.equal(hopeless.undated, 2, 'entries that can never have a date cost no waiting');
 });

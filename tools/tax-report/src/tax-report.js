@@ -44,7 +44,7 @@ export async function collectYear(loadPage, year, { maxEntries = LIMITS.maxEntri
   for (;;) {
     const page = await loadPage(before);
     read += page.items.length;
-    for (let n = 1; redate && n <= LIMITS.dateTries && page.items.some((i) => !i.time); n += 1) {
+    for (let n = 1; redate && n <= LIMITS.dateTries && page.items.some((i) => i.kind === 'tx' && i.id && !i.time); n += 1) {
       await wait(1500 * n);
       await redate(page.items);
     }
@@ -110,7 +110,11 @@ function splitShares(share, count) {
  */
 export function taxRows(items, { skipJunk = false, reports = new Map(), notSpam = new Set() } = {}) {
   const rows = [];
-  const kept = items.filter((i) => i.words && !i.words.failed && i.words.moves?.length && !(skipJunk && isSpamItem(i.words, { reports, notSpam })));
+  const real = items.filter((i) => i.words && !i.words.failed && i.words.moves?.length);
+  // A token the wallet also sent or sold is not left out: a sale with no receipt would look like coins from nowhere.
+  const used = new Set(real.flatMap((i) => i.words.moves).filter((m) => m.direction === 'out').map((m) => m.token?.address).filter(Boolean));
+  const wanted = new Set([...notSpam, ...used]);
+  const kept = real.filter((i) => !(skipJunk && isSpamItem(i.words, { reports, notSpam: wanted })));
   const nameOf = namesFor(kept.flatMap((i) => i.words.moves));
   const side = (m) => (m ? { amount: readable(m.token) ? amountText(m) : '', symbol: nameOf(m.token), address: m.token?.address ?? '', raw: m.amount, token: m.token } : null);
   const koinIn = (...moves) => {

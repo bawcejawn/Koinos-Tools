@@ -139,7 +139,6 @@ function drawQr(text) {
 function pick(amount) {
   state.amount = amount;
   $('custom').value = '';
-  $('custom').value = '';
   for (const b of $('amount-buttons').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.amount === amount));
   tipLabel();
 }

@@ -89,8 +89,20 @@ ui.save.addEventListener('click', () => save());
 let busy = false;
 ui.showSpam.addEventListener('change', () => render());
 
+// One read at a time, from the @name look-up to the last answer, so a history never lands under another address.
 async function start() {
   if (busy) return;
+  busy = true;
+  ui.show.disabled = true;
+  try {
+    await readWallet();
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
+  }
+}
+
+async function readWallet() {
   const choice = ui.network.value;
   let url;
   try {
@@ -103,7 +115,9 @@ async function start() {
   try {
     if (owner.startsWith('@') && choice === 'mainnet') {
       say('Looking up the @name…');
-      owner = (await resolveInput(owner, { url, chainId: MAINNET_CHAIN_ID })).address;
+      const typed = owner;
+      owner = (await resolveInput(typed, { url, chainId: MAINNET_CHAIN_ID })).address;
+      if (ui.owner.value.trim() !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
       ui.owner.value = owner;
     }
   } catch (error) {
@@ -116,9 +130,6 @@ async function start() {
     say('Type or paste a valid Koinos wallet address (it starts with 1) or an @name. Check for a typo.', 'bad');
     return;
   }
-  if (busy) return; // pressed twice while the @name was looked up
-  busy = true;
-  ui.show.disabled = true;
   ui.results.hidden = true;
   try {
     say('Reading the lists…');
@@ -135,9 +146,6 @@ async function start() {
     ui.results.hidden = false;
   } catch (error) {
     say(plainError(error, 'Could not read the history: '), 'bad');
-  } finally {
-    busy = false;
-    ui.show.disabled = false;
   }
 }
 

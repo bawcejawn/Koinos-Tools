@@ -280,6 +280,6 @@ export function reminderText(inv, now = new Date()) {
 export function copyOf(inv, invoices, now = new Date()) {
   return {
     number: nextNumber(invoices, now), from: inv.from, billTo: inv.billTo, currency: inv.currency, issued: today(now), due: '',
-    note: inv.note, items: inv.items.map((it) => ({ ...it })), payTo: inv.pay?.to ?? '', payAmount: inv.pay?.amount ?? '',
+    note: inv.note, items: inv.items.map((it) => ({ ...it })), payTo: inv.pay?.to ?? '', payAmount: inv.currency.toUpperCase() === 'KOIN' ? '' : inv.pay?.amount ?? '', // a KOIN invoice asks for its own new total
   };
 }

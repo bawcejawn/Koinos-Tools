@@ -65,8 +65,20 @@ ui.network.addEventListener('change', showRows);
 ui.show.addEventListener('click', () => show());
 
 let busy = false;
+// One read at a time, from the @name look-up to the last answer, so results never land under another address.
 async function show() {
   if (busy) return;
+  busy = true;
+  ui.show.disabled = true;
+  try {
+    await readWallet();
+  } finally {
+    busy = false;
+    ui.show.disabled = false;
+  }
+}
+
+async function readWallet() {
   const choice = ui.network.value;
   let owner;
   let url;
@@ -75,7 +87,10 @@ async function show() {
     url = nodeUrl(choice);
     if (choice === 'mainnet' && ui.owner.value.trim().startsWith('@')) {
       say('Looking up the @name…');
-      ui.owner.value = (await resolveInput(ui.owner.value, { url, chainId: MAINNET_CHAIN_ID })).address;
+      const typed = ui.owner.value;
+      const { address } = await resolveInput(typed, { url, chainId: MAINNET_CHAIN_ID });
+      if (ui.owner.value !== typed) throw new Error('The wallet box changed while the @name was looked up. Press the button again.');
+      ui.owner.value = address;
     }
     owner = await checkAddress(ui.owner.value);
     if (choice !== 'mainnet') venues = await testVenues();
@@ -83,9 +98,6 @@ async function show() {
     say(error.message, 'bad');
     return;
   }
-  if (busy) return; // pressed twice while the @name was looked up
-  busy = true;
-  ui.show.disabled = true;
   ui.results.hidden = true;
   try {
     say('Connecting to the node…');
@@ -100,9 +112,6 @@ async function show() {
     say(`Done: ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     say(plainError(error, 'Could not read the positions: '), 'bad');
-  } finally {
-    busy = false;
-    ui.show.disabled = false;
   }
 }
 

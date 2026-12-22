@@ -160,6 +160,11 @@ test('upgrades: money still waiting per currency, a reminder to copy, copy an ol
   assert.match(reminderText(b, NOW), /due on 2026-12-20\./);
   const copy = copyOf(a, [b, a], NOW);
   assert.deepEqual([copy.number, copy.issued, copy.due, copy.billTo, copy.items.length, copy.payTo], ['2026-003', '2026-12-11', '', 'Sam\'s Bakery', 2, JO]);
+  const koin = await design({ currency: 'KOIN', payTo: JO, items: [{ what: 'x', price: '100' }] }, ids[1]);
+  assert.equal(koin.pay.amount, '100');
+  const again = copyOf(koin, [koin], NOW);
+  again.items[0].price = '50';
+  assert.equal((await design(again, ids[2])).pay.amount, '50', 'a copied KOIN invoice asks for its own total, not the old one');
   copy.items[0].what = 'changed';
   assert.equal(a.items[0].what, 'Logo', 'the old invoice is untouched');
 });

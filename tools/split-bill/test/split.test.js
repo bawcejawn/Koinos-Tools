@@ -57,7 +57,7 @@ test('readPeople: one per line, names and fixed amounts, no doubles, at most 20'
   assert.throws(() => readPeople(''), /Add the people/);
   assert.throws(() => readPeople('Sam\nsam'), /twice/);
   for (const line of ['Ana 50', 'Mary Jane 12.50', 'Lee 7.5']) assert.throws(() => readPeople(line), /Put a colon before it/, line);
-  assert.deepEqual(readPeople('Table 12\nPlayer1').map((p) => p.who), ['Table 12', 'Player1'], 'names with a number still work');
+  assert.deepEqual(readPeople('Table 12\nPlayer1\nPlayer 10').map((p) => p.who), ['Table 12', 'Player1', 'Player 10'], 'names with a number still work');
   assert.throws(() => readPeople('12'), /Give each person a name/);
   assert.throws(() => readPeople('Bad: abc'), /not an amount/);
   assert.throws(() => readPeople('Neg: -5'), /not an amount/);

@@ -143,6 +143,25 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('the box changed while an @name is looked up: no report lands under another wallet', async () => {
+    const { page, errors, context } = await open(`?year=${Y}`);
+    let letGo;
+    const held = new Promise((r) => { letGo = r; });
+    await page.route('https://api.koinos.io/**', async (route) => { await held; return route.fallback(); });
+    await page.fill('#address', '@my-shop');
+    await page.click('#make');
+    await page.waitForFunction(() => /Looking up/.test(document.querySelector('#status').textContent));
+    assert.ok(await page.isDisabled('#make'), 'one report at a time, from the look-up on');
+    await page.fill('#address', '@someone-else');
+    letGo();
+    await page.waitForFunction(() => /box changed/.test(document.querySelector('#status').textContent));
+    assert.equal(await page.inputValue('#address'), '@someone-else', 'what the person typed stays');
+    assert.ok(await page.isHidden('#result'));
+    assert.ok(await page.isEnabled('#make'));
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
   await t.test('a bad address is caught before any node call', async () => {
     const { page, calls, context } = await open('');
     await page.fill('#address', `${ME.slice(0, -1)}0`);
