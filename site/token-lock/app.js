@@ -665,7 +665,7 @@ $('fingerprint').textContent = TEMPLATE_SHA256;
 const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.';
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
-if (params.get('rpc')) {
+if (isLocalNode(params.get('rpc'))) { // a stranger's node is never picked, so nothing on the page reads from it
   $('network').value = 'custom';
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
@@ -675,6 +675,6 @@ loadCode();
 if (ADDRESS.test(params.get('lock') ?? '')) {
   $('locker').value = params.get('lock');
   // A stranger's node named in the link is never opened by itself: it could describe a real contract falsely.
-  if (!params.get('rpc') || isLocalNode($('custom-url').value)) openLocker();
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openLocker();
   else say('lock-status', OTHER_NODE_LINK, 'bad');
 }

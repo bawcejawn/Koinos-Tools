@@ -376,7 +376,7 @@ $('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSta
 if (ADDRESS.test(params.get('station') ?? '')) {
   fillStationPick(params.get('station'));
   // A stranger's node named in the link is never opened by itself: it could describe a real station falsely.
-  if (!params.get('rpc') || isLocalNode($('custom-url').value)) openStation();
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openStation();
   else say('look-status', 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.', 'bad');
 } else if (knownStations().length) {
   fillStationPick(knownStations()[0].address);
