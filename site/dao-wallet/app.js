@@ -131,7 +131,7 @@ async function showTreasury(dw) {
     el('span', { class: 'dw-label', text: `${plain(dw.info.name)} holds` }),
     el('span', { class: 'dw-big', text: amount(t.treasury) }),
     el('span', { class: 'hint', text: `A single payment can be up to ${amount(most)} right now. To add money, send tokens to ${dw.address}.` }),
-    t.locked > 0n ? el('span', { class: 'hint', text: `Not counted: ${amount(t.locked)} that members locked to vote (always theirs).` }) : null));
+    t.locked > 0n ? el('span', { class: 'hint', text: `It also keeps ${amount(t.locked)} that members put down to vote. That is theirs and goes back to them.` }) : null));
 }
 
 async function openWallet() {
@@ -151,9 +151,12 @@ async function openWallet() {
   state.dw = { net, address, info: d.info, meta, risky, unsafe: unsafe || unchecked, checked: new Set([d.info.token, ...(named ?? [])]) };
   if (unsafe || unchecked) {
     const warn = el('div', { class: 'answer danger' }, el('p', {}, el('strong', { text: unsafe
-      ? `DANGER: don't send tokens to ${plain(d.info.name)}. Its address gave someone permission to take tokens from it before it was set up.`
-      : `Not checked: this node could not show every permission ${plain(d.info.name)}'s address may have given. Don't send it tokens until it can be checked.` })));
-    if (unsafe) warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` }))));
+      ? `DANGER: don't use this DAO wallet ("${plain(d.info.name)}"). Before it was set up, its address gave someone permission to take tokens from it.`
+      : `Not checked yet: this node could not show every permission this DAO wallet ("${plain(d.info.name)}") may have given. Don't send it tokens until it can be checked.` })));
+    if (unsafe) {
+      warn.append(el('ul', {}, ...perms.rows.slice(0, 10).map((r) => el('li', { text: `${r.spender} may take ${r.unlimited ? 'ALL its' : `up to ${formatAmount(r.value, r.token?.decimals ?? 0)}`} ${plain(r.token?.symbol || r.token?.address || 'tokens', 40)}.` }))));
+      warn.append(el('p', { text: 'What to do: send it nothing. If your group already sent tokens, vote them out to a safe wallet now. Ask whoever made it to make a new one on this page, from a brand new account.' }));
+    }
     else warn.append(el('p', {}, 'Try again later, or check its address on the ', el('a', { href: '../allowances/', text: 'allowance checker' }), '.'));
     $('rules').replaceChildren(warn);
     $('treasury').replaceChildren();
@@ -447,6 +450,7 @@ function actionButton(label, action, p, ctx, read) {
 
 async function showProposals(list, dw) {
   state.armed = null;
+  $('find-row').hidden = dw.unsafe || dw.info.proposalCount === 0n && list.length === 0;
   if (dw.unsafe) {
     $('proposals').replaceChildren(el('p', { class: 'hint bad', text: 'This DAO wallet is not safe to use: see the warning in step 1. Its payments are not shown.' }));
     $('share-box').hidden = true;
@@ -688,6 +692,10 @@ for (const id of ['custom-url', 'setup-account']) $(id).addEventListener('input'
 for (const id of ['title', 'link', 'pay-token', 'pay-to', 'pay-amount', 'days', 'delay', 'unverified-ok']) $(id).addEventListener('input', unreviewPropose);
 for (const id of ['new-name', 'new-token', 'new-threshold', 'new-quorum', 'new-min', 'new-max', 'new-pass', 'new-delay', 'new-window', 'new-cap', 'new-month', 'setup-unverified-ok', 'setup-confirm']) $(id).addEventListener('input', unreviewSetup);
 $('fingerprint').textContent = TEMPLATE_SHA256;
+$('path-open').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('dao-wallet').focus();
+});
 
 // The folded rules say in one line what they are set to, so nobody has to open them to know.
 function summarizeRules() {

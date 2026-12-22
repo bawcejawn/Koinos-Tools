@@ -446,6 +446,11 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       await page.click('#more-rules summary');
       await page.fill('#new-delay', '72');
       assert.match(await page.textContent('#rules-summary'), /72 hours to object/);
+      // without ?steps=all a visitor sees one step at a time: first the two ways in
+      await page.goto(`${base}/dao-wallet/`);
+      assert.equal(await page.isVisible('#path-new'), true);
+      assert.equal(await page.isVisible('#new-name'), false);
+      assert.equal(await page.isVisible('#find-row'), false, 'no payment search before a wallet is open');
       await shot(page, 'start');
       assert.deepEqual(errors, []);
       await page.close();
@@ -455,7 +460,8 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     {
       const { page, errors } = await openPage([{ name: 'Main', address: A }]);
       await page.goto(`${base}/dao-wallet/?steps=all&rpc=${encodeURIComponent(nodeUrl)}&wallet=${permitted}`);
-      await waitFor(page, 'rules', /DANGER: don't send tokens to Looks fine/);
+      await waitFor(page, 'rules', /DANGER: don't use this DAO wallet \("Looks fine"\)/);
+      assert.match(await page.textContent('#rules'), /What to do: send it nothing/);
       assert.match(await page.textContent('#rules'), new RegExp(dave.getAddress()));
       assert.equal(await page.locator('#rules .answer.good').count(), 0);
       assert.equal(await page.locator('.dw-big').count(), 0);

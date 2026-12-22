@@ -71,13 +71,16 @@
     </ol>
     <section class="step-card">
     <h3>1. Open your group's wallet</h3>
+    <div class="paths dw-paths" role="group" aria-label="What do you want to do?">
+      <a class="path-tile" href="#dao-wallet" id="path-open"><span class="path-icon" aria-hidden="true">🔗</span><strong>My group has one</strong><span>Paste its address below, or open the link someone shared.</span></a>
+      <a class="path-tile" href="?new=1" id="path-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures.</span></a>
+    </div>
     <div class="form">
       <label for="dao-wallet">DAO wallet address</label>
       <div class="row">
         <input id="dao-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open">Open</button>
       </div>
-      <p class="hint">Your group has no DAO wallet yet? <a href="?new=1" id="go-new">Make one in step 2</a>.</p>
       <label for="wallet">Your wallet (to vote or ask)</label>
       <div class="row">
         <select id="wallet"><option value="">Connect first</option></select>
@@ -105,7 +108,7 @@
     <section class="step-card" data-wizard-param="new">
     <h3>2. Make a wallet for your group</h3>
       <ol class="dw-howto">
-        <li>In Kondor, add a <strong>new account</strong> and send it KOIN for the set-up (that account becomes the DAO wallet and is never used for anything else).</li>
+        <li>In <a href="../which-wallet/">Kondor</a> (the Koinos wallet add-on for your browser), add a <strong>new account</strong> and send it KOIN for the set-up's Mana (it stays there). That account becomes the group's wallet, so it must be new and is never used for anything else.</li>
         <li>Connect, pick that new account below and fill in four things.</li>
         <li>Press <strong>Review</strong>, then <strong>Set up</strong>, and share the address with your group.</li>
       </ol>
@@ -152,7 +155,7 @@
     <h3>3. Vote and pay</h3>
     <p id="vote-status" class="result" role="status" aria-live="polite"></p>
     <div id="proposals"><p class="hint">Open your group's wallet in step 1 to see what it is voting on.</p></div>
-    <div class="row dw-find">
+    <div class="row dw-find" id="find-row" hidden>
       <button type="button" id="recent" class="secondary">Newest</button>
       <button type="button" id="older" class="secondary" hidden>Older</button>
       <label for="proposal-id">Payment number</label>
