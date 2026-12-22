@@ -72,6 +72,7 @@
         <div class="try-it">
         <div>
         <p class="actions"><button id="connect" type="button" data-kondor-only class="secondary">Connect Kondor</button></p>
+        <p id="connect-status" class="result" role="status" aria-live="polite"></p>
         <div class="form">
           <label for="for">Who asked (their name: it goes in the proof)</label>
           <input id="for" type="text" placeholder="Bob" autocomplete="off" maxlength="40">
@@ -88,6 +89,7 @@
           </div>
           <button id="sign" type="button" disabled>Sign</button>
         </div>
+          <p id="prove-status" class="result" role="status" aria-live="polite"></p>
         </div>
         <figure class="sample" data-until="proved" aria-label="An example of what the other person sees">
           <figcaption class="sample-tag">Example of what they see</figcaption>
@@ -96,7 +98,6 @@
           <ul><li><strong>Coins moved</strong><span>none</span></li><li><strong>Cost</strong><span>free</span></li></ul>
         </figure>
         </div>
-        <p id="prove-status" class="result" role="status" aria-live="polite"></p>
         <div id="proved" class="answer good" hidden>
           <p><strong>Your proof is ready. Send this link to the person who asked.</strong></p>
           <div class="code"><button type="button" class="copy" data-copy="proof-link">Copy</button><pre id="proof-link"></pre></div>

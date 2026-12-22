@@ -70,6 +70,7 @@
         <label for="calc-people">How many people, or their names (one per line; add an amount after a colon if someone had more)</label>
         <textarea id="calc-people" rows="4" placeholder="4&#10;or&#10;Sam&#10;Lee&#10;Ana: 30" spellcheck="false"></textarea>
         <button id="calc-go" type="button">Work it out</button>
+        <p id="calc-status" class="result" role="status" aria-live="polite"></p>
       </div>
       <figure id="look" class="sample live" data-until="calc-result" data-typed="Your bill so far" aria-label="What each person pays">
         <figcaption class="sample-tag">Example: 86.40 and a 15% tip</figcaption>
@@ -78,7 +79,6 @@
         <ul id="look-shares"></ul>
       </figure>
       </div>
-      <p id="calc-status" class="result" role="status" aria-live="polite"></p>
       <div id="calc-result" class="answer good" hidden>
         <ul id="calc-shares" class="findings"></ul>
         <p id="calc-sum" class="hint"></p>

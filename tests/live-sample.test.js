@@ -50,6 +50,13 @@ test('every example is labelled, holds nothing to press, and leaves for an eleme
   }
 });
 
+test('a message sits under its button, never below the picture (on a phone that is a screen away)', () => {
+  for (const { id, html } of pages.filter((p) => p.html.includes('live.css'))) {
+    const after = /<div class="try-it">[\s\S]*?<\/figure>\s*<\/div>\s*(<p [^>]*class="result"[^>]*>)/.exec(html);
+    assert.equal(after?.[1], undefined, `${id}: move the message into the form's column`);
+  }
+});
+
 test('live.js is text only: no HTML, no network, no storage, no wallet', () => {
   assert.doesNotMatch(code(read('site/assets/live.js')), /innerHTML|insertAdjacentHTML|fetch\(|localStorage|sessionStorage|kondor|import /i);
 });

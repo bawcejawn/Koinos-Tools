@@ -90,6 +90,7 @@
           <label for="note">Note (optional, stays in the link)</label>
           <input id="note" type="text" placeholder="Bread for Friday" autocomplete="off" maxlength="120">
           <button id="make-link" type="button">Make my link</button>
+          <p id="make-status" class="result" role="status" aria-live="polite"></p>
         </div>
         <figure id="look" class="sample live" data-until="made" data-typed="What they will see" aria-label="What the person who pays will see">
           <figcaption class="sample-tag">Example of what they see</figcaption>
@@ -101,7 +102,6 @@
           <p class="hint">Opening your link shows them <strong>Paid</strong> or <strong>Not paid yet</strong>, so you both know.</p>
         </figure>
         </div>
-        <p id="make-status" class="result" role="status" aria-live="polite"></p>
         <div id="made" class="answer good" hidden>
           <p><strong id="made-title"></strong></p>
           <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>

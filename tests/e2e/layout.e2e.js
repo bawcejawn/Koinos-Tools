@@ -120,6 +120,38 @@ test('phone: Home shows "What do you want to do?" on the first screen, and a fam
   }
 });
 
+// Found in review, 2026-12-22: on a phone the example picture sat between the button and its message, so a press
+// seemed to do nothing. Every page with an example beside its form is pressed here with the form as it opens.
+const PRESS = {
+  'gift-links': ['#send-check', '#send-status'], 'pay-links': ['#make-link', '#make-status'], 'wallet-proof': ['#connect', '#connect-status'],
+  'koincity-stakes': ['#show', '#status'], 'koinos-card': ['#make-card', '#make-status'], 'liquidity-positions': ['#show', '#status'],
+  'tax-report': ['#make', '#status'], 'wallet-profile': ['#check', '#status'], 'wallet-history': ['#show', '#status'],
+  'mana-budget': ['#check', '#status'], 'mana-calculator': ['#show-mana', '#status'], 'tip-jar': ['#make-jar', '#make-status'],
+  'split-bill': ['#calc-go', '#calc-status'], 'proof-of-when': ['#review', '#review-status'],
+};
+test('phone: the message of a press shows right by its button', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    for (const [id, [button, message]] of Object.entries(PRESS)) {
+      await page.goto(`${base}${id}/${id === 'proof-of-when' ? '?step=2' : ''}`);
+      await page.waitForTimeout(400);
+      await page.click(button);
+      await page.waitForFunction((m) => document.querySelector(m).textContent.trim() !== '', message, { timeout: 15_000 })
+        .catch(() => assert.fail(`${id}: no message after the press`));
+      const gap = await page.evaluate(([b, m]) => {
+        const [x, y] = [b, m].map((s) => document.querySelector(s).getBoundingClientRect());
+        return y.height ? y.top - x.bottom : null;
+      }, [button, message]);
+      assert.ok(gap !== null, `${id}: the message is on screen, not in a folded part`);
+      assert.ok(gap >= 0 && gap < 200, `${id}: the message is ${Math.round(gap)}px below its button`);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('Copy buttons copy: the ones in the page and the ones a script makes', async () => {
   const context = await browser.newContext();
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });

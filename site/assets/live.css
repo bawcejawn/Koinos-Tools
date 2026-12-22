@@ -61,3 +61,6 @@ ul.partners .partner-goal { font-size: 1.15rem; font-weight: 800; margin: 0 0 .1
 }
 /* Guided tour: a small picture of the page a stop talks about. */
 .tour-pic { display: block; width: 100%; max-width: 26rem; height: auto; margin: .8rem 0; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 22px rgba(40, 20, 90, .12); }
+/* The invoice's heading in the picture: a plain line, because it is not a real invoice yet. */
+.paper .paper-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 .25rem; }
+.try-it .result:empty { display: none; }

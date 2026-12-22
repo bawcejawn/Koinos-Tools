@@ -142,11 +142,11 @@ test('proof of when on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#where'), /Local test chain/);
     assert.ok(await page.locator('#check-card').isHidden(), 'no proof card without a proof link');
     await page.click('#review');
-    assert.match(await page.textContent('#status'), /Connect your wallet first/);
+    assert.match(await page.textContent('#review-status'), /Connect your wallet first/);
     await page.click('#connect');
     await page.waitForSelector('#wallet-status.good');
     await page.click('#review');
-    assert.match(await page.textContent('#status'), /Pick your file first/);
+    assert.match(await page.textContent('#review-status'), /Pick your file first/);
     await page.setInputFiles('#file', songFile);
     await page.waitForFunction((sha) => document.getElementById('file-status').textContent.includes(sha), SHA);
     await page.fill('#label', 'Mia <b>song</b>');

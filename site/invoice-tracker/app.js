@@ -209,10 +209,10 @@ function showPaper(inv) {
   $('paper-box').hidden = false;
 }
 
-// The invoice as it prints. Also the one that fills in beside the form (its heading is a plain line there).
-function drawPaper(paper, inv, status) {
+// The invoice as it prints. Also the one that fills in beside the form (a picture: its heading is a plain line there).
+function drawPaper(paper, inv, status, heading = 'h2') {
   const head = el('div');
-  head.append(el('h2', `Invoice ${inv.number}`));
+  head.append(el(heading, `Invoice ${inv.number}`, heading === 'h2' ? '' : 'paper-title'));
   if (status === 'paid' || status === 'overdue') head.append(el('span', STATUS_WORDS[status], `paper-stamp ${status}`));
   const meta = el('p', `Date ${inv.issued}${inv.due ? ` · Due ${inv.due}` : ''}`, 'paper-meta');
   const who = el('p');
@@ -260,9 +260,9 @@ function look() {
   const mine = { from: $('from').value.trim(), billTo: $('bill-to').value.trim() || '…', items: goodLines(), note: $('note').value.trim() };
   drawPaper($('look-paper'), {
     ...(typed ? mine : EXAMPLE), number: $('number').value.trim(), issued: $('issued').value, due: $('due').value, currency: $('currency').value.trim(), pay: null,
-  }, 'unpaid');
+  }, 'unpaid', 'p');
   const koin = $('pay-amount').value.trim();
-  if (typed && $('koin-box').open && /^\d+(\.\d+)?$/.test(koin)) $('look-paper').append(el('p', `Pay ${koin} KOIN with a Pay me link (added when you save).`));
+  if (typed && /^\d+(\.\d+)?$/.test(koin)) $('look-paper').append(el('p', `Pay ${koin} KOIN with a Pay me link (added when you save).`));
   return typed;
 }
 

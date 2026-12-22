@@ -66,6 +66,7 @@ test('invoice-tracker page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#total'), '350.25 USD');
     assert.match(await page.textContent('#look-paper'), /Total 350\.25 USD/, 'the invoice fills in beside the form');
     assert.equal(await page.textContent('#look .sample-tag'), 'Your invoice so far');
+    assert.equal(await page.locator('#look h2').count(), 0, 'a picture, not a heading on the page');
     await page.click('#save');
     await page.waitForSelector('#paper-box:not([hidden])');
     const paper = await page.textContent('#paper');

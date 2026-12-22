@@ -86,24 +86,24 @@ function withTimeout(promise, ms, message) {
 $('connect').addEventListener('click', async () => {
   show('prove');
   if (usingPocket()) {
-    say('prove-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
+    say('connect-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
     return;
   }
   if (!window.kondor) {
-    say('prove-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
+    say('connect-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
   }
-  say('prove-status', 'Waiting for Kondor… pick the account you want to prove.');
+  say('connect-status', 'Waiting for Kondor… pick the account you want to prove.');
   try {
     const accounts = await withTimeout(kondorAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
     $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
-    say('prove-status', 'Connected. Add a note, check the message, then press Sign.', 'ok');
+    say('connect-status', 'Connected. Check the message, then press Sign.', 'ok');
     preview();
   } catch (e) {
-    say('prove-status', String(e?.message ?? e).slice(0, 200), 'bad');
+    say('connect-status', String(e?.message ?? e).slice(0, 200), 'bad');
   }
 });
 
@@ -198,6 +198,7 @@ try {
     $('challenge').value = asked.challenge;
     $('for').value = asked.asker;
     $('asked').hidden = false;
+    $('more-box').open = true; // the code they gave is in there
     // AB-140: say who asked, so a request someone passed on to you is easy to spot.
     $('asked').replaceChildren(el('p', { text: `${asked.asker ? `"${asked.asker}"` : 'Someone'} asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their name and code are filled in below, and go in the proof. Only sign if ${asked.asker ? 'they' : 'the person'} asked you directly.` }));
     show('prove');

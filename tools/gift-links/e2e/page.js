@@ -98,6 +98,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const before = await balance(bob.getAddress());
     await page.click('#send-now');
     await status(page, 'send-status', /Sent! 1\.25 \S+ arrived/);
+    assert.match(await page.textContent('#look-big'), /^… /, 'the picture does not keep the gift that was just sent');
     assert.equal(await balance(bob.getAddress()) - before, 125000000n);
     assert.equal(signed.length, 2, 'the free test run, then the real one');
     assert.equal(await page.locator('#send-status b, #send-lines b').count(), 0, 'the note is text');
@@ -168,6 +169,8 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     // the key left the address bar; the link opened again shows Claimed, with nothing to press
     assert.equal(new URL(page.url()).hash, '');
     await page.goto(`${site}?again=1${new URL(link).hash}`);
+    await page.waitForSelector('#open:not([hidden])');
+    assert.ok(await page.locator('#got-box').isHidden(), 'someone opening a gift sees no empty "Gifts I got" box');
     await page.waitForFunction(() => /Claimed:/.test(document.getElementById('gift-box').textContent));
     assert.equal(await page.isDisabled('#claim'), true);
     assert.deepEqual(problems, []);

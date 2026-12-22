@@ -63,6 +63,7 @@
         <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="check" type="button">Show profile</button>
       </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
       </div>
       <figure class="sample" data-until="result" aria-label="An example profile, not a real wallet">
         <figcaption class="sample-tag">Example, not your wallet</figcaption>
@@ -79,7 +80,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" class="profile" hidden>
         <div class="card" id="head-card">
           <h3 id="who"></h3>

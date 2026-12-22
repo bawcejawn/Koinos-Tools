@@ -93,7 +93,9 @@ function sendsLine(g) {
   if (!send) return null;
   const times = timesNow(g.available, send.median);
   if (times > 0n) return `You can send KOIN about ${times.toLocaleString()} time${times === 1n ? '' : 's'} right now.`;
-  return `Not enough Mana to send KOIN right now. The next send is ready ${whenText(waitFor(g, send.median))}.`;
+  const wait = waitFor(g, send.median);
+  if (wait === null) return 'This wallet needs more KOIN before it can send. Its Mana never gets high enough for one send.';
+  return `Not enough Mana to send KOIN right now. The next send is ready ${whenText(wait)}.`;
 }
 
 function showSummary() {
@@ -112,6 +114,7 @@ function showSummary() {
   }
   const answer = sendsLine(g);
   if (answer) box.append(el('p', { class: 'answer-big', text: answer }));
+  else if (costsFailed) box.append(el('p', { class: 'hint', text: 'What a send costs did not load, so this page cannot say how many you can do. Reload to try again.' }));
   box.append(el('p', {}, el('strong', { text: `${mana(g.now)} of ${mana(g.max)} (${g.percent}%)` }), currentLabel ? ` · ${currentLabel}` : ''));
   box.append(el('p', { text: g.msToFull === 0 ? 'Full. Mana you use now starts coming back right away.' : `Full again ${whenText(g.msToFull)}.` }));
   box.append(el('p', { text: `It comes back at ${mana(g.perHour)} an hour (${mana(g.perDay)} a day).` }));

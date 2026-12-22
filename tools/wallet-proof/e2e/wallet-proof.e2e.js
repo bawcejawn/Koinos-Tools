@@ -89,10 +89,10 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors, dialogs, asked } = await open(challengeUrl);
     assert.match(await page.textContent('#asked'), new RegExp(`"Bob" asked you to prove that ${me} is yours`));
     assert.equal(await page.inputValue('#challenge'), code);
+    assert.ok(await page.locator('#challenge').isVisible(), 'the code they gave is on screen');
     assert.equal(await page.inputValue('#for'), 'Bob');
     await page.click('#connect');
     await page.waitForSelector('#sign:not([disabled])');
-    await page.click('#more-box > summary');
     await page.fill('#note', 'Bake-off <b>prize</b>');
     const shown = await page.textContent('#message');
     assert.match(shown, new RegExp(`^Koinos wallet proof\\nWallet: ${me}\\nFor: Bob\\nNote: Bake-off <b>prize</b>\\nChallenge: ${code}\\nSigned: `));

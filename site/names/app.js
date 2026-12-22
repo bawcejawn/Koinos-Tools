@@ -7,7 +7,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ADDRESS, DEFAULT_NODES, checkAvailable, cleanName, lookupEverywhere, nameProblem, nameWarnings, namesOf } from '../lib/tools/names/src/names.js';
 import { NETWORKS, createName, describeError } from '../lib/tools/names/src/create.js';
 import { jobs } from '../assets/live.js';
-import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (a) => `https://koinosscan.com/address/${encodeURIComponent(a)}`;
@@ -196,7 +196,6 @@ function withTimeout(promise, ms, message) {
 }
 
 $('connect').addEventListener('click', async (event) => {
-  // Connect wallet in the header presses this too: show the part it connects. Not when the page only remembers.
   if (!event.walletRestore) pickJob('mine');
   if (!walletReady()) {
     say('create-status', 'Kondor was not found. On a computer, install the Kondor extension (link above) and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
@@ -209,6 +208,8 @@ $('connect').addEventListener('click', async (event) => {
     const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
+    // Connect wallet in the header presses this too: show the part it connects. Not when the page only remembers.
+    if (!lastAnswerFromMemory()) pickJob('mine');
     state.connected = address;
     $('connected').textContent = `Connected: ${address}`;
     say('create-status', 'Connected. Type the name you want and press Check name.', 'ok');

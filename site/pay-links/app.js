@@ -119,7 +119,7 @@ $('make-link').addEventListener('click', async () => {
 });
 
 // The payment page filling in beside the form. A picture only: the real request is checked by "Make my link".
-live($('link-form'), $('look'), () => {
+const lookAgain = live($('link-form'), $('look'), () => {
   const typed = anyTyped('to', 'amount', 'note');
   const symbol = $('token-pick').value === 'KOIN' ? 'KOIN' : 'your token';
   const amount = typed ? plainAmount($('amount').value) : '50';
@@ -313,6 +313,7 @@ $('connect').addEventListener('click', async () => {
         say('make-status', 'Connected. Type the address that gets paid, or press Connect Kondor to fill in yours.', 'ok');
       } else {
         if (!$('to').value.trim()) $('to').value = address; // "pay me": the connected wallet gets paid
+        lookAgain();
         say('make-status', 'Connected. Your address is filled in as the one that gets paid.', 'ok');
       }
     } else {

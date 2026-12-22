@@ -51,7 +51,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Press <strong>Connect wallet</strong>, or paste any Koinos address.</li>
-      <li>Type the Mana one action uses (the Mana calculator shows real costs), and pick a word for it.</li>
+      <li>Your action uses more or less than 0.03 Mana? Open <strong>Yours is different?</strong> and type it (the Mana calculator shows real costs).</li>
       <li>Press <strong>Check</strong>: you see the actions left now, a day, and the wait for one more.</li>
       <li>Copy the code example into your app to show the same line to your players.</li>
     </ol>
@@ -79,6 +79,7 @@
         </details>
         <button id="check" type="button">Check</button>
       </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
       </div>
       <figure class="sample live" data-until="result" aria-label="An example of the line in a game">
         <figcaption class="sample-tag">Example, inside a game</figcaption>
@@ -94,7 +95,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden></div>
     </section>
 

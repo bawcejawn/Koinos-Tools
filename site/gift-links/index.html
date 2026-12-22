@@ -69,6 +69,7 @@
       <section id="send" class="panel">
         <h2>Who are you surprising?</h2>
         <div class="try-it">
+        <div>
         <div class="form" id="send-form">
           <label for="send-to">Who gets it (an address or an @name)</label>
           <input id="send-to" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
@@ -92,6 +93,15 @@
           <input id="send-note" type="text" placeholder="Happy birthday!" autocomplete="off" maxlength="100">
           <button id="send-check" type="button">Send gift</button>
         </div>
+        <div id="send-preview" class="where" hidden>
+          <p><strong>Check before you sign</strong></p>
+          <ul id="send-lines"></ul>
+          <ul id="send-findings" class="findings"></ul>
+          <p id="send-danger-row" hidden><label><input id="send-danger-ok" type="checkbox"> I have read the red warning and still want to send this</label></p>
+          <p class="actions"><button id="send-now" type="button">Approve in Kondor</button> <button id="send-cancel" type="button" class="secondary">Cancel</button></p>
+        </div>
+        <p id="send-status" class="result" role="status" aria-live="polite"></p>
+        </div>
         <figure id="look" class="sample live" data-until="send-preview" data-typed="Your gift so far" aria-label="What your friend will get">
           <figcaption class="sample-tag">Example gift</figcaption>
           <div class="look-gift">
@@ -103,14 +113,6 @@
           <p class="hint">It lands in their wallet right away. They see it, with your note, under "Gifts I got" on this page.</p>
         </figure>
         </div>
-        <div id="send-preview" class="where" hidden>
-          <p><strong>Check before you sign</strong></p>
-          <ul id="send-lines"></ul>
-          <ul id="send-findings" class="findings"></ul>
-          <p id="send-danger-row" hidden><label><input id="send-danger-ok" type="checkbox"> I have read the red warning and still want to send this</label></p>
-          <p class="actions"><button id="send-now" type="button">Approve in Kondor</button> <button id="send-cancel" type="button" class="secondary">Cancel</button></p>
-        </div>
-        <p id="send-status" class="result" role="status" aria-live="polite"></p>
       </section>
 
       <details id="got-box">

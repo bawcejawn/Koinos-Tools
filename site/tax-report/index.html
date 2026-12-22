@@ -68,6 +68,7 @@
         <label class="inline"><input id="skip-junk" type="checkbox" checked> Leave out junk tokens sent to this wallet</label>
         <button id="make" type="button">Make report</button>
       </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
       </div>
       <figure class="sample" data-until="result" aria-label="An example report, not a real wallet">
         <figcaption class="sample-tag">Example, not your wallet</figcaption>
@@ -84,7 +85,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden>
         <div id="summary"></div>
         <p class="save-row">

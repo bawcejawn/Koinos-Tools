@@ -203,6 +203,7 @@ $('check').addEventListener('click', () => {
 
 if (params.get('network') === 'local') {
   $('network').value = 'local';
+  $('koin-bill').open = true;
   $('network').closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
 function showWhere() {

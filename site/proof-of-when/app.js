@@ -14,7 +14,7 @@ import { sendStamp } from '../lib/tools/proof-of-when/src/stamp.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  where: $('where'), connect: $('connect'), walletStatus: $('wallet-status'), network: $('network'),
+  where: $('where'), connect: $('connect'), walletStatus: $('wallet-status'), reviewStatus: $('review-status'), network: $('network'),
   file: $('file'), fileStatus: $('file-status'), label: $('label'), review: $('review'), reviewBox: $('review-box'),
   reviewLines: $('review-lines'), sign: $('sign'), status: $('status'), done: $('done'), proofLink: $('proof-link'), openProof: $('open-proof'),
   koinRow: $('koin-row'), koin: $('koin'), checkCard: $('check-card'), checkLabel: $('check-label'), checkStatus: $('check-status'), checkFile: $('check-file'), checkMatch: $('check-match'),
@@ -127,9 +127,10 @@ ui.review.addEventListener('click', () => {
     ui.reviewLines.replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
     ui.reviewBox.hidden = false;
     ui.sign.disabled = false;
+    say(ui.reviewStatus, '');
     say(ui.status, 'Read the box, then press Stamp it.');
   } catch (e) {
-    say(ui.status, e.message, 'bad');
+    say(ui.reviewStatus, e.message, 'bad'); // beside the button: step 3 is not on screen yet
   }
 });
 

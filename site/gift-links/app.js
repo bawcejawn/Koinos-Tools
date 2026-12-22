@@ -512,7 +512,7 @@ $('deploy').addEventListener('click', async () => {
 // ---- send a gift straight to a wallet (the default) ----
 
 function showOpenView() {
-  for (const id of ['send', 'got', 'link-gift', 'more-links', 'make']) $(id).hidden = true;
+  for (const id of ['send', 'got-box', 'link-gift', 'more-links', 'make']) $(id).hidden = true;
   $('open').hidden = false;
 }
 
@@ -654,6 +654,7 @@ $('send-now').addEventListener('click', async () => {
     sendState.gift = null;
     $('send-amount').value = '';
     $('send-note').value = '';
+    lookAgain();
   } catch (e) {
     if (sentId && !e?.revertedInBlock && (step === 'wait' || step === 'confirm')) {
       // The node took it: do not send it again before looking.
@@ -714,7 +715,7 @@ async function showGot() {
   say('got-status', r.gifts.length ? `${r.gifts.length} gift${r.gifts.length === 1 ? '' : 's'}${more}. They are already in your wallet.` : `No gifts yet${more}.`, r.gifts.length ? 'ok' : '');
 }
 // The gift filling in beside the form. A picture only: "Send gift" checks the real one and shows what you sign.
-live($('send-form'), $('look'), () => {
+const lookAgain = live($('send-form'), $('look'), () => {
   const typed = anyTyped('send-to', 'send-amount', 'send-note');
   const symbol = $('send-token-pick').value === 'KOIN' ? 'KOIN' : 'your token';
   $('look-big').textContent = `${typed ? plainAmount($('send-amount').value) ?? '…' : '20'} ${symbol}`;

@@ -67,6 +67,7 @@
     <div data-job="find">
     <h3>Whose name is it?</h3>
     <div class="try-it">
+    <div>
     <form id="lookup" class="form">
       <label for="q">@name or Koinos address</label>
       <div class="row">
@@ -74,6 +75,8 @@
         <button type="submit">Look up</button>
       </div>
     </form>
+    <p id="look-status" class="result" role="status" aria-live="polite"></p>
+    </div>
     <figure id="look" class="sample live" aria-label="An example answer, not a real name">
       <figcaption class="sample-tag">Example answer</figcaption>
       <p class="sample-big">@ana</p>
@@ -81,7 +84,6 @@
       <p>✓ Both public nodes agree.</p>
     </figure>
     </div>
-    <p id="look-status" class="result" role="status" aria-live="polite"></p>
     <div id="look-result"></div>
     <p class="hint-inline">About to send to someone? The <a href="../address-book/">address check</a> also looks up @names,
       and compares the address with the ones you saved.</p>
