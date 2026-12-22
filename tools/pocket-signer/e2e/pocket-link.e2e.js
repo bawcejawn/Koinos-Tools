@@ -365,4 +365,29 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     assert.equal(await p1.getAttribute('#connect', 'data-got'), me.getAddress());
     await fresh.close();
   });
+
+  for (const slow of [false, true]) {
+    await t.test(`the big "see your own" button connects with Pocket Signer and fills the page${slow ? ', also after 3 minutes' : ''}`, async () => {
+      const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await fresh.route('**/*', (route) => (route.request().url().startsWith(pocket) || route.request().url().startsWith(tools) ? route.continue() : route.abort('internetdisconnected')));
+      const p1 = await fresh.newPage();
+      if (slow) await p1.clock.install();
+      await p1.goto(toolsUrl('wallet-history/'));
+      await p1.click('.connect-button');
+      const [signer] = await Promise.all([fresh.waitForEvent('page'), p1.click('.connect-cta #kondor-pocket')]);
+      await signer.waitForSelector('#share-card:not([hidden])');
+      if (slow) {
+        await p1.clock.fastForward(180_000);
+        await p1.waitForFunction(() => /did not answer/.test(document.querySelector('.connect-cta').textContent));
+      }
+      await signer.fill('#key-input', me.getPrivateKey('wif'));
+      await signer.click('#open-key');
+      await signer.waitForSelector('#share-yes:not([disabled])');
+      await signer.click('#share-yes');
+      await p1.waitForFunction((a) => document.querySelector('[data-wallet-cta]').value === a, me.getAddress());
+      await p1.waitForSelector('.connect-cta.connected');
+      assert.equal(await p1.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), 'pocket');
+      await fresh.close();
+    });
+  }
 });

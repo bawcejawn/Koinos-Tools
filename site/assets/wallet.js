@@ -276,12 +276,13 @@ function askKondor(kondor) {
 // A Connect press gets a Cancel button and stops by itself after CONNECT_WAIT_MS, so the page is never
 // greyed out for long. Buttons the page greys while it waits stay grey until then: a page's own busy rule
 // (one action at a time) is never overridden, or a press could silently do nothing.
+let waitBeside = null; // the page's "see your own" button, while it presses the header's
 function watchConnectClicks() {
   document.addEventListener('click', (event) => {
     if (event.walletRestore || pocketAsked()) return;
     const button = event.target.closest?.('#connect, #connect-kondor, .wallet-row button.connect');
     if (!(button instanceof HTMLButtonElement)) return;
-    showKondorWait(button);
+    showKondorWait(waitBeside ?? button);
   }, true);
 }
 
@@ -300,7 +301,10 @@ async function keepPocket(answer) {
   if (list.length) useWallet('pocket');
   if (list.length) connected('koinos', list[0]);
   const own = pageButton('koinos');
-  if (list.length && own && Date.now() - asked > PAGE_GAVE_UP_MS) setTimeout(() => pressQuietly('koinos', own, { byPerson: true }), 0);
+  if (list.length && Date.now() - asked > PAGE_GAVE_UP_MS) {
+    if (own) setTimeout(() => pressQuietly('koinos', own, { byPerson: true }), 0);
+    else fillPage(list[0], { replace: true });
+  }
   return list.map((address) => ({ address, name: '' }));
 }
 
@@ -455,7 +459,15 @@ function addConnectPrompts() {
       note.textContent = `Showing ${short(address)}. Type another address below to look it up instead.`;
       note.title = address;
     };
-    button.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button.connect')?.click());
+    // The header does the connecting, but it is folded away: the waiting box, with Cancel and Use Pocket Signer, shows here.
+    button.addEventListener('click', () => {
+      waitBeside = button;
+      try {
+        document.querySelector(`.wallet-row[data-chain="koinos"] button.${tryingPocket ? 'pocket-connect' : 'connect'}`)?.click();
+      } finally {
+        waitBeside = null;
+      }
+    });
     document.addEventListener('koinos-tools:wallet', (e) => { if (e.detail?.chain === 'koinos') showMine(e.detail.address); });
     document.addEventListener('koinos-tools:wallet-error', (e) => { note.textContent = e.detail?.message ?? 'Could not connect.'; });
     at.before(box);

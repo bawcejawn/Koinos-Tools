@@ -108,4 +108,22 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
       await page.close();
     });
   }
+
+  await t.test('the big "see your own" button: the wait shows right there, with Cancel and Use Pocket Signer (it looked dead)', async () => {
+    const { page, errors } = await open('portfolio/');
+    await page.clock.install();
+    await page.click('.connect-button');
+    assert.ok(await page.locator('.connect-cta #kondor-wait').isVisible());
+    await page.click('#kondor-cancel');
+    await page.waitForFunction(() => /Cancelled/.test(document.querySelector('.connect-cta .hint[aria-live]').textContent));
+    await page.click('.connect-button');
+    await page.waitForSelector('.connect-cta #kondor-pocket');
+    await page.clock.fastForward(10_000);
+    await page.waitForSelector('.connect-cta #kondor-install');
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('.connect-cta #kondor-pocket')]);
+    assert.equal(page.context().pages().length, 2, 'one tab');
+    assert.deepEqual(errors, []);
+    await popup.close();
+    await page.close();
+  });
 });
