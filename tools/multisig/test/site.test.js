@@ -39,3 +39,14 @@ test('the site build copies the tool code and the built template; a publish buil
   assert.ok(pages.indexOf('npm run build:multisig-contract') < pages.indexOf('npm run build:site'));
   assert.ok(fullCheckRunsScript('test:multisig'), 'npm run full-check runs test:multisig');
 });
+
+test('mainnet: set-up refuses an address with a block-producing key, and opening a shared wallet shows one as danger', () => {
+  const lib = readFileSync(new URL('../src/multisig.js', import.meta.url), 'utf8');
+  const setup = lib.slice(lib.indexOf('export async function setupMultisig'), lib.indexOf('export async function sendAction'));
+  const at = setup.indexOf('await assertNoBlockKey(provider, wallet, { network, unclearIsFine: true })');
+  assert.ok(at > 0 && at < setup.indexOf('sendSetup('), 'checked before anything is signed');
+  const page = readFileSync(new URL('../../../site/multisig/app.js', import.meta.url), 'utf8');
+  assert.match(page, /await showAllowances\(\);\s*await showBlockKey\(\);/);
+  assert.match(page, /if \(!await hasBlockKey\(conn\(\)\.provider, wallet\)\) return;[\s\S]{0,60}level-danger/);
+  assert.match(page, /Could not check whether this wallet\\'s address has a block-producing key/);
+});
