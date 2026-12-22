@@ -21,6 +21,9 @@ import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode } from '../../kit/testing/pretend-node.js';
 import { exportSite } from '../src/export.js';
 import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
+// The same link from a small example site (A Few Pools / Knode Games style): its own test, run with this file so
+// `npm run test:pocket-signer` covers it.
+import './example-site.part.js';
 
 const SITE_DIR = fileURLToPath(new URL('../../../site/', import.meta.url));
 

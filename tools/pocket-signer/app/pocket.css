@@ -30,3 +30,5 @@
 .legal-links { margin-top: 1.5rem; font-size: .9rem; color: var(--muted, inherit); }
 main.legal { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 main.legal h3 { margin: 1rem 0 .3rem; font-size: 1.02rem; }
+.op-args { margin: .2rem 0 .4rem; padding-left: 1.1rem; font-size: .9rem; word-break: break-all; }
+body.needs-backup #fingerprint-box, body.needs-backup #send-card, body.needs-backup #proof-card { display: none !important; }
