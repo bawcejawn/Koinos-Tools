@@ -663,9 +663,16 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       try {
         await page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
       } catch (e) {
-        throw new Error(`#${id} never matched ${re}: it says "${await page.textContent(`#${id}`).catch(() => '?')}" (${e.message})`);
+        throw new Error(`#${id} never matched ${re}: it says "${await page.textContent(`#${id}`).catch(() => '?')}" (${e.message}). Page errors: ${errors.join(' | ') || 'none'}`);
       }
     };
+
+    // A link that names a stranger's node: nothing is asked of that node until the reader presses Open.
+    const asked = [];
+    await page.route('https://stranger.example/**', (r) => { asked.push(r.request().url()); return r.abort(); });
+    await page.goto(`${base}multisig/?steps=all&rpc=https%3A%2F%2Fstranger.example&wallet=${MS}`);
+    await statusIs('ms-status', /This link names its own node/, 30_000);
+    assert.deepEqual(asked, []);
 
     // Step by step, as people see it: Review pressed too early says why in the step they are on.
     await page.goto(`${base}multisig/?step=3&network=local&rpc=${encodeURIComponent(nodeUrl)}`);

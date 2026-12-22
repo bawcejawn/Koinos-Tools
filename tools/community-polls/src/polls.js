@@ -12,9 +12,10 @@
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import {
-  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, chainNow, checkNetwork, describeError, formatAmount,
-  readTokenMeta, sha256Hex, signAndSend, timeLeft, unverifiedTokens,
+  ADDRESS, MAINNET_CHAIN_ID, NETWORKS, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
+  readTokenMeta, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, POLLS_ABI } from './abi.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
 

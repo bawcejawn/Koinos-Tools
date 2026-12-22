@@ -19,6 +19,7 @@ export async function rpc(url, method, params, { timeoutMs = 15_000, fetchFn = g
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res;
+  let body;
   try {
     res = await fetchFn(url, {
       method: 'POST',
@@ -26,18 +27,18 @@ export async function rpc(url, method, params, { timeoutMs = 15_000, fetchFn = g
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       signal: controller.signal,
     });
+    // The time limit covers the whole answer: one that starts and then stalls is given up too.
+    if (res.ok) body = await res.json().catch((e) => {
+      if (controller.signal.aborted) throw e;
+      return undefined; // not JSON
+    });
   } catch {
     throw new Error(controller.signal.aborted ? `The node did not answer within ${Math.round(timeoutMs / 1000)} seconds.` : 'Could not reach the node.');
   } finally {
     clearTimeout(timer);
   }
   if (!res.ok) throw new Error(`The node answered HTTP ${res.status}.`);
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    throw new Error('The node\'s answer is not JSON.');
-  }
+  if (body === undefined) throw new Error('The node\'s answer is not JSON.');
   if (body?.error) throw new Error(`The node said: ${String(body.error.message ?? 'error').slice(0, 200)}`);
   if (!body || typeof body !== 'object' || !('result' in body)) throw new Error('The node\'s answer is not JSON-RPC.');
   return body.result ?? {};

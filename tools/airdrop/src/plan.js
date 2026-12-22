@@ -191,7 +191,7 @@ export function reportCsv({ rows, batches, results = [], decimals, symbol }) {
     const s = String(v ?? '');
     // A spreadsheet must never run a cell as a formula (CSV injection).
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const out = [['address', `amount (${symbol})`, 'batch', 'status', 'transaction'].map(cell).join(',')];
   let i = 0;

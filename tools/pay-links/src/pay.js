@@ -153,6 +153,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   }
   // The receipt the block itself holds (not the one from sending, which the mempool made).
   const inBlock = await blockReceipt(provider, blockId, result.transactionId);
+  if (inBlock?.reverted) throw new Error(`The block reverted the payment, so nothing was paid (the Mana it used is still spent): ${(inBlock.logs ?? []).join('; ') || 'no reason given'}`);
   const paid = before.paid + arrivedInReceipt(inBlock, target);
   const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
   return { ...result, status, paid, confirmedBy: 'block' };

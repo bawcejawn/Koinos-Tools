@@ -118,7 +118,7 @@ export function eventsCsv(rows) {
   const cell = (v) => {
     let s = String(v ?? '');
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // never a formula in a spreadsheet
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [['transaction', 'contract', 'event', 'what it says', 'raw data'].join(',')];
   for (const r of rows) lines.push([r.tx ?? 'block reward', r.source, r.name, r.text, r.decoded ? '' : r.data].map(cell).join(','));
