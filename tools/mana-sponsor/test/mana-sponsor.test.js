@@ -362,9 +362,9 @@ test('station notices: announced code with its date, and a check that did not fi
   const upgrade = { pendingHash: TEMPLATE_SHA256, readyAt: BigInt(Date.UTC(2026, 11, 25, 21, 30)), expiresAt: BigInt(Date.UTC(2027, 0, 1, 21, 30)) };
   const [announced, ...none] = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: '' });
   assert.equal(none.length, 0);
-  assert.match(announced, /^🔧 New code is announced for this station: .*It can go in from 2026-12-25 21:30 UTC\. Until then the station keeps the code it has\.$/);
+  assert.match(announced, /^🔧 New code is announced for this station: .*It can go in from 2026-12-25 21:30 UTC \(\w{3}, Dec 2[56], \d{1,2}:\d{2}\s[AP]M your time\)\. Until then the station keeps the code it has\.$/);
   assert.ok(announced.includes(`${TEMPLATE} (fingerprint ${TEMPLATE_SHA256.slice(0, 12)}…), published by Koinos Tools`));
-  assert.match(stationNotices({ upgradeLevel: 'ready', upgrade })[0], /at any moment now, until 2027-01-01 21:30 UTC\./);
+  assert.match(stationNotices({ upgradeLevel: 'ready', upgrade })[0], /at any moment now, until 2027-01-01 21:30 UTC \(.* your time\)\./);
   const both = stationNotices({ upgradeLevel: 'announced', upgrade, allowanceWarning: ALLOWANCE_UNCHECKED });
   assert.equal(both.length, 2);
   assert.match(both[0], /^⚠️ This node could not check .*Don't buy a plan or send it KOIN/, 'the warning about money comes first');

@@ -5,6 +5,8 @@ import { formatAmount } from '../../token-launch/src/settings.js';
 import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus, UPGRADE_CODES } from './sponsor.js';
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+/** The same moment on the reader's own clock: "Fri, Dec 25, 4:30 PM your time". */
+const yourTime = (ms) => `${new Date(Number(ms)).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} your time`;
 /** Mana for people to read: 100,144 (whole above 100), 2.5 or 0.25 below; never a long tail of decimals. */
 export function manaEasy(v) {
   const n = BigInt(v ?? 0);
@@ -131,8 +133,8 @@ export function stationNotices(read) {
   if (read?.upgradeLevel === 'announced' || read?.upgradeLevel === 'ready') {
     const code = `${UPGRADE_CODES[u.pendingHash]} (fingerprint ${u.pendingHash.slice(0, 12)}…)`;
     out.push(read.upgradeLevel === 'announced'
-      ? `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in from ${when(u.readyAt)}. Until then the station keeps the code it has.`
-      : `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in at any moment now, until ${when(u.expiresAt)}.`);
+      ? `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in from ${when(u.readyAt)} (${yourTime(u.readyAt)}). Until then the station keeps the code it has.`
+      : `🔧 New code is announced for this station: ${code}, published by Koinos Tools. It can go in at any moment now, until ${when(u.expiresAt)} (${yourTime(u.expiresAt)}).`);
   }
   return out;
 }
