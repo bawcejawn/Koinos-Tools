@@ -49,13 +49,17 @@ export async function hasBlockKey(provider, address) {
   return Boolean(answer.result);
 }
 
-/** Refuses an address that has a block-producing key, or whose key can't be read. Mainnet only (test chains have no such contract). */
-export async function assertNoBlockKey(provider, address, { network = 'test', deps = {} } = {}) {
+/**
+ * Refuses an address that has a block-producing key, or whose key can't be read. Mainnet only (test chains have no such
+ * contract). unclearIsFine (set-up only, where the person holds the address's key): refuse only when a key is found.
+ */
+export async function assertNoBlockKey(provider, address, { network = 'test', unclearIsFine = false, deps = {} } = {}) {
   if (network !== 'mainnet') return;
   let found;
   try {
     found = await (deps.hasBlockKey ?? hasBlockKey)(provider, address);
   } catch {
+    if (unclearIsFine) return;
     throw new Error('Could not check whether this address has a block-producing key (the node did not give a clear answer). Try again in a minute. Nothing was sent.');
   }
   if (found) throw new Error('This address has a block-producing key, so VHP kept here is not safe. Don\'t use this address for it. Nothing was sent.');

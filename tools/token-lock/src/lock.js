@@ -871,7 +871,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, payerSigner, b
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token lock, and pick it. Nothing was sent.');
   // An allowance this account gave before would let its spender take the tokens locked here, forever.
   await checkSetupAccount(provider, locker, { network, tokens: extraTokens });
-  await assertNoBlockKey(provider, locker, { network });
+  await assertNoBlockKey(provider, locker, { network, unclearIsFine: true });
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ locker, bytecode, name })));
   const verify = (tx, extra) => verifySetupTransaction(tx, { locker, payer, operations }, { chainId, network, ...extra });
   const signWith = separate ? twoSigner(signer, payerSigner) : signer;

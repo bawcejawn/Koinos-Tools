@@ -115,6 +115,13 @@ test('block key: only "no public key record" (or an empty answer) means none; ev
   await assert.rejects(assertNoBlockKey({ readContract: async () => undefined }, ACCOUNT, { network: 'mainnet' }), /Could not check/);
 });
 
+test('block key at set-up: a key found refuses; an unclear answer does not stop the set-up', async () => {
+  const check = (reply) => withNode(() => reply, (provider) => assertNoBlockKey(provider, ACCOUNT, { network: 'mainnet', unclearIsFine: true }));
+  await assert.rejects(check(A_KEY), /has a block-producing key/);
+  await check(NO_KEY);
+  await check([200, { error: { code: -32603, message: 'other words' } }]);
+});
+
 test('block key: a test chain is never asked', async () => {
   await assertNoBlockKey({ readContract: () => assert.fail('asked') }, ACCOUNT);
 });
