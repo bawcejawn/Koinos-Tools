@@ -9,6 +9,7 @@ import {
 } from '../lib/tools/invoice-tracker/src/invoice-tracker.js';
 import { addTimes } from '../lib/tools/wallet-history/src/history.js';
 import { plainError } from '../assets/errors.js';
+import { live } from '../assets/live.js';
 
 const $ = (id) => document.getElementById(id);
 const NODES = Object.freeze({ mainnet: 'https://api.koinos.io', local: 'http://127.0.0.1:8280' });
@@ -130,7 +131,9 @@ function readLines() {
     return { what, qty, price };
   });
 }
+let lookAgain = null; // set once the page is ready: redraws the invoice beside the form
 function showTotal() {
+  lookAgain?.();
   let total = 0n;
   try {
     for (const line of readLines()) if (line.price.trim()) total += lineTotal(line);
@@ -178,6 +181,7 @@ async function save() {
       issued: $('issued').value, due: $('due').value, note: $('note').value, items: readLines(),
       payTo: koin ? $('pay-to').value.trim() : '', payAmount: $('pay-amount').value.trim(),
     }, { base: PAY_BASE });
+    if (state.invoices.some((x) => x.number === inv.number)) $('more-box').open = true; // where the number is
     if (state.invoices.some((x) => x.number === inv.number)) throw new Error(`You already have invoice ${inv.number}. Pick another number.`);
     state.invoices.unshift(inv);
     const kept = store();
@@ -194,10 +198,21 @@ async function save() {
 // ---- the printable invoice ----
 function showPaper(inv) {
   state.shown = inv.id;
-  const paper = $('paper');
-  const status = statusOf(inv, state.chain.get(inv.id));
+  drawPaper($('paper'), inv, statusOf(inv, state.chain.get(inv.id)));
+  $('copy-text').dataset.copyText = invoiceText(inv);
+  $('copy-text').dataset.label = 'Copy as text';
+  $('copy-link').hidden = !inv.pay;
+  if (inv.pay) {
+    $('copy-link').dataset.copyText = inv.pay.link;
+    $('copy-link').dataset.label = 'Copy pay link';
+  }
+  $('paper-box').hidden = false;
+}
+
+// The invoice as it prints. Also the one that fills in beside the form (a picture: its heading is a plain line there).
+function drawPaper(paper, inv, status, heading = 'h2') {
   const head = el('div');
-  head.append(el('h2', `Invoice ${inv.number}`));
+  head.append(el(heading, `Invoice ${inv.number}`, heading === 'h2' ? '' : 'paper-title'));
   if (status === 'paid' || status === 'overdue') head.append(el('span', STATUS_WORDS[status], `paper-stamp ${status}`));
   const meta = el('p', `Date ${inv.issued}${inv.due ? ` · Due ${inv.due}` : ''}`, 'paper-meta');
   const who = el('p');
@@ -225,14 +240,30 @@ function showPaper(inv) {
     paper.append(pay, el('p', inv.pay.link, 'paper-check'));
   }
   if (inv.note) paper.append(el('p', inv.note));
-  $('copy-text').dataset.copyText = invoiceText(inv);
-  $('copy-text').dataset.label = 'Copy as text';
-  $('copy-link').hidden = !inv.pay;
-  if (inv.pay) {
-    $('copy-link').dataset.copyText = inv.pay.link;
-    $('copy-link').dataset.label = 'Copy pay link';
-  }
-  $('paper-box').hidden = false;
+}
+
+const EXAMPLE = Object.freeze({
+  from: 'Ana, garden work', billTo: "Sam's Bakery", items: [{ what: 'Hedge trimmed', qty: '1', price: '80' }, { what: 'Plants', qty: '6', price: '4.50' }], note: 'Thank you!',
+});
+// Only lines whose numbers can be read; a half-typed one shows once it is whole.
+function goodLines() {
+  return readLines().filter((line) => {
+    try {
+      return (line.what.trim() || line.price.trim()) && line.price.trim() && lineTotal(line) >= 0n;
+    } catch {
+      return false;
+    }
+  });
+}
+function look() {
+  const typed = $('bill-to').value.trim() !== '' || $('from').value.trim() !== '' || readLines().some((l) => l.what.trim() || l.price.trim());
+  const mine = { from: $('from').value.trim(), billTo: $('bill-to').value.trim() || '…', items: goodLines(), note: $('note').value.trim() };
+  drawPaper($('look-paper'), {
+    ...(typed ? mine : EXAMPLE), number: $('number').value.trim(), issued: $('issued').value, due: $('due').value, currency: $('currency').value.trim(), pay: null,
+  }, 'unpaid', 'p');
+  const koin = $('pay-amount').value.trim();
+  if (typed && /^\d+(\.\d+)?$/.test(koin)) $('look-paper').append(el('p', `Pay ${koin} KOIN with a Pay me link (added when you save).`));
+  return typed;
 }
 
 // ---- the list ----
@@ -375,3 +406,4 @@ window.addEventListener('storage', async (e) => {
 await load();
 drawList();
 resetForm();
+lookAgain = live($('invoice-form'), $('look'), look);

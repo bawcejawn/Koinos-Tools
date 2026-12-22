@@ -66,7 +66,6 @@ function drawQuestions() {
 function drawPick() {
   const r = recommend(answers);
   $('pick').hidden = !r;
-  $('all-wallets').open = !r; // with a pick on the page, the full list is one tap away
   if (!r) return;
   $('pick-card').replaceChildren(card(r.pick));
   $('pick-why').textContent = r.why;

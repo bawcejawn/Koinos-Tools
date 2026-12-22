@@ -4,12 +4,13 @@
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
 import { KOIN, MAINNET_CHAIN_ID, checkPayee, parseAmount, readChainId, readRequestToken, typedAmount } from '../lib/tools/pay-links/src/request.js';
-import { buttonSnippet, buttonText, checkJar, jarLink, markdownSnippet, readJarLink, tipPayLink, tipRequest } from '../lib/tools/tip-jar/src/tip.js';
+import { buttonSnippet, buttonText, checkJar, jarLink, markdownSnippet, readAmounts, readJarLink, tipPayLink, tipRequest } from '../lib/tools/tip-jar/src/tip.js';
 import { loadBook, resolveInput } from '../lib/tools/address-book/src/address-book.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
 import { keepNodes } from '../assets/viewer.js';
+import { anyTyped, live } from '../assets/live.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
@@ -132,6 +133,23 @@ function drawQr(text) {
   for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (qr.isDark(r, c)) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
   $('qr-download').href = canvas.toDataURL('image/png');
 }
+
+// The button filling in beside the form. A picture only: the real one is checked when "Make my tip button" is pressed.
+live($('jar-form'), $('look'), () => {
+  const typed = anyTyped('to', 'title', 'amounts');
+  const symbol = $('token-pick').value === 'KOIN' ? 'KOIN' : 'your token';
+  const to = $('to').value.trim();
+  const name = /^@[a-z0-9.-]{1,32}$/i.test(to) ? to.slice(1) : '';
+  $('look-button').textContent = `🫙 ${buttonText({ title: $('title').value.trim() || (typed ? '' : 'Buy Sam a coffee'), name }, symbol)}`;
+  let amounts;
+  try {
+    amounts = readAmounts($('amounts').value);
+  } catch {
+    amounts = []; // half typed
+  }
+  $('look-amounts').replaceChildren(...amounts.map((a) => el('span', { text: `${a} ${symbol}` })));
+  return typed;
+});
 
 // ---- tip ----
 

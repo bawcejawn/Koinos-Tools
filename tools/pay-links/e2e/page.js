@@ -77,6 +77,8 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
       .catch(async (e) => { throw new Error(`${e.message}; status: ${await page.textContent('#make-status')}; ${problems.join(' | ')}`); });
     await page.fill('#amount', '2.50');
     await page.fill('#note', 'Two loaves <b>fresh</b>');
+    assert.equal(await page.textContent('#look-big'), 'Pay 2.50 your token', 'what they will see fills in while typing');
+    assert.equal(await page.textContent('#look-note'), '“Two loaves <b>fresh</b>”');
     await page.click('#make-link');
     await page.waitForSelector('#made:not([hidden])');
     link = await page.textContent('#made-link');

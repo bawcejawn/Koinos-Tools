@@ -20,6 +20,7 @@
   <meta name="description" content="Prove a Koinos wallet is yours by signing a short message in your own wallet. No coins move, no Mana is spent. Anyone can check the proof.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -52,9 +53,9 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li><strong>To ask someone:</strong> open <strong>Ask for proof</strong>, make a challenge link and send it to them.</li>
-      <li><strong>To prove:</strong> open the link (or this page), press <strong>Connect Kondor</strong>, add a note, then <strong>Sign</strong>.</li>
+      <li><strong>To prove:</strong> open the link (or this page), press <strong>Connect Kondor</strong>, say who asked, then <strong>Sign</strong>.</li>
       <li>Kondor shows the message. Read it and accept: nothing is sent and no Mana is spent.</li>
-      <li>Send the proof link back. The person who asked opens it and types their code: ✅ means proven.</li>
+      <li>Send the proof link back. The person who asked opens it and types their name and code: ✅ means proven.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only asks Kondor to sign a message that starts with "Koinos wallet proof", never a transaction. Never sign a message someone else wrote for you on another site.</p>
 
@@ -66,22 +67,37 @@
       </div>
 
       <section id="prove" class="panel">
+        <h2>Prove this wallet is yours</h2>
         <div id="asked" class="answer" hidden></div>
+        <div class="try-it">
+        <div>
         <p class="actions"><button id="connect" type="button" data-kondor-only class="secondary">Connect Kondor</button></p>
+        <p id="connect-status" class="result" role="status" aria-live="polite"></p>
         <div class="form">
           <label for="for">Who asked (their name: it goes in the proof)</label>
           <input id="for" type="text" placeholder="Bob" autocomplete="off" maxlength="40">
+          <details id="more-box">
+          <summary>Add a note, or the code they gave you</summary>
           <label for="note">Note (what for)</label>
           <input id="note" type="text" placeholder="The giveaway on Discord" autocomplete="off" maxlength="140">
           <label for="challenge">Challenge code (from the person who asked, if they gave one)</label>
           <input id="challenge" type="text" placeholder="8 letters and numbers" autocomplete="off" spellcheck="false" maxlength="8">
+          </details>
           <div id="message-box" hidden>
             <p><strong>The message you will sign</strong></p>
             <div id="message" class="message-preview"></div>
           </div>
           <button id="sign" type="button" disabled>Sign</button>
         </div>
-        <p id="prove-status" class="result" role="status" aria-live="polite"></p>
+          <p id="prove-status" class="result" role="status" aria-live="polite"></p>
+        </div>
+        <figure class="sample" data-until="proved" aria-label="An example of what the other person sees">
+          <figcaption class="sample-tag">Example of what they see</figcaption>
+          <p class="sample-big">✅ Proven</p>
+          <p>This wallet signed this for "Bob", with Bob's code.</p>
+          <ul><li><strong>Coins moved</strong><span>none</span></li><li><strong>Cost</strong><span>free</span></li></ul>
+        </figure>
+        </div>
         <div id="proved" class="answer good" hidden>
           <p><strong>Your proof is ready. Send this link to the person who asked.</strong></p>
           <div class="code"><button type="button" class="copy" data-copy="proof-link">Copy</button><pre id="proof-link"></pre></div>
@@ -108,7 +124,10 @@
       <section id="check" class="panel" hidden>
         <div id="verdict" class="answer"></div>
         <ul id="findings" class="findings"></ul>
-        <ul id="details"></ul>
+        <details id="proof-more" hidden><summary>What was checked, and what the proof says</summary>
+          <ul id="checked"></ul>
+          <ul id="details"></ul>
+        </details>
         <div class="form">
           <label for="expect-name">Your name (as in your challenge link)</label>
           <input id="expect-name" type="text" placeholder="Bob" autocomplete="off" maxlength="40">

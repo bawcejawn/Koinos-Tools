@@ -61,8 +61,11 @@ test('tip jar page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#to', SAM);
     await page.fill('#title', 'Coffee <b>& cake</b>');
     await page.fill('#amounts', '2, 5, 20');
+    assert.equal(await page.textContent('#look-button'), '🫙 Coffee <b>& cake</b>', 'the button fills in while typing');
+    assert.deepEqual(await page.locator('#look-amounts span').allTextContents(), ['2 KOIN', '5 KOIN', '20 KOIN']);
     await page.click('#make-jar');
     await page.waitForSelector('#made:not([hidden])');
+    assert.ok(await page.locator('#look').isHidden(), 'the picture leaves when the real button is there');
     snippet = await page.textContent('#made-html');
     assert.doesNotMatch(snippet, /\n|<script/i);
     assert.match(snippet, /^<a href="http:\/\/127\.0\.0\.1:\d+\/tip-jar\/\?to=/);

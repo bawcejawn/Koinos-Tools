@@ -24,6 +24,7 @@ test('a QR code for any link or text', { timeout: 3 * 60_000 }, async (t) => {
   await pretendNode(page, { site, answers: {} });
   await page.goto(`${site}/pay-links/`);
 
+  await page.click('#qr-any-card > summary');
   await page.fill('#qr-any-text', 'https://example.com/menu');
   await page.click('#qr-any-make');
   await page.waitForSelector('#qr-any-made:not([hidden])');

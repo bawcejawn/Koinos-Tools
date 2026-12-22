@@ -26,6 +26,11 @@ export const FAMILIES = Object.freeze([
     tabs: [['pay-links', 'Pay me links'], ['gift-links', 'Gift links'], ['tip-jar', 'Tip jar'], ['split-bill', 'Split the bill']],
   },
   {
+    id: 'mana', icon: '⚡', name: 'Mana calculator',
+    tagline: 'How much a wallet can do right now, what things cost, and one line for your game or app',
+    tabs: [['mana-calculator', 'My Mana'], ['mana-budget', 'For games and apps']],
+  },
+  {
     // these pages already share the wallet tab bar (nav.wallet-tabs, site/assets/related.js), which keeps the address
     id: 'portfolio', icon: '💼', name: 'Portfolio', ownTabs: true,
     tagline: 'What a wallet holds and what it is worth, its pool shares, and leftover KoinCity stakes',

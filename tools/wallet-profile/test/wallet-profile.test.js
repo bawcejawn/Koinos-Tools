@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addressBytes, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
-import { KOIN, TEMPLATES, VHP, entryOf, findOwned, manageLink, profileActions, readActivity, readProfile, templateOf } from '../src/wallet-profile.js';
+import { KOIN, TEMPLATES, VHP, entryOf, findOwned, manageLink, profileActions, profileSentence, readActivity, readProfile, templateOf } from '../src/wallet-profile.js';
 import { TEMPLATE_CODE as STATION_CODE } from '../../mana-sponsor/src/sponsor.js';
 import { TEMPLATE_CODE as POLLS_CODE } from '../../community-polls/src/polls.js';
 import { TEMPLATE_CODE as GAME_CODE } from '../../game-kit/src/game-kit.js';
@@ -139,4 +139,15 @@ test('buttons: your own wallet gets actions; everyone else read-only links', () 
   assert.ok(!profileActions({ ...profile, activity: { blocks: 0 } }).some((a) => a.section === 'producer'));
   assert.ok(profileActions({ ...profile, activity: { blocks: 0 }, producer: true }).some((a) => a.section === 'producer'));
   assert.equal(manageLink(polls, POLL), `community-polls/?poll=${POLL}`);
+});
+
+test('one sentence about a wallet: only what was read', () => {
+  const p = { isContract: false, owned: [], activity: { blocks: 0 } };
+  const two = [{ template: polls }, { template: station }];
+  assert.equal(profileSentence(p, { holds: '12.5' }), 'This wallet holds 12.5 KOIN.');
+  assert.equal(profileSentence(p, { holds: '0' }), 'This wallet holds no KOIN.');
+  assert.equal(profileSentence({ ...p, owned: two, activity: { blocks: 3 } }, { holds: '12.5' }), 'This wallet holds 12.5 KOIN, has made blocks and runs 2 contracts.');
+  assert.equal(profileSentence({ ...p, owned: two }, { holds: null }), 'This wallet runs 2 contracts.', 'a balance that did not load is not called zero');
+  assert.match(profileSentence(p, { holds: null }), /did not load/);
+  assert.match(profileSentence({ ...p, isContract: true, template: polls }, { holds: '1', producer: true }), /^This contract \(.+\) holds 1 KOIN and is a known block producer\.$/);
 });

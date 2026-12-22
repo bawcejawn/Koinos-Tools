@@ -5,6 +5,7 @@
 import { koinPriceLine, sharesInKoin, splitPlain } from '../lib/tools/split-bill/src/calculator.js';
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { plainError } from '../assets/errors.js';
+import { anyTyped, live } from '../assets/live.js';
 
 const $ = (id) => document.getElementById(id);
 let last = null;
@@ -36,6 +37,27 @@ function work() {
   }
 }
 
+// Each share beside the form while the person types; the button makes it final and offers KOIN.
+live($('calc-form'), $('look'), () => {
+  const typed = anyTyped('calc-total', 'calc-tip', 'calc-people');
+  const bill = typed ? { total: $('calc-total').value, tip: $('calc-tip').value, people: $('calc-people').value }
+    : { total: '86.40', tip: '15', people: 'Sam\nLee\nAna: 30' };
+  let split = null;
+  try {
+    split = splitPlain(bill);
+  } catch {
+    // half typed: the shares show once the numbers add up
+  }
+  $('look-big').textContent = split ? `${split.total} in all` : 'Keep typing…';
+  $('look-sum').textContent = split ? `Bill ${split.subtotal}, tip ${split.tip}` : 'Type the total and how many people.';
+  $('look-shares').replaceChildren(...(split?.shares ?? []).map((s) => {
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('strong'), { textContent: s.who }), Object.assign(document.createElement('span'), { textContent: s.amount }));
+    return li;
+  }));
+  return typed;
+});
+
 for (const id of ['calc-total', 'calc-tip', 'calc-people']) $(id).addEventListener('input', () => { if (pressed) work(); });
 for (const id of ['total', 'people', 'token-pick', 'calc-total', 'calc-tip', 'calc-people', 'calc-money']) $(id).addEventListener('input', dropNote);
 $('calc-go').addEventListener('click', () => { pressed = true; work(); });
@@ -66,6 +88,7 @@ $('calc-koin').addEventListener('click', async () => {
     note.textContent = said;
     $('koin-note').textContent = said;
     $('koin-note').hidden = false;
+    $('koin-bill').open = true;
     $('make').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('to').focus({ preventScroll: true });
   } catch (e) {

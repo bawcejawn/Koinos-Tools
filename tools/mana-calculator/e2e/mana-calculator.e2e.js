@@ -159,6 +159,7 @@ test('Mana calculator on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     const table = await page.textContent('#costs');
     assert.match(table, /Send KOIN/);
     assert.match(table, /Approve a spender/);
+    assert.match(await page.textContent('#summary'), /^You can send KOIN about [\d,]+ times? right now\./, 'the answer comes first');
     assert.match(await page.textContent('#costs-note'), /^From recent mainnet blocks, measured .+ ago/);
     assert.ok(nodeCalls.includes('chain.get_account_rc') && nodeCalls.includes('chain.read_contract'));
 
@@ -177,10 +178,12 @@ test('Mana calculator on a local chain', { timeout: 25 * 60_000 }, async (t) => 
     assert.match(await page.textContent('#summary'), /20 Mana a day/);
 
     // The planner and your own cost.
+    await page.click('#costs-box > summary');
     await page.fill('#custom-cost', '0.5');
     await page.click('#custom button');
     await page.waitForFunction(() => /Your own action/.test(document.querySelector('#costs').textContent));
     assert.match(await page.textContent('#costs'), /Your own action0\.50\.5200now/);
+    await page.click('#plan-box > summary');
     await page.selectOption('#plan-kind', 'custom');
     await page.fill('#plan-count', '10');
     await page.click('#plan button');

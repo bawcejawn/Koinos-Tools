@@ -28,12 +28,15 @@ test('classroom-pack page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers: {} });
     await page.goto(base);
-    await page.waitForSelector('#lessons .lesson');
+    await page.waitForSelector('#lesson-tiles button:nth-child(3)');
     const titles = await page.$$eval('.lesson h2', (hs) => hs.map((h) => h.textContent));
     assert.deepEqual(titles, ['Lesson 1: Money on the internet', 'Lesson 2: Spot the scam', 'Lesson 3: Fair and checkable']);
     assert.match(await page.textContent('#money-online'), /Private key/, 'glossary words by their real names');
     assert.match(await page.textContent('#spot-the-scam'), /Open Spot the fake →/);
+    assert.ok(await page.locator('#spot-the-scam').isHidden(), 'three tiles first, no wall of text');
+    await page.click('#lesson-tiles [data-lesson="spot-the-scam"]');
     assert.ok(await page.locator('#spot-the-scam .lesson-answers').isVisible());
+    assert.ok(await page.locator('#money-online').isHidden(), 'one lesson at a time');
     assert.equal(await page.locator('#spot-the-scam .lesson-answers[open]').count(), 0, 'answers folded on screen');
     // Every site link answers 200.
     const hrefs = await page.$$eval('#lessons a', (as) => as.map((a) => [a.getAttribute('href'), a.target, a.rel]));
@@ -67,7 +70,7 @@ test('classroom-pack page', { timeout: 5 * 60_000 }, async (t) => {
       };
     });
     await page.goto(`${base}#fair-and-checkable`);
-    await page.waitForSelector('#lessons .lesson');
+    await page.waitForSelector('#lesson-tiles button:nth-child(3)');
     await page.click('#fair-and-checkable .actions button:not([data-copy-text])');
     assert.deepEqual(await page.evaluate(() => window.__printed), ['fair-and-checkable']);
     assert.equal(await page.evaluate(() => window.__answersOpen), true);
