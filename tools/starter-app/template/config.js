@@ -11,4 +11,10 @@ export const CONFIG = Object.freeze({
   extra: Object.freeze({ symbol: 'UP', address: '17t977jJZ7DYKPQsjqtStbpvmde1DditXW', decimals: 8 }),
   // The most Mana one send may use, in KOIN. A KOIN transfer uses far less; this is only a ceiling.
   maxManaKoin: '1',
+  // A Mana Station pays your users' Mana, so they need no KOIN: https://koinos-tools.pages.dev/mana-sponsor/
+  // Put its address here once it covers your contract or your users. '' = everyone pays with their own Mana.
+  manaStation: '',
+  // What one of your calls usually costs, in Mana (the Mana calculator on that site shows real costs). The station is
+  // asked for this plus 1.5 Mana for its own check, and all of that counts against the user's daily allowance there.
+  usualManaKoin: '0.5',
 });

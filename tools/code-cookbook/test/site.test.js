@@ -1,6 +1,7 @@
 // The Code cookbook page: safe by the repo's rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { TOOL_SOURCES } from '../../../scripts/build-site.js';
 import { SETUP } from '../src/code-cookbook.js';
@@ -43,4 +44,13 @@ test('scripts: this site only; links to other sites open safely', () => {
 test('the page says how many recipes there are', () => {
   const { recipes } = JSON.parse(read('site/code-cookbook/recipes.json'));
   assert.match(page, new RegExp(`<li>${recipes.length} recipes</li>`));
+});
+
+test('the from-an-empty-folder example is the recipes as published, plus two lines, and runs as a module', () => {
+  const { recipes, setup } = JSON.parse(read('site/code-cookbook/recipes.json'));
+  const text = page.match(/<pre id="code-example">([\s\S]*?)<\/pre>/)[1].replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  assert.ok(text.startsWith(setup.split('\n')[1]));
+  for (const id of ['connect', 'token', 'token-info']) assert.ok(text.includes(recipes.find((r) => r.id === id).code), `${id} as published`);
+  const check = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: text, encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
 });

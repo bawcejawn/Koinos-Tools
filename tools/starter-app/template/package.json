@@ -7,6 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "node serve.js",
+    "practice": "node serve.js --practice",
     "build": "node serve.js --build",
     "test": "node --test"
   },

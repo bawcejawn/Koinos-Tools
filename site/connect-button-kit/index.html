@@ -50,8 +50,12 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Try it below: press <strong>Connect wallet</strong>. With Kondor you see your address; without it, the plain message.</li>
-      <li>Copy the code example into your app, with <code>connect-button-kit.js</code> next to it.</li>
-      <li>Load kondor-js on your page as Kondor's guide says. The button does the rest.</li>
+      <li>Starting a new app? The <a href="../starter-app/">Starter app</a> has this button built in: use that and stop here.</li>
+      <li>Have an app? Put these two files in its folder:
+        <a href="../lib/tools/connect-button-kit/src/connect-button-kit.js" download>connect-button-kit.js</a> (the button) and
+        <a href="../lib/kondor-js/kondor.min.js" download>kondor.min.js</a> (how a page talks to Kondor).</li>
+      <li>Copy the code example into your page. Open the page through a web server (an <code>http</code> address): Kondor and
+        the button do not work in a file you double-click.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. The button only asks your wallet for its public address.</p>
 
@@ -62,8 +66,9 @@
     </section>
 
     <h2>Code example</h2>
-    <p>Add the button to your own app (any web page with kondor-js loaded).</p>
+    <p>The whole thing, for a page with the two files next to it.</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">&lt;div id="wallet"&gt;&lt;/div&gt;
+&lt;script src=&quot;kondor.min.js&quot;&gt;&lt;/script&gt;
 &lt;script type="module"&gt;
   import { mountConnectButton } from './connect-button-kit.js';
   mountConnectButton(document.getElementById('wallet'), {
@@ -73,12 +78,32 @@
     <p>Or only the ask, with your own button: <code>const r = await connect();</code> gives <code>{ ok: true, address }</code> or
       <code>{ ok: false, reason }</code>, and <code>explain(r.reason).words</code> is the line to show.</p>
 
+    <details id="pocket-signer">
+      <summary>Other wallets: phones and Pocket Signer</summary>
+      <p>Kondor does not run on phones. On a phone this button says so, instead of offering an install that cannot work.
+        Does your app support another wallet too? Give it its own button with <code>more</code>:</p>
+      <div class="code"><button type="button" class="copy" data-copy="more-example">Copy</button><pre id="more-example">import { pocketAccounts, pocketSigner } from './pocket-link.js';
+
+mountConnectButton(document.getElementById('wallet'), {
+  more: [{ name: 'Pocket Signer', ask: pocketAccounts, waitMs: 10 * 60_000 }],
+  onConnect: (address, accounts, wallet) =&gt; {
+    const signer = wallet === 'Pocket Signer' ? pocketSigner(address) : window.kondor.getSigner(address);
+    start(address, signer); // your app
+  },
+});</pre></div>
+      <p><strong>Before you add Pocket Signer:</strong> <a href="https://pocket-signer.pages.dev/" target="_blank" rel="noopener noreferrer">Pocket Signer</a>
+        answers only the sites on its own short list (Koinos Tools, A Few Pools and Knode Games today). On any other site its tab
+        refuses, which protects people from fake apps. Want your app on the list? Ask in a
+        <a href="https://github.com/bawcejawn/Koinos-Tools/issues">GitHub issue</a> with your site's address; there is no promise it is added.
+        The file: <a href="../assets/pocket-link.js" download>pocket-link.js</a> (MIT).</p>
+    </details>
+
     <details>
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
         <li>It calls Kondor's <code>getAccounts()</code> with an 8-second limit and a Cancel. kondor-js sets <code>window.kondor</code> even without the extension, and the ask then never answers: that is the case it catches.</li>
-        <li>Every ending has one plain line: connected, no wallet script on the page, Kondor did not answer, no account, the wallet said no, cancelled.</li>
+        <li>Every ending has one plain line: connected, no wallet script on the page, Kondor did not answer, no account, the wallet said no, cancelled, and on a phone: open this app from inside your wallet.</li>
         <li>It only reads the public address the wallet shares. It never asks for a key, never signs, never sends, and keeps nothing.</li>
         <li>On this page the button asks through the site's own wallet spot (<code>kondorAccounts()</code>), as every page here does.</li>
       </ul>

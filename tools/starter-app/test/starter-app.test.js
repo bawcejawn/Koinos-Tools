@@ -77,15 +77,17 @@ test('the template pins the frozen preview add-on (v2, AB-141) with the same has
 
 test('the template shows chain and typed text as text, never asks for a key, and signs only in the wallet', () => {
   const code = (p) => readFileSync(join(TEMPLATE_DIR, p), 'utf8').replace(/\/\/.*$/gm, '');
-  for (const f of ['app.js', 'koinos.js', 'config.js', 'serve.js']) {
+  for (const f of APP_FILES.filter((x) => x.endsWith('.js'))) {
     assert.doesNotMatch(code(f), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|privateKey|fromWif|fromSeed/, f);
   }
   const html = readFileSync(join(TEMPLATE_DIR, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /type="password"|seed|private key|<iframe|<form/i);
-  assert.match(code('app.js'), /window\.kondor\.getSigner\(from\)/);
-  assert.match(code('app.js'), /if \(!previewReady\(\)\) throw/, 'no send without the preview box');
-  assert.match(code('app.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
-  assert.match(code('app.js'), /if \(receipt\?\.reverted\) throw/, 'a reverted send is never shown as sent');
+  assert.match(code('app.js'), /await sendOperations\(\{/, 'app.js sends only through send.js');
+  assert.doesNotMatch(code('app.js'), /getSigner|sendTransaction/);
+  assert.match(code('send.js'), /win\.kondor\.getSigner\(from\)/);
+  assert.match(code('send.js'), /if \(!previewReady\(win\)\) throw/, 'no send without the preview box');
+  assert.match(code('send.js'), /signedAsPrepared\(tx, signed\)/, 'the wallet must sign exactly what was prepared');
+  assert.match(code('send.js'), /if \(receipt\.reverted\) throw/, 'a reverted send is never shown as sent');
   for (const m of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/);
 });
 

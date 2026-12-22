@@ -70,9 +70,25 @@ export function checkAddress(text, isChecksumAddress) {
 /** The Mana limit for one send: the account's Mana, but never more than maxKoin. Throws when there is none. */
 export function rcLimitFor(accountRc, maxKoin = '1') {
   const rc = BigInt(accountRc ?? 0);
-  if (rc <= 0n) throw new Error('This account has no Mana right now. Mana comes from holding KOIN and refills over time.');
+  if (rc <= 0n) throw new Error('This account has no Mana right now. Mana comes from holding KOIN and refills over time. Nothing was sent.');
   const max = BigInt(toUnits(maxKoin, 8));
   return (rc < max ? rc : max).toString();
+}
+
+/** Room for a Mana Station's own check, on top of what a call usually costs: 1.5 Mana. With less, the node says "insufficient rc". */
+export const STATION_EXTRA = 150_000_000n;
+
+/** The answer of a node call, or an error named TimeLimit after ms: a node that stops answering must not freeze the app. */
+export async function withLimit(promise, ms = 15_000) {
+  let timer;
+  const limit = new Promise((_, no) => {
+    timer = setTimeout(() => no(Object.assign(new Error('The node did not answer in time (timeout).'), { name: 'TimeLimit' })), ms);
+  });
+  try {
+    return await Promise.race([promise, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Is this the Koinos mainnet? chainId: the node's chain id. */
@@ -105,9 +121,12 @@ export function plainSendError(error, cancelled = false) {
   if (cancelled) return 'Cancelled. Nothing was signed or sent.';
   const m = String(error?.message ?? error ?? '');
   if (/Nothing was sent\.$/.test(m)) return m; // our own plain lines
-  if (/reject|denied|refused|closed|cancel/i.test(m)) return 'Your wallet said no. Nothing was sent.';
-  if (/insufficient.*(rc|mana|resources)|rc limit|exceeds.*rc/i.test(m)) return 'Not enough Mana for this send. Wait a while for Mana to refill, then try again.';
-  if (/insufficient|balance/i.test(m)) return 'Not enough coins for this send.';
-  if (/fetch|network|timeout|timed out/i.test(m)) return 'Could not reach the node. Check your internet, then try again.';
+  if (error?.wallet && /reject|denied|refused|closed|cancel/i.test(m)) return 'Your wallet said no. Nothing was sent.';
+  let said = m; // the chain's own words, without its logs (they hold addresses)
+  try { said = String(JSON.parse(m).error ?? m); } catch { /* plain text */ }
+  if (/pending account resources|\bnonce\b/i.test(said)) return 'An earlier send from this account is still going through. Wait a minute, then try again. Nothing was sent.';
+  if (/insufficient.*\b(rc|mana|resources)\b|\brc limit\b|exceeds.*\brc\b/i.test(said)) return 'Not enough Mana for this send. Wait a while for Mana to refill, then try again.';
+  if (/insufficient|balance/i.test(said)) return 'Not enough coins for this send.';
+  if (/fetch|network|timeout|timed out|connect/i.test(said)) return 'Could not reach the node. Check your internet, then try again.';
   return `It did not go through: ${m.slice(0, 200) || 'unknown error'}.`;
 }
