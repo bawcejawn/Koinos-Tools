@@ -18,7 +18,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/book-rewards` (Book reward tokens BUN and FLOUR) | `3083ff7b…` | **live**, sealed (educational tokens) | none: sealed |
 | `tools/book-sponsor` (Book Mana sponsor) | `fdc1ebd4…` | **live**: the first sponsor (`1PZcw…`, 1 KOIN cap) and the second one the book uses now (`1NxhsR51TNxSWQdADJMZNPWqo5VBReDDJY`, real claims ON) | none |
 | `tools/gift-links` (Gift links) | `d6f5642a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
-| `tools/airdrop-claims` (Airdrop claims) | `0ddf78d0…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
+| `tools/airdrop-claims` (Airdrop claims) | `856af71a…` | no | Carl's upload after the Dec 17 audit, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
 | `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | the site's own basket: Carl's upload after the Dec 17 audit, with his upgrade wallet; baskets other people make are sealed |
 | `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5, paired approvals; also `4c1775f6…` = /4 and `d4533ced…` = /3, Carl's own station, live Dec 19, to be upgraded to /5) | no | /3: Carl's own station, with his upgrade wallet. /4 (Dec 20): every new station, sealed, gives Koinos Tools 10% of each sale |
 | `tools/dao-voting` (DAO voting) | `d8555817…` | no | Carl's upload after the follow-up audit, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |

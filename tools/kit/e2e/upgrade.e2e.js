@@ -21,7 +21,7 @@ import * as claims from '../../airdrop-claims/src/claims.js';
 import { deployClaims } from '../../airdrop-claims/src/deploy.js';
 import { CLAIMS_ABI } from '../../airdrop-claims/src/abi.js';
 import { rawSend } from './upgrade-rule.js';
-import { NOTICE_MS, describeUpgrade, readUpgrade, sendUpgradeAction } from '../src/upgrade.js';
+import { NOTICE_MS, UPGRADERS, describeUpgrade, readUpgrade, sendUpgradeAction } from '../src/upgrade.js';
 import { createReader } from '../src/chain-read.js';
 import * as eggs from '../../egg-hunt/src/egg-hunt.js';
 import { buildAddEggOperations, deployBasket } from '../../egg-hunt/src/send.js';
@@ -201,6 +201,71 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     await station.setupStation({ ...base, signer: sealedKey, bytecode, settings });
     assert.equal((await station.readStation({ provider, nodeUrl }, sealedKey.getAddress())).upgradeLevel, 'sealed');
     await sealedAtSetupTests(tt, { provider, contract: sealedKey.getAddress(), abi: MANA_SPONSOR_ABI, bytecode, contractKey: sealedKey, stranger });
+  });
+
+  // Go-live rehearsal (2026-12-22): claims, gift links and the egg basket set up exactly as Carl will on mainnet,
+  // with Koinos Tools' own upgrade wallet (UPGRADERS.mainnet, whose key this test never has), then used the way
+  // people will. The checks also run through a view of this chain that says it is mainnet, so the mainnet rule
+  // (an upgradeable contract is trusted there only with that upgrade wallet) is the one judged.
+  await t.test('go-live rehearsal: the three contracts as they will run on mainnet', async () => {
+    const OURS = UPGRADERS.mainnet;
+    assert.ok(OURS, 'the upgrade wallet is set');
+    const asMainnet = Object.create(provider);
+    asMainnet.getChainId = async () => MAINNET_CHAIN_ID;
+    const reader = createReader({ network: 'local', nodes: [nodeUrl] });
+    const readerAsMainnet = { ...reader, chainId: async () => MAINNET_CHAIN_ID };
+    const [claimsKey, giftKey, eggKey, otherKey, stranger, creator, friend, giver, owner] = await Promise.all([
+      account(), account(), account(), account(), account(), account('500', '1000'), account('100'), account('1000'), account('100', '1000'),
+    ]);
+
+    // airdrop claims
+    const C = claimsKey.getAddress();
+    await deployClaims({ ...base, signer: claimsKey, bytecode: wasm('../../airdrop-claims/contract/build/airdrop-claims.wasm'), upgrader: OURS });
+    const c = await claims.checkClaimsContract(nodeUrl, C, asMainnet, { tokens: [TKN] });
+    assert.equal(c.upgradeLevel, 'upgradeable', c.upgradeText);
+    assert.equal(c.exitOnly, false);
+    const plan = await claims.planClaimTransactions({ approve: await claims.tokenHasApprove(provider, TKN), contract: C, token: TKN, creator: creator.getAddress(), rows: [{ address: friend.getAddress(), amount: 5n }], nextId: c.nextId, title: 'go-live rehearsal' });
+    assert.equal(await rawSend(provider, creator, plan.transactions[0]), 'ok', 'an airdrop is made');
+    const op = (await claims.claimsContract(C).functions.claim({ id: String(plan.id), address: friend.getAddress() }, { onlyOperation: true })).operation;
+    assert.equal(await rawSend(provider, friend, [op]), 'ok', 'and claimed');
+    assert.equal((await claims.readClaim(provider, C, plan.id, friend.getAddress())).claimed, true);
+    await assert.rejects(sendUpgradeAction({ provider, contract: C, abi: CLAIMS_ABI, network: 'test', codes: claims.UPGRADE_CODES, signer: stranger, action: 'announce', hash: 'ab'.repeat(32) }));
+    // control: the same code with anyone else's upgrade wallet is refused on mainnet
+    await deployClaims({ ...base, signer: otherKey, bytecode: wasm('../../airdrop-claims/contract/build/airdrop-claims.wasm'), upgrader: stranger.getAddress() });
+    await assert.rejects(claims.checkClaimsContract(nodeUrl, otherKey.getAddress(), asMainnet, { tokens: [TKN] }));
+    assert.equal((await claims.checkClaimsContract(nodeUrl, otherKey.getAddress(), provider, { tokens: [TKN] })).upgradeLevel, 'upgradeable', 'fine on a test chain');
+
+    // gift links
+    const G = giftKey.getAddress();
+    await gifts.deployGifts({ ...base, signer: giftKey, bytecode: wasm('../../gift-links/contract/build/gifts.wasm'), koin: KOIN, upgrader: OURS });
+    const g = await gifts.readGiftContract({ nodeUrl, provider, address: G });
+    assert.equal(g.ok, true, g.reason);
+    const gu = await readUpgrade({ provider, contract: G, abi: gifts.GIFTS_ABI });
+    assert.equal(gu.upgrader, OURS);
+    assert.equal(describeUpgrade(gu, { now: Date.now(), codes: gifts.TEMPLATE_CODE, mainnet: true }).level, 'upgradeable');
+    // on mainnet the page also insists on mainnet KOIN (this chain's KOIN is another address)
+    assert.match((await gifts.readGiftContract({ nodeUrl, provider: asMainnet, address: G })).reason, /wrong KOIN/);
+    const k = gifts.newGiftKey();
+    const made = await gifts.createGift({ ...base, signer: giver, contract: G, key: k.key, form: { token: KOIN, amount: '3', days: '30', note: 'go-live rehearsal' } });
+    const link = gifts.readGiftLink(new URL(gifts.giftLink({ contract: G, key: k.key, network: 'local' })).hash);
+    await gifts.claimGift({ ...base, signer: friend, link, to: friend.getAddress() });
+    assert.equal((await gifts.readGift({ provider, contract: G, id: made.gift.id })).state, 'claimed');
+    const back = await gifts.createGift({ ...base, signer: giver, contract: G, key: gifts.newGiftKey().key, form: { token: KOIN, amount: '1', days: '30' } });
+    await gifts.takeBackGift({ ...base, signer: giver, contract: G, id: back.gift.id });
+    assert.equal((await gifts.readGift({ provider, contract: G, id: back.gift.id })).state, 'returned');
+    await assert.rejects(sendUpgradeAction({ provider, contract: G, abi: gifts.GIFTS_ABI, network: 'test', codes: gifts.TEMPLATE_CODE, signer: stranger, action: 'announce', hash: 'ab'.repeat(32) }));
+
+    // the site's egg basket
+    const K = eggKey.getAddress();
+    await deployBasket({ provider, reader, signer: eggKey, bytecode: wasm('../../egg-hunt/contract/build/egg-hunt.wasm'), network: 'test', form: { name: 'Koinos Tools eggs', owner: owner.getAddress(), upgrader: OURS } });
+    const b = await eggs.readBasket(readerAsMainnet, K);
+    assert.equal(b.ok, true, b.reason);
+    assert.equal(b.upgradeLevel, 'upgradeable');
+    assert.equal(b.settings.owner, owner.getAddress());
+    const ops = await buildAddEggOperations(K, { token: TKN, title: 'go-live rehearsal', mode: 0, amount: '1' }, '');
+    assert.equal(await rawSend(provider, owner, ops), 'ok', 'the owner hides an egg');
+    assert.equal((await eggs.readEgg(reader, K, 1n)).title, 'go-live rehearsal');
+    await assert.rejects(sendUpgradeAction({ provider, contract: K, abi: EGG_HUNT_ABI, network: 'test', codes: eggs.TEMPLATE_CODE, signer: stranger, action: 'announce', hash: 'ab'.repeat(32) }));
   });
 
   // The exact mainnet step (Carl, 2026-12-20): his live station runs /3 (d4533ced, rebuilt from its commit and kept

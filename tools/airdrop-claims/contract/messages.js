@@ -7,7 +7,7 @@
 // msg:<name> (one message), list:<name> (repeated message), list:address (repeated address).
 
 export const DIR = 'tools/airdrop-claims/contract';
-export const TITLE = 'Koinos Tools airdrop claims (koinos-tools-airdrop-claims/5)';
+export const TITLE = 'Koinos Tools airdrop claims (koinos-tools-airdrop-claims/6)';
 export const PACKAGE = 'claims';
 export const CLASS = 'AirdropClaims';
 export const NAME = 'airdrop-claims';
@@ -31,6 +31,8 @@ export const MESSAGES = {
     [9, 'setup_transaction', 'bytes'], [10, 'setup_height', 'uint64'],
   ],
   setup_info: [[1, 'setup_transaction', 'bytes'], [2, 'setup_height', 'uint64']],
+  // the transaction inside an action right now (see txId in AirdropClaims.ts)
+  busy_lock: [[1, 'transaction', 'bytes']],
   // status: 0 = being filled (only the creator sees it as a draft), 1 = open for claims, 2 = cancelled (refunded)
   // mode: 0 = a fixed list of addresses and amounts; 1 = first come, shrinking: max_claims claims, the first gets
   //   first_amount and each one after gets about the same step less, the last the least, adding up to total exactly;
