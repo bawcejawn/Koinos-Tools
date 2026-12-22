@@ -188,8 +188,9 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#memo', 'lunch');
     await page.click('#review');
     await page.waitForSelector('#sign:not([disabled])');
-    assert.match(await page.textContent('#check-summary'), /Note \(public forever\): lunch/);
-    assert.match(await page.textContent('#check-summary'), /You send 1\.5 KOIN to /);
+    assert.match(await page.textContent('#check-headline'), /Note \(public forever\): lunch/);
+    assert.match(await page.textContent('#check-headline'), /You send 1\.5 KOIN to /);
+    assert.equal(await page.isVisible('#check-headline'), true, 'the plain sentence is in plain view');
     await page.click('#sign');
     await page.waitForFunction(() => /Sent in block 100/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
     assert.equal(submitted.length, 1);
@@ -314,7 +315,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#review');
     await page.waitForSelector('#sign:not([disabled])');
     const summary = await page.textContent('#check-summary');
-    assert.match(summary, /You send 2\.5 VHP to /);
+    assert.match(await page.textContent('#check-headline'), /You send 2\.5 VHP to /);
     assert.match(summary, new RegExp(`Token: VHP \\(${VHP_MAINNET}\\), 8 decimals`));
     assert.match(summary, /Your balance: 7 VHP now, 4\.5 VHP after/);
     assert.match(await page.textContent('#check-mana'), /Fee: no coins, only Mana: at most 3 Mana/);
@@ -339,6 +340,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#send-status'), '');
     assert.equal(await page.isHidden('#send-done'), true);
     assert.equal(await page.textContent('#check-summary'), '');
+    assert.equal(await page.textContent('#check-headline'), '');
     assert.deepEqual(problems, []);
     await context.close();
   });
@@ -356,7 +358,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', '1.25');
     await page.click('#review');
     await page.waitForSelector('#sign:not([disabled])');
-    assert.match(await page.textContent('#check-summary'), /You send 1\.25 PIE to /);
+    assert.match(await page.textContent('#check-headline'), /You send 1\.25 PIE to /);
     await page.click('#sign');
     await statusIs(page, /Sent in block 100/);
     const args = await tokenSerializer.deserialize(submitted[0].operations[0].call_contract.args, 'token.transfer_args');
