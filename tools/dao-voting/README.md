@@ -33,7 +33,7 @@ https://koinos-tools.pages.dev/dao-voting/
 |---|---|
 | `contract/assembly/DaoVoting.ts` | The shared contract (AssemblyScript, template `koinos-tools-dao-voting/2`; the one-contract-per-DAO `/1` never went to mainnet). |
 | `contract/messages.js` | Its messages and methods, the single source. `node scripts/contract-codegen.js tools/dao-voting/contract` writes `assembly/index.ts`, `assembly/proto.ts`, `dao-voting.proto`, `dao-voting-abi.json` and `src/abi.js`. |
-| `contract/wasm.sha256` | Fingerprint of the build. CI rebuilds the contract and checks it. |
+| `contract/wasm.sha256` | Fingerprint of the build. `npm run test:dao-voting` rebuilds the contract and checks it. |
 | `src/dao.js` | Upload the shared contract, make a DAO, read DAOs and their votes, put them in plain words, build, check and send actions (browser and Node.js). |
 | `test/` | Fast tests (`npm test`). |
 | `e2e/dao-voting.e2e.js` | Everything on a real local chain, plus the page in a browser (`npm run test:dao-voting`, needs Docker). |

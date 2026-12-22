@@ -26,7 +26,7 @@ offer everything.
 |---|---|
 | `contract/assembly/Polls.ts` | The contract (AssemblyScript, template `koinos-tools-polls/1`). |
 | `contract/messages.js` | Its messages and methods, the single source. `node scripts/contract-codegen.js tools/community-polls/contract` writes `assembly/index.ts`, `assembly/proto.ts`, `community-polls.proto`, `community-polls-abi.json` and `src/abi.js`. |
-| `contract/wasm.sha256` | Fingerprint of the build. CI rebuilds the contract and checks it. |
+| `contract/wasm.sha256` | Fingerprint of the build. `npm run test:community-polls` rebuilds the contract and checks it. |
 | `src/polls.js` | Read a poll and its questions, put them in plain words, build, check and send actions (browser and Node.js). |
 | `test/` | Fast tests (`npm test`). |
 | `e2e/community-polls.e2e.js` | Everything on a real local chain, plus the page in a browser (`npm run test:community-polls`, needs Docker). |

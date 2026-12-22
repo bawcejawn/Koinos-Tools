@@ -79,7 +79,7 @@ export function judgeToken(facts, files = {}) {
     const verifiedEntry = entry && tierOf(entry) === 'verified' ? entry : undefined;
     if (record) {
       checkedBy = 'source';
-      add('code', PASS, `Its source code is verified: ${record.name}.`, 'The code it runs was rebuilt from public source code by our CI, and the fingerprints match.');
+      add('code', PASS, `Its source code is verified: ${record.name}.`, 'The code it runs was rebuilt from public source code, and the fingerprints match.');
     } else if (template) {
       checkedBy = 'template';
       add('code', PASS, `It runs a token code that was checked: ${template.name}.`, template.note ?? '');

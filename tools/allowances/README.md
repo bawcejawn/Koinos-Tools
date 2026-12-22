@@ -107,7 +107,6 @@ with the other [koilib fixes](../../docs/upstream/koilib-proposal.md).
   TKN, and checks finding, listing, cancelling (two in one transaction, then another one right away),
   and the refusals. Then it opens the web page in a real browser (Playwright, Chromium) with a
   stand-in for Kondor that signs with a throwaway test key, and cancels allowances through the page.
-  CI runs it on Linux.
 
 ## Prior art
 

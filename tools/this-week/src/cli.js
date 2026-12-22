@@ -1,6 +1,6 @@
-// The scheduled "This week on Koinos" update (run by .github/workflows/pages.yml every hour, and by anyone):
+// The scheduled "This week on Koinos" update (run on the owner's computer before each site update, and by anyone):
 //   npm run this-week -- [--out site/this-week/data] [--previous <week.json URL or file>] [--budget 150] [--no-koindx]
-// The Pages build first downloads the published week.json into --out and passes it as --previous, so when this step
+// The job first downloads the published week.json into --out and passes it as --previous, so when this step
 // fails or is stopped the earlier file is published again (nothing is lost).
 // Reads the irreversible mainnet blocks since the last run, the Koinos Fund, names for the busiest contracts, and
 // once a day KoinDX's public pair list, then writes week.json into --out (without --out it only prints).

@@ -205,8 +205,8 @@
     <details>
       <summary>For developers</summary>
       <p>The poll is an AssemblyScript contract (<code>koinos-tools-polls/1</code>), MIT licensed, one per community.
-        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is
-        reproducible: CI rebuilds it and checks that fingerprint on every change.</p>
+        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
+        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Rules in the code: <code>initialize</code> runs once, in the deploy transaction, and needs the poll address's
         own signature. Only the owner calls <code>open_item</code> and <code>set_rule</code>; a question's rule can't
         change after its first vote. <code>vote</code> needs the voter's signature, as a direct call or from the

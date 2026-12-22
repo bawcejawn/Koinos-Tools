@@ -1,6 +1,6 @@
 // Measures what common actions cost in Mana on mainnet, from the receipts of the newest blocks, and
-// writes site/mana-calculator/data/costs.json for the page. Run by .github/workflows/pages.yml with
-// the site (every hour), and by anyone:
+// writes site/mana-calculator/data/costs.json for the page. Run on the owner's
+// computer before each site update, and by anyone:
 //   npm run mana-costs -- --out site/mana-calculator/data [--previous <costs.json URL or file>]
 //                         [--blocks 3000] [--node https://api.koinos.io]
 // READ ONLY: it only reads public blocks; nothing is signed or sent.
