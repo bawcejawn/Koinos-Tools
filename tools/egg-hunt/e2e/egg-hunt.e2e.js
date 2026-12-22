@@ -50,10 +50,13 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
-  await t.test('no mainnet basket yet: the page says so in plain words and reads no node', async () => {
+  await t.test('no mainnet basket yet: the page says so in plain words; the set-up box reads only the upload price', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
-    const node = await pretendNode(page, { site });
+    // mainnet's Mana prices on 2026-12-22 (the egg basket's upload then needed about 67 KOIN)
+    const node = await pretendNode(page, { site, answers: {
+      'chain.get_resource_limits': { resource_limit_data: { disk_storage_cost: '61006', network_bandwidth_cost: '9233', compute_bandwidth_cost: '47' } },
+    } });
     await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
       contentType: 'text/javascript',
       body: `window.kondor = { getAccounts: async () => [{ address: ${JSON.stringify(ME)} }] };`,
@@ -68,13 +71,21 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     // mainnet set-up is cleared since the audit of 2026-12-19, but it still checks before anything is read or sent:
     // the basket must be a NEW account, not the owner's wallet
     await page.click('summary:text("Make a new basket (once)")');
+    // the upload price, read live, as on gift links and claims; and the hint says an upgrade wallet means not sealed
+    await page.waitForFunction(() => /about [\d.]+ KOIN on the NEW basket account/.test(document.getElementById('deploy-cost').textContent));
+    const koin = Number((await page.textContent('#deploy-cost')).match(/about ([\d.]+) KOIN/)[1]);
+    assert.ok(koin > 40 && koin < 100, `upload price ${koin} KOIN`);
+    assert.match(await page.textContent('#deploy-cost'), /Koinos mainnet's prices/);
+    assert.match(await page.locator('summary:text("Make a new basket (once)") + p.hint').textContent(), /sealed for good, unless you fill in an upgrade wallet/);
+    assert.deepEqual([...new Set(node.calls.map((c) => c.method))], ['chain.get_resource_limits']);
+    const priceReads = node.calls.length;
     await page.selectOption('#deploy-account', ME);
     await page.selectOption('#deploy-owner', ME);
     await page.fill('#deploy-name', 'Mine');
     await page.click('#deploy');
     assert.match(await page.textContent('#owner-status'), /own NEW account/);
     assert.ok(await page.locator('#review-box').isHidden());
-    assert.equal(node.calls?.length ?? 0, 0);
+    assert.equal(node.calls.length, priceReads, 'a refused set-up reads nothing more');
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();

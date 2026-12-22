@@ -31,7 +31,7 @@ import {
 } from '../src/egg-hunt.js';
 import {
   buildAddEggOperations, buildDeployOperations, buildFindOperations, buildFundOperations, buildRefillOperations,
-  buildSetEggOperations, buildUnfundOperations, buildWithdrawOperations, deployBasket, sendEggAction,
+  basketUploadKoin, buildSetEggOperations, buildUnfundOperations, buildWithdrawOperations, deployBasket, sendEggAction,
 } from '../src/send.js';
 
 const PROJECT = 'koinos-tools-egg-hunt-test';
@@ -141,6 +141,10 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.basket, K);
     t.diagnostic(`make a basket used ${d.rcUsed} rc`);
+    // the KOIN the page asks the new basket account for covers what the upload really used, without much to spare
+    const need = await basketUploadKoin(chain.rpcUrl, bytecode);
+    assert.ok(need >= BigInt(d.rcUsed), `asks ${need}, the upload used ${d.rcUsed}`);
+    assert.ok(need <= (BigInt(d.rcUsed) * 110n) / 100n + 10_000_000n, `asks ${need}, far above ${d.rcUsed}`);
     assert.deepEqual(d.settings, { name: 'Koinos Tools eggs', owner: O, pendingOwner: '', template: 'koinos-tools-egg-hunt/2', eggs: 0n, sealed: true });
     await assert.rejects(deployBasket({ provider, reader, signer: basketKey, bytecode, network: 'test', form }), /already has a contract/);
   });
