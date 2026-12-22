@@ -798,6 +798,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
+    assert.equal(await page.locator('#lock-sample').count(), 0, 'the example leaves once a real lock is open');
     await page.waitForSelector('#locks-list li', { timeout: 30_000 });
     assert.match(await page.textContent('#locks-list'), /Team tokens/);
     await page.fill('#find-token', TKN);
@@ -810,7 +811,6 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
     await page.selectOption('#wallet', ALICE);
-    await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
     assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
     await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });

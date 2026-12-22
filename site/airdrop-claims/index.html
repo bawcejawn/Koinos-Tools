@@ -34,7 +34,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📥</span><h1>Airdrop claims</h1></div>
     <p class="tagline">Find airdrops waiting for you, and claim them.</p>
-    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Claim in your own Kondor wallet</li><li>First come: each claim gets less</li><li>Code can never change</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Only checked tokens</li><li>Claim in your own Kondor wallet</li><li>First come: each claim gets less</li><li>Look without a wallet</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -49,26 +49,25 @@
       </section>
     </div>
 
-    <p class="notice">Not live on Koinos mainnet yet. The shared claims contract has not been uploaded, so Find claims cannot find a real airdrop. You can still read how it will work, or try it on a local test chain.</p>
-
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Type your address (or click <strong>Use my Kondor address</strong>) and click <strong>Find claims</strong>.</li>
       <li>Read each airdrop: the token, the amount, whether it passed our checks, and when it ends.</li>
       <li>Click <strong>Claim</strong> (or <strong>Claim all</strong>). Kondor opens: check it says <code>claim</code>, then accept.</li>
       <li>No KOIN for Mana? For a list airdrop, anyone can claim for your address: the tokens still only go to you.</li>
-      <li>To give tokens away first come, open <strong>Start a first-come airdrop</strong>, pick the amounts, look at the curve, and accept in Kondor.</li>
+      <li>To give tokens away first come, pick <strong>Give tokens away</strong>, pick the amounts, look at the curve, and accept in Kondor.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN to claim in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Claims are signed in your own <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> wallet. The page only claims tokens that pass our checks, because a claim runs the token's own code.</p>
-    <p class="hint-inline">To make one for a list of addresses, use the <a href="../airdrop/">airdrop tool</a> and pick “Let people claim them”. For no list, first come, use step 2 below.</p>
-
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Reads <strong>Koinos mainnet</strong> through the public nodes: nothing to set up. You only need Kondor to claim.</p>
-    <p id="upgrade-note" class="hint" aria-live="polite"></p>
-    <section class="step-card">
-    <h2>1. Find and claim</h2>
-    <div class="form">
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="claim" data-steps="1" aria-pressed="false"><span class="path-icon" aria-hidden="true">📥</span><strong>Claim tokens</strong><span>See what is waiting for your address</span></button>
+      <button type="button" class="path-tile" data-name="give" data-steps="2" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎁</span><strong>Give tokens away</strong><span>First come: any wallet can claim once</span></button>
+    </nav>
+    <p id="where" class="where unsure">⏳ <strong>Opens soon.</strong> The shared claims contract is not on Koinos mainnet yet, so nothing is waiting there today. You can try everything with fake coins on a <a href="../local-chain/">test chain on your own computer</a>.</p>
+    <details class="advanced">
+      <summary>Advanced: network</summary>
       <label for="network">Network</label>
       <select id="network">
         <option value="mainnet">Koinos mainnet</option>
@@ -84,12 +83,28 @@
         <label for="contract">Claims contract address (test chains only)</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       </div>
+    </details>
+    <p id="upgrade-note" class="hint" aria-live="polite" hidden></p>
+    <section class="step-card" data-wizard-param="id address">
+    <h2>Is an airdrop waiting for you?</h2>
+    <div class="try-it">
+    <div class="form">
       <label for="address">Address</label>
       <div class="row">
         <input id="address" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="connect" type="button" class="secondary">Use my Kondor address</button>
       </div>
       <button id="find" type="button">Find claims</button>
+    </div>
+    <figure class="sample" id="claims-sample" data-until="claims-box">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big">Example: 2 airdrops</p>
+      <ul>
+        <li><span><strong>100 CLUB</strong> from Club members</span><span>ends in 12 days</span></li>
+        <li><span><strong>25 TEAM</strong> from Thank you, testers</span><span>never ends</span></li>
+      </ul>
+      <p>One press claims each one into your wallet.</p>
+    </figure>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
@@ -120,7 +135,7 @@
     </section>
 
     <section class="step-card" data-wizard-param="create">
-    <h2>2. Start a first-come airdrop</h2>
+    <h2>Start a first-come airdrop</h2>
     <p class="hint">No list needed: any wallet can claim once, until the claims run out. Your tokens go into the shared claims contract in one transaction, and you can never take them back.</p>
     <div class="form">
       <label for="fc-token">Token to give away</label>
@@ -168,7 +183,7 @@
       <input id="fc-date" type="datetime-local" hidden aria-label="End date">
       <label for="fc-title">Name people see (optional, plain letters, up to 60)</label>
       <input id="fc-title" type="text" maxlength="60" autocomplete="off" spellcheck="false">
-      <p class="hint">Network and claims contract: the ones picked in step 1.</p>
+      <p class="hint">Network and claims contract: the ones under <strong>Advanced: network</strong>.</p>
     </div>
 
     <section id="fc-preview" class="answer" aria-live="polite" hidden>

@@ -7,8 +7,10 @@ import {
   ADDRESS, NETWORKS, NEW_POLLS_ON_MAINNET, PAUSED_NOTE, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
+import { countAgain, describeRecount } from '../lib/tools/community-polls/src/recount.js';
+import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -115,6 +117,7 @@ async function openPoll() {
     el('p', {}, el('strong', { text: `${plain(p.settings.name)}: a Koinos Tools community poll.` })),
     el('ul', {}, ...describePoll(p.settings, p.proven).map((l) => el('li', { text: l }))));
   $('about').replaceChildren(box);
+  $('poll-sample')?.remove(); // a real one from here on
   return state.poll;
 }
 
@@ -248,10 +251,48 @@ async function itemCard(item, ctx) {
     card.append(row);
   }
   if (item.mode === 1 && item.voters > 0) {
+    card.append(el('p', { class: 'notice not-final' }, el('strong', { text: 'Not a final result. ' }),
+      'Tokens passed on after a vote can be counted twice. Count everyone again before you act on it: it is free, and nobody signs.'));
+    const found = el('div', { class: 'recounted' });
+    card.append(el('div', { class: 'row' }, countButton(item, ctx, meta, found)), found);
     const who = el('input', { class: 'recount-voter', type: 'text', placeholder: 'Voter address to recount', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Voter address to recount' });
-    card.append(el('div', { class: 'row' }, who, actionButton('Recount', 'recount', item, ctx, () => ({ voter: who.value.trim() }))));
+    card.append(el('details', {}, el('summary', { text: 'Correct one vote on the chain' }),
+      el('p', { class: 'hint', text: 'Anyone can do this. It costs a little Mana.' }),
+      el('div', { class: 'row' }, who, actionButton('Recount', 'recount', item, ctx, () => ({ voter: who.value.trim() })))));
   }
   return card;
+}
+
+// Reads every voter's balance again and shows the true count under the question. Nothing is signed or sent.
+function countButton(item, ctx, meta, box) {
+  const b = el('button', { type: 'button', class: 'count-again', text: 'Count everyone again' });
+  b.addEventListener('click', async () => {
+    if (state.busy) return;
+    // The buttons under an older count are replaced: a first press on one of them no longer counts.
+    state.armed = null;
+    say('vote-status', '');
+    setBusy(true);
+    const line = el('p', { role: 'status', text: 'Finding the voters…' });
+    box.replaceChildren(line);
+    try {
+      const { net, address } = ctx.poll;
+      const result = await countAgain({
+        reader: createReader({ network: 'custom', nodes: [net.rpc] }), poll: address,
+        readItem: () => readItem({ provider: provider(net), address, id: item.id }), onStep: (text) => { line.textContent = text; },
+      });
+      const words = describeRecount(result, meta, item);
+      const list = el('ul', { class: 'findings' }, ...result.changed.slice(0, 50).map((v) => el('li', { class: 'finding' },
+        `${v.choice === 'up' ? '👍' : '👎'} ${v.voter}: counted ${words.amount(v.was)}, holds ${words.amount(v.now)} now. `,
+        actionButton('Correct it', 'recount', item, ctx, { voter: v.voter }))));
+      box.replaceChildren(el('div', { class: `answer ${words.same ? 'good' : 'unsure'}` }, ...words.lines.map((t, i) => (i ? el('p', { text: t }) : el('p', {}, el('strong', { text: t }))))), list);
+      if (result.changed.length > 50) box.append(el('p', { class: 'hint', text: `And ${result.changed.length - 50} more.` }));
+    } catch (e) {
+      box.replaceChildren(el('p', { class: 'result bad', text: describeError(e, 'check') }));
+    } finally {
+      setBusy(false);
+    }
+  });
+  return b;
 }
 
 const VOTE_WORDS = { up: 'You vote 👍 thumbs up', down: 'You vote 👎 thumbs down', none: 'Your vote is taken back' };
@@ -420,7 +461,7 @@ $('open-item').addEventListener('click', async () => {
     if (r.item) {
       $('item-id').value = String(r.item.id);
       await showItems([r.item], state.poll);
-      say('open-status', `Done: question ${r.item.id} is open for votes (block ${r.blockNumber}). Share the link in step 2.`, 'ok');
+      say('open-status', `Done: question ${r.item.id} is open for votes (block ${r.blockNumber}). Share the link shown under it.`, 'ok');
     } else {
       say('open-status', `Sent (block ${r.blockNumber}). Press Newest questions to see it.`, 'ok');
     }
@@ -490,6 +531,7 @@ ownerButton('accept-owner', 'accept_owner');
 // ---------- make a new poll ----------
 
 function unreviewDeploy() {
+  $('new-share-box').hidden = true;
   state.deployReviewed = null;
   $('deploy-review').replaceChildren();
   $('deploy-review').className = '';
@@ -537,7 +579,7 @@ $('deploy').addEventListener('click', async () => {
       box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make the poll "${args.name}" at ${account}:` })), el('ul', {},
         el('li', { text: `Owner (asks the questions, can hand the role over): ${args.owner}.` }),
         el('li', { text: payer ? `Your wallet ${payer} pays the Mana. Its KOIN stays there; all of it can be sent again once the Mana refills, about 5 days.` : 'The new account pays the Mana, and any KOIN in it stays there for good.' }),
-        el('li', { text: 'Keep the new account in Kondor: new code ever needs both the owner and that account.' })));
+        el('li', { text: 'The poll\'s code is then sealed for good: nobody can change it, not even you.' })));
       $('deploy').textContent = 'Make the poll';
       say('deploy-status', `Read it, then press Make the poll. Kondor asks ${payer ? 4 : 2} times: a free test run, then the real one${payer ? ', each for both accounts' : ''}.`, 'ok');
       return;
@@ -552,9 +594,9 @@ $('deploy').addEventListener('click', async () => {
     forgetPoll();
     await openPoll();
     await showItems([], state.poll);
-    $('share-link').textContent = shareLink(net, r.poll);
-    $('share-box').hidden = false;
-    say('deploy-status', `Done: the poll is at ${r.poll} (block ${r.blockNumber}). Its address is filled in above. Ask your first question in step 3.`, 'ok');
+    $('new-share-link').textContent = shareLink(net, r.poll); // here, so the step and its "Done" stay in sight
+    $('new-share-box').hidden = false;
+    say('deploy-status', `Done: the poll is at ${r.poll} (block ${r.blockNumber}). Share the link below with your community, and pick Ask a question at the top to ask the first one.`, 'ok');
   } catch (e) {
     say('deploy-status', describeError(e, step), 'bad');
     unreviewDeploy();
@@ -564,6 +606,10 @@ $('deploy').addEventListener('click', async () => {
 });
 
 // ---------- start ----------
+
+nextNeeds('poll', (job) => (job === 'make' || state.poll ? '' : 'Paste a poll address and press Open first. Your community shares it as a link.'));
+if (!NEW_POLLS_ON_MAINNET) $('make-tile-note').textContent = 'Opens soon on mainnet, practise now';
+
 
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';
@@ -585,9 +631,13 @@ if (params.get('rpc')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 showPaused();
 if (ADDRESS.test(params.get('poll') ?? '')) $('poll').value = params.get('poll');
-if (/^\d{1,19}$/.test(params.get('item') ?? '')) $('item-id').value = params.get('item');
+if (/^\d{1,19}$/.test(params.get('item') ?? '')) {
+  $('item-id').value = params.get('item');
+  $('poll-step').removeAttribute('data-wizard-param'); // a link to one question opens the questions
+}
 loadTokenList();
 if ($('poll').value) {
   // A link to someone else's node is not opened by itself (it would tell that node you visited): press Open.

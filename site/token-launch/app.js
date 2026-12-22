@@ -6,7 +6,7 @@ import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
-import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
@@ -175,11 +175,11 @@ function fillAccounts() {
 
 $('connect').addEventListener('click', async () => {
   if (!walletReady()) {
-    say('launch-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
+    say('connect-status', 'Kondor was not found. Install the Kondor extension (link above), reload this page, and try again.', 'bad');
     return;
   }
   setBusy(true);
-  say('launch-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
+  say('connect-status', 'Waiting for Kondor… share your main wallet AND the new token account.');
   try {
     const accounts = await withTimeout(kondorAccounts().catch((e) => { throw fromWallet(e); }), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     state.accounts = (Array.isArray(accounts) ? accounts : [])
@@ -189,11 +189,11 @@ $('connect').addEventListener('click', async () => {
     fillAccounts();
     payers.fill(state.accounts);
     $('connected').textContent = `${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} shared.`;
-    say('launch-status', state.accounts.length < 2
+    say('connect-status', state.accounts.length < 2
       ? 'Only one account was shared. Share both your main wallet and a NEW account for the token (Connect again).'
       : 'Connected. Pick the token account and your main wallet, then press Review.', state.accounts.length < 2 ? 'bad' : 'ok');
   } catch (e) {
-    say('launch-status', describeError(e, 'connect'), 'bad');
+    say('connect-status', describeError(e, 'connect'), 'bad');
   } finally {
     setBusy(false);
   }
@@ -225,6 +225,13 @@ function liveCheck() {
 for (const id of Object.keys(LIVE_CHECKS)) {
   $(id).addEventListener('input', () => { touched.add(id); liveCheck(); });
 }
+
+nextNeeds('name', () => {
+  for (const id of Object.keys(LIVE_CHECKS)) touched.add(id);
+  liveCheck();
+  return $('form-check').hidden ? '' : 'Something above still needs filling in: see the line in red.';
+});
+nextNeeds('manage-token', () => (state.token ? '' : 'Paste your token\'s address and press Read first.'));
 
 // "You will need about N KOIN", at the top, from mainnet's prices today (read only).
 async function showLaunchCost() {
@@ -513,7 +520,7 @@ function showLiquidity() {
   const token = state.token;
   if (pickNetwork().network !== 'mainnet') {
     box.className = 'answer unsure';
-    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" in step 5 and read your token in "Manage a token".' }));
+    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" under "Advanced: network" at the top, then read your token in "Manage a token".' }));
     return;
   }
   if (!token || token.network !== 'mainnet') {
@@ -609,6 +616,7 @@ if (LOCAL_NODE.test(params.get('rpc') ?? '')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 updateTaxExample();
 updateOptions();
 updateAction();

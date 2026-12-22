@@ -54,33 +54,62 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>In <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, add a <strong>new account</strong>, never used before: its address becomes your token's address. It needs no KOIN.</li>
-      <li>Fill in the form. Press <strong>Connect Kondor</strong> and share both accounts: the new one is the <strong>token account</strong>, your main wallet the <strong>owner</strong>. Your main wallet pays the Mana.</li>
+      <li>Pick <strong>Launch a token</strong> and give it a name, a symbol and a supply. Press <strong>Connect Kondor</strong> and share both accounts: the new one is the <strong>token account</strong>, your main wallet the <strong>owner</strong>. Your main wallet pays the Mana.</li>
       <li>Press <strong>Review</strong>, then <strong>Launch</strong>. Kondor asks 4 times: a free test run, then the real one, each for both accounts.</li>
-      <li>In <strong>Add liquidity</strong>, make your pair on KoinDX (anyone can) and mark it so trades pay your tax. Or, if your token meets its rules, ask A Few Pools for a pair.</li>
+      <li>In <strong>Let people trade it</strong>, make your pair on KoinDX (anyone can) and mark it so trades pay your tax. Or, if your token meets its rules, ask A Few Pools for a pair.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 5 (<a href="../local-chain/">how to start one</a>).</p>
-    <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by your main wallet: hold about 70 KOIN there on mainnet (checking today's price…). 1 KOIN gives up to 1 Mana. Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days. <a href="../mana-calculator/">What is Mana?</a></p>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="launch" data-steps="1 2 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">🚀</span><strong>Launch a token</strong><span>Name it, pick how many, done</span></button>
+      <button type="button" class="path-tile" data-name="manage" data-steps="3" aria-pressed="false"><span class="path-icon" aria-hidden="true">⚙️</span><strong>Manage a token</strong><span>Read it, lower a tax, mark a pool</span></button>
+      <button type="button" class="path-tile" data-name="pool" data-steps="3 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">💧</span><strong>Let people trade it</strong><span>Add it to a pool</span></button>
+      <button type="button" class="path-tile" data-name="split" data-steps="5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🔀</span><strong>Split the tax</strong><span>Share it out by fixed rules</span></button>
+    </nav>
+    <p id="where" data-job="launch manage pool" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
+    <div data-job="launch manage pool">
+      <div class="row">
+        <button type="button" id="connect">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <p id="connect-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <details class="advanced">
+      <summary>Advanced: network</summary>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses this if the node turns out to be mainnet. Use only a node you
+          trust, such as your own.</p>
+      </div>
+    </details>
     <section class="step-card">
-    <h3>1. Your token</h3>
+    <h3>Your token</h3>
+    <p class="hint">🖥️ Launching needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
+    <p class="notice" id="launch-cost">💡 A launch uses Mana, paid by your main wallet: hold about 70 KOIN there on mainnet (checking today's price…). 1 KOIN gives up to 1 Mana. Your KOIN stays yours; you can send all of it again once the Mana refills, about 5 days. <a href="../mana-calculator/">What is Mana?</a></p>
     <div class="form">
       <label for="name">Name</label>
       <input id="name" type="text" placeholder="My Token" autocomplete="off" spellcheck="false" maxlength="32">
       <label for="symbol">Symbol</label>
       <input id="symbol" type="text" placeholder="MYTKN" autocomplete="off" spellcheck="false" maxlength="10">
-      <label for="supply">Supply for the owner (the team share in step 3 comes on top)</label>
+      <label for="supply">Supply for the owner (a team share comes on top)</label>
       <input id="supply" type="text" inputmode="decimal" placeholder="1000000" autocomplete="off" maxlength="30">
       <label for="decimals">Decimals</label>
       <input id="decimals" type="text" inputmode="numeric" value="8" autocomplete="off" maxlength="2">
-      <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later, unless you pick capped minting in step 3.</p>
+      <p class="hint">8 is usual on Koinos (like KOIN). Nobody can make more tokens later, unless you pick capped minting under Extras.</p>
       <p class="bad" id="form-check" role="status" aria-live="polite" hidden></p>
     </div>
-    </section>
-
-    <section class="step-card">
-    <h3>2. Taxes (optional)</h3>
+    <details id="extras">
+      <summary>Extras: taxes, team share, launch limits, logo (all optional)</summary>
+    <h4>Taxes on buys and sells</h4>
     <div class="form">
       <label for="buy-tax">Buy tax, in % (0 to 10)</label>
       <input id="buy-tax" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="5">
@@ -96,10 +125,7 @@
         liquidity (your own wallet is tax-free). Sending between wallets is always free. A seller pays the sell tax on
         top of what is sold. You can lower a tax later, but never raise it, so start with the most you want.</p>
     </div>
-    </section>
-
-    <section class="step-card">
-    <h3>3. More options (all optional)</h3>
+    <h4>More extras</h4>
     <p class="hint">Each one is shown to buyers, and after launch it can only change in their favour.</p>
     <p class="notice" id="paused-note" role="status" hidden></p>
     <div class="form options">
@@ -150,36 +176,15 @@
         <p class="hint">Saved on chain. Every later change is counted and public.</p>
       </div>
     </div>
+    </details>
     </section>
 
     <section class="step-card">
-    <h3>4. Safety</h3>
+    <h3>Launch</h3>
     <div class="form">
       <label><input id="lock-code" type="checkbox" checked> Lock the code forever (recommended)</label>
       <p class="hint">Nobody can ever change the token's code, not even you. Buyers trust this most. You can also lock
         it later, but then nobody can ever confirm your supply, and the token pages will say so.</p>
-    </div>
-    </section>
-
-    <section class="step-card">
-    <h3>5. Launch</h3>
-    <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another test node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        <p class="hint">Test chains only: the page refuses this if the node turns out to be mainnet. Use only a node you
-          trust, such as your own.</p>
-      </div>
-      <div class="row">
-        <button type="button" id="connect">Connect Kondor</button>
-        <span id="connected" class="hint"></span>
-      </div>
       <label for="token-account">Token account (a new, empty account)</label>
       <select id="token-account"><option value="">Connect Kondor first</option></select>
       <label for="owner">Owner (your main wallet: gets every token, manages the taxes)</label>
@@ -187,7 +192,6 @@
       <label for="setup-payer">Who pays the Mana</label>
       <select id="setup-payer"><option value="">Connect Kondor first</option></select>
       <p class="result" id="mana-need" role="status" aria-live="polite"></p>
-      <p class="hint">Launching needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="row">
         <button type="button" id="review" class="secondary">Review</button>
         <button type="button" id="launch" disabled>Launch</button>
@@ -281,69 +285,8 @@
     <p id="action-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="step-card" data-wizard-param="splitter">
-    <h3>Split the tax automatically</h3>
-    <p>Send your token's tax to a <strong>tax splitter</strong>: a sealed contract that shares it out by fixed rules,
-      forever. Each part goes to a wallet, adds rewards to a staking pool, or is burned. The tax collects in the
-      splitter until someone presses <strong>Run it now</strong> (anyone can, at most once an hour). Nobody, not even
-      you, can take the tax out another way. To change the split later, set up a new splitter and point the tax at it
-      (that change is public).</p>
-    <ul class="facts">
-      <li>🔀 Up to 5 parts</li>
-      <li>⏱️ Runs once an hour, by anyone</li>
-      <li>🔒 Sealed, no owner</li>
-    </ul>
-    <p class="where">Set-up on mainnet opens after the contract audit; test chains work now. Reading and running a splitter work everywhere.</p>
-    <div class="form" id="split-form">
-      <label for="split-token">Your token's address</label>
-      <input id="split-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="split-name">Name of the splitter</label>
-      <input id="split-name" type="text" autocomplete="off" maxlength="32" placeholder="My token tax">
-      <p><strong>Parts</strong> (the shares must add up to 100%)</p>
-      <div id="split-parts"></div>
-      <div class="row">
-        <button type="button" id="split-add" class="secondary">Add a part</button>
-        <span id="split-total" class="hint"></span>
-      </div>
-      <p class="hint">A part that sends needs a plain wallet. A staking part needs a pool in a
-        <a href="../token-lock/">token lock</a> that pays rewards in this token, evenly; when a payout is already
-        running, new tax is paid over a shorter time so the payout never speeds up.</p>
-      <p><strong>After the set-up</strong> (each in your main wallet)</p>
-      <ol class="steps">
-        <li>Point the tax here: in "Manage a token" above, pick "Change where the tax goes" and paste the splitter's address.</li>
-        <li>Make the splitter tax-free: same place, "Add or remove a tax-free address" (so launch limits or pool marks never block a run).</li>
-        <li>For a staking part: on the token lock page, first add every reward and bonus you plan to give, then the pool's admin picks "Hand over admin" and pastes the splitter's address. After that only the splitter can add rewards.</li>
-      </ol>
-      <div class="row">
-        <button type="button" id="split-connect">Connect Kondor</button>
-        <span id="split-connected" class="hint"></span>
-      </div>
-      <label for="split-account">Splitter account (a NEW, empty account)</label>
-      <select id="split-account"><option value="">Connect Kondor first</option></select>
-      <label for="split-payer">Who pays the Mana (your main wallet: no KOIN goes to the splitter)</label>
-      <select id="split-payer"><option value="">Connect Kondor first</option></select>
-      <div id="split-review"></div>
-      <div class="row">
-        <button type="button" id="split-check" class="secondary">Review</button>
-        <button type="button" id="split-setup" disabled>Set up the splitter</button>
-      </div>
-      <p id="split-status" class="result" role="status" aria-live="polite"></p>
-    </div>
-    <div class="form">
-      <p><strong>Open a splitter</strong> (anyone can run it)</p>
-      <label for="split-address">Splitter address</label>
-      <div class="row">
-        <input id="split-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button type="button" id="split-read" class="secondary">Read</button>
-      </div>
-      <div id="split-report"></div>
-      <div class="row"><button type="button" id="split-run" hidden>Run it now</button></div>
-      <p id="split-run-status" class="result" role="status" aria-live="polite"></p>
-    </div>
-    </section>
-
     <section class="step-card">
-    <h3>Add liquidity</h3>
+    <h3>Let people trade it</h3>
     <p>Pair your token so people can buy and sell it. <strong>KoinDX</strong> lets anyone make a pair with any token:
       start there. <strong>A Few Pools</strong> adds new pairs on request, for tokens that meet its rules. Either way,
       swaps on A Few Pools find the best price across both.</p>
@@ -388,6 +331,68 @@
     </details>
     <div class="row"><a id="lq-go" class="button" target="_blank" rel="noopener noreferrer" hidden>Add liquidity on A Few Pools</a></div>
     <p id="lq-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card" data-wizard-param="splitter">
+    <h3>Split the tax automatically</h3>
+    <p>Send your token's tax to a <strong>tax splitter</strong>: a sealed contract that shares it out by fixed rules,
+      forever. Each part goes to a wallet, adds rewards to a staking pool, or is burned. The tax collects in the
+      splitter until someone presses <strong>Run it now</strong> (anyone can, at most once an hour). Nobody, not even
+      you, can take the tax out another way. To change the split later, set up a new splitter and point the tax at it
+      (that change is public).</p>
+    <ul class="facts">
+      <li>🔀 Up to 5 parts</li>
+      <li>⏱️ Runs once an hour, by anyone</li>
+      <li>🔒 Sealed, no owner</li>
+    </ul>
+    <p class="hint">Made for tokens launched on this page. A token that takes a fee on every send does not fit: wallets would get less than their share, and a staking part would stop the runs.</p>
+    <p class="where">Set-up on mainnet opens after the contract audit; test chains work now. Reading and running a splitter work everywhere.</p>
+    <div class="form" id="split-form">
+      <label for="split-token">Your token's address</label>
+      <input id="split-token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+      <label for="split-name">Name of the splitter</label>
+      <input id="split-name" type="text" autocomplete="off" maxlength="32" placeholder="My token tax">
+      <p><strong>Parts</strong> (the shares must add up to 100%)</p>
+      <div id="split-parts"></div>
+      <div class="row">
+        <button type="button" id="split-add" class="secondary">Add a part</button>
+        <span id="split-total" class="hint"></span>
+      </div>
+      <p class="hint">A part that sends needs a plain wallet. A staking part needs a pool in a
+        <a href="../token-lock/">token lock</a> that pays rewards in this token, evenly; when a payout is already
+        running, new tax is paid over a shorter time so the payout never speeds up.</p>
+      <p><strong>After the set-up</strong> (each in your main wallet)</p>
+      <ol class="steps">
+        <li>Point the tax here: in <strong>Manage a token</strong>, pick "Change where the tax goes" and paste the splitter's address.</li>
+        <li>Make the splitter tax-free: same place, "Add or remove a tax-free address" (so launch limits or pool marks never block a run).</li>
+        <li>For a staking part: on the token lock page, first add every reward and bonus you plan to give, then the pool's admin picks "Hand over admin" and pastes the splitter's address. After that only the splitter can add rewards.</li>
+      </ol>
+      <div class="row">
+        <button type="button" id="split-connect">Connect Kondor</button>
+        <span id="split-connected" class="hint"></span>
+      </div>
+      <label for="split-account">Splitter account (a NEW, empty account)</label>
+      <select id="split-account"><option value="">Connect Kondor first</option></select>
+      <label for="split-payer">Who pays the Mana (your main wallet: no KOIN goes to the splitter)</label>
+      <select id="split-payer"><option value="">Connect Kondor first</option></select>
+      <div id="split-review"></div>
+      <div class="row">
+        <button type="button" id="split-check" class="secondary">Review</button>
+        <button type="button" id="split-setup" disabled>Set up the splitter</button>
+      </div>
+      <p id="split-status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <div class="form">
+      <p><strong>Open a splitter</strong> (anyone can run it)</p>
+      <label for="split-address">Splitter address</label>
+      <div class="row">
+        <input id="split-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="split-read" class="secondary">Read</button>
+      </div>
+      <div id="split-report"></div>
+      <div class="row"><button type="button" id="split-run" hidden>Run it now</button></div>
+      <p id="split-run-status" class="result" role="status" aria-live="polite"></p>
+    </div>
     </section>
     </section>
 
