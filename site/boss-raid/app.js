@@ -7,7 +7,7 @@ import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError } from '../lib/tools/kit/src/landed.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { BOSS_RAID_ABI, checkHit, sendHit } from '../lib/tools/boss-raid/src/send.js';
+import { BOSS_RAID_ABI, checkHit, checkTurnMana, manaForTurn, sendHit } from '../lib/tools/boss-raid/src/send.js';
 import {
   dayOf, describeHit, describePlayer, glancingDamage, healthShare, plain, readPlayer, readRaid, readRound,
 } from '../lib/tools/boss-raid/src/boss-raid.js';
@@ -193,6 +193,7 @@ $('review').addEventListener('click', async () => {
     const meHasCode = (await r.contractCode(me)).exists;
     const { today, height } = await chainNow();
     const next = checkHit({ raid: { address: state.raid.address, boss: raid.boss, strikeBlocks: raid.settings.strikeBlocks }, me, player, today, height, meHasCode });
+    await checkTurnMana({ provider: provider(), me, minRc: raid.settings.minRc, next });
     const lines = [
       `Network: ${net().label}.`,
       `Raid: ${plain(raid.settings.name, 40)} (${state.raid.address}).`,
@@ -200,7 +201,7 @@ $('review').addEventListener('click', async () => {
         ? `Kondor asks twice, as ${me}: first for the HIT on boss ${n(raid.boss.round)}, then for the AIM (it uses up today's turn). Nothing is sent until you approve both; then the aim goes first and the hit follows by itself. Keep this page open until it is done.`
         : `Your aim is waiting: Kondor asks once, to HIT boss ${n(raid.boss.round)} as ${me}. This late it is a glancing blow: ${n(glancingDamage(raid.settings.maxHit))} damage.`,
       `The damage (1 to ${n(raid.settings.maxHit)}) comes from your aim's block and the one after it. If the hit gets there late, it is a glancing blow: ${n(glancingDamage(raid.settings.maxHit))}. ${n(raid.boss.left)} health is left.`,
-      `No tokens move. This wallet pays a little Mana, which refills; it needs at least ${formatUnits(raid.settings.minRc, 8)} KOIN of Mana free (a limit, not what is used).`,
+      `No tokens move. This wallet pays a little Mana, which refills; it needs at least ${formatUnits(manaForTurn(raid.settings.minRc, next), 8)} Mana free (set aside, not what is used).`,
     ];
     $('review-lines').replaceChildren(...lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     $('review-box').hidden = false;

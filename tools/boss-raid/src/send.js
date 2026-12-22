@@ -8,6 +8,7 @@
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
 import { signAndSend } from '../../kit/src/landed.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
 import { decodeNonce, encodeNonce } from '../../fast-tx-research/src/back-to-back.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
@@ -95,7 +96,41 @@ export function checkHit({ raid, me, player, today, height = 0, meHasCode = fals
   return 'aim';
 }
 
+/**
+ * The Mana a wallet needs free before it signs. Each transaction must carry a limit of min_rc, and the node still holds the
+ * aim's whole limit when the hit goes out right behind it: so twice min_rc for both steps, plus 5% to spare.
+ */
+export function manaForTurn(minRc, next) {
+  const m = BigInt(minRc);
+  return next === 'aim' ? (m * 21n) / 10n : m;
+}
+
+/** Throws a plain sentence when the wallet has too little Mana free for its next step(s); nothing is signed or sent. */
+export async function checkTurnMana({ provider, me, minRc, next }) {
+  const need = manaForTurn(minRc, next);
+  const { available } = await getMana(provider, me);
+  if (available < need) throw new Error(`This wallet has ${formatUnits(available, 8)} Mana free and needs ${formatUnits(need, 8)}${next === 'aim' ? ' (the aim and the hit each set some aside; far less is used)' : ''}. Mana comes from the KOIN you hold and refills by itself. Nothing was sent.`);
+}
+
 // ---------- sending ----------
+
+// The node that takes the hit can be a block behind the one that showed the aim, and then says no because it does not know
+// the aim yet. Nothing was taken in then, so the very same signed hit is offered again, for a few seconds.
+const NOT_YET = /aim first|too late|invalid account nonce|insufficient pending account resources/i;
+export function retryingProvider(provider, { tries = 8, pauseMs = 700 } = {}) {
+  const p = Object.create(provider);
+  p.sendTransaction = async (...args) => {
+    for (let i = 1; ; i += 1) {
+      try {
+        return await provider.sendTransaction(...args);
+      } catch (e) {
+        if (i >= tries || !NOT_YET.test(String(e?.message ?? e))) throw e;
+        await new Promise((ok) => setTimeout(ok, pauseMs));
+      }
+    }
+  };
+  return p;
+}
 
 // Sends the aim and resolves as soon as it reads back from the raid (every half second, so the hit can follow in the very
 // next block), not a block or two later when the usual wait notices it.
@@ -152,16 +187,22 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const strikeBlocks = r.settings.strikeBlocks || STRIKE_BLOCKS;
   const next = checkHit({ raid: { address: raid, boss: r.boss, strikeBlocks }, me, player: before, today, height, meHasCode: (await reader.contractCode(me)).exists });
   // the raid refuses a transaction whose Mana limit is below its min_rc: ask for exactly that (only a limit; each step uses far less)
+  await checkTurnMana({ provider, me, minRc: r.settings.minRc, next });
   const common = { provider, signer, chainId, network, payer: me, waitMs, rcLimit: r.settings.minRc };
   let aim = null;
   let hitStep = {};
-  if (next === 'aim') {
+  const aimFirst = next === 'aim';
+  if (aimFirst) {
     const nonce = await provider.getNextNonce(me);
     hitStep = {
       nonce: encodeNonce(decodeNonce(nonce) + 1n),
       beforeSend: async () => {
         onStep('aim');
-        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep }, async () => (await readPlayer(reader, raid, me)).aimHeight > 0n);
+        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep }, async () => {
+          // a NEW aim: one from a day whose hit was missed still reads back, with its old block
+          const p = await readPlayer(reader, raid, me);
+          return p.aimHeight > 0n && p.aims > before.aims && p.aimHeight !== before.aimHeight;
+        });
         onStep('follow');
       },
     };
@@ -169,7 +210,7 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   onStep('hit');
   let sent;
   try {
-    sent = await signAndSend({ ...common, operations: await buildHitOperations(raid, me), onStep, ...hitStep });
+    sent = await signAndSend({ ...common, provider: aimFirst ? retryingProvider(provider) : provider, operations: await buildHitOperations(raid, me), onStep, ...hitStep });
   } catch (e) {
     if (aim) e.message = `Your aim landed, but the hit did not: ${e.message} Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
     throw e;

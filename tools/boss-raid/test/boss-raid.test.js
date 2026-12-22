@@ -7,7 +7,7 @@ import {
   TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, STRIKE_BLOCKS, glancingDamage, healthShare, plain,
   readDamage, readPlayer, readRaid, readRound, rollDamage, strikeWindow,
 } from '../src/boss-raid.js';
-import { checkHit, readSetupForm, wholeNumber } from '../src/send.js';
+import { checkHit, manaForTurn, readSetupForm, retryingProvider, wholeNumber } from '../src/send.js';
 import { ENTRY } from '../src/abi.js';
 import { SETUP_HEIGHT, SETUP_ID, setupBlocks, setupFields, standInBuild } from '../../kit/testing/setup-proof.js';
 
@@ -189,6 +189,23 @@ test('throwing away low rolls: with one roll per aim the best a cheat can averag
   let best = fair;
   for (let i = 1; i < STRIKE_BLOCKS; i += 1) { let t = 0; for (let roll = 1; roll <= M; roll += 1) t += Math.max(roll, best); best = t / M; }
   assert.ok(best > 940, String(best));
+});
+
+test('Mana for a turn: both limits are held at once, so twice the raid\'s smallest and a little; one for a hit alone', () => {
+  assert.equal(manaForTurn(100_000_000n, 'aim'), 210_000_000n);
+  assert.equal(manaForTurn(100_000_000n, 'hit'), 100_000_000n);
+});
+
+test('a hit refused because the node has not seen the aim is offered again; any other no is final', async () => {
+  let calls = 0;
+  const p = retryingProvider({ sendTransaction: async () => { calls += 1; if (calls < 3) throw new Error('aim first (step 1), then hit'); return 'sent'; } }, { pauseMs: 1 });
+  assert.equal(await p.sendTransaction({}), 'sent');
+  assert.equal(calls, 3);
+  for (const [why, times] of [['not authorized', 1], ['request timed out', 1], ['too late: the hit had to land', 4]]) {
+    calls = 0;
+    await assert.rejects(retryingProvider({ sendTransaction: async () => { calls += 1; throw new Error(why); } }, { tries: 4, pauseMs: 1 }).sendTransaction({}), new RegExp(why));
+    assert.equal(calls, times, why);
+  }
 });
 
 test('the make-a-raid form', () => {

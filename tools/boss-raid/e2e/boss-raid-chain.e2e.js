@@ -44,7 +44,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   });
 
   const runDir = mkdtempSync(join(tmpdir(), 'boss-raid-test-'));
-  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, log: (m) => t.diagnostic(m) });
+  const chain = new LocalChain({ runDir, project: PROJECT, rpcPort: RPC_PORT, timeOffsetMs: -3 * 86_400_000, log: (m) => t.diagnostic(m) });
   t.after(async () => {
     await chain.stop().catch(() => {});
     rmSync(runDir, { recursive: true, force: true });
@@ -513,6 +513,66 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(p.damage, sum);
     assert.equal((await readDamage(reader, S, 1n, carol.getAddress())).damage, sum);
     assert.deepEqual((await readRound(reader, S, 1n)).top.map((e) => [e.player, e.damage]), [[carol.getAddress(), sum]]);
+  });
+
+  await t.test('the hit follows its aim with a block every 3 seconds: also after a missed hit, with little Mana, and behind a slow node', async () => {
+    const mk = async (koin) => { const k = await chain.newAccount({ koin, token: '0' }); k.provider = provider; return k; };
+    const normal = await mk('500');
+    const N = normal.getAddress();
+    await deployRaid({ provider, reader, signer: normal, bytecode, network: 'test', form: { name: 'Slow blocks', health: '1000000000000', maxHit: '1000', minRc: '1' } });
+    const [missed, low, enough, lagging] = [await mk('200'), await mk('2'), await mk('2.2'), await mk('200')];
+    assert.equal((await send(missed, await buildAimOperations(N, missed.getAddress()))).status, 'ok');
+    const old = await readPlayer(reader, N, missed.getAddress());
+    await chain.advanceBlocks(45); // far past the window: that hit is lost, and its aim is still on record
+    await chain.skipTime(86_400_000);
+    await chain.pauseBlocks();
+    let stop = false;
+    const loop = (async () => { while (!stop) { await sleep(3000); await chain.advanceBlocks(1); } })();
+    try {
+      const turn = (signer, raidAddress, opts = {}) => {
+        const steps = [];
+        return sendHit({ provider, reader, signer, raid: raidAddress, network: 'test', waitMs: 30_000, onStep: (s) => steps.push(s), ...opts }).then((r) => ({ ...r, steps }), (e) => ({ error: e.message, steps }));
+      };
+      // too little Mana for both steps: said before the wallet is asked, and the turn is kept
+      const poor = await turn(low, N);
+      assert.match(poor.error, /needs 2\.1 .*Nothing was sent/);
+      assert.ok(!poor.steps.includes('sign'));
+      assert.equal((await readPlayer(reader, N, low.getAddress())).aims, 0n);
+      const ok = await turn(enough, N);
+      assert.equal(ok.error, undefined);
+      assert.equal(ok.hit.glancing, false);
+      // the node that takes the hit is behind: it refuses the hit twice, and the same signed hit is offered again
+      let refused = 0;
+      const ids = new Set();
+      const slow = Object.create(provider);
+      slow.sendTransaction = async (tx, ...rest) => {
+        const isHit = tx.operations[0].call_contract.entry_point === BOSS_RAID_ABI.methods.hit.entry_point;
+        if (isHit) ids.add(tx.id);
+        if (isHit && refused < 2) { refused += 1; throw new Error('{"error":"aim first (step 1), then hit","code":1}'); }
+        return provider.sendTransaction(tx, ...rest);
+      };
+      const late = await turn(lagging, N, { provider: slow });
+      assert.equal(late.error, undefined);
+      assert.equal(refused, 2);
+      assert.equal(ids.size, 1, 'the same signed hit');
+      assert.equal((await readPlayer(reader, N, lagging.getAddress())).hits, 1n);
+      // a missed hit's old aim is not taken for the new one
+      const noes = [];
+      const watched = Object.create(provider);
+      watched.sendTransaction = async (...args) => { try { return await provider.sendTransaction(...args); } catch (e) { noes.push(e.message); throw e; } };
+      const again = await turn(missed, N, { provider: watched });
+      assert.deepEqual(noes, [], 'the hit waited for the new aim, so the node never had to refuse it');
+      assert.equal(again.error, undefined);
+      assert.equal(again.hit.glancing, false, 'the roll is kept');
+      const p = await readPlayer(reader, N, missed.getAddress());
+      assert.equal(p.aims, 2n);
+      assert.equal(p.hits, 1n);
+      assert.ok(old.aimHeight > 0n);
+    } finally {
+      stop = true;
+      await loop;
+      chain.resumeBlocks();
+    }
   });
 
   await t.test('the page: find the boss, connect a stand-in Kondor, check, sign, and the boss changes', async () => {

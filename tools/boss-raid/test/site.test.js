@@ -28,11 +28,11 @@ test('transactions are signed in the person\'s own wallet only, after a check bo
   assert.match(app, /kondorAccounts\(\)/);
   assert.doesNotMatch(app, /kondor\.getAccounts\(/);
   // the hit is built only from the ABI in this repo, and the page sends through the checked pipeline
-  assert.match(app, /import \{ BOSS_RAID_ABI, checkHit, sendHit \} from '\.\.\/lib\/tools\/boss-raid\/src\/send\.js';/);
+  assert.match(app, /import \{ BOSS_RAID_ABI, checkHit, checkTurnMana, manaForTurn, sendHit \} from '\.\.\/lib\/tools\/boss-raid\/src\/send\.js';/);
   assert.doesNotMatch(code(app), /new Contract\(|Serializer|deployRaid\(/);
   assert.match(send, /signAndSend\(/);
   assert.match(send, /network === 'mainnet'\) throw new Error\('The boss raid is not cleared for mainnet yet/);
-  for (const dir of ['tools/escrow/src', 'tools/koilib-fixes/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
+  for (const dir of ['tools/escrow/src', 'tools/koilib-fixes/src', 'tools/fast-tx-research/src']) assert.ok(TOOL_SOURCES.includes(dir), dir);
 });
 
 test('scripts: this site only; links to other sites open safely', () => {
