@@ -126,4 +126,46 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     await popup.close();
     await page.close();
   });
+
+  await t.test('"Your wallet" shows the connected address again and never changes which wallet signs', async () => {
+    const { page, errors } = await open('koincity-stakes/');
+    const mine = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB'; // the public tip address
+    await page.evaluate((a) => {
+      localStorage.setItem('koinos-tools.wallet.koinos', a);
+      localStorage.setItem('koinos-tools.wallet.koinos-via', 'pocket');
+    }, mine);
+    await page.reload();
+    await page.waitForSelector('.connect-cta.connected');
+    await page.fill('[data-wallet-cta]', '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
+    await page.click('.connect-button');
+    assert.equal(await page.inputValue('[data-wallet-cta]'), mine);
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), 'pocket');
+    assert.equal(await page.locator('#kondor-wait').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('two Connect presses: the first is answered too, so no page stays waiting; Cancel before Kondor loads never opens it', async () => {
+    const { page, errors } = await open('connect-button-kit/');
+    const got = await page.evaluate(async () => {
+      const { kondorAccounts, cancelKondorAsk } = await import('../assets/wallet.js');
+      const first = kondorAccounts().catch((e) => e.message);
+      await new Promise((r) => setTimeout(r, 300));
+      const second = kondorAccounts().catch((e) => e.message);
+      const a = await Promise.race([first, new Promise((r) => setTimeout(() => r('still waiting'), 2000))]);
+      cancelKondorAsk();
+      const b = await second;
+      let asked = 0;
+      window.kondor.getAccounts = () => { asked += 1; return new Promise(() => {}); };
+      const third = kondorAccounts().catch((e) => e.message);
+      cancelKondorAsk();
+      return { a, b, c: await third, asked };
+    });
+    assert.match(got.a, /Cancelled/);
+    assert.match(got.b, /Cancelled/);
+    assert.match(got.c, /Cancelled/);
+    assert.equal(got.asked, 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });

@@ -243,18 +243,19 @@ function askKondor(kondor) {
   previous?.();
   return new Promise((yes, no) => {
     let settled = false;
+    let timer;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (error) no(error);
+      else yes(value);
       if (stopAsk === cancel) stopAsk = null;
       if (answerWithPocket === viaPocket) answerWithPocket = null;
-      // A newer press owns the Cancel box. This one only stops its own timer.
+      // A newer press owns the Cancel box. This one only answers its own page, so that page is never left waiting.
       if (id !== askId) return;
       if (error && /did not answer/.test(error.message)) markKondorMissing();
       else hideKondorWait();
-      if (error) no(error);
-      else yes(value);
     };
     const cancel = () => finish(new Error('Cancelled waiting for Kondor. Nothing was signed.'));
     const viaPocket = (answer) => finish(null, { pocket: answer });
@@ -262,10 +263,11 @@ function askKondor(kondor) {
     answerWithPocket = viaPocket;
     if (cancelEarly) {
       cancelEarly = false;
-      queueMicrotask(cancel);
+      cancel();
+      return; // cancelled before Kondor was asked: its window never opens
     }
     const slow = document.querySelector('[data-kondor-only]') ? KONDOR_SLOW.replace(' On a phone, or without Kondor, press Use Pocket Signer.', '') : KONDOR_SLOW;
-    const timer = setTimeout(() => finish(new Error(slow)), CONNECT_WAIT_MS);
+    timer = setTimeout(() => finish(new Error(slow)), CONNECT_WAIT_MS);
     Promise.resolve(kondor.getAccounts()).then(
       (value) => finish(null, value),
       (error) => finish(error instanceof Error ? error : new Error('Kondor did not answer.')),
@@ -303,11 +305,12 @@ async function keepPocket(answer) {
   const own = pageButton('koinos');
   if (list.length && Date.now() - asked > PAGE_GAVE_UP_MS) {
     if (own) setTimeout(() => pressQuietly('koinos', own, { byPerson: true }), 0);
-    else fillPage(list[0], { replace: true });
+    else fillPage(list[0]); // empty boxes only: the person may have typed another address meanwhile
   }
   return list.map((address) => ({ address, name: '' }));
 }
 
+let pressId = 0; // only the newest Connect press may ask a wallet
 export async function kondorAccounts() {
   fromMemory = false;
   if (quiet.koinos) {
@@ -318,6 +321,7 @@ export async function kondorAccounts() {
       return known.map((address) => ({ address, name: '' }));
     }
   }
+  const press = ++pressId;
   if (pocketAsked()) {
     cancelPendingAsk(); // a late Kondor answer never replaces the address Pocket Signer shares
     hideKondorWait();
@@ -330,6 +334,7 @@ export async function kondorAccounts() {
     pocketEarly = null;
   });
   const kondor = await Promise.race([chosen, loadKondor()]).catch((error) => { answerWithPocket = null; hideKondorWait(); throw error; });
+  if (press !== pressId) throw new Error('Cancelled: another Connect was pressed after this one. Nothing was signed.');
   const accounts = kondor.pocket ? kondor : await askKondor(kondor);
   if (accounts?.pocket) return keepPocket(accounts.pocket);
   const list = remember('koinos', (Array.isArray(accounts) ? accounts : []).map((a) => a?.address));
@@ -461,6 +466,11 @@ function addConnectPrompts() {
     };
     // The header does the connecting, but it is folded away: the waiting box, with Cancel and Use Pocket Signer, shows here.
     button.addEventListener('click', () => {
+      const mine = remembered('koinos');
+      if (mine) { // "Your wallet": show it again, no wallet is asked
+        fillPage(mine, { replace: true, fromMemory: true });
+        return;
+      }
       waitBeside = button;
       try {
         document.querySelector(`.wallet-row[data-chain="koinos"] button.${tryingPocket ? 'pocket-connect' : 'connect'}`)?.click();
@@ -699,7 +709,8 @@ function row(chain, title, who, use, getUrl, getText) {
     switchTo(chain, chosen);
   });
   button.addEventListener('click', () => {
-    if (chain === 'koinos') useWallet('kondor');
+    // Never while an address is remembered: it belongs to the wallet it came from, until another one answers.
+    if (chain === 'koinos' && !remembered('koinos')) useWallet('kondor');
     connect();
   });
   change.addEventListener('click', () => connect({ again: true }));
