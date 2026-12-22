@@ -120,5 +120,8 @@ test('a reported scam site is a danger, also under its own name parts; a project
     assert.match(r.text, /Reported as a scam/);
   }
   assert.equal(checkLink('https://afewpools.com', dir, reports).level, 'official');
+  const taken = new Map([['old.koindx.com', { kind: 'site', target: 'old.koindx.com', reason: 'fake-site', issue: 9 }]]);
+  assert.equal(checkLink('https://old.koindx.com', dir, taken).level, 'danger', 'a taken-over part of a real site');
+  assert.equal(checkLink('https://koindx.com', dir, taken).level, 'official');
   assert.equal(checkMessage('See app.fake-koin.com for more', dir, reports).level, 'danger');
 });

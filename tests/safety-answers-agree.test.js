@@ -5,12 +5,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KNOWN_APPS, MAINNET_CHAIN_ID, SITE_FILES, UNLIMITED, buildFindings, buildKnowledge, checkFiles, contractStanding, describeSpender, lookUpContract } from '../tools/wallet-scanner/src/scanner.js';
+import { KNOWN_APPS, MAINNET_CHAIN_ID, SITE_FILES, UNLIMITED, buildFindings, buildKnowledge, checkFiles, contractStanding, describeSpender, encodeMessage, loadSiteFiles, lookUpContract } from '../tools/wallet-scanner/src/scanner.js';
 import { checkContract, verdictLine } from '../tools/contract-safety/src/contract-safety.js';
 import { listAlerts, moodOf } from '../tools/contract-safety/src/alerts.js';
 import { checkToken } from '../tools/token-list/src/token-list.js';
 import { explainTransaction, makeContext } from '../tools/tx-explainer/src/explain.js';
 import { checkAddress, makeKnowledge } from '../tools/address-book/src/address-book.js';
+import { addressBytes, bytesToBase64url } from '../tools/upgrade-transparency/src/upgrades.js';
 import { TEMPLATE_SHA256 } from '../tools/token-launch/src/settings.js';
 import { abis, addr, call, hex, node, registry, tx } from '../tools/tx-explainer/test/helpers.js';
 
@@ -128,6 +129,59 @@ test('a fake token cannot hide its copied name by breaking its other answers, an
   const silent = async (u, init) => (JSON.parse(init.body).method === 'chain.read_contract' ? { ok: false, status: 500, json: async () => ({}) } : fetchFn(u, init));
   const r = await checkAddress(fakeKoin, { url, knowledge: bookKnowledge, fetchFn: silent });
   assert.ok(r.findings.some((f) => f.level === 'warning' && /name did not load/.test(f.text)));
+});
+
+test('a fake token cannot quiet the explainer by publishing its own description, and breaking its other answers does not help', async () => {
+  const own = JSON.stringify({ methods: { a_nice_gift: { argument: 'a', return: 'b', entry_point: 1960973952 }, claim: { argument: 'a', return: 'b', entry_point: 670398154 }, other: { argument: 'a', return: 'b', entry_point: 77 } }, types: '' });
+  const withAbi = node({ ...chain, meta: { [fakeKoin]: own, [unknownApp]: own } });
+  const noDecimals = async (u, init) => {
+    const { method, params } = JSON.parse(init.body);
+    return method === 'chain.read_contract' && params.entry_point === 0xee80fd2f ? { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, error: { message: 'reverted' } }) } : withAbi(u, init);
+  };
+  const explain = (op, fetch = withAbi) => explainTransaction({ transaction: tx(ME, [op]) }, makeContext({ files, registry, abis, chain: { url, fetchFn: fetch } }));
+  const said = (r) => r.findings.map((f) => f.text).join('\n');
+  for (const fetch of [withAbi, noDecimals]) {
+    const send = await explain(await call('kcs4', fakeKoin, 'transfer', { from: ME, to: wallet, value: '5' }), fetch);
+    assert.equal(send.verdict.level, 'danger');
+    assert.match(said(send), /reads like KOIN/);
+    assert.match(send.operations[0].text, /^Send /, 'our own reading, not the name its uploader gave');
+  }
+  const approve = await explain(await call('kcs4', fakeKoin, 'approve', { owner: ME, spender: badWallet, value: String(UNLIMITED) }));
+  assert.match(said(approve), /reads like KOIN/);
+  assert.match(said(approve), /Reported as a scam/);
+  // Not a standard call at all: a reported address inside it is still named.
+  const { args } = (await call('kcs4', fakeKoin, 'approve', { owner: ME, spender: badWallet, value: '1' })).call_contract;
+  const odd = await explain({ call_contract: { contract_id: unknownApp, entry_point: 77, args } });
+  assert.equal(odd.verdict.level, 'danger');
+  assert.match(said(odd), /Reported as a scam/);
+  // An NFT's transfer has the token's entry point but a token id where the amount would be: never shown as an amount.
+  const nft = await explain({ call_contract: { contract_id: unknownApp, entry_point: 670398154, args: bytesToBase64url(encodeMessage([[1, await addressBytes(ME)], [2, await addressBytes(wallet)], [3, new Uint8Array([1, 2])]])) } });
+  assert.match(nft.operations[0].text, /^Calls claim on/);
+  assert.notEqual(nft.verdict.level, 'danger');
+});
+
+test('a transaction paid by, or for, a reported address is a danger; cancelling only skips the spender', async () => {
+  const op = await call('kcs4', KOIN, 'transfer', { from: ME, to: wallet, value: '1' });
+  const ctx = () => makeContext({ files, registry, abis, chain: { url, fetchFn } });
+  assert.equal((await explainTransaction({ transaction: tx(badWallet, [op]) }, ctx())).verdict.level, 'danger');
+  const t = tx(ME, [op]);
+  t.header.payee = badWallet;
+  assert.equal((await explainTransaction({ transaction: t }, ctx())).verdict.level, 'danger');
+  const cancel = (owner, spender) => call('kcs4', KOIN, 'approve', { owner, spender, value: '0' }).then((o) => explainTransaction({ transaction: tx(ME, [o]) }, ctx()));
+  assert.notEqual((await cancel(ME, badWallet)).verdict.level, 'danger');
+  assert.equal((await cancel(badWallet, wallet)).verdict.level, 'danger');
+});
+
+test('any list that holds red warnings did not load: a warning where people sign', async () => {
+  const site = async (u) => ({ ok: true, json: async () => (/token-list\/mainnet/.test(u) ? null : json(`site/${new URL(u).pathname.slice(1)}`)) });
+  const empty = await loadSiteFiles('https://site.example/', { fetchFn: site });
+  assert.equal(empty.notes.length, 1, 'an empty file is not a list');
+  const op = await call('kcs4', KOIN, 'transfer', { from: ME, to: wallet, value: '1' });
+  for (const [files_, notes, what] of [[empty.files, empty.notes, /The token list did not load/], [{ ...files, sameNames: { standard: 'x' } }, [], /tokens that share a name did not load/], [{ ...files, codeAudit: { standard: 'x' } }, [], /code audit did not load/]]) {
+    const r = await explainTransaction({ transaction: tx(ME, [op]) }, makeContext({ files: files_, notes, registry, abis, chain: { url, fetchFn } }));
+    assert.equal(r.verdict.level, 'warning');
+    assert.ok(r.findings.some((f) => what.test(f.text)), String(what));
+  }
 });
 
 test('the list of reported scams did not load: a warning where people sign, never silence', async () => {

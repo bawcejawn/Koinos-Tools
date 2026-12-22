@@ -38,14 +38,23 @@ export function formFields(body) {
   return out;
 }
 
-/** The reported address or site, cleaned, or null when it is not one. */
+// Sites many people share: a report there is about one page or account (t.me/name), never the whole site.
+const SHARED_SITES = new Set(['github.com', 'gitlab.com', 'chromewebstore.google.com', 'twitter.com', 'x.com', 'medium.com', 'npmjs.com', 't.me', 'discord.gg', 'discord.com', 'facebook.com', 'instagram.com', 'youtube.com', 'reddit.com', 'docs.google.com', 'forms.gle', 'bit.ly', 'tinyurl.com', 'linktr.ee']);
+const FREE_HOSTS = new Set(['github.io', 'gitlab.io', 'pages.dev', 'workers.dev', 'netlify.app', 'vercel.app', 'web.app', 'blogspot.com']); // <anyone>.<host>
+
+/** The reported address or site, cleaned, or null when it is not one. On a shared site: its first page part too (t.me/name). */
 export function cleanTarget(kind, text) {
   const raw = String(text ?? '').trim().split(/\s+/)[0] ?? '';
   if (kind === 'site') {
     try {
       const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
       const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
-      return ['http:', 'https:'].includes(u.protocol) && HOST.test(host) ? host : null;
+      if (!['http:', 'https:'].includes(u.protocol) || !HOST.test(host) || FREE_HOSTS.has(host)) return null;
+      if (!SHARED_SITES.has(host)) return host;
+      const parts = u.pathname.toLowerCase().split('/').filter((x) => /^[\w@.%~+-]+$/.test(x));
+      // github.com/<name>, x.com/<name>; but t.me/s/<name>, npmjs.com/package/<name>, a store's /detail/<name>/<id>, a doc's /document/d/<id>
+      const keep = { s: 2, detail: 3, package: 2, invite: 2, channel: 2, user: 2, r: 2, c: 2, forms: 4, document: 3, spreadsheets: 3 }[parts[0]] ?? 1;
+      return parts.length ? `${host}/${parts.slice(0, keep).join('/')}` : null;
     } catch {
       return null;
     }
@@ -136,7 +145,9 @@ export function indexReports(file) {
 export function findReport(index, text) {
   const raw = String(text ?? '').trim();
   if (ADDRESS.test(raw)) return index.get(raw) ?? null;
-  const parts = (cleanTarget('site', raw) ?? '').split('.');
+  const target = cleanTarget('site', raw) ?? '';
+  if (target.includes('/')) return index.get(target) ?? null;
+  const parts = target.split('.');
   for (let i = 0; i < parts.length - 1; i += 1) {
     const r = index.get(parts.slice(i).join('.'));
     if (r?.kind === 'site') return r;

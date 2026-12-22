@@ -7,7 +7,7 @@
 // files (tools/official-links/data/projects.json, the known contracts list, the upgrade watch list and the
 // verified token list). Pages show everything with textContent only.
 
-import { findReport, reportLine } from '../../report-scam/src/report-scam.js';
+import { cleanTarget, findReport, reportLine } from '../../report-scam/src/report-scam.js';
 
 export const STANDARD = 'koinos-official-links/1';
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -166,8 +166,9 @@ function siteMatches(site, host, path) {
  */
 export function checkLink(input, directory, reports = null) {
   const r = checkLinkOnly(input, directory);
-  // A checked scam report wins over everything but a project's own listed site.
-  const report = reports && r.host && r.level !== 'official' ? findReport(reports, r.host) : null;
+  // A checked scam report wins over everything but the exact site a project lists (a taken-over part of one still counts).
+  const found = reports && r.host ? findReport(reports, input) : null;
+  const report = found && !(r.level === 'official' && r.project.sites.some((s) => cleanTarget('site', s) === found.target)) ? found : null;
   return report ? { level: 'danger', text: `${reportLine(report)} Do not open it.`, host: r.host, report } : r;
 }
 

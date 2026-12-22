@@ -2,7 +2,7 @@
 // Everything from the chain, this site's files or the person is shown as text (textContent), never as HTML.
 // Reads go through the starter kit's read-only client (tools/kit/src/chain-read.js).
 
-import { createReader } from '../lib/tools/kit/src/chain-read.js';
+import { ChainError, createReader } from '../lib/tools/kit/src/chain-read.js';
 import { checkAddress, verdictLine } from '../lib/tools/contract-safety/src/contract-safety.js';
 import { listAlerts, moodOf } from '../lib/tools/contract-safety/src/alerts.js';
 import { buildKnowledge, checkFiles, loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
@@ -56,7 +56,7 @@ async function siteFiles() {
   // Without these two a warning could be missing: say so instead of looking calm.
   const missing = [!checked.files.scamReports && 'scam reports', !checked.files.tokenList && 'token list'].filter(Boolean);
   const memoryIndex = new Map();
-  for (const c of index?.contracts ?? []) memoryIndex.set(c.address, { codeSha256: c.codeSha256 ?? null, uploads: Number(c.uploads) || 1, symbol: c.token?.symbol ?? null });
+  for (const c of index?.contracts ?? []) memoryIndex.set(c.address, { codeSha256: c.codeSha256 ?? null, uploads: Number(c.uploads) || 1, symbol: c.token?.symbol });
   const loaded = { audit, memoryIndex, knowledge, missing };
   if (audit && !missing.length) files = loaded; // a list that did not load is asked for again at the next check
   return loaded;
@@ -102,11 +102,17 @@ async function check() {
     const reader = createReader({ network: ui.network.value });
     const result = await checkAddress(reader, address, local ? {} : { audit, memoryIndex });
     // Its name from chain memory, or from the chain when it is newer than our scan or its code changed since.
+    let nameFailed = false;
     let symbol = result.changedSinceAudit ? undefined : memoryIndex.get(result.address)?.symbol;
     if (!local && result.kind === 'contract' && symbol === undefined) {
-      symbol = await reader.readContract(result.address, ENTRY_POINTS.symbol).then((bytes) => decodeField1(bytes, 'string') || undefined).catch(() => undefined); // not a token: nothing to compare
+      symbol = await reader.readContract(result.address, ENTRY_POINTS.symbol).then((bytes) => decodeField1(bytes, 'string') || undefined).catch((e) => {
+        nameFailed = !(e instanceof ChainError && e.kind === 'chain'); // the node said no: not a token, nothing to compare
+        return undefined;
+      });
     }
-    show(result, local ? [] : listAlerts(result, knowledge, { symbol }));
+    const alerts = local ? [] : listAlerts(result, knowledge, { symbol });
+    if (nameFailed) alerts.push({ level: 'warning', text: 'Its name did not load, so we could not compare it with the real tokens. Check again in a minute.' });
+    show(result, alerts);
     const problems = local ? [] : [
       audit ? null : 'Our code audit file did not load, so the answers about functions are Unknown.',
       missing.length ? `Our ${missing.join(' and ')} did not load, so a warning may be missing.` : null,

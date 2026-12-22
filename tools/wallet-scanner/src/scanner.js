@@ -203,7 +203,7 @@ async function readContract(url, contract, entryPoint, args, options) {
 const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // Bytes of an address in an answer -> the address text, or null when it is not a valid address.
-async function addressFrom(bytes) {
+export async function addressFrom(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length !== 25) return null;
   const text = base58Encode(bytes);
   try {
@@ -426,7 +426,9 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
     try {
       const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      files[key] = await res.json();
+      const file = await res.json();
+      if (file === null || typeof file !== 'object') throw new Error('it is empty');
+      files[key] = file;
     } catch (error) {
       notes.push(`Could not read ${path} (${String(error?.message ?? error).slice(0, 80)}), so it was not used.`);
     }

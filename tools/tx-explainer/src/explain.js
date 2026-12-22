@@ -18,7 +18,7 @@ import { decodeCall, decodeEvent } from '../../abi-registry/src/decode.js';
 import { readChainAbi, readOnlyRpc } from '../../abi-registry/src/chain.js';
 import { checkToken } from '../../token-list/src/token-list.js';
 import {
-  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, UNLIMITED, buildKnowledge, checkFiles, formatAmount, lookUpContract, readTokenInfo, contractStanding,
+  KNOWN_APPS, LEVELS, MAINNET_CHAIN_ID, NodeSaid, UNLIMITED, addressFrom, buildKnowledge, checkFiles, formatAmount, lookUpContract, readSymbol, readTokenInfo, contractStanding,
 } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRpc } from '../../upgrade-transparency/src/upgrades.js';
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
@@ -208,16 +208,22 @@ export function tokenFor(ctx, address) {
   return once(ctx, `token:${address}`, async () => {
     const entry = ctx.knowledge.tokenList?.tokens.find((t) => t.address === address);
     let info = entry ? { symbol: entry.symbol, decimals: entry.decimals, name: entry.name } : null;
+    let unread = false;
     if (!info && ctx.chain) {
       try {
         info = await readTokenInfo(ctx.chain.url, address, opts(ctx));
       } catch {
-        info = null;
+        // Its symbol alone still tells a copied name: a fake token cannot hide it by breaking its other answers.
+        const symbol = await readSymbol(ctx.chain.url, address, opts(ctx)).catch((e) => {
+          unread = !(e instanceof NodeSaid); // the node said no: not a token
+          return undefined;
+        });
+        info = symbol ? { symbol } : null;
       }
     }
     const check = ctx.knowledge.tokenList ? checkToken(ctx.knowledge.tokenList, { address, symbol: info?.symbol }) : null;
     if (!info && check?.status === 'known-lookalike') info = { symbol: check.lookalike.symbol };
-    return { ...(info ?? {}), check };
+    return { ...(info ?? {}), check, unread };
   });
 }
 
@@ -236,6 +242,13 @@ const label = (who) => (who?.name ? `${who.name} (${who.address})` : who?.addres
 
 // ---- operations ----
 
+// Lists that hold red warnings, and how the scanner's loader names them when they are missing or damaged.
+const MISSING_LIST = [
+  ['The list of reported scams', /report-scam\/reports\.json|scam report list/],
+  ['The list of tokens that share a name', /same-names\.json|same-name token list/],
+  ['The token list', /token-list\/mainnet\.json|The token list could not/],
+  ['The code audit', /code-audit\.json|code audit file/],
+];
 const TOKEN_METHODS = new Set(['transfer', 'approve', 'mint', 'burn']);
 
 function amountText(value, token) {
@@ -249,6 +262,7 @@ function amountText(value, token) {
 function tokenWarnings(token, address) {
   const out = [];
   const c = token?.check;
+  if (token?.unread) out.push({ level: 'warning', text: 'This token\'s name did not load, so we could not compare it with the real tokens.' });
   if (c?.status === 'known-lookalike') out.push({ level: 'danger', text: `This token is a known copy${c.real ? ` of ${c.real.symbol}` : ''}, not the real one (${address}).` });
   else if (c?.status === 'lookalike') out.push({ level: 'danger', text: `This token's name reads like ${c.real.symbol}, but it is a different token. The real ${c.real.symbol} is at ${c.real.address}.` });
   else if (c && c.status !== 'verified') out.push({ level: 'info', text: 'This token is not verified. Trust its address, never its name.' });
@@ -305,7 +319,7 @@ async function tokenSentence(ctx, method, args, tokenAddress, payer) {
   }
   if (method === 'approve' && await validAddress(args?.owner) && await validAddress(args?.spender)) {
     const unlimited = bigint(v) === UNLIMITED;
-    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings, cancels: true, approvedBy: args.owner };
+    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings, cancels: args.spender, approvedBy: args.owner };
     const s = await spenderWarnings(ctx, args.spender, unlimited);
     if (unlimited) warnings.push({ level: 'warning', text: 'Unlimited: the spender may take all of it, now and later.' });
     return { text: `Allow ${label(s.who)} to spend ${amountText(v, token)} from ${args.owner}, without asking again.`, approvedBy: args.owner, warnings: [...warnings, ...s.warnings], amount: v, token: { address: tokenAddress, ...token } };
@@ -320,12 +334,50 @@ async function tokenSentence(ctx, method, args, tokenAddress, payer) {
   return null;
 }
 
+// The same for arguments we have no checked description of: every field that holds a valid address, at any depth.
+async function addressesInBytes(bytes, out, depth = 0) {
+  let fields;
+  try {
+    fields = decodeFields(bytes);
+  } catch {
+    return;
+  }
+  for (const value of Object.values(fields).flat()) {
+    if (!(value instanceof Uint8Array)) continue;
+    const address = await addressFrom(value);
+    if (address) out.add(address);
+    else if (depth < 4) await addressesInBytes(value, out, depth + 1);
+  }
+}
+
+// Do these arguments have the standard token's shape (addresses, then an amount)? An NFT's "transfer" shares the
+// name and the entry point, but holds a token id where a token has its amount.
+function standardTokenArgs(method, bytes) {
+  let f;
+  try {
+    f = decodeFields(bytes);
+  } catch {
+    return false;
+  }
+  const addresses = ['transfer', 'approve'].includes(method) ? 2 : 1;
+  for (let i = 1; i <= addresses; i += 1) if (!(f[i]?.at(-1) instanceof Uint8Array)) return false;
+  return f[addresses + 1] === undefined || typeof f[addresses + 1].at(-1) === 'bigint';
+}
+
+const argBytes = (call) => {
+  try {
+    return base64ToBytes(String(call.args ?? ''));
+  } catch {
+    return new Uint8Array(0);
+  }
+};
+
 async function explainCall(ctx, op, payer) {
   const named = new Set();
   const out = await explainCallOnly(ctx, op, payer, named);
   // Taking a spending right away from a reported scam is the right thing to do: never warn about the spender then.
   // The contract called is always checked: a reported token's "cancel" still runs that token's code.
-  out.warnings.unshift(...reportWarnings(ctx, new Set(out.cancels ? [out.contract] : [out.contract, ...named])));
+  out.warnings.unshift(...reportWarnings(ctx, new Set([out.contract, ...[...named].filter((a) => a !== out.cancels)])));
   delete out.cancels;
   return out;
 }
@@ -354,6 +406,15 @@ async function explainCallOnly(ctx, op, payer, named) {
   if (who.changedSinceVerified) out.warnings.push({ level: 'warning', text: 'This contract runs different code now than the code that was verified.' });
 
   let { abi, from, error } = await abiFor(ctx, call.contract_id);
+  // SECURITY: a description its uploader wrote never replaces our own reading of a standard token call: a fake token
+  // would only have to publish one to hide its copied name, the amount and who gets it.
+  const std = ctx.abis.kcs4 ? findMethod(ctx.abis.kcs4, Number(call.entry_point)) : null;
+  const tokenCall = from === 'chain' && std && TOKEN_METHODS.has(std.name);
+  if (tokenCall && standardTokenArgs(std.name, argBytes(call))) {
+    abi = ctx.abis.kcs4;
+    from = 'standard';
+    out.warnings.push({ level: 'info', text: 'Read with the standard token description (KCS-4), since this contract is not on the list.' });
+  }
   // A token that is not on the list (a copy, or a new token) usually still follows the token
   // standard: read the call with the standard token ABI when the contract really is a token.
   if (!abi && ctx.abis.kcs4 && findMethod(ctx.abis.kcs4, Number(call.entry_point))) {
@@ -364,6 +425,7 @@ async function explainCallOnly(ctx, op, payer, named) {
       out.warnings.push({ level: 'info', text: 'Read with the standard token description (KCS-4), since this token is not on the list.' });
     }
   }
+  if (!abi || from === 'chain') await addressesInBytes(argBytes(call), named); // reported scams are named, whatever the call is
   if (!abi) {
     out.text = `Calls function ${out.entryPoint} of ${label(who)}. We have no description (ABI) for this contract, so we cannot say what it does.`;
     out.warnings.push({ level: 'warning', text: `We cannot read this call${error ? ` (${error})` : ''}. Only sign it if you trust the app that made it.` });
@@ -375,6 +437,11 @@ async function explainCallOnly(ctx, op, payer, named) {
     // older than 7.5.5 (CVE-2026-41242: crafted type names run code). So only the function's name is
     // shown, not its inputs.
     const m = findMethod(abi, Number(call.entry_point));
+    if (tokenCall) {
+      const token = await tokenFor(ctx, call.contract_id);
+      if (token.symbol !== undefined || token.check?.status === 'known-lookalike') out.warnings.push(...tokenWarnings(token, call.contract_id));
+      if (std.name === 'approve') out.warnings.push({ level: 'warning', text: 'This gives a spending right we could not read. Do not sign unless you know what it does.' });
+    }
     out.warnings.push({ level: 'info', text: 'The function name comes from the description its uploader attached on chain. Nobody checked that it matches the code, so its inputs are not shown.' });
     if (!m) {
       out.text = `Calls function ${out.entryPoint} of ${label(who)}, which its description does not list.`;
@@ -407,7 +474,7 @@ async function explainCallOnly(ctx, op, payer, named) {
     const s = await tokenSentence(ctx, decoded.method, decoded.args, call.contract_id, payer);
     if (s) {
       out.text = s.text;
-      if (s.cancels) out.cancels = true;
+      if (s.cancels) out.cancels = s.cancels;
       if (s.approvedBy) out.approvedBy = s.approvedBy; // whose tokens an approval is about, for "see what this wallet allows"
       out.warnings.push(...s.warnings);
       return out;
@@ -533,6 +600,9 @@ export async function explainTransaction(input, ctx) {
     for (const w of out.warnings) findings.push({ ...w, where: `operation ${i + 1}` });
   }
 
+  // The accounts of the transaction itself: who pays, and who it is for.
+  for (const w of reportWarnings(ctx, new Set([payer, header.payee].filter(Boolean).map(String)))) findings.push({ ...w, where: 'accounts' });
+
   let receiptText = null;
   const events = [];
   if (receipt) {
@@ -544,9 +614,10 @@ export async function explainTransaction(input, ctx) {
     for (const ev of (Array.isArray(receipt.events) ? receipt.events : []).slice(0, LIMITS.events)) events.push(await explainEvent(ctx, ev));
   }
   for (const note of ctx.knowledge.notes) {
-    // Without the scam reports a red warning could be missing: say so where people sign, not only in the small notes.
-    const noReports = isMainnetChainId(ctx.chainId) && /report-scam\/reports\.json|scam report list/.test(note);
-    findings.push(noReports ? { level: 'warning', text: 'The list of reported scams did not load, so a warning may be missing.', where: 'lists' } : { level: 'info', text: note, where: 'lists' });
+    // Without the lists a red warning (a reported scam, a fake token) could be missing: say so where people sign, not
+    // only in the small notes.
+    const missing = isMainnetChainId(ctx.chainId) && MISSING_LIST.find(([, words]) => words.test(note));
+    findings.push(missing ? { level: 'warning', text: `${missing[0]} did not load, so a warning may be missing.`, where: 'lists' } : { level: 'info', text: note, where: 'lists' });
   }
 
   findings.sort((a, b) => rank(a.level) - rank(b.level));

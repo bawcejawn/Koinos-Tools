@@ -6,7 +6,7 @@ export const REPORTS_MISSING = 'The list of reported scams did not load, so a wa
 
 export const reports = await (async () => {
   try {
-    const res = await fetch('../report-scam/reports.json', { cache: 'no-cache' });
+    const res = await fetch('../report-scam/reports.json', { cache: 'no-cache', signal: AbortSignal.timeout(10_000) });
     const file = res.ok ? await res.json() : null;
     return file && !validateReports(file).length ? indexReports(file) : null;
   } catch {

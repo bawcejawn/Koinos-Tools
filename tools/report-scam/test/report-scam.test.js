@@ -180,5 +180,13 @@ test('findReport: the site itself, any part of it, and an address; never a site 
   const index = indexReports(buildReports([issue(5, [CONFIRMED]), issue(6, [CONFIRMED], body({ kind: 'A website', target: 'fake-koin.com', reason: 'Fake website' }))]));
   for (const t of ['fake-koin.com', 'app.fake-koin.com', 'https://a.b.fake-koin.com/claim', 'Fake-Koin.com.', 'www.fake-koin.com.']) assert.equal(findReport(index, t)?.issue, 6, t);
   assert.equal(findReport(index, ` ${SCAM} `)?.issue, 5);
+  // On a site many people share, a report is about one account or page, never everyone there.
+  for (const [typed, target] of [['https://t.me/Scammer?x=1', 't.me/scammer'], ['t.me/s/scammer/12', 't.me/s/scammer'], ['github.com/bad/repo', 'github.com/bad'], ['https://chromewebstore.google.com/detail/fake/abc', 'chromewebstore.google.com/detail/fake/abc'], ['scam.pages.dev/x', 'scam.pages.dev'], ['t.me', null], ['github.io', null], ['https://pages.dev/', null]]) {
+    assert.equal(cleanTarget('site', typed), target, typed);
+    if (target) assert.equal(cleanTarget('site', target), target, 'cleaning twice changes nothing');
+  }
+  const shared = indexReports(buildReports([issue(8, [CONFIRMED], body({ kind: 'A website', target: 'https://t.me/scammer', reason: 'Fake website' }))]));
+  assert.equal(findReport(shared, 'https://t.me/scammer/5')?.issue, 8);
+  assert.equal(findReport(shared, 'https://t.me/someone'), null);
   for (const t of ['notfake-koin.com', 'fake-koin.com.example.org', 'fake-koin', 'com', '', null]) assert.equal(findReport(index, t), null, String(t));
 });
