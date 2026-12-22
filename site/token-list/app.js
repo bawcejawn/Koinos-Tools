@@ -1,8 +1,8 @@
 // Verified token list page. Everything from the list or the chain is shown as text (textContent),
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
-import { KOINOS_ADDRESS, checkToken, look, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
-import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
+import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { sameNameGroup, validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { indexReports, reportLine, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
@@ -110,7 +110,7 @@ function nextSteps({ real = null, address = null }) {
 
 // Look-alikes from the whole chain (item 63): every token on chain that shares the name typed.
 function sameNameLine(list, text) {
-  const group = list.sameNames?.names.find((n) => n.look === look(text));
+  const group = list.sameNames ? sameNameGroup(list.sameNames.names, text) : null;
   if (!group) return null;
   const verified = group.verified ? list.tokens.find((t) => t.address === group.verified) : null;
   return el('div', { class: 'same-note' },
