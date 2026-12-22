@@ -20,7 +20,8 @@
     "build:game-kit-contract",
     "build:egg-hunt-contract",
     "build:boss-raid-contract",
-    "build:mana-sponsor-contract"
+    "build:mana-sponsor-contract",
+    "build:dao-wallet-contract"
   ],
   "site": [
     "build:site",
