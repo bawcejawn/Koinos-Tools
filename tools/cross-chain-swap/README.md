@@ -163,8 +163,10 @@ Mainnet swaps belong to A Few Pools, which adds its fee; Koinos Tools charges no
 Pools' sealed Koinos lock `afp-htlc/1` (this contract plus a fee kept at the claim) safely:
 
 - **AB-186:** a lock's `fee` (field 15) is read (`normalizeKoinosLock`), and the lock contract's fee settings (fee
-  wallet and fee, fixed at upload) must be exactly the ones the page passes as `fees: { feeTo, feeBps }`, or nothing
-  is read or sent. The fee wallet is never a side of a swap: no lock pays it and no claim goes into it (the EVM fee
+  wallet and fee, fixed at upload) must be exactly the ones the page passes as
+  `fees: { feeTo, feeBps, caps, tokens }`, or no new lock is made. The per-token fee caps and the list of tokens that
+  can be locked are compared too (AB-281; both are required on Koinos mainnet). `deployKoinosHtlc` refuses this
+  contract: its settings must go in with the upload, which A Few Pools' own deploy script does (AB-283). The fee wallet is never a side of a swap: no lock pays it and no claim goes into it (the EVM fee
   contract refuses such a lock too). The ABI is `src/fee-abi.js`, built in. Its build fingerprint goes into
   `TEMPLATE_CODE` in a reviewed pull request once A Few Pools publishes it.
 - **AB-114:** on Koinos mainnet a new lock goes only into a build in `MAINNET_TEMPLATES` (`afp-htlc/1`), never into

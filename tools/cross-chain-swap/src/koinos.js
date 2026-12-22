@@ -52,14 +52,22 @@ const readHtlc = (address, provider) => new Contract({ id: address, abi: FEE_HTL
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const hex = (v) => String(v ?? '').toLowerCase().replace(/^0x/, '');
 
+// fee settings lists compared whatever their order
+const capsKey = (caps) => JSON.stringify(caps.map((c) => `${c?.token}:${c?.cap}`).sort());
+const tokensKey = (tokens) => JSON.stringify(tokens.map(String).sort());
+
 /**
  * Checks the address is a Koinos lock contract this repo published, deployed so nobody can change it.
- * fees: { feeTo, feeBps } the site publishes for a lock contract that takes a fee (AB-186): required for one, and its
- * settings on chain must be exactly these. lockRules: { testOnly, templateCode } for tests only.
- * Returns { ok, reason?, address, template, lockCount, fee, feeTo?, feeBps? }.
+ * fees: { feeTo, feeBps, caps, tokens } the site publishes for a lock contract that takes a fee (AB-186, AB-281):
+ * required for a new lock into one, and its settings on chain must be exactly these. caps: [{ token, cap }] (the most
+ * a claim pays, in the token's smallest units), tokens: [address] (the ones that can be locked), in any order; both are
+ * required on Koinos mainnet, and on a test chain checked when given (its tokens have other addresses).
+ * lockRules: { testOnly, templateCode } for tests only.
+ * Returns { ok, reason?, address, template, lockCount, fee, feeTo?, feeBps?, caps?, tokens? }.
  */
 export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed = true, fees, lockRules = {}, purpose = requireListed ? 'lock' : 'claim' }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
+  if (!['lock', 'claim', 'refund'].includes(purpose)) throw new Error(`readKoinosHtlc: unknown purpose "${purpose}"`); // a typo must not skip the settings checks
   // AB-120: on Koinos mainnet only the listed lock contract is shown or locked into, never a copy (it could hold
   // planted locks). requireListed: false only to finish coins already locked (claim, refund) and for the deploy's
   // own read-back: those must work for any genuine lock contract, listed or not.
@@ -89,15 +97,24 @@ export async function readKoinosHtlc({ nodeUrl, provider, address, requireListed
   const st = result?.settings ?? {};
   const feeTo = String(st.fee_to ?? '');
   const feeBps = Number(st.fee_bps ?? 0);
-  if (purpose === 'refund') return { ...base, fee: true, feeTo, feeBps };
+  const caps = (st.caps ?? []).map((c) => ({ token: String(c.token ?? ''), cap: String(c.cap ?? '0') }));
+  const tokens = (st.tokens ?? []).map(String);
+  const withFee = { ...base, fee: true, feeTo, feeBps, caps, tokens };
+  if (purpose === 'refund') return withFee;
   if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > MAX_FEE_BPS) return { ok: false, reason: 'This lock contract asks a fee above 0.15%.' };
-  if (purpose !== 'lock') return { ...base, fee: true, feeTo, feeBps };
+  if (purpose !== 'lock') return withFee;
   if (!fees || typeof fees !== 'object' || !ADDRESS.test(String(fees.feeTo ?? '')) || !Number.isInteger(fees.feeBps)) {
     return { ok: false, reason: 'The page did not say which fee wallet and fee this lock contract must have, so it was not checked.' };
   }
   if (feeTo !== fees.feeTo) return { ok: false, reason: 'This lock contract pays its fees to a different wallet than this site\'s.' };
   if (feeBps !== fees.feeBps) return { ok: false, reason: 'This lock contract takes a different fee than this site publishes.' };
-  return { ...base, fee: true, feeTo, feeBps };
+  // AB-281: the caps and the token list are sealed too, so a slip on upload day must show before anyone locks
+  if (isMainnetChainId(chainId) && !(Array.isArray(fees.caps) && Array.isArray(fees.tokens))) {
+    return { ok: false, reason: 'The page did not say which fee limits and tokens this lock contract must have, so it was not checked.' };
+  }
+  if (Array.isArray(fees.caps) && capsKey(caps) !== capsKey(fees.caps)) return { ok: false, reason: 'This lock contract has a different fee limit than this site publishes.' };
+  if (Array.isArray(fees.tokens) && tokensKey(tokens) !== tokensKey(fees.tokens)) return { ok: false, reason: 'This lock contract takes other tokens than this site publishes.' };
+  return withFee;
 }
 
 export function normalizeKoinosLock(l = {}) {
@@ -219,7 +236,7 @@ export function assertListedLockToken(chain, lock) {
  * action: 'lock' { args } | 'claim' { id, secret } | 'claim_to' { id, secret, to } (the receiver only) | 'refund' { id }
  * | 'refund_to' { id, to } (the sender only).
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
- * fees: { feeTo, feeBps } the site publishes, for a lock contract that takes a fee (readKoinosHtlc, AB-186).
+ * fees: { feeTo, feeBps, caps, tokens } the site publishes, for a lock contract that takes a fee (readKoinosHtlc, AB-186).
  * lockRules: { swaps, deployments, templateCode } for tests only.
  */
 export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, to, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {}, fees }) {
@@ -296,13 +313,18 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
 
 /**
  * Deploys the shared lock contract from a NEW, empty account. network 'mainnet' is Carl's own step (the page asks
- * for a ticked confirmation); Claude never runs it.
+ * for a ticked confirmation); Claude never runs it. Never for a lock contract that takes a fee (afp-htlc/1): its
+ * settings must go in with the upload, in one transaction, or its code would be sealed without them (AB-283).
+ * lockRules: { testOnly, templateCode } for tests only.
  */
-export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, network = 'test', waitMs = 90_000, onStep = () => {} }) {
+export async function deployKoinosHtlc({ provider, nodeUrl, signer, bytecode, network = 'test', waitMs = 90_000, onStep = () => {}, lockRules = {} }) {
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);
-  if (!TEMPLATE_CODE[sha]) throw new Error('This code is not a lock contract build published by Koinos Tools. Nothing was sent.');
+  const codes = codesOf(lockRules);
+  const template = Object.hasOwn(codes, sha) ? codes[sha] : undefined;
+  if (!template) throw new Error('This code is not a lock contract build published by Koinos Tools. Nothing was sent.');
+  if (feeTemplate(template)) throw new Error(`This lock contract (${template}) needs its fee settings in the same transaction as its upload, which this step does not do. Use A Few Pools' own deploy script. Nothing was sent.`);
   const htlc = signer.getAddress();
   if ((await readContractState(nodeUrl, htlc)).exists) throw new Error('This address already has a contract. Use a NEW, empty account. Nothing was sent.');
   await checkSetupAccount(provider, htlc, { network });
