@@ -166,6 +166,19 @@ test('a time limit on every call', async () => {
   assert.equal(plainError(e), OFFLINE);
 });
 
+test('nodes that stay silent get one more round, not three; one that answers "busy" still gets them all', async () => {
+  const silent = (url, body, init) => new Promise((_, no) => { init.signal.addEventListener('abort', () => no(new Error('aborted'))); });
+  let calls = [];
+  const quiet = createReader({ timeoutMs: 10, sleep: async () => {}, fetch: fakeFetch(silent, calls) });
+  await assert.rejects(quiet.call('chain.get_head_info'), /No answer within/);
+  assert.equal(calls.length, 2 * quiet.nodes.length);
+  calls = [];
+  const half = createReader({ nodes: ['https://a.example', 'https://b.example'], timeoutMs: 10, sleep: async () => {},
+    fetch: fakeFetch((url, body, init) => (url.includes('a.example') ? silent(url, body, init) : new Response('', { status: 429 })), calls) });
+  await assert.rejects(half.call('chain.get_head_info'));
+  assert.equal(calls.length, 8);
+});
+
 test('bad answers are refused in plain words', async () => {
   const notJson = createReader({ nodes: ['https://a.example'], fetch: fakeFetch(() => new Response('<html>')) });
   await assert.rejects(notJson.headInfo(), (e) => e.kind === 'bad-answer');
@@ -214,17 +227,4 @@ test('amounts: exact both ways, no floating point', () => {
 test('AB-146: parseUnits refuses an amount above u64 (it would wrap when written)', () => {
   assert.equal(parseUnits('184467440737.09551615', 8), 2n ** 64n - 1n);
   for (const t of ['184467440737.09551616', '99999999999999999999']) assert.throws(() => parseUnits(t, 8), /more than a Koinos token can hold/);
-});
-
-test('nodes that stay silent get one more round, not three; one that answers "busy" still gets them all', async () => {
-  const silent = (url, body, init) => new Promise((_, no) => { init.signal.addEventListener('abort', () => no(new Error('aborted'))); });
-  let calls = [];
-  const quiet = createReader({ timeoutMs: 10, sleep: async () => {}, fetch: fakeFetch(silent, calls) });
-  await assert.rejects(quiet.call('chain.get_head_info'), /No answer within/);
-  assert.equal(calls.length, 2 * quiet.nodes.length);
-  calls = [];
-  const half = createReader({ nodes: ['https://a.example', 'https://b.example'], timeoutMs: 10, sleep: async () => {},
-    fetch: fakeFetch((url, body, init) => (url.includes('a.example') ? silent(url, body, init) : new Response('', { status: 429 })), calls) });
-  await assert.rejects(half.call('chain.get_head_info'));
-  assert.equal(calls.length, 8);
 });
