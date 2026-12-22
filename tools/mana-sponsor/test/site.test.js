@@ -141,3 +141,9 @@ test('a fresh tester on the local test chain kit (developer tools review, 2026-1
   assert.match(html, /rcLimit: 250_000_000n/);
   assert.doesNotMatch(html, /rcLimit: 50_000_000n/);
 });
+
+test('a station whose allowance check did not finish shows a warning and sells nothing (audit 2026-12-22)', () => {
+  const app = read('site/mana-sponsor/app.js');
+  assert.match(app, /read\.allowanceWarning \? \[li\(`⚠️ \$\{read\.allowanceWarning\}`\)\]/);
+  assert.equal(app.match(/needStation\(\);\n\s+if \(state\.read\?\.allowanceWarning\) throw new Error\(state\.read\.allowanceWarning\);/g)?.length, 2);
+});

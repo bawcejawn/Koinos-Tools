@@ -327,7 +327,7 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
@@ -682,6 +682,7 @@ $('plan-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('plan-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
     const manaPerDay = manaUnits($('plan-mana').value, 'Mana a day');
@@ -701,6 +702,7 @@ $('big-quote').addEventListener('click', async () => {
   say('buy-status', '');
   try {
     needStation();
+    if (state.read?.allowanceWarning) throw new Error(state.read.allowanceWarning);
     const token = $('big-token').value;
     if (!token) throw new Error('This station sells nothing yet.');
     const manaAmount = manaUnits($('big-mana').value, 'Mana');
