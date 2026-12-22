@@ -336,3 +336,13 @@ test('the command ends within --budget plus a little and still writes grades.jso
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('holdersUnread: a grade given without a full look at the holders', async () => {
+  const { holdersUnread } = await import('../src/token-grades.js');
+  const t = (level, title) => ({ letter: 'A', worst: [{ level, title }] });
+  assert.equal(holdersUnread(t('unknown', 'Holders: could not be read')), true);
+  assert.equal(holdersUnread(t('unknown', 'Holders: a long history (1,000 of 17,334,901 entries read)')), true);
+  assert.equal(holdersUnread(t('info', 'Holders: only 3 holders')), false);
+  assert.equal(holdersUnread(t('unknown', 'Pools: could not be read')), false);
+  assert.equal(holdersUnread({ address: 'x' }), false, 'no grade yet');
+});

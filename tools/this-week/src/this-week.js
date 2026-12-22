@@ -369,6 +369,20 @@ export function weeklyPairs(hist, now) {
   };
 }
 
+/**
+ * The two tokens of a KoinDX pair when both are on our verified list: [symbol, symbol], KOIN first; else null.
+ * By address, never by symbol (anyone can call a token "vUSDT"). KoinDX gives KOIN and VHP no address in its own list, so
+ * the tokens come from what the pair contract itself says (`pairs`: site/known-contracts/koindx-pairs.json); a pair newer
+ * than that file counts only when KoinDX gave both addresses. verified: address -> symbol.
+ */
+export function verifiedPair(row, verified, pairs) {
+  const tokens = own(pairs, row.id) ?? [row.t0, row.t1];
+  if (!verified || !Array.isArray(tokens) || tokens.length !== 2) return null;
+  const [a, b] = tokens.map((t) => verified.get(t));
+  if (!a || !b || a === b) return null;
+  return tokens[1] === KOIN ? [b, a] : [a, b];
+}
+
 /** What the page shows, from the published file. null when there is nothing yet. */
 export function summarizeWeek(data, now) {
   if (!data || !data.cursorAt || !data.days) return null;
@@ -381,9 +395,12 @@ export function summarizeWeek(data, now) {
   let tx = 0;
   const wallets = new Set();
   const calls = {};
+  let peak = null; // the busiest day
   for (const k of keys) {
     const d = data.days[k] || {};
-    tx += Number(d.tx) || 0;
+    const n = Number(d.tx) || 0;
+    tx += n;
+    if (n > 0 && (!peak || n > peak.tx)) peak = { day: k, tx: n };
     for (const p of d.payers || []) wallets.add(p);
     for (const [c, n] of Object.entries(d.calls || {})) calls[c] = (own(calls, c) || 0) + (Number(n) || 0);
   }
@@ -399,7 +416,7 @@ export function summarizeWeek(data, now) {
   const plan = fund ? fundPlan(f.payout, fund) : null;
   if (fund) for (const p of fund) { p.plan = (plan && plan.by[p.id]) || null; p.replacedBy = replacedBy(fund, p.id); }
   return {
-    from: keys[0], to: data.cursorAt, tx, wallets: wallets.size, system, busiest, fund,
+    from: keys[0], to: data.cursorAt, tx, perDay: tx / Math.max(1, (end - start) / DAY), peak, wallets: wallets.size, system, busiest, fund,
     payout: plan ? { at: plan.at, budget: plan.budget } : null,
     koindx: weeklyPairs(data.koindx, now),
     koindxWait: koindxWait(data.koindx, now),

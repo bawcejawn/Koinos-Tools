@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { foldUpgrades,
+import { foldUpgrades, warningsOf,
   BLOCK_MS, FLAGS, NEW_STANDARD, buildNewList, byDay, countKinds, dayLabel, pickItems, plainText, timeKeeper, validateNewList,
 } from '../src/new-on-koinos.js';
 import { build, parseArgs, readSiteFiles, SITE_DIR } from '../src/cli.js';
@@ -97,7 +97,7 @@ test('the list: kinds, names, makers, grades and warning signs, newest first', (
   assert.equal(by(A.pool).maker, undefined);
   assert.equal(by(A.named).title, 'A Few Pools pool');
   assert.deepEqual(by(A.named).flags, ['busy-maker']);
-  assert.equal(by(A.plain, 'contract').title, 'Contract with one-off code');
+  assert.equal(by(A.plain, 'contract').title, 'A contract with code of its own');
   assert.deepEqual(by(A.plain, 'contract').flags, ['new-code']);
   assert.ok(by(A.plain, 'contract').about, 'no block time kept: estimated');
   assert.deepEqual(by(A.plain, 'upgrade').flags, [], 'an upgrade is not flagged for new code');
@@ -138,8 +138,8 @@ test('the page: time windows, kinds, warning signs, counts and day groups', () =
   assert.equal(pickItems(file, { hours: 24 }).length, 2);
   assert.equal(pickItems(file, { hours: 720 }).length, 6);
   assert.deepEqual(pickItems(file, { hours: 720, kind: 'token' }).map((x) => x.address), [A.copy, A.token]);
-  assert.deepEqual(pickItems(file, { hours: 720, warnings: true }).map((x) => x.address), [A.named, A.plain, A.pool, A.copy, A.token]);
-  assert.deepEqual(countKinds(pickItems(file, { hours: 720 })), { token: 2, contract: 2, pool: 1, upgrade: 1, warnings: 5 });
+  assert.deepEqual(pickItems(file, { hours: 720, warnings: true }).map((x) => x.address), [A.plain, A.pool, A.copy]);
+  assert.deepEqual(countKinds(pickItems(file, { hours: 720 })), { token: 2, contract: 2, pool: 1, upgrade: 1, warnings: 3 });
   const now = Date.UTC(2026, 11, 7, 12);
   assert.equal(dayLabel(now - 3_600_000, now, { timeZone: 'UTC' }), 'Today');
   assert.equal(dayLabel(now - 86_400_000, now, { timeZone: 'UTC' }), 'Yesterday');
@@ -192,4 +192,16 @@ test('two contracts whose code could not be read are not "the same code"', () =>
   assert.ok(file.items.length > 1);
   assert.ok(file.items.every((i) => i.sameCode === 0 && !i.flags.includes('new-code')));
   assert.ok(file.items.some((i) => i.title === 'A contract (code not read yet)'));
+});
+
+test('a maker with many contracts is a fact, not a warning; the same thing made again that day is one card', () => {
+  const now = Date.UTC(2026, 11, 22, 12);
+  const x = (address, over = {}) => ({ kind: 'contract', address, time: now, title: 'Veive smart account 2.0.0', maker: 'M', makerMade: 41, flags: ['busy-maker'], ...over });
+  assert.deepEqual(warningsOf(x('a')), []);
+  const file = { asOf: now, items: [x('a'), x('b'), x('c', { flags: ['busy-maker', 'new-code'] }), x('d', { maker: 'N' }), x('e', { time: now - 86_400_000 })] };
+  assert.deepEqual(pickItems(file, { warnings: true }).map((i) => i.address), ['c']);
+  const cards = foldUpgrades(file.items);
+  assert.deepEqual(cards.map((i) => [i.address, i.also]), [['a', ['b']], ['c', undefined], ['d', undefined], ['e', undefined]], 'a warning keeps its own card');
+  assert.equal(countKinds(cards).warnings, 1);
+  assert.equal(file.items[0].also, undefined, 'the list itself is not changed');
 });

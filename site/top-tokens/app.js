@@ -6,7 +6,7 @@ import { candidates, readChainId, readDepth, short } from '../lib/tools/pool-dep
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import {
-  RULES, STAR_KEY, boardRows, decimalsOf, filterRows, formatChange, formatPrice, movers, parseSnapshots, readStars, sortRows, starredFirst, tokenLinks,
+  RULES, STAR_KEY, boardRows, decimalsOf, filterRows, formatChange, formatPrice, formatUsdPrice, movers, parseSnapshots, readStars, sortRows, starredFirst, tokenLinks,
   snapshotsStale, weekNote, weekReadyAt, withWeek, writeStars,
 } from '../lib/tools/top-tokens/src/top-tokens.js';
 import { plainError } from '../assets/errors.js';
@@ -105,21 +105,20 @@ function starButton(row) {
 
 function rowOf(row) {
   const links = tokenLinks(row);
-  const usd = Number.isFinite(row.usd) ? `$${formatPrice(row.usd)}` : '–';
+  const usd = formatUsdPrice(row.usd);
   return el('tr', {},
     el('th', { scope: 'row' },
       starButton(row),
       el('a', { href: links.card, text: row.symbol || short(row.token), title: row.token }),
       row.thin ? ' ' : null,
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null,
-      phone.matches ? el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')) : null),
+      el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart'))),
     el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null,
       phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN in pools` }) : null),
     phone.matches ? null : el('td', { class: 'num', text: usd }),
-    phone.matches ? null : el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
     state.noWeek ? null : changeCell(row),
-    phone.matches ? null : el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }),
-    phone.matches ? null : el('td', { class: 'links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')));
+    phone.matches ? null : el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
+    phone.matches ? null : el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }));
 }
 
 function moverItem(row) {
@@ -133,14 +132,13 @@ function draw() {
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.dir === 'asc' ? ' ▲' : ' ▼') : '');
   }
-  // Phones: dollars and the pool's size sit under the price, Swap and Chart under the name, so the board fits as it is.
+  // Phones: dollars and the pool's size sit under the price, Swap and Chart are always under the name, so the board fits as it is.
   ui.board.querySelector('[data-sort="depth"]').closest('th').hidden = phone.matches;
-  ui.board.tHead.rows[0].cells[6].hidden = phone.matches;
   ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="pools"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="week"]').closest('th').hidden = state.noWeek;
   const shown = starredFirst(sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir), state.stars);
-  ui.rows.replaceChildren(...(shown.length ? shown.map(rowOf) : [el('tr', {}, el('td', { colspan: '7', class: 'hint', text: 'No token matches that search.' }))]));
+  ui.rows.replaceChildren(...(shown.length ? shown.map(rowOf) : [el('tr', {}, el('td', { colspan: '6', class: 'hint', text: 'No token matches that search.' }))]));
   ui.board.hidden = false;
 }
 
@@ -149,6 +147,11 @@ function drawMovers() {
   ui.up.replaceChildren(...(m.up.length ? m.up.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
   ui.down.replaceChildren(...(m.down.length ? m.down.map(moverItem) : [el('li', { class: 'hint', text: 'None' })]));
   ui.movers.hidden = !m.up.length && !m.down.length;
+  // A thin token can beat everything in the lists on one small trade: say why it is not there.
+  const most = m.up[0]?.week ?? 0;
+  const jumpy = ui.movers.hidden ? [] : state.rows.filter((r) => r.thin && r.week > most).map((r) => r.symbol || short(r.token));
+  $('movers-note').hidden = !jumpy.length;
+  $('movers-note').textContent = `${jumpy.slice(0, 3).join(', ')}${jumpy.length > 3 ? ` and ${jumpy.length - 3} more` : ''} rose more, but ${jumpy.length === 1 ? 'its pool is' : 'their pools are'} so small that one trade can do that, so ${jumpy.length === 1 ? 'it is' : 'they are'} left out here.`;
 }
 
 async function load() {

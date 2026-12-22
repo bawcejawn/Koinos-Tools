@@ -2,7 +2,7 @@
 // site job, and New on Koinos' new.json for the new-contract counts). It never reads the chain, signs or sends.
 // Everything from the files is shown as text (textContent), never as HTML.
 
-import { PLAN_WORDS, summarizeWeek, validateWeek, voteUrl } from '../lib/tools/this-week/src/this-week.js';
+import { PLAN_WORDS, summarizeWeek, validateWeek, verifiedPair, voteUrl } from '../lib/tools/this-week/src/this-week.js';
 import { ageWords } from '../lib/tools/kit/src/age.js';
 import { afpSwap, report } from '../assets/viewer.js';
 import { labelCells } from '../assets/stack-table.js';
@@ -35,11 +35,13 @@ const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 const usd = (x) => `$${num(x)}`;
 const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 const day = (s) => new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const dayOf = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const month = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 const when = (s) => new Date(s).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const empty = (cols, text) => el('tr', {}, el('td', { colspan: String(cols), class: 'hint', text }));
+const plainName = (label) => label.replace(' (periphery)', ' contract'); // the developers' word for it
 const who = (id, label) => el('a', { href: `../chain-memory/?address=${encodeURIComponent(id)}`, 'data-address': id },
-  label ? el('strong', { text: label }) : null, label ? ' ' : null, el('code', { text: short(id) }));
+  label ? el('strong', { text: plainName(label) }) : null, label ? ' ' : null, el('code', { text: short(id) }));
 
 function drawFund(w) {
   const payDay = w.payout ? day(w.payout.at) : '';
@@ -70,14 +72,7 @@ function drawBusy(w) {
     : [empty(3, 'No calls in this window.')]));
 }
 
-// Swap buttons only for pairs whose two tokens are the real ones on our verified token list (by address, never by
-// symbol: anyone can call a token "vUSDT").
-function verifiedPair(r, verified) {
-  const [a, b] = r.name.split('/');
-  return verified && verified.get(a) === r.t0 && verified.get(b) === r.t1 ? [a, b] : null;
-}
-
-function drawKoindx(k, verified, wait) {
+function drawKoindx(k, verified, pairs, wait) {
   if (!k) {
     ui.koindxSum.textContent = wait ? wait.text : 'KoinDX needs two daily readings to show a week. Check back tomorrow.';
     ui.koindx.replaceChildren();
@@ -85,13 +80,13 @@ function drawKoindx(k, verified, wait) {
     return;
   }
   $('koindx').hidden = false;
-  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX in ${num(k.tx)} trades, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.`;
+  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.`;
   ui.koindx.replaceChildren(...(k.rows.length ? k.rows.slice(0, 5).map((r, i) => {
-    const pair = verifiedPair(r, verified);
+    const pair = verifiedPair(r, verified, pairs);
     const href = pair ? afpSwap(pair[0], pair[1]) : '';
-    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: r.name }), pair ? null : el('span', { class: 'hint', text: ' (not on the verified list)' })), el('td', { text: usd(r.vol) }), el('td', { text: num(r.tx) }),
+    return el('tr', {}, el('td', { text: String(i + 1) }), el('td', {}, el('strong', { text: pair ? pair.join('/') : r.name }), /[?&]from=/.test(href) ? null : el('span', { class: 'hint', text: pair ? ' (not traded on A Few Pools)' : ' (not on the verified list)' })), el('td', { text: usd(r.vol) }),
       el('td', { text: usd(r.usd) }), el('td', {}, /[?&]from=/.test(href) ? el('a', { class: 'button secondary', href, target: '_blank', rel: 'noopener noreferrer', text: 'Swap' }) : null));
-  }) : [empty(6, 'No trades in this window.')]));
+  }) : [empty(5, 'No trades in this window.')]));
 }
 
 function drawNew(w, list) {
@@ -143,7 +138,7 @@ async function load() {
       { value: w.fund ? String(w.fund.length) : 'Not read yet', label: 'open fund proposals' },
       { value: w.koindx ? usd(w.koindx.vol) : (w.koindxWait ? w.koindxWait.short : 'Soon'), label: 'traded on KoinDX' },
     ],
-    says: [`${num(w.wallets)} wallet${w.wallets === 1 ? '' : 's'} sent ${num(w.tx)} transaction${w.tx === 1 ? '' : 's'}.`, top ? `The busiest contract was ${top.label || short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
+    says: [`${num(w.wallets)} wallet${w.wallets === 1 ? '' : 's'} sent ${num(w.tx)} transaction${w.tx === 1 ? '' : 's'}.`, w.peak ? `That is about ${num(w.perDay)} a day; the busiest day was ${dayOf(w.peak.day)}, with ${num(w.peak.tx)}.` : '', top ? `The busiest contract was ${top.label ? plainName(top.label) : short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',
   });
   ui.status.textContent = `${day(w.from)} to ${when(w.to)} (up to block ${num(data.cursor)}).${w.stale ? ` These numbers are old: last read ${ageWords(w.to)}.` : ''}`;
@@ -152,11 +147,13 @@ async function load() {
   drawFund(w);
   drawBusy(w);
   let verified = null;
+  let pairs = null;
   try {
     const tl = await getJson('../token-list/mainnet.json');
-    verified = new Map((tl.tokens || []).filter((t) => t && typeof t.symbol === 'string' && typeof t.address === 'string').map((t) => [t.symbol, t.address]));
+    verified = new Map((tl.tokens || []).filter((t) => t && typeof t.symbol === 'string' && typeof t.address === 'string').map((t) => [t.address, t.symbol]));
+    pairs = (await getJson('../known-contracts/koindx-pairs.json')).pairs;
   } catch { /* no swap buttons */ }
-  drawKoindx(w.koindx, verified, w.koindxWait);
+  drawKoindx(w.koindx, verified, pairs, w.koindxWait);
   let list = null;
   try { list = await getJson('../new-on-koinos/new.json'); } catch { /* counts say it did not load */ }
   drawNew(w, list);

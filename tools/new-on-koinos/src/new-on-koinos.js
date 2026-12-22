@@ -21,6 +21,11 @@ export const FLAGS = Object.freeze({
   'new-maker': 'The wallet that made it never made anything before',
   'busy-maker': 'Its maker made 10 or more contracts',
 });
+// Plain facts, not warnings: known makers like Veive have many contracts too. The card's "has made N contracts" says it.
+const FACTS = new Set(['busy-maker']);
+/** The warning signs of an item: its flags without the plain facts. */
+export const warningsOf = (x) => x.flags.filter((f) => !FACTS.has(f));
+const risky = (x) => warningsOf(x).length > 0 || x.grade === 'D' || x.grade === 'F';
 const LP_SYMBOL = 'KOINDX-LP';
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const LETTERS = new Set(['A', 'B', 'C', 'D', 'F']);
@@ -101,7 +106,7 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
     else if (lp) title = 'A KoinDX pool share';
     else if (family && family.confidence !== 'unknown') title = `${family.confidence === 'likely' ? 'Likely: ' : ''}${family.name}`;
     else if (!hasFingerprint(c)) title = 'A contract (code not read yet)';
-    else title = others > 0 ? `A contract with the same code as ${others} other${others === 1 ? '' : 's'}` : 'Contract with one-off code';
+    else title = others > 0 ? `A contract with the same code as ${others} other${others === 1 ? '' : 's'}` : 'A contract with code of its own';
     const flags = [];
     if (c.token && !lp) flags.push(...sameNameFlags(sameNames, c.address, c.token.symbol));
     if (first && hasFingerprint(c) && others === 0 && (!family || family.confidence === 'unknown') && !label) flags.push('new-code');
@@ -127,19 +132,29 @@ export function buildNewList({ index, uploads, labels = new Map(), audit = null,
   return { standard: NEW_STANDARD, chainId: index.chainId, scannedTo: index.scannedTo, asOf, days, items };
 }
 
-/** One card for many uploads of the same contract on the same day: the newest, with how many more there were. */
+/**
+ * One card for many uploads of the same contract on the same day (the newest, `more` = how many more there were), and one
+ * for the same thing made again by the same wallet that day (`also` = the other addresses): 14 like it are one line.
+ */
 export function foldUpgrades(items) {
   const out = [];
   const seen = new Map();
   for (const x of items) {
     const key = `${x.address} ${new Date(x.time).toDateString()}`;
     const kept = x.kind === 'upgrade' ? seen.get(key) : null;
+    const like = x.kind === 'contract' && x.maker ? `${x.maker} ${x.title} ${warningsOf(x)} ${new Date(x.time).toDateString()}` : null;
+    const twin = like && seen.get(like);
+    if (twin) {
+      twin.also = [...(twin.also ?? []), x.address];
+      continue;
+    }
     if (kept) {
       kept.more = (kept.more ?? 0) + 1;
       continue;
     }
     const copy = { ...x };
     if (x.kind === 'upgrade') seen.set(key, copy);
+    if (like) seen.set(like, copy);
     out.push(copy);
   }
   return out;
@@ -171,7 +186,7 @@ export function validateNewList(file) {
 /** The items to show: kind ('all' | a kind), hours back from the list's time, only those with warning signs. */
 export function pickItems(file, { kind = 'all', hours = 24 * 7, warnings = false } = {}) {
   const since = file.asOf - hours * 3_600_000;
-  return file.items.filter((x) => x.time >= since && (kind === 'all' || x.kind === kind) && (!warnings || x.flags.length > 0 || x.grade === 'D' || x.grade === 'F'));
+  return file.items.filter((x) => x.time >= since && (kind === 'all' || x.kind === kind) && (!warnings || risky(x)));
 }
 
 /** How many of each kind: { token, contract, pool, upgrade, warnings }. */
@@ -179,7 +194,7 @@ export function countKinds(items) {
   const out = { token: 0, contract: 0, pool: 0, upgrade: 0, warnings: 0 };
   for (const x of items) {
     out[x.kind] += 1;
-    if (x.flags.length || x.grade === 'D' || x.grade === 'F') out.warnings += 1;
+    if (risky(x)) out.warnings += 1;
   }
   return out;
 }

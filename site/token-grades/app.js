@@ -1,12 +1,12 @@
 // Every token, graded: the page. READ ONLY: it reads one list from this site (grades.json) and never reads
 // the chain, signs or sends anything. Everything from the list is shown as text (textContent), never as HTML.
 
-import { LETTERS, ago, gradeCounts, pickTokens, validateGrades } from '../lib/tools/token-grades/src/token-grades.js';
+import { LETTERS, ago, gradeCounts, holdersUnread, pickTokens, validateGrades } from '../lib/tools/token-grades/src/token-grades.js';
 
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const PAGE = 60; // tokens shown at once; "Show more" adds the next
 const WORDS = {
-  A: 'Solid', B: 'Mostly fine', C: 'Some risks', D: 'Risky', F: 'Stay away', waiting: 'Not graded yet',
+  A: 'Few risks found', B: 'Mostly fine', C: 'Some risks', D: 'Risky', F: 'Stay away', waiting: 'Not graded yet',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -75,15 +75,21 @@ function swapLink(t) {
 
 function row(t) {
   const letter = t.letter ?? '…';
+  const unread = holdersUnread(t);
+  const partly = t.worst?.some((w) => /^Holders: a long history/.test(w.title));
+  const mark = el('span', { class: 'pill why-warn', text: partly ? 'Holders only partly checked' : 'Holders not checked' });
+  mark.style.justifySelf = 'start';
   const head = el('div', { class: 'grade-head' },
     el('span', { class: `grade-badge grade-${t.letter ?? 'waiting'}`, text: letter, 'aria-label': t.letter ? `Grade ${t.letter}` : 'Not graded yet' }),
     el('div', { class: 'grade-name' },
       el('strong', { text: t.symbol || '(no symbol)' }),
+      unread ? mark : null,
       el('span', { class: 'hint', text: t.name || '' }),
       el('code', { class: 'grade-address', text: t.address })));
-  const why = t.worst?.length
-    ? el('ul', { class: 'grade-why' }, ...t.worst.map((w) => el('li', { class: `pill why-${w.level}`, text: w.title })))
-    : el('p', { class: 'hint', text: t.letter ? 'No warning signs found.' : 'Waiting for its first grade. The full report card checks it now.' });
+  const reasons = (t.worst ?? []).filter((w) => !(unread && w.level === 'unknown' && /^Holders:/.test(w.title))); // the mark says it
+  const why = reasons.length
+    ? el('ul', { class: 'grade-why' }, ...reasons.map((w) => el('li', { class: `pill why-${w.level}`, text: w.title })))
+    : el('p', { class: 'hint', text: t.letter ? (unread ? 'No other warning signs found.' : 'No warning signs found.') : 'Waiting for its first grade. The full report card checks it now.' });
   const when = t.letter ? `Checked ${ago(t.checkedAt, state.now)}` : (t.failedAt ? `Could not be read ${ago(t.failedAt, state.now)}: tried again soon` : '');
   const buttons = el('div', { class: 'grade-actions' },
     el('a', { class: 'button secondary', href: reportLink(t), text: 'Full report card' }),
@@ -104,7 +110,12 @@ function draw() {
   const newest = Math.max(0, ...state.tokens.map((t) => (t.letter ? Number(t.checkedAt) || 0 : 0)));
   ui.status.textContent = picked.length === 0
     ? 'No token matches. Clear the search or tap a lit grade to see more.'
-    : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded.toLocaleString('en-US')} graded so far${newest ? `, the newest ${ago(newest, state.now)}` : ''}.`;
+    : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded === state.tokens.length ? 'all graded' : `${graded.toLocaleString('en-US')} graded so far`}${newest ? `, the newest ${ago(newest, state.now)}` : ''}.`;
+  // A good grade without a look at the holders is a smaller promise: say how often that is, next to the wall.
+  const top = state.tokens.filter((t) => t.letter === 'A');
+  const unread = top.filter(holdersUnread).length;
+  $('unread').hidden = !unread;
+  $('unread').textContent = `${unread === top.length ? (unread === 1 ? 'The one A token was' : `All ${unread} A tokens were`) : `${unread} of the ${top.length} A tokens were`} graded without a full look at who holds them. They carry a yellow mark: open the full report card before you buy.`;
   // Six empty grade tiles say nothing: until a token has a grade, the search box comes first.
   const none = !state.tokens.some((t) => t.letter);
   $('ungraded').hidden = !none;

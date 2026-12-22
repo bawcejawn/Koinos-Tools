@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RULES, SNAPSHOT_FORMAT, addSnapshot, boardRows, decimalsOf, emptySnapshots, filterRows, formatChange, formatPrice, movers,
+  RULES, SNAPSHOT_FORMAT, addSnapshot, boardRows, decimalsOf, emptySnapshots, filterRows, formatChange, formatPrice, formatUsdPrice, movers,
   parseSnapshots, snapshotOf, sortRows, tokenLinks, weekAgo, withWeek,
 } from '../src/top-tokens.js';
 import { takeSnapshot } from '../src/cli.js';
@@ -117,6 +117,8 @@ test('movers leave out thin pools; search by symbol or exact address', () => {
 test('plain numbers: tiny prices without exponents, changes with a sign', () => {
   assert.equal(formatPrice(12345.6), '12,346');
   assert.equal(formatPrice(2.5), '2.5');
+  assert.equal(formatPrice(0.99995), '1', 'rounded up to a whole number: no lone dot');
+  assert.deepEqual([0.99995, 0.0123, 0.000000009656, 0, NaN].map(formatUsdPrice), ['$1', '$0.0123', 'under $0.0001', '$0', '–']);
   assert.equal(formatPrice(0.000012345), '0.00001234');
   assert.equal(formatPrice(0), '0');
   assert.equal(formatPrice(NaN), '–');
