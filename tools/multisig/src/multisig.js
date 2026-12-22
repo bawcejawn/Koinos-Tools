@@ -19,7 +19,7 @@
 import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoBlockKey, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
@@ -174,6 +174,7 @@ async function readOneByOne(fns, start, limit, firstError) {
 
 // Token allowances an address gave: the shared check, kept under its old name here.
 export { checkAccountAllowances as checkAllowances };
+export { hasBlockKey } from '../../allowances/src/sealed.js';
 
 /** { symbol, decimals } of a token, read with the built-in token ABI. */
 export async function readToken(provider, token) {
@@ -479,6 +480,7 @@ export async function setupMultisig({ provider, nodeUrl, signer, payerSigner, by
   // A used account may have given allowances that survive the set-up (audit AB-036): only a NEW account that has
   // never sent a transaction, like every other sealed template.
   await checkSetupAccount(provider, wallet, { network, tokens: extraTokens });
+  await assertNoBlockKey(provider, wallet, { network, unclearIsFine: true });
   // An allowance this account gave before would let its spender take the multisig's tokens with no approval.
   const allowances = await checkAccountAllowances(provider, wallet, { network, extraTokens });
   if (allowances.rows.length) throw new Error(`This account has given ${allowances.rows.length} token allowance(s): the spender could take the multisig's tokens without any owner. Create a NEW account in Kondor for the multisig. Nothing was sent.`);

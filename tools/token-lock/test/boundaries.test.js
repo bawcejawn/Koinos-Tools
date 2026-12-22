@@ -2,8 +2,9 @@
 // page library is removed or its boundary moves by one. The mutant it kills is named in the test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Signer, Transaction } from 'koilib';
-import { LIMITS, buildAction, checkWalletRc, signAndSend } from '../src/lock.js';
+import { Contract, Signer, Transaction } from 'koilib';
+import { LIMITS, POOL_TOTAL_MAX, buildAction, checkWalletRc, needsPoolTotal, signAndSend } from '../src/lock.js';
+import { TOKEN_LOCK_ABI } from '../src/abi.js';
 
 const addr = () => new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
 const LOCKER = addr();
@@ -74,4 +75,39 @@ test('signAndSend: a transaction the contract refused (reverted receipt) is repo
   await transaction.pushOperation({ call_contract: { contract_id: LOCKER, entry_point: 1, args: '' } });
   await transaction.prepare();
   await assert.rejects(signAndSend(transaction, () => {}, () => {}, 1000), /The contract refused it \(the Mana it used is still spent\): nope/);
+});
+
+test('a pool of a token with a very large supply gets a limit in all, and keeps it', async () => {
+  const total = async (built) => (await new Contract({ id: LOCKER, abi: TOKEN_LOCK_ABI }).decodeOperation(built.operations[0])).args.max_total ?? '0';
+  const pool = (p, poolTotal) => buildAction('create_pool', { stakeToken: TOKEN, rewardToken: REWARD, title: 'P', startDays: '0', lockDays: '0', ...p }, ctx({ poolTotal }));
+  assert.equal(await total(await pool({}, false)), '0', 'an ordinary token: no limit unless asked');
+  const big = await pool({}, true);
+  assert.equal(await total(big), String(POOL_TOTAL_MAX));
+  assert.match(big.lines.join(' '), /at most|in all/i, 'and the review says so');
+  assert.equal(await total(await pool({ maxTotal: '500' }, true)), '500');
+  assert.equal(await total(await pool({ maxTotal: String(POOL_TOTAL_MAX) }, true)), String(POOL_TOTAL_MAX));
+  await assert.rejects(pool({ maxTotal: String(POOL_TOTAL_MAX + 1n) }, true), /Most in all: at most/);
+  const mine = { id: 1n, admin: WALLET, minStake: 0n, maxPerWallet: 0n, maxTotal: 500n };
+  const loosen = (maxTotal, poolTotal, p = mine) => buildAction('loosen_pool_limits', { maxTotal }, ctx({ poolTotal, pool: p }));
+  await assert.doesNotReject(loosen('0', false));
+  await assert.rejects(loosen('0', true), /not be removed/);
+  await assert.rejects(loosen(String(POOL_TOTAL_MAX + 1n), true), /not be removed/);
+  await assert.doesNotReject(loosen(String(POOL_TOTAL_MAX), true));
+  await assert.doesNotReject(loosen('', true, { ...mine, maxTotal: 0n }), 'an older pool without a limit can still lower its minimum');
+});
+
+test('needsPoolTotal: only for a very large supply, or one that can not be read', async () => {
+  const node = (v) => ({ readContract: async ({ entry_point }) => {
+    assert.equal(entry_point, 0xb0da3934);
+    if (v === null) throw new Error('no such method');
+    const out = [8];
+    for (let n = v; ; n >>= 7n) { if (n < 128n) { out.push(Number(n)); break; } out.push(Number(n & 127n) | 128); }
+    return v === 0n ? {} : { result: Buffer.from(out).toString('base64url') };
+  } });
+  assert.equal(await needsPoolTotal(node(0n), TOKEN), false);
+  assert.equal(await needsPoolTotal(node(10n ** 17n), TOKEN), false);
+  assert.equal(await needsPoolTotal(node(2n ** 62n - 2n), TOKEN), false);
+  assert.equal(await needsPoolTotal(node(2n ** 63n), TOKEN), true);
+  assert.equal(await needsPoolTotal(node(2n ** 64n - 1n), TOKEN), true);
+  assert.equal(await needsPoolTotal(node(null), TOKEN), true);
 });
