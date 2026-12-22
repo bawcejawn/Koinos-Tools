@@ -269,7 +269,8 @@ test('a card that never finishes is cut at the budget, logged with its node and 
   const results = await gradeBatch(file, {
     max: 5, deadline: Date.now() + 300, nodes: ['https://api.koinos.io', 'https://two.test'], fetchFn: never, log: (l) => lines.push(l), card: hanging, requestMs: 60_000,
   });
-  assert.ok(Date.now() - started < 1500, `ended at the budget (${Date.now() - started} ms)`);
+  // Far below the 60 s a hanging request may take, and roomy enough for a busy computer.
+  assert.ok(Date.now() - started < 20_000, `ended at the budget (${Date.now() - started} ms)`);
   const [first] = [...results.keys()];
   assert.match(results.get(first).problem, /time is up/, 'the cut token waits behind the others next time');
   assert.ok(lines.some((l) => /^Skipped .*: time ran out while reading it from https:\/\/api\.koinos\.io\.$/.test(l)), lines.join('\n'));

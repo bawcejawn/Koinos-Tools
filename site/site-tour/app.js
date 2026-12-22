@@ -2,7 +2,7 @@
 // nothing signed. Text only (textContent). Links to other sites open in a new tab.
 // The Connect stop uses the site's own wallet spot (site/assets/wallet.js): the page never asks a wallet itself.
 
-import { STOPS, linkOf, readingTime, stopFromLink } from '../lib/tools/site-tour/src/site-tour.js';
+import { STOPS, linkOf, stopFromLink } from '../lib/tools/site-tour/src/site-tour.js';
 import { JOURNEYS, journeyFromLink, stepHref, stepName } from '../lib/tools/site-tour/src/journeys.js';
 import { TOOLS } from '../assets/site-map.js';
 
@@ -13,7 +13,6 @@ const ui = {
 };
 const params = new URLSearchParams(location.search);
 let at = stopFromLink(params.get('stop'));
-const minutes = readingTime();
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -43,6 +42,15 @@ function stopBody(stop, n) {
   box.append(el('p', 'tour-count', `Stop ${n + 1} of ${STOPS.length}`));
   box.append(el('h3', null, `${stop.icon} ${stop.title}`));
   box.append(el('p', 'tour-says', stop.says));
+  if (stop.pic) {
+    const img = el('img', 'tour-pic');
+    img.src = `pics/${stop.id}.webp`;
+    img.alt = stop.pic;
+    img.width = 640;
+    img.height = 400;
+    img.loading = 'lazy';
+    box.append(img);
+  }
   const look = el('p', 'tour-look');
   look.append(el('strong', null, 'Look for: '), stop.look);
   box.append(look, tryLinks(stop));
@@ -55,7 +63,7 @@ function show(n, { focus = false } = {}) {
   ui.card.replaceChildren(stopBody(stop, at));
   ui.connect.hidden = stop.action !== 'connect';
   if (!ui.connect.hidden) ui.card.firstChild.append(ui.connect);
-  ui.progress.textContent = `Stop ${at + 1} of ${STOPS.length} · about ${minutes} minutes in all`;
+  ui.progress.textContent = `Stop ${at + 1} of ${STOPS.length}`;
   ui.bar.value = at + 1;
   ui.back.disabled = at === 0;
   ui.next.textContent = at === STOPS.length - 1 ? 'Start again' : 'Next →';

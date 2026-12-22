@@ -643,6 +643,12 @@ export const CHAPTERS = [
         action: 'vote',
       },
       {
+        id: 'dao-wallet',
+        text: 'The club gets a shared wallet with no key. Members vote to pay the oven fixer. After a waiting day, anyone presses Pay. Nobody can grab the rest.',
+        scene: { bg: 'town', cast: ['sam:happy', 'ana:cheer'], props: ['chest', 'ballot'] },
+        tools: ['dao-wallet'],
+      },
+      {
         id: 'green-eyes',
         text: "The town votes: everyone will watch the Bake-off tonight. Sam's oven is warm. The cake smells golden. And at the window, two green eyes are watching\u2026",
         scene: { bg: 'night', cast: ['sam:cheer:happy'], props: ['cake', 'paws'] },

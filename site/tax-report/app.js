@@ -83,6 +83,16 @@ function show() {
   if (state.weak) notes.push('Our token list or scam reports did not load, so junk and copied tokens may be in here. Make the report again in a minute.');
   const junk = all.length - rows.length;
   if (junk) notes.push(`${junk} row${junk === 1 ? '' : 's'} of junk tokens left out.`);
+  const careful = Boolean(got.capped || got.undated || unread || state.weak);
+  $('ready').className = `answer ${careful ? 'unsure' : 'good'}`;
+  const soFar = year === new Date().getUTCFullYear() ? ' so far' : '';
+  $('ready-big').textContent = s.rows ? `Your ${year} file is ready${soFar ? ' (the year so far)' : ''}: ${s.rows.toLocaleString('en-US')} ${s.rows === 1 ? 'entry' : 'entries'}${careful ? ', but read this first' : ''}`
+    : careful ? `Nothing found for ${year}${soFar}, but read this first`
+      : junk ? `Only junk tokens arrived in ${year}${soFar}, so there is no file to save` : `Nothing moved in this wallet in ${year}${soFar}, so there is no file to save`;
+  $('ready-who').textContent = `Wallet ${state.owner}`;
+  $('ready-notes').textContent = notes.join(' ');
+  $('ready-notes').hidden = !notes.length;
+  for (const id of ['ready-save', 'ready-check', 'ready-how']) $(id).hidden = !s.rows;
   report(ui.summary, {
     items: [
       { value: String(s.rows), label: `rows in ${year}` },
@@ -93,9 +103,8 @@ function show() {
       ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
     ],
     says: s.rows
-      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.${notes.length ? ` ${notes.join(' ')}` : ''}`
-      : `Nothing moved in this wallet in ${year}.${notes.length ? ` ${notes.join(' ')}` : ''}`,
-    mood: got.capped || got.undated || unread || state.weak ? 'warn' : 'info',
+      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.`
+      : '',
     next: [],
   });
   drawRows(rows);
@@ -119,6 +128,7 @@ async function make() {
 }
 
 async function makeReport() {
+  ui.result.hidden = true; // an older report never stands beside another wallet's message
   let owner = ui.address.value.trim();
   const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
   try {
@@ -138,7 +148,6 @@ async function makeReport() {
     return say('Paste a Koinos wallet address (it starts with 1) or an @name, or press Connect wallet. Check for a typo.', 'bad');
   }
   const year = Number(ui.year.value);
-  ui.result.hidden = true;
   try {
     say('Reading the lists…');
     const base = new URL('../', location.href).href;

@@ -166,7 +166,7 @@ export function describeActionError(error, step, transactionId = '') {
   if (error?.name === 'ActionError') return message;
   if (error?.revertedInBlock) return `It failed on chain, so nothing moved. ${message}.`;
   if (step === 'send' || step === 'wait') {
-    return `It was sent${transactionId ? ` (transaction ${transactionId})` : ''}, but the node did not confirm it in time. It may still go through: click Show stakes again in a minute before trying again.`;
+    return `It was sent${transactionId ? ` (transaction ${transactionId})` : ''}, but the node did not confirm it in time. It may still go through: click Look for my coins again in a minute before trying again.`;
   }
   if ((step === 'estimate' || step === 'sign') && WALLET_SAID_NO.test(message)) {
     return error?.afterTestRun ? `${saidNoIn(error)} ${TEST_COPY_NOTE}` : `${saidNoIn(error)} Nothing was sent.`;

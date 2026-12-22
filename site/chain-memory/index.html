@@ -20,6 +20,7 @@
   <meta name="description" content="Every contract ever uploaded to Koinos mainnet, its code family, tokens and upgrades, as open files anyone can read.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -53,18 +54,20 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. It reads this site's own files, not a node.</p>
 
-    <h2>Look up a contract</h2>
-    <p class="hint" id="start-hint">Start here. Tap a known contract, or paste any address. This page only reads, so nothing is sent.</p>
-    <div class="demos" id="demos">
-      <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
-      <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">Try A Few Pools</button>
-    </div>
-    <div class="form">
-      <label for="address">Contract address</label>
-      <input id="address" type="text" inputmode="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" aria-describedby="start-hint">
-      <button id="lookup" type="button">Look it up</button>
-    </div>
-    <div id="result" class="result" role="status" aria-live="polite"></div>
+    <section class="viewer-app dev-app" aria-label="The tool">
+      <h2>Where does this contract come from?</h2>
+      <p class="hint" id="start-hint">Its age, its upgrades and its copies. Tap a known contract, or paste any address.</p>
+      <div class="demos" id="demos">
+        <button type="button" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
+        <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">Try A Few Pools</button>
+      </div>
+      <div class="form">
+        <label for="address">Contract address</label>
+        <input id="address" type="text" inputmode="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" aria-describedby="start-hint">
+        <button id="lookup" type="button">Look it up</button>
+      </div>
+      <div id="result" class="result" role="status" aria-live="polite"></div>
+    </section>
 
     <h2>The whole chain at a glance</h2>
     <p id="updated" class="hint">Loading the chain memory…</p>
@@ -73,6 +76,8 @@
     <p class="hint">Each bar is about two months of blocks. Taller means more new contracts.</p>
     <div id="timeline" class="cm-timeline" role="img" aria-label="New contracts over time"></div>
     <p class="cm-timeline-axis"><span>Block 1</span><span id="timeline-end"></span></p>
+    <details id="lists">
+    <summary>Biggest code families, most changed, newest</summary>
     <h3>Biggest code families</h3>
     <p class="hint">Contracts that run exactly the same code. Tap one to look it up.</p>
     <ol id="families"></ol>
@@ -81,6 +86,7 @@
     <ol id="upgraded"></ol>
     <h3>Newest uploads in the memory</h3>
     <ol id="latest"></ol>
+    </details>
 
     <h2>Download the open files</h2>
     <p>Free to use in any app, script or AI helper. Public chain data only.</p>

@@ -91,6 +91,9 @@ async function pickNode() {
 
 function showResult(result) {
   el.details.replaceChildren();
+  $('plainly').textContent = result.status === 'verified'
+    ? 'Its public source code was built again, and it is exactly what this contract runs. Anyone can read what it does. That does not mean it is safe.'
+    : '';
   el.fingerprint.textContent = result.codeSha256;
   const list = node('ul');
   if (result.status === 'verified') {
@@ -111,10 +114,11 @@ function showResult(result) {
     row(list, 'License', r.license);
     row(list, 'Built in', r.build.image);
     el.details.append(list);
-    el.details.append(node('p', 'How it was built (each line runs inside that image, in order):'));
+    const how = node('details');
+    how.append(node('summary', 'How it was built'), node('p', 'Each line runs inside that image, in order:'));
     const lines = [...(r.build.workdir === '.' ? [] : [`cd ${r.build.workdir}`]), ...r.build.install.map((s) => s.join(' ')), r.build.command.join(' ')];
-    el.details.append(codeBox(lines.join('\n')));
-    el.details.append(node('p', `It makes ${r.build.output}, whose fingerprint is the one above.`));
+    how.append(codeBox(lines.join('\n')), node('p', `It makes ${r.build.output}, whose fingerprint is the one below.`));
+    el.details.append(how);
   } else if (result.status === 'changed') {
     say(el.verdict, 'Not verified: this contract\'s code has changed since it was verified.', 'bad');
     for (const e of result.earlier) row(list, 'Verified before as', e.name);
@@ -160,6 +164,12 @@ el.check.addEventListener('click', async () => {
     el.check.disabled = false;
   }
 });
+
+for (const b of document.querySelectorAll('[data-try]')) {
+  b.addEventListener('click', () => { // these are mainnet contracts
+    el.network.value = 'mainnet'; el.customRow.hidden = true; el.address.value = b.dataset.try; el.check.click();
+  });
+}
 
 let fileSha = null;
 function compareFile() {

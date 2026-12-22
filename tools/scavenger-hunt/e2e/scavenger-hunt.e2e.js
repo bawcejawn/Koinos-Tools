@@ -71,8 +71,14 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
       assert.match(await a.getAttribute('href'), /^\.\.\/[a-z-]+\//);
     }
 
+    // one clue is open at a time; opening another shuts it
+    const openOnes = () => page.locator('.hunt-clue:not(.is-shut)').evaluateAll((ls) => ls.map((l) => Number(l.dataset.clue)));
+    assert.deepEqual(await openOnes(), [1]);
+    assert.deepEqual(node.calls, [], 'the clues open without waiting for a node');
     const first = hunt.find((c) => c.kind === 'block');
     const box = page.locator(`[data-clue="${first.n}"]`);
+    if (first.n !== 1) await box.locator('.hunt-open').click();
+    assert.deepEqual(await openOnes(), [first.n]);
     await box.locator('.hunt-check').click();
     assert.match(await box.locator('.hunt-say').textContent(), /Type an answer first/);
     await box.locator('input').fill('definitely wrong');
@@ -87,6 +93,7 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
 
     for (const [i, clue] of hunt.entries()) {
       const c = page.locator(`[data-clue="${clue.n}"]`);
+      if (await c.locator('.hunt-open').getAttribute('aria-expanded') === 'false') await c.locator('.hunt-open').click();
       await c.locator('input').fill(` ${rightAnswer(clue).toUpperCase()} `);
       await c.locator('.hunt-check').click();
       await page.waitForFunction((n) => document.querySelector(`[data-clue="${n}"]`)?.classList.contains('is-found'), clue.n);
@@ -137,12 +144,14 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('.hunt-clue.is-found').count(), 0);
     const block = hunt.find((c) => c.kind === 'block');
     const b = page.locator(`[data-clue="${block.n}"]`);
+    if (block.n !== 1) await b.locator('.hunt-open').click();
     await b.locator('input').fill(rightAnswer(block));
     await b.locator('.hunt-check').click();
     await page.waitForFunction((n) => /did not load/.test(document.querySelector(`[data-clue="${n}"] .hunt-say`).textContent), block.n, { timeout: 120_000 });
     assert.ok(await b.locator('.hunt-check').isEnabled());
     const word = hunt.find((c) => c.kind === 'knowledge');
     const w = page.locator(`[data-clue="${word.n}"]`);
+    await w.locator('.hunt-open').click();
     await w.locator('input').fill(word.answer);
     await w.locator('.hunt-check').click();
     await page.waitForSelector(`[data-clue="${word.n}"].is-found`);
@@ -150,7 +159,7 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
-  await t.test('a list that does not load, and no node at all: one plain message', async () => {
+  await t.test('a list that does not load: one plain message; no node at all: the clues still open', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await pretendNode(page, { site, answers });
@@ -166,7 +175,11 @@ test('scavenger-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     await pretendNode(p2, { site, down: ['https://api.koinos.io', 'https://api.koinosblocks.com'] });
     await p2.clock.setFixedTime(NOW);
     await p2.goto(base);
-    await p2.waitForFunction(() => /did not load/.test(document.querySelector('#status').textContent), null, { timeout: 120_000 });
+    await p2.waitForFunction(() => document.querySelectorAll('#clues .hunt-clue').length === 10);
+    const n = hunt.find((c) => c.kind === 'block').n;
+    if (n !== 1) await p2.click(`[data-clue="${n}"] .hunt-open`);
+    await p2.click(`[data-clue="${n}"] .hunt-look`);
+    await p2.waitForFunction((k) => /did not load/.test(document.querySelector(`[data-clue="${k}"] .hunt-say`).textContent), n, { timeout: 120_000 });
     await ctx2.close();
   });
 });

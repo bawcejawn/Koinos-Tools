@@ -605,7 +605,7 @@ export const TOOLS = [
   "page": "boss-raid",
   "name": "Boss raid",
   "icon": "🐉",
-  "tagline": "Everyone hits the giant monster once a day",
+  "tagline": "Hit the giant monster every day",
   "category": "play"
  },
  {
@@ -637,7 +637,7 @@ export const TOOLS = [
   "page": "egg-hunt",
   "name": "Easter egg hunt",
   "icon": "🥚",
-  "tagline": "Find hidden eggs, win real tokens",
+  "tagline": "Find hidden eggs. Practice now, real ones soon",
   "category": "play"
  },
  {
@@ -743,5 +743,13 @@ export const TOOLS = [
   "icon": "🪪",
   "tagline": "One wallet at a glance: balance, pools, @names, contracts it runs",
   "category": "wallet"
+ },
+ {
+  "id": "dao-wallet",
+  "page": "dao-wallet",
+  "name": "DAO wallet",
+  "icon": "🏦",
+  "tagline": "Your group's shared money: it pays only what members vote for",
+  "category": "create"
  }
 ];

@@ -10,6 +10,7 @@ import { Serializer } from 'koilib';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
+import { bytesToBase64url, uint64Field } from '../../kit/src/chain-read.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
@@ -98,6 +99,29 @@ test('contract-playground page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.locator('#result').isHidden());
     assert.equal(node.calls.length, 0);
     await page.close();
+  });
+
+  await t.test('a ready question: one press, one sentence; with no node, one plain reason', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site, answers: { 'chain.read_contract': { result: bytesToBase64url(uint64Field(1, 12_345_678_00000000n)) } } });
+    await page.goto(base);
+    await page.click('[data-question="koin-supply"]');
+    await page.waitForFunction(() => /exist right now/.test(document.querySelector('#big-answer').textContent));
+    assert.equal(await page.textContent('#big-answer'), '12,345,678 KOIN exist right now.');
+    await page.click('[data-question="fund-koin"]');
+    await page.waitForFunction(() => /Koinos Fund holds 12,345,678 KOIN/.test(document.querySelector('#big-answer').textContent));
+    await page.click('[data-question="vhp-supply"]');
+    await page.waitForFunction(() => /12,345,678 VHP exist/.test(document.querySelector('#big-answer').textContent));
+    assert.equal(node.calls.filter((c) => c.method === 'chain.read_contract').length, 3);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+    const down = await browser.newPage();
+    await pretendNode(down, { site, down: ['https://api.koinos.io', 'https://api.koinosblocks.com'] });
+    await down.goto(base);
+    await down.click('[data-question="koin-supply"]');
+    await down.waitForFunction(() => /Could not reach a Koinos node/.test(document.querySelector('#big-answer').textContent), null, { timeout: 60_000 });
+    await down.close();
   });
 
   await t.test('no node answers: one plain message', async () => {

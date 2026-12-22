@@ -90,13 +90,15 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#options .is-real').count(), 1);
     assert.match(await page.textContent('#score'), /0 right/);
 
-    await page.goto(base);
+    await page.goto(`${base}?beat=4`);
+    assert.match(await page.textContent('#beat'), /A friend got 4 of 5/);
     await page.click('#start');
     await page.waitForSelector('#play:not([hidden])');
     assert.match(await page.textContent('#round-no'), /Question 1 of 5/);
     await playAll(page, todaysQuestions(Date.now()));
     await page.waitForSelector('#end:not([hidden])');
-    assert.match(await page.textContent('#share'), /^Koinos trivia \(\d{4}-\d{2}-\d{2}\): \d\/5/);
+    assert.match(await page.textContent('#share'), /^Koinos trivia \(\d{4}-\d{2}-\d{2}\): \d\/5[^]*\?beat=5$/);
+    assert.match(await page.textContent('#final-words'), /You beat your friend's 4!/);
     assert.match(await page.textContent('#after'), /Five new questions in/);
     // today's five count once: coming back shows the same result, not a second try
     await page.reload();

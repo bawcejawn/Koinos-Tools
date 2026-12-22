@@ -24,7 +24,7 @@ import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRp
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
-import { tokenText } from '../../kit/src/text.js';
+import { plainText, tokenText } from '../../kit/src/text.js';
 import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
@@ -269,6 +269,18 @@ function tokenWarnings(token, address) {
   if (c?.status === 'known-lookalike') out.push({ level: 'danger', text: `This token is a known copy${c.real ? ` of ${c.real.symbol}` : ''}, not the real one (${address}).` });
   else if (c?.status === 'lookalike') out.push({ level: 'danger', text: `This token's name reads like ${c.real.symbol}, but it is a different token. The real ${c.real.symbol} is at ${c.real.address}.` });
   else if (c && c.status !== 'verified') out.push({ level: 'info', text: 'This token is not verified. Trust its address, never its name.' });
+  // The token list's own warnings about this token's name (hidden letters, a giant symbol, other tokens with the
+  // same name): shown here too, as on the wallet pages. A disguised or giant symbol is a danger (a padded name can
+  // hide a look-alike past what the check reads); others are a warning. Each is said once.
+  if (c && c.status !== 'known-lookalike') {
+    for (const w of c.warnings ?? []) {
+      // One plain line (a symbol inside it can carry hidden or right-to-left characters), cut whole characters only.
+      const text = [...plainText(w)].slice(0, 300).join('');
+      if (!text || out.some((x) => x.text === text)) continue;
+      // The level comes from which warning it is (the list's own opening words), never from the symbol inside it.
+      out.push({ level: /^Its symbol (uses letters from other alphabets|is [\d,]+ characters long)/.test(text) ? 'danger' : 'warning', text });
+    }
+  }
   return out;
 }
 

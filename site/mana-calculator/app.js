@@ -54,6 +54,7 @@ let costsFailed = false;
 const COSTS_FAILED = 'Could not read the newest blocks right now. Try "Measure again" in a minute, or add your own cost below.';
 
 function showCosts() {
+  if (current) showSummary(); // its first line needs the cost of a send
   const body = $('costs');
   body.replaceChildren();
   const list = rows();
@@ -86,6 +87,17 @@ function showCosts() {
   if (list.some((c) => c.kind === was)) select.value = was;
 }
 
+// The answer people came for, first: "You can send KOIN about 40 times right now." Null until the costs are in.
+function sendsLine(g) {
+  const send = rows().find((c) => c.kind === 'koin-transfer');
+  if (!send) return null;
+  const times = timesNow(g.available, send.median);
+  if (times > 0n) return `You can send KOIN about ${times.toLocaleString()} time${times === 1n ? '' : 's'} right now.`;
+  const wait = waitFor(g, send.median);
+  if (wait === null) return 'This wallet needs more KOIN before it can send. Its Mana never gets high enough for one send.';
+  return `Not enough Mana to send KOIN right now. The next send is ready ${whenText(wait)}.`;
+}
+
 function showSummary() {
   const box = $('summary');
   box.replaceChildren();
@@ -93,12 +105,16 @@ function showSummary() {
     box.className = '';
     return;
   }
+  $('look').hidden = true;
   const g = current;
   box.className = `answer ${g.max === 0n ? 'danger' : g.percent < 10 ? 'unsure' : 'good'}`;
   if (g.max === 0n) {
     box.append(el('p', {}, el('strong', { text: 'No KOIN, so no Mana. ' }), 'This wallet cannot pay for transactions until it holds some KOIN (or an app pays for it).'));
     return;
   }
+  const answer = sendsLine(g);
+  if (answer) box.append(el('p', { class: 'answer-big', text: answer }));
+  else if (costsFailed) box.append(el('p', { class: 'hint', text: 'What a send costs did not load, so this page cannot say how many you can do. Reload to try again.' }));
   box.append(el('p', {}, el('strong', { text: `${mana(g.now)} of ${mana(g.max)} (${g.percent}%)` }), currentLabel ? ` · ${currentLabel}` : ''));
   box.append(el('p', { text: g.msToFull === 0 ? 'Full. Mana you use now starts coming back right away.' : `Full again ${whenText(g.msToFull)}.` }));
   box.append(el('p', { text: `It comes back at ${mana(g.perHour)} an hour (${mana(g.perDay)} a day).` }));

@@ -21,6 +21,7 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/stack-table.css">
+  <link rel="stylesheet" href="cards.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/sponsor-spot.js"></script>
@@ -54,7 +55,8 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
 
-    <h2>Check a token</h2>
+    <h2>Is this the real token?</h2>
+    <div class="try-it">
     <div class="form">
       <label for="query">Symbol, name or address</label>
       <div class="row">
@@ -68,14 +70,18 @@
         <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">The real vUSDT</button>
       </p>
     </div>
-    <div id="answer" class="result" role="status" aria-live="polite"></div>
+    <figure class="sample" data-until="answer" aria-label="An example answer, not a token you typed">
+      <figcaption class="sample-tag">Example, not your token</figcaption>
+      <p class="sample-big bad">✗ Not the real USDT</p>
+      <p>Same name, different address. Do not buy or swap this one.</p>
+      <ul><li><strong>The real one</strong><span><strong class="ok">✓ vUSDT, with its address to copy</strong></span></li></ul>
+    </figure>
+    </div>
+    <div id="answer" class="result" role="status" aria-live="polite" hidden></div>
 
     <h2>Verified tokens <span id="count" class="hint"></span></h2>
-    <p class="hint">Click <strong>Copy</strong> to copy an address. The app links go to places where the token is used.</p>
-    <table class="stack">
-      <thead><tr><th>Token</th><th>Address</th><th>Where to use it</th></tr></thead>
-      <tbody id="tokens"><tr><td colspan="3">Loading…</td></tr></tbody>
-    </table>
+    <p class="hint">The name can be copied by anyone. The address cannot: press <strong>Copy</strong> and use that.</p>
+    <ul id="tokens" class="token-cards"><li>Loading…</li></ul>
     <p><button id="show-all" type="button" class="secondary" hidden>Show all</button></p>
 
     <details>

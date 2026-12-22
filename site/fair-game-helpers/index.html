@@ -20,6 +20,7 @@
   <meta name="description" content="A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -60,6 +61,13 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads one public block from the chain.</p>
 
+    <section class="viewer-app dev-app" aria-label="The tool">
+    <h2>What do you need to be fair?</h2>
+    <div class="dev-picks" role="group" aria-label="Pick one">
+      <button type="button" class="path-tile" data-show="game-night" aria-pressed="true"><span class="path-icon" aria-hidden="true">🎲</span><strong>Game night</strong><span>A coin, dice, teams or whose turn</span></button>
+      <button type="button" class="path-tile" data-show="secret-moves" aria-pressed="false"><span class="path-icon" aria-hidden="true">🤫</span><strong>A secret move</strong><span>Everyone picks, nobody can change it</span></button>
+      <button type="button" class="path-tile" data-show="fair-dice" aria-pressed="false"><span class="path-icon" aria-hidden="true">🧱</span><strong>Dice from a block you pick</strong><span>For your own game or code</span></button>
+    </div>
     <section id="game-night" class="fair-box night" aria-label="Game night">
       <h3>Game night: coin, dice, teams, whose turn</h3>
       <p class="hint">No wallet, no crypto needed. The answer comes from a Koinos block that is not made yet, so nobody at the table can cheat. It takes about 4 minutes.</p>
@@ -110,7 +118,7 @@
       </div>
     </section>
 
-    <section class="fair-box" aria-label="Secret moves">
+    <section id="secret-moves" class="fair-box" aria-label="Secret moves" hidden>
       <h3>Secret moves</h3>
       <div class="form">
         <label for="move">Your move</label>
@@ -129,7 +137,7 @@
       <p id="move-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="fair-box" aria-label="Fair dice">
+    <section id="fair-dice" class="fair-box" aria-label="Fair dice" hidden>
       <h3>Fair dice from a future block</h3>
       <div class="form">
         <label for="height">Block number</label>
@@ -153,6 +161,7 @@
       </details>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden></div>
+    </section>
     </section>
 
     <h2>Code example</h2>

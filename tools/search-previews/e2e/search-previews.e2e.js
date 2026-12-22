@@ -57,6 +57,7 @@ test('search-previews page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#preview-description'), own);
     assert.equal(await page.textContent('#preview-url'), 'https://koinos-tools.pages.dev/token-report-card/');
     assert.match(page.url(), /\?page=token-report-card$/);
+    assert.equal(await page.textContent('#bare-url'), 'https://koinos-tools.pages.dev/token-report-card/');
     await page.close();
     const again = await open(`${base}?page=token-report-card`);
     await again.page.waitForSelector('#preview:not([hidden])');

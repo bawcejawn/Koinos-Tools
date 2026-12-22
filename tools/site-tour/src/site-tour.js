@@ -8,12 +8,14 @@ export const KONDOR_URL = 'https://chromewebstore.google.com/detail/kondor/ghipk
 
 /**
  * The stops, in order. Each: id, icon, title, says (what it is), look (what to look for),
+ * pic (the words for its picture, site/site-tour/pics/<id>.webp; a stop with no picture has none),
  * tries (links: { tool } = a live tool's page, { page } = a page of this site, { href, label } = another site).
  * action 'connect' marks the stop that offers the site's own Connect wallet.
  */
 export const STOPS = Object.freeze([
   {
     id: 'welcome',
+    pic: 'The list of every tool',
     icon: '👋',
     title: 'Welcome',
     says: 'Koinos Tools is a free set of pages for the Koinos blockchain: see your coins, send and receive, check that a token or link is safe, and learn as you go.',
@@ -22,6 +24,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'pick',
+    pic: 'The three questions of Which wallet should I use?',
     icon: '👛',
     title: 'Pick a wallet',
     says: 'A wallet holds your key and signs for you. Kondor runs in a computer browser, KOIN Vault on a phone with a fingerprint, and the picture book gives you a practice guest wallet.',
@@ -41,6 +44,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'connect',
+    pic: 'The Portfolio page',
     icon: '🔌',
     title: 'Connect it here',
     action: 'connect',
@@ -50,6 +54,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'safe',
+    pic: 'The Wallet safety scanner page',
     icon: '🛡️',
     title: 'Stay safe',
     says: 'Scams on every chain look alike: fake tokens with famous names, addresses that look like yours, and old permissions that let a contract move your coins.',
@@ -62,6 +67,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'pay',
+    pic: 'The Pay me links page',
     icon: '💸',
     title: 'Pay and get paid',
     says: 'Send KOIN or a token from your own wallet, or make a link or QR code that anyone can pay in one tap.',
@@ -73,6 +79,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'trade',
+    pic: 'The Verified token list page',
     icon: '🔁',
     title: 'Tokens and trading',
     says: 'Look up any token before you buy it: who made it, whether it can change, and if a famous name is a copy. Swaps happen on A Few Pools.',
@@ -85,6 +92,7 @@ export const STOPS = Object.freeze([
   },
   {
     id: 'learn',
+    pic: 'The Plain-word glossary page',
     icon: '📚',
     title: 'Learn and play',
     says: 'New words like Mana, allowance or nonce are explained in plain words. The picture book walks you through it all as a story, on a practice chain.',

@@ -42,8 +42,15 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     return { page, errors };
   }
 
+  // The page's own Connect button sits under the list of approvals ("Connect Kondor to cancel"), so the list is shown first.
+  async function openList() {
+    const opened = await open();
+    await opened.page.evaluate(() => { document.querySelector('#results').hidden = false; });
+    return opened;
+  }
+
   await t.test('Cancel stops the wait at once and gives the page back', async () => {
-    const { page, errors } = await open();
+    const { page, errors } = await openList();
     await page.click('#connect');
     await page.waitForSelector('#kondor-cancel');
     await page.click('#kondor-cancel');
@@ -58,7 +65,7 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
   });
 
   await t.test('after 10 seconds it says Kondor was not found and links to the install page', async () => {
-    const { page, errors } = await open();
+    const { page, errors } = await openList();
     await page.clock.install();
     await page.click('#connect');
     await page.waitForSelector('#kondor-cancel');
@@ -76,7 +83,7 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
   // Kondor never runs on a phone: Pocket Signer is right there, while waiting and after Kondor was given up on.
   for (const when of ['while waiting', 'after 10 seconds']) {
     await t.test(`"Use Pocket Signer" next to the page's own button, ${when}: its tab opens from that click, once`, async () => {
-      const { page, errors } = await open();
+      const { page, errors } = await openList();
       if (when !== 'while waiting') await page.clock.install();
       await page.click('#connect');
       await page.waitForSelector('#kondor-pocket');
