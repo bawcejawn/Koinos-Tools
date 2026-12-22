@@ -4,8 +4,9 @@
 // Nothing here signs, sends or reads anything. An answer that comes after Stop is dropped, so a page never sends it.
 
 export const BAR_AFTER_MS = 5000;
-// Our own button, not a "no" in the wallet, so the pages never say "You said no in Kondor".
-export const STOPPED = 'Stopped waiting for Kondor, so this was not sent. If its window is still open, close it, then try again.';
+// WALLET_SAID_NO and saidNoIn (tools/koilib-fixes/src/mana.js) know the first words: pages then say "Stopped waiting",
+// never "You said no", and add the note about the signed test copy when the free test run came before (audit AB-006).
+export const STOPPED = 'Stopped waiting for Kondor. If its window is still open, close it, then try again.';
 
 function showBar(stop) {
   const bar = document.createElement('div');

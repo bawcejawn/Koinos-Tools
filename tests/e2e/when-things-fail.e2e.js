@@ -155,7 +155,7 @@ test('pages say plainly what went wrong', { timeout: 5 * 60_000 }, async (t) => 
     await page.waitForSelector('#kondor-sign-wait', { timeout: 10_000 });
     assert.equal(await page.evaluate(() => window.outcome), 'waiting');
     await page.getByRole('button', { name: 'Stop waiting' }).click();
-    await page.waitForFunction(() => /^Stopped waiting for Kondor, so this was not sent/.test(window.outcome));
+    await page.waitForFunction(() => /^Stopped waiting for Kondor\./.test(window.outcome));
     await page.evaluate(() => window.late({}));
     await page.waitForTimeout(100);
     assert.match(await page.evaluate(() => window.outcome), /^Stopped waiting/);

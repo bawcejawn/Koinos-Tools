@@ -36,26 +36,25 @@ function sayGoal(text, kind = '') {
   ui.goalStatus.textContent = text;
 }
 
-// The browser may block or fill up its storage (private mode, strict settings): the page still works, nothing is kept.
-function kept(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-function keep(key, text) {
-  try { localStorage.setItem(key, text); return true; } catch { return false; }
-}
-
+// The browser may block or fill up its storage (private mode, strict settings). This stands in for it on this page, so
+// the page still works and nothing throws: setItem answers false when the browser did not keep it.
+const localStorage = {
+  getItem(key) { try { return window.localStorage.getItem(key); } catch { return null; } },
+  setItem(key, text) { try { window.localStorage.setItem(key, text); return true; } catch { return false; } },
+  removeItem(key) { try { window.localStorage.removeItem(key); } catch { /* blocked: nothing was kept */ } },
+};
 let goalKept = true;
 const goalSaid = () => `${goalKept ? 'Goal saved on this computer.' : 'Goal set, but this browser could not save it: it is gone when you close the page.'} Show a portfolio, or try the sample, to see the bar.`;
 
 function rememberGoal(goal) {
   savedGoal = goal;
-  goalKept = keep(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
+  goalKept = localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
 }
 
 function forgetGoal() {
   savedGoal = null;
   exampleHeld = null;
-  try { localStorage.removeItem(GOAL_STORAGE_KEY); } catch { /* blocked: nothing was kept */ }
+  localStorage.removeItem(GOAL_STORAGE_KEY);
 }
 
 function heldForGoal() {
@@ -149,7 +148,7 @@ ui.goalClear.addEventListener('click', () => {
 });
 
 try {
-  const stored = kept(GOAL_STORAGE_KEY);
+  const stored = localStorage.getItem(GOAL_STORAGE_KEY);
   if (stored) {
     savedGoal = parseGoal(JSON.parse(stored));
     fillGoalFields(savedGoal);
@@ -215,7 +214,7 @@ async function show() {
     if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const p = await readPortfolio({
-      url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes, notSpam: readNotSpam(kept(NOT_SPAM_KEY)),
+      url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)),
       onProgress: (s) => say({
         history: 'Finding the tokens in each wallet\'s history…',
         balances: `Reading ${s.total ?? ''} token balances…`,
@@ -237,7 +236,7 @@ const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 function drawRows(p, onMainnet) {
   ui.rows.replaceChildren();
   // Spam token filter (item 141): junk airdrops are hidden unless "Show hidden" is ticked.
-  const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(kept(NOT_SPAM_KEY)) });
+  const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) });
   ui.spamLine.hidden = !hidden.length;
   ui.spamCount.textContent = `🧹 ${hidden.length} junk token${hidden.length === 1 ? '' : 's'} hidden: likely spam sent to this wallet.`;
   for (const r of ui.showSpam.checked ? [...shown, ...hidden] : shown) {
@@ -255,11 +254,11 @@ function drawRows(p, onMainnet) {
     if (r.spam.length && hidden.includes(r)) {
       const keep = el('button', { type: 'button', class: 'secondary small', text: 'Not junk' });
       keep.addEventListener('click', () => {
-        const notSpam = readNotSpam(kept(NOT_SPAM_KEY));
-        notSpam.add(r.address);
-        keep(NOT_SPAM_KEY, writeNotSpam(notSpam));
+        const kept = readNotSpam(localStorage.getItem(NOT_SPAM_KEY));
+        kept.add(r.address);
+        localStorage.setItem(NOT_SPAM_KEY, writeNotSpam(kept));
         // Now it counts: the total, the goal bar and the table are worked out again from what was already read.
-        render(revalue(p, notSpam), shownChoice);
+        render(revalue(p, kept), shownChoice);
       });
       tokenCell.append(el('br'), el('span', { class: 'pill pill-warning', text: 'Junk' }), ' ', keep);
     }

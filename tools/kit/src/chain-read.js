@@ -348,16 +348,20 @@ export function createReader({
       for (let attempt = 0; ; attempt += 1) {
         failed = [];
         let wait = 0;
+        let silent = 0;
         for (const url of list) {
           try {
             return await once(url, method, params);
           } catch (e) {
             if (e.kind === 'chain' || e.kind === 'bad-answer') throw e;
             failed.push(e.message);
+            if (e.kind === 'timeout') silent += 1;
             wait = Math.max(wait, e.retryAfterMs ?? 0);
           }
         }
-        if (attempt >= retries) break;
+        // Retries are for busy nodes that answer "not now". When every node stays silent for the whole time limit, one
+        // more round is enough: more would keep a person waiting well over a minute to hear it.
+        if (attempt >= retries || (attempt >= 1 && silent === list.length)) break;
         await sleep(wait || retryWait(attempt, random));
       }
       throw new ChainError(`No node answered. ${failed.join(' ')}`, 'network');
