@@ -101,6 +101,18 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('a sell into a real KoinDX pool counts as a sell', async () => {
+    const page = await browser.newPage();
+    const KOINDX_POOL = '14U6hjB6mdDj3HtHiT2Cgjmv2TfKmcveXR'; // KOINDX and KOIN, from site/known-contracts/koindx-pairs.json
+    const one = [{ seq_num: '1', trx: { transaction: { id: TX(1) }, receipt: { events: [transfer(A, KOINDX_POOL, 40_000)] } } }];
+    await pretendNode(page, { site, answers: { ...answers, 'account_history.get_account_history': { values: one } } });
+    await page.goto(`${base}?token=${T}`);
+    await page.waitForSelector('#result:not([hidden])');
+    assert.equal(await page.textContent('#rows tr td:nth-child(2)'), 'Into a pool: most likely a sell');
+    assert.match(await page.textContent('#summary'), /Big holders sell more than they buy/);
+    await page.close();
+  });
+
   await t.test('the KoinDX pool list does not load: the answer says so and is not green', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site, answers });
