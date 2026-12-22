@@ -32,7 +32,7 @@ Then fill in every `TODO(new-tool)` (`npm test` lists them), run `npm test` and
 | `tools/<id>/test/` | Unit tests and the page's safety test (text only, no key fields, exact scripts, read only). |
 | `tools/<id>/e2e/<id>.e2e.js` | The page in Chromium against a pretend node (and a stand-in Kondor for app pages). |
 | `tools/<id>/README.md`, `docs/research/<id>.md` | How it works; what already exists in the community. |
-| Edits | `site/tools.json` and the README row (live, with links), `package.json` (`test:<id>`), `CLAUDE.md` command list, `TOOL_SOURCES`, `docs/README.md`, a book page in `site/book/chapters.js`, `ACTION_PAGES` for app pages, a menu section in `site/assets/topics.js` (`--topic`, default the group's first), and `scripts/site-map.js` when the repo has it. |
+| Edits | `site/tools.json` and the README row (live, with links), `package.json` (`test:<id>`), `CLAUDE.md` command list, `TOOL_SOURCES`, `docs/README.md`, a book page in `site/book/chapters.js`, `ACTION_PAGES` for app pages, a line of plain search words in `site/assets/search.js` (add the words people would type), a menu section in `site/assets/topics.js` (`--topic`, default the group's first), and `scripts/site-map.js` when the repo has it. |
 
 ## Shared pieces
 

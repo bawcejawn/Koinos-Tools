@@ -3,6 +3,7 @@
 import { GROUPS, OWN_SITES } from './shell.js';
 import { familyOf } from './families.js';
 import { sectionsOf } from './topics.js';
+import { WORDS, fitsText, queryWords } from './search.js';
 
 const KIND = { standard: 'Standard', research: 'Research', guide: 'Guide' };
 
@@ -41,7 +42,7 @@ function entry(tool, where) {
   li.append(make('span', { class: 'toc-tagline', text: tool.tagline ?? '' }));
   const family = familyOf(tool.id);
   if (family) li.append(make('span', { class: 'toc-family', text: `A tab of ${family.icon} ${family.name}` }));
-  li.dataset.find = `${tool.name} ${tool.tagline ?? ''} ${where}`.toLowerCase();
+  li.dataset.find = `${tool.name} ${tool.tagline ?? ''} ${where} ${WORDS[tool.id] ?? ''}`.toLowerCase();
   return li;
 }
 
@@ -104,10 +105,10 @@ function draw(registry) {
   const count = document.getElementById('contents-count');
   const filter = document.getElementById('contents-filter');
   const apply = () => {
-    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = queryWords(filter.value);
     let shown = 0;
     for (const li of box.querySelectorAll('li[data-find]')) {
-      li.hidden = !words.every((w) => li.dataset.find.includes(w));
+      li.hidden = !fitsText(filter.value, li.dataset.find);
       if (!li.hidden && li.closest('.toc-section')) shown += 1;
     }
     for (const s of box.querySelectorAll('.toc-section, .toc-soon')) s.hidden = !s.querySelector('li:not([hidden])');

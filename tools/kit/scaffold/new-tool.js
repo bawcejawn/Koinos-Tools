@@ -238,6 +238,16 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
     files.write('tests/tool-pages.test.js', insertBefore(guard, 'const ACTION_PAGES = [', '];', `, '${id}'`, 'tests/tool-pages.test.js'));
   }
 
+  // The site's search: a first line of plain words, from the name and tagline (add the words people would type).
+  if (files.exists('site/assets/search.js')) {
+    const search = files.read('site/assets/search.js');
+    const at = search.indexOf('\n});', search.indexOf('export const WORDS'));
+    if (at < 0) throw new KitError('site/assets/search.js has no WORDS list');
+    if (!search.includes(`'${tool.id}': '`)) {
+      const words = [...new Set(`${tool.name} ${tool.tagline}`.toLowerCase().replace(/[^a-z0-9@]+/g, ' ').trim().split(' '))].join(' ');
+      files.write('site/assets/search.js', `${search.slice(0, at)}\n  '${tool.id}': '${words}',${search.slice(at)}`);
+    }
+  }
   // The site's menus and contents page: the tool goes in a section of its group (site/assets/topics.js).
   let topic = null;
   if (files.exists('site/assets/topics.js')) {
