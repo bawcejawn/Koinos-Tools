@@ -703,6 +703,12 @@ const KIND_WORDS = {
   run: ['Run one contract call', (n) => `Run ${n} contract calls`],
   other: ['One action this page does not know', (n) => `${n} actions this page does not know`],
 };
+/** How far the yes votes are, rounded down: "100%" only once every vote needed is there. */
+export function votesPct({ tally, threshold }) {
+  if (!(threshold > 0)) return '0%';
+  return `${tally >= threshold ? 100 : Math.min(99, Math.floor((tally / threshold) * 100))}%`;
+}
+
 // What that kind of change means for people, true for every proposal of its kind.
 const KIND_MEANS = {
   code: 'The contract will follow new rules. It matters whether people can read the new code before voting ends.',

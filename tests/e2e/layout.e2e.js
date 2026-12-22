@@ -378,7 +378,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
     // A step that asks for something keeps Next in place, and says what is missing, until it is there.
-    await page.goto(`${base}token-lock/?step=1`);
+    await page.goto(`${base}boss-raid/?step=1`);
     await page.waitForSelector('nav.wizard-nav');
     await page.evaluate(() => {
       const card = document.querySelector('section.step-card');
@@ -388,17 +388,17 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       card.dataset.wizardNeeds = 'needed opened';
       card.dataset.wizardNeedsSay = 'Open a lock first.';
     });
-    const next = 'section.step-card:not([hidden]) .wizard-buttons button.next';
-    await page.click(next);
+    const nextButton = 'section.step-card:not([hidden]) .wizard-buttons button.next';
+    await page.click(nextButton);
     assert.deepEqual(await shown(), [0], 'an empty box keeps the step open');
     assert.equal(await page.textContent('.wizard-missing'), 'Open a lock first.');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'needed');
     await page.fill('#needed', '1abc');
-    await page.click(next);
+    await page.click(nextButton);
     assert.deepEqual(await shown(), [0], 'a hidden result counts as missing');
     assert.equal(await page.locator('.wizard-missing').count(), 1, 'said once');
     await page.evaluate(() => { document.getElementById('opened').hidden = false; });
-    await page.click(next);
+    await page.click(nextButton);
     assert.deepEqual(await shown(), [1]);
     assert.equal(await page.locator('.wizard-missing').count(), 0);
     await page.goto(`${base}dao-voting/?proposal=1`);

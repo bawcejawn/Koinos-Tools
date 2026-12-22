@@ -60,7 +60,7 @@ function draw() {
   const t = tally(big, state.pools);
   const share = (kind) => big.filter((m) => kindOf(m, state.pools) === kind).reduce((sum, m) => sum + shareOf(m.value, info.supply), 0);
   const part = (kind) => `${(share(kind) * 100).toFixed(1)}%`;
-  const rush = share('sell') > share('buy') * 1.5;
+  const rush = share('sell') > share('buy');
   const coins = `all ${info.symbol ?? 'the coins'}`;
   report(ui.summary, {
     items: [

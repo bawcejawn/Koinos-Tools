@@ -118,8 +118,8 @@ async function render() {
     : !s.enough ? `${n(s.holderCount)} holders found so far.`
       : s.holderCount <= 10 ? `${s.holderCount === 1 ? 'One account holds' : `All ${s.holderCount} holders together hold`} ${formatShare(s.heldShare)} of it.`
         : `The 10 largest accounts hold ${formatShare(c.top10)} of it.`;
-  $('big').className = `answer ${!s.enough ? 'unsure' : c.top10 > 0.5 ? 'unsure' : 'good'}`;
-  $('words').textContent = concentrationWords(s);
+  $('big').className = `answer ${!s.enough ? 'unsure' : c.top10 > 0.5 || c.top1 > 0.2 ? 'unsure' : 'good'}`;
+  $('words').textContent = `${concentrationWords(s)}${s.enough && c.top1 > 0.2 && c.top1 <= 0.5 ? ` But one account alone holds ${formatShare(c.top1)}.` : ''}`;
   $('stats').replaceChildren(
     // Some system tokens (old KOIN) do not tell a read their supply: show what the holders found so far hold instead.
     stat(info.totalSupply === null ? 'Held by holders found' : 'Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),

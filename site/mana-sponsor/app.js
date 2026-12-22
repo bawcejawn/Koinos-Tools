@@ -22,7 +22,7 @@ import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0, payCheckSeq: 0, exitOnly: false };
+const state = { accounts: [], station: '', read: null, open: null, tokens: new Map(), pending: null, busy: false, bytecode: null, path: '', picked: false, prices: [], readSeq: 0, askSeq: 0, payCheckSeq: 0, exitOnly: false };
 
 function say(id, text, kind = '') {
   $(id).textContent = text;
@@ -261,6 +261,7 @@ $('connect').addEventListener('click', async () => {
   try {
     state.accounts = (await kondorAccounts()) ?? [];
     if (!state.accounts.length) throw new Error('Your wallet shared no account.');
+    clearReview();
     fillAccounts();
     say('wallet-status', `Connected: ${state.accounts.length} account(s).`, 'good');
     if (state.station) await openStation();
@@ -269,9 +270,17 @@ $('connect').addEventListener('click', async () => {
   }
 });
 // (Also a station that did not open: a flagged one opens for its owner once the owner's wallet is picked.)
-$('wallet').addEventListener('change', () => { clearReview(); if (state.station || ADDRESS.test($('station').value.trim())) openStation(); });
+$('wallet').addEventListener('change', () => { clearReview(); forgetWallet(); if (state.station || ADDRESS.test($('station').value.trim())) openStation(); });
 
 // ---------- the station ----------
+
+// Another wallet: what the station gives the last one is not true for this one while its own numbers load.
+function forgetWallet() {
+  state.offer = '';
+  showOffer();
+  $('my-gauge').replaceChildren();
+  $('me').replaceChildren(li(me() ? 'Reading what the station gives this wallet…' : 'Connect your wallet to see what the station gives it.'));
+}
 
 // No station on screen (a failed read, another network): nothing of the last one stays to be quoted or bought.
 function forgetStation() {
@@ -283,6 +292,7 @@ function forgetStation() {
   for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
   $('prices').replaceChildren();
   $('ways').replaceChildren();
+  state.offer = '';
   showStationWait('');
   showOffer();
   fillAppHelp();
@@ -313,6 +323,9 @@ async function openStation({ asked = false } = {}) {
   // Another station also drops the Check before you sign box: it was made for the last one.
   if (address !== state.station) { clearReview(); state.exitOnly = false; $('station-card').hidden = true; $('station-empty').hidden = false; $('offer').hidden = $('ways').hidden = true; }
   if (!ADDRESS.test(address)) {
+    // Not an address: nothing is being opened, and nothing of the last station may come back.
+    state.readSeq++;
+    forgetStation();
     // Only a press of Open says so: an empty box on its own is not a mistake.
     say('look-status', asked ? 'Type the station\'s address (it starts with 1).' : '', asked ? 'bad' : '');
     return;
@@ -363,7 +376,7 @@ async function openStation({ asked = false } = {}) {
     state.prices = read.prices;
     $('op-save').disabled = Boolean(open.old);
     $('pr-save').disabled = pairs === null;
-    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []), ...(read.allowanceWarning ? [li(`⚠️ ${read.allowanceWarning}`)] : []), ...(exitOnly ? [li(`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`)] : []));
+    $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;
     $('tank-state').textContent = read.info.paused ? '⏸ Paused' : '✅ Paying';
     $('tank-state').className = read.info.paused ? 'ms-pill paused' : 'ms-pill';
@@ -381,9 +394,8 @@ async function openStation({ asked = false } = {}) {
     const selling = read.prices.some(isSelling);
     showPricesEmpty(!selling, 'This station is not selling plans yet: its owner has not set prices. You can still get Mana by free play or a free spot (top of the page).');
     $('station-name').textContent = stationName(address);
-    const plan = mineRead && senderStatus(mineRead.plan) === 'active' ? mineRead.plan : null;
     // A flagged station is open to its owner for Withdraw only: it offers nobody anything.
-    state.offer = exitOnly ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan });
+    state.offer = exitOnly ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet });
     showOffer();
     const owner = read.info.owner;
     $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
@@ -471,12 +483,17 @@ async function showOwnerTools() {
 
 // ---------- check before you sign ----------
 
+// Every new question, and every change of station, wallet, network or job, empties the box and makes answers still on
+// their way worthless: a price asked at one station must never be shown, or signed, after another one was opened.
+// Returns the new question's number, for current().
 function clearReview() {
   state.pending = null;
   $('review-box').hidden = true;
   $('sign').disabled = true;
   $('terms').hidden = true;
+  return ++state.askSeq;
 }
+const current = (ask) => ask === state.askSeq;
 
 const WITHDRAW_ENTRY = MANA_SPONSOR_ABI.methods.withdraw.entry_point;
 // A flagged station (exitOnly): the only thing the page will sign for it is its owner's Withdraw.
@@ -485,7 +502,8 @@ function onlyWithdraw(operations) {
 }
 const EXIT_ONLY = 'This station is flagged: someone else can move its tokens. The only thing this page does for it is Withdraw its KOIN.';
 
-function review(pending) {
+function review(ask, pending) {
+  if (!current(ask)) return;
   if (state.exitOnly && !onlyWithdraw(pending.operations)) { clearReview(); say('status', EXIT_ONLY, 'bad'); return; }
   state.pending = pending;
   $('review-lines').replaceChildren(...pending.lines.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
@@ -503,12 +521,12 @@ function needStation() {
 }
 
 async function ownerAction(kind, args, extra = {}) {
-  clearReview();
+  const ask = clearReview();
   try {
     needStation();
     if (me() !== state.read.info.owner) throw new Error('Only the station\'s owner can do this.');
     const op = await buildOwnerOperation(state.station, kind, args);
-    review({ lines: ownerReview(kind, args, { station: state.station, ...extra }), operations: [op] });
+    review(ask, { lines: ownerReview(kind, args, { station: state.station, ...extra }), operations: [op] });
   } catch (e) {
     say('status', plainError(e), 'bad');
   }
@@ -529,7 +547,7 @@ $('s-save').addEventListener('click', () => {
 });
 
 $('g-save').addEventListener('click', async () => {
-  clearReview();
+  const ask = clearReview();
   try {
     needStation();
     const days = giftDays($('g-count').value, $('g-unit').value);
@@ -538,6 +556,7 @@ $('g-save').addEventListener('click', async () => {
     // Read the wallet first, so the box says when the gift ends and whether it replaces one.
     let currentUnknown = false;
     const current = await readSender(conn().provider, state.station, sender).catch(() => { currentUnknown = true; return null; });
+    if (!current(ask)) return;
     ownerAction('gift_mana', { sender, manaPerDay, days, current, currentUnknown, giftDayCap: state.read.info.rules.giftDayCap, nowMs: Date.now() });
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
@@ -564,7 +583,7 @@ $('pc-check').addEventListener('click', async () => {
   const station = state.station;
   const seq = state.readSeq;
   const ask = ++state.payCheckSeq; // only the newest question's answer is shown
-  const current = () => ask === state.payCheckSeq && seq === state.readSeq && station === state.station;
+  const latest = () => ask === state.payCheckSeq && seq === state.readSeq && station === state.station;
   try {
     if (!state.read || !station) throw new Error('Open a station first.');
     const sender = $('pc-wallet').value.trim();
@@ -578,10 +597,10 @@ $('pc-check').addEventListener('click', async () => {
     const rc = manaUnits($('pc-mana').value, 'Mana for the transaction');
     say('pc-result', 'Asking the station…');
     const r = await wouldPay(conn().provider, station, { sender, rc, contract, entryPoint });
-    if (!current()) return; // another question, or another station, came meanwhile
+    if (!latest()) return; // another question, or another station, came meanwhile
     say('pc-result', payCheckText(r, { noMethod: entryPoint === 0 }), r.ok ? 'good' : 'bad');
   } catch (e) {
-    if (current()) say('pc-result', plainError(e), 'bad');
+    if (latest()) say('pc-result', plainError(e), 'bad');
   }
 });
 
@@ -603,11 +622,11 @@ $('r-save').addEventListener('click', () => ownerAction('remove_sender', { sende
 $('pause').addEventListener('click', () => ownerAction('set_paused', { paused: !state.read?.info.paused }));
 $('o-save').addEventListener('click', () => ownerAction('set_owner', { owner: $('o-new').value.trim() }));
 $('o-accept').addEventListener('click', () => {
-  clearReview();
+  const ask = clearReview();
   try {
     needStation();
     if (me() !== state.read.info.offeredOwner) throw new Error('This station is not offered to your wallet.');
-    buildOwnerOperation(state.station, 'accept_owner').then((op) => review({ lines: [`Station: ${state.station}`, ...ownerReview('accept_owner', {}, { station: state.station }).slice(1)], operations: [op] }))
+    buildOwnerOperation(state.station, 'accept_owner').then((op) => review(ask, { lines: [`Station: ${state.station}`, ...ownerReview('accept_owner', {}, { station: state.station }).slice(1)], operations: [op] }))
       .catch((e) => say('status', plainError(e), 'bad'));
   } catch (e) { say('status', plainError(e), 'bad'); }
 });
@@ -677,11 +696,12 @@ $('p-fill').addEventListener('click', () => {
 });
 
 $('p-save').addEventListener('click', async () => {
-  clearReview();
+  const ask = clearReview();
   try {
     const token = $('p-token').value.trim();
     if (!ADDRESS.test(token)) throw new Error('Payment token: its address.');
     const t = await tokenInfo(token);
+    if (!current(ask)) return;
     if (!t) throw new Error('Could not read a token at this address. Check the address, or try again in a minute (the node may be busy).');
     const amount = (id) => ($(id).value.trim() ? parseAmount($(id).value, t.decimals) : 0n);
     await ownerAction('set_price', {
@@ -726,7 +746,7 @@ for (const chip of document.querySelectorAll('.ms-chips [data-mana]')) {
 }
 
 $('plan-quote').addEventListener('click', async () => {
-  clearReview();
+  const ask = clearReview();
   say('buy-status', '');
   try {
     needStation();
@@ -740,14 +760,15 @@ $('plan-quote').addEventListener('click', async () => {
     if (!q.ok) throw new Error(`The station says: ${q.reason}.`);
     const t = await tokenInfo(token);
     const operations = await buildBuyPlan({ station: state.station, buyer: me(), sender: me(), manaPerDay, days, token, price: q.price, label: $('plan-label').value });
-    review({ lines: planReview({ station: state.station, wallet: me(), manaPerDay, days, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
+    if (!current(ask)) return; // before the fee is worked out: it belongs to the station the price came from
+    review(ask, { lines: planReview({ station: state.station, wallet: me(), manaPerDay, days, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
     say('buy-status', plainError(e), 'bad');
   }
 });
 
 $('big-quote').addEventListener('click', async () => {
-  clearReview();
+  const ask = clearReview();
   say('buy-status', '');
   try {
     needStation();
@@ -760,7 +781,8 @@ $('big-quote').addEventListener('click', async () => {
     if (!q.ok) throw new Error(`The station says: ${q.reason}.`);
     const t = await tokenInfo(token);
     const operations = await buildBuyBigUpload({ station: state.station, buyer: me(), payee: me(), mana: manaAmount, token, price: q.price });
-    review({ lines: bigReview({ station: state.station, wallet: me(), manaAmount, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
+    if (!current(ask)) return;
+    review(ask, { lines: bigReview({ station: state.station, wallet: me(), manaAmount, price: q.price, until: q.until, token: t, fee: stationFee(q.price) }), operations, payment: { token }, terms: q.terms || TERMS });
   } catch (e) {
     say('buy-status', plainError(e), 'bad');
   }

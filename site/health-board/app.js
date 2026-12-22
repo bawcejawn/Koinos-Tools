@@ -194,9 +194,14 @@ function statusLight(level, label) {
   return el('span', { class: `status-light status-light-${level}`, role: 'img', 'aria-label': label });
 }
 
-function renderSummary(alerts) {
+function renderSummary(alerts, blocksRead) {
   const box = $('summary');
   box.replaceChildren();
+  if (!alerts.length && !blocksRead) {
+    box.className = 'answer unsure';
+    box.append(statusLight('warn', 'Not fully checked'), el('strong', { text: 'The nodes answer with fresh blocks. ' }), 'But the newest blocks could not be read, so who is making them is not checked. Try again in a minute.');
+    return;
+  }
   if (!alerts.length) {
     box.className = 'answer good';
     box.append(statusLight('good', 'All good'), el('strong', { text: 'Koinos is running well. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
@@ -204,7 +209,7 @@ function renderSummary(alerts) {
   }
   const critical = alerts.some((a) => a.level === 'critical');
   box.className = `answer ${critical ? 'danger' : 'unsure'}`;
-  box.append(statusLight(critical ? 'bad' : 'warn', critical ? 'Serious problem' : 'Something to watch'), el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text }))));
+  box.append(statusLight(critical ? 'bad' : 'warn', critical ? 'Serious problem' : 'Something to watch'), el('strong', { text: `${alerts.length} problem${alerts.length === 1 ? '' : 's'} right now:` }), el('ul', {}, ...alerts.map((a) => el('li', { text: a.text })), ...(blocksRead ? [] : [el('li', { text: 'The newest blocks could not be read, so who is making them is not checked.' })])));
 }
 
 function notifyNew(alerts) {
@@ -268,7 +273,7 @@ export async function checkNow() {
       if (card) { shownAsked = true; card.scrollIntoView({ block: 'center' }); }
     }
     const alerts = assess({ nodes: rated, producers: stats, watch });
-    renderSummary(alerts);
+    renderSummary(alerts, Boolean(stats));
     notifyNew(alerts);
     setStatus(`Checked ${new Date().toLocaleTimeString()} from your browser.`);
   } catch (e) {

@@ -4,7 +4,7 @@
 // Nothing is signed or sent; no wallet is used.
 
 import { validateNodeList } from '../lib/tools/health-board/src/health.js';
-import { headline, meaning, GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
+import { headline, meaning, votesPct, GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
 import { validateCodeChecks, verifiedFromIndex } from '../lib/tools/governance/src/code-checks.js';
 import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
@@ -88,7 +88,8 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
   // What it means for someone who only holds KOIN: true for every proposal, plus how far to trust this one.
   card.append(el('p', { class: 'for-you' }, el('strong', { text: 'If you hold KOIN: ' }),
     `there is nothing to sign or send. Block producers vote, not wallets. ${p.status === 'approved' ? 'It passed, so it changes Koinos for everyone by itself.' : 'If it passes, it changes Koinos for everyone by itself.'}${sum?.notFound ? ' Nobody has published the source of the new code yet, so ask your producer why they would vote yes.' : ''}`));
-  if (src) more.append(el('p', { class: 'notice' }, el('strong', { text: sum.notFound ? 'Warning, public source: ' : 'Public source: ' }), src));
+  // In sight unless every new code rebuilds from public source.
+  if (src) (sum.verified === sum.total ? more : card).append(el('p', { class: 'notice' }, el('strong', { text: sum.notFound ? 'Warning, public source: ' : 'Public source: ' }), src));
   if (twins[p.id]?.length) {
     card.append(el('p', { class: 'notice', text: `Same changes as proposal ${twins[p.id].map(shortId).join(', ')}: if either one passes, the change happens.` }));
   }
@@ -97,7 +98,7 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
   if (p.status !== 'pending') {
     const bar = el('progress', { max: String(e.votes.threshold), value: String(Math.min(e.votes.tally, e.votes.threshold)), 'aria-label': 'Yes votes' });
     card.append(
-      el('p', {}, el('strong', { text: 'Votes: ' }), `${pct(Math.min(1, e.votes.tally / e.votes.threshold))} of the yes votes it needs.`),
+      el('p', {}, el('strong', { text: 'Votes: ' }), `${votesPct(e.votes)} of the yes votes it needs.`),
       bar,
     );
     makers.append(el('p', { text: `${e.votes.tally.toLocaleString('en-US')} yes blocks of ${e.votes.threshold.toLocaleString('en-US')} needed (${e.votes.thresholdPct}% of the voting blocks).` }));

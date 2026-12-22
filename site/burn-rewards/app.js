@@ -78,6 +78,7 @@ function showNetwork() {
   }
   const check = checkBlocks(net, data.blocks);
   const ok = check.checked > 0 && check.matched >= Math.ceil(check.checked * 0.9);
+  $('check').className = ok ? 'hint' : 'answer unsure'; // a warning about every number above is never folded away
   $('check').textContent = check.checked
     ? `${ok ? 'Checked' : 'Warning'}: ${check.matched} of ${check.checked} of the newest blocks paid their producer what this math says (within 1%).`
       + (ok ? '' : ' The chain may have changed its rules: treat these numbers as rough.')
@@ -98,6 +99,8 @@ async function load() {
     data = null;
     net = null;
     readFailed = true;
+    $('check').className = 'hint';
+    $('check').textContent = '';
     $('network-fold').open = true; // what went wrong is never left folded
     $('network').className = 'answer danger';
     $('network').replaceChildren(el('p', { text: `Could not read the chain: ${e.kind ? e.message : 'unexpected answer'}. Press "Read the chain again" in a minute.` }));

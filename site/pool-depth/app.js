@@ -212,7 +212,7 @@ function render(data) {
     el('p', {}, el('strong', { text: `${pools.length} KOIN pool${pools.length === 1 ? '' : 's'} hold ${formatKoin(total)}.` })),
     el('p', { text: `${VENUE.afp}: ${afp.length} pool${afp.length === 1 ? '' : 's'}, ${formatKoin(afp.reduce((s, p) => s + p.koin, 0))}. ${VENUE.koindx}: ${kdx.length}, ${formatKoin(kdx.reduce((s, p) => s + p.koin, 0))}.` }),
     el('p', { class: 'hint', text: `Checked ${ago(checkedAt)}.` }));
-  ui.summary.className = answer.level === 'unknown' ? 'answer' : `answer ${answer.level}`;
+  ui.summary.className = drops.length ? 'answer danger' : answer.level === 'unknown' ? 'answer' : `answer ${answer.level}`;
   const dropOf = (id) => drops.find((d) => d.id === id);
   const afpShown = shown.filter((p) => p.venue === 'afp');
   const kdxShown = shown.filter((p) => p.venue === 'koindx');

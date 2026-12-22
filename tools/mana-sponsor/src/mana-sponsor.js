@@ -122,15 +122,27 @@ export function waysToGetMana({ open, prices = [], ownerShort = '' } = {}) {
 
 /**
  * What a station gives in one line, for the top of "I need Mana". A paused or empty station says that before anything
- * else, so nobody is promised Mana it can't pay. plan: the connected wallet's own active plan, or null.
+ * else, so nobody is promised Mana it can't pay. plan and openWallet: the connected wallet's own rows, or null. What
+ * is true for that wallet today (its limit, what it used, a stop by the owner) wins over what the station offers anyone.
  */
-export function stationOffer({ open, prices = [], info, rc = 0n, plan = null } = {}) {
+export function stationOffer({ open, prices = [], info, rc = 0n, plan = null, openWallet = null } = {}, nowMs = Date.now()) {
   if (info?.paused) return 'This station is paused: it pays for nothing right now.';
   if (rc <= (info?.rules?.keepMana ?? 0n)) return 'This station has no Mana to give right now. Try again later.';
-  if (plan?.manaPerDay > 0n) return `Your wallet has ${mana(plan.manaPerDay)} a day here.`;
-  const selling = prices.some(isSelling);
-  if (open?.on && open.targets?.length) return `Any wallet can use ${mana(open.walletDay)} a day free here, in the apps this station covers.`;
-  return selling ? 'You can buy Mana by the day here.' : 'This station gives Mana only to wallets its owner adds.';
+  if (senderStatus(plan, nowMs) === 'active') {
+    const limit = limitToday(plan, nowMs);
+    if (usedOfLimit(plan, nowMs) >= limit) return `Your wallet has used its ${mana(limit)} for today here. More tomorrow.`;
+    return `Your wallet has ${mana(limit)} a day here${plan.contracts?.length ? ', only for the contracts its owner picked' : ''}.`;
+  }
+  const buy = prices.some(isSelling) ? 'You can buy Mana by the day here.' : '';
+  if (open?.on && open.targets?.length) {
+    if (openWallet?.blocked) return `The owner stopped free Mana for your wallet. ${buy}`.trim();
+    const today = Math.floor(nowMs / DAY_MS);
+    if ((open.day === today ? open.usedDay ?? 0n : 0n) >= (open.poolDay ?? 0n)) return `Today's free Mana is used up here: more tomorrow. ${buy}`.trim();
+    if (openWallet?.wallet && openWallet.day === today && openWallet.usedDay >= open.walletDay) return `Your wallet has used its free ${mana(open.walletDay)} for today here. ${buy}`.trim();
+    if (openWallet?.wallet && open.walletWeek > 0n && openWallet.week === openWeek(nowMs).week && openWallet.usedWeek >= open.walletWeek) return `Your wallet has used its free Mana for this week here. ${buy}`.trim();
+    return `Any wallet can use ${mana(open.walletDay)} a day free here, in the apps this station covers.`;
+  }
+  return buy || 'This station gives Mana only to wallets its owner adds.';
 }
 
 /** The owner's to-do list for a station: Mana in it, prices, open mode. Each item: { done, job, text }. */

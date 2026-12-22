@@ -123,6 +123,9 @@ async function quote() {
     if (problems.length) throw new Error(`the quote failed its own check: ${problems[0]}`);
     const number = ++state.shown;
     render(best, q, venues, tokens, includeEstimates);
+    // Next to the answer, never only in the folded list: a pool that did not answer may have paid more.
+    $('unread').hidden = !live?.problems.length;
+    $('unread').textContent = live?.problems.length ? `Could not read: ${live.problems.join('; ')}. One of these may pay more, so try again in a minute.` : '';
     say(state.mode === 'live' ? 'Done. Prices change all the time: a real wallet gets a fresh quote right before you swap.' : 'Done (demo numbers).', 'ok');
     if (live) checkAgainstKoindx(best, live, number).catch(() => {});
   } catch (e) {

@@ -99,6 +99,12 @@ function rulesInShort(info, meta) {
   return `Members vote with ${symbolOf(meta)}. A payment goes ahead when ${win}, then everyone gets ${hours(info.delayHours)} to object before anyone can press Pay. One payment can never take more than ${info.capBps / 100}% of the wallet.`;
 }
 
+// The rules that can cost someone their tokens stay in sight, not only under "All the rules".
+function rulesInSight(info, meta) {
+  const all = describeRules(info, meta);
+  return all.filter((l, i) => i === all.length - 1 || l.startsWith('One vote can pay out everything'));
+}
+
 async function tokenMeta(address, net) {
   const key = `${net.rpc}|${address}`;
   if (!state.metas[key]) {
@@ -170,6 +176,7 @@ async function openWallet() {
   }
   const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `${plain(d.info.name)}: a DAO wallet nobody can change.` })),
     el('p', { text: rulesInShort(d.info, meta) }),
+    ...rulesInSight(d.info, meta).map((l) => el('p', { class: 'hint', text: l })),
     el('details', {}, el('summary', { text: 'All the rules' }),
       el('ul', {}, ...describeRules(d.info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${d.info.token}` }),
         el('li', { text: `Payments asked for so far: ${d.info.proposalCount}.` }))));
