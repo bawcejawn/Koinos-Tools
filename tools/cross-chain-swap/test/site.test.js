@@ -101,7 +101,8 @@ test('every swap contract is checked by its code fingerprint before use', () => 
   assert.match(app, /readEvmHtlc\(/);
   assert.match(app, /readKoinosHtlc\(/);
   const koinos = libs[2];
-  assert.match(koinos, /TEMPLATE_CODE\[/);
+  assert.match(koinos, /const codes = codesOf\(lockRules\);\n\s*const template = Object\.hasOwn\(codes, state\.codeSha256\) \?/, 'read');
+  assert.match(koinos, /const codes = codesOf\(lockRules\);\n\s*const template = Object\.hasOwn\(codes, sha\) \?/, 'deploy');
   assert.match(libs[1], /RUNTIME_CODE\[/);
 });
 

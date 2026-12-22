@@ -24,6 +24,12 @@ export const TEMPLATE_CODE = Object.freeze({
   'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// Builds that can't prove how they were set up. While the newest build is one of them, new polls on mainnet are paused.
+const UNPROVEN = new Set(['bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0']);
+export const provesSetup = (sha) => Boolean(TEMPLATE_CODE[sha]) && !UNPROVEN.has(sha);
+export const NEW_POLLS_ON_MAINNET = provesSetup(TEMPLATE_SHA256);
+export const PAUSED_NOTE = 'New polls on Koinos mainnet are paused until the next version of the poll code. You can still make one on a test chain.';
+export const RESULTS_NOTE = 'This version of the poll code can\'t prove how the poll was set up, so its results are only as honest as whoever made it. Don\'t use it for decisions that matter.';
 
 export const CHOICES = Object.freeze({ 0: 'none', 1: 'up', 2: 'down' });
 export const MODES = Object.freeze({ 0: 'one wallet, one vote', 1: 'token balance' });
@@ -63,7 +69,10 @@ export function normalizeUpgrade(u = {}) {
   return { announcedAt: Number(u.announced_at ?? 0), allowedFrom: Number(u.allowed_from ?? 0), allowedUntil: Number(u.allowed_until ?? 0) };
 }
 
-/** Checks the address is a Koinos Tools poll put on the chain the safe way and set up, and reads it. */
+/**
+ * Checks the address is a Koinos Tools poll put on the chain the safe way and set up, and reads it. proven: its clean
+ * set-up was checked too (no build can show that yet, so its results are only as honest as its maker).
+ */
 export async function readPoll({ nodeUrl, provider, address }) {
   if (!ADDRESS.test(String(address))) return { ok: false, reason: 'That is not a Koinos address.' };
   const state = await readContractState(nodeUrl, address);
@@ -79,7 +88,7 @@ export async function readPoll({ nodeUrl, provider, address }) {
   const settings = normalizeSettings((await c.functions.get_settings({})).result);
   if (!settings.owner) return { ok: false, codeSha256: state.codeSha256, template, reason: 'This poll was never set up.' };
   const upgrade = normalizeUpgrade((await c.functions.get_upgrade({})).result);
-  return { ok: true, codeSha256: state.codeSha256, template, settings, upgrade };
+  return { ok: true, codeSha256: state.codeSha256, template, settings, upgrade, proven: false };
 }
 
 export async function readItem({ provider, address, id }) {
@@ -102,9 +111,10 @@ export async function readVote({ provider, address, id, voter }) {
 const pct = (part, whole) => (whole === 0n ? '0%' : `${(Number((part * 10000n) / whole) / 100).toFixed(2).replace(/\.?0+$/, '')}%`);
 const utc = (ms) => `${new Date(ms).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 
-/** The poll's owner and upgrade state in plain words. now: chain time (ms). */
-export function describePoll(settings, upgrade, now = Date.now()) {
+/** The poll's owner and upgrade state in plain words. now: chain time (ms). proven: from readPoll. */
+export function describePoll(settings, upgrade, now = Date.now(), proven = false) {
   const lines = [
+    ...(proven ? [] : [RESULTS_NOTE]),
     `Owner (the only one who can ask questions): ${settings.owner}.`,
     `Questions so far: ${settings.itemCount}.`,
   ];
@@ -310,6 +320,7 @@ export async function sendPollAction({
  */
 export async function deployPoll({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
+  if (network === 'mainnet' && !NEW_POLLS_ON_MAINNET) throw new Error(`${PAUSED_NOTE} Nothing was sent.`);
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   const sha = await sha256Hex(bytecode);

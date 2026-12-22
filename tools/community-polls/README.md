@@ -16,6 +16,10 @@ down. Page: https://koinos-tools.pages.dev/community-polls/
   and only accepts code whose fingerprint this repo published. Handing over the owner role does not move the poll
   address's key: a new owner can upgrade only together with whoever holds it (neither can alone).
 
+**New polls on Koinos mainnet are paused** until the next version of the poll code: this version can't prove how a poll
+was set up, so a poll's results are only as honest as whoever made it (the page says so on every poll). Test chains
+offer everything.
+
 ## Files
 
 | Path | What it is |

@@ -4,7 +4,7 @@
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
-  ADDRESS, NETWORKS, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
+  ADDRESS, NETWORKS, NEW_POLLS_ON_MAINNET, PAUSED_NOTE, POLLS_ABI, TEMPLATE_SHA256, UNVERIFIED_RISK, deployPoll, describeError, describeItem, describePoll,
   listItems, readItem, readOpenForm, readPoll, readSetupForm, readTokenMeta, readVote, sendPollAction, sha256Hex, unverifiedTokens,
 } from '../lib/tools/community-polls/src/polls.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -45,9 +45,18 @@ function fromWallet(error) {
 
 const LOCKED_WHILE_BUSY = ['connect', 'open-poll', 'recent', 'older', 'read-item', 'open-item', 'deploy', 'network', 'poll', 'custom-url', 'wallet',
   'deploy-account', 'new-owner', 'set-rule', 'propose-owner', 'accept-owner', 'announce-upgrade', 'cancel-upgrade'];
+// Making a new poll is off on mainnet until the next build of the poll code (deployPoll refuses it too).
+const paused = () => !NEW_POLLS_ON_MAINNET && $('network').value === 'mainnet';
+function showPaused() {
+  $('paused-note').textContent = paused() ? PAUSED_NOTE : '';
+  $('paused-note').hidden = !paused();
+  $('deploy').disabled = state.busy || paused();
+}
+
 function setBusy(busy) {
   state.busy = busy;
   for (const id of LOCKED_WHILE_BUSY) $(id).disabled = busy;
+  showPaused();
   for (const b of document.querySelectorAll('#items button')) b.disabled = busy;
 }
 
@@ -103,9 +112,9 @@ async function openPoll() {
   if (!p.ok) throw new Error(`${p.reason} Its questions are not shown.`);
   const head = await provider(net).getHeadInfo().catch(() => null);
   const now = Number(head?.head_block_time ?? Date.now());
-  const words = describePoll(p.settings, p.upgrade, now);
+  const words = describePoll(p.settings, p.upgrade, now, p.proven);
   state.poll = { net, address, settings: p.settings, upgrade: p.upgrade };
-  const box = el('div', { class: `answer ${words.upgradeOpen ? 'unsure' : 'good'}` },
+  const box = el('div', { class: `answer ${words.upgradeOpen || !p.proven ? 'unsure' : 'good'}` },
     el('p', {}, el('strong', { text: `${plain(p.settings.name)}: a Koinos Tools community poll.` })),
     el('ul', {}, ...words.lines.map((l) => el('li', { text: l }))));
   $('about').replaceChildren(box);
@@ -514,7 +523,7 @@ const payers = payerPicker({
 $('custom-url').addEventListener('change', () => payers.refresh());
 
 $('deploy').addEventListener('click', async () => {
-  if (state.busy) return;
+  if (state.busy || paused()) return;
   let step = 'start';
   setBusy(true);
   try {
@@ -568,6 +577,7 @@ $('network').addEventListener('change', () => {
   forgetPoll();
   unreviewDeploy();
   payers.refresh();
+  showPaused();
 });
 for (const id of ['poll', 'custom-url', 'wallet']) $(id).addEventListener('input', forgetPoll);
 for (const id of ['question', 'link', 'mode', 'token', 'unverified-ok']) $(id).addEventListener('input', unreviewOpen);
@@ -582,6 +592,7 @@ if (params.get('rpc')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+showPaused();
 if (ADDRESS.test(params.get('poll') ?? '')) $('poll').value = params.get('poll');
 if (/^\d{1,19}$/.test(params.get('item') ?? '')) $('item-id').value = params.get('item');
 loadTokenList();

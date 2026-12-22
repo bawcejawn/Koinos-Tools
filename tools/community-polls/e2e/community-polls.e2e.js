@@ -22,7 +22,7 @@ import { REENTER_WALLET_ABI } from '../../escrow/e2e/contracts/reenter-wallet/ab
 import { POLLS_ABI } from '../src/abi.js';
 import { buildAttackContract, buildShortWindowPoll } from './build-test-contracts.js';
 import {
-  TEMPLATE_SHA256, buildDeployOperations, buildOpenOperations, buildVoteOperations, deployPoll, listItems, readItem, readPoll, readVote,
+  NEW_POLLS_ON_MAINNET, RESULTS_NOTE, TEMPLATE_SHA256, buildDeployOperations, buildOpenOperations, buildVoteOperations, deployPoll, listItems, readItem, readPoll, readVote,
   sendPollAction,
 } from '../src/polls.js';
 
@@ -115,7 +115,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
 
   await t.test('make a poll: refused for mainnet, changed code and bad forms, then done from a new account', async () => {
     const form = { name: 'Bakery club', owner: O };
-    await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode, network: 'mainnet', form }), /not Koinos mainnet/);
+    await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode, network: 'mainnet', form }), NEW_POLLS_ON_MAINNET ? /not Koinos mainnet/ : /mainnet are paused/);
     const changed = Buffer.from(bytecode);
     changed[changed.length - 1] ^= 1;
     await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode: changed, network: 'test', form }), /not a build published/);
@@ -448,7 +448,12 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
 
     // 1. make a poll, owned by alice
     const { page, errors } = await openPage([{ name: 'Main', address: A }, { name: 'New', address: NEW }]);
+    // On mainnet, making a new poll follows what the newest build can prove; a test chain always offers it.
+    await page.goto(`${base}/community-polls/?steps=all`);
+    assert.equal(await page.isDisabled('#deploy'), !NEW_POLLS_ON_MAINNET);
+    assert.equal(await page.getAttribute('#paused-note', 'hidden') === null, !NEW_POLLS_ON_MAINNET);
     await page.goto(`${base}/community-polls/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
+    assert.equal(await page.isDisabled('#deploy'), false);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
@@ -470,6 +475,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await waitFor(page, 'about', /community poll/);
     assert.equal(await page.locator('#about b').count(), 0, 'names are text, never HTML');
     assert.match(await page.textContent('#about'), /<b>Page club<\/b>/);
+    if (!NEW_POLLS_ON_MAINNET) assert.ok((await page.textContent('#about')).includes(RESULTS_NOTE));
 
     // 2. ask a question
     await page.fill('#question', 'Paint the <i>fence</i> blue?');
