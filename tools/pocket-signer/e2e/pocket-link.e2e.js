@@ -68,6 +68,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   const pocket = `http://127.0.0.1:${pocketServer.address().port}`;
   const tools = `http://localhost:${toolsServer.address().port}`;
 
+  let historyGate = null; // { promise, open }: holds the history read back while set
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const problems = [];
   context.on('page', (p) => {
@@ -87,6 +88,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
       'chain.get_chain_id': { chain_id: MAINNET_CHAIN_ID },
       'chain.get_account_rc': { rc: '300000000' },
       'chain.get_account_nonce': { nonce: 'KAA=' },
+      // History for the look-alike receiver check: none, unless a test holds it back to keep a Review building.
+      'account_history.get_account_history': async () => { await historyGate?.promise; return { values: [] }; },
       'chain.read_contract': ({ contract_id: id, entry_point: entry }) => {
         if (id === KOIN_MAINNET && entry === 0x5c721497) return { result: uint64Message(2_500_000_000n) };
         // KOIN's symbol and decimals: Pocket Signer's own sends read them from both nodes.
@@ -222,6 +225,28 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     await popup.waitForSelector('#check-card:not([hidden])');
     assert.equal(await popup.evaluate(() => document.querySelector('#check-card').previousElementSibling.id), 'send-card', 'its own send: the box under the send form');
     await popup.click('#cancel');
+  });
+
+  await t.test('Disconnect while a send is still being built leaves Pocket Signer free for the page\'s next request', async () => {
+    let open;
+    historyGate = { promise: new Promise((r) => { open = r; }) };
+    await popup.fill('#to', other);
+    await popup.fill('#amount', '1');
+    await popup.click('#review');
+    await popup.waitForFunction(() => /Building/.test(document.querySelector('#send-status')?.textContent ?? ''));
+    await popup.click('#disconnect');
+    open();
+    historyGate = null;
+    await popup.fill('#key-input', me.getPrivateKey('wif'));
+    await popup.click('#open-key');
+    await popup.waitForSelector('#wallet-card:not([hidden])');
+    await ask(await transfer(me.getAddress(), other, '13'));
+    await popup.waitForSelector('#check-card:not([hidden]), #share-yes:not([disabled]):visible');
+    if (await popup.isVisible('#share-yes')) await popup.click('#share-yes');
+    await popup.waitForSelector('#check-card:not([hidden])');
+    assert.doesNotMatch(await popup.textContent('#check-card'), /busy/);
+    await popup.click('#cancel');
+    assert.match((await answer()).error, /Cancel/);
   });
 
   await t.test('a transaction for another wallet is refused before any box', async () => {

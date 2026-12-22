@@ -153,7 +153,7 @@ test('look-alikes: a copied symbol, a known copy, hidden letters; the real token
 // shape, with transfer events written the way tokens write them (from = 1, to = 2, value = 3).
 import { Signer as LookSigner, utils as lookUtils } from 'koilib';
 import { decodeTokenEvent } from '../../wallet-history/src/history.js';
-import { looksAlike, receiverWarnings } from '../src/send-check.js';
+import { looksAlike, receiverWarnings, recentOwnHistory } from '../src/send-check.js';
 
 function transferEvent(from, to, value) {
   const field = (n, bytes) => [(n << 3) | 2, bytes.length, ...bytes];
@@ -198,4 +198,32 @@ test('a receiver that looks like an address you sent to before is a "Do not sign
   // A huge event is skipped, not decoded.
   const big = { ...transferEvent(me, friend, 5), data: 'A'.repeat(5000) };
   assert.deepEqual(receiverWarnings(me, fake, [{ kind: 'tx', payer: me, operations: call, events: [big] }], decodeTokenEvent), []);
+});
+
+test('recent history reads past strangers\' dust, but stops at its page and time limits', async () => {
+  const me = newAddress();
+  const stranger = newAddress();
+  const dust = (n) => Array.from({ length: n }, () => ({ kind: 'tx', payer: stranger }));
+  const mine = (n) => Array.from({ length: n }, () => ({ kind: 'tx', payer: me }));
+  // 120 dust entries on top, then the owner's own sends: the reader keeps going until it holds 20 of them.
+  const pages = [dust(50), dust(50), [...dust(20), ...mine(30)], mine(50), mine(50)];
+  const asked = [];
+  const readPage = async (before) => { asked.push(before); const i = before ?? 0; return { items: pages[i], next: i + 1 < pages.length ? i + 1 : null }; };
+  const items = await recentOwnHistory(readPage, me);
+  assert.deepEqual(asked, [null, 1, 2], 'stops once 20 own sends are in');
+  assert.equal(items.filter((i) => i.payer === me).length, 30);
+  // At most 5 pages, however much dust.
+  const allDust = async (before) => ({ items: dust(50), next: (before ?? 0) + 1 });
+  let calls = 0;
+  await recentOwnHistory(async (b) => { calls += 1; return allDust(b); }, me);
+  assert.equal(calls, 5);
+  // Out of time: stops, keeps what it read.
+  let clock = 0;
+  const slow = async (before) => { clock += 3_000; return allDust(before); };
+  assert.equal((await recentOwnHistory(slow, me, { now: () => clock })).length, 100);
+  // A first page that fails: null (no check). A later one: what was read so far.
+  assert.equal(await recentOwnHistory(async () => { throw new Error('busy'); }, me), null);
+  let n = 0;
+  const flaky = async (b) => { n += 1; if (n > 1) throw new Error('busy'); return allDust(b); };
+  assert.equal((await recentOwnHistory(flaky, me)).length, 50);
 });
