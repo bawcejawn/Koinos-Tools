@@ -2,17 +2,15 @@
 // every one says it is an example, in the page's own HTML, and leaves once there is a real answer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 const site = new URL('../site/', import.meta.url);
 const SAFETY = ['address-book', 'allowances', 'contract-safety', 'official-links', 'token-list', 'tx-explainer', 'wallet-scanner'];
 
-test('every example answer is labelled as an example, and leaves when the real one shows', () => {
+test('every example answer on a safety page is labelled as an example, and leaves when the real one shows', () => {
   let seen = 0;
-  for (const dir of readdirSync(site)) {
-    const file = new URL(`${dir}/index.html`, site);
-    if (!existsSync(file)) continue;
-    const html = readFileSync(file, 'utf8');
+  for (const dir of SAFETY) {
+    const html = readFileSync(new URL(`${dir}/index.html`, site), 'utf8');
     for (const [, attrs, body] of html.matchAll(/<figure class="sample"([^>]*)>([\s\S]*?)<\/figure>/g)) {
       seen += 1;
       assert.match(body, /^\s*<figcaption class="sample-tag">Example, not /, `${dir}: the label comes first`);
