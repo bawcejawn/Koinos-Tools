@@ -158,7 +158,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
-  for (const [block, words, where] of [['reverted', /block refused it.*insufficient rc/, '#check-status'], ['none', /could not show the block's result/, '#send-status']]) {
+  for (const [block, words, where] of [['reverted', /node says the block refused it.*Check your balance or history.*insufficient rc/, '#send-status'], ['none', /could not show the block's result/, '#send-status']]) {
     await t.test(`a send whose block ${block === 'reverted' ? 'reverted it' : 'result the node cannot show'} is never "Sent"`, async () => {
       const { page, submitted, context } = await open({ block });
       await page.fill('#key-input', wif);
@@ -172,6 +172,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForFunction(([sel, src]) => new RegExp(src).test(document.querySelector(sel).textContent), [where, words.source], { timeout: 30_000 });
       assert.equal(submitted.length, 1, 'it was sent');
       assert.doesNotMatch(await page.textContent('#send-status'), /^Sent/);
+      assert.ok(await page.isHidden('#check-card'), 'the box (and its "nothing was sent" Cancel) is gone');
       assert.match(await page.getAttribute(where, 'class'), /\bbad\b/);
       await context.close();
     });

@@ -289,7 +289,7 @@ test('a send the block reverted is an error, never "Sent"; a node that cannot sh
   const bad = withBlock(() => [{ id, reverted: true, rc_used: '900', logs: ['insufficient rc \u0007'] }]);
   const p = await prepareSend({ provider: bad, session: s, token: KOIN_MAINNET, to, raw: 5n });
   id = p.transaction.id;
-  await assert.rejects(p.send(), (e) => /block refused it/.test(e.message) && /insufficient rc/.test(e.message) && !/\u0007/.test(e.message));
+  await assert.rejects(p.send(), (e) => /node says the block refused it/.test(e.message) && /Check your balance or history before sending again/.test(e.message) && /insufficient rc/.test(e.message) && !/\u0007/.test(e.message) && e.wentOut === true);
   assert.equal(bad.sent.length, 1, 'it really was sent');
   // Landed: checked, with the block's Mana.
   const good = withBlock(() => [{ id, reverted: false, rc_used: '420' }]);

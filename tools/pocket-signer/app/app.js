@@ -811,7 +811,12 @@ $('sign').addEventListener('click', async () => {
     showBalance();
     showTokenInfo();
   } catch (e) {
-    say('check-status', plain(e), 'bad');
+    if (e?.wentOut) {
+      // It went out: the box closes (its Cancel would say "nothing was sent") and the result stays under the form.
+      $('check-card').hidden = true;
+      say('send-status', `${plain(e)} Transaction ${e.transactionId}`, 'bad');
+      showBalance();
+    } else say('check-status', plain(e), 'bad');
   } finally {
     inFlight = false;
     $('cancel').disabled = false;
