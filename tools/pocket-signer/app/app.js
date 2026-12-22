@@ -272,6 +272,7 @@ function disconnect(why = '', { forget = false } = {}) {
     post({ type: 'disconnected' });
   }
   if (LINK.origin) $('link-state').textContent = 'wants to connect';
+  if (LINK.asks.length) say('link-status', 'Step 1 of 2: open your key below.');
   showShare();
 }
 
@@ -321,6 +322,7 @@ function connect(newSession, note = '', { fresh = false } = {}) {
   showTokenInfo();
   // The same key, shared with this same site earlier in this tab: no Share step again.
   if (LINK.origin && sharedBefore(LINK.origin, session.address)) shareNow({ again: true });
+  else if (LINK.asks.length) say('link-status', 'Step 2 of 2: share your address below.');
   showBackupNeed();
 }
 
@@ -964,7 +966,8 @@ function onLinkMessage(event) {
     if (LINK.asks.length < 5) LINK.asks.push(m.id);
     hideBack();
     showShare();
-    say('link-status', `${LINK.name} asks for your address.`);
+    // Two steps, said once each: this line is step 1, the Share card is step 2.
+    say('link-status', session ? 'Step 2 of 2: share your address below.' : 'Step 1 of 2: open your key below.');
     return;
   }
   if (m.type === 'cancel') {
