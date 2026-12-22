@@ -33,8 +33,8 @@ npm run burn-rewards -- --check           # exit 1 when real blocks don't match 
 npm run burn-rewards -- --node http://127.0.0.1:8080   # from your own node
 ```
 
-`.github/workflows/burn-rewards-mainnet.yml` runs `--check` every Monday and on pull requests that
-touch this tool: if mainnet ever changes its reward rules, that check fails.
+`--check` is run by hand ([docs/ops/data-refresh.md](../../docs/ops/data-refresh.md)): if mainnet ever changes its reward
+rules, that check fails.
 
 In code (no dependencies, Node.js 22+ or a browser): `src/chain.js` reads, `src/rewards.js` does the
 math (`networkNumbers`, `estimate`, `checkBlocks`). All amounts are BigInt satoshi.

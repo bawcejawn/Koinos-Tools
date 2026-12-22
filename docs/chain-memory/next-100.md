@@ -1,8 +1,8 @@
 # The next 100 Koinos Tools items (ideas for Carl to pick)
 
 Made 2026-12-06 from Carl's whole-chain scan (mainnet up to block 41,649,700, saved in
-[`tools/chain-memory/`](../../tools/chain-memory/)). **Nothing here is on the site roadmap yet.** Carl picks
-the numbers to build or skip; picked ideas then join `README.md` and `site/tools.json` as `planned`, at the
+[`tools/chain-memory/`](../../tools/chain-memory/)). The table below shows which ideas Carl picked; the rest are
+not on the roadmap. Picked ideas join `README.md` and `site/tools.json` as `planned`, at the
 end, with the next free roadmap number (58 onward). So "Idea 7" here is not "item 7" on the site.
 
 ## Carl's picks (2026-12-06)

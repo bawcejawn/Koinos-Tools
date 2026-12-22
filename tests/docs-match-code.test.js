@@ -2,7 +2,9 @@
 // code (audit AB-142): Carl and visitors rely on them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -48,4 +50,37 @@ test('docs/mainnet-readiness.md lists the current build of every contract, and t
     assert.doesNotMatch(doc, /real claims stay off/);
     assert.ok(table.includes(sponsor[1]), 'the sponsor the book uses is in the table');
   }
+});
+
+// Checked before the 2026-12-22 audit: guides still named workflows deleted on 2026-12-12, and pages promised emails
+// and weekly checks that no longer happen.
+const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+const HISTORY = /^docs\/(research|upstream|chain-memory)\/|^tests\/|^tools\/event-recipes\/|\/test\/|\/e2e\//;
+
+test('no guide, page or code comment says one of our deleted GitHub workflows still runs', () => {
+  const files = tracked.filter((f) => /\.(md|js|html|json)$/.test(f) && !HISTORY.test(f) && f !== 'docs/ops/data-refresh.md' && existsSync(new URL(`../${f}`, import.meta.url)));
+  assert.ok(files.length > 300, 'the repo files were listed');
+  const bad = files.filter((f) => /\.github\/workflows\/[\w-]+\.yml/.test(read(f)));
+  assert.deepEqual(bad, [], 'say where the check runs now: docs/ops/data-refresh.md');
+});
+
+test('no summary promises an email or a check on a timer that nothing sends or runs', () => {
+  const { tools } = JSON.parse(read('site/tools.json'));
+  for (const t of tools.filter((x) => x.status === 'live')) {
+    assert.doesNotMatch(`${t.summary} ${t.tagline}`, /email alerts|get an email|GitHub issue for each|every hour|tested weekly|every day, by itself/i, t.id);
+  }
+});
+
+test('README.md: every file it links to and every npm script it names exists', () => {
+  const doc = read('README.md');
+  const { scripts } = JSON.parse(read('package.json'));
+  const links = [...doc.matchAll(/\]\((?!https?:|#)([^)#\s]+)[^)]*\)/g)].map((m) => m[1]);
+  assert.ok(links.length > 50);
+  assert.deepEqual(links.filter((p) => !existsSync(new URL(`../${p}`, import.meta.url))), []);
+  const named = [...doc.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]);
+  assert.deepEqual(named.filter((s) => !scripts[s]), []);
+});
+
+test('README.md sends beginners straight to the picture book\'s own site', () => {
+  assert.match(read('README.md'), /\[Sam's Big Koinos Day\]\(https:\/\/sams-koinos-book\.pages\.dev\/\)/);
 });

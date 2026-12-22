@@ -1,5 +1,5 @@
-// The health board's history and its alert issue. A scheduled GitHub Actions job checks the nodes
-// every hour, adds one short entry to history.json and publishes it with the website, so the
+// The health board's history and its alert issue. A job on the owner's computer checks the nodes
+// before each site update, adds one short entry to history.json and publishes it with the website, so the
 // page can show how often each node was up. No server and no database: the next run reads the
 // published file back and adds to it. Works in browsers and in Node.js.
 

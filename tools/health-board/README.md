@@ -1,8 +1,8 @@
 # Block producer and node health board
 
 Is Koinos running well right now? Checks the public Koinos mainnet nodes and shows who has been
-producing blocks, in plain words. No paid server: your browser does the checks, and a scheduled
-GitHub Actions job checks every hour, keeps two weeks of history and opens an alert issue.
+producing blocks, in plain words. No paid server: your browser does the checks, and a job on
+the owner's computer checks before each site update and keeps two weeks of history.
 
 - **Page:** https://koinos-tools.pages.dev/health-board/ (also shows the public node list from [tools/rpc-nodes](../rpc-nodes/))
 - **Nodes checked:** [`site/health-board/nodes.json`](../../site/health-board/nodes.json). Add a public
@@ -27,23 +27,18 @@ Network alerts: no node answers (critical), every node is stuck (critical), one 
 than half of the last blocks (at least 100 blocks looked at). On the page you can also watch your own
 producer address: you are warned when it made none of the recent blocks.
 
-## The scheduled check (free, on GitHub)
+## The scheduled check
 
-`.github/workflows/pages.yml` runs every hour (GitHub may run it late or skip a run; the page
-shows the data's age). It:
+A job on the owner's computer runs it before each site update, about every 30 minutes while that computer is on
+([docs/ops/data-refresh.md](../../docs/ops/data-refresh.md)); the page shows the data's age. It:
 
 1. reads the history the site published last time (`data/history.json`),
 2. runs `npm run health-board -- --out site/health-board/data ...` (read only),
-3. publishes the site with the new `data/latest.json` and `data/history.json`,
-4. opens, updates or closes the alert issue (label `health-alert`) as the check decided.
+3. publishes the site with the new `data/latest.json` and `data/history.json`.
 
-Alert issue rules, so nobody gets spam: a problem must be seen in **two checks in a row**; a new
-comment only when the set of problems changes; at most **3 new issues a day**; it closes by itself
-after two clear checks. To get email: Watch the repository with Custom > Issues, or Subscribe to an
-alert issue.
-
-Notes: if the published history cannot be read (after 3 tries), a new one starts. GitHub turns off
-scheduled jobs in a repository with no activity for 60 days; a push or a manual run turns them back on.
+A problem counts only when it is seen in **two checks in a row**. If the published history cannot be read, a new
+one starts. Nothing sends an email or opens a GitHub issue any more (2026-12-12): `--plan` still writes what an
+alert issue would say. For an alert, keep the page open with **Keep watching** and **Desktop alerts** on.
 
 ## Run it yourself
 

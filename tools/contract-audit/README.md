@@ -20,7 +20,7 @@ family": every contract running the same wasm), with:
 
 How it is made:
 
-1. `.github/workflows/contract-audit.yml` (read only, monthly and on changes) runs `src/fetch-code.js`: for each
+1. `src/fetch-code.js` (read only, run by hand: [data refresh](../../docs/ops/data-refresh.md)): for each
    family it reads one upload from a public node (`block_store.get_blocks_by_height` only), keeps the wasm only if
    its sha256 is the family's fingerprint, with the attached ABI and switches. `src/public-builds.js` hashes every
    wasm published on npm by known Koinos packages and in Koinos GitHub repos (files and releases).

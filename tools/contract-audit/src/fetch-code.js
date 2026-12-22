@@ -4,7 +4,7 @@
 // uploader attached, and the three "this contract decides for itself" switches.
 //
 // READ ONLY, enforced: only chain.get_chain_id and block_store.get_blocks_by_height are ever called.
-// No key, nothing is signed or sent. Meant to run in a GitHub Action (cloud sessions cannot reach
+// No key, nothing is signed or sent. Run by hand (cloud sessions cannot reach
 // public nodes); the files it writes are public chain data.
 //
 //   node tools/contract-audit/src/fetch-code.js --node https://api.koinos.io --out <folder>

@@ -66,6 +66,6 @@ for the apps.
 
 ## Keeping it right
 
-`npm run known-contracts:recheck` reads every fingerprint from mainnet (read only). A GitHub workflow runs it
-on every change to the list and every Monday, and fails when a contract is gone, or changed code without
+`npm run known-contracts:recheck` reads every fingerprint from mainnet (read only). It is run by hand
+(see [data refresh](../../docs/ops/data-refresh.md)), and fails when a contract is gone, or changed code without
 `updatesOften`. The wallet safety scanner, wallet history and the sign preview label these addresses by name.

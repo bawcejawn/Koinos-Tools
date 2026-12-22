@@ -28,6 +28,8 @@ The shared DAO and every contract other people set up are **sealed for good**: n
 
 ## Before you start (once)
 
+Steps 2 to 5 are done: `KT upgrades` is `17tvFkExxH9ZgwJhVWm9NkTRca27QvkDwt`, in `UPGRADERS.mainnet` in the code.
+
 1. Wait until the audit says these four contracts are clean (Carl's rule: everything audited first).
 2. In Kondor, click your account name at the top, then **Add account** (or **Create account**). Name it
    `KT upgrades`. This is the upgrade wallet. Don't use it for anything else.

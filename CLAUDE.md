@@ -292,7 +292,7 @@ npm run test:pool-depth # pool depth page in a browser, with a pretend node givi
 npm run known-contracts:recheck # compare site/known-contracts/mainnet.json with mainnet code fingerprints (read only)
 npm run koindx-pairs -- --memory <folder> --out <file> # every KoinDX pair and its two tokens, new ones read from mainnet (read only; run by hand: docs/ops/data-refresh.md)
 npm run test:known-contracts # known contracts page in a browser, with a pretend node (needs Playwright's Chromium)
-npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code a GitHub Action read (see tools/contract-audit; `check` validates)
+npm run contract-audit -- build --code <folder> # what every code on mainnet can do, from the code `src/fetch-code.js` read (see tools/contract-audit; `check` validates)
 npm run test:chain-memory # chain memory page in a browser: overview, look-ups, nothing read from outside the site (needs Playwright's Chromium)
 npm run test:contract-finder # contract finder page in a browser: search as you type, look-alikes flagged, filters (needs Playwright's Chromium)
 npm run chain-memory:refresh -- --out <folder> # add the newest irreversible mainnet blocks to the chain memory (read only; run by hand: docs/ops/data-refresh.md)
