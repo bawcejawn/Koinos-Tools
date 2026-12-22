@@ -241,7 +241,8 @@ Check, and fix anything found, before merging:
 ```sh
 npm test              # all tests, including the secret scan
 npm run check-secrets # secret scan only
-npm run full-check    # EVERY test, one after another, with a plain pass/fail summary in test-results/ (needs Docker; 1-2 hours)
+npm run full-check    # EVERY test, one after another, with a plain pass/fail summary in test-results/ (needs Docker; 1-2 hours, or add `-- --jobs 3` to run three at a time in under an hour)
+npm run full-check -- --at 2027-01-01T00:03:00Z # the tests with no local chain as if it were that moment (finds tests that fail at midnight or month end)
 npm run serve         # preview site/ at http://localhost:8080
 npm run chain         # start the local test chain (tools/local-chain/)
 npm run chain:fund    # send test coins to an address on the local test chain

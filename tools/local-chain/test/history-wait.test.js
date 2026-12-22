@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalChain, HISTORY_WAIT_MS } from '../src/local-chain.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 // An account history service that starts after the chain's first blocks never indexes a later one
 // (busy CI runners, 2026-12-09), so the node counts as started only once that service answers too.
-test('waitForNode waits until the account history service answers, not only the chain', async () => {
+test('waitForNode waits until the account history service answers, not only the chain', async (t) => {
+  skipWaits(t);
   const chain = new LocalChain({ runDir: '.', log: () => {} });
   chain.running = true;
   chain.genesis = { getAddress: () => '1Genesis' };

@@ -8,6 +8,7 @@ import { checkMemory, fillPayers, main, parseArgs, readMemoryDir, refresh, write
 import { parseUploads } from '../src/summary.js';
 import { loadMemory } from '../src/memory.js';
 import { MAINNET_CHAIN_ID } from '../../token-list/src/token-list.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 const base = loadMemory();
 const END = base.index.scannedTo;
@@ -88,7 +89,8 @@ test('a repeated upload is counted once; another chain is refused', async () => 
   await assert.rejects(refresh(base, { call: fakeNode({ chainId: 'other' }).call, log: () => {} }), /on chain other/);
 });
 
-test('a node that sends the wrong number of blocks or a block out of order is refused after retries', async () => {
+test('a node that sends the wrong number of blocks or a block out of order is refused after retries', async (t) => {
+  skipWaits(t);
   const { call } = fakeNode();
   let n = 0;
   const short = async (m, p) => (m === 'block_store.get_blocks_by_height' ? (n++, { block_items: [] }) : call(m, p));

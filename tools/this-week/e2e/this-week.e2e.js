@@ -11,8 +11,10 @@ import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
 import { emptyState } from '../src/this-week.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const NOW = Date.now();
 const DAY = 864e5;
+// Noon today (UTC), not this very minute: the days below are whole UTC days, and just after midnight "10 minutes ago"
+// is yesterday, which moved numbers to another day and failed this test for 10 minutes every evening (7 PM in New York).
+const NOW = Math.floor(Date.now() / DAY) * DAY + DAY / 2;
 const A = '1GJxaZw2BPU7NhB7fuVGKfQxaQ3tkhVKb8';
 const B = '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s';
 const P = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
