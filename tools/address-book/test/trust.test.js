@@ -10,7 +10,7 @@ const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const root = new URL('../../../', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, root), 'utf8'));
-const knowledge = makeKnowledge({ chainId: MAINNET_CHAIN_ID, files: { tokenList: json('site/token-list/mainnet.json') } });
+const knowledge = makeKnowledge({ chainId: MAINNET_CHAIN_ID, files: { tokenList: json('site/token-list/mainnet.json'), scamReports: json('site/report-scam/reports.json') } });
 
 const txId = (n) => `0x1220${hex(`tx-${n}`)}`;
 const blockId = (n) => `0x1220${hex(`block-${n}`)}`;
@@ -95,6 +95,7 @@ test('dealCard: four plain rows, and a read that failed says so', () => {
   const bad = dealCard({ age: { error: 'busy' }, report: { issue: 4 } });
   assert.deepEqual(bad.map((r) => r.value), ['could not read', 'unknown', 'reported (checked report #4)', 'not read']);
   assert.deepEqual(dealCard({ age: { entries: 0, first: null, last: null }, names: { main: null, names: [] } }).map((r) => r.value), ['never used', 'never', 'none on our checked list', 'none']);
+  assert.equal(dealCard({ reportsMissing: true })[2].value, 'our list did not load');
   assert.deepEqual(dealCard({}).map((r) => r.value), ['not read', 'unknown', 'none on our checked list', 'not read']);
 });
 

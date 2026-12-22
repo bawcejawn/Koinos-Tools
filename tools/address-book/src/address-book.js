@@ -18,13 +18,13 @@
 // Everything read from the chain or a book file is data: pages show it with textContent only.
 
 import {
-  KNOWN_APPS, MAINNET_CHAIN_ID, buildKnowledge, checkFiles, lookUpContract, readActivity,
+  KNOWN_APPS, MAINNET_CHAIN_ID, buildKnowledge, checkFiles, lookUpContract, readActivity, contractStanding, NodeSaid, readSymbol,
 } from '../../wallet-scanner/src/scanner.js';
 import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { NICKNAMES_MAINNET, cleanName, lookupName, nameWarnings, namesOf } from '../../names/src/names.js';
 import { addressBytes } from '../../upgrade-transparency/src/upgrades.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
-import { reportLine } from '../../report-scam/src/report-scam.js';
+import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 import { ageFindings, readAge } from '../../address-book/src/trust.js';
 import { plainText } from '../../kit/src/text.js';
 
@@ -256,6 +256,17 @@ export async function resolveInput(text, { url, chainId, fetchFn = globalThis.fe
   throw new Error('Paste a Koinos address (it starts with 1) or an @name.');
 }
 
+/** { real } (the verified token whose name this contract copies, or null), or { failed: true } when the node did not answer. */
+async function realNameCopied(url, address, k, opts) {
+  if (!k.tokenList) return { real: null };
+  try {
+    const check = checkToken(k.tokenList, { address, symbol: await readSymbol(url, address, opts) });
+    return { real: check.status === 'lookalike' ? check.real : null };
+  } catch (error) {
+    return error instanceof NodeSaid ? { real: null } : { failed: true }; // the node said no: not a token
+  }
+}
+
 /**
  * Everything we can say about one address before you send to it.
  * Returns { address, label, findings: [{ level, text }], verdict: { level, text }, facts }.
@@ -281,6 +292,9 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   // A checked scam report (item 71, site/report-scam/reports.json).
   const report = k.reports?.get(address) ?? null;
   facts.report = report;
+  facts.reportsMissing = Boolean(k.scamListMissing);
+  if (k.scamListMissing) add('warning', 'The list of reported scams did not load, so a warning may be missing. Reload the page in a minute.');
+  else if (k.listProblems?.length) add('warning', 'Some of our lists did not load, so a warning may be missing. Reload the page in a minute.');
   if (report) add('danger', `${reportLine(report)} Do not send anything here.`);
 
   for (const x of lookAlikes(address, { book, knowledge: k })) {
@@ -302,9 +316,18 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   if (c.error) {
     add('warning', `Could not check whether this is a contract (${c.error}).`);
   } else if (c.isContract) {
-    const what = c.name ?? (c.verified ? `verified code: ${c.verified.name}` : null);
-    if (what && !listed) add('ok', `This is a contract: ${what}.`);
-    else if (!what && !listed) add('warning', 'This is a contract that is not on any list here. Only send to it if the app you trust told you to.');
+    const what = c.name ?? c.verified?.name ?? null;
+    const standing = contractStanding(c);
+    const scam = report || standing === 'known' ? null : sameCodeReport(k.scamCodes, c.audit, address);
+    if (scam) add('danger', `${sameCodeLine(scam)} Do not send anything here.`);
+    if (!listed && !copy) {
+      const { real, failed } = await realNameCopied(url, address, k, opts);
+      if (failed) add('warning', 'Its name did not load, so we could not compare it with the real tokens. Check again in a minute.');
+      if (real) add('danger', `This token's name reads like ${real.symbol}, but it is a different token. The real ${real.symbol} is at ${real.address}.`);
+    }
+    if (what && standing === 'known' && !listed) add('ok', `This is a contract: ${what}.`);
+    else if (standing === 'copy' && !listed) add('warning', `This contract runs the same code as ${what}, but this address is on none of our lists: anyone can upload a copy. Only send to it if the app you trust told you to.`);
+    else if (!listed) add('warning', 'This is a contract that is not on any list here. Only send to it if the app you trust told you to.');
     if (c.state?.system) add('info', 'It is a system contract (part of Koinos itself).');
     else if (c.rule?.level === 'one-key') add('info', 'Whoever holds its key can replace its code at any time, with no notice.');
     if (c.changedSinceVerified) add('warning', 'It runs different code now than the code that was verified.');

@@ -22,7 +22,7 @@ import { validateKnown } from '../../known-contracts/src/known.js';
 import { validateSameNames } from '../../token-list/src/same-names.js';
 import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/settings.js';
 import { templateOf } from '../../contract-diff/src/templates.js';
-import { describeFamily, familyOf, indexAudit, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
+import { describeFamily, familyOf, indexAudit, neverUpgrades, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
@@ -139,6 +139,25 @@ export async function readChainId(url, options) {
   return String(result.chain_id ?? '');
 }
 
+/**
+ * The first of these nodes that answers: { url, chainId }. A page uses it once, at the start, and then reads
+ * everything from that ONE node, so two nodes' answers are never mixed. When none answers, the first node's
+ * error is thrown (the page's plainError turns it into plain words).
+ */
+export async function reachableNode(urls, { retries = 2, ...options } = {}) {
+  let first = null;
+  for (const url of urls) {
+    try {
+      const chainId = await readChainId(url, { retries, ...options });
+      if (chainId) return { url, chainId };
+      throw new Error('The node did not give its chain id.');
+    } catch (error) {
+      first ??= error;
+    }
+  }
+  throw first ?? new Error('No node to ask.');
+}
+
 // ---- a little protobuf, for the arguments we send ----
 
 function varint(n) {
@@ -184,7 +203,7 @@ async function readContract(url, contract, entryPoint, args, options) {
 const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // Bytes of an address in an answer -> the address text, or null when it is not a valid address.
-async function addressFrom(bytes) {
+export async function addressFrom(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length !== 25) return null;
   const text = base58Encode(bytes);
   try {
@@ -215,6 +234,11 @@ export async function readContractState(url, address, options) {
 export async function readBalance(url, token, owner, options) {
   const args = encodeMessage([[1, await addressBytes(owner)]]);
   return uint64Field(await readContract(url, token, ENTRY.balanceOf, args, options), 1);
+}
+
+/** Only a token's symbol: enough to compare its name, even when its other answers fail. */
+export async function readSymbol(url, token, options) {
+  return decodeField1(await readContract(url, token, ENTRY.symbol, new Uint8Array(0), options), 'string');
 }
 
 // { symbol, name, decimals } of a token. Throws NodeSaid when the contract is not a token.
@@ -402,7 +426,9 @@ export async function loadSiteFiles(base = SITE_URL, { fetchFn = globalThis.fetc
     try {
       const res = await fetchFn(new URL(path, base).href, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      files[key] = await res.json();
+      const file = await res.json();
+      if (file === null || typeof file !== 'object') throw new Error('it is empty');
+      files[key] = file;
     } catch (error) {
       notes.push(`Could not read ${path} (${String(error?.message ?? error).slice(0, 80)}), so it was not used.`);
     }
@@ -431,6 +457,9 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
     verifiedCode: new Map(),
     verifiedAt: new Map(), // mainnet address -> record (it was verified there before)
     notes: [...notes],
+    // The notes handed in are the lists that did not load or were damaged: a warning they hold may be missing.
+    listProblems: [...notes],
+    scamListMissing: onMainnet && !scamReports,
     // What each code on mainnet can do (tools/contract-audit), by fingerprint and by address.
     audit: forThisChain(codeAudit) && sameChainId(codeAudit.chainId, chainId) ? indexAudit(codeAudit) : null,
     // Checked scam reports (site/report-scam/reports.json): Koinos mainnet addresses only.
@@ -480,6 +509,11 @@ export async function lookUpContract(url, address, knowledge, options) {
   out.audit = out.isContract ? familyOf(knowledge.audit, { codeSha256: out.state.codeSha256 }) : null;
   // A name from the code audit only when it fits this address (a copy of a listed contract's code
   // elsewhere never borrows its name, and so is never treated as a known app).
+  // Known by its ADDRESS, not only by its code: anyone can upload a copy of published code and change it later.
+  // So a name that comes from the code itself (a public build, a template) never counts here, only one given to this address.
+  out.byAddress = Boolean(knowledge.names.get(address) || (out.audit?.namedBy === 'address' && trustedName(out.audit, address)) || out.state.system);
+  const entry = knowledge.tokenList?.tokens.find((t) => t.address === address);
+  out.listed = entry ? tierOf(entry) : null; // its group on the token list, if it is there
   if (!out.name) out.name = trustedName(out.audit, address);
   out.verified = out.isContract ? knowledge.verifiedCode.get(out.state.codeSha256) ?? null : null;
   const before = knowledge.verifiedAt.get(address);
@@ -504,7 +538,17 @@ export function formatAmount(value, decimals) {
 
 const tokenLabel = (t) => (t?.symbol ? `${t.symbol}` : 'a token');
 const contractLabel = (c) => c?.name ?? (c?.verified ? c.verified.name : null);
+const isCopy = (c) => Boolean(c?.isContract && c.byAddress === false); // known code at an address on none of our lists
 const isKnown = (c) => Boolean(c && (c.name || c.verified || c.state?.system));
+// Every page asks this one question the same way, so no page calls "known" what another one warns about.
+/** What lookUpContract's answer says: 'known' (this address is on our lists), 'copy' (known code, unlisted address), 'wallet', 'unchecked' or 'unknown'. */
+export function contractStanding(c) {
+  if (!c || c.error) return 'unchecked';
+  if (!c.isContract) return 'wallet';
+  if (!isKnown(c)) return 'unknown';
+  return isCopy(c) ? 'copy' : 'known';
+}
+const notReviewed = (c) => (c.listed ? 'It is on the token list, but nobody has reviewed it, and its source code is not verified.' : 'It is not on any list here and its source code is not verified.');
 
 // One plain sentence from the code audit for a contract nobody has named (or '').
 function auditNote(family) {
@@ -517,6 +561,7 @@ function auditNote(family) {
 
 function upgradeNote(c) {
   if (!c?.isContract || c.state?.system) return '';
+  if (c.state?.flags?.upload && neverUpgrades(c.audit)) return ' Nobody can replace its code.';
   if (c.rule?.level === 'one-key') return ' Whoever holds its key can replace its code at any time, with no notice.';
   if (c.rule?.level === 'own-rules') return ' Its own code decides who may replace its code.';
   return '';
@@ -530,7 +575,7 @@ function upgradeNote(c) {
 export function buildFindings(report) {
   const f = [];
   const { owner, network, contracts } = report;
-  const revoke = { text: 'Cancel it in the allowance checker', tool: 'allowances', params: { owner, network } };
+  const revoke = { text: 'Cancel it', tool: 'allowances', params: { owner, network } };
 
   // The address itself.
   const self = report.self;
@@ -542,7 +587,7 @@ export function buildFindings(report) {
       title: `This address is a contract${name ? ` (${name})` : ''}, not a plain wallet.`,
       detail: `${self.rule.text}${self.verified ? ' Its source code is verified.' : ' Its source code is not verified here.'}${auditNote(self.audit)}`,
       address: owner,
-      action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address: owner } },
+      action: { text: 'See who controls it', tool: 'contract-safety', params: { address: owner } },
     });
   }
 
@@ -576,11 +621,14 @@ export function buildFindings(report) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An allowance on ${tokenLabel(row.token)} (${amount}) to an address we could not check.`, detail: `We could not read what ${row.spender} is${c?.error ? ` (${c.error})` : ''}. If you do not know it, cancel the allowance.` });
     } else if (!c.isContract) {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A plain wallet may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not a contract: a person with its key can take ${row.unlimited ? 'all of it' : 'that much'} at any time. If you did not mean to give this, cancel it now.` });
+    } else if (isKnown(c) && isCopy(c)) {
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `A contract with the code of ${contractLabel(c)} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} runs code we know, but this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} If you do not use it any more, cancel the allowance.` });
     } else if (isKnown(c)) {
       const name = contractLabel(c) ?? 'A system contract';
-      f.push({ ...base, level: row.unlimited ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${c.changedSinceChecked ? ' Its code changed since it was last checked.' : ''}` });
+      const changed = c.changedSinceVerified || c.changedSinceChecked;
+      f.push({ ...base, level: row.unlimited || changed ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${changed ? ' Its code changed since it was last checked, and nobody has checked the new code here.' : ''}` });
     } else {
-      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender} is not on any list here and its source code is not verified.${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
+      f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender}: ${notReviewed(c)}${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
     }
   }
 
@@ -644,7 +692,7 @@ export function buildFindings(report) {
   for (const [address, count] of report.activity?.called ?? []) {
     const c = contracts.get(address);
     if (!c || c.error) continue;
-    const base = { kind: 'contract', address, action: { text: 'Check its source', tool: 'source-verification', params: { address } } };
+    const base = { kind: 'contract', address, action: { text: 'See what it can do', tool: 'contract-safety', params: { address } } };
     if (reported(address)) {
       if (!spenders.has(address) && !tokenAddresses.has(address)) f.push({ ...base, level: 'warning', title: `You used ${contractLabel(c) ?? 'a contract'} that was reported as a scam.`, detail: `${address}: ${reportLine(reported(address))} Stop using it.`, action: reportAction(reported(address)) });
     } else if (!isKnown(c) && sameCode(c.audit, address)) {
@@ -678,9 +726,10 @@ export function buildFindings(report) {
   if (a && !a.available) {
     f.push({ level: 'warning', kind: 'coverage', title: 'This node has no wallet history, so only well-known tokens were checked.', detail: 'Use a node with the account history service (like api.koinos.io) for a full scan.' });
   } else if (a?.error) {
-    f.push({ level: 'warning', kind: 'coverage', title: 'Reading the wallet history failed part way, so the scan is not complete.', detail: a.error });
+    // The node stopped answering: a check that did not load, not something wrong with the wallet.
+    f.push({ level: 'info', kind: 'retry', title: 'The wallet history did not load to the end, so the scan is not complete.', detail: `This is not a problem with the wallet. Click Scan again in a minute. (${a.error})` });
   } else if (a && !a.complete) {
-    f.push({ level: 'info', kind: 'coverage', title: `Only the newest ${a.scanned} history entries were read.`, detail: 'Allowances and tokens from older activity may be missing. KOIN and VHP are always checked.' });
+    f.push({ level: 'info', kind: 'coverage', partial: true, title: `Only the newest ${a.scanned} history entries were read.`, detail: 'Allowances and tokens from older activity may be missing. KOIN and VHP are always checked. If you remember an older token, add it under "Also check these tokens" and scan again.' });
   }
   // Reads the node did not answer are not findings about the wallet: one calm "scan again" line
   // (Carl, 2026-12-06: orange "Could not check token ... Failed to fetch" looked like real problems).
@@ -699,23 +748,50 @@ export function buildFindings(report) {
     f.push({ level: 'warning', kind: 'failed', title: `Could not check ${x.what}.`, detail: x.message, address: x.address });
   }
   if (report.skipped) {
-    f.push({ level: 'info', kind: 'coverage', title: `${report.skipped} more address${report.skipped === 1 ? ' was' : 'es were'} not checked (limit reached).`, detail: 'The busiest wallets touch many contracts. The ones with allowances were checked first.' });
+    f.push({ level: 'info', kind: 'coverage', partial: true, title: `${report.skipped} more address${report.skipped === 1 ? ' was' : 'es were'} not checked (limit reached).`, detail: 'The busiest wallets touch many contracts. The ones with allowances were checked first.' });
   }
-  for (const note of report.knowledge?.notes ?? []) f.push({ level: 'info', kind: 'coverage', title: note, detail: '' });
+  // A list that did not load can hide a red warning: the scan is not complete, and scanning again reads it again.
+  const listProblems = report.knowledge?.listProblems ?? [];
+  if (listProblems.length) {
+    f.push({
+      level: 'info',
+      kind: 'retry',
+      title: `${listProblems.length === 1 ? 'One of our lists' : `${listProblems.length} of our lists`} did not load, so a warning may be missing.`,
+      detail: `This is not a problem with the wallet. Click Scan again in a minute. (${listProblems.join(' ')})`,
+    });
+  }
+  for (const note of (report.knowledge?.notes ?? []).filter((n) => !listProblems.includes(n))) f.push({ level: 'info', kind: 'coverage', title: note, detail: '' });
 
   return f.sort((x, y) => rank(x.level) - rank(y.level));
+}
+
+/**
+ * Who a spender is, in a few words, for a list of allowances: { level, who, note }. The same rules as the
+ * findings above. `c` is lookUpContract's answer (or null), `knowledge` is buildKnowledge's.
+ */
+export function describeSpender(address, c, knowledge) {
+  const report = knowledge?.reports?.get(address);
+  if (report) return { level: 'danger', who: 'Reported as a scam', note: 'Cancel it now.' };
+  if (!c || c.error) return { level: 'warning', who: 'Could not check who this is', note: 'If you do not know it, cancel it.' };
+  if (!isKnown(c) && sameCodeReport(knowledge?.scamCodes ?? new Map(), c.audit, address)) return { level: 'danger', who: 'Same code as a reported scam', note: 'Cancel it now.' };
+  if (!c.isContract) return { level: 'danger', who: 'A plain wallet, not an app', note: 'The person who holds it can take this at any time. Cancel it unless you meant to give it.' };
+  const changed = c.changedSinceVerified || c.changedSinceChecked;
+  if (isKnown(c) && isCopy(c)) return { level: 'warning', who: `Same code as ${contractLabel(c)}`, note: `But this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} Cancel it if you do not use it.` };
+  if (isKnown(c)) return { level: changed ? 'warning' : 'info', who: contractLabel(c) ?? 'A system contract', note: `A known app. Cancel it when you stop using it.${changed ? ' Its code changed since it was last checked.' : ''}${upgradeNote(c)}` };
+  return { level: 'warning', who: contractLabel(c) ?? 'An unknown contract', note: `${notReviewed(c)}${upgradeNote(c)} Cancel it if you do not use it.` };
 }
 
 // The overall answer for the top of the page.
 export function verdict(findings) {
   const worst = findings.reduce((w, x) => (rank(x.level) < rank(w) ? x.level : w), 'ok');
   const count = (level) => findings.filter((x) => x.level === level).length;
-  const retry = findings.find((x) => x.kind === 'retry');
+  const retry = findings.some((x) => x.kind === 'retry');
   const unfinished = retry ? ' The scan did not finish: click Scan again.' : '';
-  if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now.${unfinished}` };
+  if (worst === 'danger') return { level: 'danger', text: `${count('danger')} thing${count('danger') === 1 ? '' : 's'} to fix now${count('warning') ? `, and ${count('warning')} to look at` : ''}.${unfinished}` };
   if (worst === 'warning') return { level: 'warning', text: retry ? `${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.${unfinished}` : `Nothing urgent, but ${count('warning')} thing${count('warning') === 1 ? '' : 's'} to look at.` };
   // Never an all-clear while some reads did not load.
   if (retry) return { level: 'incomplete', text: 'Nothing found so far, but the scan did not finish. Click Scan again.' };
+  if (findings.some((x) => x.partial)) return { level: 'incomplete', text: 'Nothing found so far, but not everything could be checked.' };
   return { level: 'ok', text: 'No problems found in what we could check.' };
 }
 
@@ -734,12 +810,13 @@ function healthTodo(finding) {
 /**
  * A 0 to 100 health score and a to-do list from findings. Pure: no reads.
  * Each "fix now" item costs 25 points and each "look at this" item costs 10, down to 0.
- * A finished scan with nothing to do is the "all fixed" celebration. A scan that did not
- * load is never celebrated, even when the number is 100.
+ * A finished scan with nothing to do is the "all clear" celebration. A scan that did not
+ * load, or that was cut short, is never celebrated, even when the number is 100.
  */
 export function healthScore(findings) {
   const list = Array.isArray(findings) ? findings : [];
-  const unfinished = list.some((f) => f?.kind === 'retry' || f?.kind === 'failed' || (f?.kind === 'coverage' && f?.level === 'warning'));
+  const retry = list.some((f) => f?.kind === 'retry');
+  const unfinished = retry || list.some((f) => f?.kind === 'failed' || f?.partial || (f?.kind === 'coverage' && f?.level === 'warning'));
   const todos = [];
   let score = 100;
   for (const f of list) {
@@ -754,9 +831,12 @@ export function healthScore(findings) {
   }
   score = Math.max(0, score);
   const fixed = !unfinished && score === 100 && todos.length === 0;
+  // Small approvals to known apps are no to-do, but they are spending rights: never say "nothing can take your tokens".
+  const small = list.filter((f) => f?.kind === 'allowance' && f.level === 'info').length;
   let label = 'Fix these first';
-  if (fixed) label = 'All fixed';
+  if (fixed) label = 'All clear';
   else if (unfinished && todos.length === 0) label = 'Not finished';
+  else if (todos.some((t) => t.level === 'danger')) label = 'Fix these first';
   else if (score >= 80) label = 'Mostly healthy';
   else if (score >= 50) label = 'Needs a look';
   return {
@@ -765,8 +845,11 @@ export function healthScore(findings) {
     fixed,
     todos,
     label,
-    cheer: fixed ? 'All fixed. Nothing we checked can take your tokens. Nice work.' : '',
-    note: unfinished ? 'Some checks did not load, so this score is not final. Scan again in a minute.' : '',
+    cheer: !fixed ? '' : small
+      ? `All clear. ${small === 1 ? 'One known app' : `${small} known apps`} may still spend a set amount: cancel ${small === 1 ? 'it' : 'them'} when you are done with ${small === 1 ? 'it' : 'them'}.`
+      : 'All clear. Nothing we checked can take your tokens. Nice work.',
+    note: retry ? 'Some checks did not load, so this score is not final. Scan again in a minute.'
+      : unfinished ? 'Not everything could be checked, so this score is not final. The list below says what is missing.' : '',
   };
 }
 
@@ -815,6 +898,8 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       // A contract that moved tokens but answers no symbol is not a token: not a failure.
       if (!(error instanceof NodeSaid)) failed.push({ what: `token ${address}`, message: t.error, address, retry: true });
       t.notToken = error instanceof NodeSaid;
+      // It gave an approval there once, and nobody can say what is left of it: never a silent all-clear.
+      if (t.notToken && activity.approved.has(address)) failed.push({ what: `the allowances you gave on ${address}`, message: 'You approved an app there before, but it does not answer like a token, so we cannot see who may still spend it.', address });
       onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
       return t;
     }
@@ -822,7 +907,8 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       t.balance = await readBalance(url, address, owner, opts);
       t.allowances = await listAllowances(url, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages, ...opts });
       if (!t.allowances.complete) failed.push({ what: `every allowance on ${t.symbol}`, message: 'It has more spenders than this page reads.', address });
-      if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
+      if (!t.allowances.supported && activity.approved.has(address)) failed.push({ what: `the allowances you gave on ${t.symbol || address}`, message: 'You approved an app on this token before, but the token cannot list who may still spend it.', address });
+      else if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
       failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address, retry: !(error instanceof NodeSaid) });
@@ -861,6 +947,10 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   const contracts = new Map();
   const found = await mapLimit(lookups.slice(0, max.contracts), max.concurrency, (a) => lookUpContract(url, a, knowledge, opts));
   for (const c of found) contracts.set(c.address, c);
+  // A contract this wallet used that the node did not answer for: say so, never a silent all-clear. (A spender
+  // that did not load already has its own line.)
+  const spenderSet = new Set(allowanceRows.map((r) => r.spender));
+  for (const c of found) if (c.error && !spenderSet.has(c.address)) failed.push({ what: `contract ${c.address}`, message: c.error, address: c.address, retry: true });
 
   const report = { owner, network, chainId, self, tokens, allowanceRows, contracts, activity, failed, skipped, knowledge };
   report.findings = buildFindings(report);

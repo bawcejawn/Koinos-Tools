@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Allowance checker and revoke · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="See every KCS-4 token allowance a Koinos wallet has given, and cancel the ones you no longer want, signing in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <!-- long first: koilib then does exact 64-bit math (amounts such as "unlimited", 2^64 - 1). -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -99,12 +100,13 @@
       <h2>Allowances this wallet has given</h2>
       <div id="report" class="answer"></div>
       <p id="summary"></p>
-      <table id="table">
+      <table id="table" class="stack">
         <thead>
           <tr><th><span class="sr-only">Pick</span></th><th>Token</th><th>Who may spend it</th><th>Amount</th><th></th></tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>
+      <div id="cancel-tools">
       <p class="pick-row" id="pick-row">
         <span class="hint">Tick:</span>
         <button id="pick-unlimited" type="button" class="secondary">Every unlimited one</button>
@@ -115,6 +117,7 @@
         <button id="revoke-selected" type="button" disabled>Cancel the ones ticked</button>
         <span class="hint" id="batch-hint">Up to 10 go in one transaction. More are sent 10 at a time, and Kondor asks for each batch.</span>
       </p>
+      </div>
       <ul id="notes" class="notes"></ul>
       <p class="hint">There are no email alerts for new approvals. Check this page again from time to time.</p>
     </section>

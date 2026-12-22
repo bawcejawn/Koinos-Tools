@@ -32,7 +32,7 @@ function card(w) {
   how.append(el('strong', null, 'Start: '), w.how);
   const caught = el('p', 'ww-catch');
   caught.append(el('strong', null, 'The catch: '), w.catch);
-  const a = el('a', 'button secondary', `Open ${w.name}'s page`);
+  const a = el('a', 'button secondary', `Open ${w.open ?? w.name}`);
   a.href = w.site;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -66,6 +66,7 @@ function drawQuestions() {
 function drawPick() {
   const r = recommend(answers);
   $('pick').hidden = !r;
+  $('all-wallets').open = !r; // with a pick on the page, the full list is one tap away
   if (!r) return;
   $('pick-card').replaceChildren(card(r.pick));
   $('pick-why').textContent = r.why;

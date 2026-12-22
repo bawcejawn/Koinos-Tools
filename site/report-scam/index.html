@@ -92,7 +92,7 @@
         <button id="open" type="button">Open the report form</button>
       </div>
       <p id="report-status" class="result" role="status" aria-live="polite"></p>
-      <p class="hint">Before you report, you can check it: <a href="../contract-safety/">Is this contract safe?</a> · <a href="../official-links/">Official links</a> · <a href="../wallet-scanner/">Wallet safety scanner</a></p>
+      <p class="hint">Before you report, you can check it: <a data-check="contract-safety" data-param="address" href="../contract-safety/">Is this contract safe?</a> · <a data-check="official-links" data-param="link" href="../official-links/">Official links</a> · <a data-check="wallet-scanner" data-param="address" href="../wallet-scanner/">Wallet safety scanner</a></p>
     </section>
 
     <h2>Code example</h2>
@@ -109,7 +109,7 @@ if (report) console.log(reportLine(report));</pre></div>
       <ul>
         <li>A report is a GitHub issue made with this project's "Report a scam" form. A maintainer checks it and adds the
           label <code>scam-confirmed</code> (or <code>scam-rejected</code>).</li>
-        <li>Every hour the site build reads the confirmed issues and writes <a href="reports.json">reports.json</a>
+        <li>Each site update turns the confirmed issues into <a href="reports.json">reports.json</a>
           (standard <code>koinos-scam-reports/1</code>): only the kind, the address or site, the reason from the form's fixed
           list and the issue number. The reporter's own words are never copied.</li>
         <li>The <a href="../wallet-scanner/">wallet safety scanner</a> and the <a href="../address-book/">address check</a>

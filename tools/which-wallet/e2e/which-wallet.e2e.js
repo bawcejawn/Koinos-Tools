@@ -35,12 +35,14 @@ test('which-wallet page', { timeout: 5 * 60_000 }, async (t) => {
       assert.equal(await a.getAttribute('rel'), 'noopener noreferrer');
     }
     assert.equal(await page.locator('#rules li').count(), 5);
+    assert.ok(await page.locator('#wallets').isVisible(), 'every wallet is shown before a pick');
     assert.ok(await page.locator('#pick').isHidden());
     await page.click('[data-question="device"][data-answer="phone"]');
     await page.click('[data-question="backup"][data-answer="passkey"]');
     assert.ok(await page.locator('#pick').isHidden());
     await page.click('[data-question="use"][data-answer="send"]');
     await page.waitForSelector('#pick:not([hidden])');
+    assert.ok(await page.locator('#wallets').isHidden(), 'with a pick, the full list folds away');
     assert.equal(await page.getAttribute('#pick-card .ww-card', 'data-wallet'), 'koin-vault');
     assert.equal(await page.getAttribute('#also-card .ww-card', 'data-wallet'), 'pocket-signer');
     assert.equal(await page.getAttribute('[data-question="backup"][data-answer="passkey"]', 'aria-pressed'), 'true');
