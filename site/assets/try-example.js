@@ -15,11 +15,11 @@ export function tryTargets(doc = document) {
   const out = [];
   for (const input of doc.querySelectorAll('input[data-example], textarea[data-example]')) {
     const run = input.dataset.exampleRun;
-    if (VALUE.test(input.dataset.example ?? '') && ID.test(run ?? '')) out.push({ input, value: input.dataset.example, run, label: input.dataset.exampleLabel || 'Try an example' });
+    if (VALUE.test(input.dataset.example ?? '') && ID.test(run ?? '')) out.push({ input, value: input.dataset.example, run, label: input.dataset.exampleLabel || 'Try an example', ask: 'Just looking? ' });
   }
   if (!out.length) {
     const input = doc.querySelector('input[data-wallet-fill="koinos"][data-wallet-run]:not([data-wallet-run-needs]), textarea[data-wallet-fill="koinos"][data-wallet-run]:not([data-wallet-run-needs])');
-    if (input && ID.test(input.dataset.walletRun)) out.push({ input, value: EXAMPLE_WALLET, run: input.dataset.walletRun, label: 'Try an example wallet' });
+    if (input && ID.test(input.dataset.walletRun)) out.push({ input, value: EXAMPLE_WALLET, run: input.dataset.walletRun, label: 'Try an example wallet', ask: 'No wallet handy? ' });
   }
   return out;
 }
@@ -38,7 +38,7 @@ export function startTryExample(doc = document) {
     });
     const line = doc.createElement('p');
     line.className = 'hint try-line';
-    line.append('No wallet handy? ', button);
+    line.append(t.ask, button);
     (t.input.closest('.form') ?? t.input.parentElement).after(line);
   }
 }

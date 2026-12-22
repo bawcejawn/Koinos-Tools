@@ -762,7 +762,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     await waitFor(page, 'deploy-status', /Done: the shared DAO contract is at/);
     assert.equal(await page.inputValue('#dao-contract'), NEW);
     assert.equal(await chain.balanceOf(chain.koin, NEW), 0n, 'no KOIN was stranded in the new contract');
-    await page.click('summary:has-text("Make a new DAO")');
+    assert.equal(await page.locator('h3', { hasText: '2. Make a new DAO' }).count(), 1, 'making a DAO is its own step, near the top');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.fill('#new-token', TKN);
     await page.fill('#new-threshold', '1');

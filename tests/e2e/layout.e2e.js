@@ -96,6 +96,16 @@ test('phone: Home shows "What do you want to do?" on the first screen, and a fam
     await page.goto(base);
     const top = await page.evaluate(() => document.getElementById('start-title').getBoundingClientRect().top);
     assert.ok(top < 844 - 60, `"What do you want to do?" starts at ${Math.round(top)}px, below the first screen`);
+    const second = await page.evaluate(() => document.querySelectorAll('a.task')[2].getBoundingClientRect().bottom);
+    assert.ok(second < 844, `two rows of buttons fit on the first screen (the second ends at ${Math.round(second)}px)`);
+    await page.goto(`${base}koilib-fixes/`);
+    const box = await page.evaluate(() => {
+      const code = [...document.querySelectorAll('.code')].find((c) => c.offsetWidth && c.querySelector('button.copy'));
+      const [b, p] = [code.querySelector('button.copy'), code.querySelector('pre')].map((n) => n.getBoundingClientRect());
+      return { gap: p.top - b.bottom, unused: code.getBoundingClientRect().width - p.width };
+    });
+    assert.ok(box.gap >= 0, 'Copy sits above the code, never on top of it');
+    assert.ok(box.unused <= 1, 'the code uses the full width');
     await page.goto(`${base}pay-links/`);
     await page.waitForSelector('.family-tabs');
     const cut = await page.evaluate(() => { const t = document.querySelector('.family-tabs'); return t.scrollWidth - t.clientWidth; });
@@ -447,6 +457,44 @@ test('website around every tool: top bar, crumbs, the tool before the About pane
   }
 });
 
+test('top bar search: plain words, the keyboard ("/", arrows, Enter, Escape), and what to do when nothing matches', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}glossary/`);
+    await page.waitForSelector('body.shell-ready');
+    // the first Tab offers a jump past the menu, and it leaves the address alone
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'skip-link');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('tool-main')), true);
+    assert.equal(new URL(page.url()).hash, '');
+    await page.keyboard.press('/');
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'search');
+    await page.keyboard.type('how do I revoke an approval');
+    const first = page.locator('.site-search-results a').first();
+    assert.match(await first.getAttribute('href'), /\/allowances\/$/);
+    assert.match(await page.textContent('.site-search [role="status"]'), /tools? found/);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await first.evaluate((a) => a === document.activeElement), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'search');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/allowances\/$/);
+    await page.waitForSelector('body.shell-ready');
+    // typing "/" in a box is just a "/"
+    await page.focus('#owner');
+    await page.keyboard.press('/');
+    assert.equal(await page.inputValue('#owner'), '/');
+    await page.fill('.site-search input', 'zzzzqqqq');
+    assert.match(await page.textContent('.site-search-results'), /No tool matches/);
+    assert.match(await page.locator('.site-search-results a').getAttribute('href'), /contents\/$/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('table of contents: parts and numbered sections, filter, links from the top bar, menus and the hub', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
@@ -524,5 +572,29 @@ test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables sa
     assert.ok(mins.length > 0 && mins.every((h) => h >= 44), `every Copy button is at least 44px tall: ${mins}`);
   } finally {
     await page.close();
+  }
+});
+
+test('small things on forms and the About panel: boxes keep their size, link buttons fit their words, "How to use it" is never empty', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}health-board/`);
+    assert.ok((await page.locator('#watch').boundingBox()).width < 30, 'the Keep watching box is a small box');
+    await page.goto(`${base}bug-bounty/`);
+    assert.ok((await page.locator('#post').boundingBox()).width < 220, 'Post a bounty is as wide as its words');
+    for (const id of ['local-chain', 'koilib-fixes', 'fast-tx-research']) {
+      await page.goto(`${base}${id}/`);
+      await page.waitForSelector('.about-box', { state: 'attached' });
+      const lonely = await page.evaluate(() => [...document.querySelectorAll('.about-box > h2')].some((h) => /^How to use it/.test(h.textContent) && !h.nextElementSibling?.matches('ol.steps')));
+      assert.equal(lonely, false, `${id}: the panel has no heading without its steps`);
+    }
+    await page.goto(`${base}token-report-card/`);
+    assert.match(await page.textContent('.try-line'), /^Just looking\?/);
+    await page.goto(`${base}wallet-profile/`);
+    assert.match(await page.textContent('.try-line'), /^No wallet handy\?/);
+  } finally {
+    await context.close();
   }
 });

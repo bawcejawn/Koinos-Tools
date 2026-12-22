@@ -92,6 +92,24 @@ test('report-scam page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('typing a site first and an address after it: the kind follows, so the form never refuses a good address', async () => {
+    const { page, seen } = await openPage(browser, site, base);
+    await page.waitForFunction(() => /checked reports/.test(document.querySelector('#status').textContent));
+    await page.fill('#q', 'claim-free-koin.xyz');
+    assert.equal(await page.inputValue('#kind'), 'site');
+    assert.match(await page.getAttribute('a[data-check="official-links"]', 'href'), /\?link=claim-free-koin\.xyz$/);
+    await page.fill('#q', CLEAN);
+    assert.equal(await page.inputValue('#kind'), 'token');
+    assert.ok((await page.getAttribute('a[data-check="contract-safety"]', 'href')).endsWith(`?address=${CLEAN}`));
+    await page.selectOption('#kind', 'wallet');
+    await page.fill('#target', CLEAN);
+    assert.equal(await page.inputValue('#kind'), 'wallet', 'a kind the person picked is kept');
+    await page.click('#open');
+    assert.match(await page.textContent('#report-status'), /GitHub opened in a new tab/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('the report form refuses a bad address, and an address already reported', async () => {
     const { page } = await openPage(browser, site, base);
     await page.waitForFunction(() => /checked reports/.test(document.querySelector('#status').textContent));

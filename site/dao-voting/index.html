@@ -53,10 +53,11 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong> below.</li>
+      <li><strong>New community?</strong> Make your own DAO in step 2: pick your token and the rules. One cheap transaction.</li>
       <li>Type your community's DAO number (or open a shared link) and press <strong>Open</strong>. <strong>All DAOs</strong> lists them.</li>
       <li><strong>Vote:</strong> pick yes, no or abstain, type how many tokens to lock, press <strong>Vote</strong>.</li>
       <li><strong>When it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
-      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>. No DAO yet? Open <em>Make a new DAO</em> at the bottom: one cheap transaction.</li>
+      <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote or a proposal in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. A vote only records what holders decided: it does not move any money by itself.</p>
@@ -87,6 +88,7 @@
         <button type="button" id="list-daos" class="secondary">All DAOs</button>
       </div>
       <div id="dao-list"></div>
+      <p class="hint">No DAO for your community yet? Connect your wallet below, then make one in step 2.</p>
       <p class="actions"><button type="button" id="older-daos" class="secondary" hidden>Older DAOs</button></p>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
@@ -100,48 +102,13 @@
     <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
     </section>
 
-    <section class="step-card" data-wizard-param="proposal">
-    <h3>2. Votes</h3>
-    <div class="form">
-      <div class="row">
-        <button type="button" id="recent" class="secondary">Newest votes</button>
-        <button type="button" id="older" class="secondary" hidden>Older votes</button>
-      </div>
-      <label for="proposal-id">Vote number</label>
-      <div class="row">
-        <input id="proposal-id" type="text" inputmode="numeric" placeholder="3" autocomplete="off" maxlength="20">
-        <button type="button" id="read-proposal" class="secondary">Read</button>
-      </div>
-    </div>
-    <p id="vote-status" class="result" role="status" aria-live="polite"></p>
-    <div id="proposals"></div>
-    <div class="code" id="share-box" data-wizard-go hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
-    </section>
-
-    <section class="step-card">
-    <h3>3. Start a vote</h3>
-    <div class="form">
-      <label for="title">Question or title</label>
-      <input id="title" type="text" placeholder="Spend 1,000 TKN on a new website?" autocomplete="off" maxlength="100">
-      <label for="link">Link with the details (optional)</label>
-      <input id="link" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200">
-      <label for="days">Voting lasts (days)</label>
-      <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
-      <label for="delay">Voting starts in (hours, 0 = now)</label>
-      <input id="delay" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
-      <div id="propose-review"></div>
-      <div class="row"><button type="button" id="propose">Review</button></div>
-    </div>
-    <p id="propose-status" class="result" role="status" aria-live="polite"></p>
-    </section>
-    </section>
-
-    <details>
-      <summary>Make a new DAO</summary>
-      <p>Each community gets its own DAO, with its own number, inside the shared contract. Its rules can never be
-        changed, not even by you, so think them through. Try them on the local test chain first.</p>
+    <section class="step-card" data-wizard-param="new">
+    <h3>2. Make a new DAO</h3>
+      <p>Anyone can make a DAO for any token: that token is the voting power. Each DAO gets its own number inside the
+        shared contract. Its rules can never be changed, not even by you, so think them through. Try them on the local
+        test chain first. Already have a DAO? Skip this step.</p>
       <ol>
-        <li>Press <strong>Connect Kondor</strong> above and pick your wallet. It pays a little Mana; there is no upload and no fee.</li>
+        <li>Connect your wallet in step 1. It pays a little Mana; there is no upload and no fee.</li>
         <li>Fill in the rules, press <strong>Review</strong>, then <strong>Make the DAO</strong>.</li>
         <li>Share the link it gives you with your holders.</li>
       </ol>
@@ -167,7 +134,44 @@
         <div class="row"><button type="button" id="create">Review</button></div>
       </div>
       <p id="create-status" class="result" role="status" aria-live="polite"></p>
-    </details>
+    </section>
+
+    <section class="step-card" data-wizard-param="proposal">
+    <h3>3. Votes</h3>
+    <div class="form">
+      <div class="row">
+        <button type="button" id="recent" class="secondary">Newest votes</button>
+        <button type="button" id="older" class="secondary" hidden>Older votes</button>
+      </div>
+      <label for="proposal-id">Vote number</label>
+      <div class="row">
+        <input id="proposal-id" type="text" inputmode="numeric" placeholder="3" autocomplete="off" maxlength="20">
+        <button type="button" id="read-proposal" class="secondary">Read</button>
+      </div>
+    </div>
+    <p id="vote-status" class="result" role="status" aria-live="polite"></p>
+    <div id="proposals"></div>
+    <div class="code" id="share-box" data-wizard-go hidden><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    </section>
+
+    <section class="step-card">
+    <h3>4. Start a vote</h3>
+    <div class="form">
+      <label for="title">Question or title</label>
+      <input id="title" type="text" placeholder="Spend 1,000 TKN on a new website?" autocomplete="off" maxlength="100">
+      <label for="link">Link with the details (optional)</label>
+      <input id="link" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200">
+      <label for="days">Voting lasts (days)</label>
+      <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
+      <label for="delay">Voting starts in (hours, 0 = now)</label>
+      <input id="delay" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
+      <div id="propose-review"></div>
+      <div class="row"><button type="button" id="propose">Review</button></div>
+    </div>
+    <p id="propose-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
+
 
     <details>
       <summary>Put the shared DAO contract on a new chain (one time)</summary>

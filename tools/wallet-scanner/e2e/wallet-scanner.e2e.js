@@ -20,6 +20,8 @@ import { listAllowances as koilibListAllowances } from '../../allowances/src/all
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { validateList } from '../../token-list/src/token-list.js';
+import { buildReports } from '../../report-scam/src/report-scam.js';
+import { addr, approveEvent, fakeNode, hex, history, sentTx } from '../test/fake-node.js';
 import {
   READ_METHODS, UNLIMITED, listAllowances, readActivity, readBalance, readTokenInfo, scanWallet,
 } from '../src/scanner.js';
@@ -158,9 +160,9 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
     await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(tokenList) }));
 
     const base = `http://127.0.0.1:${server.address().port}`;
-    await page.goto(`${base}/wallet-scanner/?address=${A}`);
-    assert.equal(await page.inputValue('#owner'), A, 'the address from the link is filled in');
-    assert.equal(nodeCalls.length, 0, 'nothing runs before Scan is clicked');
+    await page.goto(`${base}/wallet-scanner/`);
+    assert.equal(nodeCalls.length, 0, 'nothing runs on a plain visit');
+    await page.fill('#owner', A);
 
     await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
@@ -191,5 +193,112 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
 
     for (const m of nodeCalls) assert.ok(READ_METHODS.includes(m), `the page made a call that is not a read: ${m}`);
     assert.deepEqual(problems, []);
+  });
+});
+
+// The pages people use to ask "am I safe?", on a phone, with a pretend mainnet node: when part of the check is missing
+// they say so, and an old answer never stays under a new address.
+test('safety pages never say "all clear" about what they could not check', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium, devices } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+  const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
+  const [W, OLD, APP, SPONSOR] = ['wallet', 'old-token', 'app', 'sponsor'].map(addr);
+  const system = { codeSha256: hex('system'), system: true, flags: { call: true, transaction: true, upload: true } };
+  const quiet = () => ({
+    contracts: { [KOIN]: system, [VHP]: system },
+    tokens: { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 5 } }, [VHP]: { symbol: 'VHP', decimals: 8 } },
+    history: { [W]: [] },
+  });
+  const issue = (number, kind, target, reason) => ({ number, labels: ['scam-confirmed'], created_at: '2026-12-08T10:00:00Z', body: `### What is it?\n\n${kind}\n\n### Address or link\n\n${target}\n\n### What kind of scam?\n\n${reason}` });
+  const REPORTS = buildReports([issue(6, 'A website', 'fake-koin.com', 'Fake website')], { updated: '2026-12-08' });
+
+  async function open(tt, path, chain = quiet(), { noReports = false } = {}) {
+    const context = await browser.newContext(devices['iPhone 13']);
+    tt.after(() => context.close());
+    const page = await context.newPage();
+    const answer = fakeNode(chain);
+    await page.route('**/*', async (route) => {
+      const url = route.request().url();
+      if (new URL(url).hostname.startsWith('api.koinos')) {
+        if (route.request().method() !== 'POST') return route.fulfill({ status: 404, body: '' });
+        const r = await answer(url, { body: route.request().postData() });
+        return route.fulfill({ status: r.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(await r.json()) });
+      }
+      if (url.endsWith('/report-scam/reports.json')) return noReports ? route.fulfill({ status: 503, body: '' }) : route.fulfill({ contentType: 'application/json', body: JSON.stringify(REPORTS) });
+      return url.startsWith(site) ? route.continue() : route.abort();
+    });
+    await page.goto(`${site}/${path}`);
+    return page;
+  }
+  const scan = async (page) => {
+    await page.waitForFunction(() => /Scan done|could not/i.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    return page.textContent('#health');
+  };
+  const check = async (page) => {
+    await page.waitForFunction(() => /Found|No allowances/.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    return { text: await page.textContent('#report'), good: await page.locator('#report .good, #report.good').count(), status: await page.getAttribute('#status', 'class'), notes: await page.textContent('#notes') };
+  };
+  const oldToken = () => {
+    const chain = quiet();
+    chain.contracts[OLD] = { codeSha256: hex('old'), system: false, flags: {} };
+    chain.tokens[OLD] = { symbol: 'OLD', decimals: 8, noAllowances: true };
+    chain.history[W] = history(W, [sentTx(W, { calls: [OLD], events: [approveEvent(OLD, W, APP, UNLIMITED)] })]);
+    return chain;
+  };
+
+  await t.test('scanner: all clear only when everything was read; the answer is on the screen', async (tt) => {
+    const page = await open(tt, `wallet-scanner/?address=${W}`);
+    assert.match(await scan(page), /All clear/);
+    await page.waitForFunction(() => { const r = document.querySelector('#health').getBoundingClientRect(); return r.top >= -5 && r.top < innerHeight / 2; });
+    await page.fill('#owner', 'not an address');
+    await page.click('#scan');
+    assert.equal(await page.isVisible('#health'), false, 'the old answer is gone');
+    assert.doesNotMatch(await scan(await open(tt, `wallet-scanner/?address=${W}`, quiet(), { noReports: true })), /All clear/);
+    assert.doesNotMatch(await scan(await open(tt, `wallet-scanner/?address=${W}`, oldToken())), /All clear/);
+  });
+
+  await t.test('allowances: a cut-short history, no history, and a token that cannot answer are amber', async (tt) => {
+    const page = await open(tt, `allowances/?address=${W}`);
+    assert.match((await check(page)).text, /Nothing to do/);
+    await page.fill('#owner', 'not an address');
+    await page.click('#check');
+    assert.equal(await page.isVisible('#report'), false, 'the old answer is gone');
+    const long = quiet();
+    long.history[W] = history(W, Array.from({ length: 2100 }, () => sentTx(W, { calls: [KOIN] })));
+    for (const [chain, note] of [[long, /Only the newest/], [{ ...quiet(), history: null }, /no account history/], [oldToken(), /You approved an app on OLD before/]]) {
+      const r = await check(await open(tt, `allowances/?address=${W}`, chain));
+      assert.match(r.text, /not everything could be checked/);
+      assert.doesNotMatch(r.text, /Nothing to do|again in a minute/);
+      assert.doesNotMatch(r.status, /\bok\b/);
+      assert.match(r.notes, note);
+    }
+  });
+
+  await t.test('address check: a missing scam list is said, not "none"', async (tt) => {
+    const page = await open(tt, `address-book/?address=${SPONSOR}`, quiet(), { noReports: true });
+    await page.waitForFunction(() => /did not load/.test(document.querySelector('#deal-list')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#findings'), /list of reported scams did not load/);
+  });
+
+  await t.test('a part of a reported site is reported, on Report a scam and on Official links', async (tt) => {
+    const page = await open(tt, 'report-scam/?q=app.fake-koin.com');
+    await page.waitForFunction(() => /part of fake-koin\.com/.test(document.querySelector('#status').textContent));
+    await page.fill('#q', 'fake-koin');
+    assert.match(await page.textContent('#status'), /looks like what you typed/);
+    const links = await open(tt, 'official-links/?link=https://app.fake-koin.com');
+    await links.waitForSelector('#verdict:not([hidden])');
+    assert.match(await links.textContent('#verdict'), /Reported scam/);
+    const blind = await open(tt, 'official-links/?link=https://app.fake-koin.com', quiet(), { noReports: true });
+    await blind.waitForSelector('#verdict:not([hidden])');
+    assert.match(await blind.textContent('#status'), /reported scams did not load/);
   });
 });

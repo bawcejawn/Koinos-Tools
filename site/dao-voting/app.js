@@ -481,7 +481,7 @@ $('propose').addEventListener('click', async () => {
     if (r.proposal) {
       $('proposal-id').value = String(r.proposal.id);
       await showProposals([r.proposal], dao);
-      say('propose-status', `Done: vote ${r.proposal.id} is on the chain (block ${r.blockNumber}). Share the link under section 2.`, 'ok');
+      say('propose-status', `Done: vote ${r.proposal.id} is on the chain (block ${r.blockNumber}). Share the link under step 3.`, 'ok');
     } else {
       say('propose-status', `Sent (block ${r.blockNumber}). Press Newest votes to see it.`, 'ok');
     }
@@ -576,7 +576,7 @@ $('create').addEventListener('click', async () => {
     await showProposals([], state.dao);
     $('share-link').textContent = shareLink(net, contract, r.dao);
     $('share-box').hidden = false;
-    say('create-status', `Done: your DAO is number ${r.dao} (block ${r.blockNumber}). It is open above. Share the link under section 2 with your holders.`, 'ok');
+    say('create-status', `Done: your DAO is number ${r.dao} (block ${r.blockNumber}). It is open now: see its votes in step 3 and share the link there with your holders.`, 'ok');
   } catch (e) {
     say('create-status', describeError(e, step), 'bad');
     unreviewCreate();

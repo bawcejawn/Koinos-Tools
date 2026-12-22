@@ -302,3 +302,11 @@ test('one operation holding two actions is a danger', async () => {
   assert.equal(r.verdict.level, 'danger');
   assert.ok(r.findings.some((f) => /more than one action/.test(f.text)));
 });
+
+test('an approval names the wallet that gave it, not the one that paid', async () => {
+  const op = await call('koin', KOIN, 'approve', { owner: A, spender: B, value: '5' });
+  const r = await explainTransaction({ transaction: tx(B, [op]) }, offline());
+  assert.equal(r.operations[0].approvedBy, A);
+  const off = await call('koin', KOIN, 'approve', { owner: A, spender: B, value: '0' });
+  assert.equal((await explainTransaction({ transaction: tx(B, [off]) }, offline())).operations[0].approvedBy, A);
+});

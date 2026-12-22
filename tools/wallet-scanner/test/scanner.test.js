@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge, checkFiles,
-  encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, readActivity, rpc, scanWallet, verdict,
+  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge, checkFiles, describeSpender,
+  encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, reachableNode, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
 import { addr, approveEvent, fakeNode, hex, history, sentTx, transferEvent } from './fake-node.js';
@@ -58,8 +58,8 @@ test('health score: fix-now items cost 25, look-at items cost 10, and a clean sc
   assert.equal(clean.score, 100);
   assert.equal(clean.fixed, true);
   assert.equal(clean.todos.length, 0);
-  assert.equal(clean.label, 'All fixed');
-  assert.match(clean.cheer, /All fixed/);
+  assert.equal(clean.label, 'All clear');
+  assert.match(clean.cheer, /All clear/);
 
   const messy = healthScore([
     { level: 'danger', kind: 'allowance', title: 'A plain wallet may spend your KOIN.', detail: 'Cancel it.' },
@@ -68,7 +68,14 @@ test('health score: fix-now items cost 25, look-at items cost 10, and a clean sc
   ]);
   assert.equal(messy.score, 65);
   assert.equal(messy.fixed, false);
-  assert.equal(messy.label, 'Needs a look');
+  assert.equal(messy.label, 'Fix these first', 'a red item is never called "needs a look"');
+  assert.equal(healthScore([{ level: 'warning', kind: 'allowance', title: 'x' }, { level: 'warning', kind: 'token', title: 'y' }, { level: 'warning', kind: 'token', title: 'z' }]).label, 'Needs a look');
+
+  // Small approvals to known apps are no to-do, but the card still says they exist.
+  const small = healthScore([{ level: 'info', kind: 'allowance', title: 'A Few Pools may spend your KOIN (up to 5 KOIN).' }]);
+  assert.equal(small.fixed, true);
+  assert.match(small.cheer, /One known app may still spend a set amount/);
+  assert.doesNotMatch(small.cheer, /Nothing we checked can take/);
   assert.deepEqual(messy.todos.map((t) => t.level), ['danger', 'warning']);
 
   const unfinished = healthScore([
@@ -179,8 +186,44 @@ test('history that breaks part way is reported, with what was found so far', asy
     return base(url, init);
   };
   const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, limits: { historyPage: 2 }, sleep: async () => {} });
-  assert.ok(r.findings.some((x) => x.kind === 'coverage' && /failed part way/.test(x.title)));
+  // The node stopped answering: "scan again", never a warning about the wallet itself.
+  const line = r.findings.find((x) => x.kind === 'retry' && /history did not load to the end/.test(x.title));
+  assert.equal(line?.level, 'info');
+  assert.match(line.detail, /not a problem with the wallet/);
   assert.equal(r.verdict.level, 'danger');
+  assert.match(r.verdict.text, /click Scan again/);
+  assert.equal(healthScore(r.findings).complete, false);
+});
+
+test('a used contract the node did not answer for is said out loud, never a silent all-clear', async () => {
+  const USED = addr('used-app');
+  const chain = busyChain();
+  chain.tokens = { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 10_00000000 } }, [VHP]: { symbol: 'VHP', decimals: 8, balances: { [W]: 0 } } };
+  chain.history = { [W]: history(W, [sentTx(W, { calls: [USED] })]) };
+  const base = fakeNode(chain);
+  let lookups = 0;
+  const fetchFn = async (url, init) => {
+    // The first look-up is the wallet itself; the second is the contract it used.
+    if (JSON.parse(init.body).method === 'chain.invoke_system_call' && ++lookups > 1) throw new TypeError('Failed to fetch');
+    return base(url, init);
+  };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn, sleep: async () => {} });
+  assert.ok(r.contracts.get(USED).error);
+  assert.equal(r.verdict.level, 'incomplete');
+  assert.deepEqual(r.findings.find((x) => x.kind === 'retry').addresses, [USED]);
+  assert.equal(healthScore(r.findings).fixed, false);
+});
+
+test('reachableNode: the first node that answers, and the first error when none does', async () => {
+  const good = fakeNode(busyChain());
+  const only = (up) => async (url, init) => { if (!up.includes(url)) throw new TypeError('Failed to fetch'); return good(url, init); };
+  const opts = { sleep: async () => {}, retries: 0 };
+  assert.equal((await reachableNode(['https://a.example', 'https://b.example'], { ...opts, fetchFn: only(['https://a.example', 'https://b.example']) })).url, 'https://a.example');
+  const second = await reachableNode(['https://a.example', 'https://b.example'], { ...opts, fetchFn: only(['https://b.example']) });
+  assert.equal(second.url, 'https://b.example');
+  assert.ok(second.chainId);
+  await assert.rejects(reachableNode(['https://a.example', 'https://b.example'], { ...opts, fetchFn: only([]) }), /node did not answer/);
+  await assert.rejects(reachableNode([], opts), /No node/);
 });
 
 test('only the newest history is read, and the page says so', async () => {
@@ -400,7 +443,7 @@ test('damaged or missing lists are left out and named, never trusted', async () 
   const broken = { tokenList: { ...files.tokenList, standard: 'nope' }, sourceIndex: { records: 'x' }, watchlist: files.watchlist };
   const chain = busyChain();
   const r = await scanWallet({ url: URL_, owner: W, files: broken, notes: ['Could not read x.json'], fetchFn: fakeNode(chain) });
-  const titles = r.findings.map((x) => x.title).join('\n');
+  const titles = r.findings.map((x) => `${x.title} ${x.detail}`).join('\n');
   assert.match(titles, /token list could not be used/);
   assert.match(titles, /source verification list could not be used/);
   assert.match(titles, /Could not read x.json/);
@@ -582,4 +625,105 @@ test('same code as a reported scam (item 74): rare code a checked report named i
   // The reported token itself keeps its own, clearer report line, not a same-code one.
   assert.equal(f.find((x) => x.address === SCAM && x.kind === 'token').level, 'danger');
   assert.ok(!same.some((x) => x.address === SCAM));
+});
+
+test('describeSpender: who may spend, in a few words, with the same rules as the findings', () => {
+  const knowledge = { reports: new Map(), scamCodes: new Map() };
+  const contract = (more = {}) => ({ address: UNKNOWN, isContract: true, state: { exists: true }, ...more });
+  assert.deepEqual(describeSpender(PLAIN, { address: PLAIN, isContract: false }, knowledge).level, 'danger');
+  assert.match(describeSpender(PLAIN, { address: PLAIN, isContract: false }, knowledge).who, /plain wallet/);
+  assert.equal(describeSpender(KOINDX, contract({ name: 'KoinDX' }), knowledge).who, 'KoinDX');
+  assert.equal(describeSpender(KOINDX, contract({ name: 'KoinDX' }), knowledge).level, 'info');
+  assert.match(describeSpender(KOINDX, contract({ name: 'KoinDX', changedSinceChecked: true }), knowledge).note, /code changed/);
+  assert.equal(describeSpender(UNKNOWN, contract(), knowledge).who, 'An unknown contract');
+  // A spender that did not load is never called safe, and a report beats a known name.
+  for (const c of [null, { error: 'busy' }]) assert.equal(describeSpender(UNKNOWN, c, knowledge).level, 'warning');
+  const reported = { ...knowledge, reports: new Map([[KOINDX, { target: KOINDX }]]) };
+  assert.equal(describeSpender(KOINDX, contract({ name: 'KoinDX' }), reported).level, 'danger');
+  // A copy of known code at an address on none of our lists: never "a known app" (its owner can swap the code later).
+  const copy = describeSpender(UNKNOWN, contract({ name: 'KoinDX', byAddress: false, rule: { level: 'one-key' } }), knowledge);
+  assert.equal(copy.level, 'warning');
+  assert.match(copy.who, /Same code as KoinDX/);
+  assert.match(copy.note, /anyone can upload a copy\. Whoever holds its key can replace its code/);
+  assert.equal(describeSpender(KOINDX, contract({ name: 'KoinDX', byAddress: true, changedSinceVerified: true }), knowledge).level, 'warning');
+});
+
+test('a copy of verified code at an unknown address is flagged by the scan, not called a known app', async () => {
+  const COPY = addr('copied-code');
+  const record = files.sourceIndex.records[0];
+  const chain = busyChain();
+  chain.contracts[COPY] = { ...oneKey('x'), codeSha256: record.codeSha256 };
+  chain.tokens = { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 0 }, allowances: { [W]: [[COPY, 5_00000000], [KOINDX, 5_00000000]] } }, [VHP]: { symbol: 'VHP', decimals: 8, balances: { [W]: 0 } } };
+  chain.history = { [W]: [] };
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
+  const of = (a) => r.findings.find((x) => x.kind === 'allowance' && x.address === a);
+  assert.equal(of(COPY).level, 'warning');
+  assert.match(of(COPY).title, /^A contract with the code of /);
+  assert.match(of(COPY).detail, /anyone can upload a copy/);
+  assert.equal(of(KOINDX).level, 'info');
+  assert.equal(healthScore(r.findings).fixed, false);
+});
+
+const quietChain = () => ({
+  contracts: { [KOIN]: system, [VHP]: system },
+  tokens: { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 5 } }, [VHP]: { symbol: 'VHP', decimals: 8 } },
+  history: { [W]: [] },
+});
+const quietScan = (chain, extra = {}) => scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), ...extra });
+
+test('a history that was cut short is never "all clear"', async () => {
+  const chain = quietChain();
+  chain.history[W] = history(W, Array.from({ length: 5 }, () => sentTx(W, { calls: [PLAIN] })));
+  assert.equal(healthScore((await quietScan(chain)).findings).fixed, true, 'read to the end: all clear');
+  const r = await quietScan(chain, { limits: { historyEntries: 2, historyPage: 1 } });
+  const health = healthScore(r.findings);
+  assert.equal(health.fixed, false);
+  assert.equal(health.cheer, '');
+  assert.equal(health.label, 'Not finished');
+  assert.doesNotMatch(health.note, /Scan again in a minute/, 'scanning again would not read more');
+  assert.equal(r.verdict.level, 'incomplete');
+});
+
+test('a list that did not load, or is damaged, is never "all clear"', async () => {
+  for (const extra of [
+    { notes: ['Could not read report-scam/reports.json (HTTP 503), so it was not used.'] },
+    { files: { ...files, scamReports: { standard: 'nope' } } },
+  ]) {
+    const r = await quietScan(quietChain(), extra);
+    const health = healthScore(r.findings);
+    assert.equal(health.fixed, false);
+    assert.match(health.note, /Scan again in a minute/);
+    assert.equal(r.verdict.level, 'incomplete');
+    assert.equal(r.findings.filter((f) => /One of our lists did not load/.test(f.title)).length, 1);
+  }
+});
+
+test('an approval on a token that cannot list its allowances is said, never "all clear"', async () => {
+  for (const token of [{ symbol: 'OLD', decimals: 8, noAllowances: true }, null]) { // null: it does not answer like a token
+    const chain = quietChain();
+    chain.contracts[XYZ] = oneKey('xyz');
+    if (token) chain.tokens[XYZ] = token;
+    chain.history[W] = history(W, [sentTx(W, { calls: [XYZ], events: [approveEvent(XYZ, W, UNKNOWN, UNLIMITED)] })]);
+    const r = await quietScan(chain);
+    const line = r.findings.find((f) => f.kind === 'failed' && f.address === XYZ);
+    assert.equal(line?.level, 'warning');
+    assert.match(line.title, /allowances you gave/);
+    assert.equal(healthScore(r.findings).fixed, false);
+    assert.equal(r.verdict.level, 'warning');
+  }
+});
+
+test('a known app whose code changed is something to look at, even for a small allowance', () => {
+  const report = (contract) => ({
+    owner: W, network: 'mainnet', self: null, tokens: [], activity: { available: true, complete: true, called: new Map() },
+    allowanceRows: [{ token: { address: KOIN, symbol: 'KOIN', decimals: 8 }, spender: KOINDX, value: 5n, unlimited: false }],
+    contracts: new Map([[KOINDX, { address: KOINDX, name: 'KoinDX', isContract: true, byAddress: true, state: {}, rule: {}, ...contract }]]), failed: [], skipped: 0,
+  });
+  assert.equal(buildFindings(report({}))[0].level, 'info');
+  for (const flag of ['changedSinceVerified', 'changedSinceChecked']) {
+    const findings = buildFindings(report({ [flag]: true }));
+    assert.equal(findings[0].level, 'warning', flag);
+    assert.match(findings[0].detail, /Its code changed/);
+    assert.equal(healthScore(findings).fixed, false);
+  }
 });

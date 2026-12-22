@@ -106,9 +106,16 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.waitForFunction(() => /Checked:|Could not|must/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
     };
 
-    await page.goto(`${base}/address-book/?address=${A}`);
-    assert.equal(await page.inputValue('#target'), A, 'a link fills in the check box');
-    assert.equal(calls.length, 0, 'nothing is read before Check is clicked');
+    // An address in the link is checked by itself, on its own page (reads only).
+    const linked = await page.context().newPage();
+    await linked.route('http://127.0.0.1:8280/**', (route) => route.continue({ url: route.request().url().replace('http://127.0.0.1:8280', url.replace(/\/$/, '')) }));
+    await linked.goto(`${base}/address-book/?address=${A}&network=local`);
+    await linked.waitForFunction(() => /Checked:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await linked.textContent('#findings'), /plain wallet/);
+    await linked.close();
+    await page.goto(`${base}/address-book/`);
+    assert.equal(calls.length, 0, 'nothing is read on a plain visit');
+    await page.fill('#target', A);
     assert.match(await page.textContent('#entries'), /No addresses saved yet/);
 
     await useNode();

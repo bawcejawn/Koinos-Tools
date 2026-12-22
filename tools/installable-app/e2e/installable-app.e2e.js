@@ -158,7 +158,8 @@ test('installable app', { timeout: 5 * 60_000 }, async (t) => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${site}/`);
     await page.waitForSelector('.site-app-button');
-    assert.equal(await page.isHidden('.site-app-label'), true);
+    assert.ok((await page.locator('.site-app-label').boundingBox()).width <= 1, 'the words are out of sight');
+    assert.equal(await page.getByRole('button', { name: 'Get the app' }).count(), 1, 'and a screen reader still says them');
     await page.click('.site-app-button');
     await page.waitForSelector('.site-app-panel:not([hidden])');
     assert.match(await page.textContent('.site-app-title'), /iPhone/);

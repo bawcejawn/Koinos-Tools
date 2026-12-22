@@ -146,6 +146,13 @@ test('transaction explainer on a local chain', { timeout: 25 * 60_000 }, async (
     assert.match(await page.textContent('#findings'), /plain wallet, not an app/);
     assert.equal(await page.locator('#verdict button[data-copy-text]').count(), 0, 'no share link for a pasted transaction or another node');
 
+    // The same transaction once it is sent, by its id: words that fit, never "do not sign".
+    await page.fill('#input', signed.id);
+    await page.click('#explain');
+    await page.waitForFunction(() => /This page only read it|Could not explain/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#verdict'), /Already sent, with \d+ serious warning/);
+    assert.doesNotMatch(await page.textContent('#results'), /do not sign/i);
+
     // Junk is refused before anything is read.
     const before = nodeCalls.length;
     await page.fill('#input', 'hello');
