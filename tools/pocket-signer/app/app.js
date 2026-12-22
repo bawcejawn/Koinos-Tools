@@ -9,7 +9,8 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
-import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
+import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, receiverWarnings, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
+import { decodeTokenEvent, readHistoryPage } from './lib/tools/wallet-history/src/history.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 import { forgetShare, rememberShare, sharedBefore } from './lib/tools/pocket-signer/src/share-memory.js';
 
@@ -640,11 +641,13 @@ $('review').addEventListener('click', async () => {
     const raw = toRaw($('amount').value, t.decimals);
     sendProblem({ token: t.address, to, raw, balance: t.balance, symbol: t.symbol, decimals: t.decimals, stuck: t.stuck });
     const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token: t.address, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
+    // The newest 50 history entries: a receiver that looks like one you sent to before is a "Do not sign".
+    const history = await readHistoryPage(c.url, s.address, { limit: 50 }).then((p) => p.items).catch(() => null);
     building = false;
     if (session !== s) return; // disconnected while it was being built
     pending = prepared;
     prepared.shown = { amount: formatAmount(raw, t.decimals), symbol: t.symbol, token: t.address, decimals: t.decimals, to, balance: formatAmount(t.balance, t.decimals), after: formatAmount(t.balance - raw, t.decimals) };
-    prepared.tokenWarnings = t.warnings;
+    prepared.tokenWarnings = [...t.warnings, ...receiverWarnings(s.address, to, history, decodeTokenEvent)];
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
   } catch (e) {

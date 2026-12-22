@@ -148,3 +148,38 @@ test('look-alikes: a copied symbol, a known copy, hidden letters; the real token
   // A test chain (BUILT_IN_LIST): a token there calling itself KOIN is flagged too.
   assert.ok(danger(tokenWarnings(BUILT_IN_LIST, { address: addr(), symbol: 'KOIN' })).some((w) => /Look-alike/.test(w.text)));
 });
+
+// Look-alike receivers (address poisoning; security review 2026-12-22). History items in wallet history's readEntry
+// shape, with transfer events written the way tokens write them (from = 1, to = 2, value = 3).
+import { Signer as LookSigner, utils as lookUtils } from 'koilib';
+import { decodeTokenEvent } from '../../wallet-history/src/history.js';
+import { looksAlike, receiverWarnings } from '../src/send-check.js';
+
+function transferEvent(from, to, value) {
+  const field = (n, bytes) => [(n << 3) | 2, bytes.length, ...bytes];
+  const bytes = [...field(1, lookUtils.decodeBase58(from)), ...field(2, lookUtils.decodeBase58(to)), 0x18, Number(value)];
+  return { name: 'token.transfer_event', data: lookUtils.encodeBase64(new Uint8Array(bytes)), source: '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL' };
+}
+const newAddress = () => new LookSigner({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
+// A look-alike of `real`: same first 4 and last 3 letters, another middle (only the letters matter to the check).
+const lookalikeOf = (real) => `${real.slice(0, 4)}${'Z'.repeat(real.length - 7)}${real.slice(-3)}`;
+
+test('a receiver that looks like an address you sent to before is a "Do not sign"', () => {
+  const me = newAddress();
+  const friend = newAddress();
+  const fake = lookalikeOf(friend);
+  assert.ok(looksAlike(fake, friend) && !looksAlike(friend, friend) && !looksAlike(newAddress(), friend));
+  const items = [
+    { kind: 'tx', events: [transferEvent(me, friend, 5)] },
+    { kind: 'tx', events: [transferEvent(fake, me, 0)] }, // the scammer's tiny "dust" transfer
+  ];
+  const warn = receiverWarnings(me, fake, items, decodeTokenEvent);
+  assert.equal(warn.length, 1);
+  assert.equal(warn[0].level, 'danger');
+  assert.ok(warn[0].text.includes(friend));
+  assert.deepEqual(receiverWarnings(me, friend, items, decodeTokenEvent).map((w) => w.level), ['info'], 'the real one: sent before');
+  assert.deepEqual(receiverWarnings(me, newAddress(), items, decodeTokenEvent), [], 'a new, unlike address: nothing');
+  // A reverted send never counts as "sent before"; a history that did not load is a quiet note, never a finding.
+  assert.deepEqual(receiverWarnings(me, fake, [{ kind: 'tx', reverted: true, events: [transferEvent(me, friend, 5)] }], decodeTokenEvent), []);
+  assert.deepEqual(receiverWarnings(me, fake, null, decodeTokenEvent).map((w) => w.level), ['info']);
+});

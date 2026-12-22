@@ -141,3 +141,39 @@ export function tokenWarnings(list, { address, symbol, menu = false }) {
   if (r.status === 'unknown') out.push({ level: 'warning', text: 'This token is not on the verified token list. Make sure the token address came from someone you trust.' });
   return out;
 }
+
+// ---------- Look-alike receivers (address poisoning; security review 2026-12-22) ----------
+//
+// A scammer makes an address that starts and ends like one you really send to, then sends you a tiny transfer from
+// it so it shows in your history. Before a send, your newest history is read (read only, from the same public
+// nodes) and a receiver that looks like one you sent to before, without being it, is a "Do not sign".
+
+/** Two different addresses that start and end the same way (the address book's rule: 4+3 or 3+4 letters). */
+export function looksAlike(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a === b || a.length < 26 || b.length < 26) return false;
+  const start = (n) => a.slice(0, n) === b.slice(0, n);
+  const end = (n) => a.slice(-n) === b.slice(-n);
+  return (start(4) && end(3)) || (start(3) && end(4));
+}
+
+/**
+ * Warnings for sending to `to`, from the owner's history items (wallet history's readEntry output), or one quiet
+ * note when the history could not be read (items === null): never a finding.
+ */
+export function receiverWarnings(owner, to, items, decodeTokenEvent) {
+  if (items === null) return [{ level: 'info', text: 'Your history did not load, so this address was not compared with the ones you sent to before.' }];
+  const sentTo = new Set();
+  for (const item of items ?? []) {
+    if (item?.kind !== 'tx' || item.reverted) continue;
+    for (const e of item.events ?? []) {
+      const ev = decodeTokenEvent(e.name, e.data);
+      if (ev?.kind === 'transfer' && ev.from === owner && ev.to !== owner) sentTo.add(ev.to);
+    }
+  }
+  if (sentTo.has(to)) return [{ level: 'info', text: 'You have sent to this address before.' }];
+  const like = [...sentTo].filter((real) => looksAlike(to, real));
+  return like.slice(0, 2).map((real) => ({
+    level: 'danger',
+    text: `This address starts and ends like ${real}, an address you sent to before, but it is a DIFFERENT address. Scammers send tiny amounts from look-alike addresses so you copy theirs from your history. Check every letter.`,
+  }));
+}
