@@ -708,7 +708,12 @@ async function showCheck(prepared, url) {
       // A contract on no list and with no checked code is worth a look, however readable the call.
       for (const op of r.operations) {
         if (!op.contractName && !op.warnings.some((w) => w.level === 'danger' || w.level === 'warning')) {
-          op.warnings.push({ level: 'warning', text: 'This contract is not on any list here and its code is not checked. It runs with your signature: sign only if you trust the site.' });
+          // Raise the explainer's own "on none of our lists" note (it knows when the code is a copy of known
+          // code) instead of adding a second one that says the same thing.
+          const trust = ' It runs with your signature: sign only if you trust the site.';
+          const note = op.warnings.find((w) => w.level === 'info' && /not on any list|none of our lists/.test(w.text));
+          if (note) { note.level = 'warning'; note.text += trust; }
+          else op.warnings.push({ level: 'warning', text: `This contract is not on any list here.${trust}` });
         }
       }
     }
