@@ -23,12 +23,12 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/airdrop-claims` (Airdrop claims) | `856af71a…` | no | Passed on 2026-12-22 (build 6). Carl's upload, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
 | `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | Passed on 2026-12-22 for the site's own basket: Carl's upload, with his upgrade wallet. Baskets other people make are sealed, and wait for the next version |
 | `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5) | **live**: Carl's own station runs /3 (`d4533ced…`) since 2026-12-19; /5 not yet | /5 passed on 2026-12-22: Carl announces it, waits 2 days, then uploads it to his own station with his upgrade wallet. Every new station is sealed and gives Koinos Tools 10% of each sale |
-| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Passed on 2026-12-22. Carl's upload, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
+| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Passed on 2026-12-22. Carl's upload once he says yes to its permanent limits, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | each person uploads their own | Passed on 2026-12-22. Each person uploads their own from the page |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 | `tools/token-launch/splitter-contract` (Tax splitter) | `d39acf27…` | no, the page's mainnet switch is off | Passed on 2026-12-22. Waits for the new launch token version and Carl's own audit |
 | `tools/community-polls` (Community polls) | version 1 | each community uploads its own | **New polls are paused on mainnet**, new version coming |
-| `tools/game-kit` and `tools/boss-raid` (Game kit, Boss raid) | version in the repo | no, the pages refuse mainnet | Not cleared for mainnet, new versions coming |
+| `tools/game-kit` and `tools/boss-raid` (Game kit, Boss raid) | version in the repo | no | The pages refuse mainnet until Carl decides |
 <!-- /current-builds -->
 
 ## The 2026-12-06 review
