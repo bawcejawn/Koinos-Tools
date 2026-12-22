@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DAILY, dailyList, dayKey, gameStreak, nextDaily, readResults, untilTomorrow, withResult } from '../site/assets/play.js';
+import { DAILY, beatOf, beatWords, dailyList, dayKey, gameStreak, nextDaily, readResults, untilTomorrow, withBeat, withResult } from '../site/assets/play.js';
 import { TOOLS } from '../site/assets/site-map.js';
 
 const read = (p) => readFileSync(new URL(`../site/${p}`, import.meta.url), 'utf8');
@@ -66,4 +66,17 @@ test('shared game code loads nothing, sends nothing and shows text only', () => 
 
 test('every game page loads the shared game styles', () => {
   for (const t of TOOLS.filter((x) => x.category === 'play' && x.page)) assert.match(read(`${t.page}/index.html`), /assets\/play\.css/, t.id);
+});
+
+test('a "beat my score" link: only a whole number in range counts, and a zero dares nobody', () => {
+  assert.equal(beatOf('?beat=4', 5), 4);
+  assert.equal(beatOf('?mode=everyday&beat=10', 10), 10);
+  for (const bad of ['', '?beat=', '?beat=0', '?beat=6', '?beat=-1', '?beat=2.5', '?beat=1e1', '?beat=<b>', '?beat=99999999']) assert.equal(beatOf(bad, 5), null, bad);
+  assert.equal(withBeat('Quiz: 4/5\nhttps://koinos-tools.pages.dev/trivia-daily/', 4), 'Quiz: 4/5\nhttps://koinos-tools.pages.dev/trivia-daily/?beat=4');
+  assert.equal(withBeat('x\nhttps://koinos-tools.pages.dev/spot-the-fake/?mode=everyday', 9), 'x\nhttps://koinos-tools.pages.dev/spot-the-fake/?mode=everyday&beat=9');
+  assert.equal(withBeat('x\nhttps://a.b/', 0), 'x\nhttps://a.b/');
+  assert.match(beatWords(5, 4), /You beat/);
+  assert.match(beatWords(4, 4), /tie/);
+  assert.match(beatWords(3, 4), /still leads/);
+  assert.equal(beatWords(3, null), '');
 });

@@ -341,7 +341,7 @@ function start() {
   for (const id of ['token', 'snap-block']) $(id).addEventListener('input', snapCommand);
   $('pick').addEventListener('change', snapCommand);
   const atBlock = new URLSearchParams(location.search).get('block');
-  if (atBlock && /^\d{1,12}$/.test(atBlock)) $('snap-block').value = atBlock;
+  if (atBlock && /^\d{1,12}$/.test(atBlock)) { $('snap-block').value = atBlock; $('past').open = true; }
   const params = new URLSearchParams(location.search);
   const token = params.get('token');
   const node = params.get('node');
@@ -353,6 +353,7 @@ function start() {
       $('node').value = 'own';
       $('own-node').hidden = false;
       $('own-node').value = node;
+      $('node-fold').open = true; // a link that names another node must show it
       ownNode = true;
     }
   }

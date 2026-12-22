@@ -20,6 +20,7 @@
   <meta name="description" content="Compare two versions of a Koinos contract, or two contracts: same code or not, rights, size, and functions added or removed.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -46,21 +47,57 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address (starts with <strong>1</strong>) and press <strong>Show versions</strong>.</li>
+      <li>Press <strong>See a real upgrade</strong>, or paste a contract address and press <strong>Show versions</strong>.</li>
       <li>The newest version is compared with the one before it.</li>
       <li>To compare others, pick them under <strong>Compare</strong> and press <strong>Compare these</strong>.</li>
-      <li>To compare two contracts, also paste the second address before pressing <strong>Show versions</strong>.</li>
+      <li>To compare two contracts, open <strong>Compare it with another contract instead</strong> first.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
+    <section class="viewer-app dev-app" aria-label="The tool">
+    <h2>What changed in a contract's last upgrade?</h2>
+    <div class="try-it">
     <form id="lookup" class="form">
       <label for="first">Contract address</label>
       <input id="first" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
-      <label for="second">Second contract (optional, to compare two contracts)</label>
-      <input id="second" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
-      <button type="submit">Show versions</button>
+      <div class="actions dev-row">
+        <button type="submit">Show versions</button>
+        <button type="button" class="chip" data-try="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">See a real upgrade: KOINDX</button>
+        <button type="button" class="chip" data-try="1NHReq2apWsQ6UPBjNqcV3ABsj88Ncimiy">Pooled VHP</button>
+      </div>
+      <details id="two">
+        <summary>Compare it with another contract instead</summary>
+        <label for="second">Second contract</label>
+        <input id="second" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+      </details>
     </form>
+    <figure class="sample" data-until="result-box" aria-label="An example answer">
+      <figcaption class="sample-tag">Example, not a real contract</figcaption>
+      <p class="sample-big">These are different.</p>
+      <p>Version 2 can do one more thing than version 1.</p>
+      <ul><li><strong>New</strong><span>mint (can change things)</span></li><li><strong>Gone</strong><span>nothing</span></li><li><strong>New rights</strong><span>none</span></li></ul>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="result-box" hidden>
+      <h3 id="result-title">What changed</h3>
+      <p id="share-row"></p>
+      <div id="summary"></div>
+      <div id="details"></div>
+      <h3>What you can do next</h3>
+      <ol>
+        <li><strong>See who can change it.</strong> <a href="../upgrade-transparency/">Upgrade transparency</a> shows
+          who may upload new code, and any announced upgrades.</li>
+        <li><strong>Check the source.</strong> <a href="../source-verification/">Source verification</a> shows if a
+          fingerprint was rebuilt from public code.</li>
+        <li><strong>Check your wallet.</strong> If a contract gained rights and you gave it an allowance, the
+          <a href="../wallet-scanner/">wallet safety scanner</a> and <a href="../allowances/">allowance checker</a>
+          show it and let you cancel.</li>
+        <li><strong>Check again later.</strong> The <a href="../upgrade-transparency/">upgrade watcher</a> shows when
+          a contract's code changes.</li>
+      </ol>
+    </section>
 
     <section id="versions-box" hidden>
       <h3>Versions</h3>
@@ -80,24 +117,6 @@
         </div>
       </form>
     </section>
-
-    <section id="result-box" hidden>
-      <h3 id="result-title">What changed</h3>
-      <p id="share-row"></p>
-      <div id="summary"></div>
-      <div id="details"></div>
-      <h3>What you can do next</h3>
-      <ol>
-        <li><strong>See who can change it.</strong> <a href="../upgrade-transparency/">Upgrade transparency</a> shows
-          who may upload new code, and any announced upgrades.</li>
-        <li><strong>Check the source.</strong> <a href="../source-verification/">Source verification</a> shows if a
-          fingerprint was rebuilt from public code.</li>
-        <li><strong>Check your wallet.</strong> If a contract gained rights and you gave it an allowance, the
-          <a href="../wallet-scanner/">wallet safety scanner</a> and <a href="../allowances/">allowance checker</a>
-          show it and let you cancel.</li>
-        <li><strong>Check again later.</strong> The <a href="../upgrade-transparency/">upgrade watcher</a> shows when
-          a contract's code changes.</li>
-      </ol>
     </section>
 
     <h2>Code example</h2>

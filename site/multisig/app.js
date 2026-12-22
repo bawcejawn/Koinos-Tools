@@ -6,7 +6,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, KOIN_MAINNET, MULTISIG_ABI, NETWORKS, TEMPLATE_SHA256, TOKEN_APPROVE_ENTRY, TRANSFER_ENTRY, buildAction, checkAllowances, describeCall,
-  describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, runProposal, sendAction, setupMultisig, sha256Hex,
+  describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, runProposal, sendAction, setupMultisig, sha256Hex, hasBlockKey,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
 import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
@@ -230,7 +230,23 @@ async function showWallet() {
   const swap = $('sw-old');
   swap.replaceChildren(el('option', { value: '', text: 'Pick the owner to remove' }), ...info.owners.map((o) => el('option', { value: o, text: o })));
   await showAllowances();
+  await showBlockKey();
   await showProposals();
+}
+
+// A block-producing key registered for this address before the set-up stays, and would use up VHP kept here.
+async function showBlockKey() {
+  if ($('network').value !== 'mainnet') return;
+  const wallet = state.wallet;
+  let line;
+  try {
+    if (!await hasBlockKey(conn().provider, wallet)) return;
+    line = el('li', { class: 'finding level-danger' }, el('strong', { text: 'DANGER: this wallet\'s address has a block-producing key' }),
+      el('p', { text: 'It was registered before the shared wallet was set up, and nothing can remove it. Do not send VHP here. If there is VHP here, propose sending it to another wallet.' }));
+  } catch {
+    line = el('li', { class: 'finding level-warning', text: 'Could not check whether this wallet\'s address has a block-producing key. Open it again in a minute before you send VHP to it.' });
+  }
+  if (wallet === state.wallet) $('ms-owners').append(line);
 }
 
 // Allowances the wallet's address gave (only possible before it was set up): their spenders can take

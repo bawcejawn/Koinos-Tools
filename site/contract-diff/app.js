@@ -52,7 +52,7 @@ function showResult(a, b, title) {
   box.className = `answer ${r.level === 'warning' ? 'danger' : r.level === 'changed' || r.level === 'unknown' ? 'unsure' : 'good'}`;
   const head = r.level === 'warning' ? 'Look closely: this change gives the contract more power.'
     : r.level === 'changed' ? 'These are different.' : r.level === 'unknown' ? 'Could not compare: the code of one side could not be read.' : 'No difference found.';
-  box.replaceChildren(el('p', {}, el('strong', { text: head })), ...r.notes.map((n) => el('p', { text: n })));
+  box.replaceChildren(el('p', { class: 'dev-big', text: head }), ...r.notes.map((n) => el('p', { text: n })));
   const details = $('details');
   details.replaceChildren();
   const sizeText = r.size.change == null ? `Size: ${kb(r.size.a)} and ${kb(r.size.b)}.`
@@ -191,6 +191,14 @@ $('pick').addEventListener('submit', (e) => {
   showResult(a, b, `${a.label} → ${b.label}`);
 });
 
+for (const b of document.querySelectorAll('[data-try]')) {
+  b.addEventListener('click', () => {
+    $('first').value = b.dataset.try;
+    $('second').value = '';
+    run(b.dataset.try, '');
+  });
+}
+
 addContractPicker([$('first'), $('second')]);
 
 // ?a=1...&b=1... opens straight to a comparison (shareable links).
@@ -199,6 +207,9 @@ const startA = params.get('a');
 const startB = params.get('b') ?? '';
 if (startA && KOINOS_ADDRESS.test(startA)) {
   $('first').value = startA;
-  if (KOINOS_ADDRESS.test(startB)) $('second').value = startB;
+  if (KOINOS_ADDRESS.test(startB)) {
+    $('second').value = startB;
+    $('two').open = true;
+  }
   run(startA, KOINOS_ADDRESS.test(startB) ? startB : '');
 }

@@ -46,15 +46,16 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste the address or site into <strong>Is it reported?</strong> to see if it is on the list.</li>
+      <li>Paste the address or site into <strong>Is it a known scam?</strong> to see if it is on the list.</li>
       <li>Not there? Pick what it is and the kind of scam, then press <strong>Open the report form</strong>.</li>
       <li>GitHub opens with the report filled in. Add what happened and press <strong>Create issue</strong> (a free GitHub account is needed).</li>
+      <li>No GitHub account? Press <strong>Copy a warning</strong> and paste it in the group where you saw the scam. It warns people there, but it does not reach our list.</li>
       <li>We check it by hand. Once confirmed, it appears below and in the wallet scanner.</li>
     </ol>
     <p class="notice safe">Never write a private key or seed phrase in a report: reports are public. Only the address or site, what it is and the kind of scam are ever copied to this list.</p>
 
-    <section aria-label="Is it reported?">
-      <h2>Is it reported?</h2>
+    <section class="app-card" aria-label="Is it a known scam?">
+      <h2>Is it a known scam?</h2>
       <div class="form">
         <label for="q">Address or website</label>
         <div class="row">
@@ -67,8 +68,8 @@
     </section>
 
     <section class="app-card" aria-label="Report it">
-      <h2>Report it</h2>
-      <p class="where">Reports go to this project's public GitHub page. Opening the form sends nothing by itself.</p>
+      <h2>Report a scam</h2>
+      <p class="where"><strong>You need a free GitHub account</strong> to add it to our list: reports are public, and a person checks each one. No account? Press <strong>Copy a warning</strong> and paste it where people will see it.</p>
       <div class="form">
         <label for="kind">What is it?</label>
         <select id="kind">
@@ -89,7 +90,9 @@
           <option value="rug-pull">Rug pull (makers took the money)</option>
           <option value="other">Something else</option>
         </select>
-        <button id="open" type="button">Open the report form</button>
+        <p class="actions"><button id="open" type="button">Open the report form</button>
+          <button id="copy-warning" type="button" class="secondary">Copy a warning</button></p>
+        <p class="hint">Nothing is sent until you press Create issue on GitHub.</p>
       </div>
       <p id="report-status" class="result" role="status" aria-live="polite"></p>
       <p class="hint">Before you report, you can check it: <a data-check="contract-safety" data-param="address" href="../contract-safety/">Is this contract safe?</a> · <a data-check="official-links" data-param="link" href="../official-links/">Official links</a> · <a data-check="wallet-scanner" data-param="address" href="../wallet-scanner/">Wallet safety scanner</a></p>

@@ -3,6 +3,7 @@
 
 import { checkLink, owns, projectOfContract, validateDirectory, parseSite } from '../lib/tools/official-links/src/official-links.js';
 import { reportLine } from '../lib/tools/report-scam/src/report-scam.js';
+import { showMessage } from './message.js';
 import { REPORTS_MISSING, reports } from './reports.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,8 +46,17 @@ function check() {
   const text = ui.link.value.trim();
   ui.verdict.hidden = true;
   if (!directory) return say('The list did not load. Reload the page.', 'bad');
-  if (!text) return say('Paste a link first, or tap an example.', 'bad');
+  if (!text) return say('Paste a link or a message first, or press an example.', 'bad');
   say(reports ? '' : REPORTS_MISSING, reports ? '' : 'warn');
+  // One box: anything with a space or a new line in it is a message, the rest is one link or address.
+  if (/\s/.test(text)) {
+    try {
+      showMessage(ui.verdict, text, directory, reports);
+    } catch (e) {
+      say(e.message, 'bad');
+    }
+    return undefined;
+  }
   if (ADDRESS.test(text)) {
     const report = reports?.get(text);
     if (report) return showVerdict('reported', `${reportLine(report)} Do not send to it or approve it.`);
@@ -73,7 +83,12 @@ function renderProjects() {
 }
 
 ui.check.addEventListener('click', check);
-ui.link.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+// Enter checks a single link; in a message it starts a new line, as in any big box.
+ui.link.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || /\s/.test(ui.link.value.trim())) return;
+  e.preventDefault();
+  check();
+});
 $('demos').addEventListener('click', (event) => {
   const b = event.target.closest('[data-demo]');
   if (!b) return;

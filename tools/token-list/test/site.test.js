@@ -18,7 +18,7 @@ test('the page opens with What it is / Why it matters / How to use it', () => {
   const at = ['What it is', 'Why it matters', 'How to use it'].map((h) => page.indexOf(`<h2>${h}</h2>`));
   assert.ok(at.every((i) => i > 0), JSON.stringify(at));
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  assert.ok(at[2] < page.indexOf('<h2>Check a token</h2>'));
+  assert.ok(at[2] < page.indexOf('<h2>Is this the real token?</h2>'));
 });
 
 test('list and chain data are shown as text only, with no key fields', () => {
@@ -76,7 +76,8 @@ test('the page explains every tier, including what was NOT checked, and has a ta
   for (const tier of ['Verified', 'Known code', 'Unreviewed']) assert.match(page, new RegExp(`<strong[^>]*>${tier}</strong>`));
   assert.match(page, /What we did <em>not<\/em> check/);
   assert.match(page, /Nobody pays to be listed/);
-  for (const id of ['tokens', 'tokens-known', 'tokens-unreviewed', 'lookalikes']) assert.match(page, new RegExp(`<tbody id="${id}">`));
+  assert.match(page, /<ul id="tokens" class="token-cards">/);
+  for (const id of ['tokens-known', 'tokens-unreviewed', 'lookalikes']) assert.match(page, new RegExp(`<tbody id="${id}">`));
   assert.match(app, /byTier\('known-code'\)/);
   assert.match(app, /byTier\('unreviewed'\)/);
   // A token that is not verified is never shown with the green "Real" mark.

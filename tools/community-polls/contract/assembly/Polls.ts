@@ -1,4 +1,4 @@
-// Koinos Tools community polls (template "koinos-tools-polls/1"). MIT licensed.
+// Koinos Tools community polls (template "koinos-tools-polls/2"). MIT licensed.
 //
 // One contract per community. Its owner asks questions; every wallet gives each question one thumbs up or down.
 //  - Free except Mana: no fee, and the contract never holds or moves tokens.
@@ -9,19 +9,20 @@
 //              that, so anyone can call recount(voter, item) to read that balance again (a wallet holding none
 //              loses its vote). The totals are advisory: they are as fresh as the last recount.
 //  - The owner can hand the owner role to another wallet (propose_owner, then accept_owner signed by it).
-//  - New code needs TWO keys: the owner announces it (announce_upgrade); after a 24-hour notice (so voters see the
-//    warning first: audit AB-034), within the next 24 hours, ONE upload paid by the owner wallet AND signed by the
-//    poll address's own key. Nobody can act as the poll otherwise.
+//  - The code is sealed for good: nobody can upload new code to a poll or act as it, not even its owner or its own
+//    key. A newer version means a new poll.
+//  - Set-up refuses an address that holds records from other code, and saves its transaction, so anyone can check
+//    that every vote counted here was cast here.
 //
 // Rebuilt for Koinos Tools from the design of Carl's (bawcejawn) A Few Pools Roadmap votes contract: the two voting
-// modes, the rule that locks at the first vote, recount, the owner hand-over and the two-key upgrade. The one-time
+// modes, the rule that locks at the first vote, recount and the owner hand-over. The one-time
 // initialize signed by the contract key comes from that contract (released under MIT for Koinos Tools, 2026-12-05);
 // the reentrancy lock and the direct-call check follow the Koinos Tools DAO voting contract.
 
-import { System, Storage, Protobuf, Arrays, Crypto, authority, chain, value } from "@koinos/sdk-as";
+import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
 import { polls } from "./proto";
 
-export const TEMPLATE = "koinos-tools-polls/1";
+export const TEMPLATE = "koinos-tools-polls/2";
 
 const NONE: u32 = 0;
 const UP: u32 = 1;
@@ -30,14 +31,11 @@ const ONE_WALLET: u32 = 0;
 const TOKEN_BALANCE: u32 = 1;
 
 const MAX_LIST: u32 = 50;
-const UPGRADE_NOTICE_MS: u64 = 24 * 3600 * 1000; // an announced upload waits this long, so the page warning shows first
-const UPGRADE_WINDOW_MS: u64 = 24 * 3600 * 1000;
 const BALANCE_OF: u32 = 0x5c721497;
 
 const SETTINGS_SPACE_ID = 0;
 const ITEMS_SPACE_ID = 1;   // id (8 bytes, big endian) -> item
 const VOTES_SPACE_ID = 2;   // id + voter -> choice
-const UPGRADE_SPACE_ID = 3; // when the owner last announced an upgrade (0 = none)
 const LOCK_SPACE_ID = 4;
 
 function isAddress(a: Uint8Array): bool {
@@ -88,9 +86,6 @@ export class Polls {
   );
   votes: Storage.Map<Uint8Array, polls.choice> = new Storage.Map(
     this.contractId, VOTES_SPACE_ID, polls.choice.decode, polls.choice.encode, () => new polls.choice()
-  );
-  upgrade: Storage.Obj<polls.uint64> = new Storage.Obj(
-    this.contractId, UPGRADE_SPACE_ID, polls.uint64.decode, polls.uint64.encode, () => new polls.uint64()
   );
   lock: Storage.Obj<polls.busy_lock> = new Storage.Obj(
     this.contractId, LOCK_SPACE_ID, polls.busy_lock.decode, polls.busy_lock.encode, () => new polls.busy_lock()
@@ -171,23 +166,6 @@ export class Polls {
     System.event("polls.settings_event", Protobuf.encode(s, polls.settings.encode), imp);
   }
 
-  _upgradeInfo(at: u64): polls.upgrade_info {
-    const u = new polls.upgrade_info();
-    u.announced_at = at;
-    u.allowed_from = at == 0 ? 0 : at + UPGRADE_NOTICE_MS;
-    u.allowed_until = at == 0 ? 0 : at + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS;
-    return u;
-  }
-
-  _setUpgrade(at: u64, impacted: Uint8Array[]): polls.upgrade_info {
-    const v = new polls.uint64();
-    v.value = at;
-    this.upgrade.put(v);
-    const u = this._upgradeInfo(at);
-    System.event("polls.upgrade_event", Protobuf.encode(u, polls.upgrade_info.encode), impacted);
-    return u;
-  }
-
   // Moves one wallet's vote on one question from `was` to (choice, weight), keeping the totals right.
   _apply(it: polls.item, voter: Uint8Array, was: polls.choice, choice: u32, weight: u64): polls.choice {
     if (choice == NONE) weight = 0;
@@ -244,16 +222,23 @@ export class Polls {
     return this.votes.get(voteKey(args.item, args.voter))!;
   }
 
-  get_upgrade(): polls.upgrade_info {
-    return this._upgradeInfo(this.upgrade.get()!.value);
-  }
-
   // ---------- set up ----------
 
   initialize(args: polls.initialize_args): polls.empty_object {
     this._enter();
     const s = this.settings.get()!;
     System.require(s.owner.length == 0, "already set up");
+    const none = new Uint8Array(0);
+    System.require(
+      s.name.length == 0 && s.pending_owner.length == 0 && s.template.length == 0 && s.item_count == 0 &&
+      s.setup_transaction.length == 0 && s.setup_height == 0 && this.items.getNext(none) == null && this.votes.getNext(none) == null,
+      "this address already holds data from other code: make the poll on a NEW, empty account"
+    );
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the poll with all three 'authorizes' options on, so its key can never act for it"
+    );
     System.require(this._signedByContractKey(), "set up needs the poll address's own signature (the deploy transaction)");
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
     System.require(isAddress(args.owner) && !Arrays.equal(args.owner, this.contractId), "owner must be another Koinos address, not the poll itself");
@@ -261,6 +246,8 @@ export class Polls {
     n.name = args.name;
     n.owner = args.owner;
     n.template = TEMPLATE;
+    n.setup_transaction = txId();
+    n.setup_height = System.getHeadInfo().head_topology!.height;
     this.settings.put(n);
     this._exit();
     this._settingsEvent(n, new Uint8Array(0));
@@ -360,8 +347,7 @@ export class Polls {
     return s;
   }
 
-  // The offered wallet takes the owner role. Any announced upgrade is cancelled, so the old owner's
-  // announcement can't be used under the new owner.
+  // The offered wallet takes the owner role.
   accept_owner(): polls.settings {
     this._enter();
     const s = this._ready();
@@ -371,49 +357,16 @@ export class Polls {
     s.owner = s.pending_owner;
     s.pending_owner = new Uint8Array(0);
     this.settings.put(s);
-    const hadUpgrade = this.upgrade.get()!.value != 0;
     this._exit();
     this._settingsEvent(s, old);
-    if (hadUpgrade) this._setUpgrade(0, [this.contractId, old, s.owner]);
     return s;
   }
 
-  // ---------- upgrades: two keys ----------
+  // ---------- sealed ----------
 
-  announce_upgrade(): polls.upgrade_info {
-    this._enter();
-    const s = this._requireOwner();
-    const now = this._now();
-    this._exit();
-    return this._setUpgrade(now > 0 ? now : 1, [this.contractId, s.owner]);
-  }
-
-  cancel_upgrade(): polls.upgrade_info {
-    this._enter();
-    const s = this._requireOwner();
-    this._exit();
-    return this._setUpgrade(0, [this.contractId, s.owner]);
-  }
-
-  // Uploaded with all three authorizes_* switches on. Nobody can call contracts or send transactions as the poll
-  // (it holds nothing). New code only inside an announced window, in a transaction PAID BY THE OWNER WALLET and
-  // signed by the poll address's own key; one announcement allows one upload.
+  // Uploaded with all three authorizes_* switches on, and the answer is always no: nobody can call contracts, send
+  // transactions or upload new code as the poll (it holds nothing).
   authorize(args: authority.authorize_arguments): authority.authorize_result {
-    // only the chain itself asks; a direct call to authorize can't use up the owner's announcement
-    if (System.getCaller().caller_privilege != chain.privilege.kernel_mode) return new authority.authorize_result(false);
-    if (args.type == authority.authorization_type.contract_upload) {
-      const a = this.upgrade.get()!.value;
-      const now = this._now();
-      // never in the announcing transaction or its notice period (AB-034)
-      if (a == 0 || now < a + UPGRADE_NOTICE_MS || now > a + UPGRADE_NOTICE_MS + UPGRADE_WINDOW_MS) return new authority.authorize_result(false);
-      const s = this.settings.get()!;
-      if (s.owner.length == 0) return new authority.authorize_result(false);
-      const payer = System.getTransactionField("header.payer");
-      if (!payer || !Arrays.equal(payer.bytes_value, s.owner)) return new authority.authorize_result(false);
-      if (!this._signedByContractKey()) return new authority.authorize_result(false);
-      this._setUpgrade(0, [this.contractId, s.owner]);
-      return new authority.authorize_result(true);
-    }
     return new authority.authorize_result(false);
   }
 

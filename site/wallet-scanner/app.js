@@ -23,7 +23,7 @@ const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURICompone
 const $ = (id) => document.getElementById(id);
 const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'), tokens: $('tokens'),
-  scan: $('scan'), exampleFix: $('example-fix'), exampleClean: $('example-clean'),
+  scan: $('scan'), exampleFix: $('example-fix'),
   status: $('status'), results: $('results'), verdict: $('verdict'), findings: $('findings'),
   health: $('health'), healthValue: $('health-value'), healthLabel: $('health-label'),
   healthNote: $('health-note'), healthCheer: $('health-cheer'), healthNext: $('health-next'), healthOwner: $('health-owner'),
@@ -92,7 +92,6 @@ ui.network.addEventListener('change', () => {
 });
 ui.scan.addEventListener('click', () => scan());
 ui.exampleFix.addEventListener('click', () => showExample('fix'));
-ui.exampleClean.addEventListener('click', () => showExample('clean'));
 ui.owner.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') scan();
 });
@@ -142,7 +141,8 @@ async function scan() {
       }[p.step] ?? 'Working…'),
     });
     render(report, choice);
-    if (matchMedia('(max-width: 700px)').matches) ui.health.scrollIntoView({ block: 'start' }); // on a phone the answer is below the screen
+    // On a phone the answer is below the screen. One frame later: the example above it has left by then (shell.js).
+    if (matchMedia('(max-width: 700px)').matches) requestAnimationFrame(() => ui.health.scrollIntoView({ block: 'start' }));
     say(`Scan done: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, 'ok');
   } catch (error) {
     say(plainError(error, 'The scan could not run: '), 'bad');
@@ -161,7 +161,7 @@ function showExample(kind) {
       { level: 'warning', kind: 'allowance', title: 'A known app may spend your VHP (no limit).', detail: 'Example only. Cancel it when you no longer use the app.' },
     ];
   render({
-    example: true,
+    example: kind,
     owner: 'Example only',
     verdict: verdict(findings),
     findings,
@@ -194,7 +194,8 @@ function paintHealth(report, choice) {
   const enc = encodeURIComponent(report.owner) + (choice === 'local' ? '&network=local' : '');
   const allowed = report.allowanceRows.length;
   ui.healthNext.replaceChildren(actions(report.example
-    ? [{ label: '🛡️ Scan a real wallet', primary: true, onClick: () => { ui.results.hidden = true; say(''); ui.owner.focus(); } }]
+    ? [{ label: '🛡️ Scan a real wallet', primary: true, onClick: () => { ui.results.hidden = true; say(''); ui.owner.focus(); } },
+      report.example === 'clean' ? null : { label: 'See an all-clear example', onClick: () => showExample('clean') }]
     : [
       allowed ? { label: `✋ See and cancel ${allowed === 1 ? 'the allowance' : `${allowed} allowances`}`, href: `../allowances/?address=${enc}`, primary: true } : null,
       { label: '💼 See holdings', href: `../portfolio/?address=${enc}` },

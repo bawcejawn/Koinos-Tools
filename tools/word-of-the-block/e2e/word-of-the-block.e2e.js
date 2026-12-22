@@ -88,6 +88,28 @@ test('word-of-the-block page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('the first guess can be typed while the word is still on its way; Enter waits for it', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    let open;
+    const gate = new Promise((r) => { open = r; });
+    const slow = Object.fromEntries(Object.entries(c.answers).map(([k, a]) => [k, async (...args) => { await gate; return typeof a === 'function' ? a(...args) : a; }]));
+    await pretendNode(page, { site, answers: slow });
+    await page.clock.setFixedTime(NOW);
+    await page.goto(base);
+    await page.waitForSelector('#keys button');
+    assert.match(await page.textContent('#status'), /on its way/);
+    await page.keyboard.type(wrong[1]);
+    await page.keyboard.press('Enter');
+    assert.match(await page.textContent('#status'), new RegExp(`${wrong[1].toUpperCase()} is in`));
+    await page.keyboard.press('Backspace'); // already in: nothing changes
+    assert.equal(await page.locator('#board .is-right, #board .is-near, #board .is-no').count(), 0);
+    open();
+    await page.waitForFunction(() => /Guess 2 of 6/.test(document.querySelector('#status').textContent));
+    assert.equal((await page.locator('#board .word-row').first().locator('.word-cell').allTextContents()).join('').toLowerCase(), wrong[1]);
+    await context.close();
+  });
+
   await t.test('just after midnight the word is still being locked; no node answers: one plain message', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();

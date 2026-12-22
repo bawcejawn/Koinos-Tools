@@ -4,7 +4,7 @@
 // read code (portfolio, liquidity positions, names, wallet history).
 
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
-import { KOIN, VHP, profileActions, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
+import { KOIN, VHP, profileActions, profileSentence, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
 import { readHistoryPage } from '../lib/tools/wallet-history/src/history.js';
 import { readPortfolio, formatUsd } from '../lib/tools/portfolio/src/portfolio.js';
 import { splitSpam } from '../lib/tools/portfolio/src/spam.js';
@@ -75,6 +75,7 @@ function drawActions() {
 
 function drawHead() {
   const { profile: p, named } = current;
+  $('headline').textContent = profileSentence(p, { holds: p.koin === null || p.koin === undefined ? null : coins(p.koin), producer: Boolean(named) });
   $('who').replaceChildren(el('span', { class: 'addr', text: p.address }), ' ', copyButton(p.address, 'Copy', 'copy'));
   const badges = [];
   if (viewer && viewer === p.address) badges.push(el('span', { class: 'pill pill-ok', text: 'You' }));
@@ -82,6 +83,11 @@ function drawHead() {
   if (named || p.activity.blocks > 0) badges.push(el('span', { class: 'pill pill-live', text: named?.kind === 'pool' ? 'Block producer (pool)' : 'Block producer' }));
   if (p.owned.length) badges.push(el('span', { class: 'pill', text: `Runs ${p.owned.length} contract${p.owned.length === 1 ? '' : 's'}` }));
   $('badges').replaceChildren(...badges);
+  // The link opens this same page: only the public address is in it.
+  const link = new URL('./', location.href);
+  link.searchParams.set('address', p.address);
+  if (ui.network.value === 'local') link.searchParams.set('network', 'local');
+  $('share-row').replaceChildren(copyButton(link.href, 'Copy a link to this profile', 'secondary'));
 }
 
 function drawBalance(p) {

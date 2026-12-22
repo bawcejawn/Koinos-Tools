@@ -20,6 +20,7 @@
   <meta name="description" content="A one-page profile to share: @name, address, QR code, links and a tip button, instead of a long address.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -78,6 +79,9 @@
     </section>
 
     <section id="make" aria-label="Make a card">
+      <h2>What should your card say?</h2>
+      <div class="try-it">
+      <div id="card-form">
       <div class="form">
         <label for="address">Your Koinos address</label>
         <input id="address" data-wallet-cta data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
@@ -90,13 +94,16 @@
         <label for="bio">About you (optional)</label>
         <input id="bio" type="text" maxlength="140" autocomplete="off" placeholder="Fresh bread every Saturday. KOIN welcome!">
       </div>
+      <details id="links-box">
+      <summary>Add links to your shop or social pages (optional)</summary>
       <fieldset class="kcard-link-inputs">
-        <legend>Links (optional, https only)</legend>
+        <legend>Up to 4 links, https only</legend>
         <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 1">
         <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 2">
         <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 3">
         <input class="link-input" type="url" maxlength="200" autocomplete="off" placeholder="https://..." aria-label="Link 4">
       </fieldset>
+      </details>
       <div class="form">
         <label for="color">Colour</label>
         <select id="color">
@@ -109,6 +116,20 @@
         </select>
         <button id="make-card" type="button">Make my card</button>
       </div>
+        <p id="make-status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <figure id="look" class="sample live" data-typed="Your card so far" aria-label="What your card will look like">
+        <figcaption class="sample-tag">Example card</figcaption>
+        <div id="look-card" class="kcard kcard-purple">
+          <p id="look-name" class="kcard-name"></p>
+          <p id="look-bio" class="kcard-bio"></p>
+          <canvas id="look-qr" class="kcard-qr" width="150" height="150" aria-hidden="true" hidden></canvas>
+          <p class="kcard-address"><code id="look-address"></code></p>
+          <ul id="look-links" class="kcard-links" hidden></ul>
+          <span class="look-button kc">Pay me</span>
+        </div>
+      </figure>
+      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -117,7 +138,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="make-status" class="result" role="status" aria-live="polite"></p>
       <div id="made" class="kcard-made" hidden>
         <p><strong>Your card is ready.</strong> Anyone with this link sees it:</p>
         <div class="code"><button type="button" class="copy" data-copy="made-link">Copy</button><pre id="made-link"></pre></div>

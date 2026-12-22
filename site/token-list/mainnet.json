@@ -118,6 +118,18 @@
         }
       ],
       "checked": "2026-12-11"
+    },
+    {
+      "codeSha256": "9c35766d6f9497caa0715f78ca9069fefd3b3a182bd68923a1232b234e0c2575",
+      "name": "Koinos Tools launch token template /3 (build 7)",
+      "note": "Tax at most 10%, only goes down. Same options as build 6. Launches only on an address with no old data and saves its set-up, so a token launched with locked code can prove its supply (check it on the Launch a token page). No freeze or blacklist.",
+      "sources": [
+        {
+          "name": "Koinos Tools launch token code and tests",
+          "url": "https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/token-launch"
+        }
+      ],
+      "checked": "2026-12-22"
     }
   ],
   "tokens": [

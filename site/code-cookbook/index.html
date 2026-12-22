@@ -20,6 +20,7 @@
   <meta name="description" content="43 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -54,13 +55,20 @@
     <p class="notice safe">No recipe asks for a private key or seed phrase. Sends take a signer: in a browser, the person's wallet.</p>
 
     <section class="app-card" aria-label="Recipes">
-      <h3>Setup</h3>
-      <div class="code"><button type="button" class="copy" data-copy="setup">Copy</button><pre id="setup">// npm install koilib@10.0.0
-import { Contract, Provider, Signer, Transaction, utils } from 'koilib';</pre></div>
+      <h2>What do you want your code to do?</h2>
       <div class="form">
         <label for="find">Find a recipe</label>
         <input id="find" type="search" placeholder="balance, approve, events…" autocomplete="off" spellcheck="false" maxlength="80">
       </div>
+      <p class="dev-row" id="popular"><span>Most used:</span>
+        <button type="button" class="chip" data-recipe="balance">Read a balance</button>
+        <button type="button" class="chip" data-recipe="send">Send a token</button>
+        <button type="button" class="chip" data-recipe="kondor-signer">Use Kondor</button>
+        <button type="button" class="chip" data-recipe="call-contract">Call any contract</button>
+        <button type="button" class="chip" data-recipe="why-failed">Explain a failed send</button></p>
+      <h3>Every recipe needs these two lines once</h3>
+      <div class="code"><button type="button" class="copy" data-copy="setup">Copy</button><pre id="setup">// npm install koilib@10.0.0
+import { Contract, Provider, Signer, Transaction, utils } from 'koilib';</pre></div>
       <nav id="groups" class="contents-parts" aria-label="Groups"></nav>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <p id="none" class="result" hidden>No recipe matches. Try one word, like "send" or "Mana".</p>

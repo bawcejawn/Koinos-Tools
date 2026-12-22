@@ -33,7 +33,7 @@ import {
   TEMPLATE_SHA256, buildKoinosDeployOperations, deployKoinosHtlc, findKoinosLock, readKoinosHtlc, readKoinosLock, sendKoinosAction,
 } from '../src/koinos.js';
 import {
-  checkMakerLock, checkOffer, checkTakerLock, decodeBackup, decodeOffer, encodeOffer, hashOf, newSecret, secretFromTakerLock, takerDeadline,
+  checkMakerLock, checkOffer, checkTakerLock, decodeBackup, decodeOffer, encodeBackup, encodeOffer, hashOf, newSecret, secretFromTakerLock, takerDeadline,
 } from '../src/swap.js';
 import * as koinosLib from '../src/koinos.js';
 import { claimSwap, payOutSwap } from '../src/claim.js';
@@ -1023,7 +1023,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     // 1. the maker (Alice) locks 7 TKN on Koinos for Bob and asks 0.25 ETH on the EVM chain
     const maker = await openPage(A, EA);
     await maker.page.goto(`${base}/cross-chain-swap/?steps=all`);
-    assert.equal(await maker.page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await maker.page.locator('.tool-side h2').first().textContent(), 'What it is');
     await setNodes(maker.page);
     await connect(maker.page);
     await maker.page.selectOption('#give-chain', 'koinos-local');
@@ -1249,6 +1249,65 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.ok((await readEvmBalance(evm.url, NATIVE, EB)) > ethB2 + E18 / 10n - E18 / 100n, 'Bob got 0.1 ETH on the first chain (less gas)');
     assert.deepEqual(m2.errors, []);
     assert.deepEqual(t2.errors, []);
+
+    // 7. a claim the block reverted, one whose block can't be read, and one sent to a node that goes dead: never "Done",
+    // and the "press Claim again right away" warning always shows, because the secret may be public. (The browser gets
+    // changed answers; on the chain the claim itself lands.)
+    const claimNow = async (page, done) => { // the first press arms the button, the second opens the wallet
+      if (await page.isVisible('#risk-ok') && !(await page.isChecked('#risk-ok'))) await page.check('#risk-ok');
+      await page.click('#actions button:text-is("Claim")');
+      await waitFor(page, 'action-status', /^Press "Claim" again/);
+      await page.click('#actions button:text-is("Claim")');
+      await waitFor(page, 'action-status', done).catch(async (e) => { throw new Error(`waiting for ${done}, the page said: ${await page.textContent('#action-status')}`, { cause: e }); });
+    };
+    for (const [answer, words] of [
+      ['reverted', /It failed on chain, so nothing changed .*insufficient rc.* Your claim was sent, so your secret may be public now: press Claim again right away/],
+      ['unreadable', /It was sent \(transaction 0x[0-9a-f]+\), but the result is not confirmed\. Claiming again is safe.*press Claim again right away/],
+      ['dead', /It was sent \(transaction 0x[0-9a-f]+\), but the result is not confirmed\. Claiming again is safe.*press Claim again right away/],
+    ]) {
+      const secret = newSecret();
+      const hashlock = await hashOf(secret);
+      const rA = await sendEvm(EA, buildEvmLock(E, { receiver: EB, token: NATIVE, amount: E18 / 100n, hashlock, deadlineMs: (await evmNow(evm.url)) + 48 * HOUR }));
+      const idA = lockIdFromReceipt(rA.receipt, E);
+      const offer = checkOffer({
+        v: 1, give: { chain: 'evm-31337', contract: E, token: NATIVE, amount: String(E18 / 100n) }, want: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(E8) },
+        makerReceive: A, takerReceive: EB, hashlock, makerLock: String(idA), makerDeadline: (await readEvmLock(evm.url, E, idA)).deadline,
+      });
+      const theirs = await sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'lock', args: { sender: B, receiver: A, token: KOIN, amount: E8, hashlock, deadline: takerDeadline(offer.makerDeadline, await kNow()) } });
+      await finalKoinos(theirs.lock.createdAt); // a first claim waits for a final block (AB-110)
+      const p = await openPage(A, EA);
+      await p.page.goto(`${base}/cross-chain-swap/?steps=all&offer=${encodeOffer(offer)}&taker=${theirs.lock.id}`);
+      await setNodes(p.page, null);
+      await connect(p.page);
+      await p.page.click('#open');
+      await waitFor(p.page, 'swap-box', /You are looking at this swap/);
+      await p.page.click('summary:has-text("load my swap backup")');
+      await p.page.fill('#backup-text', await encodeBackup({ secret, offer }));
+      await p.page.click('#load-backup');
+      await p.page.waitForSelector('#actions button:text-is("Claim")');
+      let submitted = false;
+      const nodeRoute = nodeUrl.replace(/\/?$/, '/**');
+      await p.page.route(nodeRoute, async (route) => {
+        const body = route.request().postData() ?? '';
+        if (submitted && answer === 'dead') return route.abort();
+        if (body.includes('chain.submit_transaction') && !body.includes('"broadcast":false')) submitted = true; // not the free test run
+        if (!submitted || !body.includes('block_store.get_blocks_by_height') || !body.includes('"return_receipt":true')) return route.fallback();
+        if (answer === 'unreadable') return route.abort();
+        const response = await route.fetch();
+        const json = await response.json();
+        for (const b of json.result?.block_items ?? []) for (const x of b.receipt?.transaction_receipts ?? []) Object.assign(x, { reverted: true, logs: ['transaction reverted: insufficient rc'] });
+        return route.fulfill({ response, json });
+      });
+      await claimNow(p.page, words);
+      assert.ok(submitted, answer);
+      assert.doesNotMatch(await p.page.textContent('#action-status'), /Done|Nothing was sent|Look it up|Check for it/, answer);
+      assert.equal(await p.page.locator('#actions button:text-is("Claim")').count(), 1, 'Claim is still there to press again');
+      // the next press: while the node is still dead the warning stays; once it answers, the claim is seen to have landed
+      if (answer === 'dead') await claimNow(p.page, /You sent a claim for this swap before, so your secret may be public now: press Claim again right away/);
+      await p.page.unroute(nodeRoute);
+      await claimNow(p.page, /^Done: you got the coins at/);
+      await p.page.close();
+    }
 
     // a broken or tampered link is refused in plain words
     await taker.page.fill('#link', `${base}/cross-chain-swap/?offer=eyJ2IjoxfQ`);

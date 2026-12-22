@@ -56,6 +56,8 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Bug bounty board">
+      <h2>Get paid for finding a bug</h2>
+      <div class="try-it">
       <div class="form">
         <label for="show">Show</label>
         <select id="show">
@@ -63,6 +65,14 @@
           <option value="all">All, with closed ones</option>
         </select>
         <a class="button" id="post" href="https://github.com/bawcejawn/Koinos-Tools/issues/new">Post a bounty</a>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <figure class="sample" id="example" aria-label="An example bounty, not a real one">
+        <figcaption class="sample-tag">Example, not a real bounty</figcaption>
+        <p class="sample-big">Up to 5,000 KOIN</p>
+        <p>Sam's Swap pays for bugs in its pool contract. The money is already set aside, and anyone can check it.</p>
+        <ul><li><strong>Coins can be stolen</strong><span>5,000 KOIN</span></li><li><strong>Coins can get stuck</strong><span>1,000 KOIN</span></li><li><strong>A wrong number shows</strong><span>100 KOIN</span></li></ul>
+      </figure>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -72,7 +82,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="bounties" class="bounties"></div>
       <p class="notice warn"><strong>Never post a bug in public</strong>, not on GitHub, Telegram or Discord: someone could
         use it before it is fixed. Use the project's private contact.</p>

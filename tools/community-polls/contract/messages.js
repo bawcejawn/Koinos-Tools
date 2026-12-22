@@ -3,7 +3,7 @@
 // this file, and tools/community-polls/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/community-polls/contract';
-export const TITLE = 'Koinos Tools community polls (koinos-tools-polls/1)';
+export const TITLE = 'Koinos Tools community polls (koinos-tools-polls/2)';
 export const PACKAGE = 'polls';
 export const CLASS = 'Polls';
 export const NAME = 'community-polls';
@@ -19,7 +19,9 @@ export const MESSAGES = {
 
   // set once, in the deploy transaction (signed by the poll's own address)
   initialize_args: [[1, 'name', 'string'], [2, 'owner', 'address']],
-  settings: [[1, 'name', 'string'], [2, 'owner', 'address'], [3, 'pending_owner', 'address'], [4, 'template', 'string'], [5, 'item_count', 'uint64']],
+  // setup_transaction / setup_height: the deploy transaction, so anyone can check the poll started empty
+  settings: [[1, 'name', 'string'], [2, 'owner', 'address'], [3, 'pending_owner', 'address'], [4, 'template', 'string'], [5, 'item_count', 'uint64'],
+    [6, 'setup_transaction', 'bytes'], [7, 'setup_height', 'uint64']],
 
   // mode 0 = one wallet, one vote; mode 1 = a vote counts the voter's balance of `token` (advisory: anyone can recount)
   open_args: [[1, 'question', 'string'], [2, 'link', 'string'], [3, 'mode', 'uint32'], [4, 'token', 'address']],
@@ -38,7 +40,6 @@ export const MESSAGES = {
   // one wallet's vote: value 0, 1 or 2; weight = how much it counts (1 in mode 0)
   choice: [[1, 'value', 'uint32'], [2, 'weight', 'uint64']],
   vote_event: [[1, 'item', 'uint64'], [2, 'voter', 'address'], [3, 'choice', 'uint32'], [4, 'weight', 'uint64']],
-  upgrade_info: [[1, 'announced_at', 'uint64'], [2, 'allowed_until', 'uint64'], [3, 'allowed_from', 'uint64']],
 };
 
 // [name, argument, return, read only, description]
@@ -47,7 +48,6 @@ export const METHODS = [
   ['get_item', 'id_args', 'item', true, 'One question, its rule and its thumbs up and down'],
   ['get_items', 'list_args', 'items', true, 'Questions by number (up to 50); start 0 = from the first or the newest'],
   ['get_vote', 'voter_args', 'choice', true, 'One wallet\'s vote on a question and how much it counts'],
-  ['get_upgrade', 'empty_object', 'upgrade_info', true, 'When the owner announced new code, and until when it may be uploaded (0 = none)'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set the name and owner once, in the deploy transaction (signed by the poll address)'],
   ['open_item', 'open_args', 'item', false, 'Owner: open a new question for votes, with its rule'],
   ['set_rule', 'rule_args', 'item', false, 'Owner: change a question\'s rule, only before its first vote'],
@@ -55,13 +55,10 @@ export const METHODS = [
   ['recount', 'voter_args', 'choice', false, 'Anyone: read a voter\'s token balance again on a token-weighted question'],
   ['propose_owner', 'address', 'settings', false, 'Owner: offer the owner role to another wallet (empty cancels)'],
   ['accept_owner', 'empty_object', 'settings', false, 'The offered wallet takes the owner role'],
-  ['announce_upgrade', 'empty_object', 'upgrade_info', false, 'Owner: allow ONE upload of new code from 24 hours from now, for 24 hours, which also needs the poll address\'s signature'],
-  ['cancel_upgrade', 'empty_object', 'upgrade_info', false, 'Owner: close the upload window'],
 ];
 
 export const EVENTS = {
   'polls.item_event': 'item',
   'polls.vote_event': 'vote_event',
   'polls.settings_event': 'settings',
-  'polls.upgrade_event': 'upgrade_info',
 };

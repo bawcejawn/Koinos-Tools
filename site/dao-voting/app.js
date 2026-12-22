@@ -76,13 +76,15 @@ function fillContract() {
   if (mainnet && DEPLOYMENTS.mainnet) $('dao-contract').value = DEPLOYMENTS.mainnet;
   else if (mainnet) $('dao-contract').value = '';
   $('dao-contract').readOnly = mainnet && !!DEPLOYMENTS.mainnet;
+  if (DEPLOYMENTS.mainnet) { // once the contract is up, the top line says so by itself
+    $('where').className = 'where good';
+    $('where').textContent = 'Votes are recorded on Koinos mainnet. You approve each step in your own wallet.';
+  }
+  $('contract-fold').querySelector('details').open = !mainnet || !DEPLOYMENTS.mainnet; // folded only once there is nothing to pick or paste
   $('contract-note').textContent = mainnet
-    ? DEPLOYMENTS.mainnet ? 'The shared DAO contract on Koinos mainnet, filled in for you.' : 'The shared DAO contract is not on Koinos mainnet yet. Try the local test chain meanwhile.'
-    : 'Paste the shared DAO contract of this test chain (or upload one at the bottom of the page).';
+    ? DEPLOYMENTS.mainnet ? '' : 'The shared DAO contract is not on Koinos mainnet yet. Pick the local test chain above to practise.'
+    : 'On a test chain, paste its shared DAO contract above (or upload one at the bottom of the page).';
 }
-
-// The page says "not on mainnet yet" until the shared DAO contract is listed.
-if (DEPLOYMENTS.mainnet) $('mainnet-note').textContent = '🔌 Works on Koinos mainnet with your own wallet. To practise with fake coins, pick Local test chain in step 1.';
 
 function contractAddress() {
   const address = $('dao-contract').value.trim();
@@ -119,7 +121,7 @@ function forgetDao() {
 
 function daoNumber() {
   const text = $('dao').value.trim();
-  if (!/^\d{1,19}$/.test(text) || BigInt(text) === 0n) throw new Error('Type a DAO number, like 1 (or press All DAOs).');
+  if (!/^\d{1,19}$/.test(text) || BigInt(text) === 0n) throw new Error('Type a DAO number, like 1 (or press Show the list).');
   return BigInt(text);
 }
 
@@ -385,7 +387,7 @@ $('list-daos').addEventListener('click', () => run('setup-status', async () => {
 
 // AB-139: 50 junk DAOs made in one go can't hide the real ones: "Older DAOs" reads on from the last one shown.
 $('older-daos').addEventListener('click', () => run('setup-status', async () => {
-  if (!state.daosFrom) throw new Error('Press All DAOs first.');
+  if (!state.daosFrom) throw new Error('Press Show the list first.');
   await showDaos(state.daosFrom.net, state.daosFrom.address, true);
 }));
 

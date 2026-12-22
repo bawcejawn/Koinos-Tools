@@ -51,13 +51,17 @@ describe('every page', { concurrency: 4 }, () => {
         page.on('pageerror', (e) => problems.push(String(e)));
         try {
           await page.goto(base + path, { waitUntil: 'load' });
+          // The shell moves the explaining headings: on a busy computer that can take longer than the pause below.
+          if (toolPages.has(path.replace(/\/$/, ''))) await page.waitForSelector('body.shell-ready');
           await page.waitForTimeout(800);
           const { overflow, headings } = await page.evaluate(() => ({
             overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-            headings: [...document.querySelectorAll('main h2')].slice(0, 3).map((h) => h.textContent.trim()),
+            headings: [...document.querySelectorAll('main .tool-side h2, main .tool-main h2')].filter((h) => h.closest('.tool-side') || h.textContent.trim() === 'How to use it').sort((a, b) => Boolean(b.closest('.tool-side')) - Boolean(a.closest('.tool-side'))).slice(0, 3).map((h) => h.textContent.trim()),
           }));
           assert.deepEqual(problems, []);
           assert.ok(overflow <= 1, `the page scrolls sideways by ${overflow}px`);
+          // the three explaining headings stay in this order in the "How it works" strip; on a few
+          // guides (local test chain) the steps are the tool itself, so they stay in the main part
           if (toolPages.has(path.replace(/\/$/, ''))) assert.deepEqual(headings, ['What it is', 'Why it matters', 'How to use it']);
         } finally {
           await context.close();
@@ -113,6 +117,45 @@ test('phone: Home shows "What do you want to do?" on the first screen, and a fam
     await page.waitForSelector('.family-tabs');
     const cut = await page.evaluate(() => { const t = document.querySelector('.family-tabs'); return t.scrollWidth - t.clientWidth; });
     assert.ok(cut <= 1, `the tabs hide ${cut}px past the edge`);
+  } finally {
+    await context.close();
+  }
+});
+
+// Found in review, 2026-12-22: on a phone the example picture sat between the button and its message, so a press
+// seemed to do nothing. Every page with an example beside its form is pressed here with the form as it opens.
+const PRESS = {
+  'gift-links': ['#send-check', '#send-status'], 'pay-links': ['#make-link', '#make-status'], 'wallet-proof': ['#connect', '#connect-status'],
+  'koincity-stakes': ['#show', '#status'], 'koinos-card': ['#make-card', '#make-status'], 'liquidity-positions': ['#show', '#status'],
+  'tax-report': ['#make', '#status'], 'wallet-profile': ['#check', '#status'], 'wallet-history': ['#show', '#status'],
+  'mana-budget': ['#check', '#status'], 'mana-calculator': ['#show-mana', '#status'], 'tip-jar': ['#make-jar', '#make-status'],
+  'split-bill': ['#calc-go', '#calc-status'], 'proof-of-when': ['#review', '#review-status'],
+};
+test('phone: the message of a press shows right by its button', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    for (const [id, [button, message]] of Object.entries(PRESS)) {
+      await page.goto(`${base}${id}/${id === 'proof-of-when' ? '?step=2' : ''}`);
+      await page.waitForTimeout(400);
+      await page.click(button);
+      await page.waitForFunction((m) => document.querySelector(m).textContent.trim() !== '', message, { timeout: 15_000 })
+        .catch(() => assert.fail(`${id}: no message after the press`));
+      const gap = await page.evaluate(([b, m]) => {
+        const [x, y] = [b, m].map((s) => document.querySelector(s).getBoundingClientRect());
+        return y.height ? y.top - x.bottom : null;
+      }, [button, message]);
+      assert.ok(gap !== null, `${id}: the message is on screen, not in a folded part`);
+      assert.ok(gap >= 0 && gap < 200, `${id}: the message is ${Math.round(gap)}px below its button`);
+      // A transaction id in the message, and the picture gone (as after an answer): still no wider than the phone.
+      const wide = await page.evaluate((m) => {
+        document.querySelector(m).textContent = `Sent in transaction 0x1220${'ab12'.repeat(20)}.`;
+        for (const s of document.querySelectorAll('.sample')) s.hidden = true;
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      }, message);
+      assert.ok(wide <= 1, `${id}: a long message makes the page ${wide}px too wide`);
+    }
   } finally {
     await context.close();
   }
@@ -233,8 +276,10 @@ test('address book: a saved book that cannot be read is kept, offered as a downl
       }
     }, newer);
     await page.goto(`${base}address-book/`);
-    await page.waitForSelector('#book-status a[download]');
-    assert.match(await page.textContent('#book-status'), /could not be read/);
+    await page.waitForSelector('#book-problem a[download]');
+    assert.match(await page.textContent('#book-problem'), /could not be read/);
+    assert.ok(await page.isVisible('#target'), 'said above the check too: without the book a look-alike can be missed');
+    await page.click('#jobs [data-pane="book"]');
     await page.fill('#entry-address', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL');
     await page.fill('#entry-label', 'x');
     await page.click('#save');
@@ -308,7 +353,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
   const page = await context.newPage();
   const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
   try {
-    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'dao-voting/', 'raffle/', 'cross-chain-swap/']) {
+    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'raffle/', 'cross-chain-swap/']) {
       await page.goto(`${base}${path}`);
       await page.waitForSelector('nav.wizard-nav');
       const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
@@ -334,7 +379,28 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
     await page.goto(`${base}dao-voting/?proposal=1`);
     await page.waitForSelector('nav.wizard-nav');
-    assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step (after Make a new DAO)');
+    assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step');
+    assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: /, 'and picks the Vote job');
+    // a page with jobs asks first, then shows only that job's steps
+    await page.goto(`${base}dao-voting/`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+    assert.deepEqual(await shown(), [], 'nothing until a job is picked');
+    assert.equal(await page.isVisible('nav.wizard-nav'), false);
+    for (const [name, last, picksDao] of [['vote', 2, true], ['ask', 3, true], ['make', 1, false]]) {
+      await page.click(`nav.jobs [data-name="${name}"]`);
+      assert.equal(await page.getAttribute(`nav.jobs [data-name="${name}"]`, 'aria-pressed'), 'true');
+      assert.equal(await page.locator('nav.jobs [aria-pressed="true"]').count(), 1);
+      assert.deepEqual(await shown(), [0], name);
+      assert.match(await page.textContent('.wizard-count'), /^Step 1 of 2: /);
+      assert.equal(await page.isVisible('#dao'), picksDao, `${name}: asks for a community only when it needs one`);
+      assert.equal(await page.isVisible('#network'), true, 'which network is in sight while the contract is not on mainnet');
+      assert.equal(await page.locator('.wizard-chips button:visible').count(), 2);
+      await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      assert.deepEqual(await shown(), [last], name);
+    }
+    await page.goto(`${base}dao-voting/?steps=all`);
+    await page.waitForTimeout(200);
+    assert.equal((await shown()).length, 4, '?steps=all shows every step');
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');
@@ -429,7 +495,7 @@ test('Connect wallet: flip between the wallet\'s accounts without disconnecting'
   }
 });
 
-test('website around every tool: top bar, crumbs, the tool before the About panel on phones, more tools, footer', async () => {
+test('website around every tool: top bar, crumbs, the tool before How it works, more tools, footer', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.goto(`${base}portfolio/`);
@@ -445,11 +511,31 @@ test('website around every tool: top bar, crumbs, the tool before the About pane
     await page.fill('.site-search input', 'portfolio');
     await page.keyboard.press('Enter');
     await page.waitForURL(/portfolio\//);
-    // phones: the About panel starts folded, so the tool is on the first screen
+    // the tool comes first, at full width; "How it works" follows it, one press away
+    const top = (s) => page.locator(s).first().evaluate((e) => e.getBoundingClientRect().top + scrollY);
+    assert.ok(await top('.tool-main') < await top('aside.tool-side'), 'the tool before How it works');
+    assert.ok(await top('p.notice.safe') < await top('aside.tool-side'), 'the safety line stays out of the strip');
+    await page.click('.how-link');
+    await page.waitForFunction(() => { const r = document.querySelector('#how-it-works').getBoundingClientRect(); return r.top >= 40 && r.top < innerHeight; });
+    // code for developers is one folded line outside the developer pages, and stays whole on them
+    assert.equal(await page.locator('details.code-fold:not([open]) pre').count() > 0, true);
+    await page.goto(`${base}code-cookbook/`);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.locator('details.code-fold').count(), 0);
+    // the example answer is labelled, and leaves as soon as the page shows a real one
+    await page.goto(`${base}portfolio/`);
+    await page.waitForSelector('body.shell-ready');
+    assert.match(await page.textContent('.sample'), /Example, not your wallet/);
+    await page.$eval('.sample', (s) => { document.getElementById(s.dataset.until).hidden = false; });
+    await page.waitForFunction(() => document.querySelector('.sample').hidden);
+    // the network choice sits below the button
+    assert.ok(await top('details.advanced:has(#network)') > await top('#check, #show, .tool-main button[type="button"]'));
+    // phones: the tool's own box is on the first screen
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${base}portfolio/`);
     await page.waitForSelector('body.shell-ready');
-    assert.equal(await page.locator('details.about-box[open]').count(), 0);
+    assert.ok(await top('.tool-main') < 420, `the tool starts high on a phone (${await top('.tool-main')})`);
+    assert.ok(await top('.tool-main') < await top('aside.tool-side'));
     // the hub keeps its own layout but gets the bar and footer
     await page.goto(base);
     await page.waitForSelector('body.shell-ready');

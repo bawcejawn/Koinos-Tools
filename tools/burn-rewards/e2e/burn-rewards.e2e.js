@@ -74,6 +74,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(mine, /blocks a day|a block about every/);
     assert.match(mine, /lowers your most Mana by 10,000 Mana/);
     const own = mine.match(/about ([\d.,]+) KOIN if you never/)[1];
+    await page.click('#more-choices > summary');
     await page.selectOption('#how', 'pool');
     await page.fill('#fee', '10');
     await page.click('#calc button[type=submit]');
@@ -95,6 +96,7 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('an address: uses its VHP, links the Mana calculator, catches typos', async () => {
     const { page, errors } = await open();
     await page.waitForSelector('#producers tr');
+    await page.click('#more-choices > summary');
     await page.fill('#who', PRODUCERS[2]);
     await page.click('#calc button[type=submit]');
     await page.waitForSelector('#mine p');

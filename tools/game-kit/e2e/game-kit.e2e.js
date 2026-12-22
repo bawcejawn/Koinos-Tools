@@ -68,6 +68,16 @@ test('game-kit page', { timeout: 5 * 60_000 }, async (t) => {
     const node = await pretendNode(page, { site, answers: answers({ name: 'Bakery <dash>', player, board }) });
     await page.goto(base);
     assert.equal(await page.inputValue('#board'), String(weekBoard(Date.now())));
+    // the example game first: three days in a row earn the badge, with no node asked
+    for (let day = 1; day <= 3; day += 1) {
+      await page.click('#practice-check');
+      if (day < 3) await page.click('#practice-sleep');
+    }
+    assert.match(await page.textContent('#practice-says'), /earned the 3-day badge/);
+    assert.equal(await page.locator('#practice-badges .won').count(), 1);
+    await page.click('#practice-score');
+    assert.equal(await page.locator('#practice-board .me').count(), 1);
+    assert.equal(node.calls.length, 0);
     await page.fill('#game', G);
     await page.fill('#address', ME);
     await page.fill('#board', '2900');

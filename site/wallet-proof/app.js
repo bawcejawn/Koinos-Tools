@@ -5,7 +5,8 @@
 // The address book (koinos-tools.address-book.v1) is only read, in ONE place: bookStorage().
 
 import {
-  challengeLink, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof, verifyProof,
+  LIMITS, challengeLink, cleanText, newChallenge, proofLink, proofMessage, readChallengeLink, readProofLink, signProof,
+  verifyProof,
 } from '../lib/tools/wallet-proof/src/proof.js';
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
 import { kondorAccounts, usingPocket } from '../assets/wallet.js';
@@ -86,24 +87,24 @@ function withTimeout(promise, ms, message) {
 $('connect').addEventListener('click', async () => {
   show('prove');
   if (usingPocket()) {
-    say('prove-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
+    say('connect-status', 'You connected Pocket Signer: make the proof there, under "Prove this wallet is yours". Anyone can check its link on this page.');
     return;
   }
   if (!window.kondor) {
-    say('prove-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
+    say('connect-status', 'Kondor was not found. Install the Kondor extension (link below), reload this page, and try again.', 'bad');
     return;
   }
-  say('prove-status', 'Waiting for Kondor… pick the account you want to prove.');
+  say('connect-status', 'Waiting for Kondor… pick the account you want to prove.');
   try {
     const accounts = await withTimeout(kondorAccounts(), 120_000, 'Kondor did not answer. Install or unlock Kondor, reload this page and try again.');
     const address = Array.isArray(accounts) ? accounts.map((a) => a?.address).find((a) => ADDRESS.test(String(a))) : undefined;
     if (!address) throw new Error('Kondor did not share an account.');
     state.connected = address;
     $('connect').textContent = `Connected: ${address.slice(0, 6)}…${address.slice(-4)}`;
-    say('prove-status', 'Connected. Add a note, check the message, then press Sign.', 'ok');
+    say('connect-status', 'Connected. Check the message, then press Sign.', 'ok');
     preview();
   } catch (e) {
-    say('prove-status', String(e?.message ?? e).slice(0, 200), 'bad');
+    say('connect-status', String(e?.message ?? e).slice(0, 200), 'bad');
   }
 });
 
@@ -159,22 +160,31 @@ $('make-challenge').addEventListener('click', () => {
 
 async function check() {
   const expect = $('expect').value.trim();
-  const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: $('expect-name').value });
-  // Green only with your own challenge code in it: without it, a proof could be an old one someone copied.
+  const name = cleanText($('expect-name').value, LIMITS.asker); // the same cleaning the check uses: blanks are no name
+  const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: name });
+  const missing = [name ? '' : 'your name', expect ? '' : 'the code you gave'].filter(Boolean).join(' and ');
+  const todo = r.proof?.asker && r.proof?.challenge ? `Type ${missing} below.` : 'It names nobody or has no code: ask for a new one with a challenge link.';
+  // Green only with your own challenge code AND your own name in it: without the code a proof could be an old one
+  // someone copied; without the name, someone could have passed your code on to the real owner (AB-140).
   const [kind, words] = !r.ok ? ['danger', '❌ Do not trust this proof']
-    : r.fresh ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
-      : ['unsure', '⚠️ Signed by this wallet, but not yet proof it was made for you. Type the code you gave below.'];
+    : r.fresh && name ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
+      : ['unsure', `⚠️ Signed by this wallet, but not yet proof it was made for you. ${todo}`];
   $('verdict').className = `answer ${kind}`;
   $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
-  $('findings').replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level === 'good' ? 'info' : f.level}`, text: f.text })));
   const p = r.proof;
+  // Which wallet, for whom, when and the note stay in sight, under the line that says if it is proven.
+  if (p) {
+    $('verdict').append(
+      el('p', {}, r.ok ? 'Wallet: ' : 'The wallet it names: ', el('span', { class: 'addr', text: p.address })),
+      el('p', { text: `Made for ${p.asker ? `"${p.asker}"` : 'nobody named'}, ${p.signed.toLocaleString()}${p.note ? `. Their note: “${p.note}”` : ''}` }));
+  }
+  // Anything to watch out for stays in sight; the checks that passed say the same as the line above, so they fold.
+  $('findings').replaceChildren(...r.findings.filter((f) => f.level !== 'good').map((f) => el('li', { class: `finding level-${f.level}`, text: f.text })));
+  $('checked').replaceChildren(...r.findings.filter((f) => f.level === 'good').map((f) => el('li', { text: `✓ ${f.text}` })));
+  $('proof-more').hidden = !p;
   const rows = [];
   if (p) {
-    rows.push(['Wallet', p.address]);
-    rows.push(['Made for', p.asker || 'nobody named']);
-    if (p.note) rows.push(['Note', p.note]);
     rows.push(['Challenge code', p.challenge || 'none']);
-    rows.push(['Signed', p.signed.toLocaleString()]);
     const storage = bookStorage();
     const book = storage ? (await loadBook(storage)).book : { entries: [] };
     const known = book.entries.find((e) => e.address === p.address);
@@ -183,6 +193,14 @@ async function check() {
   $('details').replaceChildren(...rows.map(([k, v]) => el('li', {}, el('strong', { text: `${k}: ` }), v)));
 }
 $('recheck').addEventListener('click', () => check());
+// A verdict is about the name and code it was checked with: other words need a new check.
+for (const id of ['expect-name', 'expect']) {
+  $(id).addEventListener('input', () => {
+    if (!$('verdict').classList.contains('good')) return;
+    $('verdict').className = 'answer unsure';
+    $('verdict').replaceChildren(el('p', {}, el('strong', { text: 'You changed the name or code. Press Check again.' })));
+  });
+}
 
 // ---- start ----
 
@@ -198,6 +216,7 @@ try {
     $('challenge').value = asked.challenge;
     $('for').value = asked.asker;
     $('asked').hidden = false;
+    $('more-box').open = true; // the code they gave is in there
     // AB-140: say who asked, so a request someone passed on to you is easy to spot.
     $('asked').replaceChildren(el('p', { text: `${asked.asker ? `"${asked.asker}"` : 'Someone'} asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their name and code are filled in below, and go in the proof. Only sign if ${asked.asker ? 'they' : 'the person'} asked you directly.` }));
     show('prove');

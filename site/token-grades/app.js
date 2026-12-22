@@ -105,6 +105,7 @@ function draw() {
   ui.status.textContent = picked.length === 0
     ? 'No token matches. Clear the search or tap a lit grade to see more.'
     : `${filter ? `${picked.length.toLocaleString('en-US')} of ` : ''}${state.tokens.length.toLocaleString('en-US')} tokens · ${graded.toLocaleString('en-US')} graded so far${newest ? `, the newest ${ago(newest, state.now)}` : ''}.`;
+  $('ungraded').hidden = state.tokens.some((t) => t.letter);
   ui.status.className = 'result';
 }
 

@@ -20,6 +20,7 @@
   <meta name="description" content="A drop-in connect button for apps: spots a missing Kondor or Koin Vault, stops waiting after a few seconds and says what to do.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -49,7 +50,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Try it below: press <strong>Connect wallet</strong>. With Kondor you see your address; without it, the plain message.</li>
+      <li>Try it: press <strong>Connect wallet</strong>. With Kondor you see your address; without it, the plain message.</li>
       <li>Starting a new app? The <a href="../starter-app/">Starter app</a> has this button built in: use that and stop here.</li>
       <li>Have an app? Put these two files in its folder:
         <a href="../lib/tools/connect-button-kit/src/connect-button-kit.js" download>connect-button-kit.js</a> (the button) and
@@ -60,9 +61,12 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. The button only asks your wallet for its public address.</p>
 
     <section class="kit-demo" aria-label="Try the connect button">
-      <h3>Try it</h3>
+      <h2>Does your Connect button ever spin forever?</h2>
+      <p>This one never does. Press it: with Kondor you see your address, without it you see what to do next.</p>
       <div id="demo" class="kit-box"></div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
+      <h3>What people see, whatever happens</h3>
+      <div id="endings" class="endings"></div>
     </section>
 
     <h2>Code example</h2>

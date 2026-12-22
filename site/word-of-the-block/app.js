@@ -18,7 +18,8 @@ if (params.get('network') === 'local') {
 }
 const ROWS = ['qwertyuiop', 'asdfghjkl', '>zxcvbnm<']; // > is Enter, < is Backspace
 const FLIP_MS = 1100; // the last tile has turned
-const state = { day: null, answer: null, game: null, rec: null, typed: '', ticket: 0 };
+const state = { day: null, answer: null, game: null, rec: null, typed: '', ticket: 0, early: false, waiting: false };
+// early: the word is still being read, and the first guess can be typed already; waiting: Enter was pressed on it
 let retryTimer = 0;
 
 function say(text, kind = '') {
@@ -36,7 +37,7 @@ function save(rec) {
 function drawBoard(fresh = -1) {
   const board = $('board');
   board.replaceChildren();
-  const now = state.game?.done ? -1 : state.game?.guesses.length ?? -1;
+  const now = state.game?.done ? -1 : state.game?.guesses.length ?? (state.early ? 0 : -1);
   for (let i = 0; i < TRIES; i += 1) {
     const row = document.createElement('li');
     row.className = `word-row${i === fresh ? ' is-new' : ''}`;
@@ -106,17 +107,21 @@ async function start() {
   state.rec = load();
   state.game = null;
   state.typed = '';
+  state.waiting = false;
+  state.early = !state.rec.games[state.day]; // a game already begun waits for its colours
   $('day').textContent = `Today: ${dateOf(state.day)} (UTC)`;
   $('end').hidden = true;
-  $('keys').hidden = true;
-  $('legend').hidden = true;
+  $('keys').hidden = !state.early;
+  $('legend').hidden = !state.early;
   $('retry').hidden = true;
   drawBoard();
-  say('Reading today\'s word from the chain…');
+  if (state.early) drawKeys();
+  say(state.early ? 'Type your first guess. Today\'s word is on its way from the chain…' : 'Reading today\'s word from the chain…');
   try {
     const found = await findDayBlock(createReader({ network: $('network').value }), state.day);
     if (my !== state.ticket) return;
     if (!found.ready) {
+      stopEarly();
       say(`${found.why === 'locking'
         ? 'Today\'s word is being locked on chain (a few minutes after midnight UTC).'
         : 'The chain has not reached today yet.'} This checks again by itself.`, 'warn');
@@ -128,18 +133,42 @@ async function start() {
     state.answer = answer;
     $('proof').textContent = `Picked by block ${found.seed.height.toLocaleString('en-US')} (${found.seed.id}), the last block of ${dateOf(state.day - 1)}.`;
     state.game = state.rec.games[state.day] ?? newGame(state.day);
+    state.early = false;
+    if (state.game.guesses.length) state.typed = '';
     drawBoard();
     drawKeys();
     drawEnd();
     say(state.game.done ? '' : `Guess ${state.game.guesses.length + 1} of ${TRIES}. Try any five-letter word.`);
+    if (state.waiting) { state.waiting = false; guess(); }
   } catch (e) {
     if (my !== state.ticket) return;
+    stopEarly();
     say(`The word did not load: ${plainError(e, '')}`, 'bad');
     $('retry').hidden = false;
   }
 }
 
+// The word can't be read now: put the keys away, so nobody types into a game that can't answer.
+function stopEarly() {
+  state.early = false;
+  state.waiting = false;
+  state.typed = '';
+  $('keys').hidden = true;
+  $('legend').hidden = true;
+  drawBoard();
+}
+
 function guess() {
+  if (!state.game) { // Enter before the word is here
+    if (state.typed.length < LENGTH) {
+      say('Five letters, please.', 'bad');
+      pop($('board').children[0], 'is-shake');
+      return undefined;
+    }
+    state.waiting = true;
+    say(`${state.typed.toUpperCase()} is in. It gets its colours as soon as today's word is here…`);
+    return undefined;
+  }
   if (dayOf(Date.now()) !== state.day && !state.game.guesses.length) return start(); // the day changed before the first guess
   const r = play(state.game, state.typed, state.answer);
   if (r.error) {
@@ -165,7 +194,7 @@ function guess() {
 }
 
 function press(key) {
-  if (!state.game || state.game.done) return;
+  if (state.game ? state.game.done : !state.early || state.waiting) return;
   if (key === 'Enter') return void guess();
   const before = state.typed;
   if (key === 'Backspace') state.typed = state.typed.slice(0, -1);

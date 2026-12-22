@@ -2,12 +2,12 @@
 // "Open the report form" opens a new GitHub issue in a new tab, filled in, for the person to send themselves.
 // Everything from the file or the person is shown as text (textContent), never as HTML.
 
-import { REASON_WORDS, cleanTarget, findReport, indexReports, reportUrl, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
+import { REASON_WORDS, cleanTarget, findReport, indexReports, reportUrl, validateReports, warningText } from '../lib/tools/report-scam/src/report-scam.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
   q: $('q'), status: $('status'), list: $('reports'), updated: $('updated'),
-  kind: $('kind'), target: $('target'), reason: $('reason'), open: $('open'), reportStatus: $('report-status'),
+  kind: $('kind'), target: $('target'), reason: $('reason'), open: $('open'), copyWarning: $('copy-warning'), reportStatus: $('report-status'),
 };
 const KIND_WORDS = { token: 'Token', contract: 'Contract', wallet: 'Wallet', site: 'Website' };
 const ISSUES = 'https://github.com/bawcejawn/Koinos-Tools/issues/';
@@ -93,17 +93,37 @@ async function load() {
   }
 }
 
-function openForm() {
+// What the form holds, or null after saying what is missing.
+function readForm() {
   const kind = ui.kind.value;
   const target = cleanTarget(kind, ui.target.value);
-  if (!target) {
-    return say(ui.reportStatus, kind === 'site' ? 'Paste the website\'s address, like scam-site.com.' : 'Paste the Koinos address (it starts with 1).', 'bad');
+  if (target) return { kind, target, reason: ui.reason.value };
+  say(ui.reportStatus, kind === 'site' ? 'Paste the website\'s address, like scam-site.com.' : 'Paste the Koinos address (it starts with 1).', 'bad');
+  return null;
+}
+
+// For people without a GitHub account: a warning to paste where the scam is going round. Nothing is sent.
+async function copyWarning() {
+  const report = readForm();
+  if (!report) return;
+  const text = warningText(report);
+  try {
+    await navigator.clipboard.writeText(text);
+    say(ui.reportStatus, 'Copied. Paste it in the group or chat where you saw the scam. It does not reach our list.', 'good');
+  } catch {
+    say(ui.reportStatus, `Your browser did not allow copying. Select this and copy it: ${text}`, 'warn');
   }
+}
+
+function openForm() {
+  const report = readForm();
+  if (!report) return;
+  const { kind, target, reason } = report;
   if (reports?.reports.some((r) => r.target === target)) {
     return say(ui.reportStatus, 'This one is already reported and checked. Thank you!', 'good');
   }
   // With noopener, window.open always returns null: GitHub never gets a handle on this page.
-  window.open(reportUrl({ kind, target, reason: ui.reason.value }), '_blank', 'noopener,noreferrer');
+  window.open(reportUrl({ kind, target, reason }), '_blank', 'noopener,noreferrer');
   say(ui.reportStatus, 'GitHub opened in a new tab. Add what happened, then press Create issue.', 'good');
 }
 
@@ -112,4 +132,5 @@ if (params.get('q')) ui.q.value = params.get('q').slice(0, 300);
 ui.q.addEventListener('input', show);
 ui.target.addEventListener('input', fitKind);
 ui.open.addEventListener('click', openForm);
+ui.copyWarning.addEventListener('click', copyWarning);
 load();

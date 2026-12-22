@@ -25,10 +25,6 @@ switch (call.entry_point) {
     out = Protobuf.encode(contract.get_vote(Protobuf.decode<polls.voter_args>(call.args, polls.voter_args.decode)), polls.choice.encode);
     break;
   }
-  case 0xec69cae1: { // get_upgrade
-    out = Protobuf.encode(contract.get_upgrade(), polls.upgrade_info.encode);
-    break;
-  }
   case 0x470ebe82: { // initialize
     out = Protobuf.encode(contract.initialize(Protobuf.decode<polls.initialize_args>(call.args, polls.initialize_args.decode)), polls.empty_object.encode);
     break;
@@ -55,14 +51,6 @@ switch (call.entry_point) {
   }
   case 0xdaae8834: { // accept_owner
     out = Protobuf.encode(contract.accept_owner(), polls.settings.encode);
-    break;
-  }
-  case 0x7b6cddd2: { // announce_upgrade
-    out = Protobuf.encode(contract.announce_upgrade(), polls.upgrade_info.encode);
-    break;
-  }
-  case 0x0b2f47bc: { // cancel_upgrade
-    out = Protobuf.encode(contract.cancel_upgrade(), polls.upgrade_info.encode);
     break;
   }
   case 0x4a2dbd90: { // authorize (the chain asks before new code is uploaded)

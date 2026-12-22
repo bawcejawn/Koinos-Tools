@@ -34,6 +34,8 @@ test('streak-garden page', { timeout: 5 * 60_000 }, async (t) => {
     await page.clock.install({ time: monday });
     await page.goto(base);
     assert.equal(await page.textContent('#stage'), 'Bare soil');
+    assert.deepEqual(await page.locator('#future b').allTextContents(), ['Day 7', 'Day 30', 'Day 100']);
+    assert.ok(await page.locator('#future li:last-child svg > *').count() > 1);
     assert.match(await page.textContent('#status'), /plant your seed/);
     await page.click('#water');
     assert.equal(await page.textContent('#stage'), 'Seed');

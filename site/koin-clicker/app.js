@@ -3,12 +3,13 @@
 // shown as text (textContent), never as HTML.
 
 import { newGame, tap, view, result, medalFor, readBest, daySeed, BEST_KEY, GAME_MS, MANA_MAX } from '../lib/tools/koin-clicker/src/koin-clicker.js';
-import { calm, confetti, loadResults, pop, saveResult, showAfter, sound, soundButton, todaysResult, weekStrip } from '../assets/play.js';
+import { beatOf, beatWords, calm, confetti, loadResults, pop, saveResult, showAfter, sound, soundButton, todaysResult, weekStrip, withBeat } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const ID = 'koin-clicker';
 const params = new URLSearchParams(location.search);
 const seedParam = /^\d{1,9}$/.test(params.get('seed') ?? '') ? Number(params.get('seed')) : null;
+const beat = beatOf(location.search, 999); // a friend's score to beat, from their link
 const HINT = $('status').textContent;
 let game = null;
 let timer = 0;
@@ -28,6 +29,8 @@ const allTime = () => Math.max(best(), ...Object.values(loadResults()[ID] ?? {})
 function showBest() {
   const b = best();
   const top = allTime();
+  $('beat').hidden = beat === null;
+  $('beat').textContent = `🤝 A friend scored ${beat}. Can you beat it?`;
   $('best').textContent = b ? `Today's best: ${b}${top > b ? ` · your record: ${top}` : ''}` : top ? `Your record: ${top}` : '';
 }
 function say(text, kind = '') {
@@ -71,6 +74,7 @@ function start() {
   $('end').hidden = true;
   $('start').hidden = true;
   $('best').textContent = '';
+  $('beat').hidden = true;
   $('coin').disabled = true;
   $('coin').classList.remove('is-gold');
   $('coin').textContent = 'KOIN';
@@ -149,11 +153,12 @@ function finish() {
   saveResult(ID, r.score, { now: startedAt, better: (now, old) => !Number.isInteger(old) || now > old });
   const { medal, next, toNext } = medalFor(r.score);
   $('final').textContent = `${medal ? `${medal.icon} ` : ''}${r.score} points`;
-  $('goal').textContent = (r.newBest ? 'New best today! ' : '') + (next ? `${toNext} more for ${next.icon} ${next.name.toLowerCase()}.` : 'The top medal. Nothing left to prove!');
+  const share = withBeat(r.share, r.score);
+  $('goal').textContent = (beat === null ? '' : `${beatWords(r.score, beat)} `) + (r.newBest ? 'New best today! ' : '') + (next ? `${toNext} more for ${next.icon} ${next.name.toLowerCase()}.` : 'The top medal. Nothing left to prove!');
   $('lesson').textContent = r.lesson;
-  $('share').textContent = r.share;
+  $('share').textContent = share;
   $('week').replaceChildren(weekStrip(ID, String));
-  showAfter($('after'), { game: ID, next: 'New gold moments', share: () => r.share });
+  showAfter($('after'), { game: ID, next: 'New gold moments', share: () => share });
   say('');
   $('game').classList.add('is-over');
   $('end').hidden = false;
@@ -163,6 +168,7 @@ function finish() {
   setTimeout(() => { $('again').disabled = false; }, 900);
   game = null;
   showBest();
+  $('beat').hidden = true;
   if (medal && r.newBest) { confetti(); sound('win'); } else sound('right');
 }
 

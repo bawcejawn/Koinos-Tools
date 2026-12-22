@@ -20,6 +20,7 @@
   <meta name="description" content="A printable lesson plan so teachers can use the picture book to teach how online money works and how to spot scams, with the scam text quiz as a class game.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -50,7 +51,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Pick a lesson below and press <strong>Print</strong> (or copy it into your own planner).</li>
+      <li>Pick a lesson and press <strong>Print</strong> (or copy it into your own planner).</li>
       <li>Open the picture book and the tools it names on the classroom screen. Try them once before class.</li>
       <li>Teach it: the plan has the minutes, the questions and the worksheet answers.</li>
     </ol>
@@ -58,7 +59,9 @@
       chain and keeps nothing. The book's practice wallet is enough for class: leave its real airdrop claims out.</p>
 
     <section class="lesson-plan" aria-label="Lessons">
-      <p class="actions no-print"><button type="button" id="print-all">Print all three lessons</button></p>
+      <h2 class="no-print">Which lesson do you want to teach?</h2>
+      <nav id="lesson-tiles" class="paths jobs no-print" aria-label="The lessons"></nav>
+      <p class="actions no-print"><button type="button" id="print-all" class="secondary">Print all three lessons</button></p>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="lessons"></div>
     </section>

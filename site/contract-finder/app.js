@@ -72,6 +72,7 @@ function render() {
 function setFilter(id) {
   filter = FILTERS[id] ? id : 'all';
   for (const b of ui.filters.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+  $('filter-now').textContent = FILTERS[filter].label.toLowerCase();
   shown = PAGE;
   render();
 }
@@ -86,6 +87,9 @@ ui.more.addEventListener('click', () => { shown += PAGE; render(); });
 for (const b of document.querySelectorAll('[data-try]')) {
   b.addEventListener('click', () => { ui.q.value = b.dataset.try; shown = PAGE; render(); ui.q.focus(); });
 }
+
+// A phone shows the first result, not two rows of buttons; a wide screen has room for both.
+$('filter-fold').open = matchMedia('(min-width: 700px)').matches;
 
 const params = new URLSearchParams(location.search);
 ui.q.value = (params.get('q') ?? '').slice(0, 80);

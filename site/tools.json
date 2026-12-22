@@ -1390,7 +1390,7 @@
       "number": 123,
       "name": "Boss raid",
       "icon": "🐉",
-      "tagline": "Everyone hits the giant monster once a day",
+      "tagline": "Hit the giant monster every day",
       "kind": "tool",
       "category": "play",
       "status": "live",
@@ -1451,7 +1451,7 @@
       "number": 128,
       "name": "Easter egg hunt",
       "icon": "🥚",
-      "tagline": "Find hidden eggs, win real tokens",
+      "tagline": "Find hidden eggs. Practice now, real ones soon",
       "kind": "tool",
       "category": "play",
       "status": "live",
@@ -1978,6 +1978,18 @@
       "summary": "A launch token's tax can go to a sealed tax splitter that shares it out by fixed shares forever: rewards for a staking pool, a wallet, or a burn. Anyone can run it once an hour; nobody can take the tax another way.",
       "page": "token-launch",
       "upgrades": "token-launch"
+    },
+    {
+      "id": "dao-wallet",
+      "number": 171,
+      "name": "DAO wallet",
+      "icon": "🏦",
+      "tagline": "Your group's shared money: it pays only what members vote for",
+      "kind": "tool",
+      "category": "create",
+      "status": "live",
+      "summary": "Your group's own wallet that nobody holds a key to. Members vote on each payment; after a yes and a time to object, anyone presses Pay. Caps stop one bad vote from emptying it.",
+      "page": "dao-wallet"
     }
   ]
 }

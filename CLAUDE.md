@@ -63,6 +63,7 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
+How a page should feel, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`.
 Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
 a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
 (`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words
@@ -76,7 +77,10 @@ app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `secti
 `site/assets/wizard.js` (class `app-card steps-app`), which shows one step at a time with a progress
 bar, step buttons and Back / Next; `?steps=all` shows every step (chain e2e tests use it), `?step=N`
 opens step N, `data-wizard-param` on a card opens it for links with that parameter, and
-`data-wizard-go` on a review or share box opens its step when it fills after a click. Say a thing once:
+`data-wizard-go` on a review or share box opens its step when it fills after a click. A page where different people come for different jobs (vote, ask, set up) opens with `nav.paths.jobs` tiles
+(`data-name`, `data-steps="1 3"`; parts for some jobs only carry `data-job`), and shows only the picked job's steps. Show what a
+result looks like before there is one with a `.sample` card, always labelled as an example (`data-until="<id>"` hides it when the
+real one shows). Never say "Works on mainnet" when the contract is not there. Say a thing once:
 safety notices hold only the "never asks for a key" line and what is special to the page. Every page loads
 `site/assets/wallet.js`: one "Connect wallet" spot in the header (Kondor for Koinos; MetaMask or similar
 for every EVM chain the cross-chain swap supports, listed in `EVM_CHAINS`). On a page with its own
@@ -96,7 +100,8 @@ it, the open group's tools as cards with icon, name and tagline under their sect
 contents and Pocket Signer: every page two clicks from anywhere, Carl 2026-12-09),
 a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
 (`contents/?group=<id>`: that group's sections as cards); Home shows the guide banners, "What do you want to do?" tiles,
-the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How moved into an "About this tool" side panel (folded on
+the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How in a "How it works" strip under it
+(one press from the tagline; code for developers folded at the end; "Advanced: network" below the button; same on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
@@ -318,7 +323,7 @@ npm run names:recheck # check the Nicknames contract on mainnet still answers as
 npm run test:pay-links # pay me links end to end: real payments with a memo on a local chain, a tampering wallet caught, plus its page and QR codes for any text (needs Docker)
 npm run test:split-bill # split the bill page in a browser, with a pretend node: split, who has paid, Pay my share links (needs Playwright's Chromium)
 npm run test:tip-jar # tip jar page in a browser, with a pretend node: the one-line button, picking a tip, the Pay me link it opens (needs Playwright's Chromium)
-npm run supporters-wall # the tip jar's supporters wall: who tipped the donate address 1 KOIN or more in the last 30 days, with @names (read only; run by hand: docs/ops/data-refresh.md)
+npm run supporters-wall # the tip jar's supporters wall: who tipped the donate address 1 KOIN or more in the last 30 days, with @names (read only; Carl's PC runner runs it: docs/ops/data-refresh.md)
 npm run test:wallet-proof # prove I own this wallet in a browser, with a stand-in Kondor: ask, sign, check, tampered proofs caught (needs Playwright's Chromium)
 npm run test:names    # name lookup and @name creation end to end, plus its page (needs Docker)
 npm run test:airdrop  # airdrop end to end: audit gate, batches sent on a local chain, plus its page (needs Docker)
@@ -416,7 +421,7 @@ npm run search-previews:image # redraw site/assets/share-card.png, the picture a
 npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
 npm run test:partner-links # Partner links: the page in a browser: every service labelled, links open safely, nothing read from outside (needs Playwright's Chromium)
-npm run weekly-challenge # set or keep this week's shared goal from This week on Koinos's file into site/weekly-challenge/data/challenge.json (no network; run by hand: docs/ops/data-refresh.md)
+npm run weekly-challenge # set or keep this week's shared goal from This week on Koinos's file into site/weekly-challenge/data/challenge.json (no network; Carl's PC runner runs it: docs/ops/data-refresh.md)
 npm run test:weekly-challenge # Weekly challenge in a browser with known files and a fake clock: goal, bar, help buttons, past weeks, a missing file, nothing read from a node (needs Playwright's Chromium)
 npm run test:classroom-pack # Classroom pack in a browser: three lessons, their links, Copy as text, printing one lesson, no node read (needs Playwright's Chromium)
 npm run sponsor-spots -- --issues <file> # the sponsor spots file: approved bookings and which are paid, from the tip address's history (read only; run by hand: docs/ops/data-refresh.md)
@@ -437,6 +442,8 @@ npm run test:bug-bounty # Bug bounty board: the page in a browser, with a preten
 npm run test:contract-playground # Contract playground: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run test:wallet-profile # Wallet profile: the page in a browser, with a pretend node (needs Playwright's Chromium)
+npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
+npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

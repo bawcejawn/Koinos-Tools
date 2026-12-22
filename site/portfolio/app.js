@@ -48,6 +48,7 @@ const goalSaid = () => `${goalKept ? 'Goal saved on this computer.' : 'Goal set,
 
 function rememberGoal(goal) {
   savedGoal = goal;
+  $('goal').open = true; // a goal someone set is never folded away
   goalKept = localStorage.setItem(GOAL_STORAGE_KEY, JSON.stringify({ name: goal.name, target: goal.target, unit: goal.unit }));
 }
 

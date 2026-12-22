@@ -7,7 +7,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, NETWORKS, OLD_BUILD_WARNING, TEMPLATE_SHA256, checkLockerAllowances, TOKEN_LOCK_ABI, buildAction, describeError, describeLock, formatAmount, listLocks, listPools,
   readLock, readPool, readStake, readToken, readTokenLock, depositStyle, tokenHasApprove, rewardsPerDay, bonusPerDay, describePoolOptions, sendAction, setupTokenLock, sha256Hex,
-  UNVERIFIED_RISK, unverifiedActionTokens, hasBlockKey,
+  UNVERIFIED_RISK, unverifiedActionTokens, hasBlockKey, needsPoolTotal,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { plainError } from '../assets/errors.js';
@@ -490,7 +490,8 @@ async function review() {
     const token = state.pending.token ?? tokenOf(kind, ctx);
     const info = token ? await tokenInfo(token) : null;
     const depositStyleNow = token ? await depositStyle(state.template, token, (t) => tokenHasApprove(conn().provider, t)) : undefined;
-    const built = await buildAction(kind, params, { ...ctx, locker: state.locker, wallet, nowMs: Date.now(), token: info, depositStyle: depositStyleNow });
+    const poolTotal = ['create_pool', 'loosen_pool_limits'].includes(kind) && await needsPoolTotal(conn().provider, token);
+    const built = await buildAction(kind, params, { ...ctx, poolTotal, locker: state.locker, wallet, nowMs: Date.now(), token: info, depositStyle: depositStyleNow });
     if (token) {
       try {
         const lt = await readLaunchToken(conn().nodeUrl, token);

@@ -93,6 +93,7 @@ async function load() {
     data = await readFromNodes();
     net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
     showNetwork();
+    if (!$('mine').childElementCount && $('burn').value.trim()) await work(); // the answer for the amount in the box, unasked
   } catch (e) {
     data = null;
     net = null;
@@ -139,7 +140,7 @@ async function work() {
     status.textContent = '';
     box.className = 'answer good';
     box.append(
-      el('p', {}, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
+      el('p', { class: 'answer-big' }, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
       el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
       el('p', { text: `With ${vhp(e.mine)}${held ? ` (${vhp(held)} you hold${burn ? ` + ${koin(burn)} burned` : ''})` : ''} you would hold ${formatPpm(e.sharePpm, 4)} of the VHP making blocks.` }),
       el('p', { text: e.blocksPerDay >= 1
@@ -161,6 +162,8 @@ $('calc').addEventListener('submit', (e) => {
   e.preventDefault();
   work();
 });
+// A connected wallet fills the address in the folded part: open it, so nobody wonders why VHP was added.
+for (const type of ['input', 'change']) $('who').addEventListener(type, () => { if ($('who').value.trim()) $('more-choices').open = true; });
 $('refresh').addEventListener('click', () => load());
 // Quick amounts: fill the box and work it out at once.
 for (const b of document.querySelectorAll('[data-burn]')) {

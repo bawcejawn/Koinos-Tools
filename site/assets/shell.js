@@ -3,8 +3,8 @@
 // gets it with no change to its own HTML:
 //  - a top bar: the site name, a menu per group of tools, a search box, "Get the app" and the wallet button;
 //  - a hero band with "Home › Group › Tool" above the tool's name;
-//  - the tool first: What it is, Why it matters and How to use it move into an "About this tool" side
-//    panel (a fold at the top on phones), so the tool itself is on the first screen;
+//  - the tool first, at full width: What it is, Why it matters and How to use it move into a "How it works" strip
+//    under it, so the tool itself is on the first screen; code for developers folds to one line at the end;
 //  - "More tools like this" cards and a footer with every group.
 // The page's HTML keeps its order (What / Why / How first: tests/tool-pages.test.js); only the layout
 // changes. Plain DOM, text only, no network: the tool list comes from site-map.js (made from tools.json).
@@ -449,8 +449,10 @@ export function familyTabs(tool, tools = TOOLS) {
       : make('a', { class: 'family-tab', href: href(`${t.page}/`), text: t.label }))));
 }
 
-// What it is, Why it matters and How to use it go into one side panel; the rest is the tool.
-function toolFirst(main) {
+// The tool gets the whole width and comes first. What it is, Why it matters and How to use it follow it as one
+// "How it works" strip (Carl, 2026-12-21: pages "feel like a block explorer"), a tap away from the header. The page's
+// HTML keeps its order (tests/tool-pages.test.js). A developer guide with nothing to press shows the strip first.
+function toolFirst(main, tool, header) {
   const intro = main.querySelector(':scope > div.intro');
   if (!intro) return;
   const side = [intro];
@@ -465,16 +467,64 @@ function toolFirst(main) {
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
   const about = make('details', { class: 'about-box', open: true },
-    make('summary', {}, make('span', { 'aria-hidden': 'true', text: 'ℹ️ ' }), 'About this tool'));
+    make('summary', { text: 'How it works' }));
   about.append(...side);
-  const aside = make('aside', { class: 'tool-side', 'aria-label': 'About this tool' }, about);
+  const aside = make('aside', { class: 'tool-side', id: 'how-it-works', 'aria-label': 'How it works' }, about);
+  const code = tool.category === 'developer' ? null : codeFold(main);
   const work = make('div', { class: 'tool-main' });
   work.append(...[...main.childNodes]);
-  main.append(work, aside);
+  networkLast(work);
+  // What an action costs in Mana, and that no key is ever asked for, stay right under the tool, never in a fold.
+  const upfront = side.filter((n) => n.matches('p.mana-line, p.notice.safe'));
+  const guide = tool.category === 'developer' && !work.querySelector('input, select, textarea, iframe, .kit-demo, button:not(.copy)');
+  main.append(...(guide ? [aside, work] : [work, ...upfront, aside]), ...[code].filter(Boolean));
   main.classList.add('with-side');
-  // Phones: the tool comes first, the guide waits folded at the top (one tap opens it).
-  if (matchMedia('(max-width: 900px)').matches) about.removeAttribute('open');
-  work.before(aside);
+  if (!guide) header?.querySelector('.tagline')?.append(' ', howLink(aside));
+}
+
+// "How it works ↓" at the end of the tagline. A button, not a #link: the address may carry data after # (a gift link's key).
+function howLink(aside) {
+  const b = make('button', { type: 'button', class: 'how-link', text: 'How it works ↓' });
+  b.addEventListener('click', () => {
+    aside.querySelector('details').open = true;
+    aside.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    aside.querySelector('summary').focus({ preventScroll: true });
+  });
+  return b;
+}
+
+// Most visitors do not write code: on every page outside Developers the "Code example" is one folded line at the end.
+function codeFold(main) {
+  const h = [...main.querySelectorAll(':scope > h2')].find((x) => /^Code example/.test(x.textContent.trim()));
+  if (!h) return null;
+  const parts = [];
+  for (let n = h.nextElementSibling; n && !n.matches('h2, section, details, script'); n = n.nextElementSibling) parts.push(n);
+  const fold = make('details', { class: 'code-fold' }, make('summary', { text: 'For developers: use this in your own code' }));
+  fold.append(...parts);
+  h.remove();
+  return fold;
+}
+
+// "Advanced: network" goes below the button people came for. Step cards of pages that sign keep theirs in place.
+function networkLast(work) {
+  for (const adv of work.querySelectorAll('details.advanced')) {
+    if (adv.closest('.step-card') || !adv.querySelector('select[id*="network"]')) continue;
+    const later = [];
+    for (let n = adv.nextElementSibling; n; n = n.nextElementSibling) later.push(n);
+    const last = later.filter((n) => n.matches('button, .row, .actions') || (n.matches('.form') && n.querySelector('button'))).pop();
+    last?.after(adv);
+  }
+}
+
+// An example answer beside the box (<... class="sample" data-until="results">) leaves once the page shows a real one.
+function sampleUntilResult(main) {
+  for (const sample of main.querySelectorAll('.sample[data-until]')) {
+    const real = document.getElementById(sample.dataset.until);
+    if (!real) continue;
+    const check = () => { sample.hidden = !real.hidden; };
+    new MutationObserver(check).observe(real, { attributes: true, attributeFilter: ['hidden'] });
+    check();
+  }
 }
 
 function moreTools(tool) {
@@ -557,7 +607,8 @@ export function startShell() {
     const tabs = familyTabs(tool);
     if (tabs) header.append(tabs);
   }
-  if (tool && main?.classList.contains('guide')) toolFirst(main);
+  if (tool) document.body.dataset.group = tool.category;
+  if (tool && main?.classList.contains('guide')) { toolFirst(main, tool, header); sampleUntilResult(main); }
   if (main) document.body.prepend(skipLink(main));
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));

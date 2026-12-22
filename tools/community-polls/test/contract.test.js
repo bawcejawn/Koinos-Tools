@@ -36,8 +36,8 @@ test('the page offers exactly the build CI makes', () => {
 });
 
 test('read-only methods are marked as reads', () => {
-  for (const m of ['get_settings', 'get_item', 'get_items', 'get_vote', 'get_upgrade']) assert.equal(POLLS_ABI.methods[m].read_only, true, m);
-  for (const m of ['initialize', 'open_item', 'set_rule', 'vote', 'recount', 'propose_owner', 'accept_owner', 'announce_upgrade', 'cancel_upgrade']) {
+  for (const m of ['get_settings', 'get_item', 'get_items', 'get_vote']) assert.equal(POLLS_ABI.methods[m].read_only, true, m);
+  for (const m of ['initialize', 'open_item', 'set_rule', 'vote', 'recount', 'propose_owner', 'accept_owner']) {
     assert.equal(POLLS_ABI.methods[m].read_only, false, m);
   }
 });
@@ -53,10 +53,19 @@ test('initialize runs once and needs the poll address\'s own signature', () => {
   assert.match(b, /s\.owner\.length == 0, "already set up"/);
   assert.match(b, /this\._signedByContractKey\(\)/);
   assert.match(b, /!Arrays\.equal\(args\.owner, this\.contractId\)/);
+  // a clean start: every kind of record a poll reads must be empty, all three switches on, and the transaction is saved
+  const f = messages.MESSAGES.settings.map(([, name]) => name);
+  assert.deepEqual(f, ['name', 'owner', 'pending_owner', 'template', 'item_count', 'setup_transaction', 'setup_height']);
+  for (const name of f) assert.match(b, new RegExp(`s\\.${name}(\\.length)? == 0`), name);
+  const maps = [...src.matchAll(/^ {2}(\w+): Storage\.Map</gm)].map((m) => m[1]);
+  assert.deepEqual(maps, ['items', 'votes']);
+  for (const m of maps) assert.ok(b.includes(`this.${m}.getNext(none) == null`), m);
+  for (const flag of ['call_contract', 'transaction_application', 'upload_contract']) assert.ok(b.includes(`meta!.authorizes_${flag}`), flag);
+  assert.match(b, /n\.setup_transaction = txId\(\);\s*n\.setup_height = System\.getHeadInfo\(\)\.head_topology!\.height;/);
 });
 
 test('owner actions go through _requireOwner; the offered wallet signs accept_owner', () => {
-  for (const fn of ['open_item', 'set_rule', 'propose_owner', 'announce_upgrade', 'cancel_upgrade']) assert.match(body(fn), /this\._requireOwner\(\)/, fn);
+  for (const fn of ['open_item', 'set_rule', 'propose_owner']) assert.match(body(fn), /this\._requireOwner\(\)/, fn);
   assert.match(body('accept_owner'), /this\._requireAuthority\(s\.pending_owner, "offered owner"\)/);
   assert.match(body('vote'), /this\._requireAuthority\(args\.voter, "voter"\)/);
 });
@@ -67,7 +76,7 @@ test('a direct call or the account\'s own smart wallet only, never another contr
 });
 
 test('every change takes the reentrancy lock first and unlocks after the token call', () => {
-  for (const fn of ['initialize', 'open_item', 'set_rule', 'vote', 'recount', 'propose_owner', 'accept_owner', 'announce_upgrade', 'cancel_upgrade']) {
+  for (const fn of ['initialize', 'open_item', 'set_rule', 'vote', 'recount', 'propose_owner', 'accept_owner']) {
     const b = body(fn);
     const lock = b.indexOf('this._enter();');
     assert.ok(lock > 0 && lock < 120, `${fn}: lock is the first step`);
@@ -86,16 +95,7 @@ test('a question\'s rule locks at its first vote and only changes before it', ()
   assert.match(body('recount'), /it\.mode == TOKEN_BALANCE/);
 });
 
-test('authorize: no calls or transactions as the poll; an upload only in the window, paid by the owner, signed by the poll key, once', () => {
-  const auth = src.slice(src.indexOf('authorize(args: authority.authorize_arguments)'), src.indexOf('_signedByContractKey(): bool'));
-  assert.match(auth, /\{\s*\/\/[^\n]*\n\s*if \(System\.getCaller\(\)\.caller_privilege != chain\.privilege\.kernel_mode\) return new authority\.authorize_result\(false\);\s*if \(args\.type == authority\.authorization_type\.contract_upload\) \{/, 'only the chain may ask');
-  assert.match(auth, /if \(a == 0 \|\| now < a \+ UPGRADE_NOTICE_MS \|\| now > a \+ UPGRADE_NOTICE_MS \+ UPGRADE_WINDOW_MS\) return new authority\.authorize_result\(false\);/);
-  assert.match(src, /const UPGRADE_NOTICE_MS: u64 = 24 \* 3600 \* 1000;/, 'AB-034: 24 hours of notice before any upload');
-  assert.match(auth, /getTransactionField\("header\.payer"\)/);
-  assert.match(auth, /!Arrays\.equal\(payer\.bytes_value, s\.owner\)/);
-  assert.match(auth, /if \(!this\._signedByContractKey\(\)\) return new authority\.authorize_result\(false\);\s*this\._setUpgrade\(0,/);
-  assert.match(auth, /return new authority\.authorize_result\(true\);\s*\}\s*return new authority\.authorize_result\(false\);\s*\}/);
-  assert.match(src, /const UPGRADE_WINDOW_MS: u64 = 24 \* 3600 \* 1000;/);
-  // a new owner starts with no announced upgrade
-  assert.match(body('accept_owner'), /if \(hadUpgrade\) this\._setUpgrade\(0,/);
+test('sealed: authorize always says no, and there is no other way to change the code', () => {
+  assert.equal(body('authorize').replace(/\s+/g, ' ').trim(), 'authorize(args: authority.authorize_arguments): authority.authorize_result { return new authority.authorize_result(false);');
+  assert.doesNotMatch(src, /authorize_result\(true\)|upgrade/i);
 });

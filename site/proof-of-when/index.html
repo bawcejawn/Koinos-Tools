@@ -20,6 +20,7 @@
   <meta name="description" content="Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -55,8 +56,8 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Press <strong>Connect wallet</strong> (Kondor or Pocket Signer).</li>
       <li>Pick your file. Only its fingerprint is made here; the file is not uploaded.</li>
+      <li>Press <strong>Connect wallet</strong> (Kondor or Pocket Signer).</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Stamp it</strong> and approve in your wallet.</li>
       <li>Keep the proof link it gives you, and keep the file exactly as it is.</li>
       <li>To check a proof: open its link and drop the file in. Changing even one letter of the file breaks the match.</li>
@@ -69,17 +70,38 @@
       <h2 id="check-title">Check a proof</h2>
       <p id="check-label" class="hint" hidden></p>
       <p id="check-status" class="result" role="status" aria-live="polite"></p>
+      <div id="check-answer" role="status" aria-live="polite"></div>
       <label for="check-file">The file (optional: only its fingerprint is made, here in your browser)</label>
       <input id="check-file" type="file">
       <p id="check-match" class="result" role="status" aria-live="polite"></p>
+      <details id="check-more" hidden><summary>The block and the fingerprints</summary><ul id="check-details"></ul></details>
     </section>
 
     <section class="app-card steps-app" aria-label="Stamp a file">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>.</p>
       <section class="step-card">
-        <h2>1. Connect your wallet</h2>
+        <h2>1. Pick your file</h2>
+        <div class="try-it">
+        <div class="form">
+          <label for="file">Your file (any kind, it stays on this computer)</label>
+          <input id="file" type="file">
+          <p id="file-status" class="result" role="status" aria-live="polite"></p>
+          <label for="label">A name for your link (optional, only in your link, never on the chain)</label>
+          <input id="label" type="text" maxlength="80" placeholder="My song, final mix" autocomplete="off">
+        </div>
+        <figure class="sample" aria-label="An example of what your proof link shows">
+          <figcaption class="sample-tag">Example of your proof</figcaption>
+          <p class="sample-big">This file existed by 3 May 2026</p>
+          <p>Stamped on Koinos, and anyone with the link can check it. The file itself stays with you.</p>
+        </figure>
+        </div>
+      </section>
+      <section class="step-card">
+        <h2>2. Connect your wallet</h2>
         <p class="actions"><button id="connect" type="button">Connect wallet</button></p>
         <p id="wallet-status" class="result" role="status" aria-live="polite"></p>
+        <p class="actions"><button id="review" type="button">Check before you sign</button></p>
+        <p id="review-status" class="result" role="status" aria-live="polite"></p>
         <details class="advanced">
           <summary>Advanced: network (default: Koinos mainnet)</summary>
           <label for="network">Network</label>
@@ -92,17 +114,6 @@
             <input id="koin" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="1...">
           </div>
         </details>
-      </section>
-      <section class="step-card">
-        <h2>2. Pick your file</h2>
-        <div class="form">
-          <label for="file">Your file (any kind, it stays on this computer)</label>
-          <input id="file" type="file">
-          <p id="file-status" class="result" role="status" aria-live="polite"></p>
-          <label for="label">A name for your link (optional, only in your link, never on the chain)</label>
-          <input id="label" type="text" maxlength="80" placeholder="My song, final mix" autocomplete="off">
-          <button id="review" type="button">Check before you sign</button>
-        </div>
       </section>
       <section class="step-card">
         <h2>3. Check and stamp</h2>

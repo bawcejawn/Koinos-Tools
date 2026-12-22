@@ -6,6 +6,10 @@
 // A card with data-wizard-param="a b" opens first when the link has one of those parameters (a shared
 // link to a vote opens the votes step). An element with data-wizard-go (a review box, a share link)
 // opens its step when the page fills or shows it right after a click, so a result is never hidden.
+// Jobs: a page where different people come for different things (vote, ask, set up) opens with
+// <nav class="paths jobs"> of <button class="path-tile" data-steps="1 3">: nothing else shows until one is picked, then
+// only that job's steps, counted "Step 1 of 2". An element with data-job="vote ask" shows only for those jobs
+// (each button's data-name). A link to a step or a vote picks the job that holds it.
 // Text only: headings are read with textContent and written back with textContent.
 
 const app = document.querySelector('section.steps-app');
@@ -29,6 +33,10 @@ export function startWizard() {
   const count = make('p', { class: 'wizard-count', 'aria-live': 'polite' });
   const bar = make('progress', { max: String(cards.length), value: '1' });
   const chips = make('ol', { class: 'wizard-chips' });
+  const jobs = [...app.querySelectorAll(':scope > nav.jobs button[data-steps]')].map((button) => ({
+    button, name: button.dataset.name, steps: button.dataset.steps.split(/\s+/).map((n) => Number(n) - 1).filter((n) => cards[n]),
+  }));
+  let route = cards.map((_, i) => i); // the steps of the picked job, in order
   const chipButtons = titles.map((title, i) => {
     const li = make('li');
     const b = make('button', { type: 'button', class: 'chip' });
@@ -41,34 +49,54 @@ export function startWizard() {
   nav.append(count, bar, chips);
   cards[0].before(nav);
 
-  cards.forEach((card, i) => {
-    const heading = card.querySelector('h2, h3');
-    heading?.setAttribute('tabindex', '-1');
+  const rows = cards.map((card) => {
+    card.querySelector('h2, h3')?.setAttribute('tabindex', '-1');
     const row = make('div', { class: 'wizard-buttons' });
-    if (i > 0) {
-      const back = make('button', { type: 'button', class: 'secondary' }, `← Back: ${titles[i - 1]}`);
-      back.addEventListener('click', () => show(i - 1, true));
-      row.append(back);
-    }
-    if (i < cards.length - 1) {
-      const next = make('button', { type: 'button', class: 'next' }, `Next: ${titles[i + 1]} →`);
-      next.addEventListener('click', () => show(i + 1, true));
-      row.append(next);
-    }
     card.append(row);
+    return row;
   });
+  function drawRoute() {
+    route.forEach((k, at) => { chipButtons[k].querySelector('.n').textContent = String(at + 1); });
+    chipButtons.forEach((b, k) => { b.parentElement.hidden = !route.includes(k); });
+    bar.max = route.length;
+    rows.forEach((row, k) => {
+      const at = route.indexOf(k);
+      const buttons = [];
+      if (at > 0) {
+        const back = make('button', { type: 'button', class: 'secondary' }, `← Back: ${titles[route[at - 1]]}`);
+        back.addEventListener('click', () => show(route[at - 1], true));
+        buttons.push(back);
+      }
+      if (at >= 0 && at < route.length - 1) {
+        const next = make('button', { type: 'button', class: 'next' }, `Next: ${titles[route[at + 1]]} →`);
+        next.addEventListener('click', () => show(route[at + 1], true));
+        buttons.push(next);
+      }
+      row.replaceChildren(...buttons);
+    });
+  }
+  function pickJob(job) {
+    for (const j of jobs) j.button.setAttribute('aria-pressed', String(j === job));
+    route = job ? job.steps : cards.map((_, i) => i);
+    for (const part of app.querySelectorAll('[data-job]')) part.hidden = Boolean(job) && !part.dataset.job.split(/\s+/).includes(job.name);
+    if (jobs.length) nav.hidden = !job;
+    drawRoute();
+  }
+  for (const job of jobs) job.button.addEventListener('click', () => { pickJob(job); show(job.steps[0], true); });
 
   let current = 0;
   function show(i, moved) {
     current = Math.max(0, Math.min(cards.length - 1, i));
+    if (jobs.length && (nav.hidden || !route.includes(current))) pickJob(jobs.find((j) => j.steps.includes(current)));
+    const at = route.indexOf(current);
     cards.forEach((card, k) => { card.hidden = k !== current; });
     chipButtons.forEach((b, k) => {
       if (k === current) b.setAttribute('aria-current', 'step');
       else b.removeAttribute('aria-current');
-      b.classList.toggle('done', k < current);
+      b.classList.toggle('done', route.includes(k) && route.indexOf(k) < at);
     });
-    count.textContent = `Step ${current + 1} of ${cards.length}: ${titles[current]}`;
-    bar.value = current + 1;
+    count.textContent = `Step ${at + 1} of ${route.length}: ${titles[current]}`;
+    bar.value = at + 1;
     if (moved) {
       nav.scrollIntoView({ block: 'start', behavior: 'smooth' });
       cards[current].querySelector('h2, h3')?.focus({ preventScroll: true });
@@ -104,7 +132,10 @@ export function startWizard() {
 
   const asked = Number.parseInt(params.get('step') ?? '', 10);
   const linked = cards.findIndex((c) => (c.dataset.wizardParam ?? '').split(/\s+/).some((name) => name && params.has(name)));
-  show(Number.isInteger(asked) && asked >= 1 ? asked - 1 : Math.max(linked, 0), false);
+  const first = Number.isInteger(asked) && asked >= 1 ? asked - 1 : linked;
+  pickJob(null);
+  if (jobs.length && first < 0) cards.forEach((card) => { card.hidden = true; }); // the choices come first
+  else show(Math.max(first, 0), false);
   openTarget();
   return { show, get current() { return current; }, titles };
 }

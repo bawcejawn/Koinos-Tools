@@ -42,6 +42,8 @@ test('connect-button-kit page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('Kondor answers: the short address, a plain line, Disconnect; nothing read', async () => {
     const { page, seen, node } = await open('ok');
+    assert.equal(await page.locator('#endings .ending').count(), 4, 'every ending is shown before anyone presses');
+    assert.equal(await page.locator('#endings button').count(), 0, 'the pictures are not buttons');
     await page.click('#demo .kit-connect');
     await page.waitForFunction(() => /Disconnect/.test(document.querySelector('#demo .kit-connect').textContent));
     assert.equal(await page.textContent('#demo .kit-connect'), '19GYj…jHkK · Disconnect');

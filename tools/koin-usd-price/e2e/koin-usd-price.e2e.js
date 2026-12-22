@@ -46,8 +46,15 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     const node = fixtureFetch();
     const { page, errors } = await open('', node);
     await page.waitForSelector('#results:not([hidden])');
-    assert.match(await page.textContent('#summary'), /^1 KOIN = \$0\.01546From 3 pools, with \$1,267 counted\.$/);
-    assert.equal(await page.getAttribute('#summary', 'class'), 'answer good');
+    assert.match(await page.textContent('#summary'), /^1 KOIN is worth\$0\.01546From 3 pools, with \$1,267 counted\.$/);
+    assert.equal(await page.getAttribute('#summary', 'class'), 'price-now good');
+    // the two boxes work out either side at this price; words that are not a number clear the other box
+    assert.equal(await page.inputValue('#usd-amount'), '15.46');
+    await page.fill('#usd-amount', '1.546');
+    assert.match(await page.inputValue('#koin-amount'), /^(100|99\.9\d*|100\.0\d*)$/);
+    await page.fill('#koin-amount', 'lots');
+    assert.equal(await page.inputValue('#usd-amount'), '');
+    assert.equal(await page.getAttribute('#where-from', 'open'), null, 'the pools wait folded');
     const cards = page.locator('#sources .card');
     assert.equal(await cards.count(), 4);
     assert.match(await cards.nth(0).textContent(), /^A Few Pools KOIN\/vUSDT.*Counted$/s);
@@ -76,7 +83,7 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     });
     await second.goto(base);
     await second.waitForSelector('#results:not([hidden])');
-    assert.match(await second.textContent('#summary'), /1 KOIN = \$0\.01546/);
+    assert.match(await second.textContent('#summary'), /1 KOIN is worth\$0\.01546/);
     assert.ok(used > 0);
     assert.deepEqual(bad, []);
     await second.close();
@@ -114,7 +121,7 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     const cards = page.locator('#sources .card');
     assert.equal(await cards.count(), 2);
     assert.match(await cards.nth(0).textContent(), /A Few Pools style pool 1/);
-    assert.match(await page.textContent('#summary'), /1 KOIN = \$0\.01/);
+    assert.match(await page.textContent('#summary'), /1 KOIN is worth\$0\.01/);
     assert.match(await page.textContent('#notes'), /Local test chain/);
     assert.deepEqual(errors, []);
     await page.close();

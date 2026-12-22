@@ -3,7 +3,7 @@
 
 import { dayQuestions, daySeed, result, sourceUrl, todaysQuestions } from '../lib/tools/trivia-daily/src/trivia-daily.js';
 import { bringUp, calm, soundButton, todaysResult } from '../assets/play.js';
-import { drawDots, feel, numberKeys, showEnd, streakWords } from '../assets/play-quiz.js';
+import { drawDots, feel, numberKeys, showBeat, showEnd, streakWords } from '../assets/play-quiz.js';
 
 const $ = (id) => document.getElementById(id);
 const ID = 'trivia-daily';
@@ -98,6 +98,7 @@ const playRandom = () => { const seed = randomSeed(); start(dayQuestions(seed), 
 
 $('game').prepend(soundButton());
 numberKeys();
+showBeat(5);
 $('streak').textContent = streakWords(ID);
 $('start').addEventListener('click', () => start(todaysQuestions(Date.now()), daySeed(), true));
 $('random').addEventListener('click', playRandom);
