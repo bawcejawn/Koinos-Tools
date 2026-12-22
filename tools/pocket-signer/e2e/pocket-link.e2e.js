@@ -330,6 +330,9 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     await popup.click('#disconnect');
     assert.equal(await popup.evaluate(() => sessionStorage.getItem('pocket-signer.shared.v1')), null, 'Disconnect forgets the share');
     assert.equal(await popup.isVisible('#back-box'), false, 'no "Back" button left after Disconnect');
+    assert.doesNotMatch(await popup.textContent('#link-status'), /shared with/, 'no "shared" line left after Disconnect');
+    assert.match(await popup.textContent('#link-status'), /Disconnected/);
+    assert.match(await popup.textContent('#link-title'), /wants to connect/);
     await ask(await transfer(me.getAddress(), other, '9'));
     // the address must be shared again (no key is open): the share card asks, the page waits
     await popup.waitForSelector('#share-card:not([hidden])');
