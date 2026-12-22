@@ -11,8 +11,9 @@
 //    last hour takes the tokens AND the vote back. From 24 hours after the end, withdrawing returns the tokens and
 //    the vote stays counted in the final result.
 //  - Late votes (/3): a vote in the last hour that changes the result (passed or not) moves the end to an hour
-//    from then, at most 72 hours past the first end, so the other side always gets an hour to answer. Once the end
-//    can't move any more, a vote that would change the result in the last hour is refused. In the last hour locked
+//    from then, at most 72 hours past the first end, so the other side gets an hour to answer. Near that limit a
+//    vote that would make it PASS is refused (NO always gets an hour after a late pass); a vote that stops it from
+//    passing is taken and the end goes to the limit (that fails safe: ask again). In the last hour locked
 //    tokens can't be taken back, and every vote stays locked 24 hours after the end, so tokens bought to swing a
 //    vote can't be sold right after it.
 //  - Result after the end: "turnout too low" unless yes + no + abstain reach `quorum`; otherwise "passed" when
@@ -228,11 +229,16 @@ export class DaoVoting {
   }
 
   // a vote in the last hour that changes passed / not passed moves the end to an hour from then (at most 72 h past
-  // the first end); once the end can't give the other side a full hour, such a vote is refused
+  // the first end). Past that limit a change INTO passing is refused, so NO always gets a full hour after a late
+  // pass; a change out of passing is taken and the end goes to the limit (it fails safe: the question can be asked again)
   _lateChange(p: dao.proposal, before: bool, after: bool, now: u64): void {
     if (before == after || now + LATE_MS <= p.end) return;
-    const to = now + LATE_MS;
-    System.require(to <= p.first_end + MAX_EXTEND_MS, "voting is closing: this vote would change the result too late to give the other side time");
+    let to = now + LATE_MS;
+    const most = p.first_end + MAX_EXTEND_MS;
+    if (to > most) {
+      System.require(before, "voting is closing: a vote that makes it pass this late is refused, so the other side can still answer");
+      to = most;
+    }
     if (to > p.end) p.end = to;
   }
 

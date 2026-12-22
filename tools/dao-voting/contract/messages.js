@@ -67,7 +67,7 @@ export const METHODS = [
   ['initialize', 'empty_object', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)'],
   ['create_dao', 'create_args', 'dao_record', false, 'Make a new DAO with fixed rules (signed by its creator, who gets no special powers)'],
   ['propose', 'propose_args', 'proposal', false, 'Holders of at least the threshold: start a yes/no vote'],
-  ['vote', 'vote_args', 'ballot', false, 'Lock tokens on a proposal and vote yes, no or abstain (change it while voting is open; a change of result in the last hour adds an hour, up to 72 hours)'],
+  ['vote', 'vote_args', 'ballot', false, 'Lock tokens on a proposal and vote yes, no or abstain (change it while voting is open; a change of result in the last hour adds an hour, up to 72 hours; past that a vote that makes it pass is refused)'],
   ['withdraw', 'voter_args', 'ballot', false, 'Take your locked tokens back: before the last hour (this also takes your vote back), or from 24 hours after the end'],
 ];
 

@@ -84,7 +84,7 @@
     "vote": {
       "argument": "dao.vote_args",
       "return": "dao.ballot",
-      "description": "Lock tokens on a proposal and vote yes, no or abstain (change it while voting is open; a change of result in the last hour adds an hour, up to 72 hours)",
+      "description": "Lock tokens on a proposal and vote yes, no or abstain (change it while voting is open; a change of result in the last hour adds an hour, up to 72 hours; past that a vote that makes it pass is refused)",
       "entry_point": 2871477364,
       "read_only": false,
       "entry-point": "0xab274474",

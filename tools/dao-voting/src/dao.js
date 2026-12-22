@@ -31,7 +31,7 @@ export const TEMPLATE_CODE = Object.freeze({
   // /2 (d8555817…) never went to mainnet and is dropped: a vote bought in its last block could change the result and
   // be sold right after. /3: a late change of result adds an hour (at most 72), no withdrawing in the last hour, and
   // votes stay locked 24 hours after the end.
-  'e25346f2dbf46da0035738a8f61c15dbf5791bce771ba52a6c7c7677552b0881': TEMPLATE,
+  '4e07820dc4932e05d16e3e8d0bb2cb9c108806f52d82d41085fcaa13f3442ec5': TEMPLATE,
 });
 export const LATE_MS = 3600 * 1000;
 export const HOLD_MS = 24 * 3600 * 1000;
@@ -150,7 +150,7 @@ export function describeSettings(s, meta) {
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
-    'A vote in the last hour that changes the result makes voting an hour longer (at most 72 hours), so the other side can answer. Locked tokens stay locked in the last hour and for 24 hours after the end.',
+    'A vote in the last hour that changes the result makes voting an hour longer (at most 72 hours), so the other side can answer. After 72 hours a last-minute vote can still stop it from passing, but not make it pass: ask again if that happens. Locked tokens stay locked in the last hour and for 24 hours after the end.',
     // audit AB-002: the contract can't stop a token whose own code lets its owner move or freeze balances
     'Nobody can change these rules, and nobody can move the locked tokens except back to their owners, unless the token\'s own code lets its owner move or freeze balances.',
   ];

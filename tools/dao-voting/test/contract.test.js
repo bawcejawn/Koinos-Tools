@@ -113,7 +113,8 @@ test('late votes: a change of result in the last hour adds an hour (at most 72),
   assert.match(src, /const LATE_MS: u64 = HOUR_MS;/);
   assert.match(src, /const MAX_EXTEND_MS: u64 = 72 \* HOUR_MS;/);
   assert.match(src, /const HOLD_MS: u64 = DAY_MS;/);
-  assert.match(src.slice(src.indexOf('  _lateChange(p: dao.proposal'), src.indexOf('  _event(')), /System\.require\(to <= p\.first_end \+ MAX_EXTEND_MS,/);
+  const late = src.slice(src.indexOf('  _lateChange(p: dao.proposal'), src.indexOf('  _event('));
+  assert.match(late, /if \(to > most\) \{\s*System\.require\(before, "voting is closing: a vote that makes it pass this late is refused[^"]*"\);\s*to = most;\s*\}/);
   assert.match(body('propose'), /p\.first_end = p\.end;/);
   assert.match(body('withdraw'), /else System\.require\(now >= p\.end \+ HOLD_MS, "votes stay locked for 24 hours after voting ends"\);/);
 });

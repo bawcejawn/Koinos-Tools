@@ -208,8 +208,9 @@
         (a token that delivers less is refused) and counts every locked token as one vote; the choice can change
         while voting is open. <code>withdraw</code> before the last hour needs the voter and removes the vote; from 24 hours after the end
         anyone may send a voter's tokens back to that voter, and the vote stays counted. A vote in the last hour that
-        changes the result moves the end to an hour later (at most 72 hours past the first end); after that limit such a
-        vote is refused. The result after the end:
+        changes the result moves the end to an hour later (at most 72 hours past the first end). Past that limit a vote
+        that would make it pass is refused, so NO always gets an hour; a vote that stops it from passing is taken and the
+        end goes to the limit (that fails safe: ask again). The result after the end:
         turnout too low when yes + no + abstain is under <code>quorum</code>, else passed when
         yes &times; 10000 &gt; (yes + no) &times; <code>pass_bps</code> (with <code>pass_bps</code> 10000: some yes
         and no "no" at all). The proposal threshold checks the proposer's balance when they propose; it
