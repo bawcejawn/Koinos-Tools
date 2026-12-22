@@ -2,7 +2,7 @@
 // list and the verified token list). No node, no wallet, nothing signed or sent. Every text from the
 // chain (token names and symbols) is shown with textContent, never as HTML.
 
-import { KOINOS_ADDRESS, auditFamilies, knownLabels, latestUploads, lookup, mostUpgraded, namedFamilies, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
+import { KOINOS_ADDRESS, auditFamilies, blockAge, knownLabels, latestUploads, lookup, mostUpgraded, namedFamilies, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
 import { describeFamily, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { report } from '../assets/viewer.js';
 import { plainError } from '../assets/errors.js';
@@ -75,9 +75,10 @@ function show(raw) {
   const warn = sharedSymbol.length > 0 || upgrades > 0;
   const next = [{ label: upgrades > 0 ? 'Compare its versions, and who can change it' : 'Who can change it', href: `../contract-diff/?a=${encodeURIComponent(contract.address)}`, primary: true }];
   if (contract.token) next.push({ label: 'Token report card', href: `../token-report-card/?token=${encodeURIComponent(contract.address)}` });
+  const age = blockAge(memory.index, contract.firstUpload.height);
   const summary = report(el('div'), {
     items: [
-      { value: n(contract.firstUpload.height), label: 'first uploaded at block', tone: 'info' },
+      { value: age ? age.replace('about ', '') : `Block ${n(contract.firstUpload.height)}`, label: age ? `old, about (first uploaded at block ${n(contract.firstUpload.height)})` : 'first uploaded', tone: 'info' },
       { value: upgrades === 0 ? 'Never' : n(upgrades), label: upgrades === 0 ? 'changed since' : (upgrades === 1 ? 'upgrade' : 'upgrades'), tone: upgrades === 0 ? 'good' : 'warn' },
       { value: codeKnown ? n(familySize) : 'Not yet', label: codeKnown ? (familySize === 1 ? 'contract with this code (only this one)' : 'contracts with this exact code') : 'code fingerprint (left out of the code families)', tone: codeKnown ? 'info' : 'warn' },
     ],
@@ -92,6 +93,7 @@ function show(raw) {
   const card = el('div', { class: 'card' },
     el('h3', { text: what }),
     el('p', {}, el('a', { class: 'addr', href: EXPLORER(contract.address), target: '_blank', rel: 'noopener noreferrer', text: contract.address })),
+    el('p', { class: 'dev-big', text: `${age ? `On Koinos for ${age}` : 'On Koinos'}, ${upgrades === 0 ? 'and never changed since' : `changed ${times(upgrades)}`}${sharedSymbol.length ? `, and ${n(sharedSymbol.length)} more use its name` : ''}.` }),
     summary);
   if (!codeKnown) {
     card.append(el('p', { text: 'This contract’s code fingerprint has not been read yet, so it is left out of the “same code” lists. Its upload history below is still right. Check again after the next update, or open Contract finder.' }));

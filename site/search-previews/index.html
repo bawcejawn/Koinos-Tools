@@ -20,6 +20,7 @@
   <meta name="description" content="A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -53,12 +54,16 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It reads only this site's own files.</p>
 
-    <section aria-label="See how a link looks when shared">
+    <section class="viewer-app dev-app" aria-label="See how a link looks when shared">
+      <h2>What do your friends see when you share a link?</h2>
       <div class="form">
-        <label for="page">Page</label>
+        <label for="page">Pick a page to share</label>
         <select id="page"><option value="">Loading the pages…</option></select>
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div class="versus">
+        <div class="versus-card bad"><h3>A bare link</h3><p id="bare-url" class="bare-link">https://koinos-tools.pages.dev/</p><p class="versus-end">What is it? Who knows.</p></div>
+        <div class="versus-card good"><h3>A link from here</h3>
       <article id="preview" class="share-preview" hidden>
         <img id="preview-image" alt="" width="600" height="315">
         <div class="share-text">
@@ -67,10 +72,13 @@
           <p id="preview-description" class="share-description"></p>
         </div>
       </article>
+        </div>
+      </div>
       <p class="actions"><code id="preview-url"></code> <button type="button" class="copy" data-copy="preview-url">Copy link</button></p>
     </section>
 
-    <h2>Feeds and the sitemap</h2>
+    <details>
+    <summary>Get the news in a feed reader, and the sitemap</summary>
     <p>Paste a feed address into any feed reader (Feedly, Inoreader, Thunderbird) to get news without visiting.</p>
     <ul class="feeds">
       <li><strong>New on Koinos</strong>: new tokens and contracts, with warning signs.
@@ -80,6 +88,7 @@
       <li><strong>Sitemap</strong> (for search engines): every page of the site.
         <div class="code"><button type="button" class="copy" data-copy="sitemap">Copy</button><pre id="sitemap">https://koinos-tools.pages.dev/sitemap.xml</pre></div></li>
     </ul>
+    </details>
 
     <h2>Code example</h2>
     <p>For whoever changes the site: after adding a page, put its preview tags in and check them.</p>

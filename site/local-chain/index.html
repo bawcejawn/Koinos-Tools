@@ -20,6 +20,7 @@
   <meta name="description" content="A free, private Koinos test chain on your own computer. Try everything safely before mainnet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="./check.js"></script>
   <script type="module" src="./guide.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -44,14 +45,13 @@
       </section>
     </div>
 
-    <p class="notice safe">Safe: it only runs on your computer, never asks for a private key, and leaves your other apps and nodes alone.</p>
-
     <h2>How to use it</h2>
-    <p>Pick the tab that fits you and follow the steps. With Docker it takes about 10 minutes the first time; without it, plan half an hour and one restart. After that, it starts with one line.</p>
+    <p class="dev-big">Do you have Docker on this computer?</p>
+    <p>Docker is the free program that runs the chain. With Docker it takes about 10 minutes the first time; without it, plan half an hour and one restart. After that, it starts with one line.</p>
     <div class="tabs" data-tabs>
       <div class="tablist" role="tablist" aria-label="How to start">
-        <button type="button" role="tab" id="tab-have" aria-controls="panel-have" aria-selected="true">I have Docker</button>
-        <button type="button" role="tab" id="tab-need" aria-controls="panel-need" aria-selected="false">I don't have Docker</button>
+        <button type="button" role="tab" id="tab-have" aria-controls="panel-have" aria-selected="true">Yes, I have it</button>
+        <button type="button" role="tab" id="tab-need" aria-controls="panel-need" aria-selected="false">No, or not sure</button>
         <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" aria-selected="false">PowerShell won't open</button>
         <button type="button" role="tab" id="tab-unix" aria-controls="panel-unix" aria-selected="false">Mac or Linux</button>
       </div>
@@ -110,6 +110,8 @@ copy /y machine.config.default machine.config</pre></div></li>
         </ol>
       </section>
     </div>
+
+    <p class="notice safe">Safe: it only runs on your computer, never asks for a private key, and leaves your other apps and nodes alone.</p>
 
     <h2>Start it again later</h2>
     <p>After the first time, open <strong>Docker Desktop</strong>, then paste this into <strong>Windows PowerShell</strong>:</p>
