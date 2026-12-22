@@ -213,18 +213,28 @@ function showSameNames(list) {
   $('same-names').hidden = false;
 }
 
+// Without the list nothing can be told apart: say so wherever a check is asked for, instead of a button that does nothing.
+function listFailed(text) {
+  $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text })));
+  const say = () => show('unsure', 'Not checked: the token list did not load. This does not mean the token is safe. Reload the page to try again.');
+  $('check').addEventListener('click', say);
+  $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') say(); });
+  for (const button of document.querySelectorAll('[data-demo]')) button.addEventListener('click', say);
+  if (new URLSearchParams(location.search).get('q')) say();
+}
+
 async function main() {
   let list;
   try {
     const res = await fetch('mainnet.json', { cache: 'no-cache' });
     list = await res.json();
   } catch (e) {
-    $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list could not be loaded (${e.message}). Reload the page to try again.` })));
+    listFailed(`The list could not be loaded (${e.message}). Reload the page to try again.`);
     return;
   }
   const errors = validateList(list);
   if (errors.length) {
-    $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: `The list file has a problem: ${errors[0]}` })));
+    listFailed(`The list file has a problem: ${errors[0]}`);
     return;
   }
   // Optional: every same-name token on chain. Left out (never trusted) when missing or damaged.

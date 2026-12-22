@@ -20,7 +20,9 @@ test('the page and the library show chain data as text only, and have no key or 
   assert.doesNotMatch(lib, /localStorage/i);
   assert.doesNotMatch(goals, /localStorage/i);
   // One goal (a name and a number) is the only thing the page stores.
-  assert.match(app, /localStorage\.setItem\(GOAL_STORAGE_KEY/);
+  assert.match(app, /keep\(GOAL_STORAGE_KEY, /);
+  assert.equal([...app.matchAll(/localStorage\.setItem\(/g)].length, 1, 'one guarded place saves');
+  assert.doesNotMatch(app, /keep\((?!GOAL_STORAGE_KEY, |NOT_SPAM_KEY, |key, text\))/, 'only the goal and the Not junk picks');
   assert.match(goals, /koinos-tools\.portfolio-goal/);
   assert.doesNotMatch(page, /type="password"|<iframe|<form/i);
   const fields = [...page.matchAll(/<(input|textarea|label)\b[^>]*>([^<]*)/g)].map((m) => m[0]);

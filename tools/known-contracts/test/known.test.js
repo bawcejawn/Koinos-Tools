@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compareEntry, findKnown, recheck, searchKnown, validateKnown } from '../src/known.js';
+import { checkSummary, compareEntry, findKnown, recheck, searchKnown, validateKnown } from '../src/known.js';
 import { run } from '../src/recheck.js';
 import { fakeNode } from './fake-node.js';
 
@@ -86,4 +86,15 @@ test('the wallet scanner labels known contracts by name, on their own chain only
   assert.equal(k.names.get('1JpcbhG3PtPyDS8yumjoBC4EPHnN9tQVwQ'), 'KoinCity staking pools');
   assert.equal(buildKnowledge({ chainId: 'local', ...checked.files }).names.size, 0);
   assert.match(checkFiles({ knownContracts: { standard: 'x' } }).notes[0], /known contracts list could not be used/);
+});
+
+test('checkSummary: a contract that did not load is never called different, nor good news', () => {
+  const r = (...kinds) => kinds.map((status) => ({ status }));
+  assert.deepEqual(checkSummary(r('same', 'same')), ['Done: every contract runs the listed code. Nothing was signed or sent.', 'ok']);
+  assert.deepEqual(checkSummary(r('error', 'error')), ['Nothing was checked: the node did not answer. Check your internet, then try again in a minute.', 'bad']);
+  assert.deepEqual(checkSummary(r('same', 'error')), ['Not finished: 1 of 2 run the listed code. 1 could not be read: check again in a minute. Nothing was signed or sent.', '']);
+  assert.match(checkSummary(r('same', 'changed', 'gone'))[0], /^Done: 2 differ from the list/);
+  assert.match(checkSummary(r('changed', 'error'))[0], /^Not finished: 1 differs from the list \(see below\)\. 1 could not be read/);
+  assert.match(checkSummary(r('same', 'unchecked'))[0], /1 has no fingerprint in the list yet/);
+  assert.equal(checkSummary([])[1], 'bad');
 });

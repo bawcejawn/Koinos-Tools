@@ -310,6 +310,7 @@ npm run test:portfolio # portfolio end to end, plus its page in a browser with r
 npm run test:spam-filter # junk tokens hidden in the portfolio and wallet history, Show hidden, Not junk, in a browser with a pretend local chain (needs Playwright's Chromium)
 npm run test:address-book # address book and address check end to end, plus its page in a browser, plus the poisoning alarm with a pretend node (needs Docker)
 npm run test:wallet-connect # one wallet connection for the whole site in a browser: remembered, account switcher, Disconnect; plus the scanner's busy-node line (needs Playwright's Chromium)
+npm run test:when-things-fail # what pages say when storage is blocked or full, nodes are down, a wallet never answers or the phone is too old, in a browser (needs Playwright's Chromium)
 npm run test:layout   # every page in a real browser at desktop and phone width, plus the picture book page by page (needs Playwright's Chromium)
 npm run mana-costs    # measure what common actions cost in Mana from recent mainnet blocks (read only)
 npm run test:mana-calculator # Mana calculator end to end, plus its page in a browser (needs Docker)

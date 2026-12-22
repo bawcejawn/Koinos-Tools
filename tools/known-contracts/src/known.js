@@ -83,6 +83,25 @@ export function compareEntry(entry, state) {
   };
 }
 
+/**
+ * What a finished check says, as [line, kind]. results: compareEntry answers, or { status: 'error' } for a contract that
+ * did not load. Only a full read can be good news, and a failed read is never called a difference.
+ */
+export function checkSummary(results) {
+  const count = (...kinds) => results.filter((r) => kinds.includes(r.status)).length;
+  const unread = count('error');
+  const differ = count('changed', 'gone');
+  const unchecked = count('unchecked');
+  if (!results.length || unread === results.length) return ['Nothing was checked: the node did not answer. Check your internet, then try again in a minute.', 'bad'];
+  const lines = [];
+  if (differ) lines.push(`${differ} ${differ === 1 ? 'differs' : 'differ'} from the list (see below).`);
+  else if (!unread && !unchecked) lines.push('every contract runs the listed code.');
+  else lines.push(`${count('same')} of ${results.length} run the listed code.`);
+  if (unchecked) lines.push(`${unchecked} ${unchecked === 1 ? 'has' : 'have'} no fingerprint in the list yet.`);
+  if (unread) lines.push(`${unread} could not be read: check again in a minute.`);
+  return [`${unread ? 'Not finished' : 'Done'}: ${lines.join(' ')} Nothing was signed or sent.`, unread || differ || unchecked ? '' : 'ok'];
+}
+
 /** Every entry against the chain. Returns [{ entry, status, text, codeSha256 }]. */
 export async function recheck(url, list, options = {}) {
   const out = [];
