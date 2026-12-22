@@ -133,3 +133,10 @@ test('the page says approvals are not the wallet\'s "connected sites" list (Carl
   assert.match(what, /Not the same as “connected sites”/);
   assert.match(what, /stay until you cancel them here/);
 });
+
+test('the report button wakes up again after a check, and spenders are named from this site\'s own lists', () => {
+  const setBusy = app.slice(app.indexOf('function setBusy'), app.indexOf('// Which node'));
+  assert.match(setBusy, /el\.report\.querySelectorAll\('button'\)/);
+  assert.match(app, /describeSpender/);
+  assert.match(page, /connect-src 'self' https:\/\/api\.koinos\.io/);
+});

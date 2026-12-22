@@ -4,10 +4,11 @@
 // read code (portfolio, liquidity positions, names, wallet history).
 
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
-import { profileActions, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
+import { KOIN, VHP, profileActions, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
 import { readHistoryPage } from '../lib/tools/wallet-history/src/history.js';
 import { readPortfolio, formatUsd } from '../lib/tools/portfolio/src/portfolio.js';
-import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { splitSpam } from '../lib/tools/portfolio/src/spam.js';
+import { loadSiteFiles, reachableNode, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { readPositions } from '../lib/tools/liquidity-positions/src/positions.js';
 import { namesOf } from '../lib/tools/names/src/names.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
@@ -113,10 +114,14 @@ async function drawTokens(url, chainId, address) {
   try {
     const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
     const pf = await readPortfolio({ url, chainId, owners: [address], files, notes });
-    const rows = (pf.rows ?? []).slice(0, 8);
-    $('tokens').replaceChildren(...rows.map((r) => li(tokenLine(r))));
+    // KOIN and VHP have their own numbers above; junk and copies are counted, not shown as if they were real.
+    const { shown, hidden } = splitSpam((pf.rows ?? []).filter((r) => r.address !== KOIN && r.address !== VHP), { reports: pf.reports });
+    const rows = shown.slice(0, 8);
+    $('tokens').replaceChildren(...rows.map((r) => li(tokenLine(r))),
+      ...(shown.length > rows.length ? [li(`and ${shown.length - rows.length} more`)] : []),
+      ...(hidden.length ? [li(`🚫 ${hidden.length} junk or copied token${hidden.length === 1 ? '' : 's'} hidden: never trade or approve ${hidden.length === 1 ? 'it' : 'them'}.`)] : []));
     const usd = pf.totals?.usd;
-    $('tokens-status').textContent = typeof usd === 'number' && usd > 0 ? `Everything together: about ${formatUsd(usd)}.` : rows.length ? '' : 'No other tokens found.';
+    $('tokens-status').textContent = typeof usd === 'number' && usd > 0 ? `Everything together: about ${formatUsd(usd)}.` : shown.length || hidden.length ? '' : 'No other tokens found.';
   } catch (e) {
     $('tokens-status').textContent = plainError(e, 'Other tokens did not load: ');
   }
@@ -170,7 +175,9 @@ async function check() {
   say('Reading the chain…');
   try {
     const network = ui.network.value === 'local' ? 'local' : 'mainnet';
-    const url = NETWORKS[network].nodes[0];
+    // One node for everything here: the first that answers.
+    const nodes = NETWORKS[network].nodes;
+    const url = nodes.length > 1 ? (await reachableNode(nodes)).url : nodes[0];
     // On a local test chain KOIN lives at a new address each start: ?koin= names it.
     const koinParam = params.get('koin');
     const reader = createReader({ network, koin: network === 'local' && ADDRESS.test(koinParam ?? '') ? koinParam : undefined });

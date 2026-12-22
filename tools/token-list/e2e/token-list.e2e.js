@@ -165,13 +165,21 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.click('[data-demo="KOIN"]');
     await page.waitForSelector('#answer .answer.good');
     assert.match(await page.textContent('#answer'), /Real KOIN/);
-    await page.click('#demos button:nth-child(2)');
+    await page.click('#demos button:nth-of-type(2)');
     await page.waitForSelector('#answer .answer.danger');
     assert.match(await page.textContent('#answer'), /not plain text/);
-    await page.click('#demos button:nth-child(3)');
+    await page.click('#demos button:nth-of-type(3)');
     await page.waitForSelector('#answer .answer.danger');
     assert.match(await page.textContent('#answer'), /known look-alike/);
     assert.match(await page.textContent('#answer'), /Real vUSDT/);
+
+    // The answer ends with a next step: the real token's report card, and a swap where A Few Pools lists it.
+    assert.match(await page.getAttribute('#answer .next-actions a', 'href'), /^https:\/\/afewpools\.com\/swap\.html\?from=KOIN&to=vUSDT/);
+
+    // The long list opens on a tap.
+    assert.equal(await page.locator('#tokens tr:visible').count(), 8);
+    await page.click('#show-all');
+    assert.equal(await page.locator('#tokens tr:visible').count(), tier('verified'));
 
     // Copy puts the exact address on the clipboard.
     await page.click('#answer [data-copy-text]');
@@ -186,6 +194,12 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#answer'), /4 tokens on Koinos call themselves BTC\. None of them is on our verified list\. BTC is also the name of Bitcoin/);
     assert.equal(await page.locator('#answer .same-list a').count(), 4);
     assert.ok(nodeCalls.every((m) => m !== 'chain.submit_transaction'));
+    // A token in the link is checked right away (the wallet scanner sends people here with ?q=).
+    const linked = await page.context().newPage();
+    await linked.goto(`${base}/token-list/?q=19WrWze3XAoMa3Mwqys4rJMP6emZX2wfpH`);
+    await linked.waitForSelector('#answer .answer.danger');
+    assert.match(await linked.textContent('#answer'), /known look-alike/);
+    await linked.close();
     // A damaged same-names file is left out; the page still works.
     await page.route('**/token-list/same-names.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...same, names: [{ look: '<b>', tokens: [], count: 0 }] }) }));
     await page.reload();

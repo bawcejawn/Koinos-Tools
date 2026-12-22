@@ -73,7 +73,7 @@ function intro(tool) {
 const header = (tool, facts) => `  <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">${tool.icon}</span><h1>${h(tool.name)}</h1></div>
-    <p class="tagline">${h(tool.tagline)}.</p>
+    <p class="tagline">${h(tool.tagline)}${/[?!]$/.test(tool.tagline) ? "" : "."}</p>
     <ul class="facts" aria-label="At a glance">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
   </header>`;
 

@@ -39,6 +39,12 @@ report.verdict; // { level: 'danger' | 'warning' | 'ok', text }
 for (const f of report.findings) console.log(f.level, f.title, f.detail);
 ```
 
+`reachableNode([url, backupUrl])` gives the first node that answers (use that ONE node for the whole scan, so two
+nodes' answers are never mixed). `describeSpender(address, contract, knowledge)` says in a few words who may spend
+(a known app, an unknown contract, a plain wallet, a reported scam); the allowance checker shows it on each line.
+
+The page scans by itself when the address is in the link (`?address=1...`): it only reads public data.
+
 `network: 'test'` scans a test chain (it refuses mainnet); the mainnet lists are then not used,
 since addresses differ between chains.
 

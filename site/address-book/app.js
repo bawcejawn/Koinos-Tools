@@ -10,13 +10,13 @@ import { describe, makeContext as historyContext, readHistoryPage, addTimes, tok
 import { scanForPoisoning, splitForShow } from '../lib/tools/address-book/src/poisoning.js';
 import { dealCard } from '../lib/tools/address-book/src/trust.js';
 import { relatedTools } from '../lib/tools/address-book/src/related.js';
-import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { loadSiteFiles, reachableNode, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const NODES = {
-  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
+  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet', backup: 'https://api.koinosblocks.com' },
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
 };
 const LEVEL_WORDS = { danger: 'Stop', warning: 'Look closer', info: 'Good to know', ok: 'Fine' };
@@ -92,9 +92,9 @@ function renderBook() {
     const name = el('td', {}, el('strong', { text: e.label }));
     if (e.watch) name.append(' ', el('span', { class: 'pill', text: 'Watch' }));
     if (e.note) name.append(el('br'), el('span', { class: 'hint', text: e.note }));
-    const addr = el('td', {}, el('span', { class: 'addr', text: e.address }), ' ', copyButton(e.address));
+    const addr = el('td', { 'data-label': 'Address' }, el('span', { class: 'addr', text: e.address }), ' ', copyButton(e.address));
     const seen = activity.get(e.address);
-    const act = el('td', { class: 'hint', text: e.watch ? (seen ? seen.text : 'Click Refresh watch list') : '–' });
+    const act = el('td', { class: 'hint', 'data-label': 'Latest activity', text: e.watch ? (seen ? seen.text : 'Click Refresh watch list') : '–' });
     const actions = el('div', { class: 'entry-actions' },
       el('a', { href: pageLink('wallet-history', e.address, choice), text: 'History' }),
       el('a', { href: pageLink('portfolio', e.address, choice), text: 'Portfolio' }),
@@ -177,8 +177,10 @@ async function siteFiles() {
 }
 
 async function connect() {
-  const { choice, url } = nodeChoice();
-  const chainId = await readChainId(url);
+  const picked = nodeChoice();
+  const { choice } = picked;
+  const backup = NODES[choice]?.backup;
+  const { url, chainId } = backup ? await reachableNode([picked.url, backup]) : { url: picked.url, chainId: await readChainId(picked.url) };
   if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
   if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
   return { choice, url, chainId };
@@ -338,7 +340,7 @@ poison.scan.addEventListener('click', async () => {
     }
   } else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
   renderBook();
-  // ?address=1... (from another page) fills in the check box; nothing is read until Check is clicked.
+  // ?address=1... (from another page or the site search) fills in the check box and checks it: only reads.
   const params = new URLSearchParams(location.search);
   const fromLink = params.get('address');
   if (fromLink && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(fromLink)) ui.target.value = fromLink;
@@ -346,6 +348,5 @@ poison.scan.addEventListener('click', async () => {
     ui.network.value = 'local';
     ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
   }
-  // From the site search box (&check=1): the check is only reads, so it runs at once.
-  if (ui.target.value && params.get('check') === '1') check();
+  if (ui.target.value) check();
 })();

@@ -20,6 +20,7 @@
   <meta name="description" content="Check any Koinos address for risky allowances, look-alike tokens and contracts nobody has checked. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <link rel="stylesheet" href="score.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -49,8 +50,8 @@
     <ol class="steps">
       <li>Paste a wallet address (it starts with <strong>1</strong>) into <strong>Wallet address</strong>.</li>
       <li>Click <strong>Scan</strong> and wait a few seconds.</li>
-      <li><strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look. <strong>Grey</strong>: for your information. <strong>Green</strong>: fine. The health score runs from 0 to 100. At 100, the to-do list is done.</li>
-      <li>To fix an allowance, click <strong>Cancel it in the allowance checker</strong> next to it.</li>
+      <li>You get a score from 0 to 100 and a list of what to do. <strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look.</li>
+      <li>Click the button on a line to fix it. Then scan again.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan any address: the data is public.</p>
 
@@ -77,10 +78,9 @@
         <button id="scan" type="button">Scan</button>
       </div>
       <p class="actions">
-        <button id="example-fix" type="button" class="secondary">See an example with things to fix</button>
-        <button id="example-clean" type="button" class="secondary">See an example with nothing to fix</button>
+        <button id="example-fix" type="button" class="secondary">Example: things to fix</button>
+        <button id="example-clean" type="button" class="secondary">Example: all clear</button>
       </p>
-      <p class="hint">The examples are made up, so you can see the score before you paste an address. They do not read the chain.</p>
       <details>
         <summary>Also check these tokens (optional)</summary>
         <label for="tokens">Token contract addresses, one per line</label>
@@ -90,40 +90,48 @@
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
-      <div id="health" class="health-card" hidden>
-        <p class="health-kicker">Wallet health</p>
-        <p class="health-number"><span id="health-value">0</span><span class="health-of"> / 100</span></p>
-        <p id="health-label" class="health-label"></p>
-        <p id="health-note" class="hint" hidden></p>
+      <div id="health" class="health-card">
+        <div class="health-top">
+          <p class="health-number"><span id="health-value">0</span><span class="health-of"> / 100</span></p>
+          <div>
+            <p class="health-kicker">Wallet health</p>
+            <p id="health-label" class="health-label"></p>
+          </div>
+        </div>
+        <div id="verdict" class="answer"></div>
         <p id="health-cheer" class="health-cheer" hidden></p>
-        <h3>To do</h3>
-        <ol id="health-todos" class="health-todos"></ol>
+        <p id="health-note" class="hint" hidden></p>
+        <div id="health-next"></div>
+        <p id="health-owner" class="addr hint"></p>
       </div>
       <p id="related" class="hint related"></p>
-      <div id="verdict" class="answer"></div>
-      <h2>What we found</h2>
+      <h2 id="todo-title">What to do</h2>
       <ul id="findings" class="findings"></ul>
-      <p><a id="share" href="#">Link to this scan</a> <span class="hint">(fills in the address; the scan runs when you click Scan)</span></p>
+      <details id="more" class="more-findings">
+        <summary id="more-title">More things we looked at</summary>
+        <ul id="more-findings" class="findings"></ul>
+      </details>
 
       <details>
         <summary>Everything that was checked</summary>
         <h3>Tokens</h3>
-        <table>
+        <table class="stack">
           <thead><tr><th>Token</th><th>Held</th><th>On the token list</th></tr></thead>
           <tbody id="token-rows"></tbody>
         </table>
         <h3>Allowances given</h3>
-        <table>
+        <table class="stack">
           <thead><tr><th>Token</th><th>Who may spend it</th><th>Amount</th></tr></thead>
           <tbody id="allowance-rows"></tbody>
         </table>
         <h3>Contracts looked up</h3>
-        <table>
+        <table class="stack">
           <thead><tr><th>Address</th><th>What it is</th><th>Who may change its code</th></tr></thead>
           <tbody id="contract-rows"></tbody>
         </table>
         <p id="coverage" class="hint"></p>
       </details>
+      <p><a id="share" href="#">Link to this scan</a> <span class="hint">(whoever opens it sees a fresh scan of this wallet)</span></p>
     </section>
     </section>
 

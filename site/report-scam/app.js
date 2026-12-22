@@ -12,6 +12,7 @@ const ui = {
 const KIND_WORDS = { token: 'Token', contract: 'Contract', wallet: 'Wallet', site: 'Website' };
 const ISSUES = 'https://github.com/bawcejawn/Koinos-Tools/issues/';
 let reports = null;
+const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 
 function el(tag, { text, cls, ...attrs } = {}, ...children) {
   const node = document.createElement(tag);
@@ -56,7 +57,27 @@ function show() {
   } else {
     say(ui.status, 'Not reported here. That does not make it safe: check it with the tools below, and report it if it took coins.', 'warn');
     ui.target.value = typed.slice(0, 300);
-    if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(typed)) ui.kind.value = 'site';
+    fitKind();
+  }
+}
+
+// The kind that fits what is in the box: an address is never a website, and a web address is always one. A kind
+// the person picked for an address (token, contract, wallet) is kept.
+function fitKind() {
+  const text = ui.target.value.trim();
+  if (ADDRESS.test(text)) {
+    if (ui.kind.value === 'site') ui.kind.value = 'token';
+  } else if (/^https?:\/\/|^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(text)) ui.kind.value = 'site';
+  checkLinks(text);
+}
+
+// "Check it first" opens each tool with what was typed already filled in.
+function checkLinks(text) {
+  const address = ADDRESS.test(text) ? text : '';
+  const value = { address, link: address ? '' : text };
+  for (const a of document.querySelectorAll('a[data-check]')) {
+    const v = value[a.dataset.param];
+    a.href = `../${a.dataset.check}/${v ? `?${a.dataset.param}=${encodeURIComponent(v)}` : ''}`;
   }
 }
 
@@ -92,5 +113,6 @@ function openForm() {
 const params = new URLSearchParams(location.search);
 if (params.get('q')) ui.q.value = params.get('q').slice(0, 300);
 ui.q.addEventListener('input', show);
+ui.target.addEventListener('input', fitKind);
 ui.open.addEventListener('click', openForm);
 load();

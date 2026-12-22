@@ -6,6 +6,7 @@ import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { copyButton } from '../assets/copy.js';
+import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -61,8 +62,8 @@ function tokenRow(t) {
   }
   return el('tr', {},
     el('td', {}, logoCell(t)),
-    el('td', {}, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
-    el('td', {}, links, t.note || t.otherChains ? notes : null));
+    el('td', { 'data-label': 'Address' }, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
+    el('td', { 'data-label': 'Where to use it' }, links, t.note || t.otherChains ? notes : null));
 }
 
 function foundRow(t, list) {
@@ -72,8 +73,8 @@ function foundRow(t, list) {
   const template = (list.codeTemplates ?? []).find((c) => c.codeSha256 === t.codeSha256);
   return el('tr', {},
     el('td', {}, logoCell(t)),
-    el('td', {}, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
-    el('td', {}, where, template ? el('div', { class: 'hint', text: `Code: ${template.name}` }) : null, t.note ? el('div', { class: 'hint', text: t.note }) : null));
+    el('td', { 'data-label': 'Address' }, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
+    el('td', { 'data-label': 'Where it was found' }, where, template ? el('div', { class: 'hint', text: `Code: ${template.name}` }) : null, t.note ? el('div', { class: 'hint', text: t.note }) : null));
 }
 
 function lookalikeRow(l, list) {
@@ -82,13 +83,23 @@ function lookalikeRow(l, list) {
   return el('tr', {},
     el('td', {}, el('strong', { class: 'bad', text: `“${l.symbol}”` }), el('br'), `on ${CHAIN_NAME[l.chain] ?? l.chain}`,
       real ? el('div', { class: 'hint', text: `The real one: ${real.symbol}` }) : null),
-    el('td', {}, el('span', { class: 'addr', text: l.address }), el('br'), explorer ? link(explorer, 'Explorer') : null),
-    el('td', {}, l.reason));
+    el('td', { 'data-label': 'Address' }, el('span', { class: 'addr', text: l.address }), el('br'), explorer ? link(explorer, 'Explorer') : null),
+    el('td', { 'data-label': 'Why it is not the real one' }, l.reason));
 }
 
 function show(kind, ...lines) {
   const box = $('answer');
   box.replaceChildren(el('div', { class: `answer ${kind}` }, ...lines.map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
+}
+
+// What to do next: look closer at the token, or swap the real one where A Few Pools lists it.
+function nextSteps({ real = null, address = null }) {
+  const swap = real && real.symbol !== 'KOIN' && AFP_TOKENS.includes(real.symbol);
+  const steps = [
+    swap ? { label: `🔁 Swap the real ${real.symbol} on A Few Pools`, href: afpSwap('KOIN', real.symbol), primary: true } : null,
+    address ? { label: `📋 ${real ? `${real.symbol} report card` : 'See its report card'}`, href: `../token-report-card/?token=${encodeURIComponent(address)}`, primary: !swap } : null,
+  ].filter(Boolean);
+  return steps.length ? actions(steps) : null;
 }
 
 // Look-alikes from the whole chain (item 63): every token on chain that shares the name typed.
@@ -134,7 +145,10 @@ async function check(list, text) {
         el('span', { class: 'addr', text: l.address }), `. ${l.reason}`));
     }
     const same = sameNameLine(list, query);
-    return show(found.verdict, ...lines, ...(same ? [same] : []));
+    const real = found.verified.length === 1 ? found.verified[0] : null;
+    const other = !found.verified.length && found.listed.length === 1 && !found.lookalikes.length ? found.listed[0].address : null;
+    const next = nextSteps({ real, address: real?.address ?? other });
+    return show(found.verdict, ...lines, ...(next ? [next] : []), ...(same ? [same] : []));
   }
   if (!KOINOS_ADDRESS.test(query)) {
     const same = sameNameLine(list, query);
@@ -155,12 +169,12 @@ async function check(list, text) {
   if (result.status === 'lookalike') {
     return show('danger',
       el('p', {}, el('strong', { class: 'bad', text: `✗ Look-alike: this is NOT the real ${result.real.symbol}.` })),
-      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings);
+      `${named} The real ${result.real.symbol} has a different address:`, verifiedLine(result.real), ...result.warnings, nextSteps({ real: result.real, address: result.real.address }));
   }
   // A token launched from our launch page says what its taxes, owner and code lock are: show it.
   const launch = await launchLines(query);
   return show(launch.danger ? 'danger' : 'unsure', `This address is not on the verified list. ${named}`, ...result.warnings, ...launch.lines,
-    'Not being listed does not make it fake. Check its address with its own project before you trade.');
+    'Not being listed does not make it fake. Check its address with its own project before you trade.', nextSteps({ address: query }));
 }
 
 async function launchLines(address) {
@@ -225,7 +239,19 @@ async function main() {
     // the page works without it
   }
   const byTier = (tier) => list.tokens.filter((t) => tierOf(t) === tier);
-  $('tokens').replaceChildren(...byTier('verified').map(tokenRow));
+  const verified = byTier('verified').map(tokenRow);
+  $('tokens').replaceChildren(...verified);
+  // The first few, then the rest on a tap: 35 cards are a long scroll on a phone. The check box searches them all.
+  const FIRST = 8;
+  if (verified.length > FIRST + 2) {
+    for (const row of verified.slice(FIRST)) row.hidden = true;
+    $('show-all').textContent = `Show all ${verified.length}`;
+    $('show-all').hidden = false;
+    $('show-all').addEventListener('click', () => {
+      for (const row of verified) row.hidden = false;
+      $('show-all').hidden = true;
+    });
+  }
   $('tokens-known').replaceChildren(...byTier('known-code').map((t) => foundRow(t, list)));
   $('tokens-unreviewed').replaceChildren(...byTier('unreviewed').map((t) => foundRow(t, list)));
   $('count-known').textContent = `(${byTier('known-code').length})`;
@@ -243,6 +269,12 @@ async function main() {
       run();
       $('answer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
+  }
+  // A token in the link (?q=KOIN or ?q=1..., like the wallet safety scanner sends) is checked right away.
+  const asked = (new URLSearchParams(location.search).get('q') ?? '').trim().slice(0, 64);
+  if (asked) {
+    $('query').value = asked;
+    run();
   }
 }
 
