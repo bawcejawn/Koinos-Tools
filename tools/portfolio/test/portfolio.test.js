@@ -94,7 +94,7 @@ test('values: pool price, what selling really pays, thin pools, dollars, totals'
   // vETH: the pool price says ~122,733 KOIN, but the pool is small: selling pays ~74% less.
   assert.equal(formatKoin(by.vETH.koinValue), '122,733.4333 KOIN');
   assert.ok(by.vETH.impactPct > 70);
-  assert.match(by.vETH.notes.map((n) => n.text).join(' '), /Selling all of it there would pay about 31531\.\d+ KOIN \(74\.3% less/);
+  assert.match(by.vETH.notes.map((n) => n.text).join(' '), /Selling all of it there would pay about 31,531\.\d{1,4} KOIN \(74\.3% less/);
   assert.ok(by.VHP.impactPct < 1);
   assert.ok(by.VHP.notes.every((n) => !/Selling/.test(n.text)));
   assert.equal(totals.koin, rows.reduce((a, r) => a + r.koinValue, 0n));

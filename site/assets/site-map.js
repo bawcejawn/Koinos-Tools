@@ -397,7 +397,7 @@ export const TOOLS = [
   "page": "contract-safety",
   "name": "Contract safety check",
   "icon": "🛡️",
-  "tagline": "Can someone mint, pause, block or change this contract?",
+  "tagline": "Can someone make more coins, pause, block or change this contract?",
   "category": "wallet"
  },
  {

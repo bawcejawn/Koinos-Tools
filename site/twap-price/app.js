@@ -4,6 +4,7 @@
 import { SimPool, attackStory, seededRandom } from '../lib/tools/twap-price/src/simulate.js';
 import { deviationBps, q64ToDecimal, q64ToSignificant, MIN_WINDOW_S } from '../lib/tools/twap-price/src/twap.js';
 import { KNOWN_FEEDS, findFeed } from '../lib/tools/twap-price/src/sources.js';
+import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { addTokenPicker } from '../assets/token-picker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -274,6 +275,7 @@ $('measure').addEventListener('click', async () => {
     const guessed = src.base.known === false || src.quote.known === false ? ' A token did not say its decimals, so 8 was assumed.' : '';
     say(`Done.${guessed} A short wait or a small pool is easy to push: trust long averages in pools with plenty of money.`, guessed ? '' : 'ok');
   } catch (error) {
+    if (isNetworkError(error)) { say(OFFLINE, 'bad'); return; } // (finally still runs)
     const plain = error?.code === 'not-started'
       ? 'this pool has had no trade or deposit yet, so it has no average price yet'
       : error?.message ?? error;

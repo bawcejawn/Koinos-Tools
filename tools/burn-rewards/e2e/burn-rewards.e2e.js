@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { OFFLINE } from '../../../site/assets/errors.js';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
@@ -136,8 +137,35 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('no node answers: says so', async () => {
     const { page } = await open({ state: { ...DEFAULT_STATE, chainId: 'not-mainnet' } });
-    await page.waitForSelector('#network.danger');
-    assert.match(await page.textContent('#network'), /Could not read the chain/);
+    await page.waitForSelector('#status.bad');
+    assert.match(await page.textContent('#status'), /Could not read the chain/);
+    await page.close();
+  });
+
+  await t.test('no internet: one plain line by the button, an example, and Read the chain again brings the answer', async () => {
+    const { page } = await open();
+    await page.waitForSelector('#mine .answer-big');
+    assert.ok(await page.isHidden('#example') && await page.isHidden('#again'));
+    for (const node of NODES) await page.route(`${node}/**`, (route) => route.abort('internetdisconnected'));
+    await page.click('#network-fold > summary');
+    await page.click('#refresh');
+    await page.waitForSelector('#status.bad');
+    assert.equal(await page.textContent('#status'), OFFLINE);
+    assert.equal(await page.textContent('#mine'), '', 'no old answer beside the error');
+    assert.match(await page.textContent('#example'), /^\s*Example, not today's numbers/);
+    await page.click('#calc button[type=submit]');
+    assert.equal(await page.textContent('#status'), OFFLINE);
+    for (const node of NODES) await page.unroute(`${node}/**`);
+    await page.unroute('**/*');
+    await page.route('**/*', (route) => {
+      if (route.request().url().startsWith('http://127.0.0.1')) return route.continue();
+      const call = JSON.parse(route.request().postData());
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: call.id, result: answer(DEFAULT_STATE, call.method, call.params) }, (k, v) => (typeof v === 'bigint' ? String(v) : v)) });
+    });
+    await page.click('#again');
+    await page.waitForSelector('#mine .answer-big');
+    assert.equal(await page.textContent('#status'), '');
+    assert.ok(await page.isHidden('#example') && await page.isHidden('#again'));
     await page.close();
   });
 });

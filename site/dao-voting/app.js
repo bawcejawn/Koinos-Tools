@@ -84,6 +84,7 @@ function fillContract() {
   const waiting = mainnet && !DEPLOYMENTS.mainnet && !state.practising;
   document.querySelector('section.app-card').classList.toggle('not-open', waiting);
   $('practise-row').hidden = !waiting;
+  $('practise-step').hidden = Boolean(DEPLOYMENTS.mainnet);
   $('contract-fold').querySelector('details').open = !mainnet || !DEPLOYMENTS.mainnet; // folded only once there is nothing to pick or paste
   $('contract-note').textContent = mainnet
     ? DEPLOYMENTS.mainnet ? '' : 'The shared DAO contract is not on Koinos mainnet yet. Pick the local test chain above to practise.'

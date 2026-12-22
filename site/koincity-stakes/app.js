@@ -129,6 +129,7 @@ async function readWallet() {
 }
 
 const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
+const VHP_ADDRESS = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq'; // the real one: a copy never gets the plain word
 const PILL = { danger: 'Warning', info: 'Note', ok: 'Verified' };
 
 function tokenLink(token, onMainnet) {
@@ -176,6 +177,7 @@ function render(v, choice, onMainnet) {
   ui.summary.append(el('p', { class: 'hint', text: `Checked ${v.poolsChecked} pools.` }));
   ui.summary.className = `answer report ${copies ? 'danger' : 'good'}`;
 
+  document.getElementById('vhp-word').hidden = !v.stakes.some((s) => [s.stakingToken, s.rewardsToken].some((x) => x.address === VHP_ADDRESS));
   ui.stakes.replaceChildren();
   for (const s of v.stakes) {
     const card = el('div', { class: 'card' },

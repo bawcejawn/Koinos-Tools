@@ -15,6 +15,16 @@ export const PPM = 1_000_000n;
 export const SATOSHI = 100_000_000n;
 export const YEAR_MS = 31_536_000_000n;
 export const DAY_MS = 86_400_000n;
+
+/** A long time in the words people use: "70 days", "about 4 and a half months", "about 2 years". ms is a number of at least a day. */
+export function longTime(ms) {
+  const days = ms / Number(DAY_MS);
+  if (days < 90) return `${Math.round(days)} days`;
+  const months = days / (365 / 12);
+  const [n, unit] = months < 23.75 ? [months, 'months'] : [months / 12, 'years'];
+  const halves = Math.round(n * 2);
+  return `${Math.floor(halves / 2)}${halves % 2 ? ' and a half' : ''} ${unit}`;
+}
 // Shares are kept as fractions with this many decimal digits (so small holders don't round to 0).
 const SCALE = 10n ** 18n;
 

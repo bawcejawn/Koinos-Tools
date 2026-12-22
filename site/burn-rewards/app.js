@@ -4,14 +4,16 @@
 
 import { formatAmount, formatWait, parseAmount } from '../lib/tools/mana-calculator/src/mana.js';
 import { DEFAULT_NODES, MAINNET_CHAIN_ID, readBalance, readNetwork } from '../lib/tools/burn-rewards/src/chain.js';
-import { PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, networkNumbers } from '../lib/tools/burn-rewards/src/rewards.js';
+import { DAY_MS, PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, longTime, networkNumbers } from '../lib/tools/burn-rewards/src/rewards.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
+import { plainError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
 const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
 let net = null; // networkNumbers(data)
 let readFailed = false; // the last read of the chain gave nothing
+let failWords = ''; // and why, in plain words
 let nodeUrl = DEFAULT_NODES[0];
 
 function el(tag, props = {}, ...children) {
@@ -87,9 +89,11 @@ function showNetwork() {
 
 async function load() {
   const button = $('refresh');
-  button.disabled = true;
+  button.disabled = $('again').disabled = true;
   $('network').replaceChildren(el('p', { class: 'hint', text: 'Reading the chain...' }));
   readFailed = false;
+  $('status').className = 'result';
+  $('status').textContent = '';
   try {
     data = await readFromNodes();
     net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
@@ -101,11 +105,17 @@ async function load() {
     readFailed = true;
     $('check').className = 'hint';
     $('check').textContent = '';
-    $('network-fold').open = true; // what went wrong is never left folded
-    $('network').className = 'answer danger';
-    $('network').replaceChildren(el('p', { text: `Could not read the chain: ${e.kind ? e.message : 'unexpected answer'}. Press "Read the chain again" in a minute.` }));
+    // What went wrong shows under the button people press, with the button that fixes it; an example stands in for the answer.
+    $('mine').replaceChildren();
+    $('mine').className = '';
+    failWords = plainError(e, 'Could not read the chain: ');
+    $('status').className = 'result bad';
+    $('status').textContent = failWords;
+    $('network').className = '';
+    $('network').replaceChildren(el('p', { class: 'hint', text: 'These numbers show once the chain has been read.' }));
   } finally {
-    button.disabled = false;
+    button.disabled = $('again').disabled = false;
+    $('again-row').hidden = $('example').hidden = !readFailed;
   }
 }
 
@@ -116,9 +126,8 @@ async function work() {
   box.replaceChildren();
   box.className = '';
   if (!net) {
-    status.textContent = readFailed
-      ? 'The chain did not load, so there is nothing to work it out from. Press "Read the chain again" first.'
-      : 'Still reading the chain: try again in a moment.';
+    if (readFailed) status.className = 'result bad';
+    status.textContent = readFailed ? failWords : 'Still reading the chain: the answer shows by itself in a moment.';
     return;
   }
   try {
@@ -147,7 +156,7 @@ async function work() {
     box.append(...[
       el('p', { class: 'answer-big' }, el('strong', { text: `About ${koin(e.rewardPerDay)} a day at first.` })),
       el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
-      el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${formatWait(e.msToHalfBack)}, unless you burn again. Burned KOIN (called VHP) that makes no blocks never turns back.` }),
+      el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${e.msToHalfBack > 2 * Number(DAY_MS) ? longTime(e.msToHalfBack) : formatWait(e.msToHalfBack)}, unless you burn again. Burned KOIN (called VHP) that makes no blocks never turns back.` }),
       burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana. Mana is what pays for sending things.` }) : null,
       $('how').value === 'pool' ? el('p', { text: `This is after the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` })
         : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' }),
@@ -173,7 +182,7 @@ $('calc').addEventListener('submit', (e) => {
 });
 // A connected wallet fills the address in the folded part: open it, so nobody wonders why VHP was added.
 for (const type of ['input', 'change']) $('who').addEventListener(type, () => { if ($('who').value.trim()) $('more-choices').open = true; });
-$('refresh').addEventListener('click', () => load());
+for (const id of ['refresh', 'again']) $(id).addEventListener('click', () => load());
 // Quick amounts: fill the box and work it out at once.
 for (const b of document.querySelectorAll('[data-burn]')) {
   b.addEventListener('click', () => { $('burn').value = b.dataset.burn; work(); });

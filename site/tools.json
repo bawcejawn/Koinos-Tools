@@ -713,7 +713,7 @@
       "number": 68,
       "name": "Contract safety check",
       "icon": "🛡️",
-      "tagline": "Can someone mint, pause, block or change this contract?",
+      "tagline": "Can someone make more coins, pause, block or change this contract?",
       "kind": "tool",
       "category": "wallet",
       "status": "live",

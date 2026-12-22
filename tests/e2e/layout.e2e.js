@@ -413,6 +413,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     // not on mainnet yet: the example and one button, no form that cannot work
     assert.equal(await page.isVisible('nav.jobs'), false);
     assert.equal(await page.isVisible('section.app-card .sample'), true);
+    assert.match(await page.textContent('#practise-step'), /not open on Koinos mainnet yet.*Practise on a test chain/);
     await page.click('#practise');
     assert.equal(await page.inputValue('#network'), 'local');
     assert.equal(await page.isVisible('#practise'), false);

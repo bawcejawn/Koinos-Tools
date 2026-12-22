@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { OFFLINE } from '../../../site/assets/errors.js';
 import { MAINNET_CHAIN_ID } from '../../wallet-scanner/src/scanner.js';
 import { KNOWN_STATIONS } from '../src/sponsor.js';
 
@@ -188,6 +189,25 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
       assert.equal(await page.textContent('#offer'), '', 'nothing is offered at such a station');
       await page.close();
     }
+  });
+
+  await t.test('no node answers: one plain line, no form that cannot work, and Try again opens it', async () => {
+    const page = await open();
+    const down = (route) => route.abort('internetdisconnected');
+    await page.route(/api\.koinos/, down);
+    await openB(page);
+    await page.waitForFunction((words) => document.getElementById('look-status').textContent === words, OFFLINE);
+    assert.match(await page.textContent('#station-empty'), /did not open/);
+    assert.doesNotMatch(await page.textContent('#station-empty'), /Pick a station/);
+    const formOff = () => page.evaluate(() => document.getElementById('order').hidden); // its own switch, whichever job is open
+    assert.ok(await formOff() && await page.isVisible('#open-again'));
+    await page.unroute(/api\.koinos/, down);
+    await page.click('#open-again');
+    await ready(page);
+    assert.equal(await formOff(), false);
+    assert.ok(await page.isHidden('#station-empty'));
+    assert.deepEqual(page.errors, []);
+    await page.close();
   });
 
   await t.test('free play is never "Yes" under a line that says no', async () => {

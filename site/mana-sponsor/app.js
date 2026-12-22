@@ -16,7 +16,7 @@ import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
   ownerTodo, stationLines, stationNotices, freePlayStop, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
-import { plainError } from '../assets/errors.js';
+import { isNetworkError, OFFLINE, plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { MANA_SPONSOR_ABI } from '../lib/tools/mana-sponsor/src/abi.js';
@@ -312,9 +312,12 @@ function forgetStation() {
 }
 
 // Under the station box while nothing is open: which station is being read, or how to pick one.
-function showStationWait(name) {
-  $('station-empty').querySelector('p').replaceChildren(...(name
-    ? [Object.assign(document.createElement('strong'), { textContent: `Opening ${name}…` })]
+function showStationWait(name, failed = false) {
+  $('open-again').hidden = !failed;
+  $('order').hidden = failed || !name; // a form that cannot work yet is not shown
+  $('station-empty').querySelector('p').replaceChildren(...(failed
+    ? [Object.assign(document.createElement('strong'), { textContent: `${name} did not open.` }), ' The line above says why.']
+    : name ? [Object.assign(document.createElement('strong'), { textContent: `Opening ${name}…` })]
     : [Object.assign(document.createElement('strong'), { textContent: 'No station open yet.' }), ' Pick a station above (or "Another station" to type its address) to see its Mana, its prices and what it gives your wallet.']));
 }
 
@@ -432,6 +435,7 @@ async function openStation({ asked = false } = {}) {
       $('my-gauge').replaceChildren();
     }
     $('station-card').hidden = false;
+    $('order').hidden = false;
     $('station-empty').hidden = true;
     await showOwnerTools(stale);
     if (stale()) return;
@@ -441,10 +445,13 @@ async function openStation({ asked = false } = {}) {
     forgetStation();
     $('station-card').hidden = true;
     $('station-empty').hidden = false;
-    say('look-status', `${plainError(e)} Check the address and network, then try again.`, 'bad');
+    showStationWait(stationName(address), true);
+    showPricesEmpty(true, 'The prices show here once the station opens.');
+    for (const id of ['plan-token', 'big-token']) $(id).replaceChildren(option('', 'No station open'));
+    say('look-status', isNetworkError(e) ? OFFLINE : `${plainError(e)} Check the address and network, then try again.`, 'bad');
   }
 }
-$('look').addEventListener('click', () => openStation({ asked: true }));
+for (const id of ['look', 'open-again']) $(id).addEventListener('click', () => openStation({ asked: true }));
 $('station').addEventListener('keydown', (e) => { if (e.key === 'Enter') openStation({ asked: true }); });
 // A link can name a station (?station=1...); on mainnet the page opens the first known station by itself.
 if (ADDRESS.test(params.get('station') ?? '')) {

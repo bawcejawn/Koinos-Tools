@@ -266,7 +266,7 @@ export function valueHoldings(holdings, prices = null, { reports = new Map(), no
         if (row.impactPct >= IMPACT_NOTE_PCT) {
           row.notes.push({ level: 'warning', text: row.sellKoin === 0n
             ? 'The pool is too small to buy all of it.'
-            : `Selling all of it there would pay about ${formatAmount(row.sellKoin, 8)} KOIN (${row.impactPct.toFixed(1)}% less than the pool price).` });
+            : `Selling all of it there would pay about ${formatKoin(row.sellKoin)} (${row.impactPct.toFixed(1)}% less than the pool price).` });
         }
       }
       if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its ${venueName(pool)} pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
