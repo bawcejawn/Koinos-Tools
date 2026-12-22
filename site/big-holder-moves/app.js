@@ -100,7 +100,7 @@ async function check() {
   const token = ui.address.value.trim();
   ui.result.hidden = true;
   if (!token) return say('Pick a token from the list, or paste its address.', 'bad');
-  ui.check.disabled = true;
+  ui.check.disabled = ui.pick.disabled = true; // one read at a time: the pick starts one too
   say('Reading the token…');
   try {
     const reader = createReader({ network: ui.network.value });
@@ -123,7 +123,7 @@ async function check() {
   } catch (e) {
     say(plainError(e, 'Could not read this token: '), 'bad');
   } finally {
-    ui.check.disabled = false;
+    ui.check.disabled = ui.pick.disabled = false;
   }
 }
 

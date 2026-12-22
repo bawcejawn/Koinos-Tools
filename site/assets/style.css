@@ -478,6 +478,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: .4rem 0 .8rem; padding: .8rem 1rem; border-radius: 14px; background: var(--soft); border: 1px dashed var(--accent); }
 .connect-cta .connect-button { font-size: 1.05rem; padding: .65rem 1.2rem; }
 .connect-cta.connected { border-style: solid; background: var(--good-soft); border-color: var(--good); }
+@media (max-width: 480px) { .connect-cta .connect-button { font-size: .95rem; padding: .65rem .7rem; } }
 .connect-cta.connected .connect-button { background: var(--good-fill); border-color: var(--good-fill); color: #fff; }
 .report { display: grid; gap: .8rem; }
 .report[hidden] { display: none; }
@@ -616,7 +617,7 @@ main.with-side .tool-main .convert input { font-size: 1.35rem; font-weight: 700;
 .convert + .hint { text-align: center; margin: .6rem 0 1rem; }
 
 /* Pick what you came for (site/assets/wizard.js jobs). */
-.paths.jobs { display: flex; flex-wrap: wrap; margin: 0; }
+.paths.jobs { display: flex; flex-wrap: wrap; margin: 0 0 1.1rem; }
 .jobs > .path-tile { flex: 1 1 200px; }
 main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
@@ -1472,8 +1473,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .ms-empty p { margin: 0; }
 .ms-empty.small-empty { margin: 0; font-size: .95rem; }
 .ms-empty.small-empty > span { font-size: 1.3rem; }
-.ms-ask { margin: 1.5rem 0 .2rem; font-size: 1.15rem; }
-.ms-tabs { margin: .4rem 0 0; }
+.ms-ask { margin: 0 0 .2rem; }
+.ms-tabs { margin: .4rem 0 1rem; }
 .ms-tabs .path-tile { border-radius: 14px 14px 14px 14px; transition: transform .12s, box-shadow .12s; }
 .ms-tabs .path-tile:hover { transform: translateY(-2px); }
 .ms-tabs .path-tile[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 8px 20px rgba(74, 47, 176, .25); }

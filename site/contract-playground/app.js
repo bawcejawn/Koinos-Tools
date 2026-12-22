@@ -51,6 +51,8 @@ async function lists() {
   if (!state.lists) {
     const base = new URL('../', location.href).href;
     const [site, abi] = await Promise.all([loadSiteFiles(base), loadAbiRegistry(base)]);
+    // Not kept, so the next press asks again: "no checked ABI" is only true when the list was read.
+    if (!abi.registry) throw new Error('our list of checked ABIs did not load. Try again in a minute.');
     state.lists = { registry: abi.registry, abis: abi.abis, tokens: site.files.tokenList?.tokens ?? [] };
   }
   return state.lists;

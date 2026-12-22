@@ -152,6 +152,15 @@ async function lookUp(raw) {
       el('p', {}, copyButton(JSON.stringify(chain.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address')));
     return;
   }
+  // Only say "none" when both places were really read.
+  if (!registry || chain.unreachable || mine?.error) {
+    show('unsure',
+      el('p', {}, el('strong', { text: 'Could not check this address' })),
+      registry && !mine?.error ? null : 'Our own list did not load.',
+      chainLine,
+      'So we do not know yet if it has an ABI. Reload the page and try again in a minute.');
+    return;
+  }
   show('unsure',
     el('p', {}, el('strong', { text: 'No ABI found for this address' })),
     chainLine ?? '',

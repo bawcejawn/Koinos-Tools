@@ -20,7 +20,7 @@
 // wallet opens once per batch, not twice.
 
 import { Contract, Serializer, Transaction, utils } from 'koilib';
-import { ManaError, SubmitUnknownError, TEST_COPY_NOTE, WALLET_SAID_NO, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { ManaError, SubmitUnknownError, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { CODES, PENDING_LIMIT, encodeNonce, errorCode, getNonces } from '../../fast-tx-research/src/back-to-back.js';
 import { MAINNET_CHAIN_ID, assertExact64, assertNetwork } from '../../allowances/src/allowances.js';
 import { base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
@@ -527,9 +527,10 @@ export function describeSendError(error) {
       : `Not enough Mana for the next batch. ${error.message}`;
   }
   if (error?.fromWallet && WALLET_SAID_NO.test(String(error?.message ?? ''))) {
+    const said = /^Stopped waiting/.test(String(error.message)) ? saidNoIn(error) : 'You said no in the wallet.';
     return error?.afterTestRun
-      ? `You said no in the wallet. Batches already sent stay sent. ${TEST_COPY_NOTE}`
-      : 'You said no in the wallet. Nothing more was sent. Batches already sent stay sent.';
+      ? `${said} Batches already sent stay sent. ${TEST_COPY_NOTE}`
+      : `${said} Nothing more was sent. Batches already sent stay sent.`;
   }
   return explainError(error)?.message ?? String(error?.message ?? error);
 }

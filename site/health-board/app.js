@@ -333,6 +333,7 @@ function setupForms() {
     $('add-producer-note').textContent = `Watching ${address}. Saved only in this browser.`;
     checkNow();
   });
+  if (myNodes().length || myProducers().length) $('own').open = true; // someone who saved their own sees where to change them
   $('clear-mine').addEventListener('click', () => {
     try {
       localStorage.removeItem(STORE_NODES);

@@ -30,6 +30,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+let loadFailed = false; // the files did not load: nothing can be looked up until a reload
 let memory = null; // { index, uploads, labels, families (codeSha256 -> audit facts), audit (bySha) }
 
 // A link that looks up an address on this page (and works as a plain link too).
@@ -51,7 +52,9 @@ function times(count) {
 function show(raw) {
   const address = String(raw ?? '').trim();
   if (!memory) {
-    ui.result.replaceChildren(el('p', { class: 'hint', text: 'Still loading the chain memory. Wait a moment, then press Look it up again.' }));
+    ui.result.replaceChildren(el('p', { class: 'hint', text: loadFailed
+      ? 'The chain memory did not load, so nothing was looked up. Reload the page to try again.'
+      : 'Still loading the chain memory. Wait a moment, then press Look it up again.' }));
     return;
   }
   history.replaceState(null, '', address ? `?address=${encodeURIComponent(address)}` : location.pathname);
@@ -292,6 +295,7 @@ try {
   }
   if (asked && asked.length <= 40) show(asked);
 } catch (e) {
+  loadFailed = true;
   loadError(e);
   if (asked && asked.length <= 40) {
     ui.result.replaceChildren(

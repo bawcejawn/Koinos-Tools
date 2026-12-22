@@ -7,7 +7,8 @@
 // wallet opens is in checkEggAction, which reads nothing (easy to test).
 
 import { Contract, utils } from 'koilib';
-import { ADDRESS, checkNetwork, describeError, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { EGG_HUNT_ABI } from './abi.js';
 import { UPGRADERS, checkUpgraderChoice } from '../../kit/src/upgrade.js';
 import { isKoinosAddress } from '../../kit/src/address.js';
