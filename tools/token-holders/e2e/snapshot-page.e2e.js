@@ -51,6 +51,9 @@ test('holder snapshot at a past block, in the browser', { timeout: 5 * 60_000 },
       return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(await res.json()) });
     });
     await page.goto(`http://127.0.0.1:${port}/token-holders/${query}`);
+    // A link with a block opens the past-block part by itself; without one it is a fold.
+    if (query.includes('block=')) assert.equal(await page.getAttribute('#past', 'open'), '');
+    else await page.click('#past > summary');
     return { page, errors, methods, context };
   }
 

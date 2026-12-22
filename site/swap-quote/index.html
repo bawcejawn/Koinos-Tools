@@ -27,7 +27,7 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <div class="title-row"><span class="tool-icon" aria-hidden="true">💱</span><h1>Swap and quote standard</h1></div>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💱</span><h1>Best swap price</h1></div>
     <p class="tagline">Find the best swap price across Koinos exchanges.</p>
     <ul class="facts" aria-label="At a glance"><li>Free</li><li>Read only</li><li>Never swaps anything</li></ul>
   </header>
@@ -52,7 +52,9 @@
     </ol>
     <p class="notice safe">This page only reads. It never asks for a key or a wallet, and it never swaps anything. Real prices come from public Koinos nodes.</p>
 
-    <h2>Try it</h2>
+    <h2>How much would I get?</h2>
+    <div class="try-it">
+    <div>
     <div class="tablist" role="tablist" aria-label="Mode">
       <button type="button" role="tab" id="mode-live" aria-selected="true" aria-controls="try">Real prices</button>
       <button type="button" role="tab" id="mode-demo" aria-selected="false" aria-controls="try">Practice</button>
@@ -77,6 +79,14 @@
         <label><input id="books" type="checkbox"> Include order books (their quotes are estimates)</label>
       </details>
       <button id="go" type="button">Get quote</button>
+    </div>
+    </div>
+    <figure class="sample" data-until="answer" aria-label="An example answer with made-up numbers">
+      <figcaption class="sample-tag">Example, not a real price</figcaption>
+      <p class="sample-big">You get about 15.40 USDT</p>
+      <p>for 1,000 KOIN, the best of 4 ways.</p>
+      <ul><li><strong>A Few Pools</strong><span>15.40 · best</span></li><li><strong>KoinDX</strong><span>15.12</span></li><li><strong>The least you get</strong><span>15.25</span></li></ul>
+    </figure>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

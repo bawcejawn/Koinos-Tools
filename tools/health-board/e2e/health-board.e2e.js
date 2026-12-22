@@ -170,6 +170,7 @@ test('health board on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     secondDown = false;
 
     // Your own node: a bad address is refused in plain words; the local chain is added and checked.
+    await page.click('#own > summary');
     await page.fill('#my-node', 'http://example.com');
     await page.click('#add-node-form button');
     assert.match(await page.textContent('#add-node-note'), /https/);

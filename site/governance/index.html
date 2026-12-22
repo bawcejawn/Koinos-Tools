@@ -48,36 +48,46 @@
     <ol class="steps">
       <li>The page reads the proposals by itself. Press <strong>Check again</strong> to refresh.</li>
       <li><strong>In plain words</strong> says what it changes. The stage says what is next: <strong>In review</strong>, <strong>Voting now</strong> or <strong>Passed, waiting to be applied</strong>.</li>
-      <li>Pick your line under <strong>What you can do</strong>: holder, block producer, or app builder.</li>
+      <li>Open your line under <strong>What can you do about it?</strong>: holder, block producer, or app builder.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h3>Right now</h3>
-    <p><button type="button" id="refresh">Check again</button></p>
+    <h2>What is Koinos voting on?</h2>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="summary"></div>
     <div id="proposals"></div>
+    <p><button type="button" id="refresh" class="secondary">Check again</button></p>
 
-    <h3>What you can do</h3>
-    <ol>
-      <li><strong>Everyone who holds KOIN or VHP:</strong> you do not vote on proposals yourself. Block producers
+    <h3>What can you do about it?</h3>
+    <details class="who-fold">
+      <summary>I hold KOIN or VHP</summary>
+        <p>You do not vote on proposals yourself. Block producers
         vote, with every block they make. Read what the proposal changes, then say what you think where Koinos people
-        talk, so producers hear it before voting starts.</li>
-      <li><strong>If you burn KOIN for VHP through a pool or service:</strong> that service's block producer votes for
-        you. Ask its operator how it will vote on each proposal, and tell them what you want.</li>
-      <li><strong>Block producers:</strong> to vote yes, add the proposal under <code>approve-proposals</code> in the
+        talk, so producers hear it before voting starts.</p>
+    </details>
+    <details class="who-fold">
+      <summary>I burn KOIN through a pool or service</summary>
+        <p>That service's block producer votes for
+        you. Ask its operator how it will vote on each proposal, and tell them what you want.</p>
+    </details>
+    <details class="who-fold">
+      <summary>I run a block producer</summary>
+        <p>To vote yes, add the proposal under <code>approve-proposals</code> in the
         <code>block_producer:</code> section of your node's <code>config.yml</code> (each proposal below has a
-        <strong>Copy</strong> button with the exact lines), then restart the block producer. With Docker:
+        <strong>Copy</strong> button with the exact lines), then restart the block producer. With Docker:</p>
         <div class="code"><button type="button" class="copy" data-copy="restart-bp">Copy</button><pre id="restart-bp">docker compose restart block_producer</pre></div>
-        To vote no, leave it out. Before voting yes on new code, check
+        <p>To vote no, leave it out. Before voting yes on new code, check
         its <strong>Public source</strong> line: code that can't be rebuilt from public source can't be read by anyone,
         so ask the proposer to publish it first. Your vote counts only during
-        the two voting weeks; after a restart, your address shows under <strong>Producers voting yes</strong>.</li>
-      <li><strong>App builders and wallets:</strong> when a proposal replaces a contract's code, compare its new code
+        the two voting weeks; after a restart, your address shows under <strong>Producers voting yes</strong>.</p>
+    </details>
+    <details class="who-fold">
+      <summary>I build an app or a wallet</summary>
+        <p>When a proposal replaces a contract's code, compare its new code
         fingerprint with the <a href="../upgrade-transparency/">contract upgrades page</a> and
         <a href="../source-verification/">source verification</a>, and test your app against the new code before
-        voting ends.</li>
-    </ol>
+        voting ends.</p>
+    </details>
 
     <h3>Past proposals</h3>
     <p>The Governance contract forgets a proposal once it is finished, so this page shows open ones only. A proposal that

@@ -46,18 +46,21 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Type how much KOIN you might burn, or paste your address to use the VHP you hold.</li>
-      <li>Pick how you would make blocks: your own node, or a burn pool (type its fee).</li>
+      <li>Type how much KOIN you might burn. The answer for 10,000 KOIN shows by itself.</li>
+      <li>Using a burn pool, or holding VHP already? Open <strong>I use a burn pool</strong> and fill it in.</li>
       <li>Press <strong>Work it out</strong>: earnings per day and year, and how often you make a block.</li>
       <li>Read <strong>What you can do next</strong> to actually start.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h3>Your numbers</h3>
+    <h2>What would burning KOIN pay you?</h2>
+    <p class="hint">Burning turns KOIN into VHP, which earns new KOIN when it makes blocks. It turns back into KOIN a little at a time.</p>
     <form id="calc" class="form">
       <label for="burn">KOIN to burn</label>
-      <input id="burn" type="text" placeholder="10000" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
+      <input id="burn" type="text" value="10000" placeholder="10000" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
       <p class="presets" aria-label="Quick amounts"><button type="button" class="secondary" data-burn="1000">1,000</button> <button type="button" class="secondary" data-burn="10000">10,000</button> <button type="button" class="secondary" data-burn="100000">100,000</button></p>
+      <details id="more-choices">
+      <summary>I use a burn pool, or already hold VHP</summary>
       <label for="who">Your address (optional: adds the VHP you already have)</label>
       <input id="who" data-wallet-cta data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
       <label for="how">How you would make blocks</label>
@@ -66,10 +69,9 @@
         <option value="pool">A burn pool</option>
       </select>
       <label for="fee">Pool fee, in % (only for a pool)</label>
-      <div class="row">
-        <input id="fee" type="text" value="0" inputmode="decimal" autocomplete="off" maxlength="6">
-        <button type="submit">Work it out</button>
-      </div>
+      <input id="fee" type="text" value="0" inputmode="decimal" autocomplete="off" maxlength="6">
+      </details>
+      <button type="submit">Work it out</button>
     </form>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="mine"></div>

@@ -255,6 +255,7 @@ test('health board: a 21st saved node is refused with a plain message, not silen
     });
     await page.goto(`${base}health-board/`);
     await page.waitForFunction(() => !document.getElementById('check').disabled);
+    await page.click('#own > summary');
     await page.fill('#my-node', 'https://one-more.example');
     await page.press('#my-node', 'Enter');
     await page.waitForFunction(() => document.getElementById('add-node-note').textContent.length > 0);
