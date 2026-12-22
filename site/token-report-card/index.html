@@ -57,6 +57,8 @@
 
     <section class="app-card">
       <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
+      <h2>Is this token safe to buy?</h2>
+      <div class="try-it">
       <div class="form">
         <details class="advanced">
           <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -82,7 +84,13 @@
           <button id="grade" type="button">Grade it</button>
         </div>
         <datalist id="known-tokens"></datalist>
-        <p class="hint">Try it: <a href="?token=17t977jJZ7DYKPQsjqtStbpvmde1DditXW">UP</a> · <a href="?token=1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX</a> · <a href="?token=19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</a></p>
+      </div>
+    <figure class="sample" data-until="results" aria-label="An example grade, not a real token">
+      <figcaption class="sample-tag">Example, not a real token</figcaption>
+      <p class="sample-big">Grade C: some risks</p>
+      <p>You get one grade, and the reasons in plain words.</p>
+      <ul><li><strong>✅ Its code is public</strong><span>good</span></li><li><strong>⚠️ One wallet holds 40%</strong><span>careful</span></li><li><strong>⛔ The owner can make more</strong><span>bad</span></li></ul>
+    </figure>
       </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
 

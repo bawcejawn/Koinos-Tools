@@ -55,22 +55,16 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h3>Right now</h3>
+    <h2>Is Koinos running well?</h2>
+    <div id="summary" role="alert"></div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
     <div class="form">
       <div class="row">
         <button type="button" id="check">Check now</button>
         <label><input type="checkbox" id="watch"> Keep watching</label>
         <button type="button" id="notify" class="secondary">Desktop alerts</button>
       </div>
-      <label for="blocks">Producers: look at the last</label>
-      <select id="blocks">
-        <option value="200">200 blocks</option>
-        <option value="500">500 blocks</option>
-        <option value="1000">1,000 blocks</option>
-      </select>
     </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
-    <div id="summary" role="alert"></div>
     <p id="watch-note" class="hint" aria-live="polite"></p>
 
     <h3>Nodes</h3>
@@ -80,6 +74,14 @@
     </table>
 
     <h3>Block producers</h3>
+    <div class="form">
+      <label for="blocks">Look at the last</label>
+      <select id="blocks">
+        <option value="200">200 blocks</option>
+        <option value="500">500 blocks</option>
+        <option value="1000">1,000 blocks</option>
+      </select>
+    </div>
     <p id="producers-note" class="hint"></p>
     <div id="producers" class="cards producer-cards"></div>
     <p class="hint">One report card per producer and burn pool (like Fogata pools). Each Koinos block names the producer
@@ -87,10 +89,12 @@
       schedule, so no block is "missed": a card says "fewer blocks than its VHP suggests" only when the gap is bigger
       than normal luck. Two weeks of checks show how often it was making blocks.</p>
 
-    <h3>The scheduled check</h3>
+    <details>
+      <summary>What the scheduled check found</summary>
     <div id="github"></div>
-
-    <h3>Watch your own node or producer</h3>
+    </details>
+    <details id="own">
+      <summary>Watch your own node or producer</summary>
     <p class="hint">Only in this browser: nothing is sent anywhere. To add a node to the public list for everyone, use
       <strong>Add your public node</strong> below.</p>
     <form id="add-node-form" class="form">
@@ -109,6 +113,7 @@
       <p id="add-producer-note" class="hint" aria-live="polite"></p>
     </form>
     <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
+    </details>
 
     <h2 id="public-list">Public node list</h2>
     <p>The order apps should use, best first, from the scheduled checks: working now, then most time up over the last day,
@@ -137,7 +142,8 @@ const provider = new TimeoutProvider(urls);</pre></div></li>
       on its way. <code>TimeoutProvider</code> and the read-only client below never do.</p>
     </details>
 
-    <h3>Add your public node</h3>
+    <details id="add-public">
+      <summary>Add your public node</summary>
     <p>Running a node anyone may use? Fill this in. The page checks it from your browser and gives you the lines to
       send in, so every app can use it.</p>
     <form id="add-form" class="form">
@@ -156,6 +162,7 @@ const provider = new TimeoutProvider(urls);</pre></div></li>
         comma before), then click <strong>Commit changes</strong> and <strong>Propose changes</strong>.</p>
       <div class="code"><button type="button" class="copy" data-copy="entry">Copy</button><pre id="entry"></pre></div>
     </div>
+    </details>
 
     <h2>Code example</h2>
     <p>Use the public node list in your app, so it moves to a working node when one fails. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/rpc-nodes">the tool's README</a>.</p>

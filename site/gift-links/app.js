@@ -264,8 +264,8 @@ $('make-gift').addEventListener('click', async () => {
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     await showMine();
   } catch (e) {
-    // Nothing went out: the link opens nothing, so take it away.
-    if (!sentOut) hideLink();
+    // Nothing went out, or the block refused it: the link opens nothing, so take it away.
+    if (!sentOut || e?.revertedInBlock) hideLink();
     say('make-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;
@@ -654,7 +654,7 @@ $('send-now').addEventListener('click', async () => {
     $('send-amount').value = '';
     $('send-note').value = '';
   } catch (e) {
-    if (sentId && (step === 'wait' || step === 'confirm')) {
+    if (sentId && !e?.revertedInBlock && (step === 'wait' || step === 'confirm')) {
       // The node took it: do not send it again before looking.
       hidePreview();
       say('send-status', `It was most likely sent (transaction ${sentId}), but the node did not confirm it in time. Look in your wallet history before sending again.`, 'warn');

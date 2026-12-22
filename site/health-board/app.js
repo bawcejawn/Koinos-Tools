@@ -197,7 +197,7 @@ function renderSummary(alerts) {
   box.replaceChildren();
   if (!alerts.length) {
     box.className = 'answer good';
-    box.append(statusLight('good', 'All good'), el('strong', { text: 'All good. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
+    box.append(statusLight('good', 'All good'), el('strong', { text: 'Koinos is running well. ' }), 'Every node answers with fresh blocks, and no single producer is making most blocks.');
     return;
   }
   const critical = alerts.some((a) => a.level === 'critical');
@@ -333,6 +333,7 @@ function setupForms() {
     $('add-producer-note').textContent = `Watching ${address}. Saved only in this browser.`;
     checkNow();
   });
+  if (myNodes().length || myProducers().length) $('own').open = true; // someone who saved their own sees where to change them
   $('clear-mine').addEventListener('click', () => {
     try {
       localStorage.removeItem(STORE_NODES);

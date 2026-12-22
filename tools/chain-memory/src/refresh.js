@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { codeSha256, isBlockTime, readOnlyRpc, tokenInfo, uploadsIn } from '../../token-list/src/chain-scan.js';
 import { MAINNET_CHAIN_ID } from '../../token-list/src/token-list.js';
 import { DATA_DIR } from './memory.js';
-import { KOINOS_ADDRESS, parseUploads } from './summary.js';
+import { KOINOS_ADDRESS, hasFingerprint, parseUploads } from './summary.js';
 
 export const DEFAULT_NODE = 'https://api.koinos.io';
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
@@ -86,7 +86,7 @@ export async function readPublished(baseUrl, { fetchFn = globalThis.fetch, base,
  * Adds the blocks after memory.index.scannedTo, up to the last irreversible block (at most maxBlocks of
  * them per run). Returns { memory, added, newContracts, upgraded, changed }.
  */
-export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, parallel = 4, now = () => Date.now(), log = console.log } = {}) {
+export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, parallel = 4, now = () => Date.now(), log = console.log, pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const chainId = (await call('chain.get_chain_id', {})).chain_id;
   if (chainId !== memory.index.chainId) throw new Error(`the node is on chain ${chainId}, but the memory is from ${memory.index.chainId}`);
   const info = await call('chain.get_head_info', {});
@@ -119,7 +119,7 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
           return result;
         } catch (e) {
           if (attempt >= 4) throw e;
-          await new Promise((r) => setTimeout(r, 1000 * attempt));
+          await pause(1000 * attempt);
         }
       }
     }));
@@ -132,6 +132,24 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
   const known = new Set(memory.uploads.map((u) => `${u.contract} ${u.tx}`));
   const fresh = found.filter((u) => !known.has(`${u.contract} ${u.tx}`) && known.add(`${u.contract} ${u.tx}`));
   const contracts = memory.index.contracts.map((c) => ({ ...c }));
+  const readFingerprint = async (address, tries = 4) => {
+    for (let attempt = 1; ; attempt += 1) {
+      let why = 'the node sent none';
+      try {
+        const sha = await codeSha256(call, address);
+        if (sha) return sha;
+      } catch (e) {
+        why = e.message.slice(0, 120);
+      }
+      if (attempt >= tries) {
+        log(`  ${address}: could not read its code fingerprint (${why}), so it has none until the next refresh`);
+        return null;
+      }
+      await pause(1000 * attempt);
+    }
+  };
+  // Fingerprints an earlier refresh could not read: asked for again, so a busy node leaves no hole for good.
+  for (const row of contracts.filter((c) => !hasFingerprint(c)).slice(0, 100)) row.codeSha256 = await readFingerprint(row.address, 1);
   const byAddress = new Map(contracts.map((c) => [c.address, c]));
   let newContracts = 0;
   let upgraded = 0;
@@ -147,11 +165,8 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
       upgraded += 1;
     }
     row.uploads += mine.length;
-    try {
-      row.codeSha256 = (await codeSha256(call, address)) ?? row.codeSha256;
-    } catch (e) {
-      log(`  ${address}: could not read its code fingerprint (${e.message.slice(0, 120)})`);
-    }
+    // This contract just got new code: keeping the old fingerprint would name the wrong code, so a lost read leaves none.
+    row.codeSha256 = await readFingerprint(address);
     row.token = (await tokenInfo(call, address)) ?? row.token ?? null;
   }
   const index = {

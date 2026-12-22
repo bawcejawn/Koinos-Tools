@@ -53,7 +53,7 @@
     </ol>
     <p class="notice safe">Links only. This page never asks for a wallet, a key or a seed phrase, reads no chain and sends nothing. Not advice.</p>
 
-    <h2>Make a swap link</h2>
+    <h2>What should people swap?</h2>
     <div class="form">
       <details class="advanced">
         <summary>Advanced: network and look</summary>
@@ -81,7 +81,8 @@
       <canvas id="swap-qr" class="qr" width="240" height="240" aria-label="QR code of your swap link"></canvas>
       <p><a id="swap-qr-download" class="button secondary" download="swap-link-qr.png" href="#">Save the QR code</a></p>
 
-      <h3>Swap box for your website</h3>
+      <details id="for-site">
+      <summary>Have a website? Put a swap box on it</summary>
       <p class="hint">Paste this where your site allows HTML. The box shows a live quote and opens A Few Pools to swap; nothing is signed inside it.</p>
       <div class="code"><button type="button" class="copy" data-copy="embed">Copy</button><pre id="embed"></pre></div>
       <p><button id="preview" type="button" class="secondary">Show the box here</button></p>
@@ -89,6 +90,7 @@
 
       <h3>Plain link for forums and chats</h3>
       <div class="code"><button type="button" class="copy" data-copy="link-html">Copy</button><pre id="link-html"></pre></div>
+      </details>
     </section>
 
     <h2>Code example</h2>

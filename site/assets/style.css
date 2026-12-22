@@ -144,6 +144,7 @@ input, select, textarea { font: inherit; padding: .4rem .55rem; border-radius: 8
 button.secondary { background: transparent; color: var(--accent); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .hint { color: var(--muted); font-size: .9rem; margin-left: .5rem; }
+p.hint { margin-left: 0; }
 .notes { color: var(--muted); font-size: .92rem; }
 #table code { word-break: break-all; }
 #table td:first-child, #table th:first-child { width: 2rem; }
@@ -477,6 +478,7 @@ nav.wallet-tabs a[aria-current="page"] { background: var(--accent); border-color
 .connect-cta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: .4rem 0 .8rem; padding: .8rem 1rem; border-radius: 14px; background: var(--soft); border: 1px dashed var(--accent); }
 .connect-cta .connect-button { font-size: 1.05rem; padding: .65rem 1.2rem; }
 .connect-cta.connected { border-style: solid; background: var(--good-soft); border-color: var(--good); }
+@media (max-width: 480px) { .connect-cta .connect-button { font-size: .95rem; padding: .65rem .7rem; } }
 .connect-cta.connected .connect-button { background: var(--good-fill); border-color: var(--good-fill); color: #fff; }
 .report { display: grid; gap: .8rem; }
 .report[hidden] { display: none; }
@@ -615,14 +617,22 @@ main.with-side .tool-main .convert input { font-size: 1.35rem; font-weight: 700;
 .convert + .hint { text-align: center; margin: .6rem 0 1rem; }
 
 /* Pick what you came for (site/assets/wizard.js jobs). */
-.paths.jobs { display: flex; flex-wrap: wrap; margin: 0; }
+.paths.jobs { display: flex; flex-wrap: wrap; margin: 0 0 1.1rem; }
 .jobs > .path-tile { flex: 1 1 200px; }
 main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .jobs > .path-tile { flex-basis: 100%; } }
 
 /* What the answer will look like, beside the box, until there is a real one. */
 .try-it { display: grid; gap: 1.4rem; }
-@media (min-width: 860px) { .try-it:has(> .sample:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); align-items: start; } }
+@media (min-width: 860px) { .try-it:has(> .sample:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); grid-template-rows: auto auto 1fr; gap: .6rem 1.4rem; align-items: start; }
+  /* The example keeps the right side, whatever else lands under the form (the "Try an example" line). */
+  .try-it > * { grid-column: 1; } .try-it:has(> .sample:not([hidden])) > .sample { grid-column: 2; grid-row: 1 / span 3; } }
+.tool-main section > h2:first-child { margin-top: 0; }
+/* The answer first: one big plain sentence, details under it. */
+.answer-big { margin: .1rem 0 .5rem; font-size: clamp(1.25rem, 4.6vw, 1.6rem); line-height: 1.25; }
+/* Extra choices and side jobs under the tool: one tidy row each. */
+.tool-main details.who-fold, .tool-main > details[id] { border: 1px solid var(--border); border-radius: 14px; padding: .75rem 1rem; margin: .6rem 0; }
+.tool-main details.who-fold > summary, .tool-main > details[id] > summary { font-weight: 600; cursor: pointer; }
 .sample { margin: 0; border: 2px dashed var(--border); border-radius: 18px; padding: 1rem 1.1rem; background: var(--bg); }
 .sample .sample-tag { display: inline-block; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 999px; padding: .1rem .7rem; font-size: .82rem; font-weight: 700; }
 .sample .sample-big { font-size: 1.9rem; font-weight: 800; margin: .5rem 0 0; line-height: 1.2; }
@@ -1463,8 +1473,8 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 .ms-empty p { margin: 0; }
 .ms-empty.small-empty { margin: 0; font-size: .95rem; }
 .ms-empty.small-empty > span { font-size: 1.3rem; }
-.ms-ask { margin: 1.5rem 0 .2rem; font-size: 1.15rem; }
-.ms-tabs { margin: .4rem 0 0; }
+.ms-ask { margin: 0 0 .2rem; }
+.ms-tabs { margin: .4rem 0 1rem; }
 .ms-tabs .path-tile { border-radius: 14px 14px 14px 14px; transition: transform .12s, box-shadow .12s; }
 .ms-tabs .path-tile:hover { transform: translateY(-2px); }
 .ms-tabs .path-tile[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 8px 20px rgba(74, 47, 176, .25); }

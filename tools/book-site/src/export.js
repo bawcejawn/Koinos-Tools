@@ -36,6 +36,8 @@ export const SHARED = [
   ['assets/search.js', 'assets/search.js'], // shell.js's search box; not drawn on the book's pages
   // shell.js imports the hub's app set-up (manifest, offline copy); it never runs on the book's pages
   ['assets/install.js', 'assets/install.js'],
+  // wallet.js: the way out when Kondor never answers a signing request
+  ['assets/kondor-wait.js', 'assets/kondor-wait.js'],
   ['tools.json', 'tools.json'],
 ];
 export const LIB = [

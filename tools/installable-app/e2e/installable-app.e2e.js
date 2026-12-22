@@ -78,7 +78,14 @@ test('installable app', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(`${site}/glossary/`);
     await page.waitForSelector('body.shell-ready');
     assert.match(await page.title(), /Glossary|glossary|Plain-word/i);
-    assert.match(await page.textContent('#offline-note'), /saved copy/);
+    await page.waitForFunction(() => /saved copy of this page, saved today\. Tools that read/.test(document.querySelector('#offline-note')?.textContent ?? ''));
+    // Internet comes back: the page is still the old copy, so the note stays, with a Reload that brings the fresh page.
+    await context.setOffline(false);
+    await page.waitForFunction(() => /Internet is back, but this is still the saved copy/.test(document.querySelector('#offline-note')?.textContent ?? ''));
+    await Promise.all([page.waitForNavigation(), page.click('#offline-note button')]);
+    await page.waitForSelector('body.shell-ready');
+    assert.equal(await page.$('#offline-note'), null, 'fresh page, no note');
+    await context.setOffline(true);
     await page.goto(`${site}/chain-memory/`);
     assert.match(await page.textContent('h1'), /No internet/);
     await context.setOffline(false);

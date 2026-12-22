@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STARTING_RULES, bigReview, giftDays, giftEffect, ownerReview, usedOfLimit, planReview, priceCard, priceLine, stationGauges, stationLines, walletGauge, walletLines } from '../src/mana-sponsor.js';
-import { DEFAULT_PRICES, MANA, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket } from '../src/sponsor.js';
+import { Serializer } from 'koilib';
+import { MANA_SPONSOR_ABI } from '../src/abi.js';
+import { DEFAULT_PRICES, MANA, TEMPLATE, TEMPLATE_CODE, checkRules, normalizeInfo, normalizePlan, normalizePrice, normalizeTicket, readStation } from '../src/sponsor.js';
+import { MAINNET_CHAIN_ID_B64URL } from '../../kit/src/chain-id.js';
+import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 
 const A = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
 const B = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
@@ -331,4 +335,23 @@ test('paired approvals on the page: the box, the review and the station card', a
   assert.deepEqual(pairLines(null), [], 'older stations: no line');
   assert.match(pairLines([])[0], /off/);
   assert.match(pairLines(pairs)[0], /these calls/);
+});
+
+test('a station is never read as good when the node will not say which chain it is on', async (t) => {
+  // The real-KOIN check only applies on mainnet, so without a chain id it can not be made: that is a "try again".
+  const code = Object.entries(TEMPLATE_CODE).find(([, name]) => name === TEMPLATE)[0];
+  const hash = Uint8Array.from([0x12, 0x20, ...Buffer.from(code, 'hex')]);
+  const metadata = Buffer.from(encodeMessage([[1, encodeMessage([[1, hash], [3, true], [4, true], [5, true]])]])).toString('base64url');
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  globalThis.fetch = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: metadata } }));
+  const info = await new Serializer(MANA_SPONSOR_ABI.koilib_types).serialize({ template: TEMPLATE, koin: A, owner: B }, 'sponsor.station_info');
+  const station = (getChainId) => readStation({ nodeUrl: 'https://node.example', provider: { getChainId, readContract: async () => ({ result: Buffer.from(info).toString('base64url') }) } }, A);
+
+  const silent = await station(async () => { throw new Error('busy'); });
+  assert.equal(silent.sealed, true);
+  assert.equal(silent.proven, false);
+  assert.match(silent.reason, /did not say which chain/);
+  const mainnet = await station(async () => MAINNET_CHAIN_ID_B64URL);
+  assert.match(mainnet.reason, /KOIN contract that is not the real one/);
 });

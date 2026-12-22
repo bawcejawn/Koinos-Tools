@@ -13,7 +13,7 @@ const registry = JSON.parse(read('site/tools.json'));
 test('the page opens with What / Why / How, and every command has a Copy button', () => {
   const h2 = [...page.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(h2.slice(0, 3), ['What it is', 'Why it matters', 'How to use it']);
-  assert.ok(page.includes('<h3>Try the demo: fool the price</h3>'));
+  assert.ok(page.includes('<h2>See it for yourself: try to fool the price</h2>'));
   assert.match(page, /<summary>For developers and pool builders<\/summary>/);
   assert.match(page, /Any contract can answer like a price feed, even a fake one/);
   const pres = [...page.matchAll(/<pre id="([^"]+)"/g)].map((m) => m[1]);

@@ -45,7 +45,7 @@ export function proposalAnchor(id) {
 }
 // After the list is drawn: a #proposal-... link scrolls to its card and lights it up.
 export function openLinkedProposal() {
-  const id = decodeURIComponent(location.hash.slice(1));
+  const id = location.hash.slice(1); // our anchors need no decoding, and a damaged link must not break the list
   if (!/^proposal-[0-9A-Za-z_-]{1,100}$/.test(id)) return;
   const card = document.getElementById(id);
   if (!card) return;
@@ -210,10 +210,10 @@ async function check() {
     const summary = $('summary');
     summary.replaceChildren();
     if (!proposals.length) {
-      summary.append(el('div', { class: 'answer good' }, el('p', { text: 'No proposals right now: nothing is in review, being voted on or waiting to be applied.' })));
+      summary.append(el('div', { class: 'answer good' }, el('p', { class: 'answer-big' }, el('strong', { text: 'Nothing to vote on right now.' })), el('p', { text: 'No proposals right now: nothing is in review, being voted on or waiting to be applied.' })));
     } else {
       const parts = Object.entries(counts).map(([stage, n]) => `${n} ${stage.toLowerCase()}`);
-      summary.append(el('div', { class: 'answer unsure' }, el('p', { text: `${proposals.length} proposal${proposals.length === 1 ? '' : 's'} right now: ${parts.join(', ')}.` })));
+      summary.append(el('div', { class: 'answer unsure' }, el('p', { class: 'answer-big' }, el('strong', { text: `${proposals.length} proposal${proposals.length === 1 ? '' : 's'} right now: ${parts.join(', ')}.` }))));
     }
     const twins = twinsOf(proposals);
     const box = $('proposals');

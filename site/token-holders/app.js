@@ -12,6 +12,7 @@ import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { addressBytes, mapLimit, readContractState } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { plainText } from '../lib/tools/kit/src/text.js';
 import { checkAgainstNow, lastEntryAtBlock, newSnapshot, replay, snapshotCsv, snapshotDone, snapshotFile } from '../lib/tools/token-holders/src/snapshot.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,7 @@ function showCheck(token, symbol, chainId) {
   if (r.status === 'verified') p('ok', `✓ Verified token: ${r.token.symbol} (${r.token.name}).`);
   else if (r.status === 'known-lookalike' || r.status === 'lookalike') p('bad', `✗ Look-alike: this is NOT the real ${r.real?.symbol ?? 'token'}. Check the address before you trade.`);
   else box.append(el('p', { class: 'notes', text: 'This token is not on the verified token list. That does not make it fake: check its address with its own project.' }));
-  for (const w of r.warnings) box.append(el('p', { class: 'notes', text: w }));
+  for (const w of r.warnings) box.append(el('p', { class: 'notes', text: plainText(w) }));
 }
 
 const contractTag = () => el('span', { class: 'pill tag', text: 'Contract' });
@@ -178,7 +179,7 @@ async function read({ further = false } = {}) {
       const chainId = await readChainId(url);
       const info = await readToken(url, token);
       current = { url, token, chainId, info, progress: newProgress(token, chainId), since: null };
-      showCheck(token, info.symbol, chainId);
+      showCheck(token, info.saidSymbol ?? info.symbol, chainId);
       const params = new URLSearchParams({ token });
       if ($('node').value !== 'https://api.koinos.io') params.set('node', url);
       history.replaceState(null, '', `?${params}`);
@@ -340,7 +341,7 @@ function start() {
   for (const id of ['token', 'snap-block']) $(id).addEventListener('input', snapCommand);
   $('pick').addEventListener('change', snapCommand);
   const atBlock = new URLSearchParams(location.search).get('block');
-  if (atBlock && /^\d{1,12}$/.test(atBlock)) $('snap-block').value = atBlock;
+  if (atBlock && /^\d{1,12}$/.test(atBlock)) { $('snap-block').value = atBlock; $('past').open = true; }
   const params = new URLSearchParams(location.search);
   const token = params.get('token');
   const node = params.get('node');
@@ -352,6 +353,7 @@ function start() {
       $('node').value = 'own';
       $('own-node').hidden = false;
       $('own-node').value = node;
+      $('node-fold').open = true; // a link that names another node must show it
       ownNode = true;
     }
   }

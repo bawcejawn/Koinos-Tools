@@ -204,6 +204,19 @@ export function changes(history, pools, t, rules = RULES) {
   return out;
 }
 
+/**
+ * The one-line answer on top of the page: { level: 'unsure' | 'good' | 'unknown', text }.
+ * "Good" needs proof: a recent check, every pool read, and each one's KOIN known from most of a day ago.
+ */
+export function verdict({ pools, drops, changes: ch, unread = 0, checkedAt, now }) {
+  if (drops.length) return { level: 'unsure', text: `Look before you swap: ${drops.length === 1 ? 'a pool' : `${drops.length} pools`} lost a lot of KOIN.` };
+  if (now - checkedAt > 3 * 3600_000) return { level: 'unknown', text: 'These numbers are old. Press Check now before you trust them.' };
+  if (unread > 0) return { level: 'unknown', text: `${unread} pool${unread === 1 ? '' : 's'} could not be read, so this is not the whole picture.` };
+  const known = pools.filter((p) => ch[p.id]?.ms >= 18 * 3600_000).length;
+  if (!pools.length || known < pools.length) return { level: 'unknown', text: 'Here is what the pools hold now. There is not enough history yet to say what changed in a day.' };
+  return { level: 'good', text: 'No pool lost a big part of its KOIN in the last day.' };
+}
+
 // ---- the published file ----
 
 /** latest.json for the site: pools with plain numbers (KOIN whole, the other side in base units as text). */
@@ -229,7 +242,9 @@ export function parseLatest(data) {
   const drops = (Array.isArray(data.drops) ? data.drops : [])
     .filter((d) => d && POOL_ID.test(d.id) && [d.high, d.now, d.pct].every((n) => Number.isSafeInteger(n) && n >= 0))
     .map((d) => ({ id: d.id, high: d.high, now: d.now, pct: d.pct }));
-  return { checkedAt: data.checkedAt, pools, drops };
+  // How many pools the check could not read, plus any entry dropped just now: nobody may call those healthy.
+  const unread = (Array.isArray(data.problems) ? data.problems.length : 0) + (data.pools.length - pools.length);
+  return { checkedAt: data.checkedAt, pools, drops, unread };
 }
 
 // ---- plain words ----

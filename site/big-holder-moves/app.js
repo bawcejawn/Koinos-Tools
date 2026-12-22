@@ -100,7 +100,7 @@ async function check() {
   const token = ui.address.value.trim();
   ui.result.hidden = true;
   if (!token) return say('Pick a token from the list, or paste its address.', 'bad');
-  ui.check.disabled = true;
+  ui.check.disabled = ui.pick.disabled = true; // one read at a time: the pick starts one too
   say('Reading the token…');
   try {
     const reader = createReader({ network: ui.network.value });
@@ -123,7 +123,7 @@ async function check() {
   } catch (e) {
     say(plainError(e, 'Could not read this token: '), 'bad');
   } finally {
-    ui.check.disabled = false;
+    ui.check.disabled = ui.pick.disabled = false;
   }
 }
 
@@ -147,7 +147,7 @@ async function fillPicker() {
   ui.pick.replaceChildren(new Option('Choose…', ''), ...verified.map((t) => new Option(`${t.symbol} (${t.name})`, t.address)));
 }
 
-ui.pick.addEventListener('change', () => { if (ui.pick.value) ui.address.value = ui.pick.value; });
+ui.pick.addEventListener('change', () => { if (!ui.pick.value) return; ui.address.value = ui.pick.value; check(); });
 ui.check.addEventListener('click', check);
 ui.more.addEventListener('click', more);
 ui.min.addEventListener('change', () => { if (state.read) draw(); });

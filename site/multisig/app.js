@@ -9,6 +9,7 @@ import {
   describeError, formatAmount, listProposals, proposalState, readBalance, readMultisig, readProposal, readToken, runProposal, sendAction, setupMultisig, sha256Hex,
 } from '../lib/tools/multisig/src/multisig.js';
 import { plainError } from '../assets/errors.js';
+import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
@@ -510,9 +511,10 @@ async function loadCode() {
 $('network').addEventListener('change', () => { $('custom-row').hidden = $('network').value !== 'custom'; clearReview(); payers.refresh(); });
 $('fingerprint').textContent = TEMPLATE_SHA256;
 
+const OTHER_NODE_LINK = 'This link names its own node, and that node could show you anything, so it was not opened. Pick Koinos mainnet or your own test chain, then press Open.';
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') $('network').value = 'local';
-if (params.get('rpc')) {
+if (isLocalNode(params.get('rpc'))) { // a stranger's node is never picked, so nothing on the page reads from it
   $('network').value = 'custom';
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
@@ -522,5 +524,7 @@ setBusy(false);
 loadCode();
 if (ADDRESS.test(params.get('wallet') ?? '')) {
   $('ms-address').value = params.get('wallet');
-  openWallet();
+  // A stranger's node named in the link is never opened by itself: it could describe a real contract falsely.
+  if (!params.get('rpc') || isLocalNode(params.get('rpc'))) openWallet();
+  else say('ms-status', OTHER_NODE_LINK, 'bad');
 }

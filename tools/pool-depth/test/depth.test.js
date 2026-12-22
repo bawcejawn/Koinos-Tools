@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   HISTORY_FORMAT, MAINNET, RULES, appendHistory, candidates, changes, describeDrop, emptyHistory, findDrops,
-  historyEntry, latestFile, parseHistory, parseLatest, poolName, readDepth,
+  historyEntry, latestFile, parseHistory, parseLatest, poolName, readDepth, verdict,
 } from '../src/depth.js';
 import { KOINDX_PAIR_IDS, fixtureFetch } from './fixtures.js';
 
@@ -99,4 +99,18 @@ test('latest.json round trip; odd fields dropped; names fall back to a short add
   assert.equal(again.pools[1].symbol, 'script');
   assert.equal(parseLatest({ format: 'x' }), null);
   assert.equal(poolName({ token: UP, symbol: null }), 'KOIN / 17t97…ditXW'.replace('ditXW', 'itXW'));
+});
+
+test('verdict: "no pool lost" only with a recent check, every pool read and a day of history for each', () => {
+  const now = 1_800_000_000_000;
+  const pools = [{ id: 'afp:a' }, { id: 'afp:b' }];
+  const day = { ms: 20 * HOUR };
+  const ok = { pools, drops: [], changes: { 'afp:a': day, 'afp:b': day }, unread: 0, checkedAt: now, now };
+  assert.equal(verdict(ok).level, 'good');
+  assert.match(verdict({ ...ok, drops: [{ id: 'afp:a' }] }).text, /Look before you swap: a pool lost/);
+  assert.equal(verdict({ ...ok, drops: [{ id: 'afp:a' }] }).level, 'unsure');
+  assert.match(verdict({ ...ok, checkedAt: now - 4 * HOUR }).text, /old/);
+  assert.match(verdict({ ...ok, unread: 1 }).text, /1 pool could not be read/);
+  for (const changes of [{}, { 'afp:a': day }, { 'afp:a': day, 'afp:b': { ms: HOUR } }]) assert.equal(verdict({ ...ok, changes }).level, 'unknown');
+  assert.equal(verdict({ ...ok, pools: [], changes: {} }).level, 'unknown');
 });
