@@ -27,7 +27,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | each person uploads their own | Passed on 2026-12-22. Each person uploads their own from the page |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 | `tools/token-launch/splitter-contract` (Tax splitter) | `d39acf27…` | no, the page's mainnet switch is off | Passed on 2026-12-22. Waits for the new launch token version and Carl's own audit |
-| `tools/community-polls` (Community polls) | version 1 | each community uploads its own | **New polls are paused on mainnet**, new version coming |
+| `tools/community-polls` (Community polls) | `dc52be2a…` | each community uploads its own | Passed on 2026-12-22 (version 2, sealed). Each community uploads its own from the page |
 | `tools/game-kit` and `tools/boss-raid` (Game kit, Boss raid) | version in the repo | no | The pages refuse mainnet until Carl decides |
 <!-- /current-builds -->
 
@@ -227,13 +227,11 @@ transaction. Known limits (audit 2026-12-08, AB-008 and AB-011), by design:
 - The busy lock is per transaction (AB-001): Koinos keeps a called contract's writes when it ends in a failure
   its caller ignores (tools/local-chain/e2e/ignored-failure.e2e.js), so a plain flag could have frozen every DAO.
 
-### Community polls (no contract change, one note)
+### Community polls (version 2)
 
-1. **Medium, documented.** The "announce, then upload within 24 hours" upgrade rule needs two keys
-   (owner and poll key), but it gives no advance notice: both steps can be in one transaction. Polls hold
-   no tokens and are advisory, so this is written down instead of changed. If you want a real notice
-   period (for example: upload only between 24 and 48 hours after the announcement), say so and it
-   becomes a new build.
+1. **Changed in version 2** (`koinos-tools-polls/2`): a poll's code is sealed for good (no upgrades), set-up refuses an
+   address that holds records from other code, and the poll saves its set-up transaction, which the page checks before
+   it shows a poll. New polls on mainnet use version 2 only.
 2. Low, documented: the owner can change a question's rule just before its first vote, and token-weighted
    polls can count the same tokens twice until someone recounts.
 

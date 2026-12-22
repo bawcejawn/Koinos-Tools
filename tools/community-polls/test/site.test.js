@@ -79,3 +79,10 @@ test('links on the page go only to Kondor\'s store page and this project', () =>
   const hosts = [...page.matchAll(/href="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
   for (const host of hosts) assert.ok(['github.com', 'chromewebstore.google.com'].includes(host), host);
 });
+
+test('new polls use only the newest build: an older published one is refused before anything is asked to sign', () => {
+  const body = lib.slice(lib.indexOf('export async function deployPoll('));
+  const check = body.indexOf('if (sha !== TEMPLATE_SHA256) throw');
+  assert.ok(check > 0 && check < body.indexOf('sendSetup('));
+  assert.doesNotMatch(body, /TEMPLATE_CODE\[/);
+});
