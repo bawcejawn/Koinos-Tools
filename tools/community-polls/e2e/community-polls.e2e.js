@@ -476,7 +476,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await waitFor(looker.page, 'items', /Not a final result/);
     await looker.page.click('#items .count-again');
     await waitFor(looker.page, 'items', /Counted again just now: 👍 610 .*👎 400 /);
-    assert.match(await looker.page.textContent('#items'), new RegExp(`1 vote is out of date\\. Go by this count, not the total above\\..*${A}: counted 600 .*holds 610 `));
+    assert.match(await looker.page.textContent('#items'), new RegExp(`1 vote is out of date\\.\\s*Go by this count, not the total above\\..*${A}: counted 600 .*holds 610 `));
     assert.equal(await looker.page.locator('#items .recounted button:text-is("Correct it")').count(), 1);
     // a first press before a new count is forgotten: the fresh button asks again
     await looker.page.click('#items .recounted button');
