@@ -123,6 +123,7 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     await popup.waitForSelector('#share-card:not([hidden])');
     assert.match(await popup.textContent('#open-card .address-check'), /check the address bar/i, 'the key box says to check the address bar');
     assert.match(await popup.textContent('#link-title'), /wants to connect/, 'step 1: the site wants to connect');
+    assert.match(await popup.textContent('#link-card'), /Coming back to this tab\? Check the address bar first/, 'the link card keeps the "check again when you come back" line');
     assert.match(await popup.textContent('#share-title'), /Share your address with .+\?/, 'step 2 names the site');
     await popup.fill('#key-input', me.getPrivateKey('wif'));
     await popup.click('#open-key');

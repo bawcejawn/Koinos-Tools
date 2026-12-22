@@ -267,12 +267,14 @@ function disconnect(why = '', { forget = false } = {}) {
   showSaved();
   show(false);
   say('open-status', why);
+  const wasShared = LINK.shared;
   if (LINK.shared) {
     LINK.shared = false;
     post({ type: 'disconnected' });
   }
   if (LINK.origin) $('link-state').textContent = 'wants to connect';
   if (LINK.asks.length) say('link-status', 'Step 1 of 2: open your key below.');
+  else if (LINK.origin && wasShared) say('link-status', `Disconnected. ${LINK.name} was told; it no longer has your address from this tab.`);
   showShare();
 }
 
@@ -894,7 +896,7 @@ function linkUp(origin) {
   $('link-origin').textContent = origin;
   $('link-card').hidden = false;
   $('page').hidden = false;
-  say('link-status', 'Open your key below.');
+  say('link-status', session ? '' : 'Open your key below.');
   // A key opened before the site's first message: the same key shared with it earlier in this tab needs no Share.
   if (session && sharedBefore(origin, session.address)) shareNow({ again: true });
 }
@@ -964,6 +966,7 @@ function onLinkMessage(event) {
       return;
     }
     if (LINK.asks.length < 5) LINK.asks.push(m.id);
+    $('link-state').textContent = 'wants to connect';
     hideBack();
     showShare();
     // Two steps, said once each: this line is step 1, the Share card is step 2.
@@ -1074,7 +1077,10 @@ if (LINKED) {
     if (opener.closed) {
       clearInterval(LINK.timer);
       hideBack();
-      if (LINK.origin) say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
+      if (LINK.origin) {
+        $('link-state').textContent = 'tab was closed';
+        say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
+      }
       return;
     }
     hello();
