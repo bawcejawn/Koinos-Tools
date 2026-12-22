@@ -8,7 +8,7 @@
 //  - Taxes:     the launch template's settings in plain words (tools/token-launch);
 //  - Holders:   the token's own history and balances (tools/token-holders), with pools and token locks
 //               (tools/liquidity-positions, tools/token-lock) told apart from people;
-//  - Locks:     how much of the supply sits in a Koinos Tools token lock (its code fingerprint);
+//  - Locks:     how much of the supply is still locked in Koinos Tools token locks that pass every check (src/locks.js);
 //  - Activity:  when it was last used and how busy it is (item 67, src/activity.js);
 //  - Pools:     how deep its pools are, A Few Pools first, then KoinDX (tools/liquidity-positions,
 //               tools/swap-quote).
@@ -24,6 +24,7 @@ import { checkToken, tierOf } from '../../token-list/src/token-list.js';
 import { supplyNote, describeLaunchToken, readLaunchToken, bpsToPercent, supplyCertain } from '../../token-launch/src/settings.js';
 import { formatAmount, newProgress, readBalance, readMore, readToken, share, summarize } from '../../token-holders/src/holders.js';
 import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
+import { checkLockHolder, LONG_LOCK_DAYS } from '../../token-report-card/src/locks.js';
 import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/src/positions.js';
 import { readKoindxPair, readKoindxReserves, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
@@ -134,7 +135,7 @@ export const IMPROVE = Object.freeze({
     warn: { text: 'Lower the buy and sell taxes to 5% or less (an owner setting of the launch template), or finish setting the token up.', href: `${SITE}token-launch/`, label: 'Launch a token' },
   }),
   holders: Object.freeze({
-    bad: { text: 'Lock the team\'s tokens in a token lock with vesting: tokens in a lock are not counted as one person\'s.', href: `${SITE}token-lock/`, label: 'Token lock' },
+    bad: { text: 'Lock the team\'s tokens in a token lock with vesting: tokens locked for 30 days or more are not counted as one person\'s.', href: `${SITE}token-lock/`, label: 'Token lock' },
     warn: { text: 'Lock the team\'s tokens in a token lock with vesting, or share them out with a fair airdrop.', href: `${SITE}token-lock/`, label: 'Token lock' },
     info: { text: 'Grow the number of holders the fair way, for example with an airdrop claim anyone can take.', href: `${SITE}airdrop-claims/`, label: 'Airdrop claims' },
   }),
@@ -303,36 +304,67 @@ export function taxReason(launch, family = null) {
   return { id: 'taxes', level: high ? 'warn' : 'info', title: `Taxes: ${bpsToPercent(s.buy_tax_bps)} to buy, ${bpsToPercent(s.sell_tax_bps)} to sell`, detail: lines };
 }
 
+const day = (ms) => (ms > 0n && ms < 8_640_000_000_000_000n ? new Date(Number(ms)).toISOString().slice(0, 10) : 'an unknown date');
+
 /**
  * Holders and locks from a summary (token-holders) and what each large holder is.
  * kinds: { address: 'pool' | 'lock' | 'staking' | 'self' | 'contract' | 'wallet' }.
+ * locks: { address: checkLockHolder's answer }: only what it confirmed as locked for LONG_LOCK_DAYS or more counts as locked,
+ * and the rest counts as that contract's own share.
  * held (optional, read straight from the chain, so it is right even when the history is too long to read):
  *   { pools: raw amount in every pool found, shared: [{ address, name, amount }] in staking, lock and basket contracts }.
  */
-export function holderReasons(summary, kinds, info, held = null) {
+export function holderReasons(summary, kinds, info, held = null, locks = {}) {
   if (!summary) return [{ id: 'holders', level: 'unknown', title: 'Holders: could not be read', detail: 'This node keeps no token history (use api.koinos.io).' }];
   const total = BigInt(summary.totalSupply);
   if (total === 0n) return [{ id: 'holders', level: 'warn', title: 'Holders: no supply yet', detail: 'No tokens exist yet.' }];
-  const sum = (kind) => summary.holders.filter((h) => kinds[h.address] === kind).reduce((s, h) => s + BigInt(h.balance), 0n);
-  const locked = sum('lock');
+  const checked = summary.holders.filter((h) => locks[h.address]);
+  const locked = checked.reduce((s, h) => s + locks[h.address].locked, 0n);
+  const doubtful = checked.filter((h) => !locks[h.address].ok);
   const out = [];
   if (!summary.complete) {
     out.push({ id: 'holders', level: 'unknown', title: `Holders: a long history (${summary.historyRead.toLocaleString('en-US')} of ${summary.historyTotal.toLocaleString('en-US')} entries read)`, detail: 'Too long to read here in full, so holders were not graded. The Token holders page can read all of it.', action: 'token-holders' });
   } else {
-    const people = summary.holders.filter((h) => !NOT_PEOPLE.includes(kinds[h.address]));
+    const people = summary.holders
+      .map((h) => (locks[h.address]?.ok ? { ...h, balance: String(locks[h.address].loose), loose: true } : h))
+      .filter((h) => (h.loose ? BigInt(h.balance) > 0n : !NOT_PEOPLE.includes(kinds[h.address])))
+      .sort((a, b) => (BigInt(b.balance) > BigInt(a.balance) ? 1 : BigInt(b.balance) < BigInt(a.balance) ? -1 : 0));
+    const isCode = (h) => Boolean(h?.loose) || kinds[h?.address] === 'contract';
     const top1 = people[0] ? share(BigInt(people[0].balance), total) : 0;
     const top5 = share(people.slice(0, 5).reduce((s, h) => s + BigInt(h.balance), 0n), total);
     const count = `${summary.holderCount.toLocaleString('en-US')} holder${summary.holderCount === 1 ? '' : 's'}`;
-    const who = people[0] ? ` The largest (not a pool or lock) is ${people[0].address}${kinds[people[0].address] === 'contract' ? ', a contract' : ''}, with ${pct(top1)}.` : '';
+    const who = people[0] ? ` The largest, besides pools and long locks, is ${people[0].address}${isCode(people[0]) ? ', a contract' : ''}, with ${pct(top1)}.` : '';
     // A contract at the top is often a staking, reward or bridge pool, not one person: a warning to look, not a fail.
-    const topIsContract = kinds[people[0]?.address] === 'contract';
+    const topIsContract = isCode(people[0]);
     if (top1 > 0.5 && topIsContract) out.push({ id: 'holders', level: 'warn', title: `Holders: one contract holds ${pct(top1)}`, detail: `${count}.${who} It may be a staking or reward pool, or a team wallet run by code: check what it is before you buy.` });
     else if (top1 > 0.5) out.push({ id: 'holders', level: 'bad', title: `Holders: one account holds ${pct(top1)}`, detail: `${count}.${who} One sale could crash the price.` });
     else if (top1 > 0.2 || top5 > 0.6) out.push({ id: 'holders', level: 'warn', title: `Holders: concentrated (largest ${pct(top1)}, top 5 ${pct(top5)})`, detail: `${count}.${who} A few accounts can move the price a lot.` });
     else if (summary.holderCount < 20) out.push({ id: 'holders', level: 'info', title: `Holders: only ${count}`, detail: `Spread is fine so far, but few people hold it.${who}` });
-    else out.push({ id: 'holders', level: 'good', title: `Holders: spread out (${count})`, detail: `Pools, staking contracts and token locks are not counted as people.${who}` });
+    else out.push({ id: 'holders', level: 'good', title: `Holders: spread out (${count})`, detail: `Pools, known staking contracts and tokens locked for a long time are not counted as people.${who}` });
   }
-  if (locked > 0n) out.push({ id: 'locks', level: 'good', title: `Locks: ${pct(share(locked, total))} of the supply is in a token lock`, detail: `${formatAmount(locked, info.decimals)} ${info.symbol ?? ''} sit in Koinos Tools token locks (their code can't be changed and their owner can't take tokens early).`.replace('  ', ' ') });
+  const clean = checked.map((h) => locks[h.address]).filter((l) => l.ok);
+  const soon = clean.reduce((s, l) => s + (l.soon ?? 0n), 0n);
+  const amountOf = (n) => `${formatAmount(n, info.decimals)} ${info.symbol ?? ''}`.trimEnd();
+  // When the locks open: the first and the last end date, so one tiny long lock can't speak for the rest.
+  const opens = (list) => {
+    const first = list.map((l) => l.firstEndMs ?? 0n).reduce((a, b) => (b < a ? b : a));
+    const last = list.map((l) => l.lastEndMs ?? 0n).reduce((a, b) => (b > a ? b : a));
+    return day(first) === day(last) ? `The last of it unlocks on ${day(last)}.` : `The first of these locks ends on ${day(first)}, the last on ${day(last)}.`;
+  };
+  const longLocks = clean.filter((l) => l.locked > 0n);
+  const soonWords = soon > 0n ? `${amountOf(soon)} more can leave within ${LONG_LOCK_DAYS} days, so it is not counted as locked.` : '';
+  const lockWords = longLocks.length ? [`${amountOf(locked)} sit in Koinos Tools token locks for ${LONG_LOCK_DAYS} days or more (their code can't be changed and their owner can't take tokens early).`, opens(longLocks), soonWords].filter(Boolean).join(' ') : '';
+  if (doubtful.length) {
+    // Said plainly, and never credited: a lock we could not confirm is just another holder.
+    const amount = doubtful.reduce((s, h) => s + BigInt(h.balance), 0n);
+    const part = share(amount, total);
+    const unread = doubtful.every((h) => locks[h.address].unread);
+    const also = locked > 0n ? ` Besides that, ${lockWords}` : '';
+    out.push(unread
+      ? { id: 'locks', level: 'unknown', title: `Locks: a token lock with ${pct(part)} of the supply could not be checked`, detail: `Not every safety check could be made (the node may be busy, or the token can't answer one), so these tokens are not counted as locked.${also}` }
+      : { id: 'locks', level: part >= 0.01 ? 'warn' : 'info', title: `Locks: ${pct(part)} of the supply is in a token lock we can't confirm`, detail: `It did not pass every safety check, so do not rely on these tokens being locked. They are counted as one holder's.${also}` });
+  } else if (locked > 0n) out.push({ id: 'locks', level: 'good', title: `Locks: ${pct(share(locked, total))} of the supply is in a token lock for ${LONG_LOCK_DAYS} days or more`, detail: lockWords });
+  else if (soon > 0n) out.push({ id: 'locks', level: 'info', title: `Locks: ${pct(share(soon, total))} of the supply is in a token lock that opens within ${LONG_LOCK_DAYS} days`, detail: `${amountOf(soon)} can leave soon, so it is not counted as locked. ${opens(clean.filter((l) => l.soon > 0n))}` });
   else out.push({ id: 'locks', level: 'ok', title: 'Locks: none found among the largest holders', detail: 'That is normal for many tokens. Locks matter most for a new token whose team holds a big share.' });
   const shared = (held?.shared ?? []).filter((x) => x.amount > 0n);
   if (shared.length) {
@@ -408,18 +440,27 @@ export function grade(reasons) {
 // ---- reading ----
 
 /** What each large holder is: a pool, a token lock, a staking contract, the token itself, another contract, or a wallet. */
-export async function holderKinds(url, token, holders, { pools = [], venues = MAINNET, shared = [], options = {} } = {}) {
+// A holder with token lock code is a 'lock' only when checkLockHolder confirms it holds locked tokens. Its
+// answers (how much, for how long) go in `locks` (pass an object to get them), for holderReasons.
+export async function holderKinds(url, token, holders, { pools = [], venues = MAINNET, shared = [], options = {}, locks = {} } = {}) {
   const poolAddresses = new Set([venues.afp.contract, ...(venues.koindx.pairs ?? []), ...pools.map((p) => p.address).filter(Boolean)]);
   const sharedAddresses = new Set(shared.map((x) => x.address));
   const kinds = {};
-  await mapLimit(holders, LIMITS.concurrency, async ({ address }) => {
+  const codes = venues.lockCodes ?? LOCK_CODE;
+  await mapLimit(holders, LIMITS.concurrency, async ({ address, balance = '0' }) => {
     if (address === token) kinds[address] = 'self';
     else if (poolAddresses.has(address)) kinds[address] = 'pool';
     else if (sharedAddresses.has(address)) kinds[address] = 'staking';
     else {
       try {
         const state = await readContractState(url, address, options);
-        kinds[address] = !state.exists ? 'wallet' : LOCK_CODE[state.codeSha256] ? 'lock' : 'contract';
+        kinds[address] = state.exists ? 'contract' : 'wallet';
+        if (state.exists && Object.hasOwn(codes, state.codeSha256)) {
+          const lock = await checkLockHolder(url, { address, token, balance, state, codes, options });
+          locks[address] = lock;
+          if (lock.locked > 0n || lock.soon > 0n) kinds[address] = 'lock';
+          else if (lock.staked) kinds[address] = 'staking'; // a clean lock contract's staking pools
+        }
       } catch {
         kinds[address] = 'wallet';
       }
@@ -600,14 +641,15 @@ async function gradeHolders(card, lim = LIMITS) {
     summary = null;
   }
   const shared = card.held?.shared ?? [];
-  const kinds = summary ? await holderKinds(url, card.token, summary.holders.slice(0, lim.topHolders * 2), { pools: card.pools, venues, shared, options }) : {};
+  const locks = {};
+  const kinds = summary ? await holderKinds(url, card.token, summary.holders.slice(0, lim.topHolders * 2), { pools: card.pools, venues, shared, options, locks }) : {};
   const others = card.reasons.filter((r) => r.id !== 'holders' && r.id !== 'locks' && r.id !== 'activity');
   const at = others.findIndex((r) => r.id === 'pools');
   // Dead or alive (item 67): when it was last used, and how many accounts still hold it.
   const activity = card.history.system
     ? { id: 'activity', level: 'good', title: 'Activity: part of Koinos itself', detail: 'A system token is used in every block.' }
     : activityReason(card.history.activity, summary);
-  others.splice(at < 0 ? others.length : at, 0, ...holderReasons(summary, kinds, card.info, card.held), activity);
+  others.splice(at < 0 ? others.length : at, 0, ...holderReasons(summary, kinds, card.info, card.held, locks), activity);
   card.reasons = others;
   const g = grade(card.reasons);
   card.grade = g;

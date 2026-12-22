@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { GRADING, IMPROVE, KOIN as LIB_KOIN, improvements, changesReason, codeReason, powersReason, grade, holderReasons, nameReason, poolReason, reportCard, supplyReason, swapLink, taxReason, checkTokenAddress } from '../src/report.js';
 import { ENTRY_POINTS } from '../../token-holders/src/holders.js';
 import { fakeFetch, MAINNET_CHAIN_ID } from './fake-node.js';
-import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, WALLETS, addressFrom, mainnetState, siteFiles } from './fixtures.js';
+import { AFP, FAKE_KOIN, KOIN, KOINDX_UP, LOCKER, NEW_TOKEN, UP, VENUES, WALLETS, addressFrom, mainnetState, pretendLock, siteFiles } from './fixtures.js';
 
 const URL_ = 'https://api.koinos.io';
 const E8 = 100000000n;
-const run = async (token, state, extra = {}) => reportCard({ url: URL_, token, files: siteFiles(), fetchFn: fakeFetch(state), ...extra });
+const run = async (token, state, extra = {}) => reportCard({ url: URL_, token, files: siteFiles(), venues: VENUES, fetchFn: fakeFetch(state), ...extra });
 const byId = (card, id) => card.reasons.find((r) => r.id === id);
 
 test('grade: points per level, letters, and a forced F', () => {
@@ -154,7 +154,7 @@ test('holders: pools, locks and the token itself are not people', () => {
   const summary = (holders, extra = {}) => ({ totalSupply: String(total), complete: true, holderCount: holders.length, historyRead: 10, historyTotal: 10, holders: holders.map(([address, balance]) => ({ address, balance: String(balance) })), ...extra });
   const [a, b, c] = WALLETS;
   // 60% in a pool, 30% in a lock: the largest person holds 4%.
-  let r = holderReasons(summary([[AFP, 600n], [LOCKER, 300n], [a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), { [AFP]: 'pool', [LOCKER]: 'lock' }, { decimals: 0, symbol: 'T' });
+  let r = holderReasons(summary([[AFP, 600n], [LOCKER, 300n], [a, 40n], ...WALLETS.slice(1, 21).map((w) => [w, 3n])]), { [AFP]: 'pool', [LOCKER]: 'lock' }, { decimals: 0, symbol: 'T' }, null, { [LOCKER]: { ok: true, locked: 300n, loose: 0n } });
   assert.equal(r[0].level, 'good');
   assert.equal(r[1].id, 'locks');
   assert.equal(r[1].level, 'good');
@@ -229,7 +229,7 @@ test('report card: a verified token with deep pools and a lock: each reason, and
   assert.equal(kinds[AFP], 'pool');
   assert.equal(kinds[LOCKER], 'lock');
   assert.ok(card.holders.some((h) => WALLETS.includes(h.address) && h.kind === 'wallet'));
-  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'].includes(c.method)), 'read calls only');
+  assert.ok(!state.calls.some((c) => !['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id', 'block_store.get_blocks_by_height', 'chain.get_head_info'].includes(c.method)), 'read calls only');
   assert.equal(byId(card, 'activity').level, 'good', 'used a day ago');
   assert.match(byId(card, 'activity').title, /^Activity: alive \(last used 1 day ago/);
 });

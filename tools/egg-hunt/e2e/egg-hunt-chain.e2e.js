@@ -22,6 +22,7 @@ import { SENDER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/sender-tax-toke
 import { GRAB_TOKEN_ABI } from '../../escrow/e2e/contracts/grab-token/abi.js';
 import { EGG_HUNT_ABI } from '../src/abi.js';
 import { buildAttackContract } from './build-test-contracts.js';
+import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { fileURLToPath } from 'node:url';
@@ -163,6 +164,25 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.equal(await raw(loose, ops), 'ok');
     assert.match((await readBasket(reader, L)).reason, /sealed way/);
     assert.match(await raw(owner, [await op('add_egg', { token: TKN, title: 'x', mode: 0, amount: '1' }, L)]), /not sealed/);
+  });
+
+  await t.test('a basket whose address gave a token permission before its set-up: refused before any token goes in', async () => {
+    const k = await chain.newAccount({ koin: '500', token: '0' });
+    k.provider = provider;
+    const X = k.getAddress();
+    const approve = (await new Contract({ id: TKN, abi: TOKEN_APPROVE_ABI }).functions.approve({ owner: X, spender: B, value: String(5n * 10n ** 8n) }, { onlyOperation: true })).operation;
+    assert.equal(await raw(k, [approve]), 'ok');
+    await assert.rejects(deployBasket({ provider, reader, signer: k, bytecode, network: 'test', form: { name: 'Looks fine', owner: O } }), /already sent transactions/);
+    assert.equal(await raw(k, await buildDeployOperations(X, bytecode, { name: 'Looks fine', owner: O })), 'ok');
+    assert.equal((await readBasket(reader, X)).ok, true, 'real code, sealed: only the permission check can catch it');
+    await assert.rejects(act(owner, 'add_egg', { form: fixedForm(), decimals: 8 }, X), /permission to move its tokens/);
+    // an egg made by hand: refills and fills from free tokens are refused too
+    assert.equal(await raw(owner, [await op('add_egg', { token: TKN, title: 'x', mode: 0, amount: '1' }, X)]), 'ok');
+    await assert.rejects(act(owner, 'refill', { id: 1n, amount: 10n ** 8n }, X), /permission to move its tokens/);
+    assert.equal(await raw(owner, [await transferOp(TKN, O, X, 2n)]), 'ok', 'a send-in waits as free tokens');
+    await assert.rejects(act(owner, 'fund', { id: 1n, amount: 1n }, X), /permission to move its tokens/);
+    // changing an egg's rules moves no token: still possible, so its owner can stop it
+    assert.equal((await act(owner, 'set_egg', { id: 1n, form: fixedForm({ title: 'Stopped' }), decimals: 8 }, X)).result.title, 'Stopped');
   });
 
   await t.test('the seal: nobody can upload new code or move the basket\'s KOIN with its old key', async () => {

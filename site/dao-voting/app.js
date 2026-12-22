@@ -81,6 +81,9 @@ function fillContract() {
     : 'Paste the shared DAO contract of this test chain (or upload one at the bottom of the page).';
 }
 
+// The page says "not on mainnet yet" until the shared DAO contract is listed.
+if (DEPLOYMENTS.mainnet) $('mainnet-note').textContent = '🔌 Works on Koinos mainnet with your own wallet. To practise with fake coins, pick Local test chain in step 1.';
+
 function contractAddress() {
   const address = $('dao-contract').value.trim();
   if (!ADDRESS.test(address)) throw new Error($('network').value === 'mainnet' && !DEPLOYMENTS.mainnet ? 'The shared DAO contract is not on Koinos mainnet yet.' : 'Paste the shared DAO contract address first (section 1).');
