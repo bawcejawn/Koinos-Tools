@@ -54,11 +54,12 @@ describe('every page', { concurrency: 4 }, () => {
           await page.waitForTimeout(800);
           const { overflow, headings } = await page.evaluate(() => ({
             overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-            headings: [...document.querySelectorAll('main .tool-side h2')].slice(0, 3).map((h) => h.textContent.trim()),
+            headings: [...document.querySelectorAll('main .tool-side h2, main .tool-main h2')].filter((h) => h.closest('.tool-side') || h.textContent.trim() === 'How to use it').sort((a, b) => Boolean(b.closest('.tool-side')) - Boolean(a.closest('.tool-side'))).slice(0, 3).map((h) => h.textContent.trim()),
           }));
           assert.deepEqual(problems, []);
           assert.ok(overflow <= 1, `the page scrolls sideways by ${overflow}px`);
-          // the three explaining headings stay together, in this order, in the "How it works" strip
+          // the three explaining headings stay in this order in the "How it works" strip; on a few
+          // guides (local test chain) the steps are the tool itself, so they stay in the main part
           if (toolPages.has(path.replace(/\/$/, ''))) assert.deepEqual(headings, ['What it is', 'Why it matters', 'How to use it']);
         } finally {
           await context.close();
