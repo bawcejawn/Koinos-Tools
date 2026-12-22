@@ -284,7 +284,7 @@
                 <input id="pc-contract" type="text" placeholder="1... (leave empty to use the one picked above)" autocomplete="off" spellcheck="false" maxlength="40">
                 <label for="pc-method">Method number (needed when the contract is covered for one method only)</label>
                 <input id="pc-method" type="text" placeholder="0x12ab34cd" autocomplete="off" spellcheck="false" maxlength="10">
-                <label for="pc-mana">Mana for the transaction</label>
+                <label for="pc-mana">Mana for the transaction (rc_limit): what it costs when the wallet pays, plus 1.5 for the station's own check</label>
                 <input id="pc-mana" type="text" inputmode="decimal" value="1" autocomplete="off" maxlength="12">
                 <button id="pc-check" type="button" class="secondary">Ask the station</button>
               </div>
@@ -360,7 +360,7 @@
             <li><span class="n" aria-hidden="true">6</span><div><strong>Fill it with KOIN.</strong> Each KOIN in the station gives up to 1 Mana, refilled in about 5 days. You can take KOIN out again any time (Run my station).</div></li>
           </ol>
           <p class="ms-fee-line">💜 <strong>What Koinos Tools gets:</strong> a one-time set-up fee of 50 KOIN, paid by the set-up itself, and 10% of each plan your station sells (you keep 90%). Both are built into the station's code and keep these tools free.</p>
-          <ul class="facts" aria-label="Starting limits"><li>2 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
+          <ul class="facts" aria-label="Starting limits"><li>5 Mana per transaction</li><li>100 free Mana a day</li><li>100 gift Mana a day</li><li>500 Mana a day of plans</li><li>Smallest plan 10 a day</li><li>Keeps 100 Mana</li></ul>
           <p class="small">You can change every limit any time in Run my station. The new account's own key can do nothing after the set-up.</p>
           <details class="advanced">
             <summary>Advanced: upgrade wallet (only for Koinos Tools' own station)</summary>
@@ -382,14 +382,14 @@
     </section>
 
     <h2>Code example</h2>
-    <p>An app sends a transaction that the station pays for: the station is the payer, the user's wallet is the payee and signs. Each transaction counts its full Mana limit against the wallet's day, so set it close to what the call needs.</p>
+    <p>An app sends a transaction that the station pays for: the station is the payer, the user's wallet is the payee and signs. Set its Mana limit (rcLimit) to what the call costs when the wallet pays, plus 1.5 Mana for the station's own check: too low and the node refuses it ("insufficient rc"). The whole limit counts against the wallet's day.</p>
     <div class="code"><button type="button" class="copy" data-copy="snippet">Copy</button><pre id="snippet">import { Transaction } from 'koilib';
 import { sponsoredOptions } from './mana-sponsor/src/sponsor.js'; // from Koinos Tools (MIT)
 
 // The user's wallet (Kondor signer) is the payee and signs; the station pays the Mana.
 const tx = new Transaction({
   signer, provider,
-  options: sponsoredOptions({ station: STATION, sender: signer.getAddress(), rcLimit: 50_000_000n }), // 0.5 Mana
+  options: sponsoredOptions({ station: STATION, sender: signer.getAddress(), rcLimit: 250_000_000n }), // 2.5 Mana: about 1 Mana for the call + 1.5 for the station's check
 });
 await tx.pushOperation(operation); // your app's call
 const receipt = await tx.send();

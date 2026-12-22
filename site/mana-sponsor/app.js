@@ -281,7 +281,9 @@ async function openStation({ asked = false } = {}) {
   try {
     const { provider, nodeUrl } = conn();
     // Read everything first; then, if no newer read has started, fill the page in one go.
-    const read = await readStation({ provider, nodeUrl }, address);
+    // ?legacy=<address>: a local rehearsal's stand-in for Koinos Tools' own fee-free station (readStation ignores it on mainnet).
+    const legacy = ADDRESS.test(params.get('legacy') ?? '') ? [params.get('legacy')] : undefined;
+    const read = await readStation({ provider, nodeUrl, legacy }, address);
     if (!read.isStation || !read.proven) throw new Error(read.reason ?? 'That is not a Mana station.');
     const rc = BigInt(await provider.getAccountRc(address));
     // Only this template has open mode. A failed read fails the whole card ("try again"), never shows open mode as off.
