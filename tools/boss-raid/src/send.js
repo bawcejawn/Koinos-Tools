@@ -7,7 +7,7 @@
 
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
-import { signAndSend } from '../../kit/src/landed.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { getMana } from '../../koilib-fixes/src/index.js';
 import { decodeNonce, encodeNonce } from '../../fast-tx-research/src/back-to-back.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
@@ -163,6 +163,42 @@ async function sendAim(options, landed) {
   return { transactionId };
 }
 
+// The node passed the transaction on but got no answer back: it may be in a block all the same.
+const NO_ANSWER = /deadline exceeded|timed? ?out|failed to fetch|load failed|networkerror/i;
+const FRESH_LOOK = 'Press Look in a minute to see the boss';
+
+/**
+ * What to say when a turn stops after something was handed to the node, or null when the error already says it right.
+ * phase: 'aim' or 'hit', the transaction being sent; step: that transaction's own last step; aimed: this turn's aim landed.
+ * "The hit did not land" is said only when the chain refused it. When nobody could say, neither do we.
+ */
+export function turnProblem(error, { phase, step, aimed = false, strikeBlocks = STRIKE_BLOCKS }) {
+  if (step !== 'send' && step !== 'wait') return null;
+  const text = String(error?.message ?? error);
+  const refused = Boolean(error?.revertedInBlock);
+  const unsure = !refused && (Boolean(error?.unconfirmed) || step === 'wait' || NO_ANSWER.test(text));
+  if (phase === 'aim') {
+    return unsure ? 'Your aim was sent, but the node did not confirm it, so the hit was not sent. Press Check before you sign again: it shows if the aim counted.' : null;
+  }
+  if (unsure) return error?.unconfirmed ? null : `Your hit was sent, but the node did not confirm it. It may have counted. ${FRESH_LOOK} before you try again.`;
+  if (!aimed) return null;
+  const why = !refused && NOT_YET.test(text) ? 'the node had not caught up with your aim' : describeError(error, step).replace(/\s*Nothing (new )?was sent\..*$/s, '').replace(/[.\s]+$/, '');
+  return `Your aim landed, but the hit did not: ${why}. Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
+}
+
+/** Plain words for an error from sendHit. step: the last onStep() value. */
+export function describeHitError(error, step) {
+  return error?.saidPlainly ? error.message : describeError(error, step);
+}
+
+function sayPlainly(error, words) {
+  if (words) {
+    error.message = words;
+    error.saidPlainly = true;
+  }
+  return error;
+}
+
 /**
  * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (uses up today's turn,
  * no damage rolled), then the hit. The hit keeps its roll only in the two blocks after the aim, so the wallet signs BOTH
@@ -191,6 +227,9 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const common = { provider, signer, chainId, network, payer: me, waitMs, rcLimit: r.settings.minRc };
   let aim = null;
   let hitStep = {};
+  let phase = 'hit';
+  let own = ''; // the last step of the transaction being sent
+  const follow = (s) => { own = s; onStep(s); };
   const aimFirst = next === 'aim';
   if (aimFirst) {
     const nonce = await provider.getNextNonce(me);
@@ -198,11 +237,15 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
       nonce: encodeNonce(decodeNonce(nonce) + 1n),
       beforeSend: async () => {
         onStep('aim');
-        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep }, async () => {
+        phase = 'aim';
+        own = '';
+        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep: follow }, async () => {
           // a NEW aim: one from a day whose hit was missed still reads back, with its old block
           const p = await readPlayer(reader, raid, me);
           return p.aimHeight > 0n && p.aims > before.aims && p.aimHeight !== before.aimHeight;
         });
+        phase = 'hit';
+        own = '';
         onStep('follow');
       },
     };
@@ -210,15 +253,19 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   onStep('hit');
   let sent;
   try {
-    sent = await signAndSend({ ...common, provider: aimFirst ? retryingProvider(provider) : provider, operations: await buildHitOperations(raid, me), onStep, ...hitStep });
+    sent = await signAndSend({ ...common, provider: aimFirst ? retryingProvider(provider) : provider, operations: await buildHitOperations(raid, me), onStep: follow, ...hitStep });
   } catch (e) {
-    // (a hit that was sent but not confirmed may have landed: it says so itself)
-    if (aim && !e.unconfirmed) e.message = `Your aim landed, but the hit did not: ${e.message} Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
-    throw e;
+    throw sayPlainly(e, turnProblem(e, { phase, step: own, aimed: Boolean(aim), strikeBlocks }));
   }
   onStep('confirm');
-  const player = await readPlayer(reader, raid, me);
-  const after = await readRaid(reader, raid);
+  let player;
+  let after;
+  try {
+    player = await readPlayer(reader, raid, me);
+    after = await readRaid(reader, raid);
+  } catch (e) {
+    throw sayPlainly(e, `Your hit landed (transaction ${sent.transactionId}), but the boss could not be read just now. ${FRESH_LOOK}.`);
+  }
   // what this hit did: the hit event stored with its block (its round, and the block ids the damage came from);
   // if the node can't give it yet, the wallet's totals before and after (one hit a day, so nothing else changed them)
   let ev = null;

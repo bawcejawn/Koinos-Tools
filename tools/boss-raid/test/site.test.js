@@ -28,7 +28,9 @@ test('transactions are signed in the person\'s own wallet only, after a check bo
   assert.match(app, /kondorAccounts\(\)/);
   assert.doesNotMatch(app, /kondor\.getAccounts\(/);
   // the hit is built only from the ABI in this repo, and the page sends through the checked pipeline
-  assert.match(app, /import \{ BOSS_RAID_ABI, checkHit, checkTurnMana, manaForTurn, sendHit \} from '\.\.\/lib\/tools\/boss-raid\/src\/send\.js';/);
+  assert.match(app, /import \{ BOSS_RAID_ABI, checkHit, checkTurnMana, describeHitError, manaForTurn, sendHit \} from '\.\.\/lib\/tools\/boss-raid\/src\/send\.js';/);
+  // a send that stops says where it stopped: the last step goes with the error
+  assert.match(app, /last = s;[\s\S]*describeHitError\(e, last\)/);
   assert.doesNotMatch(code(app), /new Contract\(|Serializer|deployRaid\(/);
   assert.match(send, /signAndSend\(/);
   assert.match(send, /network === 'mainnet'\) throw new Error\('The boss raid is not cleared for mainnet yet/);

@@ -7,7 +7,7 @@ import {
   TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, STRIKE_BLOCKS, glancingDamage, healthShare, plain,
   readDamage, readPlayer, readRaid, readRound, rollDamage, strikeWindow,
 } from '../src/boss-raid.js';
-import { checkHit, manaForTurn, readSetupForm, retryingProvider, wholeNumber } from '../src/send.js';
+import { checkHit, describeHitError, manaForTurn, readSetupForm, retryingProvider, turnProblem, wholeNumber } from '../src/send.js';
 import { ENTRY } from '../src/abi.js';
 import { SETUP_HEIGHT, SETUP_ID, setupBlocks, setupFields, standInBuild } from '../../kit/testing/setup-proof.js';
 
@@ -221,4 +221,33 @@ test('the make-a-raid form', () => {
   assert.match(readSetupForm({ name: 'café', health: '5', maxHit: '1' }).problems.join(), /Name/);
   assert.equal(wholeNumber('12'), 12n);
   for (const bad of ['', '-1', '1.5', '1e3', '12345678901234', null]) assert.equal(wholeNumber(bad), null, String(bad));
+});
+
+test('a turn that stops: "the hit did not" only when the chain refused it', () => {
+  const hit = (e, step, aimed = true) => turnProblem(e, { phase: 'hit', step, aimed, strikeBlocks: 40 });
+  const aim = (e, step) => turnProblem(e, { phase: 'aim', step });
+  const down = new Error('The Koinos node x did not answer within 10 s.');
+  const late = new Error('{"error":"An internal server error has occurred","data":"rpc failed, context deadline exceeded"}');
+  const unconfirmed = Object.assign(new Error('It was sent (transaction 0x1220), but the result is not confirmed.'), { unconfirmed: true });
+  const reverted = Object.assign(new Error('It failed on chain, so nothing changed (the Mana it used is still spent): out of rc'), { revertedInBlock: true });
+  // nobody could say: it may have counted, with an aim of this turn or an older one
+  for (const [e, step] of [[down, 'wait'], [late, 'send'], [late, 'wait']]) {
+    for (const aimed of [true, false]) assert.match(hit(e, step, aimed), /^Your hit was sent, but .*It may have counted\./);
+  }
+  assert.equal(hit(unconfirmed, 'wait'), null, 'it says so itself');
+  assert.equal(describeHitError(unconfirmed, 'wait'), unconfirmed.message);
+  // refused: said in whole sentences, and never "Nothing was sent" once the aim is on chain
+  assert.match(hit(reverted, 'wait'), /^Your aim landed, but the hit did not: It failed on chain.*out of rc\. Press Check before you sign again within 40 blocks/);
+  assert.equal(hit(reverted, 'wait', false), null);
+  const behind = hit(new Error('{"error":"aim first","code":1,"logs":["transaction reverted: aim first"]}'), 'send');
+  assert.equal(behind, 'Your aim landed, but the hit did not: the node had not caught up with your aim. Press Check before you sign again within 40 blocks for a glancing blow.');
+  assert.doesNotMatch(hit(new Error('{"error":"a hit must be the only operation","code":1,"logs":["transaction reverted: a hit must be the only operation"]}'), 'send'), /Nothing was sent|["}\]]/);
+  // the aim itself: the hit never went out
+  for (const [e, step] of [[down, 'wait'], [late, 'send'], [unconfirmed, 'wait']]) assert.match(aim(e, step), /^Your aim was sent, .*so the hit was not sent\./);
+  assert.equal(aim(reverted, 'wait'), null);
+  // nothing was handed to the node yet: the usual words
+  for (const step of ['', 'estimate', 'sign']) {
+    assert.equal(hit(down, step), null);
+    assert.equal(aim(down, step), null);
+  }
 });

@@ -25,7 +25,7 @@ import { BOSS_RAID_ABI } from '../src/abi.js';
 import { DODGER_ABI } from './contracts/dodger/abi.js';
 import { SHORT_DAY_MS, buildAttackContract, buildDodger, buildShortDayRaid } from './build-test-contracts.js';
 import { TEMPLATE_SHA256, decodeHitEvent, glancingDamage, readDamage, readPlayer, readRaid, readRound, rollDamage } from '../src/boss-raid.js';
-import { buildAimOperations, buildDeployOperations, buildHitOperations, deployRaid, sendHit } from '../src/send.js';
+import { buildAimOperations, buildDeployOperations, buildHitOperations, deployRaid, describeHitError, sendHit } from '../src/send.js';
 
 const PROJECT = 'koinos-tools-boss-raid-test';
 const RPC_PORT = 8640;
@@ -520,7 +520,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const normal = await mk('500');
     const N = normal.getAddress();
     await deployRaid({ provider, reader, signer: normal, bytecode, network: 'test', form: { name: 'Slow blocks', health: '1000000000000', maxHit: '1000', minRc: '1' } });
-    const [missed, low, enough, lagging, unsure] = [await mk('200'), await mk('2'), await mk('2.2'), await mk('200'), await mk('200')];
+    const [missed, low, enough, lagging, unsure, unread, blind, dropped, behind] = [await mk('200'), await mk('2'), await mk('2.2'), await mk('200'), await mk('200'), await mk('200'), await mk('200'), await mk('200'), await mk('200')];
     assert.equal((await send(missed, await buildAimOperations(N, missed.getAddress()))).status, 'ok');
     const old = await readPlayer(reader, N, missed.getAddress());
     await chain.advanceBlocks(45); // far past the window: that hit is lost, and its aim is still on record
@@ -531,7 +531,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     try {
       const turn = (signer, raidAddress, opts = {}) => {
         const steps = [];
-        return sendHit({ provider, reader, signer, raid: raidAddress, network: 'test', waitMs: 30_000, onStep: (s) => steps.push(s), ...opts }).then((r) => ({ ...r, steps }), (e) => ({ error: e.message, steps }));
+        return sendHit({ provider, reader, signer, raid: raidAddress, network: 'test', waitMs: 30_000, onStep: (s) => steps.push(s), ...opts }).then((r) => ({ ...r, steps }), (e) => ({ error: e.message, shown: describeHitError(e, steps.at(-1)), steps }));
       };
       // too little Mana for both steps: said before the wallet is asked, and the turn is kept
       const poor = await turn(low, N);
@@ -566,6 +566,52 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       const maybe = await turn(unsure, N, { provider: silent });
       assert.match(maybe.error, /result is not confirmed/);
       assert.doesNotMatch(maybe.error, /the hit did not|Nothing was sent/);
+      assert.equal(maybe.shown, maybe.error);
+      // a hit that landed is never called failed, whatever goes silent afterwards
+      const HIT = BOSS_RAID_ABI.methods.hit.entry_point;
+      const isHit = (tx) => tx.operations[0].call_contract.entry_point === HIT;
+      const landedHits = async (who) => (await readPlayer(reader, N, who.getAddress())).hits;
+      const neverFailed = /the hit did not|Nothing (new )?was sent|deal/;
+      // the block's receipt reads once, then the node goes silent
+      let hitId = '';
+      let reads = 0;
+      const halfRead = Object.create(provider);
+      halfRead.sendTransaction = async (tx, ...rest) => { const out = await provider.sendTransaction(tx, ...rest); if (isHit(tx)) hitId = tx.id; return out; };
+      halfRead.call = async (method, params) => {
+        const res = await provider.call(method, params);
+        const receipts = hitId && params?.return_receipt ? res.block_items?.[0]?.receipt?.transaction_receipts ?? [] : [];
+        if (receipts.some((q) => q.id === hitId) && ++reads > 1) throw new Error('The node did not answer.');
+        return res;
+      };
+      const half = await turn(unread, N, { provider: halfRead });
+      assert.ok(reads > 1);
+      assert.match(half.shown, /^Your hit was sent, but the node did not confirm it\. It may have counted\./);
+      assert.doesNotMatch(half.shown, neverFailed);
+      assert.equal(await landedHits(unread), 1n);
+      // the raid can't be read back afterwards
+      let confirming = false;
+      const noRead = new Proxy(reader, { get: (o, k) => (typeof o[k] === 'function' ? (...a) => { if (confirming) throw new Error('The node did not answer.'); return o[k](...a); } : o[k]) });
+      const dark = await turn(blind, N, { reader: noRead, onStep: (s) => { if (s === 'confirm') confirming = true; } });
+      assert.match(dark.shown ?? dark.error, /^Your hit landed \(transaction 0x[0-9a-f]+\), but the boss could not be read/);
+      assert.equal(await landedHits(blind), 1n);
+      // the node takes the hit, then answers "deadline exceeded"
+      const deadline = Object.create(provider);
+      deadline.sendTransaction = async (tx, ...rest) => {
+        const out = await provider.sendTransaction(tx, ...rest);
+        if (isHit(tx)) throw new Error('{"error":"An internal server error has occurred","data":"rpc failed, context deadline exceeded"}');
+        return out;
+      };
+      const quiet = await turn(dropped, N, { provider: deadline });
+      assert.match(quiet.shown, /^Your hit was sent, but the node did not confirm it\./);
+      assert.doesNotMatch(quiet.shown, neverFailed);
+      await sleep(7000);
+      assert.equal(await landedHits(dropped), 1n);
+      // the node stays behind: the whole sentence is shown
+      const stuck = Object.create(provider);
+      stuck.sendTransaction = async (tx, ...rest) => { if (isHit(tx)) throw new Error('{"error":"aim first","code":1,"logs":["transaction reverted: aim first"]}'); return provider.sendTransaction(tx, ...rest); };
+      const cut = await turn(behind, N, { provider: stuck });
+      assert.equal(cut.shown, 'Your aim landed, but the hit did not: the node had not caught up with your aim. Press Check before you sign again within 40 blocks for a glancing blow.');
+      assert.equal(await landedHits(behind), 0n);
       // a missed hit's old aim is not taken for the new one
       const noes = [];
       const watched = Object.create(provider);

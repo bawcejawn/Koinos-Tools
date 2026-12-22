@@ -7,7 +7,7 @@ import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { describeError } from '../lib/tools/kit/src/landed.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { BOSS_RAID_ABI, checkHit, checkTurnMana, manaForTurn, sendHit } from '../lib/tools/boss-raid/src/send.js';
+import { BOSS_RAID_ABI, checkHit, checkTurnMana, describeHitError, manaForTurn, sendHit } from '../lib/tools/boss-raid/src/send.js';
 import {
   dayOf, describeHit, describePlayer, glancingDamage, healthShare, plain, readPlayer, readRaid, readRound,
 } from '../lib/tools/boss-raid/src/boss-raid.js';
@@ -223,11 +223,13 @@ $('sign').addEventListener('click', async () => {
     return;
   }
   setBusy(true);
+  let last = '';
   try {
     const r = await sendHit({
       provider: provider(), reader: reader(), signer: kondorSigner(me, state.raid.address), raid: state.raid.address,
       network: $('network').value === 'mainnet' ? 'mainnet' : 'test',
       onStep: (s) => {
+        last = s;
         if (s === 'aim' || s === 'hit') state.step = s;
         const signing = state.step === 'aim' ? 'Approve the AIM in Kondor: then both are sent…' : 'Approve the HIT in Kondor (nothing is sent yet)…';
         say('status', { check: 'Checking…', aim: 'Hit ready. Now the aim…', hit: 'Getting the hit ready…', follow: 'Aimed! The hit follows by itself…', estimate: 'Working out the Mana…', sign: signing, send: 'Sending…', wait: 'Waiting for a block…', confirm: 'Reading the boss…' }[s] ?? 'Working…');
@@ -241,7 +243,7 @@ $('sign').addEventListener('click', async () => {
     confetti();
     showPlayer();
   } catch (e) {
-    say('status', describeError(e), 'bad');
+    say('status', describeHitError(e, last), 'bad');
   } finally {
     setBusy(false);
   }
