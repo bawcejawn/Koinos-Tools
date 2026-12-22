@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit, loadNotes, repowerFamily } from '../src/audit.js';
-import { describeFamily, familyOf, indexAudit, mintsOnce, neverUpgrades, noTaxes, validateAudit } from '../src/lookup.js';
+import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit, laterFamily, loadLater, loadNotes, repowerFamily, stillLater } from '../src/audit.js';
+import { describeFamily, familyOf, indexAudit, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, validateAudit } from '../src/lookup.js';
 import { FACTS, NO_AUTHORIZE, POWERS, levelOf, powersOf } from '../src/powers.js';
 import { buildName, loadLists, namesFromLists } from '../src/names.js';
 import { loadMemory } from '../../chain-memory/src/memory.js';
@@ -92,9 +93,12 @@ test('the saved code audit is valid, and covers every contract in chain memory e
   assert.equal(audit.chainId, memory.index.chainId);
   assert.equal(audit.scannedTo, memory.index.scannedTo);
   const index = indexAudit(audit);
-  assert.equal(index.byAddress.size, memory.index.contracts.length);
+  // Contracts newer than the last whole-chain read are added by hand from code we built (data/later.json).
+  const later = stillLater(loadLater(), memory.index);
+  assert.equal(index.byAddress.size, memory.index.contracts.length + later.reduce((n, f) => n + f.members, 0));
   for (const c of memory.index.contracts) assert.equal(index.byAddress.get(c.address).codeSha256, c.codeSha256, c.address);
-  assert.equal(audit.families.length, new Set(memory.index.contracts.map((c) => c.codeSha256)).size);
+  assert.equal(audit.families.length, new Set(memory.index.contracts.map((c) => c.codeSha256)).size + later.length);
+  for (const f of later) assert.deepEqual(index.bySha.get(f.codeSha256)?.addresses, f.addresses, f.name);
   for (const f of audit.families) {
     if (f.abi) assert.ok(existsSync(join(ABI_DIR, '..', f.abi)), f.abi);
     if (f.confidence === 'known') assert.ok(f.source?.length, `${f.name}: a known name needs a source`);
@@ -121,9 +125,9 @@ test('validateAudit catches damaged files', () => {
 
 test('hand-written notes name real families and link to their source', () => {
   const notes = read('tools/contract-audit/data/notes.json').families;
-  const shas = new Set(memory.index.contracts.map((c) => c.codeSha256));
+  const shas = new Set([...memory.index.contracts, ...loadLater()].map((c) => c.codeSha256));
   for (const [sha, n] of Object.entries(notes)) {
-    assert.ok(shas.has(sha), `${sha} is not in chain memory`);
+    assert.ok(shas.has(sha), `${sha} is not in chain memory or later.json`);
     assert.match(n.source.url, /^https:\/\//);
     assert.ok(n.name.length <= 60 && n.summary.length <= 300);
   }
@@ -162,7 +166,7 @@ test('feeds the ABI registry: every function a registry ABI lists is one the cod
 });
 
 test('buildAudit without code still names every family and stays valid', async () => {
-  const a = await buildAudit({ memory, date: '2026-01-01' });
+  const a = await buildAudit({ memory, later: [], date: '2026-01-01' });
   assert.deepEqual(validateAudit(a), []);
   assert.ok(a.families.every((f) => f.codeRead === false));
 });
@@ -175,7 +179,7 @@ test('review: an ABI may only give entry point numbers for its own code', async 
   assert.ok(!plain.methods.includes('pause'));
   const own = await auditFamily({ codeSha256: SHA, contracts, fetched: { abi: JSON.stringify({ methods: { pause: { 'entry-point': 0x27f576ca } } }) }, wasm: TOKEN, names });
   assert.ok(own.methods.includes('pause'), 'its own ABI is believed for its own code');
-  const a = await buildAudit({ memory, date: '2026-01-01' });
+  const a = await buildAudit({ memory, later: [], date: '2026-01-01' });
   assert.ok(a.families.every((f) => !f.codeRead));
 });
 
@@ -275,4 +279,35 @@ test('repower: the file is what the power rules make from what each family holds
   const bad = structuredClone(audit);
   bad.families[0].facts = { mint: 'twice' };
   assert.match(validateAudit(bad).join('\n'), /bad facts/);
+});
+
+test('BUN and FLOUR: sealed, and coins only from airdrop claims (read by hand, same fingerprint when built)', () => {
+  const index = indexAudit(audit);
+  for (const symbol of ['BUN', 'FLOUR']) {
+    const f = loadLater().find((x) => x.symbols.includes(symbol));
+    const shown = index.bySha.get(f.codeSha256);
+    assert.ok(neverUpgrades(shown) && mintsByClaims(shown), symbol);
+    assert.equal(shown.level, 'note');
+    assert.match(shown.powers.find((p) => p.id === 'mint').words, /Nobody can mint at will/);
+    assert.match(shown.powers.find((p) => p.id === 'no-upgrade').words, /always says no/);
+    assert.equal(noTaxes(shown), symbol === 'BUN', 'FLOUR takes a tax');
+  }
+});
+
+test('a later family leaves once chain memory holds its code or its address', () => {
+  const later = loadLater();
+  const [a, b] = later;
+  assert.equal(stillLater(later, { contracts: [] }).length, later.length);
+  assert.deepEqual(stillLater([a, b], { contracts: [{ address: 'x', codeSha256: a.codeSha256 }] }), [b]);
+  assert.deepEqual(stillLater([a, b], { contracts: [{ address: b.addresses[0], codeSha256: 'other' }] }), [a]);
+});
+
+test('add refuses code without a source record, and an address the watch list does not hold with that code', async () => {
+  const wasm = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+  const sha = createHash('sha256').update(wasm).digest('hex');
+  const base = { wasm, abi: '{}', tokenList: { tokens: [] }, note: null };
+  await assert.rejects(laterFamily({ ...base, sourceIndex: { records: [] }, watchlist: { contracts: [] } }), /no source verification record/);
+  const sourceIndex = { records: [{ codeSha256: sha, deployments: [{ network: 'mainnet', address: '1abc' }] }] };
+  await assert.rejects(laterFamily({ ...base, sourceIndex, watchlist: { contracts: [] } }), /watch list/);
+  await assert.rejects(laterFamily({ ...base, sourceIndex, watchlist: { contracts: [{ address: '1abc', known: { codeSha256: 'f'.repeat(64) } }] } }), /watch list/);
 });

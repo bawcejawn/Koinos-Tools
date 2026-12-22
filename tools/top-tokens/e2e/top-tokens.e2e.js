@@ -59,19 +59,33 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.getAttribute('th:has(button[data-sort="depth"])', 'aria-sort'), 'descending');
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     assert.match(await usdt.locator('td').nth(1).textContent(), /^\$0?\.?\d/, 'vUSDT in dollars is about a dollar');
-    assert.match(await usdt.locator('td').nth(4).textContent(), /A Few Pools, KoinDX/);
+    assert.match(await usdt.locator('td').nth(3).textContent(), /A Few Pools, KoinDX/);
     assert.equal(await usdt.locator('th a').getAttribute('href'), `../token-report-card/?token=${VUSDT}`);
     const swap = usdt.locator('a', { hasText: 'Swap' });
     assert.match(await swap.getAttribute('href'), /^https:\/\/afewpools\.com\/swap\.html\?.*from=KOIN.*to=vUSDT/);
     assert.equal(await swap.getAttribute('rel'), 'noopener noreferrer');
     assert.equal(await usdt.locator('a', { hasText: 'Chart' }).getAttribute('href'), 'https://koinflow.netlify.app/trade/vUSDT-KOIN');
     assert.match(await page.textContent('#week-note'), /^Collecting prices: /);
-    assert.equal((await usdt.locator('td.change').textContent()).trim(), 'Soon', 'the This week column says Soon, never empty (walk-through, 2026-12-16)');
+    assert.equal(await usdt.locator('td.change').count(), 0, 'no empty This week column: the note says when it appears');
+    assert.ok(await page.locator('button[data-sort="week"]').isHidden());
     assert.ok(await page.locator('#movers').isHidden());
     assert.match(await page.textContent('#status'), /tokens, read .*Nothing was signed or sent/);
     assert.ok(node.calls.every((c) => ['chain.get_chain_id', 'chain.read_contract'].includes(c.method)));
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);
+    await page.close();
+  });
+
+  await t.test('on a phone the board fits: dollars under the price, no sideways scrolling', async () => {
+    const { page, errors } = await open();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await ready(page);
+    const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
+    await page.waitForFunction(() => document.querySelector('[data-sort="usd"]').closest('th').hidden);
+    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d/);
+    const wide = await page.$eval('.table-wrap', (w) => w.scrollWidth - w.clientWidth);
+    assert.ok(wide <= 0, `the board is ${wide} px too wide`);
+    assert.deepEqual(errors, []);
     await page.close();
   });
 
@@ -113,7 +127,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await ready(first.page);
     const usdtPrice = Number((await first.page.locator('#rows tr', { has: first.page.locator('a', { hasText: /^vUSDT$/ }) }).locator('td').first().textContent()).replace(/,/g, ''));
     await first.page.close();
-    const snapshots = { format: SNAPSHOT_FORMAT, snapshots: [{ t: now - 7 * 24 * 3600_000, prices: { [VUSDT]: usdtPrice / 2 }, depth: {} }] };
+    const snapshots = { format: SNAPSHOT_FORMAT, snapshots: [{ t: now - 7 * 24 * 3600_000, prices: { [VUSDT]: usdtPrice / 2 }, depth: {}, from: { [VUSDT]: 'afp' } }] };
     const { page, errors } = await open('?sort=week', { snapshots });
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });

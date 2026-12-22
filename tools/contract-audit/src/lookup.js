@@ -5,20 +5,40 @@
 
 export const STANDARD = 'koinos-code-audit/1';
 export const SITE_PATH = 'known-contracts/code-audit.json';
+export const SEALED_STANDARD = 'koinos-sealed-codes/1';
 export const KINDS = Object.freeze(['system', 'token', 'pair', 'nft', 'name-service', 'dex', 'pool', 'staking', 'lock', 'smart-wallet', 'wallet-module', 'mana', 'game', 'contract']);
 export const CONFIDENCE = Object.freeze(['known', 'likely', 'unknown']);
 const SHA = /^[0-9a-f]{64}$/;
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 // Hand-checked facts a family may carry (the same as FACTS in powers.js).
-const FACT_VALUES = Object.freeze({ mint: ['once'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
+const FACT_VALUES = Object.freeze({ mint: ['once', 'claims'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
 
 /** Read by hand from this code: its mint works only while no coins exist, so once supply > 0 nobody can mint. */
 export const mintsOnce = (f) => f?.facts?.mint === 'once';
+/** Its mint always fails: coins come only from claims of its fixed airdrops (read by hand). */
+export const mintsByClaims = (f) => f?.facts?.mint === 'claims';
+/** Our read of the whole chain covers this address on this code, so its set-up is known. */
+export const setUpSeen = (f, address) => Boolean(address && f?.upgraded === 0 && (f.addresses ?? []).includes(address));
 /** Its transfer takes no tax (read by hand). */
 export const noTaxes = (f) => f?.facts?.taxes === 'none';
 /** Nobody can ever replace its code: checked by hand, or it asks its own authorize and has none. */
 export const neverUpgrades = (f) => Boolean(f?.codeRead && (f.powers ?? []).some((p) => p.id === 'no-upgrade'));
+
+/** The small file for pages that only ask "is this code sealed?" (the whole audit is over 600 KB). */
+export function sealedFile(audit) {
+  return {
+    about: 'Fingerprints of codes that refuse every upload. Made from code-audit.json by npm run contract-audit; do not edit.',
+    standard: SEALED_STANDARD,
+    codes: audit.families.filter(neverUpgrades).map((f) => f.codeSha256).sort(),
+  };
+}
+
+/** The set of sealed fingerprints in that file; empty when the file is missing or damaged. */
+export function sealedCodes(file) {
+  const good = file?.standard === SEALED_STANDARD && Array.isArray(file.codes) && file.codes.every((c) => SHA.test(String(c)));
+  return new Set(good ? file.codes : []);
+}
 
 // Problems with a code-audit file ([] when it can be trusted).
 export function validateAudit(file) {

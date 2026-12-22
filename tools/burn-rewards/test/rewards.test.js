@@ -87,6 +87,10 @@ test('estimate: VHP turning back into KOIN, and half-life', () => {
   const e = estimate(n, { burn: 1000n * KOIN });
   // All VHP producing at the 50.1% target: about 100% of it a year (capped at what you hold).
   assert.ok(e.vhpBackPerYear <= e.mine);
+  // Never burning again earns less than burning again what turns back: about 63% of it when 100% turns back a year.
+  const share = Number(e.rewardFirstYear * 1000n / e.rewardPerYear) / 1000;
+  assert.ok(share > 0.6 && share < 0.66, String(share));
+  assert.equal(estimate(n, {}).rewardFirstYear, 0n);
   assert.ok(e.msToHalfBack > 200 * 86_400_000 && e.msToHalfBack < 300 * 86_400_000, String(e.msToHalfBack));
 });
 

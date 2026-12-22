@@ -59,6 +59,29 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('mainnet: the first public node is down, so the second one gives the same price', async () => {
+    const node = fixtureFetch();
+    const second = await browser.newPage();
+    const bad = [];
+    second.on('pageerror', (e) => bad.push(e.message));
+    let used = 0;
+    await second.route('**/*', async (route) => {
+      const url = route.request().url();
+      if (url.startsWith(`http://127.0.0.1:${port}`)) return route.continue();
+      if (url.startsWith('https://api.koinos.io')) return route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' }, body: 'bad gateway' });
+      if (!url.startsWith('https://api.koinosblocks.com')) return route.abort();
+      used += 1;
+      const answer = await node.fetchFn(url, { body: route.request().postData() });
+      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(await answer.json()) });
+    });
+    await second.goto(base);
+    await second.waitForSelector('#results:not([hidden])');
+    assert.match(await second.textContent('#summary'), /1 KOIN = \$0\.01546/);
+    assert.ok(used > 0);
+    assert.deepEqual(bad, []);
+    await second.close();
+  });
+
   await t.test('mainnet: no pool answers, so no price, and it says so', async () => {
     const node = fixtureFetch({ fail: [...new Set(MAINNET.pools.map((p) => p.contract))] });
     const { page, errors } = await open('', node);

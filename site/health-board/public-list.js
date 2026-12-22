@@ -1,4 +1,4 @@
-// The public node list part of the health board: the order GitHub's check published for apps
+// The public node list part of the health board: the order the scheduled check published for apps
 // (../rpc-nodes/data/rpc-nodes.json, from the reviewed list nodes.json), and "add your public
 // node", which checks a node from the browser (read only) and gives the lines to send in.
 // Everything from a node or a file is shown as text (textContent), never as HTML. Nothing is signed or sent.
@@ -24,7 +24,8 @@ function el(tag, props = {}, ...children) {
 const share = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? (x === 1 ? '100%' : `${(Math.floor(x * 1000) / 10).toFixed(1)}%`) : '–');
 const ago = (ms) => {
   const m = Math.max(0, Math.round(ms / 60_000));
-  return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+  if (m < 90) return `${m} min ago`;
+  return m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
 
 async function loadJson(path) {
@@ -40,7 +41,7 @@ async function loadList() {
   return list;
 }
 
-// The order apps use: GitHub's ranking when it is fresh, else the list order.
+// The order apps use: the published ranking when it is fresh, else the list order.
 export async function showOrder() {
   if (busy) return;
   busy = true;
@@ -56,8 +57,8 @@ export async function showOrder() {
     }
     const fresh = published && isFresh(published);
     $('published').textContent = !published
-      ? 'GitHub has not published its ranking yet: apps use the list order.'
-      : `GitHub last ranked the nodes ${ago(Date.now() - published.checkedAt)}.${fresh ? '' : ' That is old, so apps use the list order until the next check.'}`;
+      ? 'No ranking has been published yet, so apps use this order.'
+      : `Nodes last ranked ${ago(Date.now() - published.checkedAt)}.${fresh ? '' : ' That is old, so apps use the list order until the next check.'}`;
     const pub = new Map((published?.nodes ?? []).map((n) => [n.url, n]));
     const order = fresh ? published.order.filter((u) => list.nodes.some((n) => n.url === u)) : [];
     for (const n of list.nodes) if (!order.includes(n.url)) order.push(n.url);

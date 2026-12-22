@@ -155,6 +155,14 @@ test('readTxTime finds the block time of a transaction, or null', async () => {
   assert.equal(await readTxTime('https://n.example', '0x02', { fetchFn: node.fetchFn }), null);
 });
 
+test('sealed needs both: the chain asks the code, and the code is known to refuse', () => {
+  const state = (upload, system = false) => ({ exists: true, system, flags: { call: false, transaction: false, upload } });
+  assert.equal(upgradeRule(state(true), { sealed: true }).level, 'sealed');
+  assert.equal(upgradeRule(state(false), { sealed: true }).level, 'one-key', 'with the switch off, the key decides, whatever the code says');
+  assert.equal(upgradeRule(state(true, true), { sealed: true }).level, 'system');
+  assert.equal(upgradeRule(state(true)).level, 'own-rules');
+});
+
 test('upgradeRule and flagWords say who can change a contract, in plain words', () => {
   assert.equal(upgradeRule({ exists: false }).level, 'none');
   assert.equal(upgradeRule({ exists: true, system: true, flags: ALL_OFF }).level, 'system');

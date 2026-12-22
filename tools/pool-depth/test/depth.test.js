@@ -63,7 +63,7 @@ test('drops: 30% or more below the 24-hour high, only for pools that held 1,000 
   assert.deepEqual(findDrops(h, [pool('afp:1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG', 1)], t), [], 'small pools move a lot');
   assert.deepEqual(findDrops(h, [pool(A, 0)], t)[0].pct, 100);
   assert.deepEqual(findDrops(emptyHistory(), [pool(A, 0)], t), [], 'no history, no alarm');
-  assert.deepEqual(changes(h, [pool(A, 14_000)], t), { [A]: { from: 20_000, to: 14_000 } });
+  assert.deepEqual(changes(h, [pool(A, 14_000)], t), { [A]: { from: 20_000, to: 14_000, ms: 20 * HOUR } });
   const d = findDrops(h, [pool(A, 5_000)], t)[0];
   assert.equal(describeDrop(d, { ...pool(A, 5_000), symbol: 'vUSDT' }), 'KOIN / vUSDT on A Few Pools lost 75% of its KOIN: from 20,000 KOIN to 5,000 KOIN in the last 24 hours.');
 });
