@@ -9,6 +9,7 @@ import {
   sha256Hex, unverifiedTokens,
 } from '../lib/tools/dao-voting/src/dao.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { isNetworkError } from '../assets/errors.js';
 import { payerPicker, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
@@ -376,6 +377,13 @@ async function showProposals(list, dao) {
   }
 }
 
+// A read that failed. On the local test chain, no answer nearly always means none is running: say that, and where to get one.
+function sayReadFailed(id, error) {
+  if ($('network').value !== 'local' || !isNetworkError(error)) return say(id, describeError(error, 'check'), 'bad');
+  say(id, 'No test chain is answering on this computer. ', 'bad');
+  $(id).append(el('a', { href: '../local-chain/', text: 'Start one here' }), ', then try again.');
+}
+
 async function run(id, fn) {
   if (state.busy) return;
   setBusy(true);
@@ -384,7 +392,7 @@ async function run(id, fn) {
     await fn();
     say(id, '');
   } catch (e) {
-    say(id, describeError(e, 'check'), 'bad');
+    sayReadFailed(id, e);
   } finally {
     setBusy(false);
   }

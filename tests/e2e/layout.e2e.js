@@ -417,6 +417,12 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.click('#practise');
     assert.equal(await page.inputValue('#network'), 'local');
     assert.equal(await page.isVisible('#practise'), false);
+    // no test chain running: says that, with the way to start one
+    await page.click('nav.jobs [data-name="vote"]');
+    await page.fill('#dao-contract', '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis');
+    await page.click('#list-daos');
+    await page.waitForFunction(() => /^No test chain is answering on this computer\. Start one here, then try again\.$/.test([...document.querySelectorAll('.result.bad')].map((r) => r.textContent).join('')), null, { timeout: 60_000 });
+    assert.equal(await page.getAttribute('.result.bad a', 'href'), '../local-chain/');
     for (const [name, last, picksDao] of [['vote', 2, true], ['ask', 3, true], ['make', 1, false]]) {
       await page.click(`nav.jobs [data-name="${name}"]`);
       assert.equal(await page.getAttribute(`nav.jobs [data-name="${name}"]`, 'aria-pressed'), 'true');

@@ -43,7 +43,7 @@ test('prices: a pool that cannot be read is named, the others still count', asyn
   const pool = (await readPrices(fixtureNode(), [VETH])).pools[VETH].address;
   const p = await readPrices(fixtureNode({ fail: new Set([pool]) }), [VETH]);
   assert.equal(p.pools[VETH], undefined);
-  assert.match(p.problems[0], new RegExp(`KoinDX pool for ${VETH}: node down`));
+  assert.match(p.problems[0], new RegExp(`^The KoinDX pool of ${VETH} could not be read, so its price may be missing\\.`));
   assert.ok(p.koinUsd);
 });
 

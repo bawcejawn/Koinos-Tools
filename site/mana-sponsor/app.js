@@ -398,7 +398,12 @@ async function openStation({ asked = false } = {}) {
     $('pr-save').disabled = pairs === null;
     // Before anyone buys here or sends it KOIN: at the top of the station, never inside a fold.
     const notices = [...(exitOnly ? [`⛔ ${read.reason} You own it: this page lets you do one thing, Withdraw its KOIN (in "I own this station").`] : []), ...stationNotices(read)];
-    $('station-notices').replaceChildren(...notices.map((text) => Object.assign(document.createElement('p'), { className: 'answer unsure', textContent: text })));
+    $('station-notices').replaceChildren(...notices.map((text) => {
+      const p = Object.assign(document.createElement('p'), { className: 'answer unsure' });
+      // An address may break across lines on a phone; words never do.
+      p.append(...text.split(/(\b1[1-9A-HJ-NP-Za-km-z]{25,34}\b)/).map((part, i) => (i % 2 ? Object.assign(document.createElement('span'), { className: 'addr', textContent: part }) : part)));
+      return p;
+    }));
     $('station-notices').hidden = !notices.length;
     $('station-facts').replaceChildren(...stationLines(read.info, rc).map(li), ...openLines(open).map(li), ...pairLines(pairs).map(li), ...(read.upgradeText ? [li(`🔧 ${read.upgradeText}`)] : []));
     $('tank-mana').textContent = `${manaEasy(rc)} Mana`;

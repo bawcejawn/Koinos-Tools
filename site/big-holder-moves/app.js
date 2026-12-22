@@ -45,7 +45,7 @@ async function loadLists() {
 
 function who(address) {
   if (!address) return el('span', '(new coins)', 'hint');
-  const a = el('a', state.names.get(address) ?? `${address.slice(0, 6)}…${address.slice(-4)}`, 'addr');
+  const a = el('a', state.names.get(address) ?? `${address.slice(0, 6)}…${address.slice(-4)}`, state.names.has(address) ? '' : 'addr'); // a name never breaks inside a word
   a.href = EXPLORER(address);
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -71,7 +71,7 @@ function draw() {
     ],
     says: big.length
       ? `${t.sell || t.buy ? `Big holders sold ${percent(sold)} of ${coins} into pools and bought ${percent(bought)}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
-      : `No move of ${min * 100}% or more of all the coins in what was read. Try a smaller size, or read further back.`,
+      : `No move of ${min * 100}% or more of all the coins in ${state.read.done ? 'its whole history. Try a smaller size.' : 'what was read. Try a smaller size, or read further back.'}`,
     mood: rush || state.unread ? 'warn' : 'info',
     next: [],
   });
@@ -80,7 +80,7 @@ function draw() {
     const tr = el('tr', '', `move-${kind}`);
     tr.append(el('td', m.time ? new Date(m.time).toISOString().slice(0, 16).replace('T', ' ') : '—'));
     tr.append(el('td', KIND_WORDS[kind]));
-    tr.append(el('td', `${formatUnits(m.value, info.decimals)} ${info.symbol ?? ''} (${(shareOf(m.value, info.supply) * 100).toFixed(2)}%)`, 'num'));
+    tr.append(el('td', `${nice(formatUnits(m.value, info.decimals))} ${info.symbol ?? ''} (${(shareOf(m.value, info.supply) * 100).toFixed(2)}%)`, 'num'));
     const fromTo = el('td');
     fromTo.append(who(m.from), ' → ', who(m.to));
     if (m.tx) {

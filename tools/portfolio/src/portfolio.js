@@ -142,6 +142,9 @@ export async function readHoldings(url, owners, tokens, knowledge, options = {})
   return rows.filter((r) => r.error || r.total > 0n);
 }
 
+// A pool that could not be read, in plain words: a node's own error text says nothing to the reader.
+const unread = (venue, token) => `The ${venue} pool of ${token} could not be read, so its price may be missing. Try again in a minute.`;
+
 /**
  * Prices (mainnet). call = the swap and quote tool's read-only rpc caller. afp = { url, options } also
  * reads A Few Pools (each token's KOIN pool there, and the KOIN price in dollars from the KOIN price
@@ -158,15 +161,15 @@ export async function readPrices(call, tokens, { koindx = MAINNET.koindx, dollar
     try {
       const pool = await readKoindxPair(call, { periphery: koindx.periphery, tokenA: token, tokenB: KOIN, names: koindx.names, feeBps: koindx.feeBps });
       if (pool && pool.reserveA > 0n && pool.reserveB > 0n) found.push(pool);
-    } catch (e) {
-      failed.push(`KoinDX pool for ${token}: ${String(e?.message ?? e).slice(0, 120)}`);
+    } catch {
+      failed.push(unread('KoinDX', token));
     }
     if (afp) {
       try {
         const p = await readAfpPool(afp.url, { afp: AFP_POOL_CONTRACT, koin: KOIN, token }, afp.options);
         if (p && p.koin > 0n && p.other > 0n) found.push(afpPool(p));
-      } catch (e) {
-        failed.push(`A Few Pools pool for ${token}: ${String(e?.message ?? e).slice(0, 120)}`);
+      } catch {
+        failed.push(unread('A Few Pools', token));
       }
     }
     if (found.length) pools[token] = found.reduce((best, p) => (sidesOf(p).koin > sidesOf(best).koin ? p : best));

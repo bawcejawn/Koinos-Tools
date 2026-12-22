@@ -61,8 +61,8 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#status'), /Read 2,000 history entries: 2 big moves\./);
     const rows = await page.$$eval('#rows tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent)));
     assert.deepEqual(rows.map((r) => r.slice(0, 3)), [
-      ['2026-12-10 09:30', 'Into a pool: most likely a sell', '40000 KOINDX (4.00%)'],
-      ['2026-12-10 09:30', 'Out of a pool: most likely a buy', '10000 KOINDX (1.00%)'],
+      ['2026-12-10 09:30', 'Into a pool: most likely a sell', '40,000 KOINDX (4.00%)'],
+      ['2026-12-10 09:30', 'Out of a pool: most likely a buy', '10,000 KOINDX (1.00%)'],
     ]);
     assert.match(rows[0][3], /A Few Pools/);
     assert.match(await page.textContent('#summary'), /1\s*Into a pool/);
@@ -71,6 +71,7 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.getAttribute('#rows tr:first-child td:nth-child(3)', 'data-label'), 'Amount', 'on a phone each cell names its column');
     await page.selectOption('#min', '0.05');
     assert.equal(await page.locator('#rows tr').count(), 0);
+    assert.match(await page.textContent('#summary'), /in what was read\. Try a smaller size, or read further back/);
     await page.selectOption('#min', '0.005');
     await page.click('#more');
     await page.waitForFunction(() => /That is the whole history/.test(document.querySelector('#status').textContent));
@@ -122,6 +123,18 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.isHidden('#all'));
     assert.equal(await page.inputValue('#address'), T);
     assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('no big move in the whole history: never told to read further back', async () => {
+    const page = await browser.newPage();
+    const one = [{ trx: { transaction: { id: TX(1) }, receipt: { events: [transfer(A, B, 10)] } } }];
+    await pretendNode(page, { site, answers: { ...answers, 'account_history.get_account_history': () => ({ values: one }) } });
+    await page.goto(`${base}?token=${T}`);
+    await page.waitForSelector('#result:not([hidden])');
+    await page.waitForFunction(() => /That is the whole history/.test(document.querySelector('#status').textContent));
+    assert.match(await page.textContent('#summary'), /in its whole history\. Try a smaller size\./);
+    assert.doesNotMatch(await page.textContent('#summary'), /further back/);
     await page.close();
   });
 
