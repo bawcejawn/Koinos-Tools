@@ -11,7 +11,7 @@
 
 import { Contract, utils } from 'koilib';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoAllowances, assertNoBlockKey, checkAccountAllowances, checkSetupAccount, hasBlockKey } from '../../allowances/src/sealed.js';
 import { checkSetupProof } from '../../token-lock/src/lock.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, NETWORKS, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount,
@@ -574,6 +574,19 @@ export async function sendAction({ provider, nodeUrl, signer, contract, network,
  * wallet, which pays the Mana, so no KOIN has to go to the new account, where it would stay for good.
  * Returns { contract, transactionId, blockNumber, rcUsed, info }.
  */
+/**
+ * Whether an open DAO wallet's address has a block-producing key (mainnet only): 'found', 'none', 'unknown' (the node
+ * gave no clear answer) or '' (not mainnet). A key registered before set-up can never be removed; VHP kept there is not safe.
+ */
+export async function blockKeyState({ provider, address, network, deps = {} }) {
+  if (network !== 'mainnet') return '';
+  try {
+    return (await (deps.hasBlockKey ?? hasBlockKey)(provider, address)) ? 'found' : 'none';
+  } catch {
+    return 'unknown';
+  }
+}
+
 export async function deployDaoWallet({ provider, nodeUrl, signer, payerSigner, bytecode, network, form, expect = null, verified = [], allowUnverified = false, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer || !nodeUrl || !bytecode) throw new TypeError('provider, nodeUrl, signer and bytecode are required');
   if (network === 'mainnet' && !MAINNET_READY) throw new Error(MAINNET_OFF);
@@ -594,6 +607,8 @@ export async function deployDaoWallet({ provider, nodeUrl, signer, payerSigner, 
   if (risky.length && !allowUnverified) throw new Error(`${UNVERIFIED_RISK} Not verified: ${risky.join(', ')}. Nothing was sent.`);
   const state = await readContractState(nodeUrl, contract);
   if (state.exists) throw new Error('This address already has a contract. Make a NEW, empty account for the DAO wallet. Nothing was sent.');
+  // A block-producing key registered on the address before set-up stays for good, and VHP kept there could be used with it.
+  await assertNoBlockKey(provider, contract, { network, unclearIsFine: true });
   await checkSetupAccount(provider, contract, { network });
   const operations = await buildDeployOperations(contract, bytecode, args);
   const sent = await sendSetup({ provider, signer, payerSigner, chainId, network, operations, waitMs, onStep });

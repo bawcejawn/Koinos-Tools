@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  blockKeyState,
   DAY_MS, HOUR_MS, MAINNET_READY, MONTH_MS, capProblem, checkAction, describeProposal, describeRules, isCheckedAddress, largestPayment, passes,
   percentToBps, readProposeForm, readSetupForm, stage, checkWalletAllowances, paymentTokenProblem, shareWords,
 } from '../src/dao-wallet.js';
@@ -164,4 +165,24 @@ test('the set-up review puts the bond and the turnout next to the whole supply',
   assert.match(a, /bond is 1% and the turnout needed is 25% of all TKN/);
   assert.match(b, /more than the turnout can pass a vote alone/);
   assert.match(shareWords({ bond: 1n, quorum: 1n, supply: null })[0], /does not say how many/);
+});
+
+test('blockKeyState: a block-producing key on mainnet only, and an unclear answer said as unknown', async () => {
+  const deps = (v) => ({ hasBlockKey: async () => { if (v instanceof Error) throw v; return v; } });
+  assert.equal(await blockKeyState({ address: 'x', network: 'mainnet', deps: deps(true) }), 'found');
+  assert.equal(await blockKeyState({ address: 'x', network: 'mainnet', deps: deps(false) }), 'none');
+  assert.equal(await blockKeyState({ address: 'x', network: 'mainnet', deps: deps(new Error('busy')) }), 'unknown');
+  assert.equal(await blockKeyState({ address: 'x', network: 'test', deps: deps(true) }), '');
+});
+
+test('the set-up refuses an account with a block-producing key, and the page warns about one', async () => {
+  const src = await (await import('node:fs/promises')).readFile(new URL('../src/dao-wallet.js', import.meta.url), 'utf8');
+  const i = src.indexOf('export async function deployDaoWallet(');
+  const body = src.slice(i, src.indexOf('\n}\n', i));
+  assert.match(body, /assertNoBlockKey\(provider, contract, \{ network, unclearIsFine: true \}\)/);
+  assert.ok(body.indexOf('assertNoBlockKey') < body.indexOf('sendSetup('), 'checked before anything is sent');
+  const page = await (await import('node:fs/promises')).readFile(new URL('../../../site/dao-wallet/app.js', import.meta.url), 'utf8');
+  assert.match(page, /blockKeyState\(/);
+  assert.match(page, /block-producing key/);
+  assert.match(page, /after: 'its KOIN then belongs to the DAO wallet/);
 });

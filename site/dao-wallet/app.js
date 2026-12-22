@@ -6,7 +6,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   ADDRESS, DAO_WALLET_ABI, MAINNET_OFF, MAINNET_READY, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, capProblem, deployDaoWallet, describeError,
   describeProposal, describeRules, formatAmount, largestPayment, listProposals, parseAmount, readBallot, readDaoWallet, readProposal,
-  readProposeForm, readSetupForm, readSpending, checkWalletAllowances, paymentTokenProblem, readSupply, shareWords, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
+  readProposeForm, readSetupForm, blockKeyState, readSpending, checkWalletAllowances, paymentTokenProblem, readSupply, shareWords, readTokenMeta, readTreasury, sendAction, sha256Hex, unlocksAt, unverifiedTokens, HOUR_MS,
 } from '../lib/tools/dao-wallet/src/dao-wallet.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { payerPicker, signSteps } from '../assets/setup-help.js';
@@ -173,6 +173,14 @@ async function openWallet() {
     el('details', {}, el('summary', { text: 'All the rules' }),
       el('ul', {}, ...describeRules(d.info, meta).map((l) => el('li', { text: l })), el('li', { text: `Token that votes: ${d.info.token}` }),
         el('li', { text: `Payments asked for so far: ${d.info.proposalCount}.` }))));
+  // A block-producing key registered on the address before set-up stays for good (audit): warn about VHP only.
+  const key = await blockKeyState({ provider: provider(net), address, network: net.network });
+  if (key === 'found') {
+    box.prepend(el('p', { class: 'dw-key danger' }, el('strong', { text: 'DANGER: this DAO wallet\'s address has a block-producing key. ' }),
+      'It was registered before the wallet was set up, and nothing can remove it. Don\'t send it VHP, and don\'t vote yes on a payment in VHP.'));
+  } else if (key === 'unknown') {
+    box.prepend(el('p', { class: 'dw-key' }, 'Could not check whether this DAO wallet\'s address has a block-producing key. Open it again in a minute before you send it VHP.'));
+  }
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the voting token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
   if (!$('pay-token').value.trim()) $('pay-token').value = d.info.token;
@@ -708,6 +716,7 @@ $('fingerprint').textContent = TEMPLATE_SHA256;
 // Who pays the set-up's Mana: your main wallet by default, so no KOIN has to sit on the new account for good.
 const payers = payerPicker({
   select: $('setup-payer'), wallet: $('wallet'), account: $('setup-account'), cost: $('setup-cost'),
+  after: 'its KOIN then belongs to the DAO wallet: it goes out only in a payment the members vote for',
   readCost: async (payer) => {
     if (!state.bytecode) state.bytecode = await loadCode();
     return readSetupMana({ provider: provider(pickNetwork()), payer, bytecode: state.bytecode, abi: DAO_WALLET_ABI });
