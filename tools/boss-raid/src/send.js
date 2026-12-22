@@ -212,7 +212,8 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   try {
     sent = await signAndSend({ ...common, provider: aimFirst ? retryingProvider(provider) : provider, operations: await buildHitOperations(raid, me), onStep, ...hitStep });
   } catch (e) {
-    if (aim) e.message = `Your aim landed, but the hit did not: ${e.message} Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
+    // (a hit that was sent but not confirmed may have landed: it says so itself)
+    if (aim && !e.unconfirmed) e.message = `Your aim landed, but the hit did not: ${e.message} Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
     throw e;
   }
   onStep('confirm');

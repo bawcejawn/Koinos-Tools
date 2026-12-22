@@ -520,7 +520,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const normal = await mk('500');
     const N = normal.getAddress();
     await deployRaid({ provider, reader, signer: normal, bytecode, network: 'test', form: { name: 'Slow blocks', health: '1000000000000', maxHit: '1000', minRc: '1' } });
-    const [missed, low, enough, lagging] = [await mk('200'), await mk('2'), await mk('2.2'), await mk('200')];
+    const [missed, low, enough, lagging, unsure] = [await mk('200'), await mk('2'), await mk('2.2'), await mk('200'), await mk('200')];
     assert.equal((await send(missed, await buildAimOperations(N, missed.getAddress()))).status, 'ok');
     const old = await readPlayer(reader, N, missed.getAddress());
     await chain.advanceBlocks(45); // far past the window: that hit is lost, and its aim is still on record
@@ -556,6 +556,16 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
       assert.equal(refused, 2);
       assert.equal(ids.size, 1, 'the same signed hit');
       assert.equal((await readPlayer(reader, N, lagging.getAddress())).hits, 1n);
+      // the hit was sent, but nobody could say it landed: never told that it did not
+      const silent = Object.create(provider);
+      silent.sendTransaction = async (tx, ...rest) => {
+        const sent = await provider.sendTransaction(tx, ...rest);
+        if (tx.operations[0].call_contract.entry_point === BOSS_RAID_ABI.methods.hit.entry_point) sent.transaction.wait = async () => { throw new Error('no answer'); };
+        return sent;
+      };
+      const maybe = await turn(unsure, N, { provider: silent });
+      assert.match(maybe.error, /result is not confirmed/);
+      assert.doesNotMatch(maybe.error, /the hit did not|Nothing was sent/);
       // a missed hit's old aim is not taken for the new one
       const noes = [];
       const watched = Object.create(provider);
