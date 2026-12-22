@@ -404,6 +404,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#amount', '1');
     await page.click('#review');
     await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
+    assert.match(await page.getAttribute('#verdict', 'class'), /\bdanger\b/, `verdict: ${await page.textContent('#verdict')}`);
     await page.waitForTimeout(1000);
     assert.equal(await page.isDisabled('#sign'), true);
     await page.click('#cancel');
