@@ -1,7 +1,7 @@
 /* Pieces shared by the Developers pages (loaded after style.css, by those pages only). */
 
 /* "Which one is it?": big choices above a side-by-side */
-.dev-app { display: grid; gap: 1.1rem; }
+.dev-app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
 .dev-app > h2 { margin: 0; }
 .dev-app p { margin: 0; }
 .dev-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .7rem; }
