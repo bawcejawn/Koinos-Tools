@@ -6,7 +6,7 @@
 // SDK (github.com/koindx/v2-sdk, src/addresses.ts).
 
 import { base58Encode } from './proto.js';
-import { readBook, readKoindxPair, readMarkets, tokenInfo } from './chain.js';
+import { readAfpPool, readBook, readKoindxPair, readMarkets, tokenInfo } from './chain.js';
 
 export const MAINNET = Object.freeze({
   id: 'mainnet',
@@ -19,6 +19,7 @@ export const MAINNET = Object.freeze({
     Object.freeze({ address: '1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj', symbol: 'vUSDC' }),
     Object.freeze({ address: '1Tf1QKv3gVYLjq34yURSHw5ErTYbFjqTG', symbol: 'vETH' }),
   ]),
+  afp: Object.freeze({ contract: '17JXKTCKbhAemkUnU7414frEXBj2X6DebR' }),
   koindx: Object.freeze({
     periphery: '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s',
     feeBps: 25,
@@ -28,7 +29,7 @@ export const MAINNET = Object.freeze({
   tradekoinos: Object.freeze({ contract: '1Bke72aGbpq4brDY3m1UQxRCGBB9GPTJQz', priceScale: 100000000n, decimals: 8 }),
 });
 
-// Reads every KoinDX pair and Trade Koinos market among `tokens` (addresses).
+// Reads every A Few Pools pool, KoinDX pair and Trade Koinos market among `tokens` (addresses).
 // Returns { venues, tokens: { address: { symbol, decimals } }, problems: [text] }.
 // A venue that cannot be read is left out and named in problems; it never stops the others.
 export async function loadVenues(call, network, tokens) {
@@ -45,6 +46,16 @@ export async function loadVenues(call, network, tokens) {
   const venues = [];
   const pairs = [];
   for (let i = 0; i < known.length; i++) for (let j = i + 1; j < known.length; j++) pairs.push([known[i], known[j]]);
+  if (network.afp) {
+    await Promise.all(pairs.map(async ([a, b]) => {
+      try {
+        const v = await readAfpPool(call, { contract: network.afp.contract, tokenA: a, tokenB: b });
+        if (v && v.reserveA > 0n && v.reserveB > 0n) venues.push(v);
+      } catch (e) {
+        problems.push(`A Few Pools ${info[a].symbol}/${info[b].symbol}: ${String(e.message || e).slice(0, 120)}`);
+      }
+    }));
+  }
   if (network.koindx) {
     await Promise.all(pairs.map(async ([a, b]) => {
       try {

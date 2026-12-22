@@ -28,9 +28,10 @@ import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/sr
 import { readKoindxPair, readKoindxReserves, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
-import { describeFamily, mintsOnce, neverUpgrades, noTaxes } from '../../contract-audit/src/lookup.js';
+import { describeFamily, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, setUpSeen } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
@@ -194,6 +195,14 @@ export function afpHoldersLink(token) {
 
 // ---- the reasons, one check at a time (pure: no reads) ----
 
+/** Scam reports: a token with a checked report is always an F; the same rare code as a reported scam costs as much as any red reason. */
+export function reportedReason(knowledge, token, family = null) {
+  const report = knowledge.reports?.get(token);
+  if (report) return { id: 'reported', level: 'bad', fail: true, title: 'Reported as a scam', detail: `${reportLine(report)} Do not buy it, and never approve it to spend your other coins.` };
+  const copy = sameCodeReport(knowledge.scamCodes ?? new Map(), family, token);
+  return copy ? { id: 'reported', level: 'bad', cap: 'D', title: 'It runs the same code as a reported scam', detail: `${sameCodeLine(copy)} Be very careful.` } : null;
+}
+
 /** Name: the token list. */
 export function nameReason(list, token, info) {
   if (!list) return { id: 'name', level: 'unknown', title: 'Name: not compared with the token list', detail: 'The token list could not be read, or is for another chain.' };
@@ -213,6 +222,11 @@ export function codeReason(contract, launch) {
   if (contract.changedSinceVerified) return { id: 'code', level: 'bad', title: 'Code: changed after it was verified', detail: 'It was upgraded after its source was checked. The code running now is not verified.' };
   if (launch?.isLaunchToken && !launch.knownTemplate) return { id: 'code', level: 'bad', title: 'Code: unknown code that claims to be a launch template', detail: 'Its code is not a build Koinos Tools published, so none of the template\'s promises hold.' };
   if (launch?.isLaunchToken) return { id: 'code', level: 'good', title: 'Code: the Koinos Tools launch template', detail: 'Its code fingerprint matches a published, tested build, so its rules are known (below).' };
+  // byAddress false (wallet scanner): we know this code, but this address is on none of our lists. Checked code says what
+  // it can do, never who runs it, so a copy must not read like the original.
+  if (contract.verified && contract.byAddress === false) {
+    return { id: 'code', level: 'info', title: `Code: a copy of checked code (${contract.verified.name})`, detail: `It runs the same code as ${contract.verified.name}, but this address is not one we know. The code being checked does not make this token the original, and says nothing about who runs it.` };
+  }
   if (contract.verified) return { id: 'code', level: 'good', title: `Code: source verified (${contract.verified.name})`, detail: 'Its source code was rebuilt and matches what runs on chain.' };
   const family = contract.audit;
   if (family?.confidence === 'known' && family.namedBy !== 'address' && family.source?.length) {
@@ -243,7 +257,7 @@ export function changesReason(contract, launch) {
  * Powers: what its code lets someone do, from the code audit of every code on mainnet
  * (tools/contract-audit). Skipped for system tokens and the launch template, whose rules are read above.
  */
-export function powersReason(contract, launch, { auditLoaded = true, info = null } = {}) {
+export function powersReason(contract, launch, { auditLoaded = true, info = null, address = null } = {}) {
   if (!contract?.isContract || contract.state?.system || launch?.isLaunchToken) return null;
   const family = contract.audit;
   if (!auditLoaded) return { id: 'powers', level: 'unknown', title: 'Powers: not checked', detail: 'The code audit file could not be read, or this is not Koinos mainnet.' };
@@ -253,8 +267,12 @@ export function powersReason(contract, launch, { auditLoaded = true, info = null
   if (mintsOnce(family) && info) {
     if (BigInt(info.totalSupply ?? 0) === 0n) return { id: 'powers', level: 'warn', title: 'Powers: its coins can still be made', detail: 'Its code makes coins once, while none exist yet, and none exist yet: whoever mints first decides the supply.' };
     if (!(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
+      if (!setUpSeen(family, address)) return { id: 'powers', level: 'warn', noTop: true, title: 'Powers: its supply can\'t be fully confirmed', detail: 'Its code refuses to mint again, but we have not seen how this token was set up, so don\'t treat its supply as certain.' };
       return { id: 'powers', level: 'good', title: 'Powers: no more coins can ever be made', detail: 'Its code made all its coins once, at launch, and refuses to mint again ("the token supply is already minted"). No pause or block found.' };
     }
+  }
+  if (mintsByClaims(family) && !(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
+    return { id: 'powers', level: 'info', title: 'Powers: more coins only through its airdrops', detail: 'Its supply grows when wallets claim its fixed airdrops, and in no other way: its mint always fails. No pause or block found.' };
   }
   const watch = (family.powers ?? []).filter((p) => p.level === 'watch');
   const hidden = family.hidden ?? [];
@@ -376,10 +394,12 @@ export function grade(reasons) {
   let letter = reasons.some((r) => r.fail) ? 'F' : GRADING.grades.find(([, min]) => score >= min)[0];
   if (letter === 'A' && unchecked >= GRADING.uncheckedCap) letter = 'B';
   // A reason can set the best grade by itself (a launch token whose supply can't be confirmed).
-  if (['A', 'B'].includes(letter) && reasons.some((r) => r.cap === 'C')) letter = 'C';
   // Too little known AND something to warn about can't be a B either (audit AB-131): unread code or one-key upgrades
   // with powers and taxes unchecked is at most a C.
   if (['A', 'B'].includes(letter) && unchecked >= GRADING.uncheckedCap && reasons.some((r) => r.level === 'warn' || r.level === 'bad')) letter = 'C';
+  // A reason with a cap (an unproven supply, the same rare code as a reported scam): the best grade it allows.
+  const letters = GRADING.grades.map(([l]) => l);
+  for (const { cap } of reasons) if (cap && letters.indexOf(letter) < letters.indexOf(cap)) letter = cap;
   const words = unchecked ? `${GRADE_WORDS[letter]} ${unchecked} check${unchecked === 1 ? '' : 's'} could not be made here, and cost${unchecked === 1 ? 's' : ''} nothing.` : GRADE_WORDS[letter];
   return { letter, score, words, unchecked };
 }
@@ -548,11 +568,12 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   const card = {
     token, info, chainId, network, pools, held,
     reasons: [
+      reportedReason(knowledge, token, contract.audit),
       nameReason(knowledge.tokenList, token, info),
       codeReason(contract, launch),
       contract.state.system ? null : supplyReason(launch),
       changesReason(contract, launch),
-      powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info }),
+      powersReason(contract, launch, { auditLoaded: Boolean(knowledge.audit), info, address: token }),
       taxReason(contract.state.system ? { isLaunchToken: false } : launch, contract.audit),
       poolReason(token, pools, { koinPerStable: ratio, held, totalSupply: info.totalSupply }),
     ].filter(Boolean),

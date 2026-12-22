@@ -196,11 +196,11 @@ export function findDrops(history, pools, t, rules = RULES) {
   return drops;
 }
 
-/** The KOIN change of each pool over the window: { id: { from, to } } (from = the oldest entry in it). */
+/** The KOIN change of each pool over the window: { id: { from, to, ms } } (from = the oldest entry in it, read ms before t). */
 export function changes(history, pools, t, rules = RULES) {
   const out = {};
   const old = history.entries.find((e) => e.t < t && t - e.t <= rules.windowMs);
-  for (const p of pools) if (old && old.k[p.id] !== undefined) out[p.id] = { from: old.k[p.id], to: wholeKoin(p.koin) };
+  for (const p of pools) if (old && old.k[p.id] !== undefined) out[p.id] = { from: old.k[p.id], to: wholeKoin(p.koin), ms: t - old.t };
   return out;
 }
 

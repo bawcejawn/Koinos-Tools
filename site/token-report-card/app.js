@@ -3,10 +3,12 @@
 
 import { IMPROVE_PROMISE, MAINNET, afpHoldersLink, checkTokenAddress, loadSiteFiles, readEveryHolder, reportCard } from '../lib/tools/token-report-card/src/report.js';
 import { plainError } from '../assets/errors.js';
+import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { KOINDX_LP_SYMBOL, knownLabels, parseUploads, whoMade } from '../lib/tools/chain-memory/src/summary.js';
 
 const MEMORY = '../lib/chain-memory/mainnet/';
 
+const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
   local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
@@ -94,7 +96,7 @@ async function run() {
     say('Reading this site\'s token list and records…');
     lists ??= await loadSiteFiles(new URL('../', location.href).href);
     const card = await reportCard({
-      url, token, venues, network: choice === 'mainnet' ? 'mainnet' : 'test', files: lists.files, notes: lists.notes,
+      url, token, venues, network: choice === 'mainnet' ? 'mainnet' : 'test', files: lists.files, notes: lists.notes, ...nodeOptions,
       onProgress: (text) => say(text),
     });
     render(card, choice);

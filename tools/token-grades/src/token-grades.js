@@ -142,9 +142,11 @@ export function pickTokens(tokens, { letters = new Set(), query = '', pool = fal
     return words.every((w) => hay.includes(w));
   });
   const order = (t) => (t.letter ? LETTERS.indexOf(t.letter) : LETTERS.length);
+  // Tokens with a real-looking symbol first: the list never opens with "```" or a nameless test.
+  const odd = (t) => (/^[$]?[A-Za-z0-9][A-Za-z0-9 .$-]{0,15}$/.test(String(t.symbol ?? '')) ? 0 : 1);
   const sorters = {
-    grade: (a, b) => order(a) - order(b) || (b.score ?? -1) - (a.score ?? -1) || a.symbol.localeCompare(b.symbol),
-    name: (a, b) => a.symbol.localeCompare(b.symbol, 'en', { sensitivity: 'base' }) || a.address.localeCompare(b.address),
+    grade: (a, b) => order(a) - order(b) || (b.score ?? -1) - (a.score ?? -1) || odd(a) - odd(b) || Number(Boolean(b.pool)) - Number(Boolean(a.pool)) || a.symbol.localeCompare(b.symbol),
+    name: (a, b) => odd(a) - odd(b) || a.symbol.localeCompare(b.symbol, 'en', { sensitivity: 'base' }) || a.address.localeCompare(b.address),
     new: (a, b) => b.firstHeight - a.firstHeight,
   };
   return shown.sort(sorters[sort] ?? sorters.grade);

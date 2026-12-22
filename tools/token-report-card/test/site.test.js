@@ -74,3 +74,10 @@ test('UX fix 14: no buy button on a D or an F, a plain warning instead, and a ne
   assert.match(app, /ui\.lowGrade\.textContent = card\.warning \?\? '';/);
   assert.match(app, /'19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK': 'KOIN'/);
 });
+
+test('the points the page explains are the points the grade uses', async () => {
+  const { GRADING } = await import('../src/report.js');
+  const html = readFileSync(new URL('../../../site/token-report-card/index.html', import.meta.url), 'utf8');
+  const { bad, warn, info } = GRADING.points;
+  assert.ok(html.includes(`red ${bad}, amber ${warn}, grey (like not being on a list) ${info}, green nothing`));
+});
