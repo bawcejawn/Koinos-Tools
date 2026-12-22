@@ -67,12 +67,12 @@ main.with-side > .play-bar { grid-column: 1 / -1; grid-row: 1; }
 .clicker-mana span.is-low { background: #e4572e; }
 .clicker-mana-words { margin: .3rem 0 .6rem; color: var(--text); }
 .clicker-table { position: relative; width: 16rem; height: 16rem; margin: 0 auto; display: grid; place-items: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.clicker-ring { --left: 100%; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--accent) var(--left), var(--border) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
+.clicker-ring { --left: 100%; pointer-events: none; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--accent) var(--left), var(--border) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 .play-stage .clicker-coin { width: 13rem; height: 13rem; box-shadow: inset 0 0 0 .6rem rgba(255, 255, 255, .25), 0 .5rem 0 #a9801f, 0 1rem 1.6rem rgba(0, 0, 0, .18); }
 .play-stage .clicker-coin:active:not(:disabled) { transform: translateY(.35rem) scale(.98); }
 .clicker-coin.is-hit { animation: coin-hit .12s; }
 .clicker-coin.is-gold { box-shadow: 0 0 0 .5rem rgba(255, 204, 0, .35), 0 0 2.6rem #ffcc00; }
-.clicker-count { position: absolute; font-size: 6rem; font-weight: 800; color: #fff; -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill; }
+.clicker-count { position: absolute; pointer-events: none; font-size: 6rem; font-weight: 800; color: #fff; -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill; }
 .clicker-plus { position: absolute; pointer-events: none; font-weight: 800; font-size: 1.4rem; color: var(--accent); transform: translate(-50%, -50%); animation: plus-up .7s ease-out both; z-index: 2; }
 .clicker-plus.is-gold { font-size: 2.2rem; color: #c98a00; }
 .clicker .clicker-start { position: absolute; z-index: 1; box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .3); }

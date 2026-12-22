@@ -76,6 +76,38 @@ test('koin-clicker page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('real taps and clicks reach the coin, on a phone and with a mouse', async () => {
+    for (const phone of [true, false]) {
+      const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true } : {});
+      const page = await context.newPage();
+      await pretendNode(page, { site, answers: {} });
+      await page.goto(base);
+      await page.click('#start');
+      await page.waitForSelector('#coin:enabled');
+      await page.waitForTimeout(600); // the smooth scroll to the coin is over
+      const b = await page.locator('#coin').boundingBox();
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      for (let i = 0; i < 5; i += 1) await (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      assert.ok(Number(await page.textContent('#points')) >= 5, `${phone ? 'phone' : 'mouse'}: ${await page.textContent('#points')} points`);
+      await context.close();
+    }
+  });
+
+  await t.test('a game that ends after midnight UTC counts for the day it started', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.clock.install({ time: new Date('2026-12-08T23:59:40Z') });
+    await page.goto(base);
+    await page.click('#start');
+    await page.clock.runFor(2200);
+    await page.locator('#coin').dispatchEvent('pointerdown');
+    await page.clock.runFor(31_000);
+    await page.waitForSelector('#end:not([hidden])');
+    const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('koinos-tools.play-results.v1'))['koin-clicker']));
+    assert.deepEqual(days, ['2026-12-08']);
+    await page.close();
+  });
+
   await t.test('a broken saved record shows no best and the game still plays', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);

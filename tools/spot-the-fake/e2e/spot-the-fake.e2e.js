@@ -122,6 +122,39 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('both editions finished after midnight UTC count for their own day', async () => {
+    for (const [mode, key] of [['start', 'spot-the-fake-koinos'], ['everyday', 'spot-the-fake-everyday']]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await pretendNode(page, { site, answers: {} });
+      await page.clock.install({ time: new Date('2026-12-08T23:58:00Z') });
+      await page.goto(base);
+      await page.click(`#${mode}`);
+      await page.waitForSelector('#play:not([hidden])');
+      await page.clock.setFixedTime(new Date('2026-12-09T00:02:00Z'));
+      for (let i = 0; i < 10; i += 1) {
+        await page.click('#options button:not([disabled])');
+        await page.click('#next');
+      }
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.play-results.v1')));
+      assert.deepEqual(Object.keys(saved[key]), ['2026-12-08']);
+      assert.deepEqual(Object.keys(saved['spot-the-fake']), ['2026-12-08']);
+      await context.close();
+    }
+  });
+
+  await t.test('a scam text quiz link opens with its button on the screen, on a phone', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await context.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.goto(`${base}?mode=everyday`);
+    await page.waitForFunction(() => {
+      const b = document.querySelector('#everyday').getBoundingClientRect();
+      return document.body.classList.contains('shell-ready') && b.top > 50 && b.bottom < innerHeight;
+    }, null, { timeout: 10_000 });
+    await context.close();
+  });
+
   await t.test('the token list does not load: one plain line, no game', async () => {
     const page = await browser.newPage();
     await pretendNode(page, { site, answers: {} });

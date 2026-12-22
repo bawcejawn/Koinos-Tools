@@ -59,6 +59,22 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('a set finished after midnight UTC counts for its own day; the new day is still open', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.clock.install({ time: new Date('2026-12-08T23:58:00Z') });
+    await page.goto(base);
+    await page.click('#start');
+    await page.clock.setFixedTime(new Date('2026-12-09T00:02:00Z'));
+    await playAll(page, todaysQuestions(Date.parse('2026-12-08T23:58:00Z')));
+    await page.waitForSelector('#end:not([hidden])');
+    const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('koinos-tools.play-results.v1'))['trivia-daily']));
+    assert.deepEqual(days, ['2026-12-08']);
+    await page.reload();
+    assert.ok(await page.locator('#start').isVisible(), 'today\'s five wait to be played');
+    await page.close();
+  });
+
   await t.test('a wrong pick shows the right one and the pick; today\'s five and a random five start', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);

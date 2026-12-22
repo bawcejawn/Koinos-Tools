@@ -13,6 +13,7 @@ const HINT = $('status').textContent;
 let game = null;
 let timer = 0;
 let counting = 0;
+let startedAt = 0;
 let last = { gold: false, second: 0, medal: null };
 
 const today = () => daySeed();
@@ -97,7 +98,8 @@ function start() {
 
 function go() {
   $('count').hidden = true;
-  game = newGame({ seed: seedParam ?? today(), now: Date.now() });
+  startedAt = Date.now();
+  game = newGame({ seed: seedParam ?? today(), now: startedAt });
   $('coin').disabled = false;
   $('coin').focus({ preventScroll: true });
   sound('go');
@@ -143,7 +145,8 @@ function finish() {
   $('coin').textContent = 'KOIN';
   const before = best();
   const r = result(game, { best: before });
-  saveResult(ID, r.score, { better: (now, old) => !Number.isInteger(old) || now > old });
+  // the day this set belongs to: a game that runs past midnight UTC must not count for the new day
+  saveResult(ID, r.score, { now: startedAt, better: (now, old) => !Number.isInteger(old) || now > old });
   const { medal, next, toNext } = medalFor(r.score);
   $('final').textContent = `${medal ? `${medal.icon} ` : ''}${r.score} points`;
   $('goal').textContent = (r.newBest ? 'New best today! ' : '') + (next ? `${toNext} more for ${next.icon} ${next.name.toLowerCase()}.` : 'The top medal. Nothing left to prove!');

@@ -9,7 +9,7 @@ import { drawDots, feel, numberKeys, showEnd, streakWords } from '../assets/play
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const game = { rounds: [], at: 0, answers: [], seed: 0, lists: null, mode: 'koinos', daily: false };
+const game = { rounds: [], at: 0, answers: [], seed: 0, lists: null, mode: 'koinos', daily: false, startedAt: 0 };
 // Each edition keeps its own result and streak; either one ticks "Fakes" in the bar of daily games.
 const KEYS = { koinos: 'spot-the-fake-koinos', everyday: 'spot-the-fake-everyday' };
 
@@ -34,6 +34,7 @@ async function lists() {
 // built into the page, nothing loaded.
 async function start(seed, mode = game.mode, daily = false) {
   game.daily = daily;
+  game.startedAt = Date.now();
   if (mode === 'everyday') {
     game.rounds = makeEverydayRounds({ seed });
   } else {
@@ -134,6 +135,7 @@ function finish() {
     game: KEYS[game.mode],
     ticksAs: 'spot-the-fake',
     daily: game.daily,
+    startedAt: game.startedAt,
     answers: game.answers,
     r: (game.mode === 'everyday' ? everydayResult : result)(game.answers, { seed: game.seed }),
     missed: game.rounds.filter((_, i) => !game.answers[i]).map((x) => ({ title: x.message ? `"${x.message.body}"` : x.clue, why: x.why })),
@@ -168,5 +170,15 @@ if (params.get('mode') === 'everyday') game.mode = 'everyday';
 if (/^\d{1,9}$/.test(params.get('seed') ?? '')) start(Number(params.get('seed')));
 else if (game.mode === 'everyday') {
   $('everyday-box').classList.add('picked');
-  $('everyday').focus();
+  // Wait until the site's shell has moved the page around, or the page opens far below the game.
+  const show = () => { $('everyday').focus({ preventScroll: true }); bringUp($('game')); };
+  if (document.body.classList.contains('shell-ready')) show();
+  else {
+    const wait = new MutationObserver(() => {
+      if (!document.body.classList.contains('shell-ready')) return;
+      wait.disconnect();
+      show();
+    });
+    wait.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 }

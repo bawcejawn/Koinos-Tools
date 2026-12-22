@@ -43,12 +43,13 @@ export function streakWords(game) {
 
 /**
  * The end screen. game: the key results are kept under; daily: this was today's set (kept once a day); replay: it is
- * only being shown again; r: { right, total, words, share }; missed: [{ title, why }]; next: words for the countdown.
+ * only being shown again; startedAt: when the set was started (ms), so one finished after midnight UTC counts for its
+ * own day, not the new one; r: { right, total, words, share }; missed: [{ title, why }]; next: words for the countdown.
  */
-export function showEnd({ game, ticksAs = game, daily, replay = false, answers, r, missed = [], next }) {
+export function showEnd({ game, ticksAs = game, daily, replay = false, startedAt, answers, r, missed = [], next }) {
   if (daily && !replay) {
-    saveResult(game, answers);
-    if (ticksAs !== game) saveResult(ticksAs, answers);
+    saveResult(game, answers, { now: startedAt });
+    if (ticksAs !== game) saveResult(ticksAs, answers, { now: startedAt });
   }
   $('start-box').hidden = true;
   $('play').hidden = true;

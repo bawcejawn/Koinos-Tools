@@ -8,10 +8,10 @@ import { drawDots, feel, numberKeys, showEnd, streakWords } from '../assets/play
 const $ = (id) => document.getElementById(id);
 const ID = 'trivia-daily';
 const params = new URLSearchParams(location.search);
-const game = { questions: [], at: 0, answers: [], seed: 0, daily: false };
+const game = { questions: [], at: 0, answers: [], seed: 0, daily: false, startedAt: 0 };
 
 function start(questions, seed, daily = false) {
-  Object.assign(game, { questions, seed, daily, at: 0, answers: [] });
+  Object.assign(game, { questions, seed, daily, at: 0, answers: [], startedAt: Date.now() });
   $('start-box').hidden = true;
   $('end').hidden = true;
   $('play').hidden = false;
@@ -78,6 +78,7 @@ function finish(replay = false) {
   showEnd({
     game: ID,
     daily: game.daily,
+    startedAt: game.startedAt,
     replay,
     answers: game.answers,
     r: result(game.answers, { seed: game.seed }),
