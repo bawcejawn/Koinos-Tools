@@ -6,7 +6,7 @@
 // chain. checkToken() uses it when the list carries it as `list.sameNames`, so every page that checks a token
 // (wallet scanner, report card, portfolio, history, airdrop audit, token list page) warns about it.
 
-import { KOINOS_ADDRESS, look, tierOf } from './token-list.js';
+import { KOINOS_ADDRESS, look, readsLike, tierOf } from './token-list.js';
 
 export const SAME_NAMES_STANDARD = 'koinos-same-names/1';
 const LP_SYMBOL = 'KOINDX-LP'; // one per KoinDX pair, the same name on purpose
@@ -30,13 +30,24 @@ export const FAMOUS = Object.freeze({
   ton: { name: 'Toncoin', bridged: null },
 });
 
+/**
+ * The group a symbol belongs to: the same look(), or, for a verified or famous name, one that a person could read as it
+ * ("KO|N", "B₮C"). Two unknown names are never put together on signs alone.
+ */
+export function sameNameGroup(names, symbol) {
+  const key = look(symbol);
+  return (key ? names.find((n) => n.look === key) : null) ?? names.find((n) => (n.verified || n.famous) && readsLike(symbol, n.look)) ?? null;
+}
+
 /** Builds the same-names file from a chain memory index and the token list. */
 export function buildSameNames(index, list) {
   const verified = new Map(list.tokens.filter((t) => tierOf(t) === 'verified' && (t.chain ?? 'koinos') === 'koinos').map((t) => [t.address, t]));
   const groups = new Map();
+  const guarded = [...new Set([...verified.values()].map((t) => look(t.symbol)).concat(Object.keys(FAMOUS)))];
   for (const c of index.contracts) {
     if (!c.token || c.token.symbol === LP_SYMBOL) continue;
-    const key = look(c.token.symbol);
+    const plain = look(c.token.symbol);
+    const key = guarded.includes(plain) ? plain : guarded.find((k) => readsLike(c.token.symbol, k)) ?? plain;
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
@@ -79,8 +90,10 @@ export function validateSameNames(file) {
 export function sameNameCheck(list, address, symbol) {
   const file = list?.sameNames;
   if (!file || symbol === undefined || symbol === null) return null;
-  const key = look(symbol);
-  const group = key ? file.names.find((n) => n.look === key) : null;
+  const known = sameNameGroup(file.names, symbol);
+  // A famous name nobody had used on Koinos when the chain was scanned (a new "USDC") is still not that coin.
+  const famousKey = known ? null : Object.keys(FAMOUS).find((k) => readsLike(symbol, k));
+  const group = known ?? (famousKey ? { look: famousKey, symbols: [String(symbol)], count: 0, verified: null, famous: FAMOUS[famousKey].name, tokens: [] } : null);
   if (!group) return null;
   const warnings = [];
   const others = group.tokens.filter((a) => a !== address).length;
@@ -89,7 +102,7 @@ export function sameNameCheck(list, address, symbol) {
     warnings.push(`${others} other token${others === 1 ? '' : 's'} on Koinos also call${others === 1 ? 's itself' : ' themselves'} ${symbol}. ${group.verified === address ? 'This one is the verified one.'
       : group.verified ? `Only the one at ${group.verified} is the verified ${verifiedSymbol ?? symbol}.` : 'None of them is on our verified list.'} Trust the address, never the name.`);
   }
-  const famous = FAMOUS[key] ?? null;
+  const famous = FAMOUS[group.look] ?? null;
   let bridged = null;
   if (famous && group.verified !== address) {
     bridged = famous.bridged ? list.tokens.find((t) => tierOf(t) === 'verified' && look(t.symbol) === famous.bridged) ?? null : null;

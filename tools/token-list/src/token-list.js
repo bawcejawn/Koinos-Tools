@@ -104,6 +104,61 @@ export function sameLook(a, b) {
   return exact * 2 >= a.length;
 }
 
+// Signs, currency symbols and digits people read as a letter: "KO|N", "vU$DT", "VH₽" (audit, 2026-12-22). look() drops the
+// signs, so "KO|N" was only "KON". Each may also just be punctuation ("$KOIN"), so readsLike() tries both ways.
+const SIGN = new Map();
+for (const [letter, signs] of Object.entries({
+  a: '@₳^∧△∆▲', b: '₿฿', c: '¢©₵₡(⊂', d: '₫', e: '€£∈∑=≡', f: '₣', g: '₲', h: '#', i: '|!¡/\\¦∣│┃❘❙❚⎮₤£:;[]', k: '₭', l: '₺₾', m: '₼', n: '₦∩',
+  o: '@*°•●○◯◦⚪⚫⭕⊙⊚⊕⊗∅■□◆◇🔴🔵🟠🟡🟢🟣🟤🔘🪙🌕🌑☉☻☺', p: '₱₽℗', r: '®₹', s: '$§₴', t: '†‡₮₸⊤┬', u: '∪', v: '∨√▽▼', w: '₩', x: '×✕✖✗✘❌', y: '¥',
+})) for (const c of signs) SIGN.set(c, (SIGN.get(c) ?? '') + (letter === 'l' ? 'i' : letter));
+// Digits beyond look()'s 0, 1, 3 and 5. Only in names of 3 letters or more: "K9" is not "KG".
+const DIGIT = { 2: 'z', 4: 'a', 6: 'g', 7: 't', 8: 'b', 9: 'g' };
+// Letters drawn with more than one character, longest first.
+const DRAWN = Object.entries({
+  '\\/\\/': 'w', '|\\/|': 'm', '/\\/\\': 'm', '|\\|': 'n', '/\\/': 'n', '|-|': 'h', '|_|': 'u', '|=|': 'h', '()': 'o', '[]': 'o', '{}': 'o', '<>': 'o', '\\/': 'v', '/\\': 'a', '|<': 'k', '|{': 'k',
+  '|(': 'k', '|)': 'd', '|>': 'p', '|*': 'p', '|°': 'p', '|]': 'd', vv: 'w', rn: 'm',
+}).sort((a, b) => b[0].length - a[0].length);
+
+// Emoji letters: 🅚 🅺 🇰 are letters to a reader but signs to a computer.
+function emojiLetter(c) {
+  const n = c.codePointAt(0);
+  for (const start of [0x1f150, 0x1f170, 0x1f1e6]) if (n >= start && n < start + 26) return String.fromCharCode(97 + n - start);
+  return null;
+}
+
+/**
+ * True when a person could read `text` as `symbol`: the same look() key, or the same letters once signs, currency
+ * symbols, digits and drawn letters ("K()IN", "|<OIN") are read as the letters they look like. An unknown letter
+ * from another alphabet stands for any one letter, for at most half of the name, as in sameLook().
+ */
+export function readsLike(text, symbol) {
+  const key = look(symbol);
+  if (!key) return false;
+  if (sameLook(look(text), key)) return true;
+  const chars = [...String(text ?? '').normalize('NFKD').replace(/\p{M}|\p{C}/gu, '').toLowerCase()].slice(0, 200);
+  // best[j]: the fewest unknown letters used to read the characters so far as the first j letters of the key
+  const best = Array.from({ length: chars.length + 1 }, () => new Array(key.length + 1).fill(Infinity));
+  best[0][0] = 0;
+  const reach = (i, j, cost) => { if (cost < best[i][j]) best[i][j] = cost; };
+  const drawnAt = chars.map((_, i) => DRAWN.filter(([drawn]) => [...drawn].every((c, k) => chars[i + k] === c)));
+  for (let i = 0; i < chars.length; i += 1) {
+    const c = chars[i];
+    const plain = look(c); // one letter or digit, '?', or '' for a sign
+    const letters = emojiLetter(c)?.replace('l', 'i') ?? (plain || SIGN.get(c) || '');
+    const digit = key.length >= 3 ? DIGIT[c] : undefined;
+    for (let j = 0; j <= key.length; j += 1) {
+      const cost = best[i][j];
+      if (cost === Infinity) continue;
+      if (!plain) reach(i + 1, j, cost); // only punctuation or a picture
+      if (j === key.length) continue;
+      if (plain === '?') reach(i + 1, j + 1, cost + 1);
+      else if (letters.includes(key[j]) || digit === key[j]) reach(i + 1, j + 1, cost);
+      for (const [drawn, letter] of drawnAt[i]) if (letter === key[j]) reach(i + drawn.length, j + 1, cost);
+    }
+  }
+  return best[chars.length][key.length] * 2 <= key.length;
+}
+
 // True when the text has any character outside plain printable ASCII (a sign of a disguised name).
 export const hasHiddenLetters = (text) => /[^\x20-\x7e]/.test(String(text ?? ''));
 
@@ -210,8 +265,8 @@ export function validateList(list) {
   // in lookalikes, so no app shows it as if it were the real one.
   list.tokens.forEach((t, i) => {
     if (tierOf(t) === 'verified' || typeof t?.symbol !== 'string') return;
-    const real = looks.get(look(t.symbol));
-    if (look(t.symbol) && real) fail(errors, `tokens[${i}] (${t.symbol})`, `symbol reads the same as verified ${real}: list it under lookalikes instead`);
+    const real = looks.get(look(t.symbol)) ?? [...looks].find(([key]) => readsLike(t.symbol, key))?.[1];
+    if (real) fail(errors, `tokens[${i}] (${t.symbol})`, `symbol reads the same as verified ${real}: list it under lookalikes instead`);
   });
 
   (list.lookalikes ?? []).forEach((l, i) => {
@@ -260,7 +315,7 @@ export function checkToken(list, token) {
     if (hasHiddenLetters(shownSymbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
     warnings.push(...(sameName?.warnings ?? []));
     const key = look(shownSymbol);
-    const real = (key ? verifiedTokens.find((t) => sameLook(look(t.symbol), key)) : undefined) ?? sameName?.bridged ?? undefined;
+    const real = verifiedTokens.find((t) => look(t.symbol) === key) ?? verifiedTokens.find((t) => readsLike(shownSymbol, t.symbol)) ?? sameName?.bridged ?? undefined;
     if (real) return { status: 'lookalike', real, token: entry, warnings, ...extra };
   }
   if (entry) return { status: 'listed', token: entry, warnings, ...extra };
@@ -297,19 +352,18 @@ export function search(list, text) {
   const copyAt = lookalikeList.filter((l) => l.address.toLowerCase() === raw.toLowerCase());
   if (copyAt.length) return { ...none, verified: withReal([], copyAt), lookalikes: copyAt, verdict: 'danger' };
 
-  const key = look(raw);
-  if (!key) return none;
+  const same = (symbol) => readsLike(raw, symbol) || readsLike(symbol, raw);
   const lower = raw.toLowerCase();
   const matches = (tokens) => {
-    const bySymbol = tokens.filter((t) => look(t.symbol) === key);
-    const byName = !bySymbol.length && lower.length >= 3 ? tokens.filter((t) => String(t.name).toLowerCase().includes(lower)) : [];
+    const bySymbol = tokens.filter((t) => same(t.symbol));
+    const byName = !bySymbol.length && lower.length >= 3 && look(raw) ? tokens.filter((t) => String(t.name).toLowerCase().includes(lower)) : [];
     return { bySymbol, byName };
   };
   const v = matches(verifiedTokens);
   const o = matches(otherTokens);
   const verified = [...v.bySymbol, ...v.byName];
   const listed = [...o.bySymbol, ...o.byName];
-  const copies = lookalikeList.filter((l) => look(l.symbol) === key);
+  const copies = lookalikeList.filter((l) => same(l.symbol));
   const related = lookalikeList.filter((l) => !copies.includes(l) && v.bySymbol.some((t) => t.address === l.looksLike));
   const lookalikes = [...copies, ...related];
   const disguised = v.bySymbol.length > 0 && !v.bySymbol.some((t) => t.symbol.toLowerCase() === lower);

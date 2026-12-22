@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   ENTRY_POINTS, MAINNET_CHAIN_ID, STANDARD, checkToken, compareWithChain, decodeField1, hasHiddenLetters,
-  look, readChainId, readTokenInfo, sameLook, search, validateList,
+  look, readChainId, readTokenInfo, readsLike, sameLook, search, validateList,
 } from '../src/token-list.js';
 import { recheck } from '../src/recheck.js';
 
@@ -335,4 +336,45 @@ test('AB-130: Armenian, Cherokee, Lisu, small-capital and unmapped look-alike le
   const { list: out } = mergeFound(list, report);
   assert.ok(out.lookalikes.some((l) => l.address === FAKE));
   assert.ok(!out.tokens.some((t) => t.address === FAKE));
+});
+
+// Audit, 2026-12-22: signs, currency symbols and drawn letters were dropped, so these came back "unknown".
+const DISGUISED = {
+  KOIN: ['KO|N', 'KO!N', 'KO/N', 'KO\\N', 'KO¡N', 'K()IN', 'K[]IN', 'K{}IN', 'K<>IN', 'K@IN', 'K*IN', 'K°IN', 'K●IN', 'K⭕IN', 'K0|N', '$KO|N', 'KO|N!', '|<OIN', '|<()||\\|', 'KOI|\\|', '₭OIN', 'KOI₦', '🅺🅞🅘🅝', '🇰🇴🇮🇳', 'K🪙IN', 'К()ӀN', 'K O | N', 'K\u200b()IN'],
+  vUSDT: ['vU$DT', '\\/USDT', 'vUSD₮', 'vU§DT', 'vUSD7', 'vUSD†', '√USDT'],
+  VHP: ['VH₽', 'VH₱', 'V#P', '\\/HP', 'V|-|P', 'VH|>', 'VVHP'.slice(1)],
+};
+
+test('signs, currency symbols, digits and drawn letters are read as the letters they look like', () => {
+  const list = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  for (const [real, copies] of Object.entries(DISGUISED)) {
+    for (const copy of copies) {
+      const r = checkToken(list, { address: '1FakeToken2222222222222222222222222', symbol: copy });
+      assert.equal(r.status, 'lookalike', copy);
+      assert.equal(r.real.symbol, real, copy);
+      if (copy.toLowerCase() !== real.toLowerCase()) assert.equal(search(list, copy).verdict, 'danger', `typed: ${copy}`);
+    }
+  }
+});
+
+test('readsLike(): never quieter than look(), and other names are left alone', () => {
+  for (const copy of ['$KOIN', 'KOIN!', '#KOIN', 'K.O.I.N', 'K-O/I|N', 'KՕIN']) assert.ok(readsLike(copy, 'KOIN'), copy);
+  for (const [text, symbol] of [['KOINDX', 'KOIN'], ['K9', 'KG'], ['K6', 'KG'], ['1UP', 'UP'], ['UP2', 'UP'], ['KOIN2', 'KOIN'], ['KON', 'KOIN'], ['USD+', 'USDT'], ['USDT', 'vUSDT'], ['BTC/USD', 'BTC'], ['A$AP', 'GAS'],
+    ['🙂🙂🙂🙂', 'KOIN'], ['🔥', 'KG'], ['$$$', 'KAN'], ['!!!', 'KOIN'], ['', 'KOIN'], ['KOIN', ''], [null, 'KOIN'], [undefined, undefined]]) assert.equal(readsLike(text, symbol), false, `${text} ~ ${symbol}`);
+  // An unknown letter stands for one letter, for at most half of the name.
+  assert.equal(readsLike('ツツ|N', 'KOIN'), true);
+  assert.equal(readsLike('ツツツ|', 'KOIN'), false);
+  assert.equal(readsLike('|'.repeat(5000), 'KOIN'), false, 'a very long symbol is answered at once');
+});
+
+test('every token name on the chain: the new reading flags no honest name', () => {
+  const index = JSON.parse(readFileSync(new URL('../../chain-memory/data/mainnet/contract-index.json', import.meta.url), 'utf8'));
+  const list = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  const real = list.tokens.filter((t) => (t.tier ?? 'verified') === 'verified');
+  const symbols = [...new Set(index.contracts.filter((c) => c.token).map((c) => c.token.symbol))];
+  assert.ok(symbols.length > 200);
+  // A plain name (letters and digits only) may read like a verified one only when it did before (look()).
+  const plain = symbols.filter((s) => /^[A-Za-z0-9]+$/.test(s));
+  assert.ok(plain.length > 200);
+  for (const s of plain) for (const t of real) if (readsLike(s, t.symbol)) assert.equal(look(s), look(t.symbol), `${s} ~ ${t.symbol}`);
 });

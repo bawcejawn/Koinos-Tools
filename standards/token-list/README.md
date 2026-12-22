@@ -172,7 +172,14 @@ Two symbols "read the same" when they are equal after:
 4. everything except `a-z` and `0-9` removed (spaces, dots, dashes, hidden characters);
 5. `0` read as `o`, `1` and `l` as `i`, `5` as `s`, `3` as `e`.
 
-So `K0IN`, `K O I N`, `КОIN` and `KOlN` all read as `KOIN`. This is a simple, fixed rule so every
+So `K0IN`, `K O I N`, `КОIN` and `KOlN` all read as `KOIN`.
+
+A symbol is also a look-alike when it can be read as a listed one by taking signs for letters (`readsLike()`):
+`KO|N`, `KO!N`, `K()IN`, `vU$DT`, `VH₽`, `|<OIN`, `F4ITH`. Every sign is tried both as a letter and as plain
+punctuation, so `$KOIN` is still caught. Digits other than 0, 1, 3 and 5 count only in names of three letters or
+more (`K9` is not `KG`).
+
+This is a simple, fixed rule so every
 app gets the same answer; it covers the tricks seen so far, not every Unicode look-alike
 ([Unicode TR39](https://www.unicode.org/reports/tr39/) has the full set).
 
