@@ -20,6 +20,7 @@
   <meta name="description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
   <script src="../lib/kondor-js/kondor.min.js"></script>
@@ -60,11 +61,14 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="koincity-stakes" aria-label="Your wallet"></nav>
-    <h2>See stakes</h2>
+    <h2>Did you leave coins in KoinCity?</h2>
+    <p>KoinCity's website closed, but what people staked there is still on the chain, and still theirs. Never used KoinCity? Your coins are on <a href="../portfolio/">Holdings</a>.</p>
+    <div class="try-it">
+    <div>
     <div class="form">
       <label for="owner">Wallet address</label>
       <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1... or @name" spellcheck="false" autocomplete="off">
-      <button id="show" type="button">Show stakes</button>
+      <button id="show" type="button">Look for my coins</button>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -86,7 +90,15 @@
         </div>
       </details>
     </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+    </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big">690 KOIN waiting</p>
+      <p>You can claim it right here.</p>
+      <ul><li><strong>Staked</strong><span>250 VHP to take out</span></li><li><strong>Rewards</strong><span>690 KOIN to claim</span></li><li><strong>Token lock</strong><span>ready to unlock</span></li></ul>
+    </figure>
+    </div>
 
     <section id="results" hidden>
       <p id="related" class="hint related"></p>
@@ -107,7 +119,7 @@
         Check a token you were paid in on <a href="https://knodegames.com/trust.html" target="_blank" rel="noopener noreferrer">Knode Games</a>
         or our <a href="../token-list/">verified token list</a>.</p>
       <ul id="notes" class="notes"></ul>
-      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show stakes)</span></p>
+      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Look for my coins)</span></p>
     </section>
     </section>
 

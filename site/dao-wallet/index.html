@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>DAO wallet · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="DAO wallet · Koinos Tools">
+  <meta property="og:description" content="Your group's own wallet that nobody holds a key to. Members vote on each payment; after a yes and a time to object, anyone presses Pay. Caps stop one bad vote from emptying it.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/dao-wallet/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Your group's own wallet that nobody holds a key to. Members vote on each payment; after a yes and a time to object, anyone presses Pay. Caps stop one bad vote from emptying it.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <!-- long first: koilib then does exact 64-bit math. -->
+  <script src="../lib/long/index.js"></script>
+  <script src="../lib/koilib/koinos.min.js"></script>
+  <script src="../lib/kondor-js/kondor.min.js"></script>
+  <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="../assets/wizard.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏦</span><h1>DAO wallet</h1></div>
+    <p class="tagline">Your group's shared money: it pays only what members vote for.</p>
+    <ul class="facts" aria-label="At a glance"><li>Nobody holds the key</li><li>Members vote on every payment</li><li>Caps stop one bad vote</li><li>Try it free on a test chain</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>A wallet for your club, project or community that no single person controls. Money goes out only when members vote yes.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>With a normal wallet, whoever has the key can take everything. Here nobody can: only a vote pays, and there is always time to object first.</p>
+        <p class="example"><strong>Example:</strong> your club keeps its savings here. Someone asks for 200 tokens to pay an artist, members vote yes, and two days later anyone presses Pay.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Open your group's DAO wallet (paste its address or open a shared link), or make one in step 2.</li>
+      <li>Connect your wallet.</li>
+      <li>Vote yes or no on a payment, or ask for one in step 4.</li>
+      <li>When a payment says <strong>Ready to pay</strong>, anyone presses <strong>Pay</strong>.</li>
+    </ol>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action uses a little Mana, which comes from the KOIN you hold and refills by itself. Keep about 2 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="notice safe">This page never asks for a private key or seed phrase. You read every action in a Check before you sign box, then approve it in your own wallet.</p>
+
+    <section class="app-card steps-app" aria-label="The tool">
+    <p class="where"></p>
+    <ol class="dw-flow" aria-label="How a payment works">
+      <li><span aria-hidden="true">💰</span><strong>Fill it</strong><span>Anyone sends tokens to it.</span></li>
+      <li><span aria-hidden="true">✋</span><strong>Ask</strong><span>A member asks for one payment.</span></li>
+      <li><span aria-hidden="true">🗳️</span><strong>Vote</strong><span>Members vote yes or no.</span></li>
+      <li><span aria-hidden="true">⏳</span><strong>Time to object</strong><span>A last chance to say no.</span></li>
+      <li><span aria-hidden="true">✅</span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
+    </ol>
+    <section class="step-card">
+    <h3>1. Open your group's wallet</h3>
+    <div class="paths dw-paths" role="group" aria-label="What do you want to do?">
+      <a class="path-tile" href="#dao-wallet" id="path-open"><span class="path-icon" aria-hidden="true">🔗</span><strong>My group has one</strong><span>Paste its address below, or open the link someone shared.</span></a>
+      <a class="path-tile" href="?new=1" id="path-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures.</span></a>
+    </div>
+    <div class="form">
+      <label for="dao-wallet">DAO wallet address</label>
+      <div class="row">
+        <input id="dao-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="open">Open</button>
+      </div>
+      <label for="wallet">Your wallet (to vote or ask)</label>
+      <div class="row">
+        <select id="wallet"><option value="">Connect first</option></select>
+        <button type="button" id="connect" class="secondary">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another test node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+        <p class="hint">Test chains only: the page refuses it if the node turns out to be mainnet.</p>
+      </div>
+    </div>
+    <p id="open-status" class="result" role="status" aria-live="polite"></p>
+    <div id="treasury"></div>
+    <div id="rules"></div>
+    <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
+    </section>
+
+    <section class="step-card" data-wizard-param="new">
+    <h3>2. Make a wallet for your group</h3>
+      <ol class="dw-howto">
+        <li>In <a href="../which-wallet/">Kondor</a> (the Koinos wallet add-on for your browser), add a <strong>new account</strong>. It becomes the group's wallet, so it must be new and is never used for anything else. It needs no KOIN: your main wallet pays the set-up's Mana.</li>
+        <li>Connect, pick that new account below and fill in four things.</li>
+        <li>Press <strong>Review</strong>, then <strong>Set up</strong>, and share the address with your group.</li>
+      </ol>
+      <div class="form">
+        <label for="setup-account">The new account</label>
+        <select id="setup-account"><option value="">Connect first (step 1)</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect first (step 1)</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
+        <label for="new-name">Name</label>
+        <input id="new-name" type="text" placeholder="My Club treasury" autocomplete="off" maxlength="40">
+        <label for="new-token">Your group's token: members vote with it (its contract address)</label>
+        <input id="new-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+        <p class="hint" id="new-token-note">Use a token nobody can make more of: whoever can make more could win any vote.</p>
+        <label for="new-threshold">To ask for a payment, a member puts down (tokens; they get them back)</label>
+        <input id="new-threshold" type="text" inputmode="decimal" placeholder="100" autocomplete="off" maxlength="30">
+        <label for="new-quorum">A vote counts only if at least this many tokens vote</label>
+        <input id="new-quorum" type="text" inputmode="decimal" placeholder="1000" autocomplete="off" maxlength="30">
+        <details class="advanced" id="more-rules">
+          <summary>Voting rules: <span id="rules-summary">good choices are filled in</span></summary>
+          <label for="new-min">Shortest vote (days)</label>
+          <input id="new-min" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
+          <label for="new-max">Longest vote (days, at most 90)</label>
+          <input id="new-max" type="text" inputmode="numeric" value="14" autocomplete="off" maxlength="2">
+          <label for="new-pass">Wins when yes is more than this % of yes + no (50 = simple majority)</label>
+          <input id="new-pass" type="text" inputmode="decimal" value="50" autocomplete="off" maxlength="6">
+          <label for="new-delay">Time to object after a yes, before Pay (hours, 24 to 336)</label>
+          <input id="new-delay" type="text" inputmode="numeric" value="48" autocomplete="off" maxlength="3">
+          <label for="new-window">Then days to press Pay (1 to 30)</label>
+          <input id="new-window" type="text" inputmode="numeric" value="7" autocomplete="off" maxlength="2">
+          <label for="new-cap">One payment at most (% of what the wallet holds)</label>
+          <input id="new-cap" type="text" inputmode="decimal" value="25" autocomplete="off" maxlength="6">
+          <label for="new-month">All payments in any 30 days at most (%)</label>
+          <input id="new-month" type="text" inputmode="decimal" value="50" autocomplete="off" maxlength="6">
+          <p class="hint">Below 100%, one bad vote can never empty the wallet.</p>
+        </details>
+        <datalist id="known-tokens"></datalist>
+        <label><input id="setup-unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
+        <label><input id="setup-confirm" type="checkbox"> I understand the new account can never be used for anything else, and these rules can never change</label>
+        <div id="setup-review"></div>
+        <div class="row"><button type="button" id="setup">Review</button></div>
+      </div>
+      <p id="setup-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step-card" data-wizard-param="proposal">
+    <h3>3. Vote and pay</h3>
+    <p id="vote-status" class="result" role="status" aria-live="polite"></p>
+    <div id="proposals"><p class="hint">Open your group's wallet in step 1 to see what it is voting on.</p></div>
+    <div class="row dw-find" id="find-row" hidden>
+      <button type="button" id="recent" class="secondary">Newest</button>
+      <button type="button" id="older" class="secondary" hidden>Older</button>
+      <label for="proposal-id">Payment number</label>
+      <input id="proposal-id" type="text" inputmode="numeric" placeholder="3" autocomplete="off" maxlength="20">
+      <button type="button" id="read-proposal" class="secondary">Show</button>
+    </div>
+    <div id="share-box" data-wizard-go hidden>
+      <p class="hint">Share this link so members can vote:</p>
+      <div class="code"><button type="button" class="copy" data-copy="share-link">Copy</button><pre id="share-link"></pre></div>
+    </div>
+    </section>
+
+    <section class="step-card">
+    <h3>4. Ask for a payment</h3>
+    <div class="form">
+      <label for="title">What it is for</label>
+      <input id="title" type="text" placeholder="Pay the artist for the new logo" autocomplete="off" maxlength="100">
+      <label for="pay-to">Pay to (a Koinos address)</label>
+      <input id="pay-to" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40" data-wallet-fill="koinos-receiver">
+      <label for="pay-amount">Amount</label>
+      <input id="pay-amount" type="text" inputmode="decimal" placeholder="200" autocomplete="off" maxlength="30">
+      <label for="pay-token">Token to pay (filled in with your group's token)</label>
+      <input id="pay-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
+      <details class="advanced" id="more-ask">
+        <summary>Link and voting time: <span id="ask-summary">voting starts now and lasts 3 days</span></summary>
+        <label for="link">Link with the details (optional)</label>
+        <input id="link" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" maxlength="200">
+        <label for="days">Voting lasts (days)</label>
+        <input id="days" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
+        <label for="delay">Voting starts in (hours, 0 = now)</label>
+        <input id="delay" type="text" inputmode="numeric" value="0" autocomplete="off" maxlength="3">
+      </details>
+      <div id="propose-review"></div>
+      <div class="row"><button type="button" id="propose">Review</button></div>
+    </div>
+    <p id="propose-status" class="result" role="status" aria-live="polite"></p>
+    </section>
+    </section>
+
+    <details>
+      <summary>For developers</summary>
+      <p>The DAO wallet is an AssemblyScript contract (<code>koinos-tools-dao-wallet/1</code>), MIT licensed, one community per
+        contract. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
+        The build is reproducible: its end-to-end test rebuilds it and checks that fingerprint (command below).</p>
+      <p>Rules in the code: <code>initialize</code> runs once, in the upload transaction, on an empty address, with all
+        three <code>authorizes_*</code> switches on, and fixes the rules (a bond above 0 and a turnout above 0 are required).
+        <code>propose</code> needs the proposer's signature, locks <code>proposal_threshold</code> tokens (the bond) and names
+        one payment (token, receiver with a valid checksum, amount). <code>vote</code> pulls exactly <code>add</code> tokens;
+        a vote in the last hour that flips the result moves the end an hour on (at most 72 hours past the first end), and
+        locked tokens can't be taken back in the last hour. After the end, a passed vote waits <code>delay_hours</code>:
+        its locked tokens stay locked, and holders may still add NO votes, which then stay locked <code>delay_hours</code>
+        more. A vote that can no longer pass frees its tokens at the end. <code>pay</code> (anyone) checks the result
+        again, then sends exactly the payment once, within <code>pay_window_days</code>, if it is at most
+        <code>cap_bps</code> of the treasury (held minus tokens locked for votes) and payments of that token in the last 30
+        days (one record per day, dated the end of that day) stay within <code>month_cap_bps</code> of the treasury plus
+        those payments. The token must take exactly the amount, and after it the wallet must still hold every locked vote
+        token. Anyone may send a voter's unlocked tokens (and the proposer's bond) back to them. Every change takes a
+        reentrancy lock first; the lock holds only for the transaction that took it.</p>
+      <p>Read a proposal from your own code (browser or Node.js; read only):</p>
+      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
+import { readProposal } from './tools/dao-wallet/src/dao-wallet.js';
+
+const provider = new Provider(['https://api.koinos.io']);
+const p = await readProposal({ provider, address: '1Wallet...', id: 1n });
+console.log(p.title, p.payAmount, p.payTo, p.yes, p.no, p.paid);</pre></div>
+      <p>Build the contract yourself and compare the fingerprint:</p>
+      <div class="code"><button type="button" class="copy" data-copy="build">Copy</button><pre id="build">npm run build:dao-wallet-contract</pre></div>
+      <p>Voting choices and tallies come from the Koinos Tools shared DAO, whose voting parts follow the A Few Pools votes
+        contract, which Carl released under MIT for Koinos Tools.
+        <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/dao-wallet">Code and tests</a></p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

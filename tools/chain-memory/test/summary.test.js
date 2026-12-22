@@ -140,3 +140,17 @@ test('items 58, 59: the contract audit names families and lists their functions'
   assert.equal(bad.get(veive.codeSha256).abi, null);
   assert.equal(topFamilies(index, withAudit, 1, families)[0].family.confidence, 'likely', 'the biggest family is the KoinDX pool shares, named from their functions');
 });
+
+test('how long ago a block was made, in words, never without "about"', async () => {
+  const { blockAge } = await import('../src/summary.js');
+  const index = { scannedTo: 10_000_000, generatedAt: '2026-12-06T00:00:00Z' };
+  const now = Date.parse('2026-12-06T00:00:00Z');
+  const back = (days) => 10_000_000 - days * 28_800;
+  assert.equal(blockAge(index, back(0), now), 'about a day');
+  assert.equal(blockAge(index, back(30), now), 'about 30 days');
+  assert.equal(blockAge(index, back(300), now), 'about 10 months');
+  assert.equal(blockAge({ ...index, scannedTo: 40_000_000 }, 40_000_000 - 913 * 28_800, now), 'about 2.5 years');
+  assert.equal(blockAge(index, back(30), now + 10 * 86_400_000), 'about 40 days', 'counts on from the day it was read');
+  assert.equal(blockAge({ scannedTo: 5 }, 1, now), '');
+  assert.equal(blockAge(index, 10_000_001, now), '');
+});

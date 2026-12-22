@@ -117,7 +117,11 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     ]);
     assert.match(await page.textContent('#status'), new RegExp(`Done: 3 rows for ${Y}`));
     assert.ok(calls.every((m) => ['chain.get_chain_id', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id', 'chain.read_contract'].includes(m)), calls.join());
-    assert.match(await page.textContent('#summary'), /1 row of junk tokens left out/);
+    assert.equal(await page.textContent('#ready-big'), `Your ${Y} file is ready: 3 entries`, 'the answer comes first');
+    assert.equal(await page.getAttribute('#ready', 'class'), 'answer good');
+    assert.match(await page.textContent('#ready-notes'), /1 row of junk tokens left out/);
+    assert.ok(await page.locator('#ready-check').isVisible(), 'the Koinly caution is not folded away');
+    assert.match(await page.textContent('#ready-who'), new RegExp(ME));
     await page.uncheck('#skip-junk');
     assert.equal(await page.locator('#rows tr').count(), 4, 'unticked: the junk is listed too');
     await page.check('#skip-junk');
@@ -129,6 +133,10 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(csv[3], new RegExp(`^${Y}-11-20 12:00:00,10,KOIN,2,UP:${UP},,,,,,`));
     const [plain] = await Promise.all([page.waitForEvent('download'), page.click('#save-plain')]);
     assert.match(readFileSync(await plain.path(), 'utf8'), /Swap or trade/);
+    await page.fill('#address', 'hello');
+    await page.click('#make');
+    await page.waitForFunction(() => /Check for a typo/.test(document.querySelector('#status').textContent));
+    assert.ok(await page.isHidden('#result'), 'the last wallet\'s report does not stay');
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -168,7 +176,10 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
       await page.route(path, (route) => route.fulfill({ status: 404, body: '' }));
       await page.click('#make');
       await page.waitForSelector('#result:not([hidden])', { timeout: 60_000 });
-      assert.match(await page.textContent('#summary'), /did not load, so junk and copied tokens may be in here/, path);
+      assert.match(await page.textContent('#ready-notes'), /did not load, so junk and copied tokens may be in here/, path);
+      assert.ok(await page.locator('#ready-notes').isVisible());
+      assert.match(await page.textContent('#ready-big'), /but read this first$/);
+      assert.equal(await page.getAttribute('#ready', 'class'), 'answer unsure', 'not green');
       await context.close();
     }
   });

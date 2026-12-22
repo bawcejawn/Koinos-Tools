@@ -146,10 +146,28 @@ export function describeStamp({ from, sha, fileName }) {
 
 /** The plain words for a checked proof: { level: good|bad, text }. */
 export function proofWords(r) {
-  if (!r.ok) return { level: 'bad', text: r.why };
+  if (!r.ok) return { level: 'bad', text: r.why, big: r.why, note: '', details: [] };
   const date = new Date(r.time).toISOString().replace('T', ' ').slice(0, 16);
   const when = `${date} UTC (block ${r.blockNumber}${r.final ? ', final' : ', not final yet: check again in a few minutes'})`;
-  if (r.matches === false) return { level: 'bad', text: `This is NOT the stamped file: its fingerprint differs from the stamp (a real stamp from ${when}, for another file).` };
-  if (r.matches === true) return { level: 'good', text: `Proven: this exact file existed by ${when}, stamped by ${r.from}.` };
-  return { level: 'good', text: `A real stamp from ${when}, by ${r.from}. Drop the file to see that it is the same one.` };
+  const day = `${new Date(r.time).toLocaleString('en-US', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }).replace(/\u202f/g, ' ')} UTC`;
+  const by = `Stamped by ${r.from}.`;
+  const soon = r.final ? '' : ' Not final yet: the chain could still drop this block. Check again in a few minutes.';
+  const details = [`Block: ${r.blockNumber}`, `Fingerprint in the stamp: ${r.sha}`];
+  const short = r.matches === false ? { big: 'This is NOT the stamped file', note: `The stamp is real, from ${day}, but for another file. Even one changed letter makes another file. ${by}${soon}`, details }
+    : r.matches === true ? { big: r.final ? `Proven: this file existed by ${day}` : `This is the stamped file, from ${day}, but not final yet`, note: `${by}${soon}`, details }
+      : { big: `A real stamp from ${day}${r.final ? '' : ', not final yet'}`, note: `Drop the file below to see that it is the stamped one. ${by}${soon}`, details };
+  const sure = r.final ? 'good' : 'warn'; // green only once nobody can change it
+  if (r.matches === false) return { ...short, level: 'bad', text: `This is NOT the stamped file: its fingerprint differs from the stamp (a real stamp from ${when}, for another file).` };
+  if (r.matches === true) return { ...short, level: sure, text: `${r.final ? 'Proven: this exact file existed by' : 'The stamped file, from'} ${when}, stamped by ${r.from}.` };
+  return { ...short, level: sure, text: `A real stamp from ${when}, by ${r.from}. Drop the file to see that it is the same one.` };
+}
+
+/**
+ * The line under the file box. Green only against a stamp that was read from the chain: a link can carry any
+ * fingerprint. result: checkProof's answer, or null while (or when) the stamp could not be read.
+ */
+export function fileWords({ sha, linkSha, result }) {
+  if (sha !== (result?.ok ? result.sha : linkSha)) return { level: 'bad', text: `❌ Not the same file: its fingerprint is not the one in ${result?.ok ? 'the stamp' : 'this link'}.` };
+  if (result?.ok) return { level: result.final ? 'good' : 'warn', text: `${result.final ? '✅ ' : ''}Same file: its fingerprint matches the stamp.` };
+  return { level: 'warn', text: `This file fits the link, but ${result ? 'no stamp was confirmed (see above)' : 'the stamp itself is not read yet'}, so this proves nothing yet.` };
 }

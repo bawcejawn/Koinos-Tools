@@ -20,6 +20,7 @@
   <meta name="description" content="One line for Koinos apps: show people what a transaction does, in plain words, before their wallet signs it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script src="v2/preview.js"></script>
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -47,7 +48,6 @@
 
 
     <h2>How to use it</h2>
-    <p>For app builders. It takes one line, and it never touches keys.</p>
     <ol class="steps">
       <li>Add this line to your app's page, after the line that loads Kondor (<code>kondor.min.js</code>):
         <div class="code"><button type="button" class="copy" data-copy="tag-kondor">Copy</button><pre id="tag-kondor">&lt;script src="https://koinos-tools.pages.dev/sign-preview/v2/preview.js" integrity="sha384-e63gMSwqGHjJSsP+p+Zsr+KN0I0W1t6JPJNkxAf4i7Uwl7IXSJG5iHAZZ0qlimDD" crossorigin="anonymous" data-wrap="kondor"&gt;&lt;/script&gt;</pre></div>
@@ -56,19 +56,26 @@
       <li>Other wallets, or Kondor from npm: add the same line without <code>data-wrap="kondor"</code>, then wrap
         your signer once, where you create it:
         <div class="code"><button type="button" class="copy" data-copy="wrap">Copy</button><pre id="wrap">signer = KoinosTxPreview.wrapSigner(signer);</pre></div></li>
-      <li>Try it below: paste a transaction, or click an example, and see the box your users will see.</li>
+      <li>Try it on this page first: press an example, or paste a transaction.</li>
     </ol>
-    <p class="notice">The box only reads. It never asks for a key or seed phrase and cannot sign or send anything.
+    <p class="notice safe">The box only reads. It never asks for a key or seed phrase and cannot sign or send anything.
       Your users' wallet still asks them to approve, as it does today.</p>
 
-    <h2>Try it</h2>
-    <div class="form">
-      <label for="input">Transaction JSON</label>
-      <textarea id="input" rows="7" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}'></textarea>
-      <p>Or click an example: <span class="demos" id="examples"></span></p>
-      <button id="show" type="button">Show the preview</button>
-    </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <section class="viewer-app dev-app" aria-label="The tool">
+      <h2>See the box your users will see</h2>
+      <p>Pick something an app might ask for. The box says what it does before the wallet opens.</p>
+      <div class="demos" id="examples"></div>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <details>
+        <summary>Paste your own transaction</summary>
+        <div class="form">
+          <label for="input">Transaction JSON</label>
+          <textarea id="input" rows="7" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}'></textarea>
+          <button id="show" type="button">Show the preview</button>
+        </div>
+      </details>
+      <p><strong>Want it in your app?</strong> It is one line of code: see <strong>How to use it</strong> under this box.</p>
+    </section>
 
     <details>
       <summary>More details: how it works, safety, options</summary>

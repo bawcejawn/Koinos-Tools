@@ -8,13 +8,13 @@ import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { utils } from 'koilib';
 import {
-  LIMITS, STAMP_TO, checkProof, describeStamp, fingerprint, proofLink, proofWords, readProofLink,
+  LIMITS, STAMP_TO, checkProof, describeStamp, fileWords, fingerprint, proofLink, proofWords, readProofLink,
 } from '../lib/tools/proof-of-when/src/proof-of-when.js';
 import { sendStamp } from '../lib/tools/proof-of-when/src/stamp.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  where: $('where'), connect: $('connect'), walletStatus: $('wallet-status'), network: $('network'),
+  where: $('where'), connect: $('connect'), walletStatus: $('wallet-status'), reviewStatus: $('review-status'), network: $('network'),
   file: $('file'), fileStatus: $('file-status'), label: $('label'), review: $('review'), reviewBox: $('review-box'),
   reviewLines: $('review-lines'), sign: $('sign'), status: $('status'), done: $('done'), proofLink: $('proof-link'), openProof: $('open-proof'),
   koinRow: $('koin-row'), koin: $('koin'), checkCard: $('check-card'), checkLabel: $('check-label'), checkStatus: $('check-status'), checkFile: $('check-file'), checkMatch: $('check-match'),
@@ -113,6 +113,7 @@ ui.file.addEventListener('change', async () => {
     state.fileName = file.name;
     say(ui.fileStatus, `Fingerprint: ${sha}`, 'good');
   } catch (e) {
+    if (ui.file.files?.[0] !== file) return; // another file was picked meanwhile
     say(ui.fileStatus, e.message, 'bad');
   }
 });
@@ -120,16 +121,17 @@ ui.file.addEventListener('change', async () => {
 ui.review.addEventListener('click', () => {
   resetReview();
   try {
-    if (!state.address) throw new Error('Connect your wallet first (step 1).');
-    if (!state.sha) throw new Error('Pick your file first (step 2).');
+    if (!state.address) throw new Error('Connect your wallet first (step 2).');
+    if (!state.sha) throw new Error('Pick your file first (step 1).');
     if (state.address === STAMP_TO) throw new Error('This wallet is the stamp address itself: stamp from another wallet.');
     const lines = describeStamp({ from: state.address, sha: state.sha, fileName: state.fileName });
     ui.reviewLines.replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
     ui.reviewBox.hidden = false;
     ui.sign.disabled = false;
+    say(ui.reviewStatus, '');
     say(ui.status, 'Read the box, then press Stamp it.');
   } catch (e) {
-    say(ui.status, e.message, 'bad');
+    say(ui.reviewStatus, e.message, 'bad'); // beside the button: step 3 is not on screen yet
   }
 });
 
@@ -209,9 +211,21 @@ if (proof) {
   }
   let result = null;
   let fileMatch = null; // true / false once a file is dropped
+  let fileSaid = ''; // that file's fingerprint
   const show = () => {
     const w = proofWords({ ...result, matches: fileMatch });
-    say(ui.checkStatus, w.text, w.level);
+    const answer = $('check-answer');
+    answer.className = `answer ${{ good: 'good', warn: 'unsure' }[w.level] ?? 'danger'}`;
+    const line = (cls, text) => Object.assign(document.createElement('p'), { className: cls, textContent: text });
+    answer.replaceChildren(line('answer-big', `${w.level === 'bad' ? '❌' : fileMatch && w.level === 'good' ? '✅' : '🕒'} ${w.big}`), ...(w.note ? [line('', w.note)] : []));
+    say(ui.checkStatus, '');
+    const details = [...w.details, ...(fileSaid ? [`Fingerprint of your file: ${fileSaid}`] : [])];
+    $('check-details').replaceChildren(...details.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    $('check-more').hidden = !details.length;
+    if (fileSaid) {
+      const f = fileWords({ sha: fileSaid, linkSha: proof.sha, result });
+      say(ui.checkMatch, f.text, f.level);
+    }
   };
   (async () => {
     say(ui.checkStatus, 'Reading the stamp from the chain…');
@@ -227,6 +241,11 @@ if (proof) {
     }
   })();
   ui.checkFile.addEventListener('change', async () => {
+    // The last file's answer goes first: "Proven" must never stand beside another file.
+    fileMatch = null;
+    fileSaid = '';
+    say(ui.checkMatch, '');
+    if (result) show();
     const file = ui.checkFile.files?.[0];
     if (!file) return;
     say(ui.checkMatch, 'Making the fingerprint… (the file stays here)');
@@ -234,10 +253,14 @@ if (proof) {
       const sha = await fileSha(file);
       if (ui.checkFile.files?.[0] !== file) return;
       fileMatch = sha === proof.sha;
-      if (fileMatch) say(ui.checkMatch, `✅ Same file: its fingerprint matches the stamp (${sha}).`, 'good');
-      else say(ui.checkMatch, `❌ Not the same file: its fingerprint is ${sha}, the stamp holds ${proof.sha}. Even one changed letter gives another fingerprint.`, 'bad');
-      if (result?.ok) show();
+      fileSaid = sha;
+      if (result) show();
+      else {
+        const f = fileWords({ sha, linkSha: proof.sha, result: null });
+        say(ui.checkMatch, f.text, f.level);
+      }
     } catch (e) {
+      if (ui.checkFile.files?.[0] !== file) return; // another file was picked meanwhile
       say(ui.checkMatch, e.message, 'bad');
     }
   });

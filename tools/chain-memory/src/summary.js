@@ -216,3 +216,18 @@ export function whoMade(index, uploads, address, labels = new Map(), limit = 50)
     payerKnown: Boolean(payer), wallets: [...wallets], total: others.length, others: others.slice(0, limit),
   };
 }
+
+/**
+ * How long ago a block was made, in plain words, from the block the memory goes up to and when that was read. Koinos
+ * makes a block about every 3 seconds, so this is close, not exact: always shown with "about". '' when unknown.
+ */
+export function blockAge(index, height, now = Date.now()) {
+  const read = Date.parse(index?.generatedAt ?? '');
+  if (!Number.isFinite(read) || !(height <= index.scannedTo)) return '';
+  const days = Math.max(0, (now - read) / 86_400_000 + ((index.scannedTo - height) * 3) / 86_400);
+  if (days < 2) return 'about a day';
+  if (days < 60) return `about ${Math.round(days)} days`;
+  const months = Math.round(days / 30.44);
+  if (months < 24) return `about ${months} months`;
+  return `about ${Math.round(months / 6) / 2} years`;
+}

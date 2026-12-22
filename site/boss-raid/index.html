@@ -35,8 +35,8 @@
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🐉</span><h1>Boss raid</h1></div>
-    <p class="tagline">Everyone hits the giant monster once a day.</p>
-    <ul class="facts" aria-label="At a glance"><li>Signed in your own wallet</li><li>1 hit a day</li><li>Damage from the block</li><li>No tokens, Mana only</li></ul>
+    <p class="tagline">Hit the giant monster every day.</p>
+    <ul class="facts" aria-label="At a glance"><li>Practice now, no wallet</li><li>3 practice hits a day</li><li>Shared boss: not open yet</li><li>No tokens to win</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -80,8 +80,13 @@
       <p id="practice-say" class="result" role="status" aria-live="polite">Nobody can pick the damage, not even you.</p>
       <p id="practice-left" class="quiz-streak"></p>
       <p id="practice-log" class="hint"></p>
-      <p class="hint">This boss is only yours and lives in this browser. In a real raid (below) everyone shares one boss on the chain and hits it once a day.</p>
+      <p id="practice-shelf" class="practice-shelf" hidden></p>
+      <p class="actions" id="practice-share"></p>
+      <p class="hint">This boss is only yours and lives in this browser. <strong>The shared raid is not open yet:</strong> there, everyone hits one boss on the chain, once a day.</p>
     </section>
+
+    <details id="real" class="real-game">
+      <summary>The shared raid: open a raid link, or try one on a test chain</summary>
 
     <section class="app-card steps-app" aria-label="The raid">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No raid is on mainnet yet: it waits for its audits. Try it on a local test chain (Advanced).</p>
@@ -129,6 +134,7 @@
         <p id="status" class="result" role="status" aria-live="polite"></p>
       </section>
     </section>
+    </details>
 
     <h2>Code example</h2>
     <p>Read a raid from your own app (Node.js 22 or a browser), and check a hit's damage yourself.</p>

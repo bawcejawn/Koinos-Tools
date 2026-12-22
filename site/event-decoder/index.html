@@ -20,6 +20,7 @@
   <meta name="description" content="Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
@@ -52,23 +53,23 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address, a transaction id (0x1220…) or a block number.</li>
-      <li>Press <strong>Read events</strong>.</li>
+      <li>Press <strong>Latest KOIN payments</strong>, or paste a contract address, a transaction id (0x1220…) or a block number and press <strong>Read events</strong>.</li>
       <li>Read each event in plain words. Type in <strong>Only events named</strong> to keep, say, transfers.</li>
       <li>For a contract, press <strong>Older events</strong> to go further back. <strong>Save as file</strong> keeps them as data.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
-    <section aria-label="Event decoder">
+    <section class="viewer-app dev-app" aria-label="Event decoder">
+      <h2>What just happened on Koinos?</h2>
+      <div class="dev-picks" role="group" aria-label="Something to look at">
+        <button type="button" class="path-tile" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK" data-only="transfer"><span class="path-icon" aria-hidden="true">🪙</span><strong>Latest KOIN payments</strong><span>Who sent what to whom</span></button>
+        <button type="button" class="path-tile" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR"><span class="path-icon" aria-hidden="true">🔄</span><strong>Latest on A Few Pools</strong><span>Swaps and liquidity in its pools</span></button>
+      </div>
       <div class="form">
-        <label for="query">Contract address, transaction id or block number</label>
+        <label for="query">Or look at one thing: a contract address, transaction id or block number</label>
         <input id="query" type="text" placeholder="1... or 0x1220... or 41649700" autocomplete="off" spellcheck="false" maxlength="80">
-        <label for="filter">Only events named (optional)</label>
-        <input id="filter" type="text" placeholder="transfer" autocomplete="off" spellcheck="false" maxlength="60">
         <button id="check" type="button">Read events</button>
       </div>
-      <p class="hint">Try: <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN contract</button> ·
-        <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">A Few Pools pools</button></p>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -79,6 +80,10 @@
       </details>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden>
+        <div class="form">
+          <label for="filter">Only events named (optional)</label>
+          <input id="filter" type="text" placeholder="transfer" autocomplete="off" spellcheck="false" maxlength="60">
+        </div>
         <table class="table">
           <thead><tr><th>Event</th><th>What it says</th><th>Transaction</th></tr></thead>
           <tbody id="rows"></tbody>

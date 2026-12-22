@@ -58,6 +58,7 @@ test('a made block does not print the word null', { timeout: 120_000 }, async (t
   const text = await page.textContent('#items');
   assert.match(text, /Made block/);
   assert.doesNotMatch(text, /null/);
+  assert.match(await page.textContent('#summary'), /\d+ blocks? made/, 'the answer says what happened');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
   assert.deepEqual(outside, []);
   assert.deepEqual(errors, []);

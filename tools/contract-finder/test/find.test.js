@@ -44,7 +44,13 @@ test('filters', () => {
   assert.equal(find(rows, '', { filter: 'upgraded', limit: 10_000 }).total, 180);
   assert.ok(find(rows, '', { filter: 'unnamed', limit: 10_000 }).results.every((r) => !r.isToken && !r.label));
   assert.equal(find(rows, '', { filter: 'nonsense' }).total, rows.length, 'an unknown filter shows everything');
-  assert.deepEqual(Object.keys(FILTERS), ['all', 'tokens', 'verified', 'pairs', 'upgraded', 'unnamed']);
+  assert.deepEqual(Object.keys(FILTERS), ['all', 'tokens', 'verified', 'known', 'pairs', 'upgraded', 'unnamed']);
+});
+
+test('nothing typed: checked names open the list, never an unmarked copy of a famous coin', () => {
+  const first = find(rows, '', { limit: 10 }).results;
+  assert.ok(first.every((r) => r.verified || r.known), JSON.stringify(first.map((r) => r.symbol)));
+  assert.ok(find(rows, '', { filter: 'known', limit: 10_000 }).results.every((r) => r.known));
 });
 
 test('limit, and pool shares below real tokens for the same words', () => {

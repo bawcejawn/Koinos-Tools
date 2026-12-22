@@ -20,6 +20,7 @@
   <meta name="description" content="A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
@@ -52,7 +53,8 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Pick a contract from the list, or paste its address and press <strong>Open</strong>.</li>
+      <li>Press a ready question and read the answer.</li>
+      <li>To ask your own, pick a contract from the list, or paste its address and press <strong>Open</strong>.</li>
       <li>Pick a read function.</li>
       <li>Fill in the blanks (for example an address in place of <code>1...</code>) and press <strong>Ask</strong>.</li>
       <li>Read the answer. <strong>Copy</strong> the code example to ask the same in your app.</li>
@@ -60,7 +62,15 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain,
       and it only calls functions marked read only.</p>
 
-    <section aria-label="Contract playground">
+    <section class="viewer-app dev-app" aria-label="Contract playground">
+      <h2>What do you want to ask a contract?</h2>
+      <div class="dev-picks" role="group" aria-label="Ready questions">
+        <button type="button" class="path-tile" data-question="koin-supply"><span class="path-icon" aria-hidden="true">🪙</span><strong>How much KOIN exists?</strong><span>Asks the KOIN contract</span></button>
+        <button type="button" class="path-tile" data-question="vhp-supply"><span class="path-icon" aria-hidden="true">🔥</span><strong>How much VHP exists?</strong><span>What people got for burning KOIN</span></button>
+        <button type="button" class="path-tile" data-question="fund-koin"><span class="path-icon" aria-hidden="true">🏦</span><strong>What is in the Koinos Fund?</strong><span>The KOIN it holds now</span></button>
+      </div>
+      <p id="big-answer" class="dev-answer good dev-big" role="status" aria-live="polite" hidden></p>
+      <h2>Or ask your own</h2>
       <div class="form">
         <label for="contract">Contract</label>
         <select id="contract"><option value="">Loading the checked contracts…</option></select>

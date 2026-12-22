@@ -21,7 +21,8 @@
     "build:egg-hunt-contract",
     "build:boss-raid-contract",
     "build:mana-sponsor-contract",
-    "build:starter-app-contract"
+    "build:starter-app-contract",
+    "build:dao-wallet-contract"
   ],
   "site": [
     "build:site",

@@ -65,3 +65,17 @@ export async function practiceHit(p, day, aimId, hitId) {
     slain,
   };
 }
+
+/** The bosses beaten before round `round`, newest last: { icons, more } (the last 12, and how many came before them). */
+export function trophies(round) {
+  const beaten = round - 1;
+  const from = Math.max(1, beaten - 11);
+  return { icons: Array.from({ length: Math.max(0, beaten - from + 1) }, (_, i) => bossAt(from + i).icon).join(''), more: Math.max(0, beaten - 12) };
+}
+
+/** A line to share: the boss being fought and the best hit. Always says it is practice. */
+export function shareLine(p) {
+  const boss = bossAt(p.round);
+  const beaten = p.round - 1;
+  return `Boss raid practice: fighting ${boss.icon} ${boss.name}, best hit ${p.best.toLocaleString('en-US')}${beaten ? `, ${beaten} boss${beaten === 1 ? '' : 'es'} beaten` : ''}\nhttps://koinos-tools.pages.dev/boss-raid/`;
+}

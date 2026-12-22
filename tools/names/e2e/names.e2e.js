@@ -166,6 +166,8 @@ test('names on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /Nobody has @nobody-here/.test(document.querySelector('#look-result').textContent));
     await page.click('#look-result button:has-text("Get @nobody-here")');
     assert.equal(await page.inputValue('#new-name'), 'nobody-here', 'a free name goes straight into the form');
+    assert.ok(await page.locator('#new-name').isVisible(), 'and that part shows');
+    await page.click('.paths [data-name="find"]');
     await page.fill('#q', '@аlice-test'); // Cyrillic а
     await page.click('#lookup button');
     await page.waitForFunction(() => /cannot be a real @name/.test(document.querySelector('#look-result').textContent));
@@ -181,7 +183,11 @@ test('names on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     disagree = false;
 
     // Create @bob-page on the "other node" (the local chain), with the stand-in Kondor.
+    await page.click('.paths [data-name="mine"]');
+    assert.ok(await page.locator('#q').isHidden(), 'one job at a time');
+    await page.click('details.advanced > summary');
     await page.selectOption('#network', 'custom');
+    assert.match(await page.textContent('#where'), /test chain/);
     await page.fill('#custom-url', url);
     await page.fill('#contract', CONTRACT);
     await page.click('#connect');

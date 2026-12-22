@@ -21,6 +21,7 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/stack-table.css">
+  <link rel="stylesheet" href="jobs.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -47,87 +48,111 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste an address or @name into <strong>Address or @name</strong> and click <strong>Check</strong>.</li>
+      <li>Pick <strong>Check an address</strong>, paste an address or @name, and press <strong>Check</strong>.</li>
       <li><strong>Red</strong> means stop, <strong>amber</strong> means look closer.</li>
       <li>Dealing with someone you don't know? Read <strong>Before a deal</strong>: how old their wallet is, when it was last active, scam reports and @name.</li>
-      <li>To keep it, type a name under <strong>Save to my address book</strong> and click <strong>Save</strong>.</li>
-      <li>Click <strong>Save book to a file</strong> now and then: the book lives only in this browser.</li>
-      <li>Press <strong>Scan my history</strong> to find fake look-alikes of the people you pay.</li>
+      <li>To keep it, press <strong>Save it under a name</strong>.</li>
+      <li>Pick <strong>Find fake look-alikes</strong> to scan your history for copies of the people you pay.</li>
+      <li>Under <strong>My saved addresses</strong>, press <strong>Save book to a file</strong> now and then: the book lives only in this browser.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
-    <h2>Check an address</h2>
-    <div class="form">
-      <label for="target">Address or @name</label>
-      <div class="row">
-        <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
-        <button id="check" type="button">Check</button>
-      </div>
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-          <option value="custom">Another node…</option>
-        </select>
-        <div id="custom-row" hidden>
-          <label for="custom-url">Node address</label>
-          <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
-        </div>
-      </details>
-    </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <nav class="paths jobs" id="jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-pane="check" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔎</span><strong>Check an address</strong><span>Before you send to it</span></button>
+      <button type="button" class="path-tile" data-pane="poisoning" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎭</span><strong>Find fake look-alikes</strong><span>Hiding in my history</span></button>
+      <button type="button" class="path-tile" data-pane="book" aria-pressed="false"><span class="path-icon" aria-hidden="true">📇</span><strong>My saved addresses</strong><span id="book-count">Give people names</span></button>
+    </nav>
+    <p id="book-problem" class="result" role="alert" hidden></p>
 
-    <section id="result" hidden>
-      <div id="verdict" class="answer"></div>
-      <div id="deal" class="deal-card">
-        <h3>Before a deal</h3>
-        <dl id="deal-list"></dl>
+    <section id="pane-check" aria-label="Check an address">
+      <h2>Is this the right address?</h2>
+      <div class="try-it">
+        <div class="form">
+          <label for="target">Address or @name</label>
+          <div class="row">
+            <input id="target" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
+            <button id="check" type="button">Check</button>
+          </div>
+          <p class="hint">Paste it here before you send. A send cannot be undone.</p>
+        </div>
+        <figure class="sample" data-until="result" aria-label="An example answer, not a real address">
+          <figcaption class="sample-tag">Example, not your address</figcaption>
+          <p class="sample-big bad">🛑 Stop. A look-alike.</p>
+          <p>It starts and ends like “Mom”, but the middle is different.</p>
+          <ul><li><strong>Mom</strong><span>1Mom7…<mark>Kd4x</mark>…9aQz</span></li><li><strong>This one</strong><span>1Mom7…<mark>vT2p</mark>…9aQz</span></li></ul>
+        </figure>
       </div>
-      <ul id="findings" class="findings"></ul>
-      <p id="result-links" class="links"></p>
+      <p id="status" class="result" role="status" aria-live="polite"></p>
+
+      <section id="result" hidden>
+        <div id="verdict" class="answer"></div>
+        <ul id="findings" class="findings"></ul>
+        <p class="actions"><button id="keep" type="button" class="secondary" hidden>📇 Save it under a name</button></p>
+        <div id="deal" class="deal-card">
+          <h3>Before a deal</h3>
+          <dl id="deal-list"></dl>
+        </div>
+        <p id="result-links" class="links"></p>
+      </section>
     </section>
 
-    <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
-
-    <h2 id="poisoning">Scan my history for fake look-alikes</h2>
-    <p class="hint">Scammers send you a tiny transfer from an address that starts and ends like one you really use, so you
-      copy theirs next time. Paste your own address: we compare everyone in your recent history with the people you send to.</p>
-    <div class="form">
-      <label for="poison-owner">My address</label>
-      <div class="row">
-        <input id="poison-owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button id="poison-scan" type="button">Scan my history</button>
+    <section id="pane-poisoning" aria-label="Find fake look-alikes" hidden>
+      <h2 id="poisoning">Did a scammer plant a fake address?</h2>
+      <p class="hint">Scammers send you a tiny transfer from an address that starts and ends like one you really use, so you
+        copy theirs next time. We compare everyone in your recent history with the people you send to.</p>
+      <div class="form">
+        <label for="poison-owner">My address</label>
+        <div class="row">
+          <input id="poison-owner" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="poison-scan" type="button">Scan my history</button>
+        </div>
       </div>
-    </div>
-    <p id="poison-status" class="result" role="status" aria-live="polite"></p>
-    <ul id="poison-found" class="poison-list" hidden></ul>
+      <p id="poison-status" class="result" role="status" aria-live="polite"></p>
+      <ul id="poison-found" class="poison-list" hidden></ul>
+    </section>
 
-    <h2>Save to my address book</h2>
-    <div class="form">
-      <label for="entry-address">Address</label>
-      <input id="entry-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="entry-label">Name</label>
-      <input id="entry-label" type="text" placeholder="Mom" autocomplete="off" maxlength="60">
-      <label for="entry-note">Note (optional)</label>
-      <input id="entry-note" type="text" autocomplete="off" maxlength="200">
-      <label class="check-row"><input id="entry-watch" type="checkbox"> Watch (show its latest activity below)</label>
-      <button id="save" type="button">Save</button>
-    </div>
-    <p id="book-status" class="result" role="status" aria-live="polite"></p>
+    <section id="pane-book" aria-label="My saved addresses" hidden>
+      <h2>Save an address</h2>
+      <div class="form">
+        <label for="entry-address">Address</label>
+        <input id="entry-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <label for="entry-label">Name</label>
+        <input id="entry-label" type="text" placeholder="Mom" autocomplete="off" maxlength="60">
+        <label for="entry-note">Note (optional)</label>
+        <input id="entry-note" type="text" autocomplete="off" maxlength="200">
+        <label class="check-row"><input id="entry-watch" type="checkbox"> Watch (show its latest activity below)</label>
+        <button id="save" type="button">Save</button>
+      </div>
+      <p id="book-status" class="result" role="status" aria-live="polite"></p>
 
-    <h2>My address book</h2>
-    <p class="row">
-      <button id="refresh" type="button" class="secondary">Refresh watch list</button>
-      <button id="export" type="button" class="secondary">Save book to a file</button>
-      <button id="import-button" type="button" class="secondary">Load a book file</button>
-      <input id="import" type="file" accept=".json,application/json" hidden>
-    </p>
-    <table class="stack">
-      <thead><tr><th>Name</th><th>Address</th><th>Latest activity</th><th></th></tr></thead>
-      <tbody id="entries"></tbody>
-    </table>
-    <p id="book-hint" class="hint"></p>
+      <h2>My address book</h2>
+      <table class="stack">
+        <thead><tr><th>Name</th><th>Address</th><th>Latest activity</th><th></th></tr></thead>
+        <tbody id="entries"></tbody>
+      </table>
+      <p id="book-hint" class="hint"></p>
+      <p class="row">
+        <button id="refresh" type="button" class="secondary">Refresh watch list</button>
+        <button id="export" type="button" class="secondary">Save book to a file</button>
+        <button id="import-button" type="button" class="secondary">Load a book file</button>
+        <input id="import" type="file" accept=".json,application/json" hidden>
+      </p>
+    </section>
+
+    <details class="advanced">
+      <summary>Advanced: network (default: Koinos mainnet)</summary>
+      <label for="network">Network</label>
+      <select id="network">
+        <option value="mainnet">Koinos mainnet</option>
+        <option value="local">Local test chain (this computer)</option>
+        <option value="custom">Another node…</option>
+      </select>
+      <div id="custom-row" hidden>
+        <label for="custom-url">Node address</label>
+        <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
+      </div>
+    </details>
+    <p class="hint-inline">To create your own @name, use <a href="../names/">Name lookup and @names</a>.</p>
 
     <details>
       <summary>More details: what is checked, where the book is kept, code</summary>

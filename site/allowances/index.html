@@ -53,8 +53,8 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Click <strong>Connect Kondor</strong>, or paste any wallet address.</li>
-      <li>Click <strong>Check allowances</strong>. <strong>Unlimited</strong> means it can take all of that token.</li>
+      <li>Press <strong>Connect Kondor to see your own</strong>. To look up any other wallet, paste its address and press <strong>Check allowances</strong>.</li>
+      <li>Read the list. <strong>Unlimited</strong> means it can take all of that token.</li>
       <li>Click <strong>Cancel</strong> on a line, or tick several (or <strong>Every unlimited one</strong>) and click <strong>Cancel the ones ticked</strong>.</li>
       <li>Accept in <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> twice: first a free test run, then the real one (it says <code>approve</code>, value <code>0</code>).</li>
     </ol>
@@ -63,7 +63,9 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="allowances" aria-label="Your wallet"></nav>
-    <h2>Check a wallet</h2>
+    <h2>Who can spend my tokens?</h2>
+    <div class="try-it">
+    <div>
     <div class="form">
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -82,7 +84,7 @@
       <label for="owner">Wallet address</label>
       <div class="row">
         <input id="owner" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button id="connect" type="button" class="secondary">Connect Kondor</button>
+        <button id="check" type="button">Check allowances</button>
       </div>
 
       <details>
@@ -90,15 +92,22 @@
         <label for="tokens">Token contract addresses, one per line</label>
         <textarea id="tokens" rows="3" spellcheck="false" autocomplete="off"></textarea>
       </details>
-
-      <button id="check" type="button">Check allowances</button>
+    </div>
+    </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big bad">2 apps can spend your tokens</p>
+      <p>One of them has no limit. Each line gets its own <strong>Cancel</strong> button.</p>
+      <ul><li><strong>A swap you tried once</strong><span><strong class="bad">Unlimited KOIN</strong></span></li><li><strong>A game</strong><span>50 VHP</span></li></ul>
+    </figure>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
       <p id="related" class="hint related"></p>
-      <h2>Allowances this wallet has given</h2>
+      <h2>Who can spend from this wallet</h2>
       <div id="report" class="answer"></div>
+      <p id="connect-row" class="actions"><button id="connect" type="button">👛 Connect Kondor to cancel</button></p>
       <p id="summary"></p>
       <table id="table" class="stack">
         <thead>

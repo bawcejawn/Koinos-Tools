@@ -51,28 +51,35 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Read this week's goal and how full the bar is.</li>
-      <li>Pick one of the <strong>How you can help</strong> buttons and do it with your own wallet.</li>
+      <li>Pick one of the <strong>Add one yourself</strong> buttons and do it with your own wallet.</li>
       <li>Come back later: the count updates about every 30 minutes. Copy the bar to share it.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads two files on this site, counted from public blocks.</p>
 
     <section id="challenge" class="play-stage challenge" aria-label="Weekly challenge">
       <p id="status" class="result" role="status" aria-live="polite">Loading this week's goal…</p>
-      <button id="retry" type="button" class="secondary" hidden>Try again</button>
       <div id="goal" hidden>
         <p class="challenge-icon" id="icon" aria-hidden="true"></p>
         <h2 class="challenge-title" id="title"></h2>
         <p class="challenge-says" id="says"></p>
+        <div id="count">
         <div class="challenge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="fill"></span><i id="runner" aria-hidden="true">🏃</i><i id="due" title="Where the bar should be by now" hidden></i></div>
         <p class="challenge-words" id="words"></p>
         <p class="challenge-pace" id="pace"></p>
+        </div>
+        <p id="no-count" class="challenge-words" hidden></p>
+        <p class="actions"><button id="retry" type="button" class="secondary" hidden>Read the count again</button></p>
         <p class="challenge-when" id="when"></p>
-        <h3>How you can help</h3>
+        <h3>Add one yourself</h3>
         <p class="challenge-help" id="help"></p>
-        <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
-        <p id="after" class="actions"></p>
-        <h3>Past weeks</h3>
-        <ul class="challenge-past" id="past"></ul>
+        <div id="results">
+          <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+          <p id="after" class="actions"></p>
+          <h3>Past weeks</h3>
+          <ul class="challenge-past" id="past"></ul>
+        </div>
+        <h3>Coming up</h3>
+        <ul class="challenge-past" id="next"></ul>
       </div>
     </section>
 

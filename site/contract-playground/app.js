@@ -19,6 +19,17 @@ const ui = {
 };
 const state = { lists: null, picked: null };
 
+// Ready questions: a press asks, and the answer is one sentence. The steps under it show how it was asked.
+const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
+const FUND = '1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9';
+const whole = (units) => (BigInt(units ?? 0) / 100_000_000n).toLocaleString('en-US'); // KOIN and VHP have 8 decimals
+const QUESTIONS = {
+  'koin-supply': { address: KOIN, fn: 'total_supply', says: (v) => `${whole(v)} KOIN exist right now.` },
+  'vhp-supply': { address: VHP, fn: 'total_supply', says: (v) => `${whole(v)} VHP exist right now.` },
+  'fund-koin': { address: KOIN, fn: 'balance_of', args: { owner: FUND }, says: (v) => `The Koinos Fund holds ${whole(v)} KOIN right now.` },
+};
+
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') {
   ui.network.value = 'local';
@@ -75,6 +86,7 @@ function pickFunction(name) {
 }
 
 async function openContract(address, fn) {
+  if (!asking) $('big-answer').hidden = true;
   ui.result.hidden = true;
   say(ui.status, 'Loading the checked ABIs…');
   try {
@@ -114,12 +126,40 @@ async function ask() {
     ui.answerBox.hidden = false;
     say(ui.askStatus, Object.keys(r.answer).length ? 'The contract answered:' : 'The contract answered with nothing (an empty or default answer).', 'good');
     showCode();
+    return r.answer;
   } catch (e) {
     say(ui.askStatus, plainError(e, 'Could not ask: '), 'bad');
   } finally {
     ui.ask.disabled = false;
   }
 }
+
+function bigAnswer(text, kind) {
+  $('big-answer').textContent = text;
+  $('big-answer').className = `dev-answer dev-big ${kind}`;
+  $('big-answer').hidden = false;
+}
+
+let asking = false;
+async function askReady(q) {
+  if (asking) return;
+  asking = true;
+  try {
+    bigAnswer('Asking the contract…', '');
+    ui.network.value = 'mainnet'; // these are mainnet contracts
+    ui.address.value = q.address;
+    ui.contract.value = q.address;
+    await openContract(q.address, q.fn);
+    if (ui.result.hidden) return bigAnswer(ui.status.textContent, 'bad');
+    if (q.args) ui.args.value = JSON.stringify(q.args, null, 2);
+    const answer = await ask();
+    if (!answer) return bigAnswer(ui.askStatus.textContent, 'bad');
+    bigAnswer(q.says(answer.value), 'good');
+  } finally {
+    asking = false;
+  }
+}
+for (const b of document.querySelectorAll('[data-question]')) b.addEventListener('click', () => askReady(QUESTIONS[b.dataset.question]));
 
 ui.contract.addEventListener('change', () => {
   if (!ui.contract.value) return;

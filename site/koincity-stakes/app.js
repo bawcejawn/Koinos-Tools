@@ -25,7 +25,7 @@ const ui = {
   summary: $('summary'), stakes: $('stakes'), locksOut: $('locks-out'), notes: $('notes'), share: $('share'),
   confirm: $('confirm'), confirmText: $('confirm-text'), confirmGo: $('confirm-go'), confirmCancel: $('confirm-cancel'),
 };
-// What the last Show stakes read, so the buttons on each card know where to send.
+// What the last search read, so the buttons on each card know where to send.
 const view = { v: null, url: null, contracts: MAINNET, network: 'mainnet', choice: 'mainnet' };
 
 function el(tag, props = {}, ...children) {
@@ -231,7 +231,7 @@ function cardActions(list) {
     return row;
   }
   for (const item of items) {
-    // Where it goes is fixed when the button is drawn: a later Show stakes cannot change it under an open box.
+    // Where it goes is fixed when the button is drawn: a later search cannot change it under an open box.
     item.target = { url: view.url, contracts: view.contracts, network: view.network, owner: view.v.owner };
     const b = el('button', { type: 'button', text: item.label });
     b.dataset.action = item.action;

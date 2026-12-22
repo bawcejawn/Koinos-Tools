@@ -228,3 +228,35 @@
 .night-big { font-size: 4rem; line-height: 1.1; text-align: center; margin: 0; }
 .night-big + div { font-size: 1.15rem; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .night-spin { animation: none; } }
+
+/* Practice first: the real egg hunt and the shared raid fold under it until they open */
+.real-game { max-width: 60rem; margin: 0 auto 1.5rem; }
+.real-game > summary { cursor: pointer; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 14px; background: var(--card); font-weight: 600; }
+.real-game[open] > summary { margin-bottom: 1rem; }
+.practice-shelf { font-weight: 700; margin: .6rem 0; }
+.egg-intro .practice-tag { display: inline-block; margin: 0 0 .4rem; padding: .25rem .8rem; border-radius: 999px; background: var(--soft); color: var(--text); font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
+.meadow-left { font-size: 1.5rem; margin: .2rem 0 .6rem; letter-spacing: .2em; }
+.meadow { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; max-width: 26rem; margin: 0 auto .8rem; padding: .8rem; border-radius: 18px; background: linear-gradient(#bfe3ff 0 18%, #a8d08a 18%, #6fa552); }
+.play-stage .meadow-spot { margin: 0; padding: 0; min-width: 0; aspect-ratio: 1; height: auto; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .28); font-size: clamp(1.8rem, 9vw, 2.6rem); line-height: 1; opacity: 1; }
+.play-stage .meadow-spot:hover:not(:disabled), .play-stage .meadow-spot:focus-visible { background: rgba(255, 255, 255, .6); }
+.play-stage .meadow-spot.is-empty { background: rgba(60, 40, 20, .28); filter: grayscale(.9); opacity: .55; }
+.play-stage .meadow-spot.is-egg { background: #fff6c9; box-shadow: 0 0 0 3px #f4b400; }
+.egg-real { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.egg-real h3 { margin: 0 0 .3rem; }
+
+/* A friend's score to beat */
+.play-beat { font-weight: 700; margin: .5rem 0; padding: .5rem .8rem; border-radius: 12px; background: var(--soft); }
+
+/* Streak garden: what it becomes */
+.garden-future { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; padding: 0; margin: .4rem 0 0; }
+.garden-future li { display: flex; flex-direction: column; align-items: center; padding: .5rem .3rem; border-radius: 14px; background: var(--bg); }
+.garden-future svg { width: 100%; max-width: 6.5rem; height: auto; }
+.garden-future li.is-reached { box-shadow: inset 0 0 0 2px var(--good); }
+.garden-future small { color: var(--muted); }
+
+/* Scavenger hunt: one clue open at a time */
+.play-stage .hunt-open { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: .5rem; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; }
+.hunt .hunt-clue h3 { margin: 0; }
+.hunt-clue.is-shut > :not(h3) { display: none; }
+.hunt .hunt-where a.button { margin: 0; }
+.quiz-start .play-beat { margin: 0 2.6rem .8rem; }
