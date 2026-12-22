@@ -252,7 +252,7 @@ function summarize() {
   if (warnings) items.push({ value: warnings, label: 'to look at (in red or orange)', tone: 'bad' });
   // What happened, first. Junk that only landed here is left out, as in the list.
   const real = words.filter((w) => !isSpamItem(w, { reports: state.ctx.knowledge.reports }));
-  let says = state.items.length ? happened(real, { all: state.done }) || 'Only junk tokens were sent here.' : 'This address has no history on this network.';
+  let says = state.items.length ? happened(real, { all: state.done, read: state.items.length }) : 'This address has no history on this network.';
   if (newest) says += ` The last thing happened ${new Date(newest).toLocaleString()}.`;
   const enc = encodeURIComponent(state.owner) + (state.choice === 'local' ? '&network=local' : '');
   report(box, {

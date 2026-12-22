@@ -146,8 +146,8 @@ test('one sentence about a wallet: only what was read', () => {
   const two = [{ template: polls }, { template: station }];
   assert.equal(profileSentence(p, { holds: '12.5' }), 'This wallet holds 12.5 KOIN.');
   assert.equal(profileSentence(p, { holds: '0' }), 'This wallet holds no KOIN.');
-  assert.equal(profileSentence({ ...p, owned: two, activity: { blocks: 3 } }, { holds: '12.5' }), 'This wallet holds 12.5 KOIN, makes blocks and runs 2 contracts.');
+  assert.equal(profileSentence({ ...p, owned: two, activity: { blocks: 3 } }, { holds: '12.5' }), 'This wallet holds 12.5 KOIN, has made blocks and runs 2 contracts.');
   assert.equal(profileSentence({ ...p, owned: two }, { holds: null }), 'This wallet runs 2 contracts.', 'a balance that did not load is not called zero');
   assert.match(profileSentence(p, { holds: null }), /did not load/);
-  assert.match(profileSentence({ ...p, isContract: true, template: polls }, { holds: '1', producer: true }), /^This contract \(.+\) holds 1 KOIN and makes blocks\.$/);
+  assert.match(profileSentence({ ...p, isContract: true, template: polls }, { holds: '1', producer: true }), /^This contract \(.+\) holds 1 KOIN and is a known block producer\.$/);
 });

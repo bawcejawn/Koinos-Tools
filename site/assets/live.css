@@ -37,7 +37,7 @@
 .look-apps .ours { font-weight: 800; }
 .look-apps .ours::before { content: "🧰"; background: #fff; font-size: 1.6rem; line-height: 44px; box-shadow: 0 0 0 3px #ffd34d; }
 /* The answer people came for, as the first line of an .answer box. */
-.answer .answer-big { font-size: clamp(1.35rem, 5vw, 1.8rem); font-weight: 800; line-height: 1.25; margin: .1rem 0 .5rem; }
+.answer .answer-big, .profile .answer-big { font-size: clamp(1.35rem, 5vw, 1.8rem); font-weight: 800; line-height: 1.25; margin: .1rem 0 .5rem; }
 /* The question at the top of the tool sits at the top. */
 main.with-side .tool-main > section > h2:first-child, main.with-side .app-card > h2:first-child { margin-top: 0; }
 main.with-side .app-card > .panel > h2:first-child { margin-top: .3rem; }

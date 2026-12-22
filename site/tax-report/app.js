@@ -85,11 +85,14 @@ function show() {
   if (junk) notes.push(`${junk} row${junk === 1 ? '' : 's'} of junk tokens left out.`);
   const careful = Boolean(got.capped || got.undated || unread || state.weak);
   $('ready').className = `answer ${careful ? 'unsure' : 'good'}`;
-  $('ready-big').textContent = s.rows ? `Your ${year} file is ready: ${s.rows.toLocaleString('en-US')} ${s.rows === 1 ? 'entry' : 'entries'}${careful ? ', but read this first' : ''}`
-    : careful ? `Nothing found for ${year}, but read this first` : `Nothing moved in this wallet in ${year}, so there is no file to save`;
+  const soFar = year === new Date().getUTCFullYear() ? ' so far' : '';
+  $('ready-big').textContent = s.rows ? `Your ${year} file is ready${soFar ? ' (the year so far)' : ''}: ${s.rows.toLocaleString('en-US')} ${s.rows === 1 ? 'entry' : 'entries'}${careful ? ', but read this first' : ''}`
+    : careful ? `Nothing found for ${year}${soFar}, but read this first`
+      : junk ? `Only junk tokens arrived in ${year}${soFar}, so there is no file to save` : `Nothing moved in this wallet in ${year}${soFar}, so there is no file to save`;
+  $('ready-who').textContent = `Wallet ${state.owner}`;
   $('ready-notes').textContent = notes.join(' ');
   $('ready-notes').hidden = !notes.length;
-  $('ready-check').hidden = !s.rows;
+  for (const id of ['ready-save', 'ready-check', 'ready-how']) $(id).hidden = !s.rows;
   report(ui.summary, {
     items: [
       { value: String(s.rows), label: `rows in ${year}` },
@@ -125,6 +128,7 @@ async function make() {
 }
 
 async function makeReport() {
+  ui.result.hidden = true; // an older report never stands beside another wallet's message
   let owner = ui.address.value.trim();
   const choice = ui.network.value === 'local' ? 'local' : 'mainnet';
   try {
@@ -144,7 +148,6 @@ async function makeReport() {
     return say('Paste a Koinos wallet address (it starts with 1) or an @name, or press Connect wallet. Check for a typo.', 'bad');
   }
   const year = Number(ui.year.value);
-  ui.result.hidden = true;
   try {
     say('Reading the lists…');
     const base = new URL('../', location.href).href;

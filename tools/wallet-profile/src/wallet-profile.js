@@ -152,7 +152,7 @@ export function profileSentence(profile, { holds = null, producer = false } = {}
   const n = (profile.owned ?? []).length;
   const parts = [
     holds === null ? '' : holds === '0' ? 'holds no KOIN' : `holds ${holds} KOIN`,
-    producer || profile.activity?.blocks > 0 ? 'makes blocks' : '',
+    profile.activity?.blocks > 0 ? 'has made blocks' : producer ? 'is a known block producer' : '',
     n ? `runs ${n} contract${n === 1 ? '' : 's'}` : '',
   ].filter(Boolean);
   if (!parts.length) return `${who}'s KOIN did not load. Try again in a minute.`;

@@ -350,13 +350,20 @@ test('a payment and a swap in one transaction stay two things', async () => {
   assert.ok(buy.moves.every((m) => !m.payment));
 });
 
-test('what happened, in a sentence: every entry counted once', () => {
+test('what happened, in a sentence: every entry counted once, and never more claimed than was read', () => {
   const w = (tags, ways = [], failed = false) => ({ tags, failed, moves: ways.map((direction) => ({ direction })) });
   assert.equal(happened([w(['received'], ['in']), w(['sent'], ['out']), w(['approval', 'gave-approval'])], { all: true }),
     '1 payment in, 1 payment out. 1 entry gave an app the right to spend tokens: check it on Approvals.');
   assert.equal(happened([w(['swap'], ['in', 'out']), w(['block'], ['in']), w(['block'], ['in']), w(['call'])]),
-    'In the newest 4 entries: 1 swap or trade, 2 blocks made, 1 other action.', 'a swap is not also a payment in and out');
-  assert.equal(happened([w(['approval'])], { all: true }), 'No coins moved.', 'cancelling a right is not giving one');
-  assert.equal(happened([w(['sent', 'approval', 'gave-approval'], ['out'], true)], { all: true }), '1 transaction failed (Mana may still have been used).');
-  assert.equal(happened([]), '');
+    'In the newest 4 entries: 1 swap, 2 blocks made, 1 other action.', 'a swap is not also a payment in and out');
+  assert.equal(happened([w(['liquidity', 'liquidity-in'], ['in', 'out']), w(['burn'], ['in', 'out'])], { all: true }), '1 pool move, 1 burn for VHP.');
+  assert.equal(happened([w(['sent', 'by-others'], ['out'])], { all: true }),
+    'No coins sent, received or swapped. 1 entry moved coins out without this wallet sending it: look at it below.');
+  assert.equal(happened([w(['approval'])], { all: true }), 'No coins sent, received or swapped.', 'cancelling a right is not giving one');
+  assert.match(happened([w(['sent', 'approval', 'gave-approval'], ['out'], true)], { all: true }), /1 transaction failed \(Mana may still have been used\)\.$/);
+  // Junk is left out of the words but counted as read, and a part of the history always says so.
+  assert.equal(happened([w(['sent'], ['out'])], { read: 25 }), 'In the newest 25 entries: 1 payment out.');
+  assert.equal(happened([], { read: 25 }), 'In the newest 25 entries: Only junk tokens sent to this wallet.');
+  assert.match(happened([w(['approval', 'gave-approval'])], { read: 25 }), /^In the newest 25 entries: /);
+  assert.equal(happened([], { all: true }), '');
 });

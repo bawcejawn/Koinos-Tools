@@ -121,6 +121,7 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.getAttribute('#ready', 'class'), 'answer good');
     assert.match(await page.textContent('#ready-notes'), /1 row of junk tokens left out/);
     assert.ok(await page.locator('#ready-check').isVisible(), 'the Koinly caution is not folded away');
+    assert.match(await page.textContent('#ready-who'), new RegExp(ME));
     await page.uncheck('#skip-junk');
     assert.equal(await page.locator('#rows tr').count(), 4, 'unticked: the junk is listed too');
     await page.check('#skip-junk');
@@ -132,6 +133,10 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(csv[3], new RegExp(`^${Y}-11-20 12:00:00,10,KOIN,2,UP:${UP},,,,,,`));
     const [plain] = await Promise.all([page.waitForEvent('download'), page.click('#save-plain')]);
     assert.match(readFileSync(await plain.path(), 'utf8'), /Swap or trade/);
+    await page.fill('#address', 'hello');
+    await page.click('#make');
+    await page.waitForFunction(() => /Check for a typo/.test(document.querySelector('#status').textContent));
+    assert.ok(await page.isHidden('#result'), 'the last wallet\'s report does not stay');
     assert.deepEqual(errors, []);
     await context.close();
   });

@@ -159,27 +159,29 @@ $('make-challenge').addEventListener('click', () => {
 
 async function check() {
   const expect = $('expect').value.trim();
-  const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: $('expect-name').value });
-  // Green only with your own challenge code in it: without it, a proof could be an old one someone copied.
+  const name = $('expect-name').value.trim();
+  const r = await verifyProof(state.proof, { expectChallenge: expect, expectAsker: name });
+  // Green only with your own challenge code AND your own name in it: without the code a proof could be an old one
+  // someone copied; without the name, someone could have passed your code on to the real owner (AB-140).
   const [kind, words] = !r.ok ? ['danger', '❌ Do not trust this proof']
-    : r.fresh ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
-      : ['unsure', '⚠️ Signed by this wallet, but not yet proof it was made for you. Type the code you gave below.'];
+    : r.fresh && name ? ['good', `✅ Proven: this wallet signed this for "${r.proof.asker}", with your code`]
+      : ['unsure', `⚠️ Signed by this wallet, but not yet proof it was made for you. Type ${r.fresh ? 'your name' : 'your name and the code you gave'} below.`];
   $('verdict').className = `answer ${kind}`;
   $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
   const p = r.proof;
-  // Which wallet it is about stays in sight, under the line that says if it is proven.
-  if (p) $('verdict').append(el('p', {}, r.ok ? 'Wallet: ' : 'The wallet it names: ', el('span', { class: 'addr', text: p.address })));
+  // Which wallet, for whom, when and the note stay in sight, under the line that says if it is proven.
+  if (p) {
+    $('verdict').append(
+      el('p', {}, r.ok ? 'Wallet: ' : 'The wallet it names: ', el('span', { class: 'addr', text: p.address })),
+      el('p', { text: `Made for ${p.asker ? `"${p.asker}"` : 'nobody named'}, ${p.signed.toLocaleString()}${p.note ? `. Their note: “${p.note}”` : ''}` }));
+  }
   // Anything to watch out for stays in sight; the checks that passed say the same as the line above, so they fold.
   $('findings').replaceChildren(...r.findings.filter((f) => f.level !== 'good').map((f) => el('li', { class: `finding level-${f.level}`, text: f.text })));
   $('checked').replaceChildren(...r.findings.filter((f) => f.level === 'good').map((f) => el('li', { text: `✓ ${f.text}` })));
   $('proof-more').hidden = !p;
   const rows = [];
   if (p) {
-    rows.push(['Wallet', p.address]);
-    rows.push(['Made for', p.asker || 'nobody named']);
-    if (p.note) rows.push(['Note', p.note]);
     rows.push(['Challenge code', p.challenge || 'none']);
-    rows.push(['Signed', p.signed.toLocaleString()]);
     const storage = bookStorage();
     const book = storage ? (await loadBook(storage)).book : { entries: [] };
     const known = book.entries.find((e) => e.address === p.address);

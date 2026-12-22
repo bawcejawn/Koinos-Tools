@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -169,9 +169,10 @@ test('proof of when on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     for (let i = 0; i < 5; i += 1) await chain.advanceBlocks(1);
     await page.goto(link);
-    await page.waitForFunction(() => !document.getElementById('check-answer').hidden || document.querySelector('#check-status.bad'), null, { timeout: 60_000 });
+    await page.waitForFunction(() => document.getElementById('check-answer').textContent !== '' || document.querySelector('#check-status.bad'), null, { timeout: 60_000 });
     assert.match(await page.textContent('#check-answer'), /A real stamp from \w+ \d+, \d{4}, .* UTC.*Drop the file below/, await page.textContent('#check-status'));
-    assert.match(await page.textContent('#check-details'), /Stamped by: 1/);
+    assert.match(await page.innerText('#check-answer'), /Stamped by 1\w{25,}/, 'who stamped it stays in sight');
+    assert.equal(await page.getAttribute('#check-answer', 'class'), 'answer unsure', 'a block that is not final is not green');
     assert.match(await page.textContent('#check-label'), /Mia <b>song<\/b>/);
     assert.equal(await page.locator('#check-label b').count(), 0, 'the label is text');
     await page.setInputFiles('#check-file', otherFile);
@@ -179,14 +180,22 @@ test('proof of when on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#check-answer'), /NOT the stamped file/);
     await page.setInputFiles('#check-file', songFile);
     await page.waitForSelector('#check-match.good');
-    assert.match(await page.textContent('#check-answer .answer-big'), /^✅ Proven: this file existed by \w+ \d+, \d{4}, \d+:\d\d [AP]M UTC$/);
+    assert.match(await page.textContent('#check-answer .answer-big'), /^🕒 This is the stamped file, from \w+ \d+, \d{4}, .* UTC, but not final yet$/);
 
-    // A changed link (another fingerprint) is caught.
+    // Another file picked, or none: the last file's answer does not stay.
+    await page.setInputFiles('#check-file', []);
+    await page.waitForFunction(() => /^🕒 A real stamp/.test(document.getElementById('check-answer').textContent));
+    assert.equal(await page.textContent('#check-match'), '');
+
+    // A changed link (another file's fingerprint) is caught, also when that other file is dropped.
     const changed = new URL(link);
-    changed.searchParams.set('sha', 'c'.repeat(64));
+    changed.searchParams.set('sha', await fingerprint(readFileSync(otherFile)));
     await page.goto(changed.href);
     await page.waitForSelector('#check-answer.danger', { timeout: 60_000 });
     assert.match(await page.textContent('#check-answer'), /the link was changed/);
+    await page.setInputFiles('#check-file', otherFile);
+    await page.waitForFunction(() => /this proves nothing/.test(document.getElementById('check-match').textContent));
+    assert.equal(await page.locator('#check-match.good').count(), 0, 'never green against a changed link');
     assert.deepEqual(problems, []);
   });
 });

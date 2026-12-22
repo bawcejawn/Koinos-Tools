@@ -117,12 +117,15 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.innerText('#verdict'), new RegExp(`Wallet: ${me}`), 'which wallet stays in sight');
     assert.ok(await page.locator('#findings .level-warning').first().isVisible(), 'warnings are never folded');
     assert.equal(await page.isVisible('#tabs'), false);
-    const details = await page.locator('#details li').allTextContents();
-    assert.ok(details.includes(`Wallet: ${me}`));
-    assert.ok(details.includes(`Challenge code: ${code}`));
-    assert.ok(details.includes('Made for: Bob'));
-    await page.fill('#expect-name', 'Bob');
+    assert.ok((await page.locator('#details li').allTextContents()).includes(`Challenge code: ${code}`));
+    assert.match(await page.innerText('#verdict'), /Made for "Bob", .*Their note: “Bake-off <b>prize<\/b>”/, 'for whom and the note stay in sight');
+    assert.equal(await page.locator('#verdict b').count(), 0, 'the note is text');
+    // The code alone is not enough: it could have been passed on to the real owner under another name.
     await page.fill('#expect', code);
+    await page.click('#recheck');
+    await page.waitForFunction(() => /Type your name below/.test(document.querySelector('#verdict').textContent));
+    assert.equal(await page.getAttribute('#verdict', 'class'), 'answer unsure', 'never green without your name');
+    await page.fill('#expect-name', 'Bob');
     await page.click('#recheck');
     await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#checked').textContent));
     assert.match(await page.textContent('#verdict'), /✅ Proven/);

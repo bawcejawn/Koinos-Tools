@@ -52,7 +52,7 @@
     <ol class="steps">
       <li>Press <strong>Connect wallet</strong>, or paste a Koinos wallet address.</li>
       <li>Pick the year and press <strong>Make report</strong>. A busy wallet takes a minute.</li>
-      <li>Check the totals, then save <strong>Koinly file</strong> or <strong>Spreadsheet</strong>.</li>
+      <li>Read any note at the top, then save <strong>Koinly file</strong> or <strong>Spreadsheet</strong>. The totals and every row are below.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain. It is not tax advice.</p>
 
@@ -80,13 +80,14 @@
       <div id="result" hidden>
         <div id="ready" class="answer good">
           <p id="ready-big" class="answer-big"></p>
+          <p id="ready-who" class="hint"></p>
           <p id="ready-notes" hidden></p>
-          <p class="save-row">
+          <p class="save-row" id="ready-save">
             <button id="save-koinly" type="button">Koinly file</button>
             <button id="save-plain" type="button" class="secondary">Spreadsheet</button>
           </p>
           <p id="ready-check" class="hint">Check the first rows after you import it: we have not tried this file in a real Koinly account yet.</p>
-          <details>
+          <details id="ready-how">
             <summary>How to put it in Koinly</summary>
             <p>Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file. If anything looks
               wrong, use the spreadsheet.</p>

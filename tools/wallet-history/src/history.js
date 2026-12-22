@@ -498,6 +498,7 @@ export async function describe(item, owner, ctx) {
       out.tags.push('exchange');
       out.title += ` and received ${list(got)}`;
     }
+    if (!mine) out.tags.push('by-others');
     if (!mine) warn('warning', `You did not send this transaction: ${sender ? nameOf(ctx, sender, owner) : 'another account'} did, using an allowance you gave.`);
   } else if (got.length) {
     out.tags.push('received');
@@ -685,19 +686,22 @@ export function toCsv(items) {
 const some = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /**
- * What happened in the entries read so far, in one or two sentences: "1 payment in, 1 payment out. 1 entry gave an app
- * the right to spend tokens: check it on Approvals." words: what describe() said about each entry (junk already left
- * out); all: true once the whole history was read. Each entry is counted once.
+ * What happened in the entries read so far, in a few sentences: "1 payment in, 1 payment out. 1 entry gave an app the
+ * right to spend tokens: check it on Approvals." words: what describe() said about each entry that is not junk; read:
+ * how many entries were read, junk included; all: true once that is the whole history. Each entry is counted once.
  */
-export function happened(words, { all = false } = {}) {
-  if (!words.length) return '';
-  const n = { block: 0, trade: 0, in: 0, out: 0, failed: 0, gave: 0, other: 0 };
+export function happened(words, { all = false, read = words.length } = {}) {
+  if (!read) return '';
+  const n = { block: 0, trade: 0, pool: 0, burn: 0, others: 0, in: 0, out: 0, failed: 0, gave: 0, other: 0 };
   for (const w of words) {
     const has = (tag) => w.tags.includes(tag);
     const ways = new Set(w.moves.map((m) => m.direction));
     if (w.failed) n.failed += 1;
+    else if (has('by-others')) n.others += 1;
     else if (has('block')) n.block += 1;
-    else if (has('swap') || has('burn') || has('liquidity') || has('exchange') || (ways.has('in') && ways.has('out'))) n.trade += 1;
+    else if (has('liquidity')) n.pool += 1;
+    else if (has('burn')) n.burn += 1;
+    else if (has('swap')) n.trade += 1;
     else if (ways.has('in')) n.in += 1;
     else if (ways.has('out')) n.out += 1;
     else if (!has('approval')) n.other += 1;
@@ -705,12 +709,12 @@ export function happened(words, { all = false } = {}) {
   }
   const parts = [
     n.in ? some(n.in, 'payment in', 'payments in') : '', n.out ? some(n.out, 'payment out', 'payments out') : '',
-    n.trade ? some(n.trade, 'swap or trade', 'swaps or trades') : '', n.block ? some(n.block, 'block made', 'blocks made') : '',
-    n.other ? some(n.other, 'other action') : '',
+    n.trade ? some(n.trade, 'swap') : '', n.pool ? some(n.pool, 'pool move') : '', n.burn ? some(n.burn, 'burn for VHP', 'burns for VHP') : '',
+    n.block ? some(n.block, 'block made', 'blocks made') : '', n.other ? some(n.other, 'other action') : '',
   ].filter(Boolean);
-  const said = [];
-  if (parts.length) said.push(`${all ? '' : `In the newest ${some(words.length, 'entry', 'entries')}: `}${parts.join(', ')}.`);
+  const said = [parts.length ? `${parts.join(', ')}.` : words.length ? 'No coins sent, received or swapped.' : 'Only junk tokens sent to this wallet.'];
+  if (n.others) said.push(`${some(n.others, 'entry', 'entries')} moved coins out without this wallet sending it: look at ${n.others === 1 ? 'it' : 'them'} below.`);
   if (n.gave) said.push(`${some(n.gave, 'entry', 'entries')} gave an app the right to spend tokens: check ${n.gave === 1 ? 'it' : 'them'} on Approvals.`);
   if (n.failed) said.push(`${some(n.failed, 'transaction')} failed (Mana may still have been used).`);
-  return said.join(' ') || 'No coins moved.';
+  return `${all ? '' : `In the newest ${some(read, 'entry', 'entries')}: `}${said.join(' ')}`;
 }
