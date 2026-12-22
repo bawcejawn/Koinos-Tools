@@ -447,6 +447,44 @@ test('website around every tool: top bar, crumbs, the tool before the About pane
   }
 });
 
+test('top bar search: plain words, the keyboard ("/", arrows, Enter, Escape), and what to do when nothing matches', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+  const page = await context.newPage();
+  try {
+    await page.goto(`${base}glossary/`);
+    await page.waitForSelector('body.shell-ready');
+    // the first Tab offers a jump past the menu, and it leaves the address alone
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'skip-link');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('tool-main')), true);
+    assert.equal(new URL(page.url()).hash, '');
+    await page.keyboard.press('/');
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'search');
+    await page.keyboard.type('how do I revoke an approval');
+    const first = page.locator('.site-search-results a').first();
+    assert.match(await first.getAttribute('href'), /\/allowances\/$/);
+    assert.match(await page.textContent('.site-search [role="status"]'), /tools? found/);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await first.evaluate((a) => a === document.activeElement), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'search');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/allowances\/$/);
+    await page.waitForSelector('body.shell-ready');
+    // typing "/" in a box is just a "/"
+    await page.focus('#owner');
+    await page.keyboard.press('/');
+    assert.equal(await page.inputValue('#owner'), '/');
+    await page.fill('.site-search input', 'zzzzqqqq');
+    assert.match(await page.textContent('.site-search-results'), /No tool matches/);
+    assert.match(await page.locator('.site-search-results a').getAttribute('href'), /contents\/$/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('table of contents: parts and numbered sections, filter, links from the top bar, menus and the hub', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {

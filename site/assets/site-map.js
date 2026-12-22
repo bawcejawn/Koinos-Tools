@@ -573,7 +573,7 @@ export const TOOLS = [
   "page": "spot-the-fake",
   "name": "Spot the fake",
   "icon": "🕵️",
-  "tagline": "Can you tell the real token from the copy?",
+  "tagline": "Real or fake? Learn the tricks scammers use",
   "category": "play"
  },
  {

@@ -40,12 +40,13 @@ test('moreLikeThis: next steps first, then the same group, never the tool itself
   assert.deepEqual(moreLikeThis(null), []);
 });
 
-test('searchTools matches every word in name or tagline, case ignored', () => {
+test('searchTools finds a tool by name in any case, and drops a word that fits nothing (more in tests/search.test.js)', () => {
   assert.deepEqual(searchTools(''), []);
   assert.deepEqual(searchTools('   '), []);
   const port = searchTools('PORTFOLIO');
   assert.ok(port.some((t) => t.id === 'portfolio'));
-  assert.deepEqual(searchTools('portfolio zzzzzz'), []);
+  assert.equal(searchTools('portfolio zzzzzz')[0].id, 'portfolio');
+  assert.deepEqual(searchTools('zzzzzz'), []);
 });
 
 test('shell writes text only (no innerHTML) and fetches nothing', () => {
