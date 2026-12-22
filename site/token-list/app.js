@@ -23,7 +23,7 @@ let LOGOS = new Map();
 let REPORTS = null; // checked scam reports, by address (null: they did not load)
 function logoCell(t) {
   const logo = LOGOS.get(t.address);
-  const img = logo ? el('img', { class: 'token-logo', src: logo.file, width: '28', height: '28', alt: '', loading: 'lazy' }) : el('span', { class: 'token-logo is-blank', 'aria-hidden': 'true', text: String(t.symbol ?? '?').slice(0, 1) });
+  const img = logo ? el('img', { class: 'token-logo', src: logo.file, width: '28', height: '28', alt: '', loading: 'lazy' }) : el('span', { class: `token-logo is-blank tint-${[...String(t.address)].reduce((n, c) => n + c.charCodeAt(0), 0) % 5}`, 'aria-hidden': 'true', text: String(t.symbol ?? '?').slice(0, 1) });
   return el('span', { class: 'token-name' }, img, el('span', {}, el('strong', { text: t.symbol }), el('br'), t.name));
 }
 
@@ -53,7 +53,7 @@ function link(url, text) {
   return el('a', { href: safe, target: '_blank', rel: 'noopener noreferrer', text });
 }
 
-function tokenRow(t) {
+function tokenCard(t) {
   const links = el('div', { class: 'links' });
   for (const app of t.apps ?? []) links.append(link(app.url, app.name));
   if (t.website) links.append(link(t.website, 'Website'));
@@ -63,10 +63,11 @@ function tokenRow(t) {
   for (const o of t.otherChains ?? []) {
     notes.append(el('br'), `On ${CHAIN_NAME[o.chain] ?? o.chain}: ${o.symbol} `, el('span', { class: 'addr', text: o.address }));
   }
-  return el('tr', {},
-    el('td', {}, logoCell(t)),
-    el('td', { 'data-label': 'Address' }, el('span', { class: 'addr', text: t.address }), el('br'), copyButton(t.address)),
-    el('td', { 'data-label': 'Where to use it' }, links, t.note || t.otherChains ? notes : null));
+  return el('li', { class: 'token-card' },
+    logoCell(t),
+    el('div', { class: 'token-where' }, el('span', { class: 'addr', text: t.address }), copyButton(t.address)),
+    t.note || t.otherChains ? notes : null,
+    el('details', {}, el('summary', { text: 'Where to use it' }), links));
 }
 
 function foundRow(t, list) {
@@ -93,6 +94,7 @@ function lookalikeRow(l, list) {
 function show(kind, ...lines) {
   const box = $('answer');
   const gap = REPORTS ? null : el('p', { class: 'hint', text: 'Our list of reported scams did not load, so a warning may be missing. Reload the page to try again.' });
+  box.hidden = false; // the example beside the box leaves (shell.js)
   box.replaceChildren(el('div', { class: `answer ${kind}` }, ...[...lines, gap].filter(Boolean).map((line) => (typeof line === 'string' ? el('p', { text: line }) : line))));
 }
 
@@ -216,7 +218,7 @@ function showSameNames(list) {
 
 // Without the list nothing can be told apart: say so wherever a check is asked for, instead of a button that does nothing.
 function listFailed(text) {
-  $('tokens').replaceChildren(el('tr', {}, el('td', { colspan: '3', text })));
+  $('tokens').replaceChildren(el('li', { text }));
   const say = () => show('unsure', 'Not checked: the token list did not load. This does not mean the token is safe. Reload the page to try again.');
   $('check').addEventListener('click', say);
   $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') say(); });
@@ -266,7 +268,7 @@ async function main() {
     // the page works without it
   }
   const byTier = (tier) => list.tokens.filter((t) => tierOf(t) === tier);
-  const verified = byTier('verified').map(tokenRow);
+  const verified = byTier('verified').map(tokenCard);
   $('tokens').replaceChildren(...verified);
   // The first few, then the rest on a tap: 35 cards are a long scroll on a phone. The check box searches them all.
   const FIRST = 8;

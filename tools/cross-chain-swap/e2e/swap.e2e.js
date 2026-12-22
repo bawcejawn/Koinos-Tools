@@ -1023,7 +1023,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     // 1. the maker (Alice) locks 7 TKN on Koinos for Bob and asks 0.25 ETH on the EVM chain
     const maker = await openPage(A, EA);
     await maker.page.goto(`${base}/cross-chain-swap/?steps=all`);
-    assert.equal(await maker.page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await maker.page.locator('.tool-side h2').first().textContent(), 'What it is');
     await setNodes(maker.page);
     await connect(maker.page);
     await maker.page.selectOption('#give-chain', 'koinos-local');

@@ -40,6 +40,7 @@ async function show(path) {
     ui.image.src = ownImage(tag(doc, 'og:image'));
     ui.image.alt = tag(doc, 'og:image:alt');
     ui.url.textContent = tag(doc, 'og:url') || urlOf(page.path);
+    $('bare-url').textContent = ui.url.textContent;
     ui.preview.hidden = false;
     say('This is what the link shows in chats and on social sites.', 'good');
     history.replaceState(null, '', `?page=${encodeURIComponent(page.path || 'home')}`);

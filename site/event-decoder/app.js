@@ -149,6 +149,7 @@ for (const input of [ui.query, ui.filter]) input.addEventListener('keydown', (e)
 for (const b of document.querySelectorAll('[data-demo]')) {
   b.addEventListener('click', () => {
     ui.query.value = b.dataset.demo;
+    ui.filter.value = b.dataset.only ?? '';
     check();
   });
 }

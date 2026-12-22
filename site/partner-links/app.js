@@ -17,7 +17,7 @@ const list = document.getElementById('partners');
 list.replaceChildren(...cards().map((c) => make('li', { class: `partner tie-${c.tie}`, id: c.id },
   make('span', { class: 'partner-icon', 'aria-hidden': 'true', text: c.icon }),
   make('div', { class: 'partner-body' },
+    make('p', { class: 'partner-goal', text: c.goal }),
     make('h3', {}, make('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer', text: c.name })),
     make('p', { class: `tie tone-${c.tone}`, text: c.label }),
-    make('p', { text: c.what }),
-    make('p', { class: 'hint', text: `Use it when: ${c.when}` })))));
+    make('p', { text: c.what })))));

@@ -23,6 +23,7 @@ export const TEMPLATES = Object.freeze([
   { sha: '4c1775f616ed8b2de28febea2054445c7dc56f5af76aefc6f8085c605ed2c9af', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: '09cda1df989c4732e8d399f362e7aa098d593e7a57ce6c13712cd72b342ff6d1', id: 'mana-sponsor', name: 'Mana Station', method: 'get_station_info', field: 3, page: 'mana-sponsor', param: 'station' },
   { sha: 'bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0', id: 'community-polls', name: 'Community poll', method: 'get_settings', field: 2, page: 'community-polls', param: 'poll' },
+  { sha: 'dc52be2a3fa7cec9d7ef6afa755bef6600a47bd03018325d6a7f4b4d62ce6a1d', id: 'community-polls', name: 'Community poll', method: 'get_settings', field: 2, page: 'community-polls', param: 'poll' },
   { sha: '18e30f002a76c8db9f6accb9715343c7f7b45e78ccb191991dafd715c4c5320e', id: 'game-kit', name: 'Game kit', method: 'get_settings', field: 2, page: 'game-kit', param: 'game' },
   { sha: '3665d17f6ebfcf0e125f1d9d401d7f7bfc6ad2a902542a90103549c153e1a550', id: 'egg-hunt', name: 'Egg basket', method: 'get_settings', field: 2, page: 'egg-hunt', param: 'basket' },
   { sha: '6b1eac376a11a56eeb739cfdf3b5614a658a58a9ba50a8fc016b6c5b71efaf0d', id: 'multisig', name: '2-of-3 shared wallet', method: 'get_info', field: 3, list: true, page: 'multisig', param: 'wallet' },
@@ -144,6 +145,20 @@ export async function readProfile(reader, address, { history = null, pages = LIM
 /** A link to a tool page for a contract (relative to the site root). */
 export function manageLink(template, contract) {
   return `${template.page}/?${template.param}=${encodeURIComponent(contract)}`;
+}
+
+/** One sentence a stranger could say about this wallet. holds: the KOIN amount in words, or null when it did not load. Pure. */
+export function profileSentence(profile, { holds = null, producer = false } = {}) {
+  const who = profile.isContract ? `This contract${profile.template ? ` (${profile.template.name})` : ''}` : 'This wallet';
+  const n = (profile.owned ?? []).length;
+  const parts = [
+    holds === null ? '' : holds === '0' ? 'holds no KOIN' : `holds ${holds} KOIN`,
+    profile.activity?.blocks > 0 ? 'has made blocks' : producer ? 'is a known block producer' : '',
+    n ? `runs ${n} contract${n === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  if (!parts.length) return `${who}'s KOIN did not load. Try again in a minute.`;
+  const last = parts.pop();
+  return `${who} ${parts.length ? `${parts.join(', ')} and ` : ''}${last}.`;
 }
 
 /**

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rollDamage } from '../src/boss-raid.js';
-import { BOSSES, HITS_A_DAY, MAX_HIT, NOBODY, bossAt, hitsLeft, newPractice, practiceHit, readPractice } from '../src/practice.js';
+import { BOSSES, HITS_A_DAY, MAX_HIT, NOBODY, bossAt, hitsLeft, newPractice, practiceHit, readPractice, shareLine, trophies } from '../src/practice.js';
 
 const id = (n) => n.toString(16).padStart(64, '0');
 
@@ -51,4 +51,14 @@ test('saved practice: kept when good, started over when broken', async () => {
 test('the practice part of the page reads no node, signs nothing and shows text only', () => {
   const src = readFileSync(new URL('../../../site/boss-raid/practice.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /innerHTML|insertAdjacent|fetch\(|walletSigner|createReader|https?:/);
+});
+
+test('trophies: one for each boss beaten, the last twelve shown; the share line says practice', () => {
+  assert.deepEqual(trophies(1), { icons: '', more: 0 });
+  assert.deepEqual(trophies(3), { icons: `${bossAt(1).icon}${bossAt(2).icon}`, more: 0 });
+  assert.equal(trophies(20).more, 7);
+  assert.equal(trophies(20).icons, Array.from({ length: 12 }, (_, i) => bossAt(8 + i).icon).join(''));
+  const line = shareLine({ ...newPractice(), round: 2, best: 1234 });
+  assert.match(line, /^Boss raid practice: .*best hit 1,234, 1 boss beaten\nhttps:/);
+  assert.doesNotMatch(shareLine(newPractice()), /beaten/);
 });

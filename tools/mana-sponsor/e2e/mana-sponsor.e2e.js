@@ -144,9 +144,11 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(ownerDoes('withdraw', { to: OWNER, value: E8 }, stationKey), /authority|authoriz|reverted/i);
   });
 
+  let FLAGGED = ''; // a station with an old permission, for the page test below
   await t.test('a station set up by hand after its address gave an allowance is never shown as proven (audit 2026-12-22)', async () => {
     const key = await funded('900', '10');
     const id = key.getAddress();
+    FLAGGED = id;
     const sendOps = async (ops, rc = 10n) => {
       const tx = new Transaction({ signer: key, provider, options: { rcLimit: String(rc * MANA) } });
       for (const o of ops) await tx.pushOperation(o);
@@ -972,7 +974,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     };
 
     await page.goto(`${base}mana-sponsor/?rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${STATION}`);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('look-status', /Station read/);
     // One page (Carl, 2026-12-19): the dashboard, then Get Mana open until the owner connects.
     assert.ok(await page.isVisible('#tank-mana'));
@@ -1140,6 +1142,33 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const made = await readStation({ provider, nodeUrl }, newStation.getAddress());
     assert.ok(made.proven && made.sealed);
     assert.equal(made.info.owner, OWNER);
+
+    // A flagged station (an old permission): nobody can use it; its owner can open it to Withdraw, and nothing else.
+    assert.ok(FLAGGED, 'the flagged station was made above');
+    await page.selectOption('#wallet', shopper.getAddress());
+    await page.fill('#station', FLAGGED);
+    await page.click('#look');
+    await statusIs('look-status', /permission to move its/);
+    await page.selectOption('#wallet', OWNER);
+    await statusIs('station-facts', /You own it: this page lets you do one thing, Withdraw/);
+    await page.click('.path-tile[data-path="run"]');
+    const openJob = (id) => page.evaluate((i) => { document.getElementById(i).closest('details').open = true; }, id);
+    await openJob('g-address');
+    await page.fill('#g-address', fresh().getAddress());
+    await page.fill('#g-mana', '1');
+    await page.fill('#g-count', '1');
+    await page.click('#g-save');
+    await statusIs('status', /flagged/);
+    assert.ok(await page.isHidden('#review-box'), 'no gift for a flagged station');
+    const before = await koinOf(FLAGGED);
+    await openJob('w-amount');
+    await page.fill('#w-amount', '10');
+    await page.fill('#w-to', OWNER);
+    await page.click('#w-save');
+    await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+    await page.click('#sign');
+    await statusIs('status', /Done/);
+    assert.equal(await koinOf(FLAGGED), before - 10n * E8, 'the owner took its KOIN out');
     assert.deepEqual(errors, []);
   });
 

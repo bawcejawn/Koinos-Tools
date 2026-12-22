@@ -176,6 +176,20 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
     await page.click('.wallet-row[data-chain="koinos"] button.change-account');
     await page.waitForFunction((a) => document.getElementById('to').value === a, a1);
     assert.equal(asked, 2, 'the header asked Kondor once, the page did not ask again');
+    assert.equal(await page.textContent('#look-to'), `to ${a1.slice(0, 6)}…${a1.slice(-4)}`, 'the picture follows the address Connect filled in');
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test('@names: a remembered wallet leaves the look-up on screen; connecting in the header opens the part it connects', async () => {
+    const before = asked;
+    const { page, errors } = await open('names/');
+    await page.waitForFunction(() => /Connected: /.test(document.getElementById('connected').textContent));
+    assert.ok(await page.locator('#q').isVisible(), 'the page does not switch by itself');
+    await openBar(page);
+    await page.click('.wallet-row[data-chain="koinos"] button.change-account');
+    await page.waitForSelector('#new-name', { state: 'visible', timeout: 10_000 });
+    asked = before; // the counts below are about their own steps
     await page.close();
     assert.deepEqual(errors, []);
   });

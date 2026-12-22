@@ -24,9 +24,10 @@ function render(address) {
     box.addEventListener('change', () => {
       if (box.checked) done.add(s.id); else done.delete(s.id);
       li.classList.toggle('done', box.checked);
-      $('plan-count').textContent = `${done.size} of ${steps.length} done`;
+      markNext(steps);
     });
     const li = make('li', { class: `hack-step${done.has(s.id) ? ' done' : ''}`, id: `step-${s.id}` },
+      make('span', { class: 'now-tag', text: 'Do this now' }),
       make('h3', { text: `${i + 1}. ${s.title}` }),
       make('p', { text: s.do }),
       make('p', { class: 'hint', text: `Why: ${s.why}` }),
@@ -35,7 +36,16 @@ function render(address) {
         make('label', { class: 'check-line', for: `done-${s.id}` }, box, ' Done')));
     return li;
   }));
+  markNext(steps);
+}
+
+// The first step not ticked is the one to do: big and marked. The others stay readable, only quieter.
+function markNext(steps) {
+  const next = steps.find((s) => !done.has(s.id));
+  for (const s of steps) $(`step-${s.id}`).classList.toggle('is-next', s === next);
   $('plan-count').textContent = `${done.size} of ${steps.length} done`;
+  $('plan-bar').max = steps.length;
+  $('plan-bar').value = done.size;
 }
 
 async function useAddress() {
@@ -43,7 +53,7 @@ async function useAddress() {
   try {
     const address = await readAddress($('address').value);
     render(address);
-    status.textContent = address ? 'Each step below now opens for this wallet.' : '';
+    status.textContent = address ? 'Each step now opens for this wallet.' : '';
     status.className = address ? 'result ok' : 'result';
   } catch (e) {
     render(null);

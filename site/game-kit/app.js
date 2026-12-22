@@ -4,8 +4,9 @@
 
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
 import {
-  BOARD_SIZE, badgeIds, dayOf, describePlayer, plain, readBadges, readBoard, readGame, readPlayer, scoreRule, weekBoard,
+  BOARD_SIZE, STREAK_MARKS, badgeIds, dayOf, describePlayer, plain, readBadges, readBoard, readGame, readPlayer, scoreRule, weekBoard,
 } from '../lib/tools/game-kit/src/game-kit.js';
+import { board as practiceBoard, checkIn, newPractice, postScore, sleep } from '../lib/tools/game-kit/src/practice.js';
 import { plainError } from '../assets/errors.js';
 import { nice, report } from '../assets/viewer.js';
 
@@ -109,3 +110,35 @@ async function check() {
 ui.check.addEventListener('click', check);
 for (const el of [ui.game, ui.address, ui.board]) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
 if (params.get('game')) check();
+
+// ---------- the example game: the contract's rules, played in the page only ----------
+
+let game = newPractice([{ name: 'Ava', score: 940 }, { name: 'Ben', score: 720 }, { name: 'Cleo', score: 510 }, { name: 'Dev', score: 280 }]);
+
+function drawPractice() {
+  if (game.says) $('practice-says').textContent = game.says;
+  $('practice-badges').replaceChildren(...STREAK_MARKS.map((m) => {
+    const li = document.createElement('li');
+    const won = game.badges.includes(m);
+    li.textContent = won ? `🏅 ${m}-day streak` : `${m}-day streak`;
+    if (won) li.className = 'won';
+    return li;
+  }));
+  $('practice-board').replaceChildren(...practiceBoard(game).map((e) => {
+    const li = document.createElement('li');
+    if (e.me) li.className = 'me';
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = e.name;
+    const score = document.createElement('strong');
+    score.textContent = String(e.score);
+    li.append(who, score);
+    return li;
+  }));
+}
+const play = (next) => { game = next; drawPractice(); };
+$('practice-check').addEventListener('click', () => play(checkIn(game)));
+$('practice-sleep').addEventListener('click', () => play(sleep(game)));
+$('practice-skip').addEventListener('click', () => play(sleep(game, 2)));
+$('practice-score').addEventListener('click', () => play(postScore(game, 100 + Math.floor(Math.random() * 900))));
+drawPractice();

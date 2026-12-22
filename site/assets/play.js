@@ -73,6 +73,20 @@ export function untilTomorrow(now) {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
+/** The score in a friend's "?beat=120" link: a whole number from 1 to max, or null. It is only what the link says. Pure. */
+export function beatOf(search, max) {
+  const text = new URLSearchParams(search).get('beat') ?? '';
+  const n = /^\d{1,6}$/.test(text) ? Number(text) : 0;
+  return n >= 1 && n <= max ? n : null;
+}
+/** A share text whose link on the last line dares a friend to beat `score`. A score of 0 dares nobody. Pure. */
+export function withBeat(text, score) {
+  if (!(score > 0)) return text;
+  return text.replace(/(https:\/\/\S+)$/, (url) => `${url}${url.includes('?') ? '&' : '?'}beat=${score}`);
+}
+/** How it went against the friend's score, or '' without one. Pure. */
+export const beatWords = (score, beat) => (beat === null ? '' : score > beat ? `You beat your friend's ${beat}! 🎉` : score === beat ? `A tie: your friend got ${beat} too.` : `Your friend still leads with ${beat}.`);
+
 // ---------- this browser ----------
 
 const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };

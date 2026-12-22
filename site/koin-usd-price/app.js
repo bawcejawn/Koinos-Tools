@@ -3,6 +3,7 @@
 
 import { MAINNET, MAINNET_CHAIN_ID, describeSources, formatDollars, formatUsd, readChainId, readKoinUsd, testPools } from '../lib/tools/koin-usd-price/src/price.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
+import { toKoin, toUsd } from '../lib/tools/koin-usd-price/src/convert.js';
 import { plainError } from '../assets/errors.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
@@ -18,6 +19,7 @@ const ui = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), poolsRow: $('pools-row'),
   koin: $('koin-token'), afp: $('afp-contract'), stables: $('stables'), pairs: $('koindx-pairs'),
   show: $('show'), status: $('status'), results: $('results'), summary: $('summary'), sources: $('sources'), notes: $('notes'),
+  koinAmount: $('koin-amount'), usdAmount: $('usd-amount'),
 };
 
 function el(tag, props = {}, ...children) {
@@ -97,6 +99,8 @@ async function show() {
     say(`Read ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     ui.results.hidden = true;
+    ui.summary.className = 'price-now';
+    ui.summary.replaceChildren(el('p', { class: 'price-label', text: '1 KOIN is worth' }), el('p', { class: 'price-big', text: '?' }));
     say(plainError(error, 'Could not read the price: '), 'bad');
   } finally {
     busy = false;
@@ -104,11 +108,26 @@ async function show() {
   }
 }
 
+// The two boxes: whichever was typed in last sets the other one.
+let price = null;
+let lastTyped = 'koin';
+function convert(from) {
+  lastTyped = from;
+  if (from === 'koin') ui.usdAmount.value = toUsd(ui.koinAmount.value, price);
+  else ui.koinAmount.value = toKoin(ui.usdAmount.value, price);
+}
+ui.koinAmount.addEventListener('input', () => convert('koin'));
+ui.usdAmount.addEventListener('input', () => convert('usd'));
+
 function render(r, choice) {
   const used = r.sources.filter((s) => s.used).length;
-  ui.summary.className = `answer ${r.price === null ? 'danger' : r.thin ? 'unsure' : 'good'}`;
+  ui.summary.className = `price-now ${r.price === null ? 'danger' : r.thin ? 'unsure' : 'good'}`;
+  price = r.price;
+  ui.koinAmount.closest('.convert').hidden = $('convert-note').hidden = price === null;
+  convert(lastTyped);
   ui.summary.replaceChildren(...[
-    el('p', { class: 'big-price' }, el('strong', { text: r.price === null ? 'No price right now' : `1 KOIN = ${formatUsd(r.price)}` })),
+    r.price === null ? null : el('p', { class: 'price-label', text: '1 KOIN is worth' }),
+    el('p', { class: 'price-big', text: r.price === null ? 'No price right now' : formatUsd(r.price) }),
     el('p', { text: r.price === null
       ? 'No pool had enough money in it to give a fair price.'
       : `From ${used} pool${used === 1 ? '' : 's'}, with ${formatDollars(r.weight)} counted.` }),

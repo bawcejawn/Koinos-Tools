@@ -147,8 +147,8 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     // The real shipped list loads and shows every token, with a Copy button each.
     const { tokens, lookalikes } = (await (await fetch(`${base}/token-list/mainnet.json`)).json());
     const tier = (name) => tokens.filter((t) => (t.tier ?? 'verified') === name).length;
-    await page.waitForSelector('#tokens tr:nth-child(2)');
-    assert.equal(await page.locator('#tokens tr').count(), tier('verified'));
+    await page.waitForSelector('#tokens li:nth-child(2)');
+    assert.equal(await page.locator('#tokens li.token-card').count(), tier('verified'));
     assert.equal(await page.locator('#tokens-known tr').count(), tier('known-code'));
     assert.equal(await page.locator('#tokens-unreviewed tr').count(), tier('unreviewed'));
     assert.equal(await page.locator('#lookalikes tr').count(), lookalikes.length);
@@ -177,9 +177,9 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.getAttribute('#answer .next-actions a', 'href'), /^https:\/\/afewpools\.com\/swap\.html\?from=KOIN&to=vUSDT/);
 
     // The long list opens on a tap.
-    assert.equal(await page.locator('#tokens tr:visible').count(), 8);
+    assert.equal(await page.locator('#tokens li:visible').count(), 8);
     await page.click('#show-all');
-    assert.equal(await page.locator('#tokens tr:visible').count(), tier('verified'));
+    assert.equal(await page.locator('#tokens li:visible').count(), tier('verified'));
 
     // Copy puts the exact address on the clipboard.
     await page.click('#answer [data-copy-text]');
@@ -203,7 +203,7 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     // A damaged same-names file is left out; the page still works.
     await page.route('**/token-list/same-names.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...same, names: [{ look: '<b>', tokens: [], count: 0 }] }) }));
     await page.reload();
-    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.waitForSelector('#tokens li:nth-child(2)');
     assert.equal(await page.isHidden('#same-names'), true);
     await page.unroute('**/token-list/same-names.json');
 
@@ -219,7 +219,7 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     fake.tokens.push({ address: koin.address, symbol: testToken.symbol, name: 'The real one', decimals: 8, sources: SRC, checked: '2026-12-05' });
     await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(fake) }));
     await page.reload();
-    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.waitForSelector('#tokens li:nth-child(2)');
     await page.fill('#query', testToken.address);
     await page.press('#query', 'Enter');
     await page.waitForSelector('#answer .answer.danger');
@@ -232,7 +232,7 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.unroute('**/token-list/mainnet.json');
     await page.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(evil) }));
     await page.reload();
-    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.waitForSelector('#tokens li:nth-child(2)');
     assert.equal(await page.evaluate(() => window.pwned), undefined);
     assert.equal(await page.locator('#tokens img, #tokens b').count(), 0);
     assert.match(await page.textContent('#tokens'), /<img src=x/);
@@ -241,7 +241,7 @@ test('token list on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     const bad = fake.tokens[0].address;
     await page.route('**/report-scam/reports.json', (route) => route.fulfill({ json: { standard: 'koinos-scam-reports/1', reports: [{ kind: 'token', target: bad, reason: 'rug-pull', issue: 9, reported: null }] } }));
     await page.reload();
-    await page.waitForSelector('#tokens tr:nth-child(2)');
+    await page.waitForSelector('#tokens li:nth-child(2)');
     await page.fill('#query', bad);
     await page.press('#query', 'Enter');
     await page.waitForSelector('#answer .answer.danger');

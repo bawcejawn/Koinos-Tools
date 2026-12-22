@@ -1,9 +1,9 @@
 // Boss raid practice: a boss that lives only in this browser, so anyone can try a hit with no wallet. The damage rule is
 // the real raid's (tools/boss-raid/src/practice.js). Nothing is read from a node, signed or sent. Text only.
 
-import { HITS_A_DAY, MAX_HIT, STORE_KEY, bossAt, hitsLeft, practiceHit, readPractice } from '../lib/tools/boss-raid/src/practice.js';
+import { HITS_A_DAY, MAX_HIT, STORE_KEY, bossAt, hitsLeft, practiceHit, readPractice, shareLine, trophies } from '../lib/tools/boss-raid/src/practice.js';
 import { dayOf } from '../lib/tools/boss-raid/src/boss-raid.js';
-import { calm, confetti, pop, sound, soundButton, untilTomorrow } from '../assets/play.js';
+import { calm, confetti, pop, shareButton, sound, soundButton, untilTomorrow } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const n = (v) => v.toLocaleString('en-US');
@@ -30,6 +30,10 @@ function draw() {
     ? `${'⚔️'.repeat(left)} ${left} practice hit${left === 1 ? '' : 's'} left today`
     : `Your arm needs a rest. ${HITS_A_DAY} new hits in ${untilTomorrow(Date.now())}.`;
   $('practice-hit').disabled = busy || left === 0;
+  const won = trophies(practice.round);
+  $('practice-shelf').hidden = !won.icons;
+  $('practice-shelf').textContent = `🏆 Bosses you beat: ${won.icons}${won.more ? ` and ${n(won.more)} more` : ''}`;
+  $('practice-share').hidden = !practice.log.length;
   $('practice-log').textContent = practice.log.length ? `Your last hits: ${practice.log.map(n).join(', ')} · best ${n(practice.best)}` : '';
 }
 
@@ -69,4 +73,5 @@ $('practice-hit').addEventListener('click', async () => {
 });
 
 $('practice').prepend(soundButton());
+$('practice-share').append(...[shareButton(() => shareLine(practice))].filter(Boolean));
 draw();

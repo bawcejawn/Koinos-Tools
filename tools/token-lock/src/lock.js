@@ -21,6 +21,7 @@ import { APPROVE_ENTRY, MAX_DECIMALS, TOKEN_APPROVE_ABI, safeSymbol } from '../.
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { uint64Of } from '../../kit/src/chain-read.js';
 import { checkSetup } from '../../kit/src/setup-proof.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
@@ -344,10 +345,25 @@ export async function buildAction(kind, params, ctx) {
   return { ...built, tokens: actionTokens(kind, params, ctx) };
 }
 
+// The most a staking pool should hold in all, in the token's smallest units. Only a token with about this many units or
+// more needs the limit; the page then sets it when a pool is made and does not offer to go past it.
+export const POOL_TOTAL_MAX = 2n ** 63n - 1n;
+
+/** True when pools of this token need POOL_TOTAL_MAX: a very large supply, or one that can not be read. */
+export async function needsPoolTotal(provider, token) {
+  try {
+    const { result } = await provider.readContract({ contract_id: token, entry_point: 0xb0da3934, args: '' }); // total_supply
+    // Half of the limit already counts, so a supply that still grows is covered too.
+    return uint64Of(utils.decodeBase64url(result ?? '')) >= POOL_TOTAL_MAX / 2n;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Builds one action -> { operations, lines } (lines = plain sentences of what it does). Pure: nothing
  * is signed or sent. ctx: { locker, wallet, nowMs, token: { symbol, decimals } (the token involved),
- * lock (for lock actions), pool (for pool actions), stake (for unstake) }.
+ * lock (for lock actions), pool (for pool actions), stake (for unstake), poolTotal (true = needsPoolTotal) }.
  * params are the form's text values.
  */
 async function buildActionOps(kind, params, ctx) {
@@ -466,7 +482,9 @@ async function buildActionOps(kind, params, ctx) {
       const earlyExit = Boolean(params.earlyExit) && lockDays > 0;
       const minStake = optAmount(params.minStake, 'Minimum stake');
       const maxPerWallet = optAmount(params.maxPerWallet, 'Most per wallet');
-      const maxTotal = optAmount(params.maxTotal, 'Most in all');
+      const typedTotal = optAmount(params.maxTotal, 'Most in all');
+      if (ctx.poolTotal && typedTotal > POOL_TOTAL_MAX) throw new Error(`Most in all: at most ${show(POOL_TOTAL_MAX)} for this token.`);
+      const maxTotal = ctx.poolTotal && typedTotal === 0n ? POOL_TOTAL_MAX : typedTotal;
       if (maxPerWallet > 0n && maxPerWallet < minStake) throw new Error('Most per wallet: at least the minimum stake.');
       if (maxTotal > 0n && (maxTotal < minStake || (maxPerWallet > 0n && maxTotal < maxPerWallet))) throw new Error('Most in all: at least the most per wallet.');
       const bonusText = String(params.bonusToken ?? '').trim();
@@ -532,6 +550,7 @@ async function buildActionOps(kind, params, ctx) {
       const looser = (old, v) => (old === 0n ? v === 0n : v === 0n || v >= old);
       if (min > pool.minStake) throw new Error('The minimum stake can only go down.');
       if (!looser(pool.maxPerWallet, most) || !looser(pool.maxTotal, all)) throw new Error('The most per wallet and in all can only go up, or be removed (0).');
+      if (ctx.poolTotal && all !== pool.maxTotal && (all === 0n || all > POOL_TOTAL_MAX)) throw new Error(`Most in all: for this token it can go up to ${show(POOL_TOTAL_MAX)}, and not be removed.`);
       return {
         operations: [await op('loosen_pool_limits', { id: String(pool.id), min_stake: String(min), max_per_wallet: String(most), max_total: String(all) })],
         lines: [`Set the pool's limits to: minimum ${show(min)}, most per wallet ${most ? show(most) : 'none'}, most in all ${all ? show(all) : 'none'}. They can never be made tighter again.`],

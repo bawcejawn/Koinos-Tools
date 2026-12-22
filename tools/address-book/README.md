@@ -55,5 +55,5 @@ const r = await checkAddress(target.address, { url: 'https://api.koinos.io', kno
 
 `scanForPoisoning(url, owner, { book })` reads the wallet's recent history (read only, at most 10 pages) and
 returns `{ found, scanned, complete }`; `findPoisoning(owner, items, { book })` is the pure part. Each found item:
-`{ fake, real, realName, sentToFake, received, smallest, token, tx }`. On the page: "Scan my history for fake
+`{ fake, real, realName, sentToFake, received, smallest, token, tx }`. On the page: "Did a scammer plant a fake
 look-alikes", with the fake and the real address side by side and the different middle marked.

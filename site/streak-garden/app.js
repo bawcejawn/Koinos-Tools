@@ -2,7 +2,7 @@
 // browser (STORE_KEY). Everything is shown as text (textContent), never as HTML.
 
 import { plantShapes, tomorrow } from '../lib/tools/streak-garden/src/plant.js';
-import { STORE_KEY, readGarden, newGarden, water, look, said, shareLine, dayOf } from '../lib/tools/streak-garden/src/streak-garden.js';
+import { STORE_KEY, readGarden, newGarden, water, look, said, shareLine, stageOf, dayOf } from '../lib/tools/streak-garden/src/streak-garden.js';
 import { calm, confetti, pop, saveResult, showAfter, sound, soundButton } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,7 @@ function draw() {
   const from = v.stage.from;
   $('meter').style.width = `${v.stage.next && v.state !== 'wilted' ? ((v.streak - from) / (v.stage.next.from - from)) * 100 : v.stage.next ? 0 : 100}%`;
   $('growth').textContent = v.state === 'wilted' ? 'It happens. Your best streak is safe.' : v.state === 'empty' ? v.stage.words : v.stage.next ? `${v.stage.words} ${v.stage.toNext} more day${v.stage.toNext === 1 ? '' : 's'} to ${v.stage.next.name.toLowerCase()}.` : v.stage.words;
+  drawFuture(v.best);
   $('streak').textContent = `${v.streak} day${v.streak === 1 ? '' : 's'}`;
   $('best').textContent = `Best: ${v.best}`;
   $('rain').textContent = v.rainFree ? 'Rain day: free this week' : 'Rain day: used this week';
@@ -60,6 +61,30 @@ function draw() {
   if (v.state === 'watered') {
     showAfter($('after'), { game: 'streak-garden', next: `Tomorrow: ${tomorrow(v.streak)}. Water again`, share: () => $('share').textContent });
   }
+}
+
+// What the plant looks like later: something to come back for.
+function drawFuture(best) {
+  const NS = 'http://www.w3.org/2000/svg';
+  $('future').replaceChildren(...[7, 30, 100].map((days) => {
+    const li = document.createElement('li');
+    const svg = document.createElementNS(NS, 'svg');
+    const wide = Math.min(240, 125 + days * 5);
+    svg.setAttribute('viewBox', `${(240 - wide) / 2} ${236 - wide} ${wide} ${wide}`);
+    svg.setAttribute('aria-hidden', 'true');
+    for (const { tag, attrs } of [{ tag: 'ellipse', attrs: { cx: 120, cy: 210, rx: 74, ry: 18, class: 'garden-soil' } }, ...plantShapes(days)]) {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, x] of Object.entries(attrs)) el.setAttribute(k, String(x));
+      svg.append(el);
+    }
+    const name = document.createElement('b');
+    name.textContent = `${best >= days ? '✅ ' : ''}Day ${days}`;
+    const what = document.createElement('small');
+    what.textContent = stageOf(days).name;
+    if (best >= days) li.className = 'is-reached';
+    li.append(svg, name, what);
+    return li;
+  }));
 }
 
 const isNight = () => { const h = new Date().getHours(); return h < 6 || h >= 20; };

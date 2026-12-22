@@ -25,6 +25,31 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
   const site = `http://127.0.0.1:${server.address().port}`;
   const base = `${site}/egg-hunt/`;
 
+  await t.test('practice meadow: find all three with no wallet and no node; the real hunt stays folded unless a link asks', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const seen = watchPage(page);
+    const node = await pretendNode(page, { site });
+    await page.goto(base);
+    assert.equal(await page.locator('#real').getAttribute('open'), null);
+    assert.match(await page.textContent('#egg-open'), /real hunt is not open yet/);
+    assert.match(await page.textContent('.practice-tag'), /no wallet, no prize/);
+    for (let i = 0; i < 12 && await page.locator('#meadow-again').isHidden(); i += 1) {
+      await page.locator('#meadow button:not(:disabled)').first().click();
+      assert.notEqual(await page.textContent('#meadow-say'), '');
+    }
+    assert.equal(await page.locator('#meadow .is-egg').count(), 3);
+    assert.equal(await page.locator('#meadow button:not(:disabled)').count(), 0);
+    assert.match(await page.textContent('#meadow-say'), /All 3 found in \d+ looks/);
+    await page.click('#meadow-again');
+    assert.equal(await page.locator('#meadow button:not(:disabled)').count(), 12);
+    assert.match(await page.textContent('#meadow-say'), /Tap a plant/);
+    assert.equal(node.calls.length, 0);
+    assert.deepEqual(seen.errors, []);
+    await page.goto(`${base}?egg=3`);
+    assert.notEqual(await page.locator('#real').getAttribute('open'), null);
+    await page.close();
+  });
+
   await t.test('no mainnet basket yet: the page says so in plain words and reads no node', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);

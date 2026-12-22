@@ -139,6 +139,8 @@ message token_settings {
   string description = 30;
   uint64 launched_ms = 31 [jstype = JS_STRING];
   uint32 metadata_changes = 32;
+  bytes setup_transaction = 33;
+  uint64 setup_height = 34 [jstype = JS_STRING];
 }
 
 message limit_minting_args {

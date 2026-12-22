@@ -43,6 +43,19 @@ const LEVEL = { bad: 'danger', warn: 'warn', info: 'info', good: 'good' };
 
 function show(state, d) {
   const g = d.gauge;
+  // The answer first, big, with what to do; the numbers behind it come after.
+  const LEAD = { waiting: (f) => f.level === 'warn', blocked: (f) => f.level === 'bad', unknown: (f) => f.id === 'no-mempool', ok: (f) => f.id === 'clear' };
+  const first = d.findings.find(LEAD[d.verdict]);
+  const rest = d.findings.filter((f) => f !== first);
+  const mood = d.verdict === 'ok' ? 'good' : d.verdict === 'waiting' || d.verdict === 'unknown' ? 'warn' : 'bad';
+  const big = document.createElement('p');
+  big.className = 'answer-big';
+  const strong = document.createElement('strong');
+  strong.textContent = d.verdict === 'ok' && first ? `${first.title}.` : d.title;
+  big.append(strong);
+  const why = document.createElement('p');
+  why.id = 'why';
+  why.textContent = !first ? '' : d.verdict === 'ok' ? first.says : `${first.title}. ${first.says}`;
   report(ui.result, {
     items: [
       state.mempool
@@ -52,13 +65,14 @@ function show(state, d) {
       { value: koinText(g.reserved), label: 'KOIN of Mana held for waiting sends', tone: g.reserved > 0n ? 'warn' : 'good' },
       { value: koinText(d.canSend), label: 'KOIN you can send now' },
     ],
-    says: d.title,
-    mood: d.verdict === 'ok' ? 'good' : d.verdict === 'waiting' || d.verdict === 'unknown' ? 'warn' : 'bad',
     next: [{ label: 'See Mana in the Mana calculator', href: `../mana-calculator/?address=${encodeURIComponent(state.address)}` }],
   });
+  ui.result.classList.add('answer');
+  for (const [m, cls] of [['good', 'good'], ['warn', 'unsure'], ['bad', 'danger']]) ui.result.classList.toggle(cls, m === mood);
+  ui.result.prepend(big, why);
   ui.result.hidden = false;
   ui.findings.replaceChildren();
-  for (const f of d.findings) {
+  for (const f of rest) {
     const li = document.createElement('li');
     li.className = `finding level-${LEVEL[f.level] ?? 'info'}`;
     const strong = document.createElement('strong');
@@ -68,7 +82,7 @@ function show(state, d) {
     li.append(strong, p);
     ui.findings.append(li);
   }
-  ui.findings.hidden = d.findings.length === 0;
+  ui.findings.hidden = rest.length === 0;
 }
 
 function stopWatching(text) {

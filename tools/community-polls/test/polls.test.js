@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NEW_POLLS_ON_MAINNET, PAUSED_NOTE, RESULTS_NOTE, TEMPLATE_SHA256, checkPollAction, deployPoll, describeItem, describePoll, normalizeItem, normalizeSettings, normalizeUpgrade, provesSetup, readOpenForm, readSetupForm,
+  NEW_POLLS_ON_MAINNET, PAUSED_NOTE, RESULTS_NOTE, TEMPLATE_SHA256, checkPollAction, deployPoll, describeItem, describePoll, normalizeItem, normalizeSettings, provesSetup, readOpenForm, readSetupForm,
 } from '../src/polls.js';
 
 const OWNER = '1AYz8RCnoafLnifMjJbgNb2aeW5CbZj8Tp';
@@ -13,13 +13,12 @@ const poll = { address: POLL, settings: normalizeSettings({ name: 'Club', owner:
 const item = (over = {}) => normalizeItem({ id: '1', question: 'Next flavor?', up: '3', down: '1', voters: 4, locked: true, ...over });
 
 test('normalize: chain values become numbers, bigints and plain fields', () => {
-  assert.deepEqual(normalizeSettings({ name: 'A', owner: OWNER, item_count: '7' }), { name: 'A', owner: OWNER, pendingOwner: '', template: '', itemCount: 7n });
+  assert.deepEqual(normalizeSettings({ name: 'A', owner: OWNER, item_count: '7' }), { name: 'A', owner: OWNER, pendingOwner: '', template: '', itemCount: 7n, setupTransaction: '', setupHeight: 0n });
   const i = item({ mode: 1, token: TOKEN });
   assert.equal(i.id, 1n);
   assert.equal(i.up, 3n);
   assert.equal(i.mode, 1);
   assert.equal(i.locked, true);
-  assert.deepEqual(normalizeUpgrade({}), { announcedAt: 0, allowedFrom: 0, allowedUntil: 0 });
 });
 
 test('setup form: name and owner', () => {
@@ -39,7 +38,7 @@ test('open form: question, optional https link, one-wallet or token rule', () =>
   assert.match(readOpenForm({ question: 'Q', mode: '2' }).problems.join(), /how votes count/);
 });
 
-test('plain words: totals, rule, advisory note, and the upgrade warning', () => {
+test('plain words: totals, rule, advisory note, and what was checked', () => {
   const one = describeItem(item());
   assert.equal(one.title, 'Question 1: Next flavor?');
   assert.match(one.lines[0], /👍 3 \(75%\), 👎 1 \(25%\); 4 wallets voted/);
@@ -52,24 +51,14 @@ test('plain words: totals, rule, advisory note, and the upgrade warning', () => 
   assert.match(weighted.lines.join(' '), /can still change its rule/);
   assert.equal(describeItem(item({ question: '<b>x</b>‮' })).title, 'Question 1: <b>x</b>?', 'odd characters are replaced; the page shows text only');
 
-  const now = 1_000_000_000;
-  const calm = describePoll(poll.settings, { announcedAt: 0, allowedUntil: 0 }, now);
-  assert.equal(calm.upgradeOpen, false);
-  assert.match(calm.lines.join(' '), /two keys/);
-  const notice = describePoll(poll.settings, { announcedAt: now - 1000, allowedFrom: now + 3_600_000, allowedUntil: now + 7_200_000 }, now);
-  assert.equal(notice.upgradeOpen, true, 'the warning shows during the notice (AB-034)');
-  assert.match(notice.lines.join(' '), /can be uploaded from/);
-  const open = describePoll(poll.settings, { announcedAt: now - 1000, allowedUntil: now + 3_600_000 }, now);
-  assert.equal(open.upgradeOpen, true);
-  assert.match(open.lines.join(' '), /WARNING: the owner announced new code/);
-  assert.equal(describePoll(poll.settings, { announcedAt: now - 90_000_000, allowedUntil: now - 3_600_000 }, now).upgradeOpen, false, 'a closed window is no warning');
-  assert.match(describePoll({ ...poll.settings, pendingOwner: OTHER }, null, now).lines.join(' '), /offered the owner role/);
+  assert.match(describePoll(poll.settings, true).join(' '), /can never change, and its set-up was checked/);
+  assert.match(describePoll({ ...poll.settings, pendingOwner: OTHER }).join(' '), /offered the owner role/);
 });
 
 const base = { network: 'test', poll, me: OWNER };
 
-test('checks: only the owner asks questions, changes rules, hands over and announces upgrades', () => {
-  for (const action of ['open', 'propose_owner', 'announce_upgrade', 'cancel_upgrade']) {
+test('checks: only the owner asks questions, changes rules, and hands over', () => {
+  for (const action of ['open', 'propose_owner']) {
     assert.equal(checkPollAction({ ...base, action }), 0);
     assert.throws(() => checkPollAction({ ...base, action, me: OTHER }), /Only the poll's owner/);
   }
@@ -119,11 +108,11 @@ test('checks: on mainnet a token off the verified list needs the risk box', () =
 });
 
 test('a poll whose set-up is not proven says so, and new polls on mainnet are paused while the newest build can\'t prove it', async () => {
-  const calm = { announcedAt: 0, allowedUntil: 0 };
-  assert.equal(describePoll(poll.settings, calm, 1).lines[0], RESULTS_NOTE);
-  assert.ok(!describePoll(poll.settings, calm, 1, true).lines.includes(RESULTS_NOTE));
+  assert.equal(describePoll(poll.settings)[0], RESULTS_NOTE);
+  assert.ok(!describePoll(poll.settings, true).includes(RESULTS_NOTE));
   assert.match(RESULTS_NOTE, /only as honest as whoever made it/);
   assert.equal(provesSetup('bc3ed99e6ed6f556aa962814537f2911816e0e8d80af73985c3c9181b06fcbd0'), false);
+  assert.equal(provesSetup(TEMPLATE_SHA256), true);
   assert.equal(provesSetup('00'.repeat(32)), false, 'unknown code never counts');
   assert.equal(NEW_POLLS_ON_MAINNET, provesSetup(TEMPLATE_SHA256));
   if (NEW_POLLS_ON_MAINNET) return;

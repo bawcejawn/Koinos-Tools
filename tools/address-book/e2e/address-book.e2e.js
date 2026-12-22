@@ -125,12 +125,16 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#deal-list'), /Wallet age\s*less than a day \(since \d{4}-\d\d-\d\d\)\s*Last active\s*\d{4}-\d\d-\d\d\s*Scam reports\s*none on our checked list/);
     assert.equal(await page.inputValue('#entry-address'), A, 'the checked address is ready to save');
 
+    assert.equal(await page.isVisible('#entry-label'), false, 'one job at a time');
+    await page.click('#keep');
     await page.fill('#entry-label', 'Alice <b>x</b>');
     await page.check('#entry-watch');
     await page.click('#save');
     assert.match(await page.textContent('#book-status'), /Saved "Alice <b>x<\/b>"/);
     assert.equal(await page.locator('#entries b').count(), 0, 'names are shown as text');
 
+    assert.equal(await page.textContent('#book-count'), '1 saved');
+    await page.click('#jobs [data-pane="check"]');
     await page.fill('#target', NOBODY);
     await check();
     assert.match(await page.textContent('#findings'), /Nobody has ever used this address/);
@@ -139,6 +143,7 @@ test('address book on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.reload();
     assert.match(await page.textContent('#entries'), new RegExp(`Alice <b>x</b>[\\s\\S]*${A}`));
     await useNode();
+    await page.click('#jobs [data-pane="book"]');
     await page.click('#refresh');
     await page.waitForFunction(() => /Watch list read:|Could not/.test(document.querySelector('#book-status')?.textContent ?? ''), null, { timeout: 60_000 });
     assert.match(await page.textContent('#book-status'), /Watch list read:/);

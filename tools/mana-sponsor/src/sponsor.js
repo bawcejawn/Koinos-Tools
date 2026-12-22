@@ -321,7 +321,8 @@ export async function readStation({ provider, nodeUrl, legacy = LEGACY_STATIONS 
   // its spender could take the station's KOIN, and so its Mana, or anything sent to it. Our set-up refuses such an
   // address, but a station set up by hand may have one (audit 2026-12-22).
   const allowances = await checkStationAllowances(provider, address, { info, prices, mainnet: isMainnetChainId(chainId) });
-  if (allowances.rows.length) return { ...base, info, upgrade, reason: allowanceDanger(allowances.rows) };
+  // flagged: the owner may still open it, to take its KOIN out (Withdraw only); nobody else may (audit 2026-12-22).
+  if (allowances.rows.length) return { ...base, info, upgrade, prices, flagged: true, reason: allowanceDanger(allowances.rows) };
   const allowanceWarning = allowances.complete ? '' : ALLOWANCE_UNCHECKED;
   return { ...base, proven: true, info, prices, upgrade, upgradeText: said.text, upgradeLevel: said.level, allowanceWarning };
 }

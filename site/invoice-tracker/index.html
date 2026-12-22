@@ -20,6 +20,7 @@
   <meta name="description" content="For freelancers and small shops: make an invoice or receipt to print or send, with or without crypto (a Pay me link is optional), and keep a list of the ones you sent, with due dates and paid or unpaid read from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <link rel="stylesheet" href="invoice.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -61,20 +62,14 @@
       save: nothing is sent to a server, and only a random request number goes on the chain.</p>
 
     <section aria-label="New invoice" class="no-print">
-      <h2>New invoice</h2>
+      <h2>Who owes you, and for what?</h2>
+      <div class="try-it">
+      <div id="invoice-form">
       <div class="form">
-        <label for="number">Invoice number</label>
-        <input id="number" type="text" maxlength="40" autocomplete="off">
         <label for="from">Your name or business</label>
         <input id="from" type="text" maxlength="120" autocomplete="organization">
         <label for="bill-to">Bill to</label>
         <input id="bill-to" type="text" maxlength="120" autocomplete="off" placeholder="Sam's Bakery">
-        <label for="currency">Currency</label>
-        <input id="currency" type="text" maxlength="12" value="USD" autocomplete="off">
-        <label for="issued">Invoice date</label>
-        <input id="issued" type="date">
-        <label for="due">Due date (optional)</label>
-        <input id="due" type="date">
       </div>
       <table class="table invoice-lines">
         <thead><tr><th>What</th><th>Qty</th><th>Price each</th><th></th></tr></thead>
@@ -82,9 +77,22 @@
       </table>
       <p><button type="button" id="add-line" class="secondary">Add a line</button> <strong>Total: <span id="total">0.00</span></strong></p>
       <div class="form">
-        <label for="note">Note (optional)</label>
-        <input id="note" type="text" maxlength="300" autocomplete="off" placeholder="Thank you! Bank details: ...">
+        <label for="due">Pay by (optional)</label>
+        <input id="due" type="date">
       </div>
+      <details id="more-box">
+        <summary>Note, currency, number and date</summary>
+        <div class="form">
+          <label for="note">Note (optional)</label>
+          <input id="note" type="text" maxlength="300" autocomplete="off" placeholder="Thank you! Bank details: ...">
+          <label for="currency">Currency</label>
+          <input id="currency" type="text" maxlength="12" value="USD" autocomplete="off">
+          <label for="number">Invoice number</label>
+          <input id="number" type="text" maxlength="40" autocomplete="off">
+          <label for="issued">Invoice date</label>
+          <input id="issued" type="date">
+        </div>
+      </details>
       <details class="advanced" id="koin-box">
         <summary>Get paid in KOIN (optional)</summary>
         <div class="form">
@@ -97,6 +105,12 @@
       </details>
       <p><button type="button" id="save">Save invoice</button></p>
       <p id="status" class="result" role="status" aria-live="polite"></p>
+      </div>
+      <figure id="look" class="sample live" data-typed="Your invoice so far" aria-label="What your invoice will look like">
+        <figcaption class="sample-tag">Example invoice</figcaption>
+        <div id="look-paper" class="paper"></div>
+      </figure>
+      </div>
     </section>
 
     <section id="paper-box" aria-label="The invoice" hidden>

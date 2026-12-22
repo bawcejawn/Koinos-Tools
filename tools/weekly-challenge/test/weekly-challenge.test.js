@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  AFP_BASKETS, AFP_POOL, DAY_MS, GOALS, KEEP_RESULTS, KOINDX_SWAP, NAMESERVICE, STANDARD, daysOf, goalById, goalFor,
+  AFP_BASKETS, AFP_POOL, DAY_MS, GOALS, KEEP_RESULTS, KOINDX_SWAP, NAMESERVICE, STANDARD, comingUp, daysOf, goalById, goalFor,
   niceTarget, progress, readChallenge, said, setChallenge, shareLine, weekDates, weekOf, paceOf,
 } from '../src/weekly-challenge.js';
 import { run } from '../src/cli.js';
@@ -184,4 +184,10 @@ test('the CLI: no file yet, then the same week kept, a damaged earlier file, and
   writeFileSync(join(dir, 'broken.json'), '{');
   run(['--week', join(dir, 'broken.json')], { now: NOW, log });
   assert.ok(logs.some((l) => /This week on Koinos file is damaged/.test(l)));
+});
+
+test('coming up: the next weeks, in turn, each starting on its Monday', () => {
+  const next = comingUp(WEEK);
+  assert.deepEqual(next.map((c) => c.starts), ['2026-12-14', '2026-12-21', '2026-12-28']);
+  for (const c of next) assert.equal(c.goal, goalFor(c.week));
 });

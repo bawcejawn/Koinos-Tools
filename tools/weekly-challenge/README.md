@@ -20,4 +20,4 @@ Page: https://koinos-tools.pages.dev/weekly-challenge/
 ## Tests
 
 - `npm test`: the rules (`test/weekly-challenge.test.js`) and the page's safety checks (`test/site.test.js`).
-- `npm run test:weekly-challenge` (Playwright's Chromium): the page in a real browser, with known files: goal, bar, help buttons, past weeks, a missing file.
+- `npm run test:weekly-challenge` (Playwright's Chromium): the page in a real browser, with known files: goal, bar, help buttons, past weeks, a missing file (the goal and its buttons still show, with no made-up count).

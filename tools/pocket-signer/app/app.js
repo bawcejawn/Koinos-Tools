@@ -9,6 +9,7 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
+import { checkedTokens, plainActions } from './lib/tools/pocket-signer/src/plain-action.js';
 import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, receiverWarnings, recentOwnHistory, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
 import { decodeTokenEvent, readHistoryPage } from './lib/tools/wallet-history/src/history.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
@@ -40,8 +41,6 @@ if (location.origin !== POCKET_ORIGIN && !['127.0.0.1', 'localhost'].includes(lo
 const opener = window.opener;
 const LINKED = Boolean(opener);
 if (!LINKED) $('page').hidden = false;
-
-$('origin-name').textContent = location.origin;
 
 let session = null;
 let idle = null;
@@ -198,6 +197,7 @@ function show(connected) {
   $('open-card').hidden = connected;
   showSaved();
   for (const id of ['wallet-card', 'send-card', 'proof-card']) $(id).hidden = !connected;
+  document.body.classList.toggle('key-open', connected); // a key is open: no first-screen pills
   if (!connected) $('check-card').hidden = true;
 }
 
@@ -216,7 +216,8 @@ function clearSendForm() {
   say('check-status', '');
   $('send-done').hidden = true;
   $('explorer-link').href = '#';
-  for (const id of ['check-summary', 'check-ops', 'check-warnings']) $(id).replaceChildren();
+  for (const id of ['check-summary', 'check-ops', 'check-warnings', 'check-headline']) $(id).replaceChildren();
+  for (const id of ['check-who', 'check-note']) $(id).hidden = true;
   $('verdict').textContent = '';
   $('check-mana').textContent = '';
   $('risk-ok').checked = false;
@@ -268,10 +269,15 @@ function disconnect(why = '', { forget = false } = {}) {
   showSaved();
   show(false);
   say('open-status', why);
+  const wasShared = LINK.shared;
   if (LINK.shared) {
     LINK.shared = false;
     post({ type: 'disconnected' });
   }
+  const siteOpen = Boolean(opener && !opener.closed);
+  if (LINK.origin) $('link-state').textContent = !siteOpen ? 'tab was closed' : LINK.asks.length ? 'wants to connect' : 'is not connected';
+  if (LINK.asks.length && siteOpen) say('link-status', 'Step 1 of 2: open your key below.');
+  else if (LINK.origin && wasShared) say('link-status', siteOpen ? `Disconnected. ${LINK.name} was told; it no longer has your address from this tab.` : 'Disconnected.');
   showShare();
 }
 
@@ -297,7 +303,7 @@ function showBackupNeed() {
   $('copy-address').disabled = Boolean(session && needsBackup);
   $('idle-note').textContent = session && needsBackup
     ? 'This new key has no backup yet. If this tab closes, stays quiet for 5 minutes, or is left in the background for more than a minute, the key is gone for good.'
-    : 'Disconnects by itself after 5 minutes with no taps.';
+    : 'Disconnect, closing this tab or 5 minutes with no taps wipe the key from this tab.';
   showShare();
 }
 function backedUp() {
@@ -321,6 +327,7 @@ function connect(newSession, note = '', { fresh = false } = {}) {
   showTokenInfo();
   // The same key, shared with this same site earlier in this tab: no Share step again.
   if (LINK.origin && sharedBefore(LINK.origin, session.address)) shareNow({ again: true });
+  else if (LINK.asks.length) say('link-status', 'Step 2 of 2: share your address below.');
   showBackupNeed();
 }
 
@@ -397,7 +404,7 @@ function showSaved() {
   $('saved-box').hidden = !saved;
   $('saved-address').textContent = saved?.address ?? '';
   $('save-fingerprint').disabled = !possible;
-  $('fingerprint-box').hidden = !possible; // no passkey support here: no offer that cannot work
+  $('fingerprint-box').hidden = !possible || !session; // no passkey support here: no offer that cannot work
   // Plain to find (Carl, 2026-12-09): a tip before the key is open, the offer in plain view after.
   $('fingerprint-tip').hidden = Boolean(saved) || !possible;
   const thisOne = Boolean(saved && session && saved.address === session.address);
@@ -679,15 +686,26 @@ async function showCheck(prepared, url) {
   $('verdict').textContent = 'Reading the transaction…';
   $('check-ops').replaceChildren();
   $('check-warnings').replaceChildren();
-  // Said in our own words: for a send built here, the amount, where it goes and the public note; for a page's
-  // request, who asks. The explainer below says what the transaction does.
+  $('check-details').open = false;
+  // Said in our own words, big, first (scoreboard 2026-12-22): for a send built here, the amount, where it goes and
+  // the public note; for a page's request, one sentence per action once it is read (below), and who asks.
+  // Everything else (the token, balances, raw fields, who pays the Mana) goes under "Every detail".
+  $('check-who').hidden = !prepared.who;
+  $('check-who').textContent = prepared.who ?? '';
+  $('check-note').hidden = !prepared.twiceNote;
+  $('check-note').textContent = prepared.twiceNote ?? '';
+  $('check-headline').replaceChildren(...(prepared.summary
+    ? [li('Reading what it does…')]
+    : [
+      li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
+      ...(prepared.note ? [li(`Note (public forever): ${prepared.note}`)] : []),
+    ]));
   $('check-summary').replaceChildren(...(prepared.summary
     ? prepared.summary.map((t) => li(t))
     : [
-      li(`You send ${prepared.shown.amount} ${prepared.shown.symbol} to ${prepared.shown.to}.`),
       li(`Token: ${prepared.shown.symbol} (${prepared.shown.token}), ${prepared.shown.decimals} decimals.`),
       li(`Your balance: ${prepared.shown.balance} ${prepared.shown.symbol} now, ${prepared.shown.after} ${prepared.shown.symbol} after.`),
-      li(prepared.note ? `Note (public forever): ${prepared.note}` : 'No note.'),
+      ...(prepared.note ? [] : [li('No note.')]),
     ]));
   $('check-mana').textContent = prepared.summary
     ? `Network: ${prepared.network === 'mainnet' ? 'Koinos mainnet' : 'a test chain'}. Mana: at most ${formatAmount(prepared.rcLimit, 8)} (it uses only what it needs).`
@@ -726,18 +744,44 @@ async function showCheck(prepared, url) {
     }
     // The verdict counts everything above, your own send's checks too, so it never reads calmer than the warnings
     // under it.
-    const own = prepared.tokenWarnings ?? [];
+    // A page's request: one plain sentence per action, from our own checked lists only (src/plain-action.js).
+    // Another receiver, coins from another wallet or a token we do not know come back as flags, shown in red.
+    let plainAll = prepared.kind !== 'app';
+    const flags = [];
+    if (prepared.kind === 'app') {
+      const tokens = checkedTokens(await loadTokenList() ?? BUILT_IN_LIST);
+      if (pending !== prepared) return;
+      const p = await plainActions(r.operations, { me: session?.address, tokens, network: prepared.network });
+      if (pending !== prepared) return;
+      plainAll = p.all;
+      const many = r.operations.length > 1;
+      $('check-headline').replaceChildren(...p.lines.map((line, i) => {
+        const n = many ? `${i + 1}. ` : '';
+        // No sentence: a fixed line, never the explainer's text (it can carry a name a token's creator chose).
+        const item = li(line ? `${n}${line.text}` : `${many ? `Action ${i + 1}: ` : ''}Pocket Signer cannot put this into plain words. Read Every detail below.`);
+        if (!line || line.flags.some((f) => f.level === 'danger') || r.operations[i].warnings.some((w) => w.level === 'danger')) item.classList.add('bad');
+        return item;
+      }));
+      for (const line of p.lines) if (line) flags.push(...line.flags);
+      if (flags.some((f) => f.level === 'danger')) opDanger = true;
+    }
+    const own = [...(prepared.tokenWarnings ?? []), ...flags];
     const verdict = verdictOf([...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false);
     $('verdict').className = `verdict ${verdict.level}`;
-    $('verdict').textContent = verdict.text;
+    // In this box the plain sentence (the amounts and addresses) sits above the verdict, not below it.
+    // (When an action has no sentence, they are below, under Every detail, which then opens.)
+    $('verdict').textContent = plainAll ? verdict.text.replace(/the amounts and addresses below\.$/, 'the amounts and addresses above.') : verdict.text.replace(/the amounts and addresses below\.$/, 'the amounts and addresses under Every detail below.');
     // Every detail the box could read, under each action (security review 2026-12-22): for a pool swap or a game
     // call, who gets the coins and how many is in these details, not in the one-line text.
     $('check-ops').replaceChildren(...r.operations.map((op) => opItem(op, prepared.kind === 'app')));
     opDanger ||= own.some((w) => w.level === 'danger');
     const warnings = [...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
     $('check-warnings').replaceChildren(...warnings.map((w) => li(w.text, w.level)));
+    // The details open by themselves when a warning needs them, or when an action could not be put into words.
+    $('check-details').open = !plainAll || warnings.length > 0;
     blocked ||= r.findings.some((f) => f.where === 'header' && f.level === 'danger');
   } catch (e) {
+    $('check-details').open = true;
     $('verdict').textContent = `This transaction could not be explained (${plain(e)}). Press Cancel.`;
     blocked = true;
   }
@@ -745,6 +789,7 @@ async function showCheck(prepared, url) {
   prepared.blocked = blocked;
   prepared.opDanger = opDanger;
   if (blocked) {
+    $('check-details').open = true;
     $('sign').textContent = 'Cannot sign';
     say('check-status', 'What would be signed does not match what is shown, or it could not be checked. Nothing was signed.', 'bad');
     return;
@@ -862,7 +907,7 @@ function showShare() {
   $('share-card').hidden = !asking;
   $('share-yes').disabled = !session || needsBackup;
   $('share-needs-key').hidden = Boolean(session) && !needsBackup;
-  $('share-needs-key').textContent = session && needsBackup ? 'Save this new key\'s backup first (under "Save a backup of this key"), then share.' : 'Open your key below first.';
+  $('share-needs-key').textContent = session && needsBackup ? 'Save this new key\'s backup first (under "Save a backup of this key"), then share.' : 'Step 1 first: open your key above.';
 }
 
 function hello() {
@@ -887,10 +932,12 @@ function linkUp(origin) {
   LINK.origin = origin;
   LINK.name = siteName(origin);
   $('link-name').textContent = LINK.name;
+  $('share-site').textContent = LINK.name;
+  $('share-site2').textContent = LINK.name;
   $('link-origin').textContent = origin;
   $('link-card').hidden = false;
   $('page').hidden = false;
-  say('link-status', `Open your key below, then go back to the ${LINK.name} tab.`);
+  say('link-status', session ? '' : 'Open your key below.');
   // A key opened before the site's first message: the same key shared with it earlier in this tab needs no Share.
   if (session && sharedBefore(origin, session.address)) shareNow({ again: true });
 }
@@ -928,9 +975,9 @@ async function showRequest(m) {
       chainIds,
       network: isMainnetChainId(c.chainId) ? 'mainnet' : 'test',
       rcLimit: BigInt(tx.header.rc_limit),
+      who: `${LINK.name} (${LINK.origin}) asks you to sign this.`,
+      twiceNote: 'Each signature is a real transaction the site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
       summary: [
-        `${LINK.name} (${LINK.origin}) asks you to sign this.`,
-        'Each signature is a real transaction this site could send. Some pages ask twice (a Mana check, then the send): sign both only if you are happy for it to go through.',
         `Mana paid by: ${tx.header.payer}${tx.header.payer === s.address ? ' (you)' : ''}.`,
       ],
     });
@@ -960,9 +1007,11 @@ function onLinkMessage(event) {
       return;
     }
     if (LINK.asks.length < 5) LINK.asks.push(m.id);
+    $('link-state').textContent = 'wants to connect';
     hideBack();
     showShare();
-    say('link-status', `${LINK.name} asks for your address.`);
+    // Two steps, said once each: this line is step 1, the Share card is step 2.
+    say('link-status', session ? 'Step 2 of 2: share your address below.' : 'Step 1 of 2: open your key below.');
     return;
   }
   if (m.type === 'cancel') {
@@ -987,13 +1036,14 @@ function onLinkMessage(event) {
 function shareNow({ again = false } = {}) {
   if (!session || !LINK.origin || needsBackup) return;
   LINK.shared = true;
+  $('link-state').textContent = 'is connected';
   rememberShare(LINK.origin, session.address);
   for (const id of LINK.asks) reply(id, 'accounts', { accounts: [session.address] });
   LINK.asks = [];
   showShare();
   hello();
   if (!again) {
-    say('link-status', 'Address shared.', 'good');
+    say('link-status', `Address shared with ${LINK.name}. Go back to its tab to carry on.`, 'good');
     showBack();
   } else {
     // Said every time, so the person sees where it went; Disconnect forgets it.
@@ -1006,7 +1056,8 @@ $('share-no').addEventListener('click', () => {
   for (const id of LINK.asks) reply(id, 'refused', { message: 'You chose not to share your address. Nothing was shared.' });
   LINK.asks = [];
   showShare();
-  say('link-status', 'Not shared.');
+  $('link-state').textContent = 'is not connected';
+  say('link-status', `You chose not to share. ${LINK.name} got nothing. You can still use Pocket Signer here.`);
 });
 
 // ---- Fewer taps for a linked site: its request first, and a way back ----
@@ -1067,7 +1118,10 @@ if (LINKED) {
     if (opener.closed) {
       clearInterval(LINK.timer);
       hideBack();
-      if (LINK.origin) say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
+      if (LINK.origin) {
+        $('link-state').textContent = 'tab was closed';
+        say('link-status', `The ${LINK.name} tab was closed. You can still use Pocket Signer here.`);
+      }
       return;
     }
     hello();

@@ -1,0 +1,707 @@
+{
+  "methods": {
+    "get_info": {
+      "argument": "dao_wallet.empty_object",
+      "return": "dao_wallet.info",
+      "description": "The template, the rules and how many proposals there are",
+      "entry_point": 3179243600,
+      "read_only": true,
+      "entry-point": "0xbd7f6850",
+      "read-only": true
+    },
+    "get_proposal": {
+      "argument": "dao_wallet.id_args",
+      "return": "dao_wallet.proposal",
+      "description": "One proposal: its payment, its votes and its result now",
+      "entry_point": 2869724812,
+      "read_only": true,
+      "entry-point": "0xab0c868c",
+      "read-only": true
+    },
+    "get_proposals": {
+      "argument": "dao_wallet.list_args",
+      "return": "dao_wallet.proposals",
+      "description": "Proposals by number (up to 50); start 0 = from the first or the newest",
+      "entry_point": 3561794065,
+      "read_only": true,
+      "entry-point": "0xd44caa11",
+      "read-only": true
+    },
+    "get_ballot": {
+      "argument": "dao_wallet.voter_args",
+      "return": "dao_wallet.ballot",
+      "description": "One wallet's vote on a proposal and the tokens it locked",
+      "entry_point": 4088062012,
+      "read_only": true,
+      "entry-point": "0xf3aae03c",
+      "read-only": true
+    },
+    "get_locked": {
+      "argument": "dao_wallet.address_args",
+      "return": "dao_wallet.uint64",
+      "description": "How much of a token is locked for votes (never part of the treasury)",
+      "entry_point": 3631009359,
+      "read_only": true,
+      "entry-point": "0xd86cce4f",
+      "read-only": true
+    },
+    "get_spending": {
+      "argument": "dao_wallet.address_args",
+      "return": "dao_wallet.spending",
+      "description": "Payments of a token in the last 30 days",
+      "entry_point": 1567367418,
+      "read_only": true,
+      "entry-point": "0x5d6c20fa",
+      "read-only": true
+    },
+    "initialize": {
+      "argument": "dao_wallet.initialize_args",
+      "return": "dao_wallet.empty_object",
+      "description": "Once, in the upload transaction: refuses an address that holds data from other code, fixes the rules and records the set-up",
+      "entry_point": 1192148610,
+      "read_only": false,
+      "entry-point": "0x470ebe82",
+      "read-only": false
+    },
+    "propose": {
+      "argument": "dao_wallet.propose_args",
+      "return": "dao_wallet.proposal",
+      "description": "Holders of at least the threshold: start a vote on one payment",
+      "entry_point": 316636942,
+      "read_only": false,
+      "entry-point": "0x12df7f0e",
+      "read-only": false
+    },
+    "vote": {
+      "argument": "dao_wallet.vote_args",
+      "return": "dao_wallet.ballot",
+      "description": "Lock tokens on a proposal and vote yes, no or abstain while voting is open; during the waiting time after a passed vote, only no (tokens stay locked until the waiting time ends)",
+      "entry_point": 2871477364,
+      "read_only": false,
+      "entry-point": "0xab274474",
+      "read-only": false
+    },
+    "withdraw": {
+      "argument": "dao_wallet.voter_args",
+      "return": "dao_wallet.ballot",
+      "description": "Take your locked tokens back: before the end (your vote goes too), or once the waiting time is over (anyone can send them back to you)",
+      "entry_point": 3262063323,
+      "read_only": false,
+      "entry-point": "0xc26f22db",
+      "read-only": false
+    },
+    "pay": {
+      "argument": "dao_wallet.id_args",
+      "return": "dao_wallet.proposal",
+      "description": "Anyone, after a passed vote and its waiting time: send exactly the payment it named, once",
+      "entry_point": 2471528237,
+      "read_only": false,
+      "entry-point": "0x9350872d",
+      "read-only": false
+    }
+  },
+  "events": {
+    "dao_wallet.proposal_event": {
+      "type": "dao_wallet.proposal",
+      "argument": "dao_wallet.proposal"
+    },
+    "dao_wallet.vote_event": {
+      "type": "dao_wallet.vote_event",
+      "argument": "dao_wallet.vote_event"
+    },
+    "dao_wallet.paid_event": {
+      "type": "dao_wallet.paid_event",
+      "argument": "dao_wallet.paid_event"
+    }
+  },
+  "koilib_types": {
+    "nested": {
+      "dao_wallet": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "uint64": {
+            "fields": {
+              "value": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "busy_lock": {
+            "fields": {
+              "transaction": {
+                "type": "bytes",
+                "id": 1
+              }
+            }
+          },
+          "balance_of_args": {
+            "fields": {
+              "owner": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "transfer_args": {
+            "fields": {
+              "from": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "value": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "memo": {
+                "type": "string",
+                "id": 4
+              }
+            }
+          },
+          "address_args": {
+            "fields": {
+              "address": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "initialize_args": {
+            "fields": {
+              "name": {
+                "type": "string",
+                "id": 1
+              },
+              "token": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "proposal_threshold": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "quorum": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_days": {
+                "type": "uint32",
+                "id": 5
+              },
+              "max_days": {
+                "type": "uint32",
+                "id": 6
+              },
+              "pass_bps": {
+                "type": "uint32",
+                "id": 7
+              },
+              "delay_hours": {
+                "type": "uint32",
+                "id": 8
+              },
+              "pay_window_days": {
+                "type": "uint32",
+                "id": 9
+              },
+              "cap_bps": {
+                "type": "uint32",
+                "id": 10
+              },
+              "month_cap_bps": {
+                "type": "uint32",
+                "id": 11
+              }
+            }
+          },
+          "info": {
+            "fields": {
+              "template": {
+                "type": "string",
+                "id": 1
+              },
+              "name": {
+                "type": "string",
+                "id": 2
+              },
+              "token": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "proposal_threshold": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "quorum": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "min_days": {
+                "type": "uint32",
+                "id": 6
+              },
+              "max_days": {
+                "type": "uint32",
+                "id": 7
+              },
+              "pass_bps": {
+                "type": "uint32",
+                "id": 8
+              },
+              "delay_hours": {
+                "type": "uint32",
+                "id": 9
+              },
+              "pay_window_days": {
+                "type": "uint32",
+                "id": 10
+              },
+              "cap_bps": {
+                "type": "uint32",
+                "id": 11
+              },
+              "month_cap_bps": {
+                "type": "uint32",
+                "id": 12
+              },
+              "proposal_count": {
+                "type": "uint64",
+                "id": 13,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 14
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 15,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "propose_args": {
+            "fields": {
+              "proposer": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "title": {
+                "type": "string",
+                "id": 2
+              },
+              "link": {
+                "type": "string",
+                "id": 3
+              },
+              "start_delay_hours": {
+                "type": "uint32",
+                "id": 4
+              },
+              "days": {
+                "type": "uint32",
+                "id": 5
+              },
+              "pay_token": {
+                "type": "bytes",
+                "id": 6,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "pay_to": {
+                "type": "bytes",
+                "id": 7,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "pay_amount": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "proposal": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "proposer": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "title": {
+                "type": "string",
+                "id": 3
+              },
+              "link": {
+                "type": "string",
+                "id": 4
+              },
+              "start": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "end": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "yes": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "no": {
+                "type": "uint64",
+                "id": 8,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "abstain": {
+                "type": "uint64",
+                "id": 9,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "voters": {
+                "type": "uint32",
+                "id": 10
+              },
+              "result": {
+                "type": "uint32",
+                "id": 11
+              },
+              "created_at": {
+                "type": "uint64",
+                "id": 12,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "pay_token": {
+                "type": "bytes",
+                "id": 13,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "pay_to": {
+                "type": "bytes",
+                "id": 14,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "pay_amount": {
+                "type": "uint64",
+                "id": 15,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "paid": {
+                "type": "bool",
+                "id": 16
+              },
+              "paid_at": {
+                "type": "uint64",
+                "id": 17,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "bond": {
+                "type": "uint64",
+                "id": 18,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "first_end": {
+                "type": "uint64",
+                "id": 19,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "vote_args": {
+            "fields": {
+              "proposal": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "voter": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "choice": {
+                "type": "uint32",
+                "id": 3
+              },
+              "add": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "voter_args": {
+            "fields": {
+              "proposal": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "voter": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              }
+            }
+          },
+          "ballot": {
+            "fields": {
+              "choice": {
+                "type": "uint32",
+                "id": 1
+              },
+              "locked": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "weight": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "locked_until": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "id_args": {
+            "fields": {
+              "id": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "list_args": {
+            "fields": {
+              "start": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "limit": {
+                "type": "uint32",
+                "id": 2
+              },
+              "descending": {
+                "type": "bool",
+                "id": 3
+              }
+            }
+          },
+          "proposals": {
+            "fields": {
+              "proposals": {
+                "type": "proposal",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
+          "payment": {
+            "fields": {
+              "at": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 2,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "spending": {
+            "fields": {
+              "payments": {
+                "type": "payment",
+                "id": 1,
+                "rule": "repeated"
+              }
+            }
+          },
+          "vote_event": {
+            "fields": {
+              "proposal": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "voter": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "choice": {
+                "type": "uint32",
+                "id": 3
+              },
+              "locked": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "paid_event": {
+            "fields": {
+              "proposal": {
+                "type": "uint64",
+                "id": 1,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "token": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "to": {
+                "type": "bytes",
+                "id": 3,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 4,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

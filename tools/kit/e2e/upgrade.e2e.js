@@ -352,10 +352,11 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       const keys = { [O]: owner, [upgrader.getAddress()]: upgrader };
       await page.exposeFunction('__testSign', async (address, txJson) => JSON.parse(JSON.stringify(await keys[address].signTransaction(JSON.parse(txJson)))));
       const accounts = JSON.stringify([{ name: 'KT owner', address: O }, { name: 'KT upgrades', address: upgrader.getAddress() }]);
-      await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+      const relayKondor = () => page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
         contentType: 'text/javascript',
         body: `window.kondor = { getAccounts: async () => ${accounts}, getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }) };`,
       }));
+      await relayKondor();
       const textIs = async (sel, re, timeout = 120_000) => {
         try {
           await page.waitForFunction(([q, r]) => new RegExp(r).test(document.querySelector(q)?.textContent ?? ''), [sel, re.source], { timeout });
@@ -374,6 +375,29 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
       await textIs('#upgrade-panel', /upgrade/i);
       const panelButton = (action) => page.locator(`#upgrade-panel button[data-upgrade-action="${action}"]`);
       await panelButton('announce').waitFor({ state: 'visible' });
+      // A block that reverted the step, then one that can't be read: the page never says Done. (The browser gets a changed
+      // receipt; on the chain the steps do land, so each is undone below.)
+      const receipts = (change) => page.route(nodeUrl.replace(/\/?$/, '/**'), async (route) => {
+        if (!route.request().postData()?.includes('block_store.get_blocks_by_height')) return route.fallback();
+        return change(route);
+      });
+      await receipts(async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        for (const b of json.result?.block_items ?? []) for (const r of b.receipt?.transaction_receipts ?? []) Object.assign(r, { reverted: true, logs: ['transaction reverted: insufficient rc'] });
+        return route.fulfill({ response, json });
+      });
+      await panelButton('announce').click();
+      await textIs('#upgrade-panel', /It failed on chain, so nothing changed .*insufficient rc/);
+      assert.doesNotMatch(await page.textContent('#upgrade-panel'), /Done/);
+      await page.unrouteAll();
+      await relayKondor();
+      await receipts((route) => route.abort());
+      await panelButton('cancel').click();
+      await textIs('#upgrade-panel', /It was sent \(transaction 0x[0-9a-f]+\), but the result is not confirmed/);
+      assert.doesNotMatch(await page.textContent('#upgrade-panel'), /Done|Check your internet/);
+      await page.unrouteAll();
+      await relayKondor();
       await panelButton('announce').click();
       await textIs('#upgrade-panel', /Done \(block \d+\)/);
       assert.equal((await readUpgrade({ provider, contract: S, abi: MANA_SPONSOR_ABI })).pendingHash, station.TEMPLATE_SHA256);

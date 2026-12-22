@@ -61,10 +61,13 @@ test('guide: arrow keys move between tabs and wrap around', async () => {
   assert.equal(nextTab(1, 3, 'a'), null);
 });
 
-test('guide: four tabs, each tab points at a real panel, and every copy button has its text', () => {
+test('guide: one question with two answers, the rest folded; each tab points at a real panel, and every copy button has its text', () => {
   const page = read('site/local-chain/index.html');
   const tabs = [...page.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
-  assert.deepEqual(tabs.map((m) => m[1]), ['tab-have', 'tab-need', 'tab-fix', 'tab-unix']);
+  assert.deepEqual(tabs.map((m) => m[1]), ['tab-have', 'tab-need']);
+  assert.match(page, /<h2>Do you have Docker on this computer\?<\/h2>/);
+  const more = page.match(/<details class="dev-else">[\s\S]*?<\/details>/)[0];
+  for (const id of ['unix-first', 'unix-again', 'unix-fund', 'fix-machine-config', 'fix-sfc']) assert.match(more, new RegExp(`<pre id="${id}">`), `${id} is still on the page`);
   for (const [, tab, panel] of tabs) {
     assert.match(page, new RegExp(`role="tabpanel" id="${panel}" aria-labelledby="${tab}"`));
   }

@@ -81,4 +81,19 @@ window.addEventListener('afterprint', () => {
 const box = $('lessons');
 for (const lesson of LESSONS) box.append(lessonCard(lesson));
 $('print-all').addEventListener('click', () => printOnly(null));
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' });
+
+// Three tiles first; the lesson picked opens under them. Folded lessons are hidden on screen only, never on paper.
+const ICONS = ['👛', '🕵️', '🎲'];
+function open(id, { scroll = false } = {}) {
+  for (const card of document.querySelectorAll('.lesson')) card.classList.toggle('folded', card.id !== id);
+  for (const t of $('lesson-tiles').children) t.setAttribute('aria-pressed', String(t.dataset.lesson === id));
+  if (scroll) document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+for (const [i, lesson] of LESSONS.entries()) {
+  const tile = el('button', { type: 'button', class: 'path-tile', 'data-lesson': lesson.id, 'aria-pressed': 'false' },
+    el('span', { class: 'path-icon', 'aria-hidden': 'true', text: ICONS[i] ?? '🍎' }), el('strong', { text: `${lesson.number}. ${lesson.title}` }), el('span', { text: lesson.goal }));
+  tile.addEventListener('click', () => open(lesson.id, { scroll: true }));
+  $('lesson-tiles').append(tile);
+}
+const linked = LESSONS.find((l) => l.id === location.hash.slice(1));
+open(linked?.id ?? null, { scroll: Boolean(linked) });

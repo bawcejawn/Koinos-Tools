@@ -31,8 +31,7 @@
 .finding-links a { margin-right: 0; white-space: normal; overflow-wrap: anywhere; }
 .finding-links a.button { padding: .45rem .9rem; font-size: .92rem; }
 .more-findings { margin: 1rem 0; }
-#example-fix,
-#example-clean {
+#example-fix {
   min-height: 44px;
 }
 @media (max-width: 420px) {

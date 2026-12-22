@@ -20,6 +20,7 @@
   <meta name="description" content="Reviewed contracts for daily check-ins, streaks, badges and leaderboards that every game here reuses, tested on a local chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -46,13 +47,30 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste the game's address (the game shows it).</li>
-      <li>Press <strong>Connect wallet</strong>, or paste a player's address (optional).</li>
-      <li>Press <strong>Show</strong>: the game's top 10 for this week, and the player's streak and badges.</li>
+      <li>Play the example game: check in, sleep a day, post a score.</li>
+      <li>Making a game? Copy the <strong>Code example</strong> into it.</li>
+      <li>Playing one? Paste the game's address (the game shows it), and your own if you like, then press <strong>Show</strong>.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
-    <section aria-label="Game kit">
+    <section class="viewer-app dev-app" aria-label="Game kit">
+      <h2>Want streaks and a top 10 in your game?</h2>
+      <p id="where" class="where unsure">🧪 <strong>Practice only for now.</strong> The game kit is not on Koinos mainnet yet. You can try it with fake coins on a <a href="../local-chain/">test chain on your own computer</a>.</p>
+      <div class="practice" aria-label="Example game">
+        <span class="practice-tag">Example game: runs only on this page</span>
+        <p id="practice-says" class="dev-big" role="status" aria-live="polite">Day 1. Check in to start a streak.</p>
+        <div class="dev-row">
+          <button id="practice-check" type="button">Check in</button>
+          <button id="practice-sleep" type="button" class="secondary">Go to tomorrow</button>
+          <button id="practice-skip" type="button" class="secondary">Miss a day</button>
+          <button id="practice-score" type="button" class="secondary">Play for a score</button>
+        </div>
+        <ul id="practice-badges" class="dev-badges" aria-label="Badges"></ul>
+        <h3>Top 10 this week</h3>
+        <ol id="practice-board" class="game-board"></ol>
+      </div>
+
+      <h2>Look up a real game</h2>
       <div class="form">
         <label for="game">Game address</label>
         <input id="game" type="text" placeholder="1... (the game contract)" autocomplete="off" spellcheck="false" maxlength="40">

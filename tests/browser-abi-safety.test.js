@@ -33,6 +33,7 @@ const REVIEWED = {
   'tools/token-launch/src/splitter.js': 'TAX_SPLITTER_ABI only, generated in this repo (tools/token-launch/src/splitter-abi.js, checked by its tests)',
   'tools/cross-chain-swap/src/koinos.js': 'HTLC_ABI (generated from tools/cross-chain-swap/contract/messages.js), FEE_HTLC_ABI (tools/cross-chain-swap/src/fee-abi.js: HTLC_ABI plus fixed fields, checked by test/fee-lock.test.js) and the escrow\'s TOKEN_APPROVE_ABI, all in the code',
   'tools/dao-voting/src/dao.js': 'DAO_VOTING_ABI (generated from tools/dao-voting/contract/messages.js) and the escrow\'s TOKEN_APPROVE_ABI, both in the code',
+  'tools/dao-wallet/src/dao-wallet.js': 'DAO_WALLET_ABI (generated from tools/dao-wallet/contract/messages.js), the escrow\'s TOKEN_APPROVE_ABI and koilib\'s built-in token ABI, all in the code',
   'tools/token-lock/src/lock.js': 'TOKEN_LOCK_ABI (generated in this repo, tools/token-lock/src/abi.js, checked by its tests) and koilib\'s own utils.tokenAbi only',
   'tools/multisig/src/multisig.js': 'MULTISIG_ABI (generated in this repo, tools/multisig/src/abi.js, checked by its tests) and koilib\'s own utils.tokenAbi only; other calls in a proposal are shown as unknown, never decoded',
   'tools/community-polls/src/polls.js': 'POLLS_ABI only, generated in this repo (tools/community-polls/src/abi.js, checked by its tests)',
