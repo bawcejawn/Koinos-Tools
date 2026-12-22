@@ -2,7 +2,7 @@
 // seeded fairly from Koinos blocks. No wallet, nothing sent anywhere.
 //
 //   1. The organizer types the players and locks them: fingerprint = SHA-256("koinos-bracket v1\n" + the sorted
-//      names, one per line) and a start block about a minute ahead. They post both before that block exists.
+//      names, one per line) and a start block about 3 minutes ahead. They post both before that block exists.
 //   2. Once the 5 blocks from the start block are irreversible, the seeding is a shuffle of the players with the
 //      raffle's unbiased number stream (WinFairly v1 stream, see draw.js), seeded from the fingerprint and those
 //      block ids: seed 1 is the first name, and so on. Nobody can pick who meets whom.
@@ -16,7 +16,7 @@ export const BRACKET_SPEC = 'koinos-bracket v1';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 128;
 export const MAX_NAME = 60;
-export const START_DELAY = 20;
+export const START_DELAY = 60;
 export const BYE = null;
 
 const utf8 = (s) => new TextEncoder().encode(s);
@@ -186,5 +186,6 @@ export function lockMessage({ fingerprint, start, count }) {
     `Fingerprint: ${fingerprint}`,
     `Start block: ${start}`,
     'Nobody can pick who meets whom: the seeding comes from blocks that do not exist yet.',
+    'Posted after that block already exists? Then ask for a new draw.',
   ].join('\n');
 }
