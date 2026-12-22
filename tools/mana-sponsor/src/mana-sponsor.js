@@ -126,17 +126,23 @@ export function waysToGetMana({ open, prices = [], ownerShort = '', stop = '', p
   ];
 }
 
-/** What is left today for a wallet on the list, after the station's own daily caps for free wallets and gifts. */
-function listMana(plan, info, nowMs) {
+/**
+ * What is left today for a wallet on the list, worked out like the contract (senderPays): its own Mana and its gift
+ * are counted apart, each under what it used and under the station's daily cap for free wallets or gifts.
+ */
+function leftToday(plan, info, nowMs) {
   const r = info?.rules ?? {};
-  const spent = info?.freeDay === Math.floor(nowMs / DAY_MS);
-  const under = (value, cap, used) => {
-    if (cap === undefined) return value;
-    const left = cap - (spent ? used ?? 0n : 0n);
-    return left <= 0n ? 0n : value < left ? value : left;
+  const spent = Number(info?.freeDay ?? 0) === Math.floor(nowMs / DAY_MS); // (the chain's numbers are BigInt)
+  const less = (a, b) => (a > b ? a - b : 0n);
+  const under = (left, cap, used) => {
+    if (cap === undefined) return left;
+    const free = less(cap, spent ? used ?? 0n : 0n);
+    return left < free ? left : free;
   };
-  const base = plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n;
-  const gift = plan.giftUntil > nowMs ? plan.giftPerDay : 0n;
+  const used = plan.usedToday ?? 0n;
+  const giftUsed = (plan.giftUsedToday ?? 0n) < used ? (plan.giftUsedToday ?? 0n) : used;
+  const base = less(plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n, used - giftUsed);
+  const gift = less(plan.giftUntil > nowMs ? plan.giftPerDay : 0n, giftUsed);
   return (plan.paid ? base : under(base, r.freeDayCap, info?.freeUsed)) + under(gift, r.giftDayCap, info?.giftUsed);
 }
 
@@ -168,7 +174,7 @@ export function stationOffer({ open, prices = [], info, rc = 0n, plan = null, op
   if (senderStatus(plan, nowMs) === 'active') {
     const limit = limitToday(plan, nowMs);
     if (usedOfLimit(plan, nowMs) >= limit) return `Your wallet has used its ${mana(limit)} for today here. More tomorrow.`;
-    if (listMana(plan, info, nowMs) === 0n) return `The station's free Mana for today is used up. Your wallet has ${mana(limit)} a day here: more tomorrow.`;
+    if (leftToday(plan, info, nowMs) === 0n) return 'The free Mana this station gives in a day is used up: nothing is left for your wallet right now.';
     return `Your wallet has ${mana(limit)} a day here${plan.contracts?.length ? ', only for the contracts its owner picked' : ''}.`;
   }
   const buy = prices.some(isSelling) ? 'You can buy Mana by the day here.' : '';

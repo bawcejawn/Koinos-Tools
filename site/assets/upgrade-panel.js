@@ -114,11 +114,17 @@ export function mountUpgradePanel(root, opts) {
   async function run(action) {
     if (busy.on) return;
     busy.on = true;
+    let about = '';
     try {
       // Everything below is for this one contract, whatever is picked on the page while the wallet is open.
       const address = opts.contract();
+      about = address;
       const provider = opts.provider();
       const network = opts.network();
+      if (drawn !== address) { // the page moved on and the box still tells about the last contract: show this one first
+        await refresh();
+        throw new Error('Another contract is picked on this page now. Read the lines above, then press again.');
+      }
       const u = last && last.address === address ? last.u : await refresh();
       if (!u || !address || opts.contract() !== address) throw new Error('Pick the contract first.');
       const signerAddress = action === 'accept' ? u.offeredUpgrader : u.upgrader;
@@ -147,7 +153,7 @@ export function mountUpgradePanel(root, opts) {
       // After a send, the words come from the sender itself: "check your internet, try again" would invite a second one.
       const wasSent = e?.revertedInBlock || e?.unconfirmed;
       result.className = 'result bad';
-      result.textContent = wasSent ? e.message : plainError(e);
+      result.textContent = `${about && about !== opts.contract() ? `${about}: ` : ''}${wasSent ? e.message : plainError(e)}`;
       if (wasSent) await refresh();
     } finally {
       busy.on = false;

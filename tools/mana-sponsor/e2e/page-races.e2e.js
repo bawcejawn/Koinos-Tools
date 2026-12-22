@@ -29,7 +29,7 @@ export async function readStation(_, a) {
   await late('read ' + a);
   const s = window.set[a] ?? {};
   return { exists: true, isStation: true, proven: true, knownTemplate: R.TEMPLATE, allowanceWarning: warn ? R.ALLOWANCE_UNCHECKED : '',
-    info: R.normalizeInfo({ template: R.TEMPLATE, owner: '${OWNER}', offered_owner: s.offered, paused: Boolean(s.paused), rules: { max_rc: String(5n * M), gift_day_cap: String(100n * M), sell_cap: String(500n * M) } }),
+    info: R.normalizeInfo({ template: R.TEMPLATE, owner: '${OWNER}', offered_owner: s.offered, paused: Boolean(s.paused), free_day: String(Math.floor(Date.now() / 864e5)), free_used: s.freeGone ? String(100n * M) : '0', rules: { max_rc: String(5n * M), free_day_cap: String(100n * M), gift_day_cap: String(100n * M), sell_cap: String(500n * M) } }),
     prices: [R.normalizePrice({ token: '${TOKEN}', ...Object.fromEntries(Object.entries(R.DEFAULT_PRICES).map(([k, v]) => [k, String(v)])), active: true })] };
 }
 export async function readOpen(_, a) {
@@ -40,7 +40,7 @@ export async function readOpen(_, a) {
 export const readPairs = async () => [];
 export const readTicket = async () => null;
 export const readOpenWallet = async () => R.normalizeOpenWallet({ wallet: 'x', blocked: Boolean(window.set.blocked) });
-export async function readSender() { await late('sender'); return null; }
+export async function readSender(_, a, w) { await late('sender'); return window.set.plan ? R.normalizePlan({ sender: w, ...window.set.plan }) : null; }
 export async function listSenders(_, a) { await late('list ' + a); return a === '${A}' ? [R.normalizePlan({ sender: '${OTHER}', mana_per_day: String(5n * M) })] : []; }
 const quote = async (price) => { await late('quote'); if (window.set.refuse) throw new Error('The station did not answer.'); return { ok: true, price, until: Date.now() + 864e5, terms: '' }; };
 export const quotePlan = () => quote(20000000n);
@@ -200,6 +200,18 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
       assert.doesNotMatch(await page.textContent('#ways > :first-child'), /Any wallet gets/);
       await page.close();
     }
+    const own = await open({ set: { plan: { mana_per_day: String(5e8), until: '0' }, [A]: { open: true, paused: true } }, wallet: OTHER });
+    assert.match(await own.textContent('#ways'), /Not while this station is paused/);
+    await own.evaluate((a) => { window.set[a] = { open: true }; }, A);
+    await press(own, 'look');
+    await ready(own);
+    assert.match(await own.textContent('#offer'), /^Your wallet has 5 Mana a day here/);
+    assert.match(await own.textContent('#ways > :first-child'), /its own Mana here, 5 Mana a day/);
+    await own.evaluate((a) => { window.set[a] = { open: true, freeGone: true }; }, A);
+    await press(own, 'look');
+    await ready(own);
+    assert.match(await own.textContent('#offer'), /nothing is left for your wallet right now/);
+    await own.close();
     const page = await open({ set: { [A]: { open: true } }, wallet: OTHER });
     assert.match(await page.textContent('#ways > :first-child'), /Any wallet gets 60 Mana a day free/);
     await page.close();

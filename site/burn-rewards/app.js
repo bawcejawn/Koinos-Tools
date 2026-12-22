@@ -149,7 +149,7 @@ async function work() {
       el('p', { text: `Over a year: about ${koin(e.rewardFirstYear)} if you never burn again, or ${koin(e.rewardPerYear)} (${formatPpm(e.yieldPpm)}) if you keep burning what turns back.` }),
       el('p', { text: `Your burned KOIN comes back slowly: half of it is KOIN again after about ${formatWait(e.msToHalfBack)}, unless you burn again. VHP that makes no blocks never turns back.` }),
       burn ? el('p', { text: `Burning ${koin(burn)} lowers your most Mana by ${formatAmount(burn, { digits: 2 })} Mana. Mana is what pays for sending things.` }) : null,
-      feePpm ? el('p', { text: `This is after the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` })
+      $('how').value === 'pool' ? el('p', { text: `This is after the pool's ${formatPpm(feePpm)} fee. Pools may also pay out on their own schedule.` })
         : el('p', { text: 'Your own node also needs a computer running all the time, and some KOIN left unburned for Mana.' }),
       e.blocksPerDay < 1 ? el('p', { text: 'Blocks come at random, so some waits are much longer.' }) : null,
       el('details', {}, el('summary', { text: 'How this is worked out' }),

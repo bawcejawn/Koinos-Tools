@@ -204,7 +204,7 @@
     "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js",
     "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js",
     "build:mana-sponsor-contract": "npm ci --prefix tools/mana-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/mana-sponsor/contract",
-    "test:mana-sponsor-page": "npm run build:mana-sponsor-contract && node --test tools/mana-sponsor/e2e/page-races.e2e.js",
+    "test:mana-sponsor-page": "npm run build:mana-sponsor-contract && node --test --test-concurrency=1 tools/mana-sponsor/e2e/page-races.e2e.js tests/e2e/upgrade-box.e2e.js",
     "test:mana-sponsor": "npm run build:mana-sponsor-contract && node --test tools/mana-sponsor/e2e/mana-sponsor.e2e.js",
     "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js",
     "test:dao-wallet": "npm run build:dao-wallet-contract && node --test tools/dao-wallet/e2e/dao-wallet.e2e.js"
