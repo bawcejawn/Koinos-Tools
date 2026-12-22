@@ -11,6 +11,8 @@ Page: https://koinos-tools.pages.dev/streak-garden/
 - Stages grow at 1, 3, 7, 14, 30 and 100 days; 3, 7, 30 and 100 are the game kit's streak badges (item 112).
 - Missing exactly one day uses that day's week's rain day (weeks start Monday, UTC) and counts as watered. A bigger
   gap, or a second miss in one week, wilts the plant: the next watering plants a new seed; the best streak stays.
+- `src/plant.js`: the plant's drawing as plain shapes; every day of watering up to 100 changes it, and `tomorrow` says
+  what the next watering brings.
 - It reads nothing from a node and signs nothing. The page keeps the garden in this browser only
   (`koinos-tools.streak-garden.v1`: streak, best, last day, rain week, last 60 days; no address).
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   ANSWERS, DAY_MS, PICK, TRIES, WORDS, answerFor, dateOf, dayOf, findDayBlock, liveStreak, newGame, play, readGuess, readRecord, record,
-  score, shareLine,
+  score, shareLine, keyMarks, winCounts,
 } from '../src/word-of-the-block.js';
 
 const DAY = dayOf(Date.UTC(2026, 11, 9));
@@ -160,7 +160,20 @@ test('saved data: a good record comes back; broken data gives an empty record', 
 test('the share line: squares only, never letters', () => {
   const g = { ...newGame(DAY), guesses: ['stamp', 'bread'], done: true, won: true };
   const line = shareLine(g, 'bread');
-  assert.equal(line, `Word of the block ${dateOf(DAY)}: 2/6\n⬜⬜🟨⬜⬜\n🟩🟩🟩🟩🟩`);
-  assert.doesNotMatch(line.split('\n').slice(1).join(''), /[a-z]/i);
+  assert.equal(line, `Word of the block ${dateOf(DAY)}: 2/6\n⬜⬜🟨⬜⬜\n🟩🟩🟩🟩🟩\nhttps://koinos-tools.pages.dev/word-of-the-block/`);
+  assert.doesNotMatch(line.split('\n').slice(1, -1).join(''), /[a-z]/i);
   assert.match(shareLine({ ...g, won: false, guesses: ['stamp'] }, 'bread'), /: X\/6/);
+});
+
+test('the letter keys show the best mark each letter has had', () => {
+  assert.deepEqual(keyMarks([], 'bread'), {});
+  assert.deepEqual(keyMarks(['stamp'], 'bread'), { s: 'no', t: 'no', a: 'near', m: 'no', p: 'no' });
+  assert.equal(keyMarks(['stamp', 'bread'], 'bread').a, 'right');
+  assert.equal(keyMarks(['bread', 'stamp'], 'bread').a, 'right', 'a later, weaker mark never replaces it');
+});
+
+test('wins by number of guesses: losses and open games are not counted', () => {
+  const g = (guesses, won, done = true) => ({ guesses, won, done });
+  const five = Array(6).fill('stamp');
+  assert.deepEqual(winCounts({ games: { 1: g(['bread'], true), 2: g(['stamp', 'bread'], true), 3: g(['stamp', 'bread'], true), 4: g(five, false), 5: g(['stamp'], false, false) } }), [1, 2, 0, 0, 0, 0]);
 });

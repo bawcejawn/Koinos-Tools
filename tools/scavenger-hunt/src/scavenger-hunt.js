@@ -71,7 +71,7 @@ function blockClue(ask, height) {
     signer: `Who made block ${h}? Type the first 6 characters of its producer's address.`,
     'id-end': `What are the last 4 characters of block ${h}'s id?`,
   }[ask];
-  return { kind: 'block', ask, height, text, where: 'Any Koinos block explorer, or the code example below' };
+  return { kind: 'block', ask, height, text, where: 'Press Show the block, or use any Koinos block explorer' };
 }
 
 function tokenClue(ask, t) {
@@ -153,6 +153,14 @@ export function isRight(clue, input, facts) {
   return given !== '' && given === tidy(answerOf(clue, facts));
 }
 
+/** A nudge after a few misses: the length, then the first character too. Empty before the second miss. */
+export function hintFor(clue, facts, misses) {
+  if (misses < 2) return '';
+  const a = String(answerOf(clue, facts));
+  const long = `${a.length} character${a.length === 1 ? '' : 's'} long`;
+  return misses === 2 || a.length < 2 ? `Hint: the answer is ${long}.` : `Hint: it is ${long} and starts with "${a[0]}".`;
+}
+
 // ---------- progress, saved only in this browser ----------
 
 /** Progress for `week` from saved text: { week, solved: [clue numbers], badges: [weeks] }. Bad or old data is reset. */
@@ -177,5 +185,5 @@ export function solve(progress, n) {
 export function shareLine(progress) {
   const marks = Array.from({ length: CLUES }, (_, i) => (progress.solved.includes(i + 1) ? '🟩' : '⬜')).join('');
   const done = progress.solved.length === CLUES ? ' 🏅' : '';
-  return `Chain scavenger hunt, week of ${weekStart(progress.week)}: ${progress.solved.length}/${CLUES}${done}\n${marks}`;
+  return `Chain scavenger hunt, week of ${weekStart(progress.week)}: ${progress.solved.length}/${CLUES}${done}\n${marks}\nhttps://koinos-tools.pages.dev/scavenger-hunt/`;
 }

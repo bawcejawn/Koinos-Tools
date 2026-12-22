@@ -109,6 +109,7 @@
     "test:token-launch": "npm run build:token-contract && npm run build:escrow-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
     "build:tax-splitter-contract": "npm ci --prefix tools/token-launch/splitter-contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/splitter-contract",
     "test:tax-splitter": "npm run build:tax-splitter-contract && npm run build:token-contract && npm run build:token-lock-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/tax-splitter.e2e.js",
+    "test:ember-rehearsal": "npm run build:tax-splitter-contract && npm run build:token-contract && npm run build:token-lock-contract && node --test tools/token-launch/e2e/ember-rehearsal.e2e.js",
     "build:claims-contract": "npm ci --prefix tools/airdrop-claims/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/airdrop-claims/contract",
     "test:airdrop-claims": "npm run build:claims-contract && npm run build:escrow-contract && npm run build:test-relay --prefix tools/airdrop-claims/contract && node --test tools/airdrop-claims/e2e/airdrop-claims.e2e.js",
     "build:token-lock-contract": "npm ci --prefix tools/token-lock/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-lock/contract",

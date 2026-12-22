@@ -20,6 +20,7 @@
   <meta name="description" content="Eggs hidden around the site hold real tokens that the owner can top up at any time. Find one, claim it once with your own wallet, and the reward can shrink with every find.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -59,6 +60,17 @@
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each find uses a little Mana, paid by the wallet that finds the egg (so one person can't find with a hundred empty wallets). It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 1 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Finding an egg never takes tokens from your wallet: only a little Mana.</p>
+
+    <section class="play-stage egg-intro" aria-label="How the hunt works">
+      <p class="egg-scene" aria-hidden="true"><span>🥚</span><span>🌿</span><span>🧺</span><span>🌷</span><span>🥚</span></p>
+      <h2 id="egg-open"></h2>
+      <p id="egg-open-words" class="play-lead"></p>
+      <ol class="egg-how">
+        <li><b aria-hidden="true">👀</b> Spot a small 🥚 on a page of this site</li>
+        <li><b aria-hidden="true">👛</b> Tap it and connect your wallet</li>
+        <li><b aria-hidden="true">🎁</b> Its tokens land in your wallet</li>
+      </ol>
+    </section>
 
     <section class="app-card steps-app" aria-label="The egg hunt">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong> once the site's egg basket is set up (it waits for its contract audits). Want to try it now with test coins? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
