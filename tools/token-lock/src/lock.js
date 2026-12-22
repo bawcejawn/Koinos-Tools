@@ -14,7 +14,7 @@
 import { Contract, Transaction, utils } from 'koilib';
 import { assertNotRevertedInBlock, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
-import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
+import { assertNoAllowances, assertNoBlockKey, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
 import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
@@ -871,6 +871,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, payerSigner, b
   if (state.exists) throw new Error('This address already has a contract. Create a NEW, empty account in Kondor for the token lock, and pick it. Nothing was sent.');
   // An allowance this account gave before would let its spender take the tokens locked here, forever.
   await checkSetupAccount(provider, locker, { network, tokens: extraTokens });
+  await assertNoBlockKey(provider, locker, { network });
   const operations = JSON.parse(JSON.stringify(await buildSetupOperations({ locker, bytecode, name })));
   const verify = (tx, extra) => verifySetupTransaction(tx, { locker, payer, operations }, { chainId, network, ...extra });
   const signWith = separate ? twoSigner(signer, payerSigner) : signer;

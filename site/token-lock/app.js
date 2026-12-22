@@ -10,6 +10,7 @@ import {
   UNVERIFIED_RISK, unverifiedActionTokens,
 } from '../lib/tools/token-lock/src/lock.js';
 import { readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
+import { hasBlockKey } from '../lib/tools/allowances/src/sealed.js';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
@@ -234,6 +235,16 @@ async function showAllowances(locker, info) {
     }
   } catch (e) {
     items.push(el('li', { class: 'finding level-warning', text: `${plainError(e, 'Token allowances of this token lock could not be checked: ')} Check its address on the allowance checker page before you put tokens in it.` }));
+  }
+  if ($('network').value === 'mainnet') {
+    try {
+      if (await hasBlockKey(conn().provider, locker)) {
+        items.unshift(el('li', { class: 'finding level-danger' }, el('strong', { text: 'DANGER: this token lock\'s address has a block-producing key' }),
+          el('p', { text: 'It was registered before the token lock was set up, and nothing can remove it. Do not put VHP in it. If you have VHP here, take it out as soon as it unlocks.' })));
+      }
+    } catch {
+      items.push(el('li', { class: 'finding level-warning', text: 'Could not check whether this token lock\'s address has a block-producing key. Open it again in a minute before you put VHP in it.' }));
+    }
   }
   if (run !== allowanceCheck || locker !== state.locker) return;
   // The older-build note (if any) stays first.
