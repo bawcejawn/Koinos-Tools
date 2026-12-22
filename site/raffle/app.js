@@ -49,7 +49,7 @@ function stopWaiting() {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ['lock', 'draw', 'network', 'custom-url', 'entries-file', 'prize', 'host-name', 'who', 'how', 'free-entry', 'sample-rules']) $(id).disabled = busy;
+  for (const id of ['lock', 'draw', 'network', 'custom-url', 'entries-file', 'prize', 'host-name', 'who', 'how', 'free-entry', 'sample-rules', 'sample-draw']) $(id).disabled = busy;
 }
 
 function rulesFields() {
@@ -106,6 +106,7 @@ function changed() {
   stopWaiting();
   $('announce-box').hidden = true;
   $('result-box').hidden = true;
+  $('sample-note').hidden = true;
   say('lock-status', '');
   say('draw-status', '');
 }
@@ -271,6 +272,45 @@ $('draw').addEventListener('click', () => {
   $('result-box').hidden = true;
   say('draw-status', 'Reading the deciding blocks…');
   run();
+});
+
+// ---------- a sample draw ----------
+
+// Shows how a draw looks, with made-up names and blocks that are already final. The page says it proves nothing.
+const SAMPLE = ['Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
+const SAMPLE_BACK = 10; // blocks before the newest final one, so all five deciding blocks are final
+
+$('sample-draw').addEventListener('click', async () => {
+  if (state.busy) return;
+  const own = $('entries').value.trim();
+  if (own && own !== SAMPLE.join('\n')) {
+    say('sample-status', 'You already have a list below. Empty it first, so the sample does not replace it.', 'bad');
+    return;
+  }
+  changed();
+  setBusy(true);
+  say('sample-status', 'Drawing…');
+  try {
+    const net = pickNetwork();
+    const head = await readHead(net.rpc);
+    const start = head.irreversible - SAMPLE_BACK;
+    if (start < 1) throw new Error('This chain is too new for a sample draw. Try again in a few minutes.');
+    $('entries').value = SAMPLE.join('\n');
+    $('winners').value = '2';
+    showCount();
+    $('hash').value = (await hashEntries(entries())).hashHex;
+    $('start').value = String(start);
+    await tryDraw();
+    $('sample-note').hidden = false;
+    say('sample-status', '');
+    window.location.hash = 'sample-note'; // the step guide opens the step that holds it
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch (e) {
+    $('result-box').hidden = true;
+    say('sample-status', nodeError(e), 'bad');
+  } finally {
+    setBusy(false);
+  }
 });
 
 // ---------- a shared link ----------

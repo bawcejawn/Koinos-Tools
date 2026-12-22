@@ -115,7 +115,17 @@ test('raffle on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(await host.page.inputValue('#network'), 'mainnet');
     await host.page.selectOption('#network', 'custom');
     assert.equal(await host.page.inputValue('#custom-url'), nodeUrl);
+    // the sample draw: made-up names, blocks that are already final, and it says it proves nothing
+    await host.page.click('#sample-draw');
+    await waitFor(host.page, 'draw-status', /^Done: picked from 8 entries/);
+    assert.equal(await host.page.isVisible('#sample-note'), true);
+    assert.equal(await host.page.locator('#picks tr').count(), 4, '2 winners and 2 alternates');
     await host.page.fill('#entries', ENTRIES.join('\n'));
+    assert.equal(await host.page.isVisible('#sample-note'), false, 'gone with the first change');
+    assert.equal(await host.page.isVisible('#result-box'), false);
+    await host.page.click('#sample-draw');
+    await waitFor(host.page, 'sample-status', /You already have a list/);
+    assert.equal(await host.page.inputValue('#entries'), ENTRIES.join('\n'), 'a real list is never replaced');
     await waitFor(host.page, 'entries-status', /40 entries/);
     await host.page.fill('#winners', '2');
     // A free giveaway needs its plain rules first; the sample fills them and ticks "Entry is free".

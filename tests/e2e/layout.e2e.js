@@ -363,6 +363,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       'multisig/': { approve: [0, 1, 3], send: [0, 2, 3], make: [0, 4] },
       'token-lock/': { lock: [0, 1, 4], find: [0, 2, 4], stake: [0, 3, 4], make: [0, 5] },
       'token-launch/': { launch: [0, 1, 3], manage: [2], pool: [2, 3], split: [4] },
+      'airdrop-claims/': { claim: [0], give: [1] },
       'community-polls/': { vote: [0, 1], ask: [0, 2], make: [0, 3] },
     };
     const ASKS = { 'multisig/': '#ms-address', 'token-lock/': '#locker', 'community-polls/': '#poll' };

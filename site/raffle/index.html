@@ -60,15 +60,18 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
-    <div class="modes" id="modes" role="group" aria-label="What do you want to draw?" hidden>
-      <button type="button" data-mode="raffle" aria-pressed="true">🎟️ Raffle</button>
-      <button type="button" data-mode="santa" aria-pressed="false">🎅 Secret Santa</button>
-      <button type="button" data-mode="bracket" aria-pressed="false">🏆 Bracket</button>
+    <div class="paths jobs" id="modes" role="group" aria-label="What do you want to draw?" hidden>
+      <h2>What do you want to draw?</h2>
+      <button type="button" class="path-tile" data-mode="raffle" aria-pressed="true"><span class="path-icon" aria-hidden="true">🎟️</span><strong>Raffle</strong><span>Pick winners for a giveaway</span></button>
+      <button type="button" class="path-tile" data-mode="santa" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎅</span><strong>Secret Santa</strong><span>Who gives a gift to whom</span></button>
+      <button type="button" class="path-tile" data-mode="bracket" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏆</span><strong>Bracket</strong><span>Who plays whom in a tournament</span></button>
     </div>
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Reads <strong>Koinos mainnet</strong> blocks through the public nodes. No wallet, nothing to set up.</p>
+    <p class="where good">✅ <strong>Free, with real Koinos blocks.</strong> No wallet, nothing to set up.</p>
     <section class="step-card">
     <h3>1. The entries</h3>
+    <p><button type="button" id="sample-draw" class="secondary">▶ Watch a sample draw first</button> <span class="hint">8 made-up names, 2 winners, a few seconds.</span></p>
+    <p id="sample-status" class="result" role="status" aria-live="polite"></p>
     <div class="form">
       <label for="entries">Entries, one per line</label>
       <textarea id="entries" rows="8" spellcheck="false" autocomplete="off" placeholder="alice&#10;bob&#10;carol"></textarea>
@@ -136,6 +139,7 @@
       <button type="button" id="draw">Draw</button>
     </div>
     <p id="draw-status" class="result" role="status" aria-live="polite"></p>
+    <p id="sample-note" class="notice" hidden>👀 This was only a sample. It used blocks that already existed, so it proves nothing. In your giveaway you lock the list first, and the blocks come after.</p>
     <div id="result-box" hidden>
       <table>
         <thead><tr><th>Pick</th><th>Entry</th></tr></thead>
