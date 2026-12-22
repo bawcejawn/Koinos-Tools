@@ -38,3 +38,13 @@ test('the site build copies the tool code and the built template; a publish buil
   assert.ok(pages.indexOf('npm run build:token-lock-contract') < pages.indexOf('npm run build:site'));
   assert.ok(fullCheckRunsScript('test:token-lock'), 'npm run full-check runs test:token-lock');
 });
+
+test('mainnet: set-up refuses an address with a block-producing key, and opening a token lock shows one as danger', () => {
+  const lock = readFileSync(new URL('../src/lock.js', import.meta.url), 'utf8');
+  const setup = lock.slice(lock.indexOf('export async function setupTokenLock'), lock.indexOf('export async function sendAction'));
+  assert.ok(setup.indexOf('await assertNoBlockKey(provider, locker, { network, unclearIsFine: true })') > 0);
+  assert.ok(setup.indexOf('await assertNoBlockKey(') < setup.indexOf('signAndSend('), 'checked before anything is signed');
+  const page = readFileSync(new URL('../../../site/token-lock/app.js', import.meta.url), 'utf8');
+  assert.match(page, /if \(await hasBlockKey\(conn\(\)\.provider, locker\)\)[\s\S]{0,120}level-danger/);
+  assert.match(page, /catch \{\s*items\.push\([^\n]*Could not check whether this token lock\\'s address has a block-producing key/);
+});

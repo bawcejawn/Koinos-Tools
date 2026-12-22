@@ -95,24 +95,30 @@ function partRow(values = {}) {
   for (const [v, label] of KINDS) kind.append(el('option', { value: v, text: label }));
   kind.value = values.kind ?? 'send';
   const to = el('input', { type: 'text', placeholder: '1...', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Address' });
-  const pool = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '8', placeholder: 'pool #', 'aria-label': 'Staking pool number' });
-  const days = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '6', placeholder: 'days', 'aria-label': 'Paid out over how many days' });
-  const percent = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '6', placeholder: '%', 'aria-label': 'Share in %' });
+  const pool = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '8', placeholder: '1', 'aria-label': 'Staking pool number' });
+  const days = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '6', placeholder: '30', 'aria-label': 'Paid out over how many days' });
+  const percent = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '6', placeholder: '50', 'aria-label': 'Share in %' });
   const remove = el('button', { type: 'button', class: 'secondary', text: 'Remove' });
   to.value = values.to ?? '';
   pool.value = values.poolId ?? '';
   days.value = values.days ?? '';
   percent.value = values.percent ?? '';
+  // Every box has its name above it: a filled-in box alone ("30") says nothing.
+  const field = (name, box, size) => el('label', { class: `split-field ${size}` }, el('span', { text: name }), box);
+  const toField = field('Wallet', to, 'wide');
+  const poolField = field('Pool number', pool, 'narrow');
+  const daysField = field('Paid out over (days)', days, 'narrow');
   const show = () => {
-    to.hidden = kind.value === 'burn';
-    to.placeholder = kind.value === 'stake' ? 'Token lock address 1...' : 'Wallet 1...';
-    pool.hidden = kind.value !== 'stake';
-    days.hidden = kind.value !== 'stake';
+    const stake = kind.value === 'stake';
+    toField.hidden = kind.value === 'burn';
+    toField.firstChild.textContent = stake ? 'Token lock address' : 'Wallet';
+    poolField.hidden = !stake;
+    daysField.hidden = !stake;
   };
   kind.addEventListener('change', show);
   for (const box of [kind, to, pool, days, percent]) box.addEventListener('input', () => { unreview(); showTotal(); });
   remove.addEventListener('click', () => { row.remove(); unreview(); showTotal(); });
-  row.append(kind, to, pool, days, percent, remove);
+  row.append(field('What this part does', kind, 'wide'), toField, poolField, daysField, field('Share in %', percent, 'narrow'), remove);
   row.read = () => ({ kind: kind.value, to: to.value.trim(), poolId: pool.value.trim(), days: days.value.trim(), percent: percent.value.trim() });
   show();
   return row;
