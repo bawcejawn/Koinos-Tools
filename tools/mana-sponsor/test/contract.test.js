@@ -317,3 +317,23 @@ test('paired approvals (template /5, Carl 2026-12-20): free stakes, with every o
   assert.match(src, /if \(n > 0 && byte == 0\) return v;/);
   assert.match(src, /isCheckedAddress\(p\.token\) && isCheckedAddress\(p\.spender\)/);
 });
+
+test('station allowance check: reads history only up to the set-up, includes KOIN and payment tokens; a failure is never a pass', async () => {
+  const { checkStationAllowances, allowanceDanger, ALLOWANCE_UNCHECKED } = await import('../src/sponsor.js');
+  const K = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+  const T = '19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE';
+  let seen;
+  const info = { koin: K, setupTransaction: 'EiAB' }; // 0x122001
+  const ok = await checkStationAllowances({}, 'x', { info, prices: [{ token: T }, { token: T }], mainnet: true, deps: { checkAccountAllowances: async (p, a, o) => { seen = o; return { rows: [], complete: true }; } } });
+  assert.deepEqual(ok, { rows: [], complete: true });
+  assert.equal(seen.network, 'mainnet');
+  assert.equal(seen.untilTransaction, '0x122001');
+  assert.deepEqual(seen.extraTokens, [K, T]);
+  // No set-up transaction to stop at: never complete.
+  assert.equal((await checkStationAllowances({}, 'x', { info: { koin: K }, deps: { checkAccountAllowances: async () => ({ rows: [], complete: true }) } })).complete, false);
+  // A failed read: incomplete, not a pass.
+  assert.deepEqual(await checkStationAllowances({}, 'x', { info, deps: { checkAccountAllowances: async () => { throw new Error('down'); } } }), { rows: [], complete: false });
+  const row = { token: { symbol: 'KOIN', address: K }, spender: T };
+  assert.match(allowanceDanger([row, row]), new RegExp(`gave ${T} permission to move its KOIN \\(and 1 more\\)`));
+  assert.match(ALLOWANCE_UNCHECKED, /Don't buy a plan/);
+});
