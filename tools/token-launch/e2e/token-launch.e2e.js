@@ -140,7 +140,8 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const res = await provider.call('chain.invoke_system_call', { id: up.GET_CONTRACT_METADATA, args: up.argsBase64(up.encodeField1(utils.decodeBase58(TOKEN))) });
     const hash = up.decodeFields(up.decodeFields(up.base64ToBytes(res.value))[1][0])[1][0];
     assert.equal(Buffer.from(hash).toString('hex'), `1220${createHash('sha256').update(bytecode).digest('hex')}`, 'metadata hash = 0x1220 + sha256(code)');
-    assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/2');
+    assert.equal(launched.info.knownTemplate, 'koinos-tools-launch-token/3');
+    assert.equal(launched.info.proven, form.lockCode === true, launched.info.proofReason);
     assert.equal(launched.info.uploadNeedsContract, true);
     assert.deepEqual(launched.info.exempt, [OWNER]);
     assert.deepEqual(launched.info.pools, []);
@@ -155,9 +156,10 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const est = await estimateLaunchMana(url);
     assert.ok(est.mana >= launched.rcUsed, `estimate ${est.mana} covers the real ${launched.rcUsed}`);
     const d = describeLaunchToken(launched.info);
-    assert.equal(d.level, 'warning', 'this build can not prove its supply');
+    assert.equal(d.level, 'info', 'taxes, and a supply anyone can confirm');
+    assert.match(d.lines.join(' '), /Fixed supply: 1,000,000 LTEST/);
     assert.match(d.lines.join(' '), /Buy tax 3%.*Sell tax 5%/);
-    assert.match(d.lines.join(' '), /The code is locked: nobody/);
+    assert.match(d.lines.join(' '), /The code is locked forever: nobody/);
   });
 
   // The new account holds no KOIN at all; the owner's wallet pays. Both sign like the real Kondor: the signed copy comes
@@ -650,7 +652,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     });
     const s4 = L4.info.settings;
     await tt.test('launch: every option reads back from the chain', async () => {
-      assert.equal(s4.template, 'koinos-tools-launch-token/2');
+      assert.equal(s4.template, 'koinos-tools-launch-token/3');
       assert.equal(s4.initial_supply, 1_000_000n);
       assert.equal(s4.team_amount, 100_000n);
       assert.equal(s4.minted, 1_100_000n);

@@ -835,6 +835,17 @@
               "metadata_changes": {
                 "type": "uint32",
                 "id": 32
+              },
+              "setup_transaction": {
+                "type": "bytes",
+                "id": 33
+              },
+              "setup_height": {
+                "type": "uint64",
+                "id": 34,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
               }
             }
           },

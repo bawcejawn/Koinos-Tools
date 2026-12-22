@@ -45,7 +45,7 @@
       </section>
       <section class="why">
         <h2>Why it matters</h2>
-        <p>Chat polls can be faked and nobody can check them. Here every vote is signed by its wallet and written on the chain.</p>
+        <p>Chat polls can be faked and nobody can check them. Here every vote is signed by its wallet and anyone can count them.</p>
         <p class="example"><strong>Example:</strong> you ask your holders “which feature should we build next?”. Each wallet taps 👍 or 👎 on each idea, and the totals are on chain for all to see.</p>
       </section>
     </div>
@@ -67,7 +67,7 @@
       <button type="button" class="path-tile" data-name="ask" data-steps="1 3" aria-pressed="false"><span class="path-icon" aria-hidden="true">🙋</span><strong>Ask a question</strong><span>For the owner of a poll</span></button>
       <button type="button" class="path-tile" data-name="make" data-steps="1 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">📋</span><strong>Set up a poll</strong><span id="make-tile-note">One for your whole community</span></button>
     </nav>
-    <p id="where" class="where unsure">🔌 Vote on a poll your community already has on <strong>Koinos mainnet</strong>. Making a new one there is paused until the next version of the poll code. You can practise with fake coins on a <a href="../local-chain/">test chain on your own computer</a>.</p>
+    <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
     <section class="step-card" id="poll-step" data-wizard-param="poll">
     <h3>Your poll and wallet</h3>
     <div class="form">
@@ -161,7 +161,7 @@
       <p id="paused-note" class="notice" role="status" hidden></p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>, never used before: its address becomes the poll's address.
-          <strong>Keep it in Kondor</strong>: its key is the second key any future code upgrade needs.</li>
+          The poll's code is then <strong>sealed for good</strong>: nobody can change it, not even you.</li>
         <li>Press <strong>Connect Kondor</strong> and share both the new account and your own wallet. Your wallet pays the
           Mana (the new account needs no KOIN) and becomes the owner, who asks the questions.</li>
         <li>Fill in the form, press <strong>Review</strong>, then <strong>Make the poll</strong>.</li>
@@ -217,30 +217,24 @@
           <button type="button" id="propose-owner" class="secondary">Offer the owner role</button>
           <button type="button" id="accept-owner" class="secondary">Accept the owner role (offered wallet)</button>
         </div>
-        <p class="hint">New code needs two keys: the owner announces it here, then the poll account's own key signs the
-          upload, no sooner than 24 hours later and within the 24 hours after that, paid by the owner wallet. Everyone sees the warning on this page meanwhile. Handing
-          over the owner role does not move the poll account's key.</p>
-        <div class="row">
-          <button type="button" id="announce-upgrade" class="secondary">Announce new code (24 hours)</button>
-          <button type="button" id="cancel-upgrade" class="secondary">Cancel new code</button>
-        </div>
       </div>
       <p id="owner-status" class="result" role="status" aria-live="polite"></p>
     </details>
 
     <details>
       <summary>For developers</summary>
-      <p>The poll is an AssemblyScript contract (<code>koinos-tools-polls/1</code>), MIT licensed, one per community.
-        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
-        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
+      <p>The poll is an AssemblyScript contract (<code>koinos-tools-polls/2</code>), MIT licensed, one per community.
+        Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>. The build is
+        reproducible: its tests rebuild it and check
+        that fingerprint, and this page refuses to upload any other code.</p>
       <p>Rules in the code: <code>initialize</code> runs once, in the deploy transaction, and needs the poll address's
         own signature. Only the owner calls <code>open_item</code> and <code>set_rule</code>; a question's rule can't
         change after its first vote. <code>vote</code> needs the voter's signature, as a direct call or from the
         voter's own smart wallet (never another contract). Mode 1 reads the voter's token balance when they vote;
         <code>recount</code> (anyone) reads it again. Owner hand-over is two steps (<code>propose_owner</code>,
-        <code>accept_owner</code>). <code>authorize</code> allows an upload only from 24 to 48 hours after
-        <code>announce_upgrade</code>, paid by the owner wallet and signed by the poll address's key, once. The
-        contract never holds or moves tokens.</p>
+        <code>accept_owner</code>). <code>authorize</code> always says no, so the code is sealed for good.
+        <code>initialize</code> refuses an address that holds records from other code and saves its transaction, which this
+        page checks when it opens a poll. The contract never holds or moves tokens.</p>
       <p>Read a question from your own code (browser or Node.js; read only):</p>
       <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { Provider } from 'koilib';
 import { readItem } from './tools/community-polls/src/polls.js';

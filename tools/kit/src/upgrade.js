@@ -12,7 +12,9 @@ import { Contract, utils } from 'koilib';
 import { isKoinosAddress } from './address.js';
 import { isMainnetChainId } from './chain-id.js';
 import { base58Encode, readFields } from './chain-read.js';
-import { checkNetwork, sha256Hex, signAndSend } from '../../escrow/src/escrow.js';
+import { checkNetwork, checkedSigner, sha256Hex } from '../../escrow/src/escrow.js';
+import { explainError } from '../../koilib-fixes/src/index.js';
+import { describeError, signAndSend } from './landed.js';
 
 export const NOTICE_MS = 2 * 24 * 3600 * 1000;
 export const WINDOW_MS = 7 * 24 * 3600 * 1000;
@@ -190,6 +192,7 @@ export async function checkUpgradeAction(u, { action, signerAddress, hash = '', 
     if (!bytecode) no('The new code is missing.');
     const sha = await sha256Hex(bytecode);
     if (!codes[sha]) no(`The new code (fingerprint ${short(sha)}) is not a build published by Koinos Tools.`);
+    if (sha === u.currentHash) no('That code is already the contract\'s code.');
     if (sha !== u.pendingHash) no('This is not the code that was announced. Announce it first, then wait 2 days.');
     if (BigInt(now) < u.readyAt) no(`The 2-day notice is not over yet: it can land from ${when(u.readyAt)}.`);
     if (BigInt(now) >= u.expiresAt) no('The 7 days to upload the announced code are over. Announce it again.');
@@ -199,28 +202,82 @@ export async function checkUpgradeAction(u, { action, signerAddress, hash = '', 
     if (!isKoinosAddress(upgrader)) no('Type the new upgrade wallet\'s Koinos address.');
     if (mainnet && upgrader !== UPGRADERS.mainnet) no('On mainnet the upgrade role can go only to Koinos Tools\' upgrade wallet as written in the code: change it there first (a pull request), or seal the contract.');
     if (upgrader === u.upgrader) no('That is already the upgrade wallet.');
+    if (upgrader === u.offeredUpgrader) no('The role is already offered to that wallet: it takes it with its own signature.');
     if (upgrader === contract) no('The contract can\'t upgrade itself: use a separate wallet.');
     return {};
   }
   return {}; // seal: the page asks the person to type SEAL first
 }
 
+// What the contract's own answer must show once an action really worked. An expired announcement of the same build
+// already shows its fingerprint, so announcing again counts only with a newer announcement time.
+const TOOK_EFFECT = {
+  announce: (u, { sha, before }) => u.pendingHash === sha && u.announcedAt > before.announcedAt,
+  cancel: (u) => u.pendingHash === '',
+  upload: (u, { sha }) => u.currentHash === sha,
+  offer: (u, { upgrader }) => u.offeredUpgrader === upgrader,
+  accept: (u, { signerAddress }) => u.upgrader === signerAddress,
+  seal: (u) => u.sealed,
+};
+
+// A send nobody could confirm: it may have worked, so the words never invite a second try before a look.
+function unconfirmed(txId, cause) {
+  const error = new Error(`It was sent${txId ? ` (transaction ${txId})` : ''}, but the result is not confirmed. Reload the page and read the contract's upgrade line before you try again.`, { cause });
+  error.unconfirmed = true;
+  return error;
+}
+
+// While the transaction is being handed over, only the chain's own refusal means it is not going to land. A timeout, a
+// broken answer or words we don't know may still land.
+const DEFINITE = new Set(['mana_reserved', 'rc_limit_over_mana', 'rc_limit_too_low', 'out_of_mana', 'koin_locked', 'nonce', 'reverted']);
+function chainRefused(error) {
+  const text = String(error?.message ?? error);
+  return !/deadline|time[ds]?[ -]?out/i.test(text) && DEFINITE.has(explainError(error)?.kind);
+}
+
 /**
  * Sends one upgrade action, signed by the connected wallet (the upgrade wallet, or the offered one for accept),
- * which also pays its Mana. Reads the rule fresh from the chain first, checks the action, and checks the result.
- * Returns { transactionId, blockNumber, rcUsed, upgrade }.
+ * which also pays its Mana. Reads the rule fresh from the chain first, checks the action, and checks the result:
+ * it returns only when the block kept the transaction AND the contract itself shows the change.
+ * Returns { transactionId, blockNumber, rcUsed, upgrade }. Errors after the send carry `revertedInBlock` (it failed,
+ * final) or `unconfirmed` (it may have worked: look first). confirmTries, confirmPauseMs: how long to wait for a
+ * node that is a block behind.
  */
-export async function sendUpgradeAction({ provider, signer, contract, abi, network, action, hash, upgrader, bytecode, codes, waitMs = 90_000, onStep = () => {} }) {
+export async function sendUpgradeAction({
+  provider, signer, contract, abi, network, action, hash, upgrader, bytecode, codes, waitMs = 90_000, onStep = () => {}, confirmTries = 6, confirmPauseMs = 2000,
+}) {
   if (!provider || !signer || !contract || !abi) throw new TypeError('provider, signer, contract and abi are required');
-  onStep('check');
+  let step;
+  const tell = (s) => { step = s; onStep(s); };
+  tell('check');
   const chainId = await checkNetwork(provider, network);
   const before = await readUpgrade({ provider, contract, abi });
   const chainNow = Number((await provider.getHeadInfo()).head_block_time);
   const signerAddress = signer.getAddress();
-  await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract, mainnet: isMainnetChainId(chainId) });
+  const { sha } = await checkUpgradeAction(before, { action, signerAddress, hash, upgrader, bytecode, codes, now: chainNow, contract, mainnet: isMainnetChainId(chainId) });
   const operations = await buildUpgradeOperations(contract, abi, action, { hash, upgrader, bytecode });
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: signerAddress, operations, waitMs, onStep });
-  onStep('confirm');
-  const after = await readUpgrade({ provider, contract, abi });
-  return { ...sent, upgrade: after };
+  let sent;
+  let txId = ''; // the last one signed is the one sent (the first is the free test run)
+  const noting = checkedSigner(signer, (tx) => { txId = tx?.id ?? txId; });
+  try {
+    sent = await signAndSend({ provider, signer: noting, chainId, network, payer: signerAddress, operations, waitMs, onStep: tell });
+  } catch (error) {
+    if (error?.revertedInBlock) throw Object.assign(new Error(describeError(error, step), { cause: error }), { revertedInBlock: true });
+    if (step === 'send' && /^The contract refused it/.test(error?.message)) throw Object.assign(error, { revertedInBlock: true });
+    if (step === 'wait' || (step === 'send' && !chainRefused(error))) throw unconfirmed(txId, error);
+    throw error;
+  }
+  tell('confirm');
+  let lost;
+  for (let i = 0; i < confirmTries; i++) {
+    if (i > 0) await new Promise((done) => { setTimeout(done, confirmPauseMs); });
+    try {
+      const after = await readUpgrade({ provider, contract, abi });
+      // an empty answer is no answer: a real one always holds the notice time
+      if (after.noticeMs > 0n && TOOK_EFFECT[action](after, { sha, upgrader, signerAddress, before })) return { ...sent, upgrade: after };
+    } catch (error) {
+      lost = error;
+    }
+  }
+  throw unconfirmed(sent.transactionId, lost);
 }

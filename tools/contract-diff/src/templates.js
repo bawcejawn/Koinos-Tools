@@ -29,6 +29,19 @@ export const TEMPLATE_OPTIONS = Object.freeze({
       ...LAUNCH_BASE,
     ],
   },
+  'koinos-tools-launch-token/3': {
+    name: 'Koinos Tools launch token, template /3',
+    options: [
+      'Supply: fixed, or capped minting by the owner until an end date (cap and date only go down; burns never make room).',
+      'Launches only on an address with no old data, and saves its set-up transaction: when the code was locked at launch, anyone can confirm the supply it states is all there was, and that no spending permissions came before it.',
+      'Team share (optional): held by the token itself, unlocking to the team wallet over at least 30 days; once the code is locked nothing else can move it.',
+      'Launch limits (optional): most per wallet and per buy or sell, at least 0.1% of the supply, ending within 30 days; only loosened.',
+      'Trading start (optional): within 30 days; only moved sooner. Before it the owner can only add to a pool; nobody can buy.',
+      'Tax burn share (optional): part of each tax burned; only goes up.',
+      'Logo link, website and description on chain; every change counted.',
+      ...LAUNCH_BASE,
+    ],
+  },
   'koinos-tools-token-lock/1': {
     name: 'Koinos Tools token lock, template /1',
     options: [

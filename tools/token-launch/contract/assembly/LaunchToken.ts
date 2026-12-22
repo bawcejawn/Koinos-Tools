@@ -1,4 +1,4 @@
-// Koinos Tools launch token (template "koinos-tools-launch-token/2"). MIT licensed.
+// Koinos Tools launch token (template "koinos-tools-launch-token/3"). MIT licensed.
 //
 // A KCS-4 token anyone can launch from the Koinos Tools "Launch a token" page, with honest rules that
 // wallets and our scanners can read with get_token_settings. Every option is picked at launch, shown on
@@ -33,6 +33,11 @@
 //    before trading start, closed to everyone but the owner adding liquidity.
 //  - Code lock: the token is uploaded with "authorizes upload" on, so the chain asks authorize() before any
 //    new code. Unlocked: the token address's own key may upload new code. Locked: nobody, ever.
+//  - Proof of a clean start: initialize refuses unless every list it uses is empty, so a token always starts on a
+//    new address, and saves its own transaction's id and height. For a token launched
+//    with its code locked, anyone can look that transaction up and see that the whole supply is the one it states.
+//  - Owner actions read the settings only after the owner's authority was checked, so they always work with the
+//    newest ones.
 //
 // The KCS-4 parts (balances, allowances, events, authority checks) follow the Koinos Box token v1.1.1 by
 // Julián González (MIT, @koinosbox/contracts 3.0.0), so wallets and apps read it the same way.
@@ -41,7 +46,7 @@ import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@ko
 import { u128 } from "as-bignum/assembly";
 import { token } from "./proto";
 
-export const TEMPLATE = "koinos-tools-launch-token/2";
+export const TEMPLATE = "koinos-tools-launch-token/3";
 
 // Koinos mainnet's chain id and the A Few Pools pool contract there (17JXKTCKbhAemkUnU7414frEXBj2X6DebR), as bytes.
 const MAINNET_CHAIN_ID: u8[] = [18, 32, 89, 43, 241, 134, 84, 253, 7, 253, 245, 213, 0, 205, 227, 232, 64, 46, 207, 127, 129, 250, 93, 222, 143, 20, 82, 123, 8, 187, 168, 128, 95, 72];
@@ -461,8 +466,7 @@ export class LaunchToken {
 
   // Once, right after upload, in the same transaction, signed by the token address's own key.
   initialize(args: token.initialize_args): token.empty_object {
-    const s = this.settings.get()!;
-    System.require(s.name.length == 0, "the token is already set up");
+    System.require(this.settings.get()!.name.length == 0, "the token is already set up");
     System.requireAuthority(authority.authorization_type.contract_call, this.contractId);
     const meta = System.getContractMetadata(this.contractId);
     System.require(meta != null && meta!.authorizes_upload_contract, "upload the token with 'authorizes upload' on, so the code lock can work");
@@ -476,6 +480,13 @@ export class LaunchToken {
     System.require(args.tax_to.length == 0 || isAddress(args.tax_to), "tax wallet must be an address, or empty to burn the tax");
     System.require(!Arrays.equal(args.tax_to, this.contractId), "the tax wallet must be another wallet, not the token address");
     System.require(!Arrays.equal(args.owner, this.contractId), "the owner must be another wallet, not the token address");
+    // Nothing may be left from other code: no balance, allowance, pool, tax-free address or supply.
+    const empty = new Uint8Array(0);
+    System.require(
+      this.settings.get()!.setup_transaction.length == 0 && this.supply.get()!.value == 0 && this.balances.getNext(empty) == null &&
+      this.allowances.getNext(empty) == null && this.pools.getNext(empty) == null && this.exempt.getNext(empty) == null,
+      "this address already holds data from other code: launch the token on a NEW, empty account"
+    );
 
     const t = now();
     System.require(args.tax_burn_bps <= 10000, "tax burn share: 0% to 100%");
@@ -510,6 +521,8 @@ export class LaunchToken {
     System.require(validLink(args.logo_url) && validLink(args.website), "links must start with https:// and have no spaces or quotes (at most 200 signs)");
     System.require(validText(args.description, 280), "description: at most 280 plain letters, numbers, spaces or signs");
 
+    // A new record, so nothing from before is kept.
+    const s = new token.token_settings();
     s.name = args.name;
     s.symbol = args.symbol;
     s.decimals = args.decimals;
@@ -538,6 +551,8 @@ export class LaunchToken {
     s.website = args.website;
     s.description = args.description;
     s.launched_ms = t;
+    s.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    s.setup_height = System.getHeadInfo().head_topology!.height;
     // The owner is tax-free from the start, so it can add the first liquidity to a pool. It shows in
     // get_tax_exempt and the owner can remove it.
     this.exempt.put(args.owner, yes());
@@ -568,14 +583,17 @@ export class LaunchToken {
   // ---------- Owner ----------
 
   requireOwner(): token.token_settings {
-    const s = this.ready();
-    System.require(s.owner.length > 0, "this token has no owner any more: its settings can never change");
+    const owner = this.ready().owner;
+    System.require(owner.length > 0, "this token has no owner any more: its settings can never change");
     // Only the owner's own transaction (or its own smart wallet), never another contract: a wallet's
     // signature authorizes every contract in the transaction it signs, so without this a dApp the owner
     // signs for could take ownership or send the tax to itself.
     const caller = System.getCaller().caller;
-    System.require(caller.length == 0 || Arrays.equal(caller, s.owner), "the owner must call the token directly from their own wallet, not through another contract");
-    System.requireAuthority(authority.authorization_type.contract_call, s.owner);
+    System.require(caller.length == 0 || Arrays.equal(caller, owner), "the owner must call the token directly from their own wallet, not through another contract");
+    System.requireAuthority(authority.authorization_type.contract_call, owner);
+    // Read after the authority check, so the newest settings are always the ones used.
+    const s = this.ready();
+    System.require(Arrays.equal(s.owner, owner), "the owner changed while this ran: nothing was done");
     return s;
   }
 

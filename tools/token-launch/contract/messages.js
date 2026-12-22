@@ -50,6 +50,8 @@ export const MESSAGES = {
     [22, 'team_wallet', 'address'], [23, 'team_amount', 'uint64'], [24, 'team_claimed', 'uint64'], [25, 'team_start_ms', 'uint64'],
     [26, 'team_cliff_ms', 'uint64'], [27, 'team_end_ms', 'uint64'], [28, 'logo_url', 'string'], [29, 'website', 'string'],
     [30, 'description', 'string'], [31, 'launched_ms', 'uint64'], [32, 'metadata_changes', 'uint32'],
+    // Template /3: the set-up transaction (its id) and the height it ran at, so anyone can check the launch was clean.
+    [33, 'setup_transaction', 'bytes'], [34, 'setup_height', 'uint64'],
   ],
   limit_minting_args: [[1, 'mint_cap', 'uint64'], [2, 'mint_end_ms', 'uint64']],
   tax_burn_args: [[1, 'tax_burn_bps', 'uint32']],

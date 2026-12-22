@@ -184,7 +184,7 @@
     <div class="form">
       <label><input id="lock-code" type="checkbox" checked> Lock the code forever (recommended)</label>
       <p class="hint">Nobody can ever change the token's code, not even you. Buyers trust this most. You can also lock
-        it later.</p>
+        it later, but then nobody can ever confirm your supply, and the token pages will say so.</p>
       <label for="token-account">Token account (a new, empty account)</label>
       <select id="token-account"><option value="">Connect Kondor first</option></select>
       <label for="owner">Owner (your main wallet: gets every token, manages the taxes)</label>
@@ -398,11 +398,12 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The template is an AssemblyScript KCS-4 token (<code>koinos-tools-launch-token/2</code>; older <code>/1</code> builds stay recognized), MIT licensed. Its
+      <p>The template is an AssemblyScript KCS-4 token (<code>koinos-tools-launch-token/3</code>; older <code>/1</code> and <code>/2</code> builds stay recognized), MIT licensed. Its
         KCS-4 part follows the Koinos Box token by Julián González (MIT). Code fingerprint (SHA-256) of the build this
         page uploads: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
         rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
-      <p>Template /2 options (<code>get_token_settings</code> fields 14 to 32): <code>mint_cap</code> and
+      <p>Set-up record (fields 33 and 34, template /3): the launch refuses an address with old data and saves its transaction,
+        so anyone can check a token launched with locked code. Options (<code>get_token_settings</code> fields 14 to 32): <code>mint_cap</code> and
         <code>mint_end_ms</code> (0 = fixed supply; only lowered by <code>limit_minting</code>; <code>minted</code> counts every
         token ever made, so burns never make room); a team share held by the token's own address and paid only to
         <code>team_wallet</code> by <code>claim_team</code> (anyone may call it; at least 30 days, optional cliff);
