@@ -116,7 +116,7 @@ const freeClaim = async (provider) => sendFreeClaim({ transaction: await built(p
 const lockSend = async (provider) => lockPipeline(await built(provider, false), () => {}, () => {}, 1000);
 const LOST = ['request timed out', 'Unexpected token \'r\', "rpc failed"... is not valid JSON', '{"error":"rpc failed, context deadline exceeded","code":-32603}'];
 
-test('a gift\'s free claim whose answer got lost is never "Nothing was sent": it says to open the link again', async () => {
+test('a gift\'s free claim whose answer got lost is never "Nothing was sent": it says to look first', async () => {
   const noBlock = node(false);
   noBlock.call = async (method) => { if (method.startsWith('block_store.')) throw new Error('timeout'); return {}; };
   for (const p of [...LOST.map((m) => lossy(new Error(m))), lossy(new SubmitUnknownError('no answer', { txId: 'x' })), noBlock]) {
@@ -124,7 +124,7 @@ test('a gift\'s free claim whose answer got lost is never "Nothing was sent": it
       const words = giftError(e, 'send');
       assert.equal(e.unconfirmed, true);
       assert.ok(words.startsWith(`It was sent (transaction ${p.sent[0]}), but the result is not confirmed.`), words);
-      assert.match(words, /Open the gift link again.*only ever paid out once/);
+      assert.match(words, /Reload this page.*only ever paid out once/);
       assert.doesNotMatch(words, /Nothing was sent/);
       return true;
     });
@@ -178,6 +178,12 @@ test('no tool sends through the escrow pipeline without that last look', () => {
     }
   }
   assert.deepEqual(wrong, [], 'use tools/kit/src/landed.js');
+});
+
+test('the escrow, token lock, multisig and gift code send in one place only: sendAndWait', () => {
+  const sends = (f) => (readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').match(/\.send\(|\.wait\(/g) ?? []).length;
+  assert.equal(sends('escrow/src/escrow.js'), 2, 'one send, one wait');
+  for (const f of ['token-lock/src/lock.js', 'multisig/src/multisig.js', 'gift-links/src/gifts.js']) assert.equal(sends(f), 0, f);
 });
 
 test('a stamp whose block could not be read says it was sent, with its id, so nobody pays twice', async () => {

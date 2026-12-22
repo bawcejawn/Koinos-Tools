@@ -488,7 +488,7 @@ function freeTryGone(logs) {
 }
 
 // The page's own next step after a free claim nobody could confirm. The contract pays a gift out once, whoever asks.
-const CLAIM_RETRY_NOTE = 'Open the gift link again in a minute: it shows if the gift is claimed. Pressing Claim again is safe, a gift is only ever paid out once.';
+const CLAIM_RETRY_NOTE = 'Reload this page in a minute: it shows if the gift is claimed. Pressing Claim again is safe, a gift is only ever paid out once.';
 
 /**
  * Sends a signed free claim and waits until its block kept it: { receipt, blockNumber }. Three endings: refused by the
