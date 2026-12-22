@@ -69,3 +69,10 @@
 .bare-link { overflow-wrap: anywhere; color: var(--accent); text-decoration: underline; }
 .sample-big.bad { color: var(--bad); }
 .dev-app .card .dev-big { margin: .5rem 0 .8rem; }
+
+/* A yes or no question: two big buttons side by side, also on a phone */
+.dev-yes-no .tablist { display: grid; grid-template-columns: 1fr 1fr; max-width: 34rem; border-bottom: none; gap: .7rem; margin-bottom: .8rem; }
+.dev-yes-no .tablist [role="tab"] { border: 2px solid var(--border); border-radius: 14px; padding: .9rem .6rem; font-size: 1.1rem; }
+.dev-yes-no .tablist [role="tab"][aria-selected="true"] { border-color: var(--accent); }
+.dev-yes-no .panel { border: 1px solid var(--border); border-radius: 14px; }
+.dev-else { margin-bottom: 1rem; }

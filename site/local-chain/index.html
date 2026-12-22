@@ -46,14 +46,18 @@
     </div>
 
     <h2>How to use it</h2>
-    <p class="dev-big">Do you have Docker on this computer?</p>
+    <ol class="steps">
+      <li>Say if you have Docker, and follow the few steps shown.</li>
+      <li>Wait for <strong>Ready.</strong> in the window, then press <strong>Check</strong> on this page.</li>
+      <li>Get test coins for your address, and try anything you like.</li>
+    </ol>
+
+    <h2>Do you have Docker on this computer?</h2>
     <p>Docker is the free program that runs the chain. With Docker it takes about 10 minutes the first time; without it, plan half an hour and one restart. After that, it starts with one line.</p>
-    <div class="tabs" data-tabs>
+    <div class="tabs dev-yes-no" data-tabs>
       <div class="tablist" role="tablist" aria-label="How to start">
         <button type="button" role="tab" id="tab-have" aria-controls="panel-have" aria-selected="true">Yes, I have it</button>
         <button type="button" role="tab" id="tab-need" aria-controls="panel-need" aria-selected="false">No, or not sure</button>
-        <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" aria-selected="false">PowerShell won't open</button>
-        <button type="button" role="tab" id="tab-unix" aria-controls="panel-unix" aria-selected="false">Mac or Linux</button>
       </div>
 
       <section class="panel" role="tabpanel" id="panel-have" aria-labelledby="tab-have">
@@ -81,22 +85,11 @@
         <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '096778162624cc795dc6cd3277938e3d9e1ea1f47443199a865a4a57e09ab570'</pre></div>
         <p>Or get Docker yourself: <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free).</p>
       </section>
+    </div>
 
-      <section class="panel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix">
-        <h3>PowerShell closes right away?</h3>
-        <ol class="clicks">
-          <li>Click <strong>Start</strong>, type <code>cmd</code>. Right-click <strong>Command Prompt</strong>, choose
-            <strong>Run as administrator</strong>.</li>
-          <li>Copy this, right-click in the window to paste, press <kbd>Enter</kbd>:
-            <div class="code"><button type="button" class="copy" data-copy="fix-machine-config">Copy</button><pre id="fix-machine-config">cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
-copy machine.config machine.config.broken-backup
-copy /y machine.config.default machine.config</pre></div></li>
-          <li>Open PowerShell again. Still broken? Paste this the same way, then restart:
-            <div class="code"><button type="button" class="copy" data-copy="fix-sfc">Copy</button><pre id="fix-sfc">sfc /scannow</pre></div></li>
-        </ol>
-      </section>
-
-      <section class="panel" role="tabpanel" id="panel-unix" aria-labelledby="tab-unix">
+    <details class="dev-else">
+      <summary>Something else: Mac or Linux, or PowerShell closes right away</summary>
+      <section id="mac-linux">
         <h3>Mac or Linux</h3>
         <ol class="clicks">
           <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker</a>, <a href="https://nodejs.org">Node.js</a> 22 or newer and <a href="https://git-scm.com/downloads">Git</a>. Start Docker.</li>
@@ -109,7 +102,21 @@ copy /y machine.config.default machine.config</pre></div></li>
             <div class="code"><button type="button" class="copy" data-copy="unix-fund">Copy</button><pre id="unix-fund">cd ~/Koinos-Tools &amp;&amp; npm run chain:fund -- YOUR_ADDRESS</pre></div></li>
         </ol>
       </section>
-    </div>
+
+      <section id="powershell-fix">
+        <h3>PowerShell closes right away?</h3>
+        <ol class="clicks">
+          <li>Click <strong>Start</strong>, type <code>cmd</code>. Right-click <strong>Command Prompt</strong>, choose
+            <strong>Run as administrator</strong>.</li>
+          <li>Copy this, right-click in the window to paste, press <kbd>Enter</kbd>:
+            <div class="code"><button type="button" class="copy" data-copy="fix-machine-config">Copy</button><pre id="fix-machine-config">cd /d C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Config
+copy machine.config machine.config.broken-backup
+copy /y machine.config.default machine.config</pre></div></li>
+          <li>Open PowerShell again. Still broken? Paste this the same way, then restart:
+            <div class="code"><button type="button" class="copy" data-copy="fix-sfc">Copy</button><pre id="fix-sfc">sfc /scannow</pre></div></li>
+        </ol>
+      </section>
+    </details>
 
     <p class="notice safe">Safe: it only runs on your computer, never asks for a private key, and leaves your other apps and nodes alone.</p>
 
@@ -146,7 +153,7 @@ copy /y machine.config.default machine.config</pre></div></li>
       <li><strong>Docker not running</strong>: open Docker Desktop, wait for <strong>Engine running</strong>, run the installer again.</li>
       <li><strong>Windows containers</strong>: right-click the whale icon by the clock, choose <strong>Switch to Linux containers</strong>.</li>
       <li><strong>Port 8280 in use</strong>: a chain is already running. Close its window first.</li>
-      <li><strong>PowerShell closes right away</strong>: see the <strong>PowerShell won't open</strong> tab.</li>
+      <li><strong>PowerShell closes right away</strong>: open <strong>Something else</strong> under the question at the top.</li>
       <li><strong>“insufficient pending account resources”</strong>: you sent two transactions too fast. Wait 3 minutes.
         Mainnet does this too.</li>
     </ul>
