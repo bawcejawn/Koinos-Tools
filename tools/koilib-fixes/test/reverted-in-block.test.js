@@ -12,6 +12,7 @@ import { createName, describeError as nameError } from '../../names/src/create.j
 import { sendGift } from '../../gift-links/src/direct.js';
 import { buildTakeBackOperations, describeError as giftError, sendFreeClaim } from '../../gift-links/src/gifts.js';
 import { signAndSend } from '../../kit/src/landed.js';
+import { describeError as allowanceError, revokeAllowances } from '../../allowances/src/allowances.js';
 import { describeError as launchError } from '../../token-launch/src/launch.js';
 import { describeError as lockError, signAndSend as lockPipeline } from '../../token-lock/src/lock.js';
 import { SubmitUnknownError } from '../src/index.js';
@@ -38,6 +39,7 @@ function node(reverted) {
     getAccountRc: async () => '1000000000',
     getHeadInfo: async () => ({ head_topology: { id: '0xhead', height: '9' } }),
     call: async (method) => (method.startsWith('block_store.') ? items() : {}),
+    readContract: async () => ({}),
     sendTransaction: async (transaction, broadcast = true) => {
       if (broadcast) sent.push(transaction.id);
       const wait = async () => ({ blockId: '0xblock', blockNumber: 9 });
@@ -61,6 +63,9 @@ const SENDS = {
     provider, nodeUrl: 'https://n.test', signer, payer: signer.getAddress(), request: await checkRequest({ to: TO, token: TOKEN, amount: '5', id: 'AbCdEfGh1234' }), raw: 5n, network: 'test', confirmTries: 1,
   }),
 };
+
+const ALLOWANCE = (provider, signer) => revokeAllowances({ provider, signer, owner: signer.getAddress(), items: [{ token: TOKEN, spender: TO }], network: 'test' });
+SENDS['an allowance cancel'] = ALLOWANCE;
 
 for (const [what, send] of Object.entries(SENDS)) {
   test(`${what} the block reverted is an error with its reason; one that worked is done`, async () => {
@@ -180,10 +185,62 @@ test('no tool sends through the escrow pipeline without that last look', () => {
   assert.deepEqual(wrong, [], 'use tools/kit/src/landed.js');
 });
 
-test('the escrow, token lock, multisig and gift code send in one place only: sendAndWait', () => {
+// Every one-press send, with the words its page shows and what they tell the person to look at first.
+const ONE_PRESS = {
+  'a payment': [SENDS['a payment'], payError, /Press Check in a minute: pay again only if it still says unpaid\.$/],
+  'a gift': [SENDS['a gift'], giftError, /Look in your wallet history in a minute, before you send again: a second gift would be paid too\.$/],
+  'a Proof of when stamp': [SENDS['a Proof of when stamp'], (e) => e.message, /Open the proof link in a minute before you stamp again\.$/],
+  'an allowance cancel': [ALLOWANCE, allowanceError, /Press Check allowances again in a minute, before cancelling again\.$/],
+  'a new @name': [(provider, signer) => createName({ provider, nodeUrl: 'https://n.test', signer, owner: signer.getAddress(), name: 'alice', contract: TOKEN, network: 'test' }), nameError, /Look the name up in a minute before trying again\.$/],
+};
+for (const [what, [send, words, next]] of Object.entries(ONE_PRESS)) {
+  test(`${what} whose answer got lost says it was sent, with its id and where to look, never the node's raw words`, async () => {
+    const noBlock = node(false);
+    noBlock.sendTransaction = async (transaction, broadcast = true) => {
+      const r = await node(false).sendTransaction(transaction, false);
+      if (broadcast) noBlock.sent.push(transaction.id);
+      return { ...r, transaction: { ...transaction, wait: async () => { throw new Error('Transaction not mined after 90000 ms'); } } };
+    };
+    for (const p of [...LOST.map((m) => lossy(new Error(m))), lossy(new SubmitUnknownError('no answer', { txId: 'x' })), noBlock]) {
+      await assert.rejects(withEmptyReads(() => send(p, newSigner())), (e) => {
+        assert.equal(e.unconfirmed, true);
+        for (const step of ['send', 'wait']) {
+          const said = words(e, step);
+          assert.ok(said.startsWith(`It was sent (transaction ${p.sent[0]}), but the result is not confirmed. `), said);
+          assert.match(said, next);
+        }
+        if (what === 'a Proof of when stamp') assert.equal(e.sentId, p.sent[0], 'the page keeps the proof link');
+        return true;
+      });
+      assert.equal(p.sent.length, 1);
+    }
+  });
+  test(`${what} the chain refused at once is not called sent`, async () => {
+    const p = lossy(new Error('{"error":"insufficient pending account resources","code":104}'));
+    await assert.rejects(withEmptyReads(() => send(p, newSigner())), (e) => !e.unconfirmed && !e.sentId && !/^It was sent/.test(words(e, 'send')));
+  });
+}
+
+test('a gift its block kept is done, even when the node dies before it says how much arrived', async () => {
+  const p = node(false);
+  const { call } = p;
+  p.call = async (method, params) => { if (method === 'block_store.get_blocks_by_id') throw new Error('timeout'); return call(method, params); };
+  const r = await SENDS['a gift'](p, newSigner());
+  assert.deepEqual([r.blockNumber, r.arrived], [9, null]);
+});
+
+test('after a send nobody could confirm, the pages leave no button that would send a second time', () => {
+  const page = (id) => readFileSync(new URL(`../../../site/${id}/app.js`, import.meta.url), 'utf8');
+  assert.match(page('gift-links'), /if \(e\?\.unconfirmed\) hidePreview\(\);/);
+  assert.match(page('pay-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) state\.paid = null;/);
+  assert.match(page('names'), /if \(e\?\.unconfirmed\) state\.checked = null;/);
+  assert.match(page('proof-of-when'), /if \(e\?\.sentId\) \{[^}]*showLink\(e\.sentId\);/);
+});
+
+test('the tools that send one transaction do it in one place only: sendAndWait', () => {
   const sends = (f) => (readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').match(/\.send\(|\.wait\(/g) ?? []).length;
-  assert.equal(sends('escrow/src/escrow.js'), 2, 'one send, one wait');
-  for (const f of ['token-lock/src/lock.js', 'multisig/src/multisig.js', 'gift-links/src/gifts.js']) assert.equal(sends(f), 0, f);
+  assert.equal(sends('kit/src/send-and-wait.js'), 2, 'one send, one wait');
+  for (const f of ['escrow/src/escrow.js', 'pay-links/src/pay.js', 'gift-links/src/direct.js', 'names/src/create.js', 'proof-of-when/src/stamp.js', 'allowances/src/allowances.js', 'token-lock/src/lock.js', 'multisig/src/multisig.js', 'gift-links/src/gifts.js']) assert.equal(sends(f), 0, f);
 });
 
 test('a stamp whose block could not be read says it was sent, with its id, so nobody pays twice', async () => {

@@ -9,9 +9,10 @@
 //  5. After the block, the name is read back: it must point to the wallet.
 
 import { Transaction } from 'koilib';
-import { TEST_COPY_NOTE, WALLET_SAID_NO, assertNotRevertedInBlock, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { ENTRY, MAINNET_CHAIN_ID, NICKNAMES_MAINNET, checkAvailable, cleanName, lookupName, mintArgs, nameProblem, readMintArgs } from './names.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', contract: NICKNAMES_MAINNET, network: 'mainnet' }),
@@ -121,14 +122,9 @@ export async function createName({ provider, nodeUrl, signer, owner, name, contr
   verifyMintTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Look the name up in a minute before trying again.' });
   onStep('confirm');
   const back = await lookupName(nodeUrl, n, { contract });
-  if (back.address !== owner) await assertNotRevertedInBlock(provider, id, blockNumber); // say so when the block refused it
   if (back.address !== owner) throw new Error(`Sent (transaction ${transaction.transaction.id}), but @${n} does not point to your wallet yet. Look it up again in a minute.`);
   return { name: n, transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), rcLimit: estimate.rcLimit };
 }
@@ -137,6 +133,7 @@ export async function createName({ provider, nodeUrl, signer, owner, name, contr
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
   if (error?.name === 'SubmitUnknownError') return message;
+  if (error?.unconfirmed || error?.revertedInBlock) return message; // sent: these words say what happened and what to do
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted|does not point/i.test(message)) {
     return 'The name was sent, but the node did not confirm it in time. Look the name up in a minute before trying again.';

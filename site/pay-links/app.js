@@ -379,6 +379,7 @@ $('pay-now').addEventListener('click', async () => {
       say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (in block ${r.blockNumber}; the history list catches up in a minute).`, 'ok');
     }
   } catch (e) {
+    if (e?.unconfirmed || step === 'confirm') state.paid = null; // it may have gone out, or did: Pay stays off until Check has looked again
     say('pay-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;

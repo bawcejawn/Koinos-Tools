@@ -140,7 +140,8 @@ test('a claim nobody could confirm is told to claim again, not to wait', async (
 
 test('escrow and swap code wait for a block in one place only, and that place reads the receipt', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal((read('../src/escrow.js').match(/\.wait\(/g) ?? []).length, 1);
-  assert.match(read('../src/escrow.js'), /async function waitUntilLanded[\s\S]*?\.wait\('byBlock'[\s\S]*?blockReceipt\(/);
+  assert.equal((read('../src/escrow.js').match(/\.wait\(/g) ?? []).length, 0);
+  assert.equal((read('../../kit/src/send-and-wait.js').match(/\.wait\(/g) ?? []).length, 1);
+  assert.match(read('../../kit/src/send-and-wait.js'), /async function waitUntilLanded[\s\S]*?\.wait\('byBlock'[\s\S]*?blockReceipt\(/);
   assert.equal((read('../../cross-chain-swap/src/koinos.js').match(/\.wait\(/g) ?? []).length, 0);
 });

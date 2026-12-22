@@ -16,6 +16,7 @@ import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } 
 import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, findPayment, memoFor } from './request.js';
 import { decodeTokenEvent } from '../../wallet-history/src/history.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 
 export const NETWORKS = Object.freeze({
   mainnet: Object.freeze({ label: 'Koinos mainnet', rpc: 'https://api.koinos.io', network: 'mainnet' }),
@@ -134,11 +135,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockId, blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check in a minute: pay again only if it still says unpaid.' });
   onStep('confirm');
   // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
   let after;
@@ -153,7 +150,6 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   }
   // The receipt the block itself holds (not the one from sending, which the mempool made).
   const inBlock = await blockReceipt(provider, blockId, result.transactionId);
-  if (inBlock?.reverted) throw new Error(`The block reverted the payment, so nothing was paid (the Mana it used is still spent): ${(inBlock.logs ?? []).join('; ') || 'no reason given'}`);
   const paid = before.paid + arrivedInReceipt(inBlock, target);
   const status = paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'part' : 'unpaid';
   return { ...result, status, paid, confirmedBy: 'block' };
@@ -182,6 +178,7 @@ export function arrivedInReceipt(receipt, { token, from, to, raw }) {
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
   if (error?.name === 'SubmitUnknownError') return message;
+  if (error?.unconfirmed || error?.revertedInBlock) return message; // sent: these words say what happened and what to do
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if ((step === 'wait' || step === 'confirm') && !/refused|reverted/i.test(message)) {
     return 'The payment was sent, but the node did not confirm it in time. Press Check again in a minute before paying again.';
