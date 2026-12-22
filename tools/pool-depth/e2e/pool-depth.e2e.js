@@ -63,7 +63,7 @@ test('pool depth page', { timeout: 5 * 60_000 }, async (t) => {
     const history = { format: HISTORY_FORMAT, entries: [{ t: now - 20 * 3600_000, k: { [`afp:${VUSDT}`]: 20_000, [`koindx:${MAINNET.koindxPairs[1]}`]: 2_000 } }] };
     const { page, errors, node } = await open('', { files: { 'latest.json': latest, 'history.json': history } });
     await page.waitForSelector('#results:not([hidden])');
-    assert.match(await page.textContent('#drops'), /Warning: 1 pool lost.*KOIN \/ vUSDT on A Few Pools lost 80% of its KOIN: from 20,000 KOIN to 4,000 KOIN/s);
+    assert.match(await page.textContent('#summary'), /^Look before you swap: a pool lost a lot of KOIN\.KOIN \/ vUSDT on A Few Pools lost 80% of its KOIN: from 20,000 KOIN to 4,000 KOIN/s);
     assert.match(await page.textContent('#summary'), /3 KOIN pools hold 7,400 KOIN\./);
     assert.match(await page.textContent('#summary .answer-big'), /Look before you swap: a pool lost a lot of KOIN\./);
     const afp = page.locator('#afp-pools .card');

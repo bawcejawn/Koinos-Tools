@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Writer, fromBase58, fromBase64, toBase64url, toHex } from '../src/proto.js';
 import {
-  CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, launchOf, readLaunchedCode, sameChanges, summarize,
+  CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, headline, launchOf, readLaunchedCode, sameChanges, summarize,
   twinsOf, voteConfig,
 } from '../src/governance.js';
 import { issueBody, report } from '../src/cli.js';
@@ -103,6 +103,14 @@ test('plain words for a system upgrade: what is replaced, by which saved code, a
   assert.match(same.details.join(' '), /ABI saved with it lists the same functions as today/);
   assert.match(describeOperation(op, { launched: { koin2: { error: 'timeout' } } }).details.join(' '), /could not be read just now \(timeout\)/);
   assert.match(summarize(proposal(1, [launch('koin2', KOIN), launch('pob3', POB)]), { names }), /^Upgrade 2 system contracts: install new code for KOIN token and Proof of Burn\.$/);
+  assert.equal(headline(proposal(1, [launch('koin2', KOIN)])), 'Replace the code of one contract');
+  assert.equal(headline(proposal(1, [launch('koin2', KOIN), launch('pob3', POB)])), 'Replace the code of 2 contracts');
+  const leave = { type: 'set_system_contract', contractId: KOIN, systemContract: false };
+  assert.equal(headline({ operations: [leave] }), 'Take a contract out of the chain itself');
+  assert.equal(headline({ operations: [{ ...leave, systemContract: true }] }), 'Make a contract part of the chain itself');
+  assert.equal(headline({ operations: [leave, launch('koin2', KOIN)] }), '2 changes to Koinos at once');
+  assert.equal(headline({ operations: [{ type: 'new_kind' }] }), 'One action this page does not know');
+  assert.equal(headline({ operations: [{ type: 'set_system_call', callId: 1 }] }), 'Change how one built-in job of the chain works');
   assert.match(summarize(proposal(1, [launch('koin2', KOIN)]), { names }), /^Upgrade one system contract: install new code for KOIN token\./);
 });
 

@@ -25,6 +25,11 @@ function el(tag, props = {}, ...kids) {
 }
 
 const LOST = 'This week\'s numbers are not here right now. Try again later.';
+// Says what is wrong, and where a fresh list is meanwhile.
+function lost() {
+  ui.status.replaceChildren(LOST, ' Until then, see ', el('a', { href: '../new-on-koinos/', text: 'what is new on Koinos' }), '.');
+  ui.status.className = 'result bad';
+}
 const num = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
 const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 const usd = (x) => `$${num(x)}`;
@@ -115,15 +120,13 @@ async function load() {
     data = await getJson('data/week.json');
     if (validateWeek(data).length) throw new Error('damaged');
   } catch {
-    ui.status.textContent = LOST;
-    ui.status.className = 'result bad';
+    lost();
     return;
   }
   let w;
   try { w = summarizeWeek(data, Date.now()); } catch { w = undefined; }
   if (w === undefined) {
-    ui.status.textContent = LOST;
-    ui.status.className = 'result bad';
+    lost();
     return;
   }
   if (!w) {

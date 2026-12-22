@@ -119,7 +119,8 @@
     <p><button type="button" id="clear-mine" class="secondary">Forget my nodes and producers</button></p>
     </details>
 
-    <h2 id="public-list">Public node list</h2>
+    <details id="public-list">
+      <summary>Public node list: which node an app should use</summary>
     <p>The order apps should use, best first, from the scheduled checks: working now, then most time up over the last day,
       then fastest. Apps read it from one small file and move to the next node when one fails.</p>
     <table>
@@ -127,6 +128,7 @@
       <tbody id="app-order"><tr><td colspan="5">Loading…</td></tr></tbody>
     </table>
     <p id="published" class="hint" aria-live="polite"></p>
+    </details>
 
     <details>
       <summary>For app builders: use this list in your app</summary>

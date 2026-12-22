@@ -92,7 +92,7 @@ function noticeCard(n, status) {
     facts.append(el('li', { text: `Not before ${when(Date.parse(n.notBefore))}${hours !== null && hours < RECOMMENDED_NOTICE_HOURS && n.kind === 'upgrade' ? ` (short notice: ${hours} hours)` : ''}` }));
   }
   if (n.contract) facts.append(el('li', {}, 'Contract ', el('span', { class: 'addr', title: n.contract, text: shortAddr(n.contract) }), ' ', copyButton(n.contract)));
-  if (n.to?.codeSha256) facts.append(el('li', {}, `Code ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256)));
+  if (n.to?.codeSha256) facts.append(el('li', {}, fingerprints(`New code ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256))));
   if (n.to?.flags) {
     const rule = n.to.flags.upload ? 'its own code will decide who may upgrade it next' : 'one key will be able to upgrade it at any time';
     facts.append(el('li', { text: `After this, ${rule}.` }));
@@ -182,8 +182,9 @@ function watchedCard(c) {
 
 // What changed, one line each, starting with a capital letter.
 // Each change in plain words; the code fingerprints stay, small, for whoever wants to compare them.
+const fingerprints = (...kids) => el('details', { class: 'prints' }, el('summary', { text: 'Code fingerprints' }), el('p', { class: 'hint' }, ...kids));
 function changeWords(ch) {
-  if (ch.startsWith('code changed')) return ['Its code was replaced. ', el('span', { class: 'hint', text: `Code changed: ${ch.slice('code changed: '.length)}` })];
+  if (ch.startsWith('code changed')) return ['Its code was replaced. ', fingerprints(`Code changed: ${ch.slice('code changed: '.length)}`)];
   const words = ch.replace(/^\w+ turned (on|off): /, 'New rule: ');
   return [words[0].toUpperCase() + words.slice(1)];
 }

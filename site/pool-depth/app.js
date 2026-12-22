@@ -198,10 +198,9 @@ function render(data) {
   const byId = Object.fromEntries(pools.map((p) => [p.id, p]));
   ui.drops.replaceChildren();
   if (drops.length) {
-    ui.drops.append(el('div', { class: 'answer danger' },
-      el('p', {}, el('strong', { text: `Warning: ${drops.length} pool${drops.length === 1 ? '' : 's'} lost a big part of ${drops.length === 1 ? 'its' : 'their'} KOIN` })),
-      el('ul', {}, ...drops.map((d) => el('li', { text: describeDrop(d, byId[d.id]) }))),
-      el('p', { class: 'hint', text: 'Prices in a drained pool can jump. Check before you swap there.' })));
+    ui.drops.append(
+      el('ul', {}, ...drops.map((d) => el('li', {}, el('strong', { text: describeDrop(d, byId[d.id]) })))),
+      el('p', { text: 'Prices in a drained pool can jump. Check before you swap there.' }));
   }
   const total = pools.reduce((s, p) => s + p.koin, 0);
   const afp = pools.filter((p) => p.venue === 'afp');
@@ -209,6 +208,7 @@ function render(data) {
   const answer = verdict({ pools, drops, changes: ch, unread: problems.length + unread, checkedAt, now: Date.now() });
   ui.summary.replaceChildren(
     el('p', { class: 'answer-big' }, el('strong', { text: answer.text })),
+    ui.drops, // which pool, right under the warning: said once
     el('p', {}, el('strong', { text: `${pools.length} KOIN pool${pools.length === 1 ? '' : 's'} hold ${formatKoin(total)}.` })),
     el('p', { text: `${VENUE.afp}: ${afp.length} pool${afp.length === 1 ? '' : 's'}, ${formatKoin(afp.reduce((s, p) => s + p.koin, 0))}. ${VENUE.koindx}: ${kdx.length}, ${formatKoin(kdx.reduce((s, p) => s + p.koin, 0))}.` }),
     el('p', { class: 'hint', text: `Checked ${ago(checkedAt)}.` }));

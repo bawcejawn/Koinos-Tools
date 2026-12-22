@@ -124,12 +124,16 @@ async function render() {
     // Some system tokens (old KOIN) do not tell a read their supply: show what the holders found so far hold instead.
     stat(info.totalSupply === null ? 'Held by holders found' : 'Total supply', `${formatAmount(s.totalSupply, s.decimals)} ${sym}`),
     stat(s.complete ? 'Holders' : 'Holders found so far', n(s.holderCount)),
+    ...(s.enough ? [] : [stat('Shares of the supply', 'Not enough read yet')]),
+  );
+  $('more-stats').hidden = !s.enough;
+  $('more-numbers').replaceChildren(
     ...(s.enough ? [
       stat('Largest holder', formatShare(s.concentration.top1)),
       stat('Largest 10', formatShare(s.concentration.top10)),
       stat('Largest 100', formatShare(s.concentration.top100)),
       stat('Accounts holding half', s.concentration.toHalf === null ? '–' : n(s.concentration.toHalf)),
-    ] : [stat('Shares of the supply', 'Not enough read yet')]),
+    ] : []),
   );
   shareBar(s);
   if (s.complete) {

@@ -46,6 +46,7 @@ function choosePath(path, { picked = false, scroll = false } = {}) {
   if (picked) state.picked = true;
   for (const tile of document.querySelectorAll('.path-tile')) tile.setAttribute('aria-pressed', String(tile.dataset.path === path));
   for (const panel of document.querySelectorAll('.ms-panel')) panel.hidden = !ALL_PANELS && panel.dataset.panel !== path;
+  $('ms-card').classList.toggle('ms-new', path === 'new' && !ALL_PANELS); // another station's numbers say nothing about a new one
   showOffer();
   // No wallet yet? The next thing to do is the station and wallet row, above the panel.
   if (scroll) (path !== 'new' && !$('wallet').value ? $('station-row').parentElement : $(`panel-${path}`)).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -822,6 +823,7 @@ $('setup').addEventListener('click', async () => {
       provider, nodeUrl, signer: signerFor(account), bytecode: state.bytecode, network: net.network,
       settings: { koin, owner, rules: { ...STARTING_RULES }, upgrader: $('setup-upgrader').value.trim() }, onStep: (s) => say('setup-status', s === 'sign' ? 'Approve in your wallet…' : 'Working…'),
     });
+    $('ms-card').classList.remove('ms-new');
     say('setup-status', `Done: your station is at ${done.wallet}. Send it KOIN for Mana. It is open above.`, 'good');
     $('station').value = done.wallet;
     await openStation();

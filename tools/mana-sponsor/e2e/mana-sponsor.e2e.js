@@ -1128,7 +1128,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.selectOption('#wallet', OWNER);
     await page.click('.path-tile[data-path="new"]');
     assert.equal(await page.getAttribute('.path-tile[data-path="new"]', 'aria-pressed'), 'true');
-    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run') && await page.isHidden('#offer'));
+    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run') && await page.isHidden('#offer') && await page.isHidden('#station-card'));
     await page.waitForFunction(() => !document.getElementById('setup').disabled);
     await page.selectOption('#setup-account', newStation.getAddress());
     await page.fill('#setup-owner', OWNER);
@@ -1136,6 +1136,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await statusIs('setup-status', /Done: your station is at/);
     // The new station sells nothing yet: the page says so, Buy is off, and its owner gets a to-do list.
     await statusIs('look-status', /Station read/);
+    assert.ok(await page.isVisible('#station-card'), 'the new station shows above');
     await statusIs('prices-empty-text', /not selling plans yet/);
     assert.equal(await page.isDisabled('#plan-quote'), true);
     assert.match(await page.textContent('#ways'), /not set prices/);

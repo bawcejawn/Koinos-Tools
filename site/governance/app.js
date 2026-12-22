@@ -4,7 +4,7 @@
 // Nothing is signed or sent; no wallet is used.
 
 import { validateNodeList } from '../lib/tools/health-board/src/health.js';
-import { GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
+import { headline, GOVERNANCE_ADDRESS, describeOperation, explain, fingerprint, isAddress, namesFromWatchlist, readFromAny, shortId, sourceSentence, sourceSummary, twinsOf, voteConfig } from '../lib/tools/governance/src/governance.js';
 import { validateCodeChecks, verifiedFromIndex } from '../lib/tools/governance/src/code-checks.js';
 import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
@@ -64,8 +64,9 @@ function proposalCard(p, e, { names, known, codeHashes, votes, launched, current
   const share = anchor ? copyButton(`${location.origin}${location.pathname}#${anchor}`, 'Copy link', 'copy') : null;
   card.append(
     el('h4', {}, el('span', { class: p.broken ? 'bad' : p.status === 'active' ? 'warn' : p.status === 'approved' ? 'ok' : '', text: p.broken ? `${e.stage}, could not be read` : e.stage }), ' ', share),
-    el('p', { class: 'lead', text: note ? note.title : e.summary }),
+    el('p', { class: 'lead', text: note ? note.title : p.broken ? e.summary : headline(p) }),
   );
+  if (!note && !p.broken) card.append(el('p', { class: 'hint', text: e.summary })); // the same with its addresses
 
   if (p.broken) {
     card.append(el('p', { class: 'hint' }, 'Id: ', el('span', { class: 'addr', text: p.id ?? 'unreadable' })));

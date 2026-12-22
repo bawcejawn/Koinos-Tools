@@ -631,6 +631,7 @@ main.guide .jobs > h2 { flex: 1 0 100%; margin: 0; font-size: 1.35rem; }
   .try-it > * { grid-column: 1; } .try-it:has(> .sample:not([hidden])) > .sample { grid-column: 2; grid-row: 1 / span 3; } }
 .tool-main section > h2:first-child { margin-top: 0; }
 /* The answer first: one big plain sentence, details under it. */
+#headline.answer-big { font-size: clamp(1.5rem, 6vw, 2.1rem); }
 .answer-big { margin: .1rem 0 .5rem; font-size: clamp(1.25rem, 4.6vw, 1.6rem); line-height: 1.25; }
 /* Extra choices and side jobs under the tool: one tidy row each. */
 .tool-main details.who-fold, .tool-main > details[id] { border: 1px solid var(--border); border-radius: 14px; padding: .75rem 1rem; margin: .6rem 0; }
@@ -1240,6 +1241,7 @@ table.ticker { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 table.ticker th, table.ticker td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 table.ticker td.num { text-align: right; }
 table.ticker thead button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+.ticker-links { font-weight: 400; font-size: .9rem; }
 table.ticker tbody tr:hover { background: var(--bg); }
 .change.up { color: var(--good); }
 .change.down { color: var(--bad); }
@@ -1519,6 +1521,7 @@ li.day-head { list-style: none; margin: 1rem 0 .3rem; font-weight: 700; color: v
 #station-other { margin-top: .45rem; }
 #station-other[hidden] { display: none; }
 .ms-station-name { margin: 0 0 .5rem; font-size: 1.15rem; font-weight: 800; color: #2b2350; }
+.ms-new #station-row, .ms-new #station-card, .ms-new #station-empty { display: none; }
 .ms-panel-lead { margin: 0 0 .8rem; color: var(--muted); }
 .ms-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem; margin: 0 0 1.1rem; }
 .ms-way { border: 1px solid var(--border); border-radius: 14px; padding: .7rem .85rem; background: var(--card); }
