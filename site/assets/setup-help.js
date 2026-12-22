@@ -112,17 +112,19 @@ globalThis.document?.addEventListener('click', (e) => {
 /**
  * Keeps the line that says where a page runs true: on a test network it says so, and the folded network choice opens.
  * network: the network <select>; line: the page's #where line, which describes mainnet; words: { local, custom } for a
- * page that needs its own. A page where "another node" may be mainnet passes `custom` (never "fake coins" before the node
- * has said its chain id) and calls the answer with 'mainnet' or 'test' once it knows.
+ * page that needs its own. "Another node" is never called a test chain before it has said its chain id: by default the
+ * line says such a page only sends on a test chain (its code refuses mainnet there). A page that does send through your
+ * own mainnet node passes `custom` and calls the answer with 'mainnet' or 'test' once it knows.
  */
 export function networkLine(network, line, words = {}) {
   const own = [line.className, ...line.childNodes];
   const local = words.local ?? '🧪 Practice: you are on a test chain with fake coins, not on Koinos mainnet.';
+  const custom = words.custom ?? OWN_NODE;
   const show = (found) => {
     const mainnet = network.value === 'mainnet';
     line.className = mainnet ? own[0] : 'where unsure';
     let text = local;
-    if (network.value === 'custom' && words.custom && found !== 'test') text = found === 'mainnet' ? REAL_NODE : words.custom;
+    if (network.value === 'custom' && found !== 'test') text = found === 'mainnet' ? REAL_NODE : custom;
     line.replaceChildren(...(mainnet ? own.slice(1) : [text]));
     if (!mainnet) network.closest('details')?.setAttribute('open', '');
   };
@@ -130,6 +132,7 @@ export function networkLine(network, line, words = {}) {
   show();
   return show;
 }
+const OWN_NODE = '❓ Your own node. This choice is for test chains only: if your node is on Koinos mainnet, this page sends nothing through it.';
 const REAL_NODE = '⚠️ Your node is on Koinos mainnet: what you send here is real and can not be undone.';
 
 /**
