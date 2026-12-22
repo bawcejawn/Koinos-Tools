@@ -72,4 +72,25 @@ test('Kondor that never answers can be cancelled and times out', { timeout: 60_0
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  // Kondor never runs on a phone: Pocket Signer is right there, while waiting and after Kondor was given up on.
+  for (const when of ['while waiting', 'after 10 seconds']) {
+    await t.test(`"Use Pocket Signer" next to the page's own button, ${when}: its tab opens from that click, once`, async () => {
+      const { page, errors } = await open();
+      if (when !== 'while waiting') await page.clock.install();
+      await page.click('#connect');
+      await page.waitForSelector('#kondor-pocket');
+      if (when !== 'while waiting') {
+        await page.clock.fastForward(10_000);
+        await page.waitForSelector('#kondor-install');
+      }
+      const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#kondor-pocket')]);
+      assert.equal(await page.locator('#kondor-wait').count(), 0, 'no more waiting for Kondor');
+      assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), null, 'not the wallet until an address is shared');
+      assert.equal(page.context().pages().length, 2);
+      assert.deepEqual(errors, []);
+      await popup.close();
+      await page.close();
+    });
+  }
 });

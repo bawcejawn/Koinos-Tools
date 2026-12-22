@@ -403,7 +403,13 @@ function topBar(tool) {
   });
   // only a person's click closes menus: a page pressing its own Run button after Connect must not
   document.addEventListener('click', (e) => { if (e.isTrusted && !bar.contains(e.target)) closeMenus(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    // The focus goes back to what opened the menu, not to the top of the page.
+    const open = document.activeElement?.closest?.('.site-bar details[open]') ?? null;
+    closeMenus();
+    open?.querySelector('summary')?.focus();
+  });
   return bar;
 }
 
@@ -485,6 +491,21 @@ function siteFooter() {
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }
 
+// Keyboard and screen readers: the first Tab on a page jumps past the menu, to the tool itself.
+function skipLink(main) {
+  const target = main.querySelector(':scope > .tool-main') ?? main;
+  target.id ||= 'main-content';
+  target.tabIndex = -1;
+  const link = make('a', { class: 'skip-link', href: `#${target.id}` }, 'Skip to the tool');
+  // Moves the focus only: the address may carry data after # (a gift link holds its key there), so it never changes.
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  });
+  return link;
+}
+
 // Phones: a table wider than the screen scrolls inside itself; say so above it (UX fix 24).
 export const SWIPE_HINT = 'Swipe sideways to see more →';
 function markWideTables(main) {
@@ -519,6 +540,7 @@ export function startShell() {
     if (tabs) header.append(tabs);
   }
   if (tool && main?.classList.contains('guide')) toolFirst(main);
+  if (main) document.body.prepend(skipLink(main));
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());

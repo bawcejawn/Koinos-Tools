@@ -309,4 +309,23 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     }
     assert.deepEqual(problems, []);
   });
+
+  await t.test('a page\'s own Connect button: "Use Pocket Signer" in the waiting box connects that page', async () => {
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/131 Mobile Safari/537.36' });
+    await fresh.route('**/*', (route) => (route.request().url().startsWith(pocket) || route.request().url().startsWith(tools) ? route.continue() : route.abort('internetdisconnected')));
+    const p1 = await fresh.newPage();
+    await p1.goto(toolsUrl('allowances/'));
+    await p1.click('#connect');
+    await p1.waitForSelector('#kondor-pocket');
+    assert.match(await p1.textContent('#kondor-wait-text'), /On a phone, use Pocket Signer/);
+    const [signer] = await Promise.all([fresh.waitForEvent('page'), p1.click('#kondor-pocket')]);
+    await signer.waitForSelector('#share-card:not([hidden])');
+    await signer.fill('#key-input', me.getPrivateKey('wif'));
+    await signer.click('#open-key');
+    await signer.waitForSelector('#share-yes:not([disabled])');
+    await signer.click('#share-yes');
+    await p1.waitForFunction((a) => document.querySelector('#owner').value === a, me.getAddress());
+    assert.equal(await p1.evaluate(() => localStorage.getItem('koinos-tools.wallet.koinos-via')), 'pocket');
+    await fresh.close();
+  });
 });

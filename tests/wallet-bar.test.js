@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EVM_CHAINS, KOINOS_ADDRESS, EVM_ADDRESS, STORE_KEY, cachedName, forget, remember, rememberedList, short, remembered } from '../site/assets/wallet.js';
+import { EVM_CHAINS, KOINOS_ADDRESS, EVM_ADDRESS, KONDOR_SLOW, STORE_KEY, cachedName, evmProblem, forget, onPhone, remember, rememberedList, short, remembered } from '../site/assets/wallet.js';
 import { CHAINS } from '../tools/cross-chain-swap/src/chains.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -179,8 +179,27 @@ test('Connect gives up after 10 seconds and offers Cancel and Install Kondor, wi
   assert.match(code, /'Install Kondor'/);
   assert.match(code, /href: KONDOR_URL/);
   assert.doesNotMatch(code, /el\.disabled = false/, 'never re-enable what a busy page greyed');
-  assert.match(code, /if \(event\.walletRestore \|\| usingPocket\(\)\) return/);
+  assert.match(code, /if \(event\.walletRestore \|\| pocketAsked\(\)\) return/);
   assert.match(code, /Cancelled waiting for Kondor\. Nothing was signed\./);
+});
+
+test('phones: Kondor is a desktop extension, so Pocket Signer is offered next to every Connect button', () => {
+  const ua = (userAgent, more = {}) => ({ userAgent, ...more });
+  assert.equal(onPhone(ua('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1')), true);
+  assert.equal(onPhone(ua('Mozilla/5.0 (Linux; Android 15) Chrome/131 Mobile Safari/537.36')), true);
+  assert.equal(onPhone(ua('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', { platform: 'MacIntel', maxTouchPoints: 5 })), true, 'an iPad says it is a Mac');
+  assert.equal(onPhone(ua('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', { platform: 'MacIntel', maxTouchPoints: 0 })), false);
+  assert.equal(onPhone(ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131', { platform: 'Win32', maxTouchPoints: 10 })), false, 'a Windows touch screen runs Kondor');
+  assert.equal(onPhone(null), false);
+  assert.match(code, /id: 'kondor-pocket'/);
+  assert.match(KONDOR_SLOW, /Use Pocket Signer/);
+});
+
+test('MetaMask errors in plain words', () => {
+  assert.match(evmProblem({ code: 4001, message: 'MetaMask Tx Signature: User denied.' }), /You said no in your wallet/);
+  assert.match(evmProblem({ code: -32002, message: 'Request of type wallet_requestPermissions already pending' }), /already asking you something/);
+  assert.equal(evmProblem(new Error('Locked')), 'Locked');
+  assert.match(evmProblem(undefined), /did not answer/);
 });
 
 test('the website shell stays: wallet.js loads it and mounts the bar in its top bar', () => {
