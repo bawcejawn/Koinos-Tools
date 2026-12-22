@@ -73,6 +73,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   context.on('page', (p) => {
     p.on('pageerror', (e) => problems.push(`pageerror ${p.url()}: ${e.message}`));
     p.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+    // On a busy machine a script that fails to load leaves no trace: name it, so a failure says why.
+    p.on('requestfailed', (r) => { if (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.url())) problems.push(`requestfailed ${r.url()}: ${r.failure()?.errorText}`); });
   });
   // Both test sites load; everything else is blocked; the public nodes are answered by the pretend node.
   await context.route('**/*', (route) => {
@@ -103,6 +105,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   const page = await context.newPage();
   const toolsUrl = (path) => `${tools}/${path}?pocket=${encodeURIComponent(pocket)}`;
   await page.goto(toolsUrl('token-holders/'));
+  await page.waitForSelector('details.wallet-bar > summary', { timeout: 20_000 })
+    .catch((e) => { throw new Error(`the Connect wallet spot was never drawn (${e.message}). Page problems: ${problems.join(' | ') || 'none'}`); });
   let popup;
 
   await t.test('"Don\'t share" leaves the wallet choice as it was', async () => {
