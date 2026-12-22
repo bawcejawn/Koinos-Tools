@@ -1258,7 +1258,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       await page.click('#actions button:text-is("Claim")');
       await waitFor(page, 'action-status', /^Press "Claim" again/);
       await page.click('#actions button:text-is("Claim")');
-      await waitFor(page, 'action-status', done);
+      await waitFor(page, 'action-status', done).catch(async (e) => { throw new Error(`waiting for ${done}, the page said: ${await page.textContent('#action-status')}`, { cause: e }); });
     };
     for (const [answer, words] of [
       ['reverted', /It failed on chain, so nothing changed .*insufficient rc.* Your claim was sent, so your secret may be public now: press Claim again right away/],
@@ -1274,6 +1274,7 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
         makerReceive: A, takerReceive: EB, hashlock, makerLock: String(idA), makerDeadline: (await readEvmLock(evm.url, E, idA)).deadline,
       });
       const theirs = await sendKoinosAction({ provider, nodeUrl, signer: bob, htlc: H, action: 'lock', args: { sender: B, receiver: A, token: KOIN, amount: E8, hashlock, deadline: takerDeadline(offer.makerDeadline, await kNow()) } });
+      await finalKoinos(theirs.lock.createdAt); // a first claim waits for a final block (AB-110)
       const p = await openPage(A, EA);
       await p.page.goto(`${base}/cross-chain-swap/?steps=all&offer=${encodeOffer(offer)}&taker=${theirs.lock.id}`);
       await setNodes(p.page, null);
@@ -1289,8 +1290,8 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       await p.page.route(nodeRoute, async (route) => {
         const body = route.request().postData() ?? '';
         if (submitted && answer === 'dead') return route.abort();
-        if (body.includes('chain.submit_transaction')) submitted = true;
-        if (!body.includes('block_store.get_blocks_by_height') || !body.includes('"return_receipt":true')) return route.fallback();
+        if (body.includes('chain.submit_transaction') && !body.includes('"broadcast":false')) submitted = true; // not the free test run
+        if (!submitted || !body.includes('block_store.get_blocks_by_height') || !body.includes('"return_receipt":true')) return route.fallback();
         if (answer === 'unreadable') return route.abort();
         const response = await route.fetch();
         const json = await response.json();
