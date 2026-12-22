@@ -72,6 +72,21 @@ export function tap(game, now) {
   };
 }
 
+// Marks to aim for. A calm 4 taps a second with the gold taps gets silver; gold needs Mana saved for the gold coin.
+export const MEDALS = Object.freeze([
+  { from: 340, icon: '💎', name: 'Diamond' },
+  { from: 280, icon: '🥇', name: 'Gold' },
+  { from: 200, icon: '🥈', name: 'Silver' },
+  { from: 100, icon: '🥉', name: 'Bronze' },
+]);
+
+/** The medal a score earns (null below bronze) and the next one up (null at the top): { medal, next, toNext }. */
+export function medalFor(score) {
+  const i = MEDALS.findIndex((m) => score >= m.from);
+  const next = i === -1 ? MEDALS.at(-1) : MEDALS[i - 1] ?? null;
+  return { medal: MEDALS[i] ?? null, next, toNext: next ? next.from - score : 0 };
+}
+
 const dateOf = (seed) => {
   const s = String(seed);
   return /^20\d{6}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : null;
@@ -86,12 +101,13 @@ export function result(game, { best = 0 } = {}) {
       ? `${empty} taps found the bar empty. Mana comes back at a steady rate, so a steady rhythm wins.`
       : 'You never ran out of Mana. That is how to send on Koinos too: keep some in reserve.';
   const day = dateOf(game.seed);
+  const { medal } = medalFor(score);
   const title = day ? `Koin clicker (${day})` : `Koin clicker (set ${game.seed})`;
   return {
     score,
     newBest: score > best,
     lesson,
-    share: `${title}: ${score} points, ${golds} gold taps 🪙\nhttps://koinos-tools.pages.dev/koin-clicker/`,
+    share: `${title}: ${score} points, ${golds} gold taps ${medal?.icon ?? '🪙'}\nhttps://koinos-tools.pages.dev/koin-clicker/`,
   };
 }
 

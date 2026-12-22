@@ -128,7 +128,7 @@ export function ownerTodo({ rc = 0n, rules, prices = [], open } = {}) {
   const apps = open?.targets?.length ?? 0;
   return [
     spare > 0n
-      ? { done: true, job: 'koin', text: `${mana(spare)} ready to give away (it keeps ${mana(keep)}). More KOIN in the station = more Mana a day.` }
+      ? { done: true, job: 'koin', text: `${manaShort(spare)} ready to give away (it keeps ${manaShort(keep)}). More KOIN in the station = more Mana a day.` }
       : { done: false, job: 'koin', text: `Put KOIN in the station: it has ${mana(rc)} and keeps ${mana(keep)}, so it can pay for nothing yet. 1 KOIN gives up to 1 Mana.` },
     selling
       ? { done: true, job: 'prices', text: `Selling plans in ${selling === 1 ? 'one token' : `${selling} tokens`}.` }
@@ -449,9 +449,11 @@ export function giftDays(count, unit) {
 /** The price the page shows before asking the station (same rounding as the contract). */
 export const estimateBigPrice = (row, manaAmount) => (row.bigPer1000 > 0n ? priceFor(manaAmount, row.bigPer1000) : null);
 
+// max_rc 5 (Dec 21, was 2): the station's own check adds about 1.25 Mana to every transaction (STATION_EXTRA), so 2 left
+// room for almost nothing; Knode's 10-pick batch needs about 4.6.
 /** Starting limits for a new station (Mana base units). The owner changes them any time. */
 export const STARTING_RULES = Object.freeze({
-  max_rc: 2n * 100_000_000n, free_day_cap: 100n * 100_000_000n, gift_day_cap: 100n * 100_000_000n, sell_cap: 500n * 100_000_000n,
+  max_rc: 5n * 100_000_000n, free_day_cap: 100n * 100_000_000n, gift_day_cap: 100n * 100_000_000n, sell_cap: 500n * 100_000_000n,
   min_plan_mana: 10n * 100_000_000n, big_cap: 10_000n * 100_000_000n, keep_mana: 100n * 100_000_000n,
 });
 
@@ -472,7 +474,7 @@ export function appSnippet(station, { maxRc = 0n } = {}) {
     'const tx = new Transaction({',
     '  signer: playerSigner,',
     '  provider,',
-    `  options: { payer: STATION, payee: playerAddress, rcLimit: '${rc}' }, // at most ${manaText(rc)} Mana`,
+    `  options: { payer: STATION, payee: playerAddress, rcLimit: '${rc}' }, // at most ${manaText(rc)} Mana; aim for the call's own cost + ${manaText(STATION_EXTRA)}`,
     '});',
     'await tx.pushOperation(operation); // a call to one of the covered contracts',
     'const receipt = await tx.send();',
@@ -535,5 +537,5 @@ export function payCheckText(r, { noMethod = false } = {}) {
   if (!r.ok) return `❌ No, the station would not pay: ${String(r.reason || 'no reason given').replace(/[.\s]+$/, '')}.`;
   const how = r.kind === 'open' ? 'open mode (free play)' : r.kind === 'ticket' ? 'a big-upload ticket' : 'its list of wallets';
   const week = r.kind === 'open' && r.leftWeek > 0n ? `, ${manaShort(r.leftWeek)} this week` : '';
-  return `✅ Yes, through ${how}. After it, this wallet has ${manaShort(r.leftToday)} left today${week}.${noMethod ? ' (Checked with no method: a transfer, approve or burn is never paid for.)' : ''} The wallet must sign the transaction itself.`;
+  return `✅ Yes, through ${how}. After it, this wallet has ${manaShort(r.leftToday)} left today${week}.${noMethod ? ' (Checked with no method: a transfer, approve or burn is never paid for.)' : ''} The wallet must sign the transaction itself. This checks the station's limits, not what the transaction will cost: set its Mana (rc_limit) to what it costs when the wallet pays plus ${manaText(STATION_EXTRA)} Mana, or the node stops it with "insufficient rc".`;
 }

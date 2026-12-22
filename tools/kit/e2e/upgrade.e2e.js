@@ -28,6 +28,9 @@ import { buildAddEggOperations, deployBasket } from '../../egg-hunt/src/send.js'
 import { EGG_HUNT_ABI } from '../../egg-hunt/src/abi.js';
 import * as station from '../../mana-sponsor/src/sponsor.js';
 import { MANA_SPONSOR_ABI } from '../../mana-sponsor/src/abi.js';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { fileURLToPath } from 'node:url';
 
 const PROJECT = 'koinos-tools-upgrade-rule-test';
 const RPC_PORT = 8760;
@@ -311,5 +314,110 @@ test('the upgrade rule on a local chain', { timeout: 60 * 60_000 }, async (t) =>
     assert.deepEqual(await station.readPairs(provider, S), [], 'paired approvals start off');
     await ownerDoes('set_pairs', { pairs: [{ token: TKN, spender: KOIN, entryPoint: 0x12345678, amountField: 3, wires: [2, 2, 0, 2] }] });
     assert.equal((await station.readPairs(provider, S)).length, 1);
+  });
+
+  // Wednesday's real step, rehearsed through the page itself (Carl, 2026-12-21): a /3 station with settings like his
+  // (Knode's open mode, prices like his UP ones, max 6 Mana a transaction), his two Kondor accounts (owner, upgrade
+  // wallet), then exactly his steps: announce on the page, wait the notice, upload on the page, then free stakes.
+  await t.test('Mana Station: Carl\'s Wednesday upgrade, rehearsed on the page (stand-in Kondor)', async () => {
+    const v3 = readFileSync(new URL('../../mana-sponsor/e2e/fixtures/mana-sponsor-v3.wasm', import.meta.url));
+    const MANA = station.MANA;
+    const E8 = 100_000_000n;
+    const [contractKey, upgrader, owner] = await Promise.all([account('600'), account('200'), account('200')]);
+    const S = contractKey.getAddress();
+    const O = owner.getAddress();
+    const rules = { max_rc: 6n * MANA, free_day_cap: 100n * MANA, keep_mana: 1000n * MANA, sell_cap: 5000n * MANA, big_cap: 50000n * MANA, min_plan_mana: 10n * MANA, gift_day_cap: 100n * MANA };
+    const setup = await station.buildSetupOperations({ wallet: S, bytecode: v3, settings: { koin: KOIN, owner: O, rules, upgrader: upgrader.getAddress() } });
+    assert.equal(await rawSend(provider, contractKey, setup), 'ok');
+    const ownerDoes = async (kind, args) => assert.equal(await rawSend(provider, owner, [await station.buildOwnerOperation(S, kind, args)]), 'ok', kind);
+    // Knode's open mode (Dec 19-20): 60 a day, 420 a week, 20,000 for everyone, 10% an hour, its five covered lines.
+    const KNODE = [
+      { contract: '1LmgqBGctL9F2YkyjTXgieTXwnYHh8Y6Pm', entryPoint: 0 }, { contract: '1EN7xU8R9tQXjHvrX79qZvvvGkkKWVnB5K', entryPoint: 0 },
+      { contract: '1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr', entryPoint: 0 }, { contract: '159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv', entryPoint: 0x53192be1 },
+      { contract: '1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz', entryPoint: 0xdc6f17bb },
+    ];
+    await ownerDoes('set_open', { on: true, walletDay: 60n * MANA, walletWeek: 420n * MANA, poolDay: 20000n * MANA, hourPct: 10, targets: KNODE });
+    // Prices like Carl's UP ones (the test token stands in for UP): 1,100 / 7,400 / 10,000 per 1,000 Mana a day, big 1,850.
+    await ownerDoes('set_price', { token: TKN, price_1d: 1100n * E8, price_7d: 7400n * E8, price_30d: 10000n * E8, big_per_1000: 1850n * E8, big_min_mana: 5000n * MANA, max_per_purchase: 555000n * E8 });
+
+    buildSite();
+    const server = createSiteServer(fileURLToPath(new URL('../../../site/', import.meta.url)));
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const keys = { [O]: owner, [upgrader.getAddress()]: upgrader };
+      await page.exposeFunction('__testSign', async (address, txJson) => JSON.parse(JSON.stringify(await keys[address].signTransaction(JSON.parse(txJson)))));
+      const accounts = JSON.stringify([{ name: 'KT owner', address: O }, { name: 'KT upgrades', address: upgrader.getAddress() }]);
+      await page.route('**/lib/kondor-js/kondor.min.js', (route) => route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.kondor = { getAccounts: async () => ${accounts}, getSigner: (address) => ({ getAddress: () => address, signTransaction: async (tx) => window.__testSign(address, JSON.stringify(tx)) }) };`,
+      }));
+      const textIs = async (sel, re, timeout = 120_000) => {
+        try {
+          await page.waitForFunction(([q, r]) => new RegExp(r).test(document.querySelector(q)?.textContent ?? ''), [sel, re.source], { timeout });
+        } catch (e) {
+          throw new Error(`${sel} never matched ${re}: it says "${await page.textContent(sel).catch(() => '?')}" (${e.message})`);
+        }
+      };
+      const url = `http://127.0.0.1:${server.address().port}/mana-sponsor/?rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${S}&legacy=${S}`;
+      await page.goto(url);
+      await textIs('#look-status', /Station read/);
+      await page.click('#connect');
+      await page.selectOption('#wallet', O);
+      await page.waitForFunction(() => !document.getElementById('owner-tools').hidden);
+      // Step 1: the Upgrades box under the station's details; the upgrade wallet is connected too, so its buttons show.
+      await page.click('summary:has-text("Upgrades")');
+      await textIs('#upgrade-panel', /upgrade/i);
+      const panelButton = (action) => page.locator(`#upgrade-panel button[data-upgrade-action="${action}"]`);
+      await panelButton('announce').waitFor({ state: 'visible' });
+      await panelButton('announce').click();
+      await textIs('#upgrade-panel', /Done \(block \d+\)/);
+      assert.equal((await readUpgrade({ provider, contract: S, abi: MANA_SPONSOR_ABI })).pendingHash, station.TEMPLATE_SHA256);
+      // Too early: the page says so, nothing changes.
+      await panelButton('upload').click();
+      await textIs('#upgrade-panel', /notice/i);
+      // Step 2: two days pass. Step 3: upload on the page.
+      await chain.skipTime(Number(NOTICE_MS) + 60_000);
+      await page.goto(url);
+      await textIs('#look-status', /Station read/);
+      await page.click('#connect');
+      await page.selectOption('#wallet', O);
+      await page.click('summary:has-text("Upgrades")');
+      await panelButton('upload').waitFor({ state: 'visible' });
+      await panelButton('upload').click();
+      await textIs('#upgrade-panel', /Done \(block \d+\)/);
+      const after = await station.readStation({ provider, nodeUrl, legacy: [S] }, S);
+      assert.equal(after.proven, true, after.reason);
+      assert.equal(after.knownTemplate, station.TEMPLATE);
+      // Everything Carl set is still there.
+      const open = await station.readOpen(provider, S);
+      assert.equal(open.walletDay, 60n * MANA);
+      assert.equal(open.targets.length, 5);
+      assert.equal(after.prices[0].price1d, 1100n * E8);
+      assert.equal(after.info.rules.maxRc, 6n * MANA);
+      // Step 4: free stakes, from the owner wallet, on the page (Knode's vault, layout like deposit_to).
+      await page.goto(url);
+      await textIs('#look-status', /Station read/);
+      await textIs('#station-facts', /Free stakes: off/);
+      await page.click('#connect');
+      await page.selectOption('#wallet', O);
+      await page.waitForFunction(() => !document.getElementById('owner-tools').hidden);
+      await page.click('summary:has-text("Free stakes")');
+      assert.equal(await page.isDisabled('#pr-save'), false);
+      await page.fill('#pr-list', `${TKN} 1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr 0x7bb5c436 3 bytes,bytes,uint64,string`);
+      await page.click('#pr-save');
+      await page.waitForFunction(() => !document.getElementById('review-box').hidden);
+      await page.click('#sign');
+      await textIs('#status', /Done/);
+      assert.deepEqual(await station.readPairs(provider, S), [{ token: TKN, spender: '1Mpmf2ERhjYpX7CCiM11WERuM4j17uT1sr', entryPoint: 0x7bb5c436, amountField: 3, wires: [2, 2, 0, 2] }]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+      server.close();
+    }
   });
 });

@@ -338,6 +338,7 @@ npm run build:token-contract # build the launch token template (used by test:tok
 npm run test:token-launch # launch token end to end: launch, real pool buys and sells with taxes, owner actions, its page (needs Docker)
 npm run build:tax-splitter-contract # build the tax splitter (used by test:tax-splitter and the Pages build)
 npm run test:tax-splitter # tax splitter end to end: a launch token's tax split into a staking pool, a wallet and a burn, set up paid by another wallet, the hourly limit, every way to take the tax refused (needs Docker)
+npm run test:ember-rehearsal # a whole token launch in mainnet order on a local chain (token, lock, pool, splitter, liquidity, airdrop), with each step's disk/network/compute in test-results/ember-rehearsal.json (needs Docker)
 npm run build:dao-contract # build the DAO voting contract (used by test:dao-voting and the DAO voting page)
 npm run test:dao-voting # DAO voting end to end: set up, propose, vote, withdraw, results on a local chain, plus its page (needs Docker)
 npm run build:htlc-contract # build the Koinos swap lock contract (used by test:cross-chain-swap)

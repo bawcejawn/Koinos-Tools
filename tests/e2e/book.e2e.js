@@ -623,3 +623,16 @@ test('every step can be skipped: a reader who skips them all reaches the end (Ca
     await context.close();
   }
 });
+
+test('the old-address warning starts folded and opens with one press', async () => {
+  for (const width of [1280, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    await page.goto(`${base}book/`);
+    const warning = page.locator('#moved p');
+    assert.equal(await warning.isVisible(), false, `folded at ${width}px`);
+    await page.click('#moved summary');
+    assert.equal(await warning.isVisible(), true, `open at ${width}px`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+    await page.close();
+  }
+});

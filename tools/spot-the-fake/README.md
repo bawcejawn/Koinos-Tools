@@ -9,7 +9,9 @@ Page: https://koinos-tools.pages.dev/spot-the-fake/
 - `src/spot-the-fake.js`: `makeRounds({ tokenList, sameNames, seed })` builds ten fair rounds (exactly one real
   option each) from `site/token-list/mainnet.json` and `same-names.json`. `daySeed()` gives today's ten. `result(answers)`
   gives the score and a share text.
-- The page reads only those two files from this site: no node, no wallet, nothing signed or saved.
+- The page reads only those two files from this site: no node, no wallet, nothing signed. Results are kept in this
+  browser only (`site/assets/play.js`), one a day for each edition.
+- `src/everyday.js`: the scam text quiz (texts, emails, DMs), 3 to 5 real messages in every ten; it loads nothing.
 
 ## Tests
 
