@@ -56,7 +56,8 @@ test('koin-clicker page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#final'), /\d+ points$/);
     assert.match(await page.textContent('#goal'), /^New best today! /);
     assert.match(await page.textContent('#lesson'), /Mana/);
-    assert.match(await page.textContent('#share'), /^Koin clicker \(set 77\): \d+ points, \d+ gold taps/);
+    assert.match(await page.textContent('#share'), /^Koin clicker \(set 77\): (\d+) points, \d+ gold taps[^]*\/koin-clicker\/\?beat=\1$/);
+    assert.ok(await page.locator('#beat').isHidden());
     assert.match(await page.textContent('#best'), /Today's best: \d+/);
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('koinos-tools.play-results.v1'))['koin-clicker']['2026-12-08']);
     const best = await saved();
@@ -123,6 +124,21 @@ test('koin-clicker page', { timeout: 5 * 60_000 }, async (t) => {
     await page.locator('#coin').dispatchEvent('pointerdown');
     assert.match(await page.textContent('#points'), /^[15]$/);
     assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('a friend\'s link shows the score to beat, then who leads', async () => {
+    const page = await browser.newPage();
+    await pretendNode(page, { site, answers: {} });
+    await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
+    await page.goto(`${base}?seed=77&beat=3`);
+    assert.match(await page.textContent('#beat'), /A friend scored 3\./);
+    await page.click('#start');
+    await page.clock.runFor(2200);
+    for (let i = 0; i < 5; i += 1) await page.locator('#coin').dispatchEvent('pointerdown');
+    await page.clock.runFor(32_000);
+    await page.waitForSelector('#end:not([hidden])');
+    assert.match(await page.textContent('#goal'), /You beat your friend's 3!/);
     await page.close();
   });
 });

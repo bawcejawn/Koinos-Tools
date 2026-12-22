@@ -605,7 +605,7 @@ export const TOOLS = [
   "page": "boss-raid",
   "name": "Boss raid",
   "icon": "🐉",
-  "tagline": "Everyone hits the giant monster once a day",
+  "tagline": "Hit the giant monster every day",
   "category": "play"
  },
  {
@@ -637,7 +637,7 @@ export const TOOLS = [
   "page": "egg-hunt",
   "name": "Easter egg hunt",
   "icon": "🥚",
-  "tagline": "Find hidden eggs, win real tokens",
+  "tagline": "Find hidden eggs. Practice now, real ones soon",
   "category": "play"
  },
  {

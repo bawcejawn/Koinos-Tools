@@ -2,7 +2,7 @@
 // on Koinos's counts from mainnet blocks) and never reads a node, signs, sends or saves anything. Everything is shown
 // as text (textContent), never as HTML.
 
-import { goalById, paceOf, progress, said, setChallenge, shareLine, weekDates } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
+import { comingUp, goalById, goalFor, paceOf, progress, said, setChallenge, shareLine, weekDates, weekOf } from '../lib/tools/weekly-challenge/src/weekly-challenge.js';
 import { confetti, shareButton } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +35,38 @@ function link(h) {
   return a;
 }
 
+const helpLinks = (goal) => goal.help.flatMap((h, i) => (i ? [' ', link(h)] : [link(h)]));
+function drawNext(week) {
+  $('next').replaceChildren(...comingUp(week).map((c) => {
+    const li = document.createElement('li');
+    li.textContent = `${c.goal.icon} From ${c.starts}: ${c.goal.title}`;
+    return li;
+  }));
+}
+
+// The counts did not load. The goals take turns, so this week's is still known: show it with its help buttons, and say
+// plainly that the count is missing. No target and no bar: those come from the counts.
+function drawWithoutCount() {
+  const week = weekOf(Date.now());
+  const goal = goalFor(week);
+  $('icon').textContent = goal.icon;
+  $('title').textContent = goal.title;
+  $('says').textContent = `What counts: ${goal.says}.`;
+  $('count').hidden = true;
+  $('results').hidden = true;
+  $('no-count').hidden = false;
+  $('no-count').textContent = 'The count did not load, so there is no bar right now. What you do still counts.';
+  const dates = weekDates(week);
+  $('when').textContent = `Week of ${dates[0]} to ${dates[6]} (UTC).`;
+  $('help').replaceChildren(...helpLinks(goal));
+  drawNext(week);
+  $('goal').hidden = false;
+  $('retry').hidden = false;
+}
+
 function draw(p) {
+  for (const id of ['count', 'results']) $(id).hidden = false;
+  $('no-count').hidden = true;
   $('icon').textContent = p.goal.icon;
   $('title').textContent = p.goal.title;
   $('says').textContent = `Goal: ${p.target.toLocaleString('en-US')} ${p.goal.says}.`;
@@ -54,7 +85,8 @@ function draw(p) {
   const week = weekDates(p.week);
   $('when').textContent = `Week of ${week[0]} to ${week[6]} (UTC). ${p.counted ? `Counted up to ${ago(p.counted)}.` : 'Not counted yet.'}`
     + (p.stale ? ' The count is behind; it catches up on its own.' : '');
-  $('help').replaceChildren(...p.goal.help.flatMap((h, i) => (i ? [' ', link(h)] : [link(h)])));
+  $('help').replaceChildren(...helpLinks(p.goal));
+  drawNext(p.week);
   $('share').textContent = shareLine(p);
   $('after').replaceChildren(...[shareButton(() => shareLine(p))].filter(Boolean));
   const past = [...p.results].reverse().map((r) => {
@@ -84,8 +116,8 @@ async function start() {
     draw(p);
     say(p.wrongWeek ? 'A new week has started: its goal is being set and shows here within about 30 minutes.' : '', p.wrongWeek ? 'warn' : '');
   } catch {
-    say('This week\'s challenge did not load.', 'bad');
-    $('retry').hidden = false;
+    drawWithoutCount();
+    say('');
   }
 }
 
