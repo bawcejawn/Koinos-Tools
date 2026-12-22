@@ -20,6 +20,7 @@
   <meta name="description" content="Look up what any Koinos contract's functions are called and what they take, from an open, checked list or from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -46,30 +47,31 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address and click <strong>Look up</strong>. Or try:
-        <span class="demos" id="demos">
-          <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
-          <button type="button" class="secondary" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
-          <button type="button" class="secondary" data-demo="19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX">Governance</button>
-        </span></li>
-      <li>Read the table: each function, whether it <strong>reads</strong> or <strong>changes</strong> something, and what it takes.</li>
-      <li>Building an app? Click <strong>Copy ABI</strong>, or load the list (see the code example below).</li>
+      <li>Press <strong>KOIN</strong>, or paste a contract address and press <strong>Look up</strong>.</li>
+      <li>Read what it can <strong>change</strong> and what it only <strong>tells you</strong>.</li>
+      <li>Building an app? Press <strong>Copy ABI</strong>, or load the list (see the code example below).</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a key or a password, and it sends nothing.</p>
-    <p class="notice">An ABI attached on the chain is whatever the uploader typed. Nobody checks it, so its names could
-      be wrong. ABIs in our list come from public source code and were checked against mainnet before they were added.</p>
 
-    <h2>Look up a contract</h2>
-    <div class="form">
-      <label for="address">Contract address</label>
-      <div class="row">
-        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button id="lookup" type="button">Look up</button>
+    <section class="viewer-app dev-app" aria-label="The tool">
+      <h2>What can this contract do?</h2>
+      <div class="form">
+        <label for="address">Contract address</label>
+        <div class="row">
+          <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+          <button id="lookup" type="button">Look up</button>
+        </div>
+        <div class="dev-row" id="demos"><span>Or try:</span>
+          <button type="button" class="chip" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
+          <button type="button" class="chip" data-demo="1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg">KOINDX token</button>
+          <button type="button" class="chip" data-demo="19qj51eTbSFJYU7ZagudkpxPgNSzPMfdPX">Governance</button>
+        </div>
       </div>
-    </div>
-    <div id="answer" class="result" role="status" aria-live="polite"></div>
+      <div id="answer" class="result" role="status" aria-live="polite"></div>
+    </section>
 
-    <h2>In the list <span id="count" class="hint"></span></h2>
+    <details>
+      <summary>Every contract with a checked menu <span id="count" class="hint"></span></summary>
     <p class="hint">Contracts with a checked ABI. Every token on the <a href="../token-list/">token list</a> also uses
       the standard token ABI (KCS-4).</p>
     <table>
@@ -81,9 +83,12 @@
       <thead><tr><th>ABI</th><th>What it fits</th><th>Source</th></tr></thead>
       <tbody id="standards"><tr><td colspan="3">Loading…</td></tr></tbody>
     </table>
+    </details>
 
     <details>
       <summary>For developers: files and commands</summary>
+      <p>An ABI attached on the chain is whatever the uploader typed. Nobody checks it, so its names could be wrong, and the
+        page says so. ABIs in our list come from public source code and were checked against mainnet before they were added.</p>
       <p>The registry (free to read from any site or app; format in the
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/abi-registry">ABI registry standard</a>):</p>
       <div class="code"><button type="button" class="copy" data-copy="registry-url">Copy</button><pre id="registry-url">https://koinos-tools.pages.dev/abi-registry/registry.json</pre></div>

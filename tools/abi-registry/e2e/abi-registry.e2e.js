@@ -176,7 +176,10 @@ test('ABI registry on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/abi-registry/`);
-    await page.waitForSelector('#contracts tr:nth-child(2)');
+    await page.waitForSelector('#contracts tr:nth-child(2)', { state: 'attached' }); // the list is folded
+    await page.waitForSelector('#answer .answer.good'); // KOIN is looked up by itself
+    assert.match(await page.textContent('#answer .dev-big'), /can do \d+ things: \d+ change something, \d+ only answer questions/);
+    assert.equal(await page.inputValue('#address'), '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
     assert.equal(await page.locator('#contracts tr').count(), registry.contracts.length);
     assert.equal(await page.locator('#standards tr').count(), registry.abis.filter((a) => a.kind === 'standard').length);
 

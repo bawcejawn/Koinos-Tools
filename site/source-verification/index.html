@@ -20,6 +20,7 @@
   <meta name="description" content="See whether the code a Koinos contract runs was built from public source code, and check a .wasm file against it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script src="../lib/koilib/koinos.min.js"></script>
   <script type="importmap">{"imports":{"koilib":"../assets/koilib-global.js"}}</script>
   <script type="module" src="app.js"></script>
@@ -47,13 +48,15 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address below and click <strong>Check</strong>.</li>
+      <li>Press <strong>Try KOIN</strong>, or paste a contract address and press <strong>Check</strong>.</li>
       <li><strong>Verified</strong> (green) shows the source and how it was built. <strong>Not verified</strong>: no public record yet.</li>
-      <li>Built a contract yourself? Pick its <code>.wasm</code> file under <strong>Check a file</strong>.</li>
+      <li>Built a contract yourself? Open <strong>Check your file</strong> and pick its <code>.wasm</code> file.</li>
     </ol>
     <p class="notice safe">Read only: this page never asks for a key or seed phrase, and never sends a transaction.</p>
 
-    <h2>Check a contract</h2>
+    <section class="viewer-app dev-app" aria-label="The tool">
+    <h2>Is this contract’s code public and checked?</h2>
+    <div class="try-it">
     <div class="form">
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -70,18 +73,34 @@
       </details>
       <label for="address">Contract address</label>
       <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <button id="check" type="button">Check</button>
+      <div class="actions dev-row">
+        <button id="check" type="button">Check</button>
+        <button type="button" class="chip" data-try="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
+        <button type="button" class="chip" data-try="1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9">Try the Koinos Fund</button>
+      </div>
+    </div>
+    <figure class="sample" data-until="result" aria-label="An example answer, not a real contract">
+      <figcaption class="sample-tag">Example, not a real contract</figcaption>
+      <p class="sample-big">✓ Verified</p>
+      <p>We built the public code ourselves, and it is exactly what this contract runs.</p>
+      <ul><li><strong>Name</strong><span>Example shop</span></li><li><strong>Read the code</strong><span>on GitHub</span></li></ul>
+    </figure>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="result" hidden>
-      <p id="verdict"></p>
-      <p>Code fingerprint (SHA-256):</p>
-      <div class="code"><button type="button" class="copy" data-copy="fingerprint">Copy</button><pre id="fingerprint"></pre></div>
+      <p id="verdict" class="dev-big"></p>
+      <p id="plainly"></p>
       <div id="details"></div>
+      <details>
+        <summary>The code's fingerprint (SHA-256)</summary>
+        <div class="code"><button type="button" class="copy" data-copy="fingerprint">Copy</button><pre id="fingerprint"></pre></div>
+      </details>
+    </section>
     </section>
 
-    <h2>Check a file</h2>
+    <details>
+    <summary>Built a contract yourself? Check your file</summary>
     <div class="form">
       <label for="wasm">A contract file (.wasm)</label>
       <input id="wasm" type="file" accept=".wasm,application/wasm">
@@ -90,6 +109,7 @@
     <div id="file-box" hidden>
       <div class="code"><button type="button" class="copy" data-copy="file-fingerprint">Copy</button><pre id="file-fingerprint"></pre></div>
     </div>
+    </details>
 
     <h2>Verified contracts</h2>
     <p>Every contract on our list, with its app and website. A demo lets you look around without a wallet.</p>
