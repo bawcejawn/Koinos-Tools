@@ -101,10 +101,18 @@ async function start(options) {
   try {
     nameService = await chain.installNameService();
   } catch (error) {
+    if (stopping) return new Promise(() => {});
     say(`(Could not add the name service: ${error.message}. Contracts that look up "koin" by name will refuse to set up.)\n`);
   }
+  if (stopping) return new Promise(() => {});
   faucet = createFaucet(chain);
-  const faucetPort = await listen(faucet, options.faucetPort);
+  let faucetPort;
+  try {
+    faucetPort = await listen(faucet, options.faucetPort);
+  } catch (error) {
+    await chain.stop().catch(() => {}); // never leave its containers running
+    throw error;
+  }
   say(`
 Ready.
   Node (JSON-RPC):  ${info.rpcUrl}

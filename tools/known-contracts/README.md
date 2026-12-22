@@ -14,8 +14,8 @@ if (validateKnown(list).length) throw new Error('damaged list');
 console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name);
 ```
 
-- `npm run known-contracts:recheck`: reads every fingerprint from mainnet (read only). Runs weekly and on list
-  changes in `.github/workflows/known-contracts.yml`.
+- `npm run known-contracts:recheck`: reads every fingerprint from mainnet (read only). Run it after
+  changing the list (`docs/ops/data-refresh.md`).
 - The wallet scanner loads the file (`loadSiteFiles`), so its pages label these addresses.
 - Tests: `npm test` (list valid, names agree with the watch list and ABI registry, recheck with a pretend node),
   `npm run test:known-contracts` (the page in a real browser).

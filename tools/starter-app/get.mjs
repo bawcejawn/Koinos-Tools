@@ -93,14 +93,17 @@ export function write(folder, entries) {
   return root;
 }
 
-export async function main(argv = process.argv.slice(2), { fetchFn = fetch, run = spawnSync } = {}) {
+export async function main(argv = process.argv.slice(2), { fetchFn = fetch, run = spawnSync, nodeVersion = process.versions.node, platform = process.platform } = {}) {
+  if (Number(nodeVersion.split('.')[0]) < 22) throw new Error(`This needs Node.js 22 or newer; you have ${nodeVersion}. Get the newest one at https://nodejs.org, open a new window, then paste the line again.`);
   const [commit, fingerprint, folder = 'my-koinos-app'] = argv;
   const entries = await download(commit ?? '', fingerprint ?? '', { fetchFn });
   const root = write(folder, entries);
   console.log(`Copied the starter app (version ${commit.slice(0, 12)}, fingerprint checked) into ${root}`);
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const opts = { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' };
-  if (run(npm, ['install'], opts).status !== 0) throw new Error(`npm install failed. Fix the problem above, then run: cd ${folder}; npm install; npm start`);
+  // PowerShell's default policy blocks npm.ps1, so every command shown on Windows says npm.cmd.
+  const npm = platform === 'win32' ? 'npm.cmd' : 'npm';
+  const opts = { cwd: root, stdio: 'inherit', shell: platform === 'win32' };
+  if (run(npm, ['install'], opts).status !== 0) throw new Error(`npm install failed. Fix the problem above, then run these one by one:\n  cd "${root}"\n  ${npm} install\n  ${npm} start`);
+  console.log(`\nTo start it again later:\n  cd "${root}"\n  ${npm} start\nTo try it with fake coins and no wallet (needs the local test chain): ${npm} run practice\n`);
   run(npm, ['start'], opts);
 }
 

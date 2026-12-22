@@ -1,7 +1,7 @@
 // Code cookbook: the page. It reads only this site's recipes.json and shows each recipe as text with a Copy button.
 // No node, no wallet. Everything shown is text (textContent), never HTML.
 
-import { search } from '../lib/tools/code-cookbook/src/code-cookbook.js';
+import { search, withHelpers } from '../lib/tools/code-cookbook/src/code-cookbook.js';
 import { copyButton } from '../assets/copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ function render() {
   const byId = new Map(data.recipes.map((r) => [r.id, r]));
   for (const g of data.groups) {
     const list = data.recipes.filter((r) => r.group === g.id);
-    $('groups').append(el('a', { href: `#group-${g.id}`, class: 'chip' }, `${g.label} (${list.length})`));
+    $('groups').append(' ', el('a', { href: `#group-${g.id}`, class: 'chip' }, `${g.label} (${list.length})`));
     const section = el('section', { id: `group-${g.id}`, 'aria-label': g.label });
     section.append(el('h3', {}, g.label));
     for (const r of list) {
@@ -28,7 +28,11 @@ function render() {
       const box = el('div', { class: 'code' });
       box.append(copyButton(r.code, 'Copy', 'copy'), pre);
       card.append(el('h3', {}, r.title), el('p', {}, r.about));
-      if (r.uses.length) card.append(el('p', { class: 'note' }, `Uses: ${r.uses.map((u) => byId.get(u)?.title ?? u).join(', ')} (copy those too).`));
+      if (r.uses.length) {
+        const uses = el('p', { class: 'note uses' }, `Uses: ${r.uses.map((u) => byId.get(u)?.title ?? u).join(', ')}. `);
+        uses.append(copyButton(withHelpers(data.recipes, r.id), 'Copy with what it uses', 'copy-all'));
+        card.append(uses);
+      }
       card.append(box);
       section.append(card);
       cards.set(r.id, card);

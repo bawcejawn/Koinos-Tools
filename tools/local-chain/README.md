@@ -64,6 +64,7 @@ them (public information only) in `tools/local-chain/local-chain-data/chain-info
 | tKOIN | random address each start | The KOIN contract build from [local-koinos](https://www.npmjs.com/package/@roamin/local-koinos), 8 decimals, set as a system contract. Mana comes from tKOIN balances, as on mainnet. |
 | TKN | random address each start | The [Koinos Box](https://www.npmjs.com/package/@koinosbox/contracts) KCS-4 token (MIT, `@koinosbox/contracts` 3.0.0, used unchanged and SHA-256 pinned), 8 decimals. It has `approve`, `allowance` and `get_allowances`, so allowances can be tested. |
 | `get_contract_metadata` | random address each start | System call 112, which tells anyone a contract's code fingerprint. A fresh chain does not have it; mainnet added it by a governance vote (applied January 2024) as a system contract. The kit deploys that same contract (fingerprint `7e4192b4…`, from [Koinos Box](https://github.com/joticajulian/koinos-contracts-as), downloaded from a pinned commit and SHA-256 checked) the same way, so `provider.invokeGetContractMetadata(address)` works as on mainnet. `chain-info.json` lists its address as `metadataContract`. |
+| Name service | random address each start | The mainnet name service build from local-koinos (SHA-256 pinned), which knows tKOIN as `koin`, so contracts that ask `System.getContractAddress('koin')` work as on mainnet (the Mana Station does). `npm run chain` sets it up; in tests call `chain.installNameService()`. |
 
 Every start is a brand-new chain. Stopping removes the containers and their data volume.
 
@@ -92,9 +93,14 @@ await chain.stop();
 ```
 
 Run the kit's own end-to-end test with `npm run test:chain` (needs Docker). `npm test` runs the
-fast tests only. CI runs both; the chain test runs on Linux, because GitHub's Windows machines
-cannot run Linux containers. The real runs of `install.ps1` (PowerShell, a repo copy, `npm install`) are opt-in, for
+fast tests only. The real runs of `install.ps1` (PowerShell, a repo copy, `npm install`) are opt-in, for
 a fresh test PC: set `KT_INSTALLER_TESTS=1` first (in PowerShell: `$env:KT_INSTALLER_TESTS=1; npm test`).
+
+## Mana costs far less here
+
+The rules are the same, the prices are not: a 30 KB contract upload takes about 0.01 Mana here and more than 20 on mainnet. Never copy a
+Mana number or an `rc_limit` from a test to mainnet; the [pre-deploy checklist](https://koinos-tools.pages.dev/predeploy-check/) shows
+what an upload takes there.
 
 ## Things that behave like mainnet
 

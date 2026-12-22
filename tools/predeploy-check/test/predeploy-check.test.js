@@ -148,6 +148,13 @@ test('readWasm: no _start, extra imports, env.abort', () => {
   assert.deepEqual(abort.findings.map((f) => f.id), ['start', 'abort']);
 });
 
+test('readWasm: a bulk memory build (section 12) is a danger, with the line that fixes it', () => {
+  const bulk = readWasm(wasm({ extra: section(12, [1]) })).findings.find((f) => f.id === 'bulk-memory');
+  assert.equal(bulk.level, 'danger');
+  assert.match(bulk.says, /"disable": \["sign-extension", "bulk-memory"\]/);
+  assert.match(readWasm(wasm({ exports: ['main'] })).findings[0].says, /"exportStart": "_start"/);
+});
+
 test('readWasm: refuses what is not a wasm file, and damaged files', () => {
   assert.throws(() => readWasm(new TextEncoder().encode('export class C {}')), /not a \.wasm file/);
   assert.throws(() => readWasm(new Uint8Array([0, 0x61, 0x73, 0x6d, 2, 0, 0, 0])), /unknown WebAssembly version/);

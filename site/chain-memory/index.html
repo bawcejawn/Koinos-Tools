@@ -115,8 +115,8 @@ console.log(c.token.symbol, 'uploaded', c.uploads, 'times, first at block', c.fi
       <ul>
         <li>A scan of every block of Koinos mainnet, read from a full node (read only): every contract upload, then each
           contract's code fingerprint and, when it answers like a token, its symbol, name and decimals.</li>
-        <li>Every hour, the site's build reads the newest irreversible blocks from a public node (read only) and
-          adds new contracts and upgrades, so the memory never goes stale.</li>
+        <li>When the site is published, the newest irreversible blocks are read (read only) and new contracts and upgrades are
+          added. The top of the page says up to which block it goes.</li>
         <li>Names come only from this site's checked files: the <a href="../known-contracts/">known contracts list</a> and
           the <a href="../token-list/">verified token list</a>. A token's own name is what it says about itself, not a check.</li>
         <li>KOIN and VHP each also have an old genesis contract that answers with the same name. The token list has the live ones.</li>

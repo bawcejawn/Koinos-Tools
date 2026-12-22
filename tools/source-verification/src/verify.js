@@ -5,7 +5,7 @@
 //  1. Ask the chain for the contract's code fingerprint (system call get_contract_metadata):
 //     the SHA-256 of the exact .wasm the contract runs.
 //  2. Look for a verification record for that fingerprint. A record names a public commit and
-//     the exact build settings, and this repo's CI rebuilt it and got the same fingerprint.
+//     the exact build settings, and it was rebuilt from them with the same fingerprint.
 //  3. Verified = a record exists for exactly this fingerprint. Anything else is "not verified".
 
 import { utils } from 'koilib';

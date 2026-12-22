@@ -14,7 +14,7 @@ The set-up signed by the contract key, the direct-call check and the owner hand-
 contract (tools/community-polls).
 
 **How it is built.**
-- One AssemblyScript contract per game, template `koinos-tools-game-kit/1`, built with the same pinned compiler as
+- One AssemblyScript contract per game, template `koinos-tools-game-kit/2`, built with the same pinned compiler as
   our other templates. It is SEALED: put on the chain with every authorizes switch on, and its authorize always says
   no, so nobody (not even the game's key or owner) can change its code or act as it. A new version is a new game.
 - It never calls another contract and holds no tokens: there is nothing to steal, and no reentrancy through tokens.

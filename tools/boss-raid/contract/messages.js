@@ -3,7 +3,7 @@
 // and tools/boss-raid/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/boss-raid/contract';
-export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/2)';
+export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/3)';
 export const PACKAGE = 'bossraid';
 export const CLASS = 'BossRaid';
 export const NAME = 'boss-raid';
@@ -16,10 +16,12 @@ export const MESSAGES = {
   // set once, in the deploy transaction (signed by the raid's own address). There is no owner.
   // health: each boss's health points; max_hit: a hit does 1 to max_hit damage; min_rc: the smallest Mana limit a hit
   // may carry, set well above what any hit uses, so a tight limit can't be used to undo the costlier outcomes.
+  // setup_transaction / setup_height: the transaction that set the raid up and its block, so anyone can check it.
   initialize_args: [[1, 'name', 'string'], [2, 'health', 'uint64'], [3, 'max_hit', 'uint64'], [4, 'min_rc', 'uint64']],
   settings: [
     [1, 'name', 'string'], [2, 'template', 'string'], [3, 'health', 'uint64'], [4, 'max_hit', 'uint64'],
     [5, 'players', 'uint64'], [6, 'min_rc', 'uint64'], [7, 'strike_blocks', 'uint64'],
+    [8, 'setup_transaction', 'bytes'], [9, 'setup_height', 'uint64'],
   ],
 
   // the boss being fought now. round counts from 1; left = health left.

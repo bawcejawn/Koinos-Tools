@@ -158,6 +158,8 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     await popup.waitForSelector('#check-card:not([hidden])');
     await popup.waitForSelector('#risk-box:not([hidden])');
     assert.match(await popup.textContent('#check-warnings'), /cannot read one action/);
+    const box = await popup.textContent('#check-card');
+    assert.ok((box.match(/not on any list|none of our lists/g) || []).length <= 1, `"not on any list" said at most once: ${box}`);
     await popup.waitForTimeout(1000);
     assert.ok(await popup.isDisabled('#sign'), 'Sign waits for the tick');
     await popup.check('#risk-ok');

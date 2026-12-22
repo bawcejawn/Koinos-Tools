@@ -143,3 +143,16 @@ test('AB-138: a clear refills the top 10 from a sorted index of every best score
   assert.match(clear, /this\.ranks\.remove\(rankKey\(args\.board, old\)\);/);
   assert.match(clear, /while \(b\.entries\.length < BOARD_SIZE\) \{\s*const next = this\.ranks\.getNext\(at\);\s*if \(next == null \|\| !Arrays\.equal\(next\.key!\.subarray\(0, 8\), bk\)\) break;/);
 });
+
+test('set up only from a clean start: every record space is checked empty, all three switches on, and the transaction is saved', () => {
+  const clean = src.slice(src.indexOf('  _requireCleanStart('), src.indexOf('\n  }\n', src.indexOf('  _requireCleanStart(')));
+  const maps = [...src.matchAll(/^ {2}(\w+): Storage\.Map</gm)].map((m) => m[1]);
+  assert.equal(maps.length, 5);
+  for (const m of maps) assert.ok(clean.includes(`this.${m}.getNext(empty) == null`), m);
+  for (const s of ['call_contract', 'transaction_application', 'upload_contract']) assert.ok(clean.includes(`meta!.authorizes_${s}`), s);
+  const b = body('initialize');
+  assert.match(b, /this\._requireCleanStart\(\);/);
+  assert.match(b, /n\.setup_transaction = System\.getTransactionField\("id"\)!\.bytes_value;\s*n\.setup_height = this\._height\(\);\s*this\.settings\.put\(n\);/);
+  assert.match(b, /const n = new \w+\.settings\(\);/, 'starts from new settings');
+  for (const old of ['6ba86057fc60659d77c018d352a8799083c382e6dc4855aa351b691688e0e2b7', 'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189']) assert.ok(!TEMPLATE_CODE[old], 'the /1 builds are not accepted');
+});

@@ -1,4 +1,4 @@
-// Koinos Tools boss raid (template "koinos-tools-boss-raid/2"). MIT licensed.
+// Koinos Tools boss raid (template "koinos-tools-boss-raid/3"). MIT licensed.
 //
 // One giant monster for a whole community:
 //  - every wallet hits it once per UTC day, in two steps (audit AB-137): aim, then hit. The aim uses up the day's turn
@@ -18,6 +18,8 @@
 //    hit and min_rc are set once and never change.
 //  - No stored lock: hit checks who signed FIRST (a plain wallet runs no code then), reads the state only after that, and makes every check before its
 //    first write, so a call that fails leaves nothing half done.
+//  - Set up once, on an address with no records, by its own deploy transaction. That transaction's id and block height
+//    are saved in the settings, so a page can check on the chain how the raid was set up.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the raid.
 //  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana); a
 //    block producer could pick which block a hit lands in; and a player who sends another transaction just before the
@@ -32,7 +34,7 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
 import { bossraid } from "./proto";
 
-export const TEMPLATE = "koinos-tools-boss-raid/2";
+export const TEMPLATE = "koinos-tools-boss-raid/3";
 
 const DAY_MS: u64 = 86400000;
 const TOP_SIZE: i32 = 10;
@@ -193,12 +195,29 @@ export class BossRaid {
     return e;
   }
 
+  // The set-up is one transaction signed by this address: this code uploaded with every "authorizes" switch on, then
+  // initialize, on an address with no records. Its id and height are saved in the settings, so pages can check it.
+  _requireCleanStart(): void {
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the raid with all three 'authorizes' options on, so its key can never act for it"
+    );
+    const empty = new Uint8Array(0);
+    System.require(
+      this.boss.get()!.round == 0 && this.boss.get()!.health == 0 && this.boss.get()!.left == 0 &&
+      this.players.getNext(empty) == null && this.rounds.getNext(empty) == null && this.damages.getNext(empty) == null,
+      "this address already holds data from other code: set up a raid on a NEW, empty account"
+    );
+  }
+
   // ---------- set up ----------
 
   initialize(args: bossraid.initialize_args): bossraid.empty_object {
     const s = this.settings.get()!;
     System.require(s.health == 0, "already set up");
     System.require(this._signedByContractKey(), "set up needs the raid address's own signature (the deploy transaction)");
+    this._requireCleanStart();
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
     System.require(args.health > 0 && args.health <= MAX_HEALTH, "health: 1 to 1,000,000,000,000");
     System.require(args.max_hit > 0 && args.max_hit <= args.health, "biggest hit: 1 to the boss's health");
@@ -211,6 +230,8 @@ export class BossRaid {
     n.max_hit = args.max_hit;
     n.min_rc = args.min_rc;
     n.strike_blocks = STRIKE_BLOCKS;
+    n.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    n.setup_height = this._height();
     this.settings.put(n);
     const b = new bossraid.boss();
     b.round = 1;

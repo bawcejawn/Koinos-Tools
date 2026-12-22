@@ -65,8 +65,10 @@ export function buildFacts({ memory, watchlist = null, tokenList = null, known =
   const systemContracts = (watchlist?.contracts ?? [])
     .filter((c) => c.group === 'system' && address(c.address))
     .map((c) => ({ name: cleanText(c.name, 80), address: c.address, systemName: c.systemName ? cleanText(c.systemName, 40) : null }));
+  // Only tokens a person checked. The list also holds tokens with a `tier` (known-code, unreviewed): they exist, but nobody
+  // vouches for them, so they must never appear under "verified".
   const tokens = (tokenList?.tokens ?? [])
-    .filter((t) => address(t.address) && Number.isInteger(t.decimals))
+    .filter((t) => !t.tier && address(t.address) && Number.isInteger(t.decimals))
     .map((t) => ({ symbol: cleanText(t.symbol, 20), name: cleanText(t.name, 60), address: t.address, decimals: t.decimals }));
   const apps = (known?.contracts ?? [])
     .filter((c) => address(c.address))
@@ -106,12 +108,20 @@ export function buildFacts({ memory, watchlist = null, tokenList = null, known =
     files: {
       contractIndex: `${SITE_DATA}contract-index.json`,
       uploads: `${SITE_DATA}uploads.jsonl`,
-      tokenList: `${SITE}token-list/mainnet.json`,
+      tokenListIncludingUnreviewed: `${SITE}token-list/mainnet.json`,
       knownContracts: `${SITE}known-contracts/mainnet.json`,
       abiRegistry: `${SITE}abi-registry/registry.json`,
       codeAudit: `${SITE}known-contracts/code-audit.json`,
     },
-    tools: `${SITE}contents/`,
+    build: {
+      starterApp: `${SITE}starter-app/`,
+      codeRecipes: `${SITE}code-cookbook/recipes.json`,
+      connectButton: `${SITE}connect-button-kit/`,
+      localTestChain: `${SITE}local-chain/`,
+      manaStation: `${SITE}mana-sponsor/`,
+      preDeployChecklist: `${SITE}predeploy-check/`,
+    },
+    tools: `${SITE}assets/site-map.js`,
   };
 }
 
@@ -143,7 +153,7 @@ export function factsMarkdown(facts) {
     '',
     '## Verified tokens',
     '',
-    'Only these addresses are the real tokens. Other contracts can use the same name or symbol.',
+    'For these names, only these addresses are the real tokens. Other contracts can use the same name or symbol. A token that is not here is not checked: say so.',
     '',
     ...facts.tokens.map((t) => `- ${t.symbol} (${t.name}): ${t.address}, ${t.decimals} decimals`),
     '',
@@ -167,7 +177,7 @@ export function factsMarkdown(facts) {
     if (!list.length) continue;
     lines.push(`### ${TOPIC_TITLES[topic]}`, '', ...list.map((l) => `- ${l.fact} (source: ${l.source})`), '');
   }
-  lines.push('## Open files', '', ...Object.entries(facts.files).map(([k, v]) => `- ${k}: ${v}`), '', `Every free tool: ${facts.tools}`, '');
+  lines.push('## Open files', '', ...Object.entries(facts.files).map(([k, v]) => `- ${k}: ${v}`), '', '## Building something', '', ...Object.entries(facts.build).map(([k, v]) => `- ${k}: ${v}`), '', `Every free tool, as data: ${facts.tools}`, '');
   return lines.join('\n');
 }
 
