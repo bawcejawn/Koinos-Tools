@@ -117,7 +117,6 @@ test('readLaunchToken + describeLaunchToken: an honest locked token with taxes',
   assert.equal(info.knownTemplate, TEMPLATE);
   assert.deepEqual(info.pools, [B]);
   const d = describeLaunchToken(info);
-  assert.equal(d.level, 'info');
   const text = d.lines.join(' ');
   assert.match(text, /Buy tax 3%.*Sell tax 5%/);
   assert.match(text, /goes to the wallet 19GY/);
@@ -125,8 +124,18 @@ test('readLaunchToken + describeLaunchToken: an honest locked token with taxes',
   assert.match(text, /adding or taking out liquidity/);
   assert.match(text, /on top of X/);
   assert.match(text, /only addresses that hold contract code/);
-  assert.match(text, /Fixed supply: 1,000,000 LTEST/);
-  assert.match(text, /locked forever/);
+  assert.match(text, /the token says 1,000,000 LTEST were made at launch/);
+  assert.match(text, /The code is locked: nobody/);
+  assert.match(text, /can't prove how many existed when it launched/);
+  assert.doesNotMatch(text, /Fixed supply|locked forever|no more can ever/);
+  assert.match(text, /spending permissions were set before/);
+  assert.doesNotMatch(text, /move anyone's tokens/, 'not promised by a build that can\'t prove its launch');
+  assert.equal(d.level, 'warning');
+  // A build that proves its own set-up may say it plainly.
+  const proven = describeLaunchToken({ ...info, proven: true });
+  assert.match(proven.lines.join(' '), /Fixed supply: .*no more can ever be made.*locked forever/);
+  assert.equal(proven.level, 'info');
+  assert.match(proven.lines.join(' '), /can't make new tokens, raise taxes, freeze anyone or move anyone's tokens/);
 });
 
 test('describeLaunchToken never claims more than the chain shows', async () => {
@@ -140,7 +149,7 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.match(copy.lines[0], /not a build published by Koinos Tools/);
   assert.doesNotMatch(copy.lines.join(' '), /locked forever|Fixed supply|can't make new tokens/);
   const none = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ buy: 0n, sell: 0n, owner: '' }) }) }));
-  assert.equal(none.level, 'ok');
+  assert.equal(none.level, 'warning');
   assert.match(none.lines.join(' '), /No buy or sell tax.*Nobody owns it any more and its code is locked/);
   const noOwnerUnlocked = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '', locked: false }) }) }));
   assert.doesNotMatch(noOwnerUnlocked.lines.join(' '), /can never change/);
@@ -155,11 +164,11 @@ test('describeLaunchToken never claims more than the chain shows', async () => {
   assert.match(old.lines.join(' '), /first build of the template: an app the owner signs/);
   const second = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: v1, sha: 'f1e6c0ef417fec6c44ff50baf82dc7e466b1d73f4bf4760cb63570302bd33fc4' }) }));
   const third = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: v1, sha: '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe' }) }));
-  assert.equal(third.level, 'info');
+  assert.equal(third.level, 'warning');
   assert.doesNotMatch(third.lines.join(' '), /older build|first build/, 'the last /1 build has no older-build note');
   assert.doesNotMatch(second.lines.join(' '), /first build/);
   assert.match(second.lines.join(' '), /older build of the template: its taxes round down/);
-  assert.equal(second.level, 'info');
+  assert.equal(second.level, 'warning');
   // No owner, taxes on, tax-free list kept: said plainly (a former owner may have kept a tax-free wallet).
   const kept = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '' }) }) }));
   assert.match(kept.lines.join(' '), /stay tax-free forever/);
@@ -193,11 +202,12 @@ test('template /2: every option is said in plain words, and an open mint is a wa
   const text = d.lines.join(' ');
   assert.match(text, /NOT a fixed supply: the owner can still make up to 1,000,000 LTEST more \(cap 2,000,000\), until 2027-01-11/);
   assert.match(text, /50% of the tax is burned; the rest goes to the wallet 19GY/);
-  assert.match(text, /can't pass the mint cap/);
+  assert.match(text, /mint cap is the owner's promise, not a guarantee/);
+  assert.doesNotMatch(text, /can't pass the mint cap|Every other option can only move/);
   // Once the end date passes, minting is over: no warning.
   const ended = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: open }) }), NOW + 11 * DAY);
-  assert.equal(ended.level, 'info');
-  assert.match(ended.lines.join(' '), /Minting has ended for good: 1,000,000 LTEST were ever made/);
+  assert.match(ended.lines.join(' '), /Minting has ended for good: no more can be made/);
+  assert.match(ended.lines.join(' '), /Look at the total supply yourself/);
   // No owner: nobody can mint, even before the date.
   const noOwner = describeLaunchToken(await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: settingsBytes({ owner: '', mintCap: 2n * 10n ** 14n, minted: 10n ** 14n, mintEnd: BigInt(NOW + DAY) }) }) }), NOW);
   assert.doesNotMatch(noOwner.lines.join(' '), /NOT a fixed supply/);
@@ -211,10 +221,12 @@ test('template /2: team share, launch limits, trading start and links are listed
   });
   const info = await readLaunchToken('http://node', A, { fetchFn: fakeNode({ settings: bytes }) });
   const d = describeLaunchToken(info, NOW);
-  assert.equal(d.level, 'info');
+  assert.equal(d.level, 'warning');
   const text = d.lines.join(' ');
-  assert.match(text, /Fixed supply: 1,100,000 LTEST/);
-  assert.match(text, /Team share: 100,000 LTEST \(9\.09% of all made\) for 19GY.*Nobody can release it sooner/);
+  assert.match(text, /the token says 1,100,000 LTEST were made at launch/);
+  assert.match(text, /Team share: 100,000 LTEST \(9\.09% of all made\) for 19GY.*those dates are the team's promise, not a guarantee/);
+  assert.doesNotMatch(text, /Nobody can release it sooner/);
+  assert.match(describeOptions(info.settings, NOW)[1].value, /Nobody can release it sooner/, 'a build without that weakness');
   assert.match(text, /Launch limits: Until 2027-01-08.*a wallet can hold at most 11,000 LTEST \(1%\).*one buy or sell can move at most 5,500 LTEST \(0\.5%\)/);
   assert.match(text, /Trading start: .*opens 2027-01-02/);
   assert.match(text, /About: Set by the owner, changed 1 time since launch\. Links are not checked/);
