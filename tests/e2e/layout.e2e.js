@@ -51,6 +51,8 @@ describe('every page', { concurrency: 4 }, () => {
         page.on('pageerror', (e) => problems.push(String(e)));
         try {
           await page.goto(base + path, { waitUntil: 'load' });
+          // The shell moves the explaining headings: on a busy computer that can take longer than the pause below.
+          if (toolPages.has(path.replace(/\/$/, ''))) await page.waitForSelector('body.shell-ready');
           await page.waitForTimeout(800);
           const { overflow, headings } = await page.evaluate(() => ({
             overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
