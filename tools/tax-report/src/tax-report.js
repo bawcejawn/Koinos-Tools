@@ -125,14 +125,17 @@ export function taxRows(items, { skipJunk = false, reports = new Map(), notSpam 
     const w = i.words;
     const base = { time: i.time, description: String(w.title ?? '').slice(0, 200), tx: i.id ?? (i.kind === 'block' ? `block ${i.height}` : '') };
     const add = (type, out, got, label = '', koinValue = koinIn(out, got)) => rows.push({ ...base, type, sent: side(out), received: side(got), koinValue, label });
-    const outs = w.moves.filter((m) => m.direction === 'out');
-    const ins = w.moves.filter((m) => m.direction === 'in');
+    // Coins sent to someone in the same transaction as a trade are a payment of their own, not part of its price.
+    for (const m of w.moves.filter((x) => x.payment)) add('withdrawal', m, null);
+    const moves = w.moves.filter((m) => !m.payment);
+    const outs = moves.filter((m) => m.direction === 'out');
+    const ins = moves.filter((m) => m.direction === 'in');
     if (w.tags.includes('block')) {
       for (const m of ins) add('reward', null, m, 'mining');
       for (const m of outs) add('withdrawal', m, null, 'cost');
       continue;
     }
-    const net = netMoves(w.moves);
+    const net = netMoves(moves);
     if (w.tags.includes('liquidity')) {
       // Money put into or taken out of a liquidity pool: not a payment. Koinly's "liquidity in" and "liquidity out"
       // are only for trades against a pool-share token; A Few Pools has none, so those rows carry no tag.
@@ -140,7 +143,7 @@ export function taxRows(items, { skipJunk = false, reports = new Map(), notSpam 
       const type = added ? 'pool-in' : 'pool-out';
       const [coins, shares] = added ? [net.outs, net.ins] : [net.ins, net.outs];
       // KoinDX's share token is the pair itself: the coins go to it, or it is newly made for the wallet.
-      const isShare = (m) => m.token?.address !== KOIN && w.moves.some((x) => x.other === m.token?.address || (x.token?.address === m.token?.address && !x.other));
+      const isShare = (m) => m.token?.address !== KOIN && moves.some((x) => x.other === m.token?.address || (x.token?.address === m.token?.address && !x.other));
       if (coins.length && shares.length === 1 && isShare(shares[0])) {
         const parts = splitShares(shares[0], coins.length);
         coins.forEach((m, n) => (added ? add(type, m, parts[n], 'liquidity in') : add(type, parts[n], m, 'liquidity out')));

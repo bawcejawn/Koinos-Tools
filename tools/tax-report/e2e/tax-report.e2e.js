@@ -162,6 +162,17 @@ test('yearly tax report page', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('says so when the scam reports or the token list did not load', async () => {
+    for (const path of ['**/report-scam/reports.json', '**/token-list/mainnet.json']) {
+      const { page, context } = await open(`?address=${ME}&year=${Y}`);
+      await page.route(path, (route) => route.fulfill({ status: 404, body: '' }));
+      await page.click('#make');
+      await page.waitForSelector('#result:not([hidden])', { timeout: 60_000 });
+      assert.match(await page.textContent('#summary'), /did not load, so junk and copied tokens may be in here/, path);
+      await context.close();
+    }
+  });
+
   await t.test('a bad address is caught before any node call', async () => {
     const { page, calls, context } = await open('');
     await page.fill('#address', `${ME.slice(0, -1)}0`);

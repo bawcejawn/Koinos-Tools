@@ -251,3 +251,12 @@ test('formatting', () => {
   assert.equal(formatKoin(5n), '0.00000005 KOIN');
   assert.equal(formatKoin(null), '–');
 });
+
+test('when the token list did not load, an unknown token counts for what selling it would pay', () => {
+  const pool = { venue: 'afp', tokenA: KOIN, tokenB: ODD, reserveA: 50_000n * E8, reserveB: 200_000n * E8, feeBps: 30 };
+  const row = (check) => valueHoldings([{ ...holding(ODD, 'ODD', 10_000n * E8), check }], { pools: { [ODD]: pool }, koinUsd: null }).rows[0];
+  const lost = row(null);
+  assert.ok(lost.koinValue < 2_500n * E8, 'less than the pool price');
+  assert.equal(lost.koinValue, lost.sellKoin);
+  assert.equal(lost.koinValue, row({ status: 'unknown' }).koinValue);
+});

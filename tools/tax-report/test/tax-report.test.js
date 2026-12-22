@@ -185,3 +185,9 @@ test('entries a busy node could not date are asked for again before they are lef
   const hopeless = await collectYear(async () => ({ items: [{ kind: 'unknown' }, { kind: 'tx', id: null, time: null }], next: null }), 2025, { wait: async () => assert.fail('nothing to ask again for'), redate: async () => {} });
   assert.equal(hopeless.undated, 2, 'entries that can never have a date cost no waiting');
 });
+
+test('a payment in the same transaction as a trade is its own row, and not part of the price', () => {
+  const paid = { ...out(koin, 1000000000n), other: FRIEND, payment: true };
+  const rows = taxRows([item(1, 'x', ['swap'], [paid, out(koin, 500000000n), into(up, 200000000n)])]);
+  assert.deepEqual(rows.map((r) => [r.type, r.sent?.amount, r.received?.amount]), [['withdrawal', '10', undefined], ['trade', '5', '2']]);
+});

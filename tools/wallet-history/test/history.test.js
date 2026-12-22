@@ -332,3 +332,20 @@ test('money put into or taken out of a pool is said as a pool move, not "Sent" (
   const noFlag = await words(entry({ events: [transfer(KOIN, ME, POOL, 100000000), ev(POOL, 'pool.liquidity_event', [[1, A(ME)]])] }), ME);
   assert.match(noFlag.title, /^Sent 1 KOIN/);
 });
+
+test('a payment and a swap in one transaction stay two things', async () => {
+  const LP = addr('pair');
+  const NEXT = addr('next-pair');
+  const pay = (to, value) => ({ call_contract: { contract_id: KOIN, entry_point: 0x27f576ca, args: bytesToBase64url(encodeMessage([[1, A(ME)], [2, A(to)], [3, BigInt(value)]])) } });
+  const router = { call_contract: { contract_id: addr('router'), entry_point: 7, args: '' } };
+  const both = await words(entry({ operations: [pay(FRIEND, 1000000000), router], events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(KOIN, ME, LP, 500000000), transfer(ODD_TOKEN, LP, ME, 7)] }), ME);
+  assert.match(both.title, /^Swapped 5 KOIN for .*, and sent 10 KOIN to /);
+  assert.deepEqual(both.moves.map((m) => Boolean(m.payment)), [true, false, false]);
+  // Coins sent straight to a pool that passes them on are the swap's price, not a payment.
+  const hop = await words(entry({ operations: [pay(LP, 500000000), router], events: [transfer(KOIN, ME, LP, 500000000), transfer(ODD_TOKEN, LP, NEXT, 9), transfer(ODD_TOKEN, NEXT, ME, 7)] }), ME);
+  assert.ok(hop.moves.every((m) => !m.payment));
+  // Paying a seller and getting the goods from a market contract is one purchase.
+  const buy = await words(entry({ operations: [pay(FRIEND, 500000000), router], events: [transfer(KOIN, ME, FRIEND, 500000000), transfer(ODD_TOKEN, STRANGER, ME, 7)] }), ME);
+  assert.match(buy.title, /^Swapped 5 KOIN for /);
+  assert.ok(buy.moves.every((m) => !m.payment));
+});

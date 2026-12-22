@@ -450,7 +450,11 @@ export async function describe(item, owner, ctx) {
     else if (ev.kind === 'burn' && ev.from === owner) sent.push({ token, amount: ev.value, other: null, burned: true });
     else if (ev.kind === 'approve' && ev.owner === owner) approvals.push({ token, amount: ev.value, spender: ev.spender });
   }
-  for (const s of sent) out.moves.push({ direction: 'out', token: s.token, amount: s.amount, other: s.other });
+  // Paying a friend and swapping in one transaction are two things: the payment is not part of the price.
+  const payments = mine && got.length ? sent.filter((s) => isPlainSend(item, owner, s)) : [];
+  const traded = sent.filter((s) => !payments.includes(s));
+  if (!traded.length) payments.length = 0; // all that went out was sent to someone, and coins came in: a purchase
+  for (const s of sent) out.moves.push({ direction: 'out', token: s.token, amount: s.amount, other: s.other, ...(payments.includes(s) ? { payment: true } : {}) });
   for (const g of got) out.moves.push({ direction: 'in', token: g.token, amount: g.amount, other: g.other });
 
   const calls = item.operations.filter((o) => o.kind === 'call');
@@ -458,14 +462,15 @@ export async function describe(item, owner, ctx) {
   const via = app ? ` on ${app}` : '';
   const list = (arr) => sumByToken(arr).map((m) => amountWords(m.amount, m.token)).join(' and ');
 
-  const net = netMoves(out.moves);
+  const spent = payments.length ? traded : sent;
+  const net = netMoves(out.moves.filter((m) => !m.payment));
   const pool = mine ? liquidityAction(item.events, owner, [...sent, ...got].map((m) => m.other).filter(Boolean)) : null;
   const burnKoin = sent.find((s) => s.burned && s.token.address === KOIN);
   const mintVhp = got.find((g) => g.minted && g.token.address === VHP);
-  if (pool === 'added' && sent.length) {
+  if (pool === 'added' && spent.length) {
     // Money put into a pool is not a payment to someone (walk-through, 2026-12-16: the tax report said "Sent").
     out.tags.push('liquidity', 'liquidity-in');
-    out.title = `Put ${list(net.outs.length ? net.outs : sent)} into a pool${via}${net.ins.length ? ` (got ${list(net.ins)} back as pool shares)` : ''}`;
+    out.title = `Put ${list(net.outs.length ? net.outs : spent)} into a pool${via}${net.ins.length ? ` (got ${list(net.ins)} back as pool shares)` : ''}`;
   } else if (pool === 'removed' && got.length) {
     out.tags.push('liquidity', 'liquidity-out');
     out.title = `Took ${list(net.ins.length ? net.ins : got)} out of a pool${via}${net.outs.length ? ` (gave back ${list(net.outs)} in pool shares)` : ''}`;
@@ -479,7 +484,7 @@ export async function describe(item, owner, ctx) {
     } else {
       // A trade that starts and ends in the same token (arbitrage): say what it netted.
       const change = net.ins.length ? `gained ${list(net.ins)}` : net.outs.length ? `lost ${list(net.outs)}` : 'ended even';
-      out.title = `Traded ${list(sent)} in a loop${via} and ${change}`;
+      out.title = `Traded ${list(spent)} in a loop${via} and ${change}`;
     }
   } else if (sent.length) {
     out.tags.push('sent');
@@ -496,6 +501,11 @@ export async function describe(item, owner, ctx) {
     out.tags.push('received');
     const from = [...new Set(got.map((g) => (g.minted ? null : g.other)).filter(Boolean))];
     out.title = `Received ${list(got)}${from.length === 1 ? ` from ${nameOf(ctx, from[0], owner)}` : from.length > 1 ? ` from ${from.length} addresses` : ''}${got.every((g) => g.minted) ? ' (newly created)' : ''}`;
+  }
+
+  if (payments.length) {
+    const to = [...new Set(payments.map((s) => s.other))];
+    out.title += `, and sent ${list(payments)} to ${to.length === 1 ? nameOf(ctx, to[0], owner) : `${to.length} addresses`}`;
   }
 
   // A gift (gift links: a transfer whose memo is "gift:<note>"): say so, and show the giver's note.
@@ -566,6 +576,22 @@ export async function describe(item, owner, ctx) {
 
 const TRANSFER_ENTRY = 0x27f576ca; // KCS-4 transfer(from = 1, to = 2, value = 3, memo = 4)
 export const GIFT_MEMO = 'gift:';
+
+/**
+ * Whether coins that left `owner` were simply sent to someone: the transaction itself asks the token for exactly this
+ * transfer, and the address that got them did nothing else in it (sent nothing on, was not called, reported nothing),
+ * so it is no pool, router or shop.
+ */
+function isPlainSend(item, owner, { token, amount, other, burned }) {
+  if (burned || !other) return false;
+  const asked = item.operations.some((op) => {
+    if (op.kind !== 'call' || op.contract !== token.address || op.entryPoint !== TRANSFER_ENTRY) return false;
+    const ev = decodeTokenEvent('token.transfer_event', op.args); // a transfer's arguments are laid out like its event
+    return ev && ev.from === owner && ev.to === other && ev.value === amount;
+  });
+  return asked && !item.operations.some((op) => op.contract === other)
+    && !item.events.some((e) => e.source === other || decodeTokenEvent(e.name, e.data)?.from === other);
+}
 
 /**
  * A transfer call with a gift memo ("gift:<note>"): { from, to, note } or null. The note is one plain line

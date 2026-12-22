@@ -174,3 +174,15 @@ test('reminderFor: a plain nudge with the share, the note and the pay link', asy
     'Hi Lee, a friendly reminder for Pizza Friday: your share is 40 KOIN. You can pay it here: https://x/pay-links/?id=1');
   assert.doesNotMatch(reminderFor({ ...bill, note: '' }, bill.shares[0], { amount: '1', symbol: 'KOIN', link: 'l' }), / for /);
 });
+
+test('an amount typed without a colon is asked about, however it is written', () => {
+  for (const [line, hint] of [['Ana $50', 'Ana: 50'], ['Ana 50 KOIN', 'Ana: 50'], ['50 Ana', 'Ana: 50'], ['$50 Ana', 'Ana: 50'], ['Ana 5', 'Ana: 5'],
+    ['Ana - 50', 'Ana: 50'], ['Ana$50', 'Ana: 50'], ['Mary Jane 12.50 usd', 'Mary Jane: 12.50'], ['@lee 20', '@lee: 20']]) {
+    assert.throws(() => readPeople(line), (e) => e.message.includes(`like "${hint}"`), line);
+  }
+  assert.deepEqual(readPeople('Table 4\nPlayer 1\nSam2\nMary-Jane\nAnne Marie\n3rd floor').map((p) => p.who), ['Table 4', 'Player 1', 'Sam2', 'Mary-Jane', 'Anne Marie', '3rd floor']);
+});
+
+test('nothing left for the others is said in those words', () => {
+  assert.throws(() => shareAmounts(readPeople('Ana: 100\nBo'), '100', 8), /already make 100, so nothing is left for Bo\./);
+});

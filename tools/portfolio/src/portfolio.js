@@ -245,7 +245,8 @@ export function valueHoldings(holdings, prices = null, { reports = new Map(), no
       rows.push(row);
       continue;
     }
-    const verified = h.address === KOIN || !h.check || h.check.status === 'verified';
+    // No check at all means the token list did not load: then nothing is known to be real, so nothing counts as if it were.
+    const verified = h.address === KOIN || h.check?.status === 'verified';
     if (h.address === KOIN) {
       row.koinValue = h.total;
       row.sellKoin = h.total;

@@ -80,6 +80,7 @@ function show() {
   if (got.undated) notes.push(`${got.undated} entr${got.undated === 1 ? 'y' : 'ies'} could not be dated by the node and ${got.undated === 1 ? 'is' : 'are'} left out. Make the report again in a minute to try for ${got.undated === 1 ? 'it' : 'them'}.`);
   const unread = unreadRows(rows);
   if (unread) notes.push(`${unread} row${unread === 1 ? ' has' : 's have'} a token whose amount could not be read: that amount is not in the Koinly file, so add it by hand.`);
+  if (state.weak) notes.push('Our token list or scam reports did not load, so junk and copied tokens may be in here. Make the report again in a minute.');
   const junk = all.length - rows.length;
   if (junk) notes.push(`${junk} row${junk === 1 ? '' : 's'} of junk tokens left out.`);
   report(ui.summary, {
@@ -94,7 +95,7 @@ function show() {
     says: s.rows
       ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.${notes.length ? ` ${notes.join(' ')}` : ''}`
       : `Nothing moved in this wallet in ${year}.${notes.length ? ` ${notes.join(' ')}` : ''}`,
-    mood: got.capped || got.undated || unread ? 'warn' : 'info',
+    mood: got.capped || got.undated || unread || state.weak ? 'warn' : 'info',
     next: [],
   });
   drawRows(rows);
@@ -151,7 +152,8 @@ async function makeReport() {
       redate: (items) => addTimes(url, items),
       onProgress: ({ read, found }) => say(`Reading the history… ${read} entries read, ${found} in ${year}.`),
     });
-    Object.assign(state, { got, reports: ctx.knowledge.reports, owner, year });
+    const weak = choice === 'mainnet' && (!ctx.knowledge.tokenList || ctx.knowledge.notes.some((n) => /scam/i.test(n)));
+    Object.assign(state, { got, reports: ctx.knowledge.reports, weak, owner, year });
     show();
   } catch (e) {
     say(plainError(e, 'Could not make the report: '), 'bad');
