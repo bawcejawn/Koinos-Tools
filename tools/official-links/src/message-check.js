@@ -58,12 +58,12 @@ export function findLinks(text) {
  * Checks a message. Returns { level: 'danger' | 'warning' | 'none', signs: [{ id, level, title, why }],
  * links: [{ link, level, text, ... }] } or throws with plain words for an empty or too long message.
  */
-export function checkMessage(input, directory) {
+export function checkMessage(input, directory, reports = null) {
   const text = String(input ?? '').normalize('NFKC');
   if (!text.trim()) throw new Error('Paste the message first.');
   if (text.length > MAX_MESSAGE) throw new Error(`That is longer than ${MAX_MESSAGE.toLocaleString('en-US')} characters. Paste the part with the ask and the links.`);
   const signs = SIGNS.filter((s) => s.re.test(text)).map(({ id, level, title, why }) => ({ id, level, title, why }));
-  const links = findLinks(text).map((link) => ({ link, ...checkLink(link, directory) }));
+  const links = findLinks(text).map((link) => ({ link, ...checkLink(link, directory, reports) }));
   const any = (lvl) => signs.some((s) => s.level === lvl) || links.some((l) => l.level === lvl);
   // A link not on the list is worth a look but is not a scam sign on its own.
   const level = any('danger') ? 'danger' : any('warning') ? 'warning' : 'none';

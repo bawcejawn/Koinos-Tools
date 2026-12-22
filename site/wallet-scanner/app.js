@@ -104,6 +104,7 @@ async function scan() {
   try {
     await addressBytes(owner);
   } catch {
+    ui.results.hidden = true; // never the last wallet's answer under a new address
     say('Type or paste a valid Koinos wallet address (it starts with 1). Check for a typo.', 'bad');
     return;
   }
@@ -141,6 +142,7 @@ async function scan() {
       }[p.step] ?? 'Working…'),
     });
     render(report, choice);
+    if (matchMedia('(max-width: 700px)').matches) ui.health.scrollIntoView({ block: 'start' }); // on a phone the answer is below the screen
     say(`Scan done: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, 'ok');
   } catch (error) {
     say(plainError(error, 'The scan could not run: '), 'bad');

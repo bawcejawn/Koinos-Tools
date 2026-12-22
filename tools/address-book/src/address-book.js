@@ -292,6 +292,8 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
   // A checked scam report (item 71, site/report-scam/reports.json).
   const report = k.reports?.get(address) ?? null;
   facts.report = report;
+  facts.reportsMissing = Boolean(k.scamListMissing);
+  if (k.scamListMissing) add('warning', 'The list of reported scams did not load, so a warning may be missing. Reload the page in a minute.');
   if (report) add('danger', `${reportLine(report)} Do not send anything here.`);
 
   for (const x of lookAlikes(address, { book, knowledge: k })) {

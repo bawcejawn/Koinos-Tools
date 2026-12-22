@@ -160,9 +160,11 @@ function render(r, sent = false) {
   if (share) ui.verdict.append(el('p', {}, copyButton(share, 'Copy a link to this explanation')));
 
   // After a sent transaction the useful next step is its wallet: cancel what it allowed, or see the rest.
-  const payer = r.header.find((h) => h.label === 'Paid by (Mana)')?.value;
-  const q = payer ? `?address=${encodeURIComponent(payer)}${ui.network.value === 'local' ? '&network=local' : ''}` : '';
-  const showNext = sent && payer && ['mainnet', 'local'].includes(ui.network.value);
+  // A sponsor may have paid: the wallet to look at is the one that gave the approval, then the one it was for.
+  const inHeader = (label) => r.header.find((h) => h.label === label)?.value;
+  const wallet = r.operations.find((o) => o.approvedBy)?.approvedBy ?? inHeader('For account') ?? inHeader('Paid by (Mana)');
+  const q = wallet ? `?address=${encodeURIComponent(wallet)}${ui.network.value === 'local' ? '&network=local' : ''}` : '';
+  const showNext = sent && wallet && ['mainnet', 'local'].includes(ui.network.value);
   ui.verdict.append(...keepNodes(showNext ? actions([
     { label: '✋ See what this wallet allows', href: `../allowances/${q}`, primary: r.verdict.level === 'danger' },
     { label: '📜 See this wallet\'s history', href: `../wallet-history/${q}` },

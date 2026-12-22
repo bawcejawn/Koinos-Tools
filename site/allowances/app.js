@@ -6,6 +6,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, NETWORKS, assertNetwork, checkWallet, describeError, formatAmount, isAddress,
   parseAddressList, parseNodeUrl, revokeInBatches, MAINNET_CHAIN_ID,
+  coverageGaps,
 } from '../lib/tools/allowances/src/allowances.js';
 import { buildKnowledge, checkFiles, describeSpender, KNOWN_APPS, loadSiteFiles, lookUpContract } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { utils } from 'koilib';
@@ -116,6 +117,7 @@ async function check() {
   linkWaiting = false;
   const owner = el.owner.value.trim();
   if (!isAddress(owner)) {
+    el.results.hidden = true; // never the last wallet's answer under a new address
     say('Type or paste a valid Koinos wallet address, or click Connect Kondor.', 'bad');
     return;
   }
@@ -140,9 +142,8 @@ async function check() {
     render(state.view);
     nameSpenders(state.view);
     const problems = result.failed.length + (result.history.error ? 1 : 0);
-    const partial = result.skipped > 0 || result.incomplete.length > 0 || (result.history.available && !result.history.complete);
     if (problems) say(`Found ${allowances(result.rows.length)}, but ${count(problems, 'check')} failed, so the list may be incomplete. See the notes below the list.`, 'bad');
-    else if (partial) say(`Found ${allowances(result.rows.length)} so far. Not everything could be checked: see the notes below the list.`, 'bad');
+    else if (coverageGaps(result).any) say(`Found ${allowances(result.rows.length)} so far. Not everything could be checked: see the notes below the list.`, 'bad');
     else say(result.rows.length ? `Found ${allowances(result.rows.length)}.` : 'No allowances found.', result.rows.length ? '' : 'ok');
   } catch (error) {
     say(plain(error), 'bad');
@@ -185,18 +186,18 @@ function render(view) {
   const otherWallet = Boolean(state.connected && state.connected !== view.owner);
   el.cancelTools.hidden = !open.length || !canRevoke();
   el.table.hidden = !view.rows.length;
-  // Some reads failed or were cut short: never a green "nothing to do".
-  const partial = view.failed.length > 0 || Boolean(view.history.error) || view.skipped > 0 || view.incomplete.length > 0;
+  // Some reads failed, were cut short or are not possible on this node: never a green "nothing to do".
+  const gaps = coverageGaps(view);
   report(el.report, {
     items: [
-      { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length || partial ? 'warn' : 'good' },
+      { value: open.length, label: `spending right${open.length === 1 ? '' : 's'} given`, tone: open.length || gaps.any ? 'warn' : 'good' },
       { value: unlimited, label: 'unlimited (can take everything)', tone: unlimited ? 'bad' : 'good' },
       { value: view.checked.length, label: 'tokens checked', tone: 'info' },
     ],
-    says: !open.length && partial ? 'Nothing found so far, but not everything could be checked. Click Check allowances again in a minute.'
+    says: !open.length && gaps.any ? `Nothing found so far, but not everything could be checked. ${gaps.retry ? 'Click Check allowances again in a minute.' : 'See the notes below for what is missing.'}`
       : !open.length ? 'No app or wallet can spend tokens from this wallet. Nothing to do.'
       : `${spenders === 1 ? 'One app or wallet' : `${spenders} apps or wallets`} can spend tokens from this wallet without asking again.${unlimited ? ' Unlimited means it can take all of that token.' : ''} ${otherWallet ? 'This is not the wallet you connected, so you can look but not cancel.' : 'Cancel the ones you no longer use: it costs only a little Mana.'}`,
-    mood: unlimited ? 'bad' : open.length || partial ? 'warn' : 'good',
+    mood: unlimited ? 'bad' : open.length || gaps.any ? 'warn' : 'good',
     next: otherWallet ? [{ label: '👛 Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
       ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
@@ -241,8 +242,10 @@ function render(view) {
   }
   el.notes.replaceChildren();
   const note = (text) => el.notes.append(Object.assign(document.createElement('li'), { textContent: text }));
-  if (view.unsupported.length) {
-    note(`Cannot list allowances (older token, or no token at that address): ${view.unsupported.map((t) => t.symbol ?? t.address).join(', ')}.`);
+  for (const t of gaps.unreadable) note(`You approved an app on ${t.symbol ?? t.address} before, but this token cannot list who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.`);
+  const others = view.unsupported.filter((t) => !gaps.unreadable.includes(t));
+  if (others.length) {
+    note(`Cannot list allowances (older token, or no token at that address): ${others.map((t) => t.symbol ?? t.address).join(', ')}.`);
   }
   for (const f of view.failed) note(`Could not check ${f.address}: ${f.message}`);
   if (view.history.error) note(`Could not read the wallet history: ${view.history.error} Only KOIN, VHP, the tokens you typed and tokens found so far were checked.`);

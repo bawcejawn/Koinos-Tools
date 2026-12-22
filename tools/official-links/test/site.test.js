@@ -21,10 +21,12 @@ test('no key or seed fields, no forms or frames', () => {
   assert.match(page, /never asks for a private key or seed phrase/);
 });
 
-test('no node and no network: the page reads only its own links.json, and never opens a pasted link', () => {
+test('no node and no network: the page reads only its own links.json and the scam reports, and never opens a pasted link', () => {
   for (const c of [app, lib]) assert.doesNotMatch(code(c), /signTransaction|sendTransaction|submit_transaction|privateKey|kondor|localStorage|sessionStorage|createReader|window\.open|location\.(href|assign|replace)\s*=/i);
   assert.doesNotMatch(code(lib), /fetch\(/);
-  assert.deepEqual([...code(app).matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1]), ["'links.json'"]);
+  const fetches = (c) => [...code(c).matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1]);
+  assert.deepEqual(fetches(app), ["'links.json'"]);
+  assert.deepEqual(fetches(read('site/official-links/reports.js')), ["'../report-scam/reports.json'"]);
 });
 
 test('links built from the list open in a new tab, safely', () => {

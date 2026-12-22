@@ -44,7 +44,7 @@ export function cleanTarget(kind, text) {
   if (kind === 'site') {
     try {
       const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
-      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
       return ['http:', 'https:'].includes(u.protocol) && HOST.test(host) ? host : null;
     } catch {
       return null;
@@ -127,6 +127,21 @@ export function validateReports(file) {
 /** target -> report, for quick look-ups (addresses and site hosts). */
 export function indexReports(file) {
   return new Map((file?.reports ?? []).map((r) => [r.target, r]));
+}
+
+/**
+ * The report that covers what a person typed, or null: the same address, the same site, or a site under a reported
+ * one (app.scam.com when scam.com was reported). index: indexReports(file).
+ */
+export function findReport(index, text) {
+  const raw = String(text ?? '').trim();
+  if (ADDRESS.test(raw)) return index.get(raw) ?? null;
+  const parts = (cleanTarget('site', raw) ?? '').split('.');
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const r = index.get(parts.slice(i).join('.'));
+    if (r?.kind === 'site') return r;
+  }
+  return null;
 }
 
 /** One plain line for a report. */

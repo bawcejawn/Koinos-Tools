@@ -2,7 +2,7 @@
 // "Open the report form" opens a new GitHub issue in a new tab, filled in, for the person to send themselves.
 // Everything from the file or the person is shown as text (textContent), never as HTML.
 
-import { REASON_WORDS, cleanTarget, reportUrl, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
+import { REASON_WORDS, cleanTarget, findReport, indexReports, reportUrl, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -12,6 +12,7 @@ const ui = {
 const KIND_WORDS = { token: 'Token', contract: 'Contract', wallet: 'Wallet', site: 'Website' };
 const ISSUES = 'https://github.com/bawcejawn/Koinos-Tools/issues/';
 let reports = null;
+let index = new Map(); // indexReports(reports)
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 
 function el(tag, { text, cls, ...attrs } = {}, ...children) {
@@ -28,13 +29,6 @@ function say(box, text, kind = '') {
   box.className = kind ? `result ${kind}` : 'result';
 }
 
-// What a person typed, as the list stores it: an address as is, a site as its bare host name.
-function asTarget(text) {
-  const raw = String(text ?? '').trim();
-  if (!raw) return '';
-  return cleanTarget(/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(raw) ? 'token' : 'site', raw) ?? raw.toLowerCase();
-}
-
 function row(r) {
   return el('li', { cls: 'scam-row' },
     el('span', { cls: 'scam-kind', text: KIND_WORDS[r.kind] ?? r.kind }),
@@ -46,14 +40,16 @@ function row(r) {
 function show() {
   if (!reports) return;
   const typed = ui.q.value.trim();
-  const target = asTarget(typed);
+  const hit = typed ? findReport(index, typed) : null;
   const all = reports.reports;
-  const found = typed ? all.filter((r) => r.target === target || r.target.toLowerCase().includes(typed.toLowerCase())) : all;
+  const found = typed ? all.filter((r) => r === hit || r.target.toLowerCase().includes(typed.toLowerCase())) : all;
   ui.list.replaceChildren(...found.slice(0, 200).map(row));
   if (!typed) {
     say(ui.status, all.length ? `${all.length} checked report${all.length === 1 ? '' : 's'}.` : 'No checked reports yet. Be the first to warn everyone.', '');
-  } else if (found.some((r) => r.target === target)) {
-    say(ui.status, 'Reported as a scam. Do not send to it, approve it or open it.', 'bad');
+  } else if (hit) {
+    say(ui.status, `Reported as a scam${hit.kind === 'site' && cleanTarget('site', typed) !== hit.target ? ` (it is part of ${hit.target})` : ''}. Do not send to it, approve it or open it.`, 'bad');
+  } else if (found.length) {
+    say(ui.status, `${found.length === 1 ? 'A checked report looks' : `${found.length} checked reports look`} like what you typed. Compare every letter, or paste the whole address or link.`, 'warn');
   } else {
     say(ui.status, 'Not reported here. That does not make it safe: check it with the tools below, and report it if it took coins.', 'warn');
     ui.target.value = typed.slice(0, 300);
@@ -89,6 +85,7 @@ async function load() {
     const file = await res.json();
     if (validateReports(file).length) throw new Error('damaged');
     reports = file;
+    index = indexReports(file);
     ui.updated.textContent = file.updated ? `List updated ${file.updated}.` : '';
     show();
   } catch {

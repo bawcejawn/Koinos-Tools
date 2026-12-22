@@ -1,7 +1,8 @@
-// Is this message a scam? (item 160) on the Official links page. It reads only this site's list (links.json), never
+// Is this message a scam? (item 160) on the Official links page. It reads only this site's lists (links.json and the scam reports), never
 // opens a link from the message, stores nothing and sends nothing. Everything is shown as text (textContent).
 import { checkMessage } from '../lib/tools/official-links/src/message-check.js';
 import { validateDirectory } from '../lib/tools/official-links/src/official-links.js';
+import { REPORTS_MISSING, reports } from './reports.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVEL = { danger: ['Scam signs', 'pill-danger', 'bad'], warning: ['Be careful', 'pill-warning', 'warn'], official: ['Real site', 'pill-ok', 'good'], unknown: ['Not on our list', '', 'info'] };
@@ -60,9 +61,9 @@ $('msg-check').addEventListener('click', () => {
     return;
   }
   try {
-    show(checkMessage($('message').value, directory));
-    status.textContent = '';
-    status.className = 'result';
+    show(checkMessage($('message').value, directory, reports));
+    status.textContent = reports ? '' : REPORTS_MISSING;
+    status.className = reports ? 'result' : 'result warn';
   } catch (e) {
     status.textContent = e.message;
     status.className = 'result bad';

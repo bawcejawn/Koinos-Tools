@@ -443,7 +443,7 @@ test('damaged or missing lists are left out and named, never trusted', async () 
   const broken = { tokenList: { ...files.tokenList, standard: 'nope' }, sourceIndex: { records: 'x' }, watchlist: files.watchlist };
   const chain = busyChain();
   const r = await scanWallet({ url: URL_, owner: W, files: broken, notes: ['Could not read x.json'], fetchFn: fakeNode(chain) });
-  const titles = r.findings.map((x) => x.title).join('\n');
+  const titles = r.findings.map((x) => `${x.title} ${x.detail}`).join('\n');
   assert.match(titles, /token list could not be used/);
   assert.match(titles, /source verification list could not be used/);
   assert.match(titles, /Could not read x.json/);
@@ -662,4 +662,68 @@ test('a copy of verified code at an unknown address is flagged by the scan, not 
   assert.match(of(COPY).detail, /anyone can upload a copy/);
   assert.equal(of(KOINDX).level, 'info');
   assert.equal(healthScore(r.findings).fixed, false);
+});
+
+const quietChain = () => ({
+  contracts: { [KOIN]: system, [VHP]: system },
+  tokens: { [KOIN]: { symbol: 'KOIN', decimals: 8, balances: { [W]: 5 } }, [VHP]: { symbol: 'VHP', decimals: 8 } },
+  history: { [W]: [] },
+});
+const quietScan = (chain, extra = {}) => scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain), ...extra });
+
+test('a history that was cut short is never "all clear"', async () => {
+  const chain = quietChain();
+  chain.history[W] = history(W, Array.from({ length: 5 }, () => sentTx(W, { calls: [PLAIN] })));
+  assert.equal(healthScore((await quietScan(chain)).findings).fixed, true, 'read to the end: all clear');
+  const r = await quietScan(chain, { limits: { historyEntries: 2, historyPage: 1 } });
+  const health = healthScore(r.findings);
+  assert.equal(health.fixed, false);
+  assert.equal(health.cheer, '');
+  assert.equal(health.label, 'Not finished');
+  assert.doesNotMatch(health.note, /Scan again in a minute/, 'scanning again would not read more');
+  assert.equal(r.verdict.level, 'incomplete');
+});
+
+test('a list that did not load, or is damaged, is never "all clear"', async () => {
+  for (const extra of [
+    { notes: ['Could not read report-scam/reports.json (HTTP 503), so it was not used.'] },
+    { files: { ...files, scamReports: { standard: 'nope' } } },
+  ]) {
+    const r = await quietScan(quietChain(), extra);
+    const health = healthScore(r.findings);
+    assert.equal(health.fixed, false);
+    assert.match(health.note, /Scan again in a minute/);
+    assert.equal(r.verdict.level, 'incomplete');
+    assert.equal(r.findings.filter((f) => /One of our lists did not load/.test(f.title)).length, 1);
+  }
+});
+
+test('an approval on a token that cannot list its allowances is said, never "all clear"', async () => {
+  for (const token of [{ symbol: 'OLD', decimals: 8, noAllowances: true }, null]) { // null: it does not answer like a token
+    const chain = quietChain();
+    chain.contracts[XYZ] = oneKey('xyz');
+    if (token) chain.tokens[XYZ] = token;
+    chain.history[W] = history(W, [sentTx(W, { calls: [XYZ], events: [approveEvent(XYZ, W, UNKNOWN, UNLIMITED)] })]);
+    const r = await quietScan(chain);
+    const line = r.findings.find((f) => f.kind === 'failed' && f.address === XYZ);
+    assert.equal(line?.level, 'warning');
+    assert.match(line.title, /allowances you gave/);
+    assert.equal(healthScore(r.findings).fixed, false);
+    assert.equal(r.verdict.level, 'warning');
+  }
+});
+
+test('a known app whose code changed is something to look at, even for a small allowance', () => {
+  const report = (contract) => ({
+    owner: W, network: 'mainnet', self: null, tokens: [], activity: { available: true, complete: true, called: new Map() },
+    allowanceRows: [{ token: { address: KOIN, symbol: 'KOIN', decimals: 8 }, spender: KOINDX, value: 5n, unlimited: false }],
+    contracts: new Map([[KOINDX, { address: KOINDX, name: 'KoinDX', isContract: true, byAddress: true, state: {}, rule: {}, ...contract }]]), failed: [], skipped: 0,
+  });
+  assert.equal(buildFindings(report({}))[0].level, 'info');
+  for (const flag of ['changedSinceVerified', 'changedSinceChecked']) {
+    const findings = buildFindings(report({ [flag]: true }));
+    assert.equal(findings[0].level, 'warning', flag);
+    assert.match(findings[0].detail, /Its code changed/);
+    assert.equal(healthScore(findings).fixed, false);
+  }
 });

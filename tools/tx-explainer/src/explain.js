@@ -305,10 +305,10 @@ async function tokenSentence(ctx, method, args, tokenAddress, payer) {
   }
   if (method === 'approve' && await validAddress(args?.owner) && await validAddress(args?.spender)) {
     const unlimited = bigint(v) === UNLIMITED;
-    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings, cancels: true };
+    if (bigint(v) === 0n) return { text: `Cancel the allowance ${args.spender} had on ${args.owner}'s ${sym} (set it to 0).`, warnings, cancels: true, approvedBy: args.owner };
     const s = await spenderWarnings(ctx, args.spender, unlimited);
     if (unlimited) warnings.push({ level: 'warning', text: 'Unlimited: the spender may take all of it, now and later.' });
-    return { text: `Allow ${label(s.who)} to spend ${amountText(v, token)} from ${args.owner}, without asking again.`, warnings: [...warnings, ...s.warnings], amount: v, token: { address: tokenAddress, ...token } };
+    return { text: `Allow ${label(s.who)} to spend ${amountText(v, token)} from ${args.owner}, without asking again.`, approvedBy: args.owner, warnings: [...warnings, ...s.warnings], amount: v, token: { address: tokenAddress, ...token } };
   }
   if (method === 'burn' && await validAddress(args?.from)) {
     warnings.push({ level: 'warning', text: 'Burned tokens are destroyed for good.' });
@@ -408,6 +408,7 @@ async function explainCallOnly(ctx, op, payer, named) {
     if (s) {
       out.text = s.text;
       if (s.cancels) out.cancels = true;
+      if (s.approvedBy) out.approvedBy = s.approvedBy; // whose tokens an approval is about, for "see what this wallet allows"
       out.warnings.push(...s.warnings);
       return out;
     }
