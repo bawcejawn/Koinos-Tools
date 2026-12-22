@@ -67,3 +67,6 @@ ul.partners .partner-goal { font-size: 1.15rem; font-weight: 800; margin: 0 0 .1
 /* On a phone the one column never grows wider than the page, however long an address or transaction id in it is. */
 .try-it { grid-template-columns: minmax(0, 1fr); }
 .try-it .result { overflow-wrap: anywhere; }
+/* Room between the answer and the numbers under it. */
+.answer + .report { margin-top: 1rem; }
+.profile > .card + .card { margin-top: 1rem; }
