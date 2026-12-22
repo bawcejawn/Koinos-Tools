@@ -163,10 +163,10 @@ $('station-pick').addEventListener('change', () => {
   if (v) openStation({ asked: true });
 });
 
-if (params.get('network') === 'local' || params.get('rpc')) {
+if (params.get('network') === 'local' || isLocalNode(params.get('rpc'))) { // a stranger's node is never picked
   const network = $('network');
-  network.value = params.get('rpc') ? 'custom' : 'local';
-  if (params.get('rpc')) $('custom-url').value = params.get('rpc');
+  network.value = isLocalNode(params.get('rpc')) ? 'custom' : 'local';
+  if (network.value === 'custom') $('custom-url').value = params.get('rpc');
   network.closest('details')?.setAttribute('open', '');
 }
 $('custom-row').hidden = $('network').value !== 'custom';
