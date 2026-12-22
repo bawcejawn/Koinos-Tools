@@ -44,8 +44,7 @@ test('every example is labelled, holds nothing to press, and leaves for an eleme
       const fig = m[0];
       assert.match(fig, /<figcaption class="sample-tag">(Example|How it looks)/, `${id}: says it is an example`);
       assert.doesNotMatch(fig, /<(a|button|input|select|textarea)\b/, `${id}: nothing to press in a picture`);
-      const until = /data-until="([^"]+)"/.exec(fig)?.[1];
-      if (until) assert.match(html, new RegExp(`id="${until}"[^>]*hidden`), `${id}: #${until} starts hidden`);
+      for (const until of /data-until="([^"]+)"/.exec(fig)?.[1].split(' ') ?? []) assert.match(html, new RegExp(`id="${until}"[^>]*hidden`), `${id}: #${until} starts hidden`);
     }
   }
 });

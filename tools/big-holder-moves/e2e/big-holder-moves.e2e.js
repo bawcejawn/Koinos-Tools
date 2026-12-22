@@ -101,6 +101,30 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('every known token at once: who is selling, one press to its moves, and an unread token is named', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+    await pretendNode(page, { site, answers: { ...answers,
+      'account_history.get_account_history': (p) => {
+        if (p.address === KOIN) throw new Error('busy');
+        return p.address === T ? answers['account_history.get_account_history'](p) : { values: [{ trx: { transaction: { id: TX(1) }, receipt: { events: [] } } }] };
+      } } });
+    await page.goto(base);
+    await page.click('#check-all');
+    await page.waitForSelector('#all:not([hidden])', { timeout: 60_000 });
+    assert.match(await page.textContent('#all-says'), /^Big holders sold more than they bought of one token: KOINDX\./);
+    assert.match(await page.textContent('#all-says'), /Looked at the newest moves of 34 tokens: 1 had a move/);
+    assert.match(await page.textContent('#status'), /1 could not be read: KOIN\./);
+    assert.ok(await page.locator('.sample').isHidden());
+    await page.click('#all-rows button');
+    await page.waitForSelector('#result:not([hidden])');
+    assert.ok(await page.isHidden('#all'));
+    assert.equal(await page.inputValue('#address'), T);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('a sell into a real KoinDX pool counts as a sell', async () => {
     const page = await browser.newPage();
     const KOINDX_POOL = '14U6hjB6mdDj3HtHiT2Cgjmv2TfKmcveXR'; // KOINDX and KOIN, from site/known-contracts/koindx-pairs.json

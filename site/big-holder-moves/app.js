@@ -5,7 +5,7 @@
 import { addTokenPicker } from '../assets/token-picker.js';
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
-import { KIND_WORDS, addTimes, bigMoves, kindOf, newState, poolsOf, poolsUnread, readMoves, readToken, shareOf, tally } from '../lib/tools/big-holder-moves/src/big-holder-moves.js';
+import { KIND_WORDS, addTimes, bigMoves, kindOf, newState, poolsOf, poolsUnread, readMoves, readToken, scanTokens, shareOf, soldAndBought, tally } from '../lib/tools/big-holder-moves/src/big-holder-moves.js';
 import { loadSiteFiles } from '../lib/tools/token-report-card/src/report.js';
 import { buildKnowledge } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { tierOf } from '../lib/tools/token-list/src/token-list.js';
@@ -14,7 +14,7 @@ import { nice, report } from '../assets/viewer.js';
 import { labelCells } from '../assets/stack-table.js';
 
 const $ = (id) => document.getElementById(id);
-const ui = { pick: $('pick'), address: $('address'), min: $('min'), check: $('check'), network: $('network'), status: $('status'), result: $('result'), summary: $('summary'), rows: $('rows'), more: $('more') };
+const ui = { pick: $('pick'), address: $('address'), min: $('min'), check: $('check'), network: $('network'), status: $('status'), result: $('result'), summary: $('summary'), rows: $('rows'), more: $('more'), all: $('check-all'), allBox: $('all'), allSays: $('all-says'), allRows: $('all-rows') };
 const EXPLORER = (a) => `https://koinosscan.com/address/${encodeURIComponent(a)}`;
 const state = { reader: null, token: null, info: null, read: null, pools: new Set(), names: new Map() };
 
@@ -53,14 +53,15 @@ function who(address) {
   return a;
 }
 
+const percent = (x) => `${(x * 100).toFixed(1)}%`;
+
 function draw() {
   const { info } = state;
   const min = Number(ui.min.value);
   const big = bigMoves(state.read.moves, info.supply, min);
   const t = tally(big, state.pools);
-  const share = (kind) => big.filter((m) => kindOf(m, state.pools) === kind).reduce((sum, m) => sum + shareOf(m.value, info.supply), 0);
-  const part = (kind) => `${(share(kind) * 100).toFixed(1)}%`;
-  const rush = share('sell') > share('buy');
+  const { sold, bought } = soldAndBought(big, state.pools, info.supply);
+  const rush = sold > bought;
   const coins = `all ${info.symbol ?? 'the coins'}`;
   report(ui.summary, {
     items: [
@@ -69,7 +70,7 @@ function draw() {
       { value: nice(String(t.buy)), label: 'Out of a pool (buys)', tone: t.buy ? 'good' : undefined },
     ],
     says: big.length
-      ? `${t.sell || t.buy ? `Big holders sold ${part('sell')} of ${coins} into pools and bought ${part('buy')}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
+      ? `${t.sell || t.buy ? `Big holders sold ${percent(sold)} of ${coins} into pools and bought ${percent(bought)}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
       : `No move of ${min * 100}% or more of all the coins in what was read. Try a smaller size, or read further back.`,
     mood: rush || state.unread ? 'warn' : 'info',
     next: [],
@@ -104,9 +105,9 @@ async function readMore() {
 
 async function check() {
   const token = ui.address.value.trim();
-  ui.result.hidden = true;
+  ui.result.hidden = ui.allBox.hidden = true;
   if (!token) return say('Pick a token from the list, or paste its address.', 'bad');
-  ui.check.disabled = ui.pick.disabled = true; // one read at a time: the pick starts one too
+  ui.check.disabled = ui.pick.disabled = ui.all.disabled = true; // one read at a time: the pick starts one too
   say('Reading the token…');
   try {
     const reader = createReader({ network: ui.network.value });
@@ -130,7 +131,7 @@ async function check() {
   } catch (e) {
     say(plainError(e, 'Could not read this token: '), 'bad');
   } finally {
-    ui.check.disabled = ui.pick.disabled = false;
+    ui.check.disabled = ui.pick.disabled = ui.all.disabled = false;
   }
 }
 
@@ -148,6 +149,52 @@ async function more() {
   }
 }
 
+// Every token on our checked list, one after another: whose big holders are selling?
+async function checkAll() {
+  ui.result.hidden = ui.allBox.hidden = true;
+  ui.check.disabled = ui.pick.disabled = ui.all.disabled = true;
+  say('Reading the token list…');
+  try {
+    const reader = createReader({ network: ui.network.value });
+    const { files } = await loadLists();
+    if (!isMainnetChainId(await reader.chainId())) throw new Error('The list of known tokens is for Koinos mainnet. Pick mainnet under Advanced.');
+    const tokens = (files.tokenList?.tokens ?? []).filter((t) => tierOf(t) === 'verified');
+    if (!tokens.length) throw new Error('The token list did not load. Try again in a minute.');
+    const found = await scanTokens(reader, tokens, {
+      koindxPairs: files.koindxPairs, minShare: Number(ui.min.value), onProgress: (n, all) => say(`Reading ${n} of ${all} tokens…`),
+    });
+    if (found.failed.length === tokens.length) throw new Error('No token could be read right now. Try again in a minute.');
+    drawAll(found, tokens.length, poolsUnread(true, files.koindxPairs));
+    say(found.failed.length ? `${found.failed.length} could not be read: ${found.failed.join(', ')}. Try again in a minute.` : 'Done.', found.failed.length ? 'bad' : 'ok');
+  } catch (e) {
+    say(plainError(e, 'Could not check the tokens: '), 'bad');
+  } finally {
+    ui.check.disabled = ui.pick.disabled = ui.all.disabled = false;
+  }
+}
+
+function drawAll({ rows, quiet, failed }, all, unread) {
+  const selling = rows.filter((r) => r.sold > r.bought);
+  ui.allSays.className = `answer ${selling.length || unread || failed.length ? 'unsure' : ''}`.trim();
+  ui.allSays.replaceChildren(
+    el('strong', selling.length ? `Big holders sold more than they bought of ${selling.length === 1 ? 'one token' : `${selling.length} tokens`}: ${selling.map((r) => r.symbol).join(', ')}.` : 'No token where big holders sold more than they bought.', 'answer-big'),
+    el('p', `Looked at the newest moves of ${all - failed.length} tokens: ${rows.length} had a move of ${Number(ui.min.value) * 100}% or more of all its coins, ${quiet} had none. Look at the date: for a quiet token, its newest moves can be old.${unread ? ` ${unread}` : ''}`),
+  );
+  ui.allRows.replaceChildren(...rows.map((r) => {
+    const tr = el('tr', '', r.sold > r.bought ? 'move-sell' : r.bought > r.sold ? 'move-buy' : '');
+    const open = el('button', 'See the moves', 'secondary');
+    open.type = 'button';
+    open.addEventListener('click', () => { ui.address.value = r.token; ui.pick.value = r.token; check(); });
+    const act = el('td');
+    act.append(open);
+    tr.append(el('td', r.symbol), el('td', percent(r.sold), 'num'), el('td', percent(r.bought), 'num'), el('td', r.last ? new Date(r.last).toISOString().slice(0, 10) : '—'), act);
+    return tr;
+  }));
+  labelCells(ui.allRows);
+  ui.allRows.closest('table').hidden = !rows.length;
+  ui.allBox.hidden = false;
+}
+
 async function fillPicker() {
   const { files } = await loadLists();
   const verified = (files.tokenList?.tokens ?? []).filter((t) => tierOf(t) === 'verified');
@@ -156,6 +203,7 @@ async function fillPicker() {
 
 ui.pick.addEventListener('change', () => { if (!ui.pick.value) return; ui.address.value = ui.pick.value; check(); });
 ui.check.addEventListener('click', check);
+ui.all.addEventListener('click', checkAll);
 ui.more.addEventListener('click', more);
 ui.min.addEventListener('change', () => { if (state.read) draw(); });
 ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createReader } from '../../kit/src/chain-read.js';
 import { base58Decode, bytesToBase64url } from '../../upgrade-transparency/src/upgrades.js';
 import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
-import { AFP_POOL, ENTRY, bigMoves, kindOf, movesOf, newState, poolsOf, poolsUnread, readMoves, readToken, shareOf, tally, addTimes } from '../src/big-holder-moves.js';
+import { AFP_POOL, ENTRY, bigMoves, kindOf, movesOf, newState, poolsOf, poolsUnread, scanTokens, soldAndBought, readMoves, readToken, shareOf, tally, addTimes } from '../src/big-holder-moves.js';
 import { run } from '../src/cli.js';
 
 const T = '1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg';
@@ -112,4 +112,24 @@ test('a KoinDX pool list that did not load is said, never counted as "sold none"
   assert.match(poolsUnread(true, {}), /did not load/);
   assert.equal(poolsUnread(true, { pairs: {} }), '');
   assert.equal(poolsUnread(false, undefined), '', 'a test chain has no KoinDX list');
+});
+
+test('many tokens at once: most sold first, quiet ones counted, unread ones named and never called quiet', async () => {
+  const history = { [T]: [transfer(A, AFP_POOL, 40_000)], [A]: [transfer(A, AFP_POOL, 30_000, A), transfer(PAIR, B, 90_000, A)], [B]: [transfer(A, B, 10, B)] };
+  const reader = {
+    readContract: async (_, entry) => (entry === ENTRY.totalSupply ? encodeMessage([[1, 1_000_000n]]) : new Uint8Array()),
+    call: async (method, p) => {
+      if (!method.includes('account_history')) throw new Error('no times');
+      if (!history[p.address]) throw new Error('busy');
+      return { values: [{ trx: { transaction: { id: TX(1) }, receipt: { events: history[p.address] } } }] };
+    },
+  };
+  const seen = [];
+  const tokens = [[A, 'AAA'], [B, 'BBB'], [PAIR, 'CCC'], [T, 'TTT']].map(([address, symbol]) => ({ address, symbol }));
+  const r = await scanTokens(reader, tokens, { koindxPairs: { pairs: { [PAIR]: [A, B] } }, onProgress: (n, all) => seen.push(`${n}/${all}`) });
+  assert.deepEqual(r.rows.map((x) => [x.symbol, x.sold, x.bought, x.big]), [['TTT', 0.04, 0, 1], ['AAA', 0.03, 0.09, 2]]);
+  assert.equal(r.quiet, 1);
+  assert.deepEqual(r.failed, ['CCC']);
+  assert.deepEqual(seen, ['1/4', '2/4', '3/4', '4/4']);
+  assert.deepEqual(soldAndBought([], new Set(), 0n), { sold: 0, bought: 0 });
 });

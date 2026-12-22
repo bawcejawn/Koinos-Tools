@@ -37,7 +37,7 @@
       <section class="what">
         <h2>What it is</h2>
         <p>Pick a token and see its biggest recent moves: who sent how much, to whom, and whether it went into a swap
-          pool (most likely a sell) or came out of one (a buy).</p>
+          pool (most likely a sell) or came out of one (a buy). Or check every known token at once.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -53,6 +53,7 @@
       <li>Pick a token: its big moves show by themselves. Or paste an address.</li>
       <li>Pick how big a move counts (default: half a percent of all the coins), then press <strong>Show big moves</strong>.</li>
       <li>Read each move: red means into a pool (a sell), green out of one (a buy).</li>
+      <li>Not sure where to look? <strong>Check every known token</strong> shows whose big holders are selling (about a minute).</li>
       <li>Press <strong>Read further back</strong> for older moves.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
@@ -72,9 +73,9 @@
           <option value="0.01">1% of all the coins</option>
           <option value="0.05">5% of all the coins</option>
         </select>
-        <button id="check" type="button">Show big moves</button>
+        <div class="row"><button id="check" type="button">Show big moves</button> <button id="check-all" type="button" class="secondary">Check every known token</button></div>
       </div>
-    <figure class="sample" data-until="result" aria-label="An example answer with made-up numbers">
+    <figure class="sample" data-until="result all" aria-label="An example answer with made-up numbers">
       <figcaption class="sample-tag">Example, not a real token</figcaption>
       <p class="sample-big">2 big sells this week</p>
       <p>More coins went into pools than came out: watch the price.</p>
@@ -90,6 +91,13 @@
         </select>
       </details>
       <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="all" hidden>
+        <div id="all-says" class="answer"></div>
+        <table class="table stack">
+          <thead><tr><th>Token</th><th>Sold</th><th>Bought</th><th>Last big move</th><th></th></tr></thead>
+          <tbody id="all-rows"></tbody>
+        </table>
+      </div>
       <div id="result" hidden>
         <div id="summary"></div>
         <table class="table stack">

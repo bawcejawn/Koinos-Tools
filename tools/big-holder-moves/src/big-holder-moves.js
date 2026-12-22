@@ -154,6 +154,44 @@ export async function addTimes(reader, moves, { max = LIMITS.times } = {}) {
   return moves;
 }
 
+/** What big holders sold into pools and bought out of them, as shares of the supply (0..1). */
+export function soldAndBought(moves, pools, supply) {
+  const share = (kind) => moves.filter((m) => kindOf(m, pools) === kind).reduce((sum, m) => sum + shareOf(m.value, supply), 0);
+  return { sold: share('sell'), bought: share('buy') };
+}
+
+/**
+ * The same question for many tokens at once: whose big holders are selling? Reads the newest `step` history entries
+ * of each token, two tokens at a time (public nodes refuse bursts), and returns { rows, quiet, failed }:
+ * rows = tokens with a big move, most sold (after what was bought) first: { token, symbol, sold, bought, big, last },
+ * quiet = how many had none, failed = symbols that could not be read (never counted as quiet).
+ */
+export async function scanTokens(reader, tokens, { koindxPairs = null, minShare = 0.005, step = 200, onProgress = () => {}, stopped = () => false } = {}) {
+  const out = { rows: [], quiet: 0, failed: [] };
+  const queue = [...tokens];
+  let done = 0;
+  const worker = async () => {
+    while (queue.length && !stopped()) {
+      const t = queue.shift();
+      try {
+        const info = await readToken(reader, t.address);
+        const state = await readMoves(reader, newState(t.address), { step });
+        const big = bigMoves(state.moves, info.supply, minShare);
+        if (big.length) {
+          await addTimes(reader, big.slice(0, 1)).catch(() => {}); // the date is extra
+          out.rows.push({ token: t.address, symbol: t.symbol, ...soldAndBought(big, poolsOf(t.address, koindxPairs), info.supply), big: big.length, last: big[0].time ?? null });
+        } else out.quiet += 1;
+      } catch {
+        out.failed.push(t.symbol);
+      }
+      onProgress(++done, tokens.length);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  out.rows.sort((a, b) => (b.sold - b.bought) - (a.sold - a.bought));
+  return out;
+}
+
 /** Why sells may be missing from what the page counts, or '' when every pool list was read. */
 export const poolsUnread = (onMainnet, koindxPairs) => (onMainnet && !koindxPairs?.pairs
   ? 'The list of KoinDX pools did not load, so a sell or buy there shows as wallet to wallet. Reload the page to count them.' : '');
