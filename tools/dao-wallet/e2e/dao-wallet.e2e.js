@@ -442,7 +442,7 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     {
       const { page, errors } = await openPage([{ name: 'Main', address: A }]);
       await page.goto(`${base}/dao-wallet/?steps=all`);
-      assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+      assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
       assert.match(await page.textContent('.where'), /not open on Koinos mainnet yet/);
       // a first-time visitor sees the five steps of a payment and only four set-up questions; the rest is folded
       assert.equal(await page.locator('.dw-flow li').count(), 5);
@@ -451,12 +451,23 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       await page.click('#more-rules summary');
       await page.fill('#new-delay', '72');
       assert.match(await page.textContent('#rules-summary'), /72 hours to object/);
-      // without ?steps=all a visitor sees one step at a time: first the two ways in
+      // without ?steps=all a visitor first picks what they want to do, then sees only that job's steps
       await page.goto(`${base}/dao-wallet/`);
-      assert.equal(await page.isVisible('#path-new'), true);
-      assert.equal(await page.isVisible('#new-name'), false);
-      assert.equal(await page.isVisible('#find-row'), false, 'no payment search before a wallet is open');
+      for (const id of ['job-vote', 'job-ask', 'job-make']) assert.equal(await page.isVisible(`#${id}`), true, id);
+      assert.equal(await page.isVisible('#dao-wallet'), false, 'no step before a job is picked');
       await shot(page, 'start');
+      await page.click('#job-make');
+      assert.match(await page.textContent('.wizard-count'), /^Step 1 of 2: /);
+      assert.equal(await page.isVisible('#dao-wallet'), false, 'making one needs no DAO wallet address');
+      assert.equal(await page.isVisible('#connect'), true);
+      await page.click('.wizard-buttons button.next >> visible=true');
+      assert.equal(await page.isVisible('#new-name'), true);
+      await page.click('#job-vote');
+      assert.equal(await page.isVisible('#dao-wallet'), true);
+      assert.equal(await page.isVisible('#find-row'), false, 'no payment search before a wallet is open');
+      // a shared wallet link opens straight on Vote and pay
+      await page.goto(`${base}/dao-wallet/?wallet=${A}`);
+      assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: Vote and pay/);
       assert.deepEqual(errors, []);
       await page.close();
     }
@@ -489,6 +500,37 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
       await page.fill('#pay-amount', '1');
       await page.click('#propose');
       await waitFor(page, 'propose-status', /not safe to use/);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+
+    // a shared link lands on "Vote and pay" (audit, PR 344): the block-producing key warning and the opening lines
+    // show there too, not only in step 1. Mainnet reads go to the local chain; the key contract answers with a key.
+    {
+      const POB = '159myq5YUhhoVWu3wsHKHiJYKPKGUrGiyv';
+      const { page, errors } = await openPage([{ name: 'Main', address: A }]);
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
+      await page.route('https://api.koinos.io/**', async (route) => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+        const body = JSON.parse(route.request().postData() ?? '{}');
+        const reply = (x) => route.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, ...x }) });
+        if (body.method === 'chain.read_contract' && body.params?.contract_id === POB) return reply({ result: { result: 'CiECTS8aSU3J-SOugDn-dPTix8HL8iSWho1tdiI4KVyMybc=' } });
+        const r = await (await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+        // mainnet-only tokens (KOIN, VHP and the verified list) are not on the local chain: they answer "nothing there"
+        if (r.error && body.method === 'chain.read_contract' && body.params?.contract_id !== W) return reply({ result: {} });
+        return reply(r.error ? { error: r.error } : { result: r.result });
+      });
+      for (const link of [`wallet=${W}`, `wallet=${W}&proposal=1`]) {
+        await page.goto(`${base}/dao-wallet/?${link}`);
+        assert.match(await page.textContent('.wizard-count'), /Vote and pay/, link);
+        await waitFor(page, 'key-note', /DANGER: this DAO wallet's address has a block-producing key/);
+        assert.equal(await page.isVisible('#key-note'), true, link);
+        assert.match(await page.textContent('#key-note'), /don't vote yes on a payment in VHP/);
+      }
+      // a link to another node: the line saying so shows in step 3 as well
+      await page.goto(`${base}/dao-wallet/?wallet=${W}&rpc=${encodeURIComponent('http://node.example:8080/')}`);
+      assert.equal(await page.isVisible('#vote-status'), true);
+      assert.match(await page.textContent('#vote-status'), /This link uses another node/);
       assert.deepEqual(errors, []);
       await page.close();
     }
