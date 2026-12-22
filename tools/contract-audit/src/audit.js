@@ -12,17 +12,23 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMemory } from '../../chain-memory/src/memory.js';
 import { entryPointId, namesIn, parseWasm } from './wasm.js';
 import { TOKEN_BASICS, WATCH_NAMES, levelOf, powerNames, powersOf } from './powers.js';
 import { loadLists, namesFromLists } from './names.js';
-import { STANDARD, validateAudit } from './lookup.js';
+import { STANDARD, sealedFile, validateAudit } from './lookup.js';
 
 export { STANDARD, validateAudit };
 
 export const SITE_FILE = fileURLToPath(new URL('../../../site/known-contracts/code-audit.json', import.meta.url));
+
+// The audit and, next to it, the short list of sealed codes made from it: always written together.
+function writeAudit(file, out = SITE_FILE) {
+  writeFileSync(out, `${JSON.stringify(file, null, 1)}\n`);
+  writeFileSync(join(dirname(out), 'sealed-codes.json'), `${JSON.stringify(sealedFile(file), null, 1)}\n`);
+}
 export const ABI_DIR = fileURLToPath(new URL('../data/mainnet/abis/', import.meta.url));
 export const NOTES_FILE = fileURLToPath(new URL('../data/notes.json', import.meta.url));
 // Families put on mainnet after the last whole-chain read, whose code we built ourselves from verified source
@@ -303,7 +309,7 @@ function writeOutputs(audit, code, out = SITE_FILE, abiDir = ABI_DIR) {
     const abi = JSON.parse(code.get(f.codeSha256).info.abi);
     writeFileSync(join(abiDir, `${f.codeSha256}.json`), `${JSON.stringify(abi, null, 1)}\n`);
   }
-  writeFileSync(out, `${JSON.stringify(audit, null, 1)}\n`);
+  writeAudit(audit, out);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -332,7 +338,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
     writeFileSync(join(ABI_DIR, `${f.codeSha256}.json`), `${JSON.stringify(JSON.parse(abi), null, 1)}\n`);
     writeFileSync(LATER_FILE, `${JSON.stringify({ about: 'Code families put on mainnet after the last whole-chain read, from code we built from verified source (npm run contract-audit -- add).', families: put(loadLater()) }, null, 1)}\n`);
-    writeFileSync(SITE_FILE, `${JSON.stringify(file, null, 1)}\n`);
+    writeAudit(file);
     console.log(`${f.name}: added.`);
   } else if (cmd === 'repower') {
     // New power rules or hand-checked facts, without reading every code again (no network).
@@ -342,7 +348,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     file.families = file.families.map((f) => repowerFamily(f, notes.get(f.codeSha256) ?? null));
     const problems = validateAudit(file);
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
-    writeFileSync(SITE_FILE, `${JSON.stringify(file, null, 1)}\n`);
+    writeAudit(file);
     console.log(`${file.families.length} code families: powers written again.`);
   } else if (cmd === 'check') {
     const problems = validateAudit(JSON.parse(readFileSync(SITE_FILE, 'utf8')));

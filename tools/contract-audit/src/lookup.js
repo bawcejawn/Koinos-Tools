@@ -5,6 +5,7 @@
 
 export const STANDARD = 'koinos-code-audit/1';
 export const SITE_PATH = 'known-contracts/code-audit.json';
+export const SEALED_STANDARD = 'koinos-sealed-codes/1';
 export const KINDS = Object.freeze(['system', 'token', 'pair', 'nft', 'name-service', 'dex', 'pool', 'staking', 'lock', 'smart-wallet', 'wallet-module', 'mana', 'game', 'contract']);
 export const CONFIDENCE = Object.freeze(['known', 'likely', 'unknown']);
 const SHA = /^[0-9a-f]{64}$/;
@@ -23,6 +24,21 @@ export const setUpSeen = (f, address) => Boolean(address && f?.upgraded === 0 &&
 export const noTaxes = (f) => f?.facts?.taxes === 'none';
 /** Nobody can ever replace its code: checked by hand, or it asks its own authorize and has none. */
 export const neverUpgrades = (f) => Boolean(f?.codeRead && (f.powers ?? []).some((p) => p.id === 'no-upgrade'));
+
+/** The small file for pages that only ask "is this code sealed?" (the whole audit is over 600 KB). */
+export function sealedFile(audit) {
+  return {
+    about: 'Fingerprints of codes that refuse every upload. Made from code-audit.json by npm run contract-audit; do not edit.',
+    standard: SEALED_STANDARD,
+    codes: audit.families.filter(neverUpgrades).map((f) => f.codeSha256).sort(),
+  };
+}
+
+/** The set of sealed fingerprints in that file; empty when the file is missing or damaged. */
+export function sealedCodes(file) {
+  const good = file?.standard === SEALED_STANDARD && Array.isArray(file.codes) && file.codes.every((c) => SHA.test(String(c)));
+  return new Set(good ? file.codes : []);
+}
 
 // Problems with a code-audit file ([] when it can be trusted).
 export function validateAudit(file) {

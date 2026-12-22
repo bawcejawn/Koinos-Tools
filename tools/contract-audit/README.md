@@ -5,6 +5,9 @@ What every code on Koinos mainnet is and can do, in one open file:
 <https://koinos-tools.pages.dev/known-contracts/code-audit.json>. One entry per code fingerprint (a "code
 family": every contract running the same wasm), with:
 
+The same commands write `site/known-contracts/sealed-codes.json`, the short list of codes that refuse every upload, for
+pages that need nothing else from the audit (Contract upgrades).
+
 - `name`, `kind` and `confidence`: `known` (from a public source, linked in `source`), `likely` (from the functions
   in its code, never a guessed project) or `unknown`;
 - `addresses`, `members`, `tokens`, `symbols`, `upgraded`: who runs it, from [chain memory](../chain-memory/);

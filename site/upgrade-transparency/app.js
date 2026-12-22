@@ -6,7 +6,7 @@ import {
   KOINOS_ADDRESS, compareStates, flagWords, isWebLink, mapLimit, noticeHours, noticeStatus, readContractState,
   readTxTime, readUploads, shortSha, upgradeRule, validateNotices, validateWatchlist, RECOMMENDED_NOTICE_HOURS,
 } from '../lib/tools/upgrade-transparency/src/upgrades.js';
-import { familyOf, indexAudit, neverUpgrades } from '../lib/tools/contract-audit/src/lookup.js';
+import { sealedCodes } from '../lib/tools/contract-audit/src/lookup.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
@@ -62,13 +62,11 @@ function stateOf(address) {
 let tokenLinks = new Map(); // address -> [{ name, url }]
 let verified = new Map(); // codeSha256 -> source verification record summary
 let watched = new Map(); // address -> watch list entry
-// The code audit (what each code fingerprint can do) says which codes refuse every upload. If it does not load,
+// Which codes refuse every upload (a short list made from the code audit). If it does not load,
 // those contracts just show as "Own rules".
-const audit = getJson('../known-contracts/code-audit.json', true).then((file) => (file?.families ? indexAudit(file) : null)).catch(() => null);
+const sealed = getJson('../known-contracts/sealed-codes.json', true).then(sealedCodes).catch(() => new Set());
 async function ruleOf(state) {
-  const index = state.flags?.upload ? await audit : null;
-  const family = index ? familyOf(index, { codeSha256: state.codeSha256 }) : null;
-  return upgradeRule(state, { sealed: Boolean(family && neverUpgrades(family)) });
+  return upgradeRule(state, { sealed: Boolean(state.flags?.upload) && (await sealed).has(state.codeSha256) });
 }
 
 function verifiedNote(codeSha256) {

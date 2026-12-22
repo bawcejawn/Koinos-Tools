@@ -79,17 +79,21 @@ test('a contract with more than one upload links to the contract diff page inste
 });
 
 test('a sealed contract says so: BUN and FLOUR refuse every upload, by the code we read', async () => {
-  const { indexAudit, familyOf, neverUpgrades } = await import('../../contract-audit/src/lookup.js');
+  const { sealedCodes, sealedFile } = await import('../../contract-audit/src/lookup.js');
   const { upgradeRule } = await import('../src/upgrades.js');
-  const index = indexAudit(JSON.parse(read('site/known-contracts/code-audit.json')));
+  const small = JSON.parse(read('site/known-contracts/sealed-codes.json'));
+  assert.deepEqual(small, sealedFile(JSON.parse(read('site/known-contracts/code-audit.json'))), 'run npm run contract-audit -- repower');
+  const codes = sealedCodes(small);
+  assert.equal(sealedCodes({ ...small, standard: 'x' }).size, 0, 'a damaged file seals nothing');
+  assert.equal(sealedCodes(null).size, 0);
   for (const name of ['BUN', 'FLOUR']) {
     const c = watchlist.contracts.find((x) => x.name.includes(name) && x.group === 'token');
     assert.ok(c, name);
-    const family = familyOf(index, { codeSha256: c.known.codeSha256 });
-    assert.ok(neverUpgrades(family), name);
+    assert.ok(codes.has(c.known.codeSha256), name);
     assert.equal(upgradeRule({ exists: true, system: false, flags: c.known.flags }, { sealed: true }).level, 'sealed');
   }
-  assert.match(app, /sealed: Boolean\(family && neverUpgrades\(family\)\)/);
+  assert.match(app, /\(await sealed\)\.has\(state\.codeSha256\)/);
+  assert.doesNotMatch(app, /code-audit\.json/, 'the whole audit is over 600 KB: too heavy for this page');
 });
 
 test('checking a contract comes first, a link can open one, and the list says in one line if anything changed', () => {
