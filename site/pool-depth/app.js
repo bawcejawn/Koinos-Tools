@@ -206,11 +206,17 @@ function render(data) {
   const total = pools.reduce((s, p) => s + p.koin, 0);
   const afp = pools.filter((p) => p.venue === 'afp');
   const kdx = pools.filter((p) => p.venue === 'koindx');
-  ui.summary.className = `answer ${drops.length ? 'unsure' : 'good'}`;
+    // "No pool was drained" is only said when the day before is known for most pools; a missing history is never good news.
+  const known = pools.filter((p) => ch[p.id] && ch[p.id].ms >= 20 * 3600_000).length;
+  const verdict = drops.length ? 'Look before you swap: a pool lost a lot of KOIN.'
+    : known >= pools.length / 2 && !problems.length ? 'No pool lost a big part of its KOIN in the last day.'
+      : 'Here is what the pools hold now. There is not enough history yet to say what changed in a day.';
   ui.summary.replaceChildren(
+    el('p', { class: 'answer-big' }, el('strong', { text: verdict })),
     el('p', {}, el('strong', { text: `${pools.length} KOIN pool${pools.length === 1 ? '' : 's'} hold ${formatKoin(total)}.` })),
     el('p', { text: `${VENUE.afp}: ${afp.length} pool${afp.length === 1 ? '' : 's'}, ${formatKoin(afp.reduce((s, p) => s + p.koin, 0))}. ${VENUE.koindx}: ${kdx.length}, ${formatKoin(kdx.reduce((s, p) => s + p.koin, 0))}.` }),
     el('p', { class: 'hint', text: `Checked ${ago(checkedAt)}.` }));
+  ui.summary.className = `answer ${drops.length ? 'unsure' : known >= pools.length / 2 && !problems.length ? 'good' : ''}`.trim();
   const dropOf = (id) => drops.find((d) => d.id === id);
   const afpShown = shown.filter((p) => p.venue === 'afp');
   const kdxShown = shown.filter((p) => p.venue === 'koindx');

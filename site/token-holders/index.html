@@ -54,25 +54,36 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h3>Token</h3>
+    <h2>Who owns this token?</h2>
+    <div class="try-it">
     <form id="form" class="form">
-      <label for="pick">Pick a verified token</label>
+      <label for="pick">Pick a token</label>
       <select id="pick"><option value="">Loading the token list…</option></select>
-      <label for="token">or paste a token address</label>
+      <label for="token">or paste its address</label>
       <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-      <label for="node">Read from</label>
-      <select id="node">
-        <option value="https://api.koinos.io">api.koinos.io (public node)</option>
-        <option value="https://api.koinosblocks.com">api.koinosblocks.com (public node)</option>
-        <option value="own">My own node</option>
-      </select>
-      <input id="own-node" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200" hidden>
       <div class="row">
         <button type="submit" id="read">Read holders</button>
         <button type="button" id="more" class="secondary" hidden>Read further back</button>
         <button type="button" id="stop" class="secondary" hidden>Stop</button>
       </div>
+      <details class="advanced" id="node-fold">
+        <summary>Advanced: which node to read</summary>
+        <label for="node">Read from</label>
+        <select id="node">
+          <option value="https://api.koinos.io">api.koinos.io (public node)</option>
+          <option value="https://api.koinosblocks.com">api.koinosblocks.com (public node)</option>
+          <option value="own">My own node</option>
+        </select>
+        <input id="own-node" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" maxlength="200" hidden>
+      </details>
     </form>
+    <figure class="sample" data-until="results" aria-label="An example answer with made-up numbers">
+      <figcaption class="sample-tag">Example, not a real token</figcaption>
+      <p class="sample-big">10 wallets hold 62%</p>
+      <p>If a few people hold most of a token, one of them can move its price.</p>
+      <ul><li><strong>🥇 A swap pool</strong><span>31%</span></li><li><strong>🥈 A person</strong><span>9%</span></li><li><strong>🥉 A person</strong><span>6%</span></li></ul>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="check"></div>
 
@@ -99,7 +110,8 @@
       <p><button type="button" id="save" class="secondary">Save as file</button></p>
     </div>
 
-    <h3>Who held it at a past block?</h3>
+    <details id="past">
+      <summary>Who held it at a past block? (for a fair airdrop or vote)</summary>
     <p>For a fair airdrop or vote: everyone who held the token at the end of one block, so buying after the
       announcement doesn't count. Find the block number on KoinosScan (the block when you announced it).</p>
     <form id="snap-form" class="form">
@@ -122,6 +134,7 @@
     <p class="hint">Tokens with more than 20,000 history entries (like KOIN) are too big for a browser. Run this on
       your computer instead, best with your own node; it carries on where it stopped:</p>
     <div class="code"><button type="button" class="copy" data-copy="snap-run">Copy</button><pre id="snap-run">npm run token-holders -- 1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg --at-block 41649700</pre></div>
+    </details>
 
     <details>
       <summary>For developers</summary>
