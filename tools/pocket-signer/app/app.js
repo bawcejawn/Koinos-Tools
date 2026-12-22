@@ -642,8 +642,9 @@ $('review').addEventListener('click', async () => {
     sendProblem({ token: t.address, to, raw, balance: t.balance, symbol: t.symbol, decimals: t.decimals, stuck: t.stuck });
     const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token: t.address, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
     // The newest 50 history entries: a receiver that looks like one you sent to before is a "Do not sign".
-    const history = await readHistoryPage(c.url, s.address, { limit: 50 }).then((p) => p.items).catch(() => null);
-    building = false;
+    // It only adds a warning, so a slow node gets 5 seconds and no retries.
+    const history = await readHistoryPage(c.url, s.address, { limit: 50, timeoutMs: 5_000, retries: 0 }).then((p) => p.items).catch(() => null);
+    if (build === buildTurn) building = false;
     if (session !== s) return; // disconnected while it was being built
     pending = prepared;
     prepared.shown = { amount: formatAmount(raw, t.decimals), symbol: t.symbol, token: t.address, decimals: t.decimals, to, balance: formatAmount(t.balance, t.decimals), after: formatAmount(t.balance - raw, t.decimals) };
@@ -651,7 +652,7 @@ $('review').addEventListener('click', async () => {
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
   } catch (e) {
-    building = false;
+    if (build === buildTurn) building = false;
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
     // Only the newest Review unlocks: an old one that finishes after Disconnect and a new Review leaves it alone.

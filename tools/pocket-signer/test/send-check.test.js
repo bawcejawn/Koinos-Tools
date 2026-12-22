@@ -168,18 +168,34 @@ test('a receiver that looks like an address you sent to before is a "Do not sign
   const me = newAddress();
   const friend = newAddress();
   const fake = lookalikeOf(friend);
+  const TOKEN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
+  const call = [{ kind: 'call', contract: TOKEN }];
   assert.ok(looksAlike(fake, friend) && !looksAlike(friend, friend) && !looksAlike(newAddress(), friend));
   const items = [
-    { kind: 'tx', events: [transferEvent(me, friend, 5)] },
-    { kind: 'tx', events: [transferEvent(fake, me, 0)] }, // the scammer's tiny "dust" transfer
+    { kind: 'tx', payer: me, operations: call, events: [transferEvent(me, friend, 5)] },
+    { kind: 'tx', payer: fake, operations: call, events: [transferEvent(fake, me, 0)] }, // the scammer's "dust"
   ];
   const warn = receiverWarnings(me, fake, items, decodeTokenEvent);
   assert.equal(warn.length, 1);
   assert.equal(warn[0].level, 'danger');
   assert.ok(warn[0].text.includes(friend));
-  assert.deepEqual(receiverWarnings(me, friend, items, decodeTokenEvent).map((w) => w.level), ['info'], 'the real one: sent before');
+  assert.deepEqual(receiverWarnings(me, friend, items, decodeTokenEvent), [], 'the real one: nothing');
   assert.deepEqual(receiverWarnings(me, newAddress(), items, decodeTokenEvent), [], 'a new, unlike address: nothing');
-  // A reverted send never counts as "sent before"; a history that did not load is a quiet note, never a finding.
-  assert.deepEqual(receiverWarnings(me, fake, [{ kind: 'tx', reverted: true, events: [transferEvent(me, friend, 5)] }], decodeTokenEvent), []);
-  assert.deepEqual(receiverWarnings(me, fake, null, decodeTokenEvent).map((w) => w.level), ['info']);
+  // A reverted send never counts; a history that did not load adds nothing.
+  assert.deepEqual(receiverWarnings(me, fake, [{ ...items[0], reverted: true }], decodeTokenEvent), []);
+  assert.deepEqual(receiverWarnings(me, fake, null, decodeTokenEvent), []);
+  // Review 2026-12-22: entries someone else made can never hide the warning. A forged "you sent to the fake" in a
+  // transaction the scammer paid for, or an event from a contract the transaction did not call, does not count.
+  const forged = [
+    ...items,
+    { kind: 'tx', payer: fake, operations: call, events: [transferEvent(me, fake, 5)] },
+    { kind: 'tx', payer: me, operations: [{ kind: 'call', contract: newAddress() }], events: [transferEvent(me, fake, 5)] },
+  ];
+  assert.equal(receiverWarnings(me, fake, forged, decodeTokenEvent)[0]?.level, 'danger');
+  // Even a real past send to the fake keeps the warning about the friend it imitates.
+  const tricked = [...items, { kind: 'tx', payer: me, operations: call, events: [transferEvent(me, fake, 5)] }];
+  assert.equal(receiverWarnings(me, fake, tricked, decodeTokenEvent)[0]?.level, 'danger');
+  // A huge event is skipped, not decoded.
+  const big = { ...transferEvent(me, friend, 5), data: 'A'.repeat(5000) };
+  assert.deepEqual(receiverWarnings(me, fake, [{ kind: 'tx', payer: me, operations: call, events: [big] }], decodeTokenEvent), []);
 });

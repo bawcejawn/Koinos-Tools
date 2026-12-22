@@ -157,21 +157,25 @@ export function looksAlike(a, b) {
 }
 
 /**
- * Warnings for sending to `to`, from the owner's history items (wallet history's readEntry output), or one quiet
- * note when the history could not be read (items === null): never a finding.
+ * "Do not sign" warnings for sending to `to`, from the owner's history items (wallet history's readEntry output).
+ * Only sends the owner really made count as "sent before": a transaction the owner paid for (or whose nonce is the
+ * owner's), with the transfer event coming from a contract that transaction called. Anyone can make a contract emit
+ * a look-alike "transfer" naming you, and a node can make up history, so such entries could otherwise make a fake
+ * look familiar. Extra entries can only add a warning, never take one away: `to` is compared with every OTHER
+ * address sent to, even when `to` itself was sent to before. A history that did not load (null) adds nothing.
  */
 export function receiverWarnings(owner, to, items, decodeTokenEvent) {
-  if (items === null) return [{ level: 'info', text: 'Your history did not load, so this address was not compared with the ones you sent to before.' }];
   const sentTo = new Set();
   for (const item of items ?? []) {
-    if (item?.kind !== 'tx' || item.reverted) continue;
+    if (item?.kind !== 'tx' || item.reverted || (item.payee || item.payer) !== owner) continue;
+    const called = new Set((item.operations ?? []).filter((op) => op?.kind === 'call').map((op) => op.contract));
     for (const e of item.events ?? []) {
+      if (!called.has(e.source) || String(e.data ?? '').length > 4096) continue; // a transfer event is ~60 bytes
       const ev = decodeTokenEvent(e.name, e.data);
       if (ev?.kind === 'transfer' && ev.from === owner && ev.to !== owner) sentTo.add(ev.to);
     }
   }
-  if (sentTo.has(to)) return [{ level: 'info', text: 'You have sent to this address before.' }];
-  const like = [...sentTo].filter((real) => looksAlike(to, real));
+  const like = [...sentTo].filter((real) => real !== to && looksAlike(to, real));
   return like.slice(0, 2).map((real) => ({
     level: 'danger',
     text: `This address starts and ends like ${real}, an address you sent to before, but it is a DIFFERENT address. Scammers send tiny amounts from look-alike addresses so you copy theirs from your history. Check every letter.`,
