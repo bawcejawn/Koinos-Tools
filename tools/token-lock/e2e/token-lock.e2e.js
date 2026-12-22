@@ -752,6 +752,13 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }));
     const statusIs = (id, re, timeout = 120_000) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout });
 
+    // A link that names a stranger's node: nothing is asked of that node until the reader presses Open.
+    const asked = [];
+    await page.route('https://stranger.example/**', (r) => { asked.push(r.request().url()); return r.abort(); });
+    await page.goto(`${base}token-lock/?steps=all&rpc=https%3A%2F%2Fstranger.example&lock=${LOCKER}`);
+    await statusIs('lock-status', /This link names its own node/, 30_000);
+    assert.deepEqual(asked, []);
+
     // Read the token lock the test set up.
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');

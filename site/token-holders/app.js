@@ -178,7 +178,7 @@ async function read({ further = false } = {}) {
       const chainId = await readChainId(url);
       const info = await readToken(url, token);
       current = { url, token, chainId, info, progress: newProgress(token, chainId), since: null };
-      showCheck(token, info.symbol, chainId);
+      showCheck(token, info.saidSymbol ?? info.symbol, chainId);
       const params = new URLSearchParams({ token });
       if ($('node').value !== 'https://api.koinos.io') params.set('node', url);
       history.replaceState(null, '', `?${params}`);

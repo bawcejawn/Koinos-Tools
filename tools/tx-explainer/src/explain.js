@@ -24,6 +24,7 @@ import { addressBytes, base64ToBytes, decodeFields, flagWords, rpc as upgradesRp
 // Only koilib's built-in Koinos protocol types (never an ABI) to recompute ids and fingerprints.
 import { Transaction } from 'koilib';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { tokenText } from '../../kit/src/text.js';
 import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 
 export { MAINNET_CHAIN_ID, UNLIMITED };
@@ -223,6 +224,7 @@ export function tokenFor(ctx, address) {
     }
     const check = ctx.knowledge.tokenList ? checkToken(ctx.knowledge.tokenList, { address, symbol: info?.symbol }) : null;
     if (!info && check?.status === 'known-lookalike') info = { symbol: check.lookalike.symbol };
+    if (info) info = { ...info, symbol: tokenText(info.symbol), ...(info.name === undefined ? {} : { name: tokenText(info.name) }) }; // compared above as the chain gave it
     return { ...(info ?? {}), check, unread };
   });
 }

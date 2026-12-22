@@ -6,6 +6,7 @@ import { validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
 import { indexReports, reportLine, validateReports } from '../lib/tools/report-scam/src/report-scam.js';
+import { tokenText } from '../lib/tools/kit/src/text.js';
 import { copyButton } from '../assets/copy.js';
 import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
 
@@ -173,7 +174,7 @@ async function check(list, text) {
   }
   const result = checkToken(list, { address: query, symbol: info.symbol });
   // (A listed but unverified address was answered above by search(); here it is on no list.)
-  const named = `It calls itself “${info.symbol}” (${info.name}).`;
+  const named = `It calls itself “${tokenText(info.symbol)}” (${tokenText(info.name)}).`;
   if (result.status === 'lookalike') {
     return show('danger',
       el('p', {}, el('strong', { class: 'bad', text: `✗ Look-alike: this is NOT the real ${result.real.symbol}.` })),

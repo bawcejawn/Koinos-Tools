@@ -15,6 +15,7 @@
 // small library with no A Few Pools token list, branding or addresses.
 
 import { addressBytes, base64ToBytes, bytesToBase64url, decodeFields, encodeField1, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
+import { tokenText } from '../../kit/src/text.js';
 
 export const STANDARD = 'koinos-token-holders/1';
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -124,7 +125,10 @@ export async function readToken(url, token, options = {}) {
   // cannot access system space", mainnet 2026-12-16) but answer their name and symbol: still a
   // token, with the supply counted from the holders found.
   if (supplyError && !symbol && !name) throw new Error(`this address did not answer as a token (${supplyError.message})`);
-  return { symbol, name, decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, totalSupply };
+  const info = { symbol: tokenText(symbol), name: tokenText(name), decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, totalSupply };
+  // Hidden characters are never shown, but a look-alike check needs the symbol as the chain gave it.
+  if (info.symbol !== symbol) info.saidSymbol = symbol;
+  return info;
 }
 
 export async function readBalance(url, token, owner, options = {}) {

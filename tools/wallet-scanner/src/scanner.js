@@ -24,6 +24,7 @@ import { describeLaunchToken, readLaunchToken } from '../../token-launch/src/set
 import { templateOf } from '../../contract-diff/src/templates.js';
 import { describeFamily, familyOf, indexAudit, neverUpgrades, trustedName, validateAudit } from '../../contract-audit/src/lookup.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { tokenText } from '../../kit/src/text.js';
 import { indexReports, reportLine, sameCodeLine, sameCodeReport, scamCodeIndex, validateReports } from '../../report-scam/src/report-scam.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
@@ -891,8 +892,11 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
   let done = 0;
   const tokens = await mapLimit(tokenAddresses, max.concurrency, async (address) => {
     const t = { address };
+    let said;
     try {
-      Object.assign(t, await readTokenInfo(url, address, opts));
+      const info = await readTokenInfo(url, address, opts);
+      said = info.symbol; // compared as the chain gave it; shown without hidden characters
+      Object.assign(t, info, { symbol: tokenText(info.symbol), name: tokenText(info.name) });
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
       // A contract that moved tokens but answers no symbol is not a token: not a failure.
@@ -913,7 +917,7 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
       t.error = String(error?.message ?? error).slice(0, 200);
       failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address, retry: !(error instanceof NodeSaid) });
     }
-    if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: t.symbol });
+    if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: said });
     t.audit = familyOf(knowledge.audit, { address });
     onProgress({ step: 'tokens', done: ++done, total: tokenAddresses.length });
     return t;

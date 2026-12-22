@@ -178,7 +178,7 @@ export function invoicesCsv(invoices, chain = new Map(), now = new Date()) {
   const cell = (v) => {
     let s = String(v ?? '');
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // never a formula in a spreadsheet
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows = [['Number', 'Bill to', 'Date', 'Due', 'Total', 'Currency', 'Status', 'KOIN asked', 'Paid on']];
   for (const inv of invoices) {

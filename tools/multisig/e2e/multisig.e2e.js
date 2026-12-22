@@ -645,6 +645,13 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       }
     };
 
+    // A link that names a stranger's node: nothing is asked of that node until the reader presses Open.
+    const asked = [];
+    await page.route('https://stranger.example/**', (r) => { asked.push(r.request().url()); return r.abort(); });
+    await page.goto(`${base}multisig/?steps=all&rpc=https%3A%2F%2Fstranger.example&wallet=${MS}`);
+    await statusIs('ms-status', /This link names its own node/, 30_000);
+    assert.deepEqual(asked, []);
+
     // Read the multisig the test set up: owners and proposals in plain words.
     await page.goto(`${base}multisig/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&wallet=${MS}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');

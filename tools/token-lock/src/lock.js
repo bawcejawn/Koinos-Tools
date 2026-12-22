@@ -17,7 +17,7 @@ import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import { ENTRY, TOKEN_LOCK_ABI } from './abi.js';
-import { APPROVE_ENTRY, TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
+import { APPROVE_ENTRY, MAX_DECIMALS, TOKEN_APPROVE_ABI, safeSymbol } from '../../escrow/src/escrow.js';
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
@@ -267,12 +267,18 @@ export async function readStake(provider, locker, id, staker) {
 export async function readToken(provider, token) {
   if (!ADDRESS.test(String(token))) throw new Error('That is not a Koinos address.');
   const fns = tokenContract(token, provider).functions;
+  let symbol;
+  let decimals;
   try {
     const [{ result: s }, { result: d }] = await Promise.all([fns.symbol(), fns.decimals()]);
-    return { symbol: s?.value ?? '', decimals: Number(d?.value ?? 0) };
+    symbol = s?.value ? safeSymbol(s.value) : ''; // AB-117: a symbol must never read like the page's own words in the review
+    decimals = Number(d?.value ?? 0);
   } catch {
     throw new Error('That address is not a token (it does not answer symbol and decimals).');
   }
+  // A token can say anything: a huge number of decimals would freeze the page.
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) throw new Error('This token says it has more decimals than any real token.');
+  return { symbol, decimals };
 }
 
 // ---------- dates ----------

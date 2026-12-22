@@ -14,6 +14,9 @@ export function plainText(text) {
   return String(text ?? '').replace(CONTROL, ' ').replace(INVISIBLE, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** A token's name or symbol for a page that only shows it: one plain line, at most max characters; null stays null. */
+export const tokenText = (text, max = 64) => (typeof text === 'string' ? plainText(text).slice(0, max) : text);
+
 /** true when the text holds any control or invisible character. */
 export const hasHiddenText = (text) => plainText(text) !== String(text ?? '').replace(/\s+/g, ' ').trim();
 

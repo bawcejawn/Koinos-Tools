@@ -113,10 +113,12 @@ export async function readHoldings(url, owners, tokens, knowledge, options = {})
   const rows = await mapLimit(tokens, LIMITS.concurrency, async (address) => {
     const listed = knowledge.tokenList?.tokens.find((t) => t.address === address) ?? null;
     let info = listed ? { symbol: listed.symbol, decimals: listed.decimals, name: listed.name } : null;
+    let said;
     const row = { address, balances: {}, total: 0n };
     try {
       if (!info) {
         const read = await readTokenInfo(url, address, options);
+        said = read.symbol; // compared as the chain gave it: a "?" would hide a look-alike letter
         info = { symbol: String(read.symbol ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, 16) || '?', decimals: Number(read.decimals), name: String(read.name ?? '').slice(0, 60) };
       }
       for (const owner of owners) {
@@ -131,7 +133,7 @@ export async function readHoldings(url, owners, tokens, knowledge, options = {})
       symbol: info?.symbol ?? null,
       name: info?.name ?? null,
       decimals: Number.isInteger(info?.decimals) && info.decimals >= 0 && info.decimals <= 18 ? info.decimals : null,
-      check: knowledge.tokenList ? checkToken(knowledge.tokenList, { address, symbol: info?.symbol }) : null,
+      check: knowledge.tokenList ? checkToken(knowledge.tokenList, { address, symbol: said ?? info?.symbol }) : null,
       tier: listed ? tierOf(listed) : null,
     });
     return row;
