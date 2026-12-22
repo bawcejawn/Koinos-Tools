@@ -2,6 +2,7 @@
 // the transfers in batches, each signed by the person's own Kondor wallet. This file never sees a
 // private key. Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
+import { networkLine, nextNeeds, sayAt } from '../assets/setup-help.js';
 import { TimeoutProvider, getMana, formatMana } from '../lib/tools/koilib-fixes/src/index.js';
 import { MAINNET_CHAIN_ID, NETWORKS, parseNodeUrl } from '../lib/tools/allowances/src/allowances.js';
 import { FAIL, PASS, auditToken, loadSiteFiles, senderBalance } from '../lib/tools/airdrop/src/audit.js';
@@ -68,9 +69,10 @@ function el(tag, props = {}, ...children) {
 }
 
 function say(text, kind = '') {
-  $('status').className = `result ${kind}`.trim();
-  $('status').textContent = text;
+  sayAt(pressed, $('status'), text, kind); // under the pressed button when the status line is in another step
 }
+let pressed = null;
+document.addEventListener('click', (e) => { pressed = e.target.closest?.('button') ?? pressed; }, true);
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const sym = () => state.audit?.info?.symbol ?? '';
@@ -95,6 +97,9 @@ function updateStart() {
   for (const r of document.querySelectorAll('input[name="deliver"]')) r.disabled = state.busy || Boolean(state.plan?.saved?.progress?.some((x) => x) || loadClaim(state.plan?.id)?.progress?.some((x) => x));
 }
 
+// The top line says which network this is. Your own node may be mainnet: it says so once the node has told its chain id.
+const showNetwork = networkLine($('network'), $('where'), { custom: '❓ Your own node. Check a token first: then this line says if it is Koinos mainnet or a test chain.' });
+
 // Which node and network the person picked. For "another node", its chain id decides.
 async function pickNode() {
   const choice = $('network').value;
@@ -108,11 +113,13 @@ async function pickNode() {
   const network = isMainnetChainId(chainId) ? 'mainnet' : 'test';
   if (choice === 'mainnet' && network !== 'mainnet') throw new Error('This node is not Koinos mainnet.');
   if (choice === 'local' && network !== 'test') throw new Error('This node is on Koinos mainnet, not a test chain.');
+  showNetwork(network);
   return { provider, url: urls[0], network, chainId, custom: choice === 'custom' };
 }
 
 // Anything that depends on the network starts over when it changes.
 function resetFromNetwork() {
+  showNetwork();
   state.node = null;
   state.audit = null;
   state.plan = null;
@@ -275,7 +282,7 @@ $('audit').addEventListener('click', async () => {
     state.audit = result.pass ? result : null;
     state.plan = null;
     showAudit(result, balance);
-    say(result.pass ? 'The token passed. Now pick who gets it (step 3).' : 'The token did not pass. See why above.', result.pass ? 'ok' : 'bad');
+    say(result.pass ? 'The token passed. Now pick who gets it (step 2).' : 'The token did not pass. See why above.', result.pass ? 'ok' : 'bad');
   } catch (error) {
     state.audit = null;
     say(plainError(error, 'Could not check the token: '), 'bad');
@@ -379,11 +386,11 @@ async function recipientsFromHolders(node) {
 
 $('plan').addEventListener('click', async () => {
   if (!state.audit?.pass) {
-    say('Check the token first (step 2). It must pass.', 'bad');
+    say('Check the token first (step 1). It must pass.', 'bad');
     return;
   }
   if (!state.sender) {
-    say('Connect Kondor first (step 1): the airdrop is sent from that wallet.', 'bad');
+    say('Connect Kondor first (the button above Check the list): the airdrop is sent from that wallet.', 'bad');
     return;
   }
   setBusy(true);
@@ -409,7 +416,7 @@ $('plan').addEventListener('click', async () => {
     else if (state.plan.total > balance) say('Your wallet does not hold enough of the token for this list.', 'bad');
     else if (!canSave()) say('This browser does not let the page save its progress (a private window?). Open the page in a normal window before sending.', 'bad');
     else if (saved?.progress?.some((x) => x)) say('This airdrop was started before. Click "Check what was sent", then continue.', 'warn');
-    else say('The list is ready. Read the summary, then go to step 4.', 'ok');
+    else say('The list is ready. Read the summary, then go to step 3.', 'ok');
     if (result.errors.length || rows.length === 0 || state.plan.total > balance) {
       state.plan = null;
       $('send-box').hidden = true;
@@ -443,7 +450,7 @@ function showPlan(result, balance) {
   $('plan-more').textContent = p.rows.length > SHOWN ? `Showing the first ${SHOWN}. The report lists everyone.` : '';
 }
 
-// ---- 4. send ----
+// ---- 3. send ----
 
 function loadSaved(id) {
   try {
@@ -561,7 +568,7 @@ async function runAirdrop() {
   try {
     const node = state.node;
     const token = state.audit.address;
-    // The gate is checked again right now: the token may have changed since step 2.
+    // The gate is checked again right now: the token may have changed since step 1.
     say('Checking the token again…');
     const again = await runAudit(token);
     if (!again.pass || again.codeSha256 !== state.audit.codeSha256) {
@@ -692,6 +699,10 @@ function deliverMode() {
 }
 
 function showDeliver() {
+  // A choice that can not work yet is not offered: claims need their shared contract on mainnet.
+  const onlySend = $('network').value === 'mainnet' && !CLAIMS_CONTRACTS.mainnet;
+  $('deliver-choice').hidden = onlySend;
+  if (onlySend) document.querySelector('input[name="deliver"][value="send"]').checked = true;
   const claim = deliverMode() === 'claim';
   $('claim-box').hidden = !claim;
   $('expiry-row').hidden = document.querySelector('input[name="expiry"]:checked')?.value !== 'date';
@@ -895,9 +906,12 @@ if (linked && /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(linked)) $('token').value = 
 if (params.get('network') === 'local') $('network').value = 'local';
 // A browser may restore the form after a reload: show the fields that go with what is picked.
 $('custom-row').hidden = $('network').value !== 'custom';
+showNetwork();
 {
   const holders = document.querySelector('input[name="source"]:checked')?.value === 'holders';
   $('list-box').hidden = holders;
   $('holders-box').hidden = !holders;
 }
 showDeliver();
+nextNeeds('token', () => (state.audit ? '' : 'Paste a token address and press Check the token first.'));
+nextNeeds('list', () => (state.plan ? '' : 'Connect Kondor and press Check the list first.'));

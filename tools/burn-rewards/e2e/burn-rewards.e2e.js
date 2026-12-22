@@ -121,6 +121,43 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('pressed while the chain is still being read, with only an address: the answer still comes', async () => {
+    const { page } = await open();
+    await page.waitForSelector('#mine .answer-big');
+    let go;
+    const wait = new Promise((r) => { go = r; });
+    for (const node of NODES) await page.route(`${node}/**`, async (route) => { await wait; return route.fallback(); });
+    await page.evaluate(() => { document.getElementById('burn').value = ''; document.getElementById('mine').replaceChildren(); });
+    await page.click('#network-fold > summary');
+    await page.click('#refresh');
+    await page.evaluate((a) => { document.getElementById('who').value = a; }, PRODUCERS[2]);
+    go();
+    await page.waitForSelector('#mine .answer-big');
+    assert.equal(await page.textContent('#status'), '');
+    await page.close();
+  });
+
+  await t.test('pressed with nothing typed while the chain is read: says what to type; two asks at once give one answer', async () => {
+    const { page } = await open();
+    await page.waitForSelector('#mine .answer-big');
+    const slow = (ms) => async (route) => { await new Promise((r) => { setTimeout(r, ms); }); return route.fallback(); };
+    for (const node of NODES) await page.route(`${node}/**`, slow(150));
+    await page.reload(); // the first read, slowly
+    await page.fill('#burn', '');
+    await page.click('#calc button[type=submit]');
+    assert.match(await page.textContent('#status'), /^Still reading the chain/);
+    await page.waitForFunction(() => /^Type how much KOIN/.test(document.getElementById('status').textContent));
+    await page.fill('#burn', '10000');
+    await page.click('#more-choices > summary');
+    await page.fill('#who', PRODUCERS[2]);
+    await page.click('#calc button[type=submit]');
+    await page.click('#calc button[type=submit]');
+    await page.waitForSelector('#mine .answer-big');
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#mine .answer-big').count(), 1);
+    await page.close();
+  });
+
   await t.test('first node down: the second answers', async () => {
     const { page } = await open({ firstDown: true });
     await page.waitForSelector('#producers tr', { state: 'attached' });

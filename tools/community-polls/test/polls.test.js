@@ -44,6 +44,8 @@ test('plain words: totals, rule, advisory note, and what was checked', () => {
   assert.match(one.lines[0], /👍 3 \(75%\), 👎 1 \(25%\); 4 wallets voted/);
   assert.match(one.lines.join(' '), /One wallet, one vote/);
   assert.match(one.lines.join(' '), /fixed for good/);
+  assert.deepEqual([describeItem(item({ up: '3', down: '1' })).bars.map((b) => b.percent), describeItem(item({ up: '3', down: '1' })).bars[0].text], [[75, 25], '👍 Up 3 (75%)']);
+  assert.deepEqual(describeItem(item({ up: '0', down: '0' })).bars.map((b) => b.percent), [0, 0], 'nobody voted yet: empty bars');
   const weighted = describeItem(item({ mode: 1, token: TOKEN, up: '150000000', down: '0', locked: false }), { decimals: 8, symbol: 'TKN' });
   assert.match(weighted.lines[0], /👍 1\.5 TKN \(100%\)/);
   assert.match(weighted.lines.join(' '), /Advisory only: anyone can recount/);

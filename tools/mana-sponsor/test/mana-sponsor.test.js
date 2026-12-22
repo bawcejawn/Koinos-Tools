@@ -140,6 +140,20 @@ test('used today: a plan that ended mid-day does not eat into the gift', () => {
   assert.match(ownerReview('gift_mana', { sender: A, manaPerDay: MANA, days: 3, nowMs: now, current: null, currentUnknown: true }, { station: B }).join('\n'), /Could not read/);
 });
 
+test('a gift that is used up for today is not said to be left', async () => {
+  const { stationOffer } = await import('../src/mana-sponsor.js');
+  const day = Math.floor(NOW / 86_400_000);
+  const info = normalizeInfo({ owner: A, free_day: String(day), gift_used: String(5n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  const plan = { sender: A, paid: false, manaPerDay: 0n, until: 1, giftPerDay: 5n * MANA, giftUntil: NOW + 86_400_000, usedToday: 0n, giftUsedToday: 0n };
+  const offer = (over, i = info) => stationOffer({ info: i, rc: 1000n * MANA, plan: { ...plan, ...over } }, NOW);
+  assert.match(offer({}), /Your wallet has 5 Mana a day here/);
+  const full = normalizeInfo({ owner: A, free_day: String(day), gift_used: String(100n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  assert.match(offer({}, full), /used up: nothing is left/, 'every gift of the day is given');
+  // Its own gift is used, and the free wallets' share of the day is gone: its other 5 Mana can't be paid either.
+  const both = normalizeInfo({ owner: A, free_day: String(day), free_used: String(100n * MANA), gift_used: String(5n * MANA), rules: { max_rc: String(5n * MANA), gift_day_cap: String(100n * MANA), free_day_cap: String(100n * MANA) } });
+  assert.match(offer({ manaPerDay: 5n * MANA, until: 0, usedToday: 5n * MANA, giftUsedToday: 5n * MANA }, both), /used up: nothing is left/);
+});
+
 test('meters: today out of each cap, full at the cap, off when the cap is 0, a new day starts empty', () => {
   const info = normalizeInfo({
     owner: A, sold: String(20n * MANA), free_day: String(Math.floor(NOW / 86_400_000)), free_used: String(3n * MANA), gift_used: String(50n * MANA),

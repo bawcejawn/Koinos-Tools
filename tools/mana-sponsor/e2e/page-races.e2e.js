@@ -47,7 +47,7 @@ const quote = async (price) => { await late('quote'); if (window.set.refuse) thr
 export const quotePlan = () => quote(20000000n);
 export const quoteBigUpload = () => quote(30000000n);
 export async function buildOwnerOperation(...args) { await late('build'); return R.buildOwnerOperation(...args); }
-export async function sendStationOperations(o) { await late('send'); window.sent.push({ by: o.signer.getAddress(), station: o.station }); return { transactionId: '0x12' }; }
+export async function sendStationOperations(o) { await late('send'); window.sent.push({ by: o.signer.getAddress(), station: o.station }); if (window.set.sendFails) throw Object.assign(new Error(window.set.sendFails.words), window.set.sendFails); return { transactionId: '0x12' }; }
 `;
 const LOCK = `export * from './lock.js?real';
 export async function readToken(provider) {
@@ -160,6 +160,39 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
       }
     });
   }
+
+  await t.test('sent but not confirmed, or refused by the block: the box goes, so the same purchase is never signed twice; a refusal before sending keeps it', async () => {
+    for (const [fails, gone] of [[{ unconfirmed: true, words: 'It was sent, but the result is not confirmed.' }, true], [{ revertedInBlock: true, words: 'The block refused it.' }, true], [{ words: 'You said no in the wallet.' }, false]]) {
+      const page = await open({ set: { sendFails: fails } });
+      await ASKS.plan(page);
+      await page.waitForFunction(() => !document.getElementById('sign').disabled);
+      await press(page, 'sign');
+      await page.waitForFunction((w) => document.getElementById('status').textContent.includes(w), fails.words);
+      assert.deepEqual((({ shown, canSign }) => [shown, canSign])(await box(page)), [!gone, !gone], fails.words);
+      await press(page, 'sign');
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => window.sent.length), gone ? 1 : 2, fails.words);
+      await page.close();
+    }
+  });
+
+  await t.test('a slow read of the last station never fills the page of the one picked after it', async () => {
+    const page = await open({ query: `?station=${B}` });
+    await page.evaluate((a) => { window.slow[`read ${a}`] = 700; }, A);
+    await fill(page, { station: A });
+    await press(page, 'look');
+    await page.waitForTimeout(60);
+    await openB(page);
+    await ready(page);
+    await page.waitForTimeout(900);
+    assert.match(await page.textContent('#station-name'), new RegExp(B.slice(-4)));
+    await ASKS.plan(page);
+    await page.waitForFunction(() => !document.getElementById('sign').disabled);
+    await press(page, 'sign');
+    await page.waitForFunction(() => window.sent.length > 0);
+    assert.deepEqual(await page.evaluate(() => window.sent), [{ by: OWNER, station: B }]);
+    await page.close();
+  });
 
   await t.test('a late error says nothing after another station was opened', async () => {
     const page = await open({ set: { refuse: true } });

@@ -74,6 +74,7 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#summary'), /in what was read\. Try a smaller size, or read further back/);
     await page.selectOption('#min', '0.005');
     await page.click('#more');
+    assert.deepEqual(await page.$$eval('#check, #check-all, #pick', (all) => all.map((b) => b.disabled)), [true, true, true], 'one read at a time');
     await page.waitForFunction(() => /That is the whole history/.test(document.querySelector('#status').textContent));
     assert.equal(await page.locator('#rows tr').count(), 3);
     assert.ok(await page.locator('#more').isHidden());
@@ -112,8 +113,18 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
         return p.address === T ? answers['account_history.get_account_history'](p) : { values: [{ trx: { transaction: { id: TX(1) }, receipt: { events: [] } } }] };
       } } });
     await page.goto(base);
+    // One token first: its answer never comes back beside the answer for all, whatever is pressed meanwhile.
+    await page.fill('#address', T);
+    await page.click('#check');
+    await page.waitForSelector('#result:not([hidden])');
+    await page.waitForFunction(() => !document.getElementById('check-all').disabled);
     await page.click('#check-all');
+    await page.selectOption('#min', '0.05');
+    await page.press('#address', 'Enter');
     await page.waitForSelector('#all:not([hidden])', { timeout: 60_000 });
+    assert.match(await page.textContent('#all-says'), /a move of 0\.5% or more/, 'the size it was started with');
+    await page.selectOption('#min', '0.005');
+    assert.ok(await page.isHidden('#result'));
     assert.match(await page.textContent('#all-says'), /^Big holders sold more than they bought of one token: KOINDX\./);
     assert.match(await page.textContent('#all-says'), /Looked at the newest moves of 34 tokens: 1 had a move/);
     assert.match(await page.textContent('#status'), /1 could not be read: KOIN\./);

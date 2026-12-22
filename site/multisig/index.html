@@ -52,9 +52,9 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, pick the network below and press <strong>Connect Kondor</strong>.</li>
-      <li>Paste your multisig's address and press <strong>Open</strong> (or set one up at the bottom).</li>
-      <li><strong>To send:</strong> fill in <strong>Propose a send</strong>, press <strong>Review</strong>, then <strong>Send</strong>.</li>
+      <li>Pick what you want to do, install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a> and press <strong>Connect Kondor</strong>.</li>
+      <li>Paste your shared wallet's address and press <strong>Open</strong> (or pick <strong>Set up a shared wallet</strong>).</li>
+      <li><strong>To send:</strong> fill in <strong>Send money</strong>, press <strong>Review</strong>, then <strong>Send</strong>.</li>
       <li>Another owner opens this page and presses <strong>Approve</strong>. That sends it.</li>
       <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
@@ -62,40 +62,61 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: your approval covers exactly the calls shown, and once 2 owners approve, anyone can run it and it can not be undone.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> with your own Kondor wallet. Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
-    <section class="step-card">
-    <h3>1. Network, your wallet and the multisig</h3>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="approve" data-steps="1 2 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">✅</span><strong>Approve a payment</strong><span>Another owner is waiting for your yes</span></button>
+      <button type="button" class="path-tile" data-name="send" data-steps="1 3 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">💸</span><strong>Send money</strong><span>Ask for a payment from the shared wallet</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 5" aria-pressed="false"><span class="path-icon" aria-hidden="true">👥</span><strong>Set up a shared wallet</strong><span>For 3 people, or 3 of your own wallets</span></button>
+    </nav>
+    <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
+    <section class="step-card" data-wizard-param="wallet">
+    <h3>Your wallet</h3>
     <div class="form">
-      <label for="network">Network</label>
-      <select id="network">
-        <option value="mainnet">Koinos mainnet</option>
-        <option value="local">Local test chain (this computer)</option>
-        <option value="custom">Another test node…</option>
-      </select>
-      <div id="custom-row" hidden>
-        <label for="custom-url">Node address</label>
-        <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
-        <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
-      </div>
       <div class="row">
         <button type="button" id="connect">Connect Kondor</button>
         <span id="connected" class="hint"></span>
       </div>
+      <div data-job="approve send">
       <label for="me">Your wallet (one of the 3 owners)</label>
       <select id="me"><option value="">Connect Kondor first</option></select>
-      <label for="ms-address">Multisig wallet address</label>
+      <label for="ms-address">Address of the shared wallet <span class="hint">(ask another owner for it)</span></label>
       <div class="row">
         <input id="ms-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open" class="secondary">Open</button>
       </div>
-      <p class="hint">No multisig yet? <button type="button" class="secondary" data-open-box="setup-box">Set one up</button></p>
+      <p class="hint">No shared wallet yet? <button type="button" class="secondary" data-open-box="setup-box">Set one up</button></p>
+      </div>
+      <details class="advanced">
+        <summary>Advanced: network</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+          <option value="custom">Another test node…</option>
+        </select>
+        <div id="custom-row" hidden>
+          <label for="custom-url">Node address</label>
+          <input id="custom-url" type="text" placeholder="http://127.0.0.1:8280" autocomplete="off" spellcheck="false" maxlength="200">
+          <p class="hint">Test chains only: the page refuses to send if the node turns out to be mainnet. Use only a node you trust.</p>
+        </div>
+      </details>
     </div>
     <p id="ms-status" class="result" role="status" aria-live="polite"></p>
     <ul id="ms-owners" class="findings"></ul>
+    <figure class="sample" id="ms-sample" data-job="approve">
+      <figcaption class="sample-tag">Example, not a real payment</figcaption>
+      <p><strong>Pay the designer: 100 KOIN</strong></p>
+      <ul>
+        <li><span>Sam asked for it</span><span>✅ yes</span></li>
+        <li><span>You</span><span>⏳ your turn</span></li>
+        <li><span>Ana</span><span>not needed</span></li>
+      </ul>
+      <p>Two of the three owners say yes, and the payment goes out.</p>
+    </figure>
     </section>
 
     <section class="step-card">
-    <h3>2. Proposals</h3>
+    <h3>Payments waiting for a yes</h3>
     <p class="hint">Newest first. Approve only what you have read and agree with.</p>
     <ul id="proposals-list" class="findings"></ul>
     <div id="older-row" class="form" hidden>
@@ -108,7 +129,7 @@
     </section>
 
     <section class="step-card">
-    <h3>3. Propose a send</h3>
+    <h3>Send money</h3>
     <div class="form">
       <label for="send-token">Token</label>
       <div class="row">
@@ -168,7 +189,7 @@
     </section>
 
     <section class="step-card">
-    <h3>4. Review and send</h3>
+    <h3>Review and send</h3>
     <div id="review" data-wizard-go></div>
     <label id="confirm-row" hidden><input id="confirm" type="checkbox"> I have read it and understand it can not be undone</label>
     <div class="row">
@@ -176,11 +197,10 @@
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     </section>
-    </section>
 
-    <details id="setup-box">
-      <summary>Set up a new multisig wallet</summary>
-      <p>You do this once, with the 3 owners' wallet addresses:</p>
+    <section class="step-card" id="setup-box">
+    <h3>Set up a shared wallet</h3>
+      <p>You do this once, with the 3 owners' wallet addresses. Any 2 of them can then move the money, and one alone can not.</p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>, never used before. Its address becomes the multisig's address,
           and after this its key can do nothing.</li>
@@ -212,7 +232,8 @@
         </div>
       </div>
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>
-    </details>
+    </section>
+    </section>
 
     <details>
       <summary>For developers</summary>

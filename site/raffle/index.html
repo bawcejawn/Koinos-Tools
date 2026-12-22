@@ -32,7 +32,7 @@
 <body>
   <header>
     <a class="back" href="../">← All tools</a>
-    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎟️</span><h1>Raffle and giveaway with provably fair winners</h1></div>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🎟️</span><h1>Raffle and giveaway</h1></div>
     <p class="tagline">Pick giveaway winners that anyone can check.</p>
     <ul class="facts" aria-label="At a glance"><li>Free</li><li>No wallet needed</li><li>Anyone can check the result</li></ul>
   </header>
@@ -60,15 +60,26 @@
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. The entry list stays in your browser.</p>
 
-    <div class="modes" id="modes" role="group" aria-label="What do you want to draw?" hidden>
-      <button type="button" data-mode="raffle" aria-pressed="true">🎟️ Raffle</button>
-      <button type="button" data-mode="santa" aria-pressed="false">🎅 Secret Santa</button>
-      <button type="button" data-mode="bracket" aria-pressed="false">🏆 Bracket</button>
+    <div class="paths jobs" id="modes" role="group" aria-label="What do you want to draw?" hidden>
+      <h2>What do you want to draw?</h2>
+      <button type="button" class="path-tile" data-mode="raffle" aria-pressed="true"><span class="path-icon" aria-hidden="true">🎟️</span><strong>Raffle</strong><span>Pick winners for a giveaway</span></button>
+      <button type="button" class="path-tile" data-mode="santa" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎅</span><strong>Secret Santa</strong><span>Who gives a gift to whom</span></button>
+      <button type="button" class="path-tile" data-mode="bracket" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏆</span><strong>Bracket</strong><span>Who plays whom in a tournament</span></button>
     </div>
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Reads <strong>Koinos mainnet</strong> blocks through the public nodes. No wallet, nothing to set up.</p>
+    <p id="where" class="where good">✅ <strong>Free, with real Koinos blocks.</strong> No wallet, nothing to set up.</p>
     <section class="step-card">
     <h3>1. The entries</h3>
+    <p><button type="button" id="sample-draw" class="secondary">▶ Watch a sample draw first</button> <span class="hint">8 made-up names, 2 winners, a few seconds.</span></p>
+    <p id="sample-status" class="result" role="status" aria-live="polite"></p>
+    <figure class="sample" id="sample-box" hidden>
+      <figcaption class="sample-tag">Example, not a real draw</figcaption>
+      <table>
+        <thead><tr><th>Pick</th><th>Entry</th></tr></thead>
+        <tbody id="sample-picks"></tbody>
+      </table>
+      <p>These blocks already existed, so a sample proves nothing. In your giveaway you lock the list first, and the blocks come after.</p>
+    </figure>
     <div class="form">
       <label for="entries">Entries, one per line</label>
       <textarea id="entries" rows="8" spellcheck="false" autocomplete="off" placeholder="alice&#10;bob&#10;carol"></textarea>
@@ -79,22 +90,6 @@
       <input id="winners" type="text" inputmode="numeric" value="1" maxlength="3" autocomplete="off">
       <p class="hint">Two alternates are always picked too, in case a winner can't be reached. A person with more
         tickets gets one line per ticket, like alice-1, alice-2.</p>
-      <h4>Free entry and official rules</h4>
-      <p class="hint">This page is for free giveaways. Entry must not cost money, a token, or a purchase. The rules are added to the post you copy.</p>
-      <label for="prize">Prize (what you are giving away)</label>
-      <input id="prize" type="text" maxlength="160" autocomplete="off" spellcheck="false">
-      <label for="host-name">Host (a public name you are happy to post)</label>
-      <input id="host-name" type="text" maxlength="160" autocomplete="off" spellcheck="false">
-      <label for="who">Who may enter</label>
-      <input id="who" type="text" maxlength="160" autocomplete="off" spellcheck="false">
-      <label for="how">How to enter (it must be free)</label>
-      <textarea id="how" rows="2" maxlength="160" autocomplete="off" spellcheck="false"></textarea>
-      <label class="check-line"><input id="free-entry" type="checkbox"> Entry is free. Nobody has to buy or pay anything.</label>
-      <p class="actions"><button type="button" id="sample-rules" class="secondary">Fill a sample giveaway</button></p>
-      <p id="rules-status" class="hint" aria-live="polite"></p>
-      <div id="rules-box" hidden>
-        <div class="code"><button type="button" class="copy" data-copy="rules">Copy</button><pre id="rules"></pre></div>
-      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -114,6 +109,22 @@
     <section class="step-card">
     <h3>2. Host: lock the list</h3>
     <div class="form">
+      <h4>Free entry and official rules</h4>
+      <p class="hint">This page is for free giveaways. Entry must not cost money, a token, or a purchase. The rules are added to the post you copy.</p>
+      <label for="prize">Prize (what you are giving away)</label>
+      <input id="prize" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="host-name">Host (a public name you are happy to post)</label>
+      <input id="host-name" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="who">Who may enter</label>
+      <input id="who" type="text" maxlength="160" autocomplete="off" spellcheck="false">
+      <label for="how">How to enter (it must be free)</label>
+      <textarea id="how" rows="2" maxlength="160" autocomplete="off" spellcheck="false"></textarea>
+      <label class="check-line"><input id="free-entry" type="checkbox"> Entry is free. Nobody has to buy or pay anything.</label>
+      <p class="actions"><button type="button" id="sample-rules" class="secondary">Fill a sample giveaway</button></p>
+      <p id="rules-status" class="hint" aria-live="polite"></p>
+      <div id="rules-box" hidden>
+        <div class="code"><button type="button" class="copy" data-copy="rules">Copy</button><pre id="rules"></pre></div>
+      </div>
       <button type="button" id="lock">Lock the list</button>
     </div>
     <p id="lock-status" class="result" role="status" aria-live="polite"></p>

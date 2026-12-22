@@ -146,6 +146,7 @@ test('a station whose allowance check did not finish shows a warning and sells n
   const app = read('site/mana-sponsor/app.js');
   // In sight at the top of the station's card, before the first fold.
   assert.match(app, /const notices = \[.*\.\.\.stationNotices\(read\)\];/);
+  assert.match(read('site/mana-sponsor/index.html'), /id="order" class="ms-order" hidden/, 'no order form before a station is open');
   const html = read('site/mana-sponsor/index.html');
   const card = html.slice(html.indexOf('id="station-card"'));
   assert.ok(card.indexOf('id="station-notices"') > 0 && card.indexOf('id="station-notices"') < card.indexOf('id="tank-mana"'));

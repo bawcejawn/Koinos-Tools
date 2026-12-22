@@ -859,8 +859,14 @@ $('sign').addEventListener('click', async () => {
     await openStation();
     say('status', `Done. Transaction ${sent.transactionId ?? ''}`.trim(), 'good');
   } catch (e) {
-    say('status', `${plainError(e)}`, 'bad');
-    $('sign').disabled = false;
+    if (e?.unconfirmed || e?.revertedInBlock) {
+      // It left this page: the box goes, so a second press can never pay twice. The words come from the sender itself.
+      clearReview();
+      say('status', e.message, 'bad');
+    } else {
+      say('status', plainError(e), 'bad');
+      $('sign').disabled = false;
+    }
   } finally {
     state.busy = false;
   }

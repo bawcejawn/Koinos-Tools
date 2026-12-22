@@ -13,6 +13,8 @@ const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
 let net = null; // networkNumbers(data)
 let readFailed = false; // the last read of the chain gave nothing
+let asks = 0; // only the newest ask may fill the answer
+let asked = false; // an answer was asked for while the chain was still being read
 let failWords = ''; // and why, in plain words
 let nodeUrl = DEFAULT_NODES[0];
 
@@ -98,11 +100,12 @@ async function load() {
     data = await readFromNodes();
     net = networkNumbers({ ...data, fund: fundFromBlocks(data.blocks) ?? data.fund });
     showNetwork();
-    if (!$('mine').childElementCount && $('burn').value.trim()) await work(); // the answer for the amount in the box, unasked
+    if (asked || (!$('mine').childElementCount && ($('burn').value.trim() || $('who').value.trim()))) await work(); // the answer for the amount in the box, unasked
   } catch (e) {
     data = null;
     net = null;
     readFailed = true;
+    asks++; // an answer still on its way has no numbers to stand on
     $('check').className = 'hint';
     $('check').textContent = '';
     // What went wrong shows under the button people press, with the button that fixes it; an example stands in for the answer.
@@ -120,6 +123,8 @@ async function load() {
 }
 
 async function work() {
+  const ask = ++asks;
+  asked = !net && !readFailed;
   const status = $('status');
   const box = $('mine');
   status.className = 'result';
@@ -127,7 +132,7 @@ async function work() {
   box.className = '';
   if (!net) {
     if (readFailed) status.className = 'result bad';
-    status.textContent = readFailed ? failWords : 'Still reading the chain: the answer shows by itself in a moment.';
+    status.textContent = readFailed ? failWords : 'Still reading the chain: the answer shows here in a moment.';
     return;
   }
   try {
@@ -145,6 +150,7 @@ async function work() {
       }
       status.textContent = 'Reading your VHP...';
       held = await readBalance(nodeUrl, data.addresses.vhp, address);
+      if (ask !== asks) return;
       counted = data.producers.some((p) => p.address === address);
       $('mana-link').setAttribute('href', `../mana-calculator/?address=${encodeURIComponent(address)}`);
     }
@@ -170,6 +176,7 @@ async function work() {
       el('p', { class: 'hint', text: 'An estimate from today\'s numbers. It changes as others burn, and when the chain\'s settings change.' }),
     ].filter(Boolean));
   } catch (err) {
+    if (ask !== asks) return;
     box.className = '';
     status.className = 'result bad';
     status.textContent = err.kind ? `Could not read the chain: ${err.message}. Try again in a minute.` : err.message;

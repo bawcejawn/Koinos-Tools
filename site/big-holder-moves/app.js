@@ -136,7 +136,7 @@ async function check() {
 }
 
 async function more() {
-  ui.more.disabled = true;
+  ui.more.disabled = ui.check.disabled = ui.pick.disabled = ui.all.disabled = true; // one read at a time
   say('Reading further back…');
   try {
     await readMore();
@@ -145,12 +145,13 @@ async function more() {
   } catch (e) {
     say(plainError(e, 'Could not read further back: '), 'bad');
   } finally {
-    ui.more.disabled = false;
+    ui.more.disabled = ui.check.disabled = ui.pick.disabled = ui.all.disabled = false;
   }
 }
 
 // Every token on our checked list, one after another: whose big holders are selling?
 async function checkAll() {
+  const minShare = Number(ui.min.value); // the size may be changed while this runs
   ui.result.hidden = ui.allBox.hidden = true;
   ui.check.disabled = ui.pick.disabled = ui.all.disabled = true;
   say('Reading the token list…');
@@ -161,10 +162,10 @@ async function checkAll() {
     const tokens = (files.tokenList?.tokens ?? []).filter((t) => tierOf(t) === 'verified');
     if (!tokens.length) throw new Error('The token list did not load. Try again in a minute.');
     const found = await scanTokens(reader, tokens, {
-      koindxPairs: files.koindxPairs, minShare: Number(ui.min.value), onProgress: (n, all) => say(`Reading ${n} of ${all} tokens…`),
+      koindxPairs: files.koindxPairs, minShare, onProgress: (n, all) => say(`Reading ${n} of ${all} tokens…`),
     });
     if (found.failed.length === tokens.length) throw new Error('No token could be read right now. Try again in a minute.');
-    drawAll(found, tokens.length, poolsUnread(true, files.koindxPairs));
+    drawAll(found, tokens.length, poolsUnread(true, files.koindxPairs), minShare);
     say(found.failed.length ? `${found.failed.length} could not be read: ${found.failed.join(', ')}. Try again in a minute.` : 'Done.', found.failed.length ? 'bad' : 'ok');
   } catch (e) {
     say(plainError(e, 'Could not check the tokens: '), 'bad');
@@ -173,12 +174,12 @@ async function checkAll() {
   }
 }
 
-function drawAll({ rows, quiet, failed }, all, unread) {
+function drawAll({ rows, quiet, failed }, all, unread, minShare) {
   const selling = rows.filter((r) => r.sold > r.bought);
   ui.allSays.className = `answer ${selling.length || unread || failed.length ? 'unsure' : ''}`.trim();
   ui.allSays.replaceChildren(
     el('strong', selling.length ? `Big holders sold more than they bought of ${selling.length === 1 ? 'one token' : `${selling.length} tokens`}: ${selling.map((r) => r.symbol).join(', ')}.` : 'No token where big holders sold more than they bought.', 'answer-big'),
-    el('p', `Looked at the newest moves of ${all - failed.length} tokens: ${rows.length} had a move of ${Number(ui.min.value) * 100}% or more of all its coins, ${quiet} had none. Look at the date: for a quiet token, its newest moves can be old.${unread ? ` ${unread}` : ''}`),
+    el('p', `Looked at the newest moves of ${all - failed.length} tokens: ${rows.length} had a move of ${minShare * 100}% or more of all its coins, ${quiet} had none. Look at the date: for a quiet token, its newest moves can be old.${unread ? ` ${unread}` : ''}`),
   );
   ui.allRows.replaceChildren(...rows.map((r) => {
     const tr = el('tr', '', r.sold > r.bought ? 'move-sell' : r.bought > r.sold ? 'move-buy' : '');
@@ -205,8 +206,8 @@ ui.pick.addEventListener('change', () => { if (!ui.pick.value) return; ui.addres
 ui.check.addEventListener('click', check);
 ui.all.addEventListener('click', checkAll);
 ui.more.addEventListener('click', more);
-ui.min.addEventListener('change', () => { if (state.read) draw(); });
-ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+ui.min.addEventListener('change', () => { if (state.read && !ui.result.hidden) draw(); });
+ui.address.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ui.check.disabled) check(); });
 fillPicker().catch(() => ui.pick.replaceChildren(new Option('The token list could not be loaded: paste an address', '')));
 if (params.get('token')) check();
 

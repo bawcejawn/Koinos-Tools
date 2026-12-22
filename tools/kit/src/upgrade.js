@@ -13,7 +13,6 @@ import { isKoinosAddress } from './address.js';
 import { isMainnetChainId } from './chain-id.js';
 import { base58Encode, readFields } from './chain-read.js';
 import { checkNetwork, checkedSigner, sha256Hex } from '../../escrow/src/escrow.js';
-import { explainError } from '../../koilib-fixes/src/index.js';
 import { describeError, signAndSend } from './landed.js';
 
 export const NOTICE_MS = 2 * 24 * 3600 * 1000;
@@ -227,14 +226,6 @@ function unconfirmed(txId, cause) {
   return error;
 }
 
-// While the transaction is being handed over, only the chain's own refusal means it is not going to land. A timeout, a
-// broken answer or words we don't know may still land.
-const DEFINITE = new Set(['mana_reserved', 'rc_limit_over_mana', 'rc_limit_too_low', 'out_of_mana', 'koin_locked', 'nonce', 'reverted']);
-function chainRefused(error) {
-  const text = String(error?.message ?? error);
-  return !/deadline|time[ds]?[ -]?out/i.test(text) && DEFINITE.has(explainError(error)?.kind);
-}
-
 /**
  * Sends one upgrade action, signed by the connected wallet (the upgrade wallet, or the offered one for accept),
  * which also pays its Mana. Reads the rule fresh from the chain first, checks the action, and checks the result:
@@ -264,7 +255,7 @@ export async function sendUpgradeAction({
   } catch (error) {
     if (error?.revertedInBlock) throw Object.assign(new Error(describeError(error, step), { cause: error }), { revertedInBlock: true });
     if (step === 'send' && /^The contract refused it/.test(error?.message)) throw Object.assign(error, { revertedInBlock: true });
-    if (step === 'wait' || (step === 'send' && !chainRefused(error))) throw unconfirmed(txId, error);
+    if (error?.unconfirmed) throw unconfirmed(txId, error); // the pipeline knows a refusal from a lost answer
     throw error;
   }
   tell('confirm');
