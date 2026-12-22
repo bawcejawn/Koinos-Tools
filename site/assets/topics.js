@@ -22,7 +22,7 @@ export const TOPICS = {
   create: [
     { id: 'launch', label: 'Launch and lock a token', ids: ['token-launch', 'token-lock'] },
     { id: 'deals', label: 'Deals and shared wallets', ids: ['escrow', 'multisig'] },
-    { id: 'community', label: 'For your community', ids: ['community-polls', 'dao-voting', 'raffle'] },
+    { id: 'community', label: 'For your community', ids: ['community-polls', 'dao-voting', 'raffle', 'dao-wallet'] },
   ],
   network: [
     { id: 'official', label: 'Find the real sites', ids: ['official-links', 'token-profile', 'big-holder-moves', 'bug-bounty'] },

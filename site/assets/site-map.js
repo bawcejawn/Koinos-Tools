@@ -743,5 +743,13 @@ export const TOOLS = [
   "icon": "🪪",
   "tagline": "One wallet at a glance: balance, pools, @names, contracts it runs",
   "category": "wallet"
+ },
+ {
+  "id": "dao-wallet",
+  "page": "dao-wallet",
+  "name": "DAO wallet",
+  "icon": "🏦",
+  "tagline": "Your group's shared money: it pays only what members vote for",
+  "category": "create"
  }
 ];

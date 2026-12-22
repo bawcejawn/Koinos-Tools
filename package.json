@@ -60,6 +60,7 @@
     "build:gift-contract": "npm ci --prefix tools/gift-links/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/gift-links/contract",
     "test:gift-links": "npm run build:gift-contract && npm run build:escrow-contract && node --test tools/gift-links/e2e/gift-links.e2e.js",
     "test:escrow": "npm run build:escrow-contract && npm run build:token-contract && node --test tools/escrow/e2e/escrow.e2e.js",
+    "build:dao-wallet-contract": "npm ci --prefix tools/dao-wallet/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/dao-wallet/contract",
     "build:dao-contract": "npm ci --prefix tools/dao-voting/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/dao-voting/contract",
     "test:dao-voting": "npm run build:dao-contract && npm run build:token-contract && node --test tools/dao-voting/e2e/dao-voting.e2e.js",
     "raffle": "node tools/raffle/src/cli.js",
@@ -204,7 +205,8 @@
     "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js",
     "build:mana-sponsor-contract": "npm ci --prefix tools/mana-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/mana-sponsor/contract",
     "test:mana-sponsor": "npm run build:mana-sponsor-contract && node --test tools/mana-sponsor/e2e/mana-sponsor.e2e.js",
-    "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js"
+    "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js",
+    "test:dao-wallet": "npm run build:dao-wallet-contract && node --test tools/dao-wallet/e2e/dao-wallet.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",
