@@ -2,7 +2,7 @@
 // list and the verified token list). No node, no wallet, nothing signed or sent. Every text from the
 // chain (token names and symbols) is shown with textContent, never as HTML.
 
-import { KOINOS_ADDRESS, auditFamilies, blockAge, knownLabels, latestUploads, lookup, mostUpgraded, namedFamilies, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
+import { KOINOS_ADDRESS, auditFamilies, blockAge, uploadDay, knownLabels, latestUploads, lookup, mostUpgraded, namedFamilies, newContractsOverTime, parseUploads, summarize, topFamilies } from '../lib/tools/chain-memory/src/summary.js';
 import { describeFamily, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { report } from '../assets/viewer.js';
 import { plainError } from '../assets/errors.js';
@@ -112,7 +112,7 @@ function show(raw) {
   if (sameCode.length) {
     card.append(el('h4', { text: 'Some contracts with the same code' }), el('ul', {}, ...sameCode.map((a) => el('li', {}, pick(a)))));
   }
-  card.append(el('h4', { text: 'Upload history' }), el('ol', {}, ...ups.slice(-10).map((u, i, list) => el('li', { text: `Block ${n(u.height)}${u === ups[0] ? ' (first upload)' : ''}` + (i === list.length - 1 && ups.length > 10 ? ` (last ${list.length} of ${ups.length} shown)` : '') }))));
+  card.append(el('h4', { text: 'Upload history' }), el('ol', {}, ...ups.slice(-10).map((u, i, list) => el('li', { text: `${[uploadDay(memory.index, u, memory.uploads), `block ${n(u.height)}`].filter(Boolean).join(', ')}${u === ups[0] ? ' (first upload)' : ''}` + (i === list.length - 1 && ups.length > 10 ? ` (last ${list.length} of ${ups.length} shown)` : '') }))));
   ui.result.replaceChildren(card);
 }
 
@@ -129,13 +129,15 @@ function codeBox(contract, family) {
     el('p', {}, el('strong', { text: family.confidence === 'unknown' ? 'No name yet' : family.name }), ' ',
       el('span', { class: `cm-badge is-${family.confidence}`, text: CONFIDENCE_WORDS[family.confidence] ?? '' })),
   );
-  for (const line of (said?.lines ?? []).slice(1, 5)) box.append(el('p', { class: 'hint', text: line }));
+  // Named from its source or a known build, but its functions are not listed yet: one plain line, not "not read" twice.
+  const named = family.confidence === 'known';
+  for (const line of (said?.lines ?? []).slice(1, 5).filter((l) => !(named && l === 'Its code has not been read yet.'))) box.append(el('p', { class: 'hint', text: line }));
   if (family.methods.length) {
     box.append(el('p', { class: 'cm-fn-title', text: `Functions its code answers (${family.methods.length}):` }),
       el('ul', { class: 'cm-fns' }, ...family.methods.map((m) => el('li', {},
         el('a', { href: `../contract-finder/?q=${encodeURIComponent(m)}`, title: `Every contract that answers ${m}`, text: m })))));
   } else {
-    box.append(el('p', { class: 'hint', text: 'We could not read which functions its code answers.' }));
+    box.append(el('p', { class: 'hint', text: family.confidence === 'known' ? 'We know which code this is, but have not listed its functions yet.' : 'We could not read which functions its code answers.' }));
   }
   if (family.abi) box.append(el('p', {}, el('a', { href: ABIS + family.abi, download: `${contract.address}-abi.json`, text: 'Download the ABI it was uploaded with' }), el('span', { class: 'hint', text: ' (to call it from your own code)' })));
   return box;

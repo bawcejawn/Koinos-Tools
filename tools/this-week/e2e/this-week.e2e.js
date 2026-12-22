@@ -18,8 +18,8 @@ const NOW = Math.floor(Date.now() / DAY) * DAY + DAY / 2;
 const A = '1GJxaZw2BPU7NhB7fuVGKfQxaQ3tkhVKb8';
 const B = '17e1q6Fh5RgnuA8K7v4KvXXH4k9qHgsT5s';
 const P = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
-const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
+const PAIR = '1NqLghiFRwkXZR7NBFHHiCJkF5gLHyJap1'; // the real KOIN/VHP pair, in site/known-contracts/koindx-pairs.json
 const iso = (t) => new Date(t).toISOString();
 const dayKey = (t) => iso(t).slice(0, 10);
 
@@ -39,12 +39,12 @@ function week() {
     ],
   };
   w.koindx = [
-    { at: iso(NOW - 7 * DAY), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5000, vol: 1000, tx: 10 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 0, tx: 0 }] },
-    { at: iso(NOW - 3600e3), pairs: [{ id: B, t0: KOIN, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 5200, vol: 4500, tx: 31 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 40, tx: 2 }] },
+    { at: iso(NOW - 7 * DAY), pairs: [{ id: PAIR, t0: '', t1: '', s0: 'vhp', s1: 'KOIN', usd: 5000, vol: 1000, tx: 10 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 0, tx: 0 }] },
+    { at: iso(NOW - 3600e3), pairs: [{ id: PAIR, t0: '', t1: '', s0: 'vhp', s1: 'KOIN', usd: 5200, vol: 4500, tx: 31 }, { id: P, t0: A, t1: VHP, s0: 'KOIN', s1: 'VHP', usd: 10, vol: 40, tx: 2 }] },
   ];
   return w;
 }
-const NEW = { items: [{ kind: 'token', time: NOW - DAY }, { kind: 'upgrade', time: NOW - 2 * DAY }, { kind: 'token', time: NOW - 40 * DAY }] };
+const NEW = { asOf: NOW, items: [{ kind: 'token', time: NOW - DAY }, { kind: 'upgrade', time: NOW - 2 * DAY }, { kind: 'token', time: NOW - 40 * DAY }] };
 
 test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -75,7 +75,7 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, seen, node } = await open();
     const stats = await page.$$eval('#summary .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
     assert.deepEqual(stats, ['1,234transactions', '2active wallets', '2open fund proposals', '$3,540traded on KoinDX']);
-    assert.match(await page.textContent('#summary .meaning'), /busiest contract was Fogata KOIN staking pool\. "Koinos Dev Proposal" has the most Koinos Fund votes/);
+    assert.match(await page.textContent('#summary .meaning'), /the busiest day was \w+ \d+, with 1,200\. The busiest contract was Fogata KOIN staking pool\. "Koinos Dev Proposal" has the most Koinos Fund votes/);
     const fund = await page.$$eval('#fund tbody tr', (rows) => rows.map((r) => r.dataset.id));
     assert.deepEqual(fund, ['11', '12'], 'most votes first');
     assert.equal(await page.getAttribute('#fund tr[data-id="11"] a', 'href'), 'https://kfs.koinscan.com/projects/11');
@@ -85,7 +85,7 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     const busy = await page.$$eval('#busy tbody tr', (rows) => rows.map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
     assert.match(busy[0], /^1Fogata KOIN staking pool 1GJxa…VKb8910$/);
     assert.equal(await page.getAttribute(`#busy a[data-address="${A}"]`, 'href'), `../chain-memory/?address=${A}`);
-    assert.match(await page.textContent('#koindx tbody'), /KOIN\/VHP\$3,500/);
+    assert.match(await page.textContent('#koindx tbody'), /KOIN\/VHP\$3,500/, 'KoinDX gives KOIN and VHP no address: the pair contract says which tokens it holds');
     const swaps = await page.$$eval('#koindx a', (as) => as.map((a) => [a.href, a.rel]));
     assert.equal(swaps.length, 1, 'only the pair on the verified token list gets a Swap link');
     assert.match(swaps[0][0], /^https:\/\/afewpools\.com\/swap\.html\?from=KOIN&to=VHP&ref=tools$/);
@@ -97,6 +97,20 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();
+  });
+
+  await t.test('a list that did not load: no swap button, and no real token is called "not on the verified list"', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await pretendNode(page, { site });
+    await page.route(`${base}data/week.json`, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(week()) }));
+    await page.route(`${site}/known-contracts/koindx-pairs.json`, (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto(base);
+    await page.waitForSelector('#koindx tbody tr');
+    const row = await page.textContent('#koindx tbody tr:first-child');
+    assert.match(row, /could not be checked/);
+    assert.equal(await page.locator('#koindx tbody tr:first-child a').count(), 0);
+    await context.close();
   });
 
   await t.test('text from the file stays text', async () => {

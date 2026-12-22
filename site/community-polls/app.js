@@ -299,7 +299,7 @@ function countButton(item, ctx, meta, box) {
   return b;
 }
 
-const VOTE_WORDS = { up: 'You vote 👍 thumbs up', down: 'You vote 👎 thumbs down', none: 'Your vote is taken back' };
+const VOTE_WORDS = { up: 'This will vote 👍 thumbs up', down: 'This will vote 👎 thumbs down', none: 'This will take your vote back' };
 
 function actionButton(label, action, item, ctx, input) {
   const b = el('button', { type: 'button', class: action === 'vote' && input.choice !== 'none' ? '' : 'secondary', text: label });
@@ -323,8 +323,8 @@ function actionButton(label, action, item, ctx, input) {
     if (state.armed !== key) {
       state.armed = key;
       b.textContent = `${label}: press again to send`;
-      const words = action === 'vote' ? `${VOTE_WORDS[args.choice]} on question ${item.id}.` : `The balance of ${args.voter} is read again on question ${item.id}.`;
-      say('vote-status', `${words} Press it again to open Kondor (it costs a little Mana, no tokens).`, 'ok');
+      const words = action === 'vote' ? `${VOTE_WORDS[args.choice]} on question ${item.id}.` : `This will read the balance of ${args.voter} again on question ${item.id}.`;
+      say('vote-status', `${words} Nothing is sent yet: press it again to open Kondor (it costs a little Mana, no tokens).`, 'warn');
       return;
     }
     state.armed = null;

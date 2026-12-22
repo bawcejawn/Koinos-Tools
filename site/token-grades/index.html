@@ -20,6 +20,7 @@
   <meta name="description" content="The token report card run on all 309 tokens, published as one list to sort and filter: safe, risky or dead at a glance, with a Swap on A Few Pools button where a pool exists.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/phone-fit.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/sponsor-spot.js"></script>
@@ -55,11 +56,12 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads a list published on this site.</p>
 
     <section class="grades-app" aria-label="Every token, graded">
-      <h2>Which tokens look solid?</h2>
+      <h2>Which tokens have the fewest risks?</h2>
       <p class="hint" id="grade-hint">Tap a grade, or type a token's name.</p>
       <p id="ungraded" class="notice" hidden>Grades are still being worked out. Want one now? Press <strong>Full report card</strong> on any token: it checks the token live.</p>
       <div id="wall" class="grade-wall" role="group" aria-label="Show tokens with this grade"></div>
       <div id="spread" class="grade-spread" aria-hidden="true"></div>
+      <p id="unread" class="notice" hidden></p>
       <div class="grade-tools">
         <label class="sr-only" for="find">Find a token</label>
         <input id="find" type="search" placeholder="Find a token: name, symbol or address" autocomplete="off" spellcheck="false" maxlength="60">

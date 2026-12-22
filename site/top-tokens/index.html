@@ -20,6 +20,7 @@
   <meta name="description" content="A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/phone-fit.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -61,6 +62,7 @@
         <div><h3>Up this week</h3><ol id="movers-up"></ol></div>
         <div><h3>Down this week</h3><ol id="movers-down"></ol></div>
       </div>
+      <p id="movers-note" class="hint" hidden></p>
       <div class="form board-tools">
         <label for="search">Find a token</label>
         <input id="search" type="search" placeholder="KOIN, VHP, or an address" autocomplete="off" spellcheck="false" maxlength="40">
@@ -74,10 +76,9 @@
             <th scope="col"><button type="button" data-sort="symbol">Token</button></th>
             <th scope="col"><button type="button" data-sort="price">Price (KOIN)</button></th>
             <th scope="col"><button type="button" data-sort="usd">Price ($)</button></th>
-            <th scope="col"><button type="button" data-sort="depth">KOIN in pools</button></th>
             <th scope="col"><button type="button" data-sort="week">This week</button></th>
+            <th scope="col"><button type="button" data-sort="depth">KOIN in pools</button></th>
             <th scope="col"><button type="button" data-sort="pools">Where</button></th>
-            <th scope="col">Links</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>

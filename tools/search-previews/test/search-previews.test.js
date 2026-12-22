@@ -68,7 +68,7 @@ test('the share picture is a 1200 x 630 PNG', () => {
 
 test('New on Koinos feed: newest first, escaped, bad entries dropped, tokens link to the report card', () => {
   const xml = newOnKoinosFeed({ standard: 'koinos-new-on-chain/1', items: [
-    { kind: 'contract', address: A, height: 10, time: Date.UTC(2026, 11, 1), title: 'Old', flags: [] },
+    { kind: 'contract', address: A, height: 10, time: Date.UTC(2026, 11, 1), title: 'Old', flags: ['busy-maker'] },
     { kind: 'token', address: A, height: 20, time: Date.UTC(2026, 11, 2), symbol: '<script>&', flags: ['x'] },
     { kind: 'token', address: 'not an address', height: 30, title: 'bad' },
     { kind: 'token', address: A, height: 'x', title: 'bad height' },
@@ -78,7 +78,7 @@ test('New on Koinos feed: newest first, escaped, bad entries dropped, tokens lin
   assert.ok(xml.indexOf('New token') < xml.indexOf('New contract: Old'));
   assert.match(xml, /token-report-card\/\?token=1Ccb/);
   assert.match(xml, /chain-memory\/\?address=1Ccb/);
-  assert.match(xml, /Warning signs: 1\./);
+  assert.equal(xml.match(/Warning signs: 1\./g).length, 1, 'a maker with many contracts is a fact, not a warning');
   assert.equal(xml.match(/<item>/g).length, 2);
   assert.throws(() => newOnKoinosFeed({ items: [] }), /koinos-new-on-chain\/1/);
 });

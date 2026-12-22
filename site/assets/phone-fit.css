@@ -1,0 +1,29 @@
+/* Small phone fixes shared by a few list pages (chain memory, token grades, New on Koinos, This week, Top tokens). */
+/* Tiles stand two in a row: an odd one out fills its row instead of leaving a hole beside it. */
+@media (max-width: 480px) {
+  .stat-row > :last-child:nth-child(odd):not(:only-child), .grade-wall > :last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1; }
+}
+/* New on Koinos: a long title takes a second line, never a cut. */
+.new-head .grade-name > * { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+/* This week: tables of a few short columns stay one line per row. */
+@media (max-width: 700px) {
+  main table.fit { display: table; width: 100%; white-space: normal; overflow: visible; background: none; font-size: .92rem; }
+  main table.fit th, main table.fit td { padding: .45rem .3rem; min-width: 0; white-space: normal; }
+  main table.fit td:nth-child(2) { overflow-wrap: break-word; }
+  main table.fit td:not(:nth-child(2)) { white-space: nowrap; }
+  main table.fit .button { margin: 0; padding: .3rem .6rem; }
+  main table.fit td code { display: block; }
+}
+/* Top tokens: token, price and this week fit side by side; the pool's size wraps under the name. */
+@media (max-width: 960px) {
+  .board-card table.ticker { display: table; width: 100%; }
+  .board-card table.ticker th, .board-card table.ticker td { white-space: normal; padding: .4rem .3rem; min-width: 0; }
+  .board-card table.ticker td.num, .board-card table.ticker td.num small { white-space: nowrap; }
+  .board-card table.ticker th { overflow-wrap: anywhere; }
+  .board-card table.ticker td.change { white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  main table.fit { font-size: .82rem; }
+  main table.fit th, main table.fit td { padding: .45rem .2rem; }
+  main table.fit .button { padding: .3rem .45rem; font-size: .82rem; }
+}

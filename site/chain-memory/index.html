@@ -21,6 +21,7 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/dev.css">
+  <link rel="stylesheet" href="../assets/phone-fit.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -58,7 +59,7 @@
       <h2>Where does this contract come from?</h2>
       <p class="hint" id="start-hint">Its age, its upgrades and its copies. Tap a known contract, or paste any address.</p>
       <div class="demos" id="demos">
-        <button type="button" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
+        <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">Try KOIN</button>
         <button type="button" class="secondary" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">Try A Few Pools</button>
       </div>
       <div class="form">
@@ -67,6 +68,8 @@
         <button id="lookup" type="button">Look it up</button>
       </div>
       <div id="result" class="result" role="status" aria-live="polite"></div>
+      <p class="hint">This tells a contract's history. Is it safe to use? Ask the <a href="../contract-safety/">Contract safety check</a>. Only know its name? Use <a href="../contract-finder/">Contract finder</a>.</p>
+      <p class="hint">Building something? <a href="#open-files">Download the files</a> or <a href="#ai-helpers">teach your AI helper about Koinos</a>.</p>
     </section>
 
     <h2>The whole chain at a glance</h2>
@@ -88,7 +91,7 @@
     <ol id="latest"></ol>
     </details>
 
-    <h2>Download the open files</h2>
+    <h2 id="open-files">Download the open files</h2>
     <p>Free to use in any app, script or AI helper. Public chain data only.</p>
     <ul>
       <li><a href="../lib/chain-memory/mainnet/contract-index.json" download>contract-index.json</a>: every contract, its first upload, uploads, code fingerprint and token answer.</li>

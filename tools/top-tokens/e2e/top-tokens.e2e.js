@@ -46,7 +46,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(base + query);
     return { page, errors, dialogs, node };
   }
-  const symbols = (page) => page.$$eval('#rows th[scope="row"] a', (as) => as.map((a) => a.textContent));
+  const symbols = (page) => page.$$eval('#rows th[scope="row"] > a', (as) => as.map((a) => a.textContent));
   const ready = (page) => page.waitForSelector('#board:not([hidden])', { timeout: 60_000 });
 
   await t.test('opens by itself: every KOIN pool, biggest first, dollars, links; read calls only', async () => {
@@ -60,7 +60,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     assert.match(await usdt.locator('td').nth(1).textContent(), /^\$0?\.?\d/, 'vUSDT in dollars is about a dollar');
     assert.match(await usdt.locator('td').nth(3).textContent(), /A Few Pools, KoinDX/);
-    assert.equal(await usdt.locator('th a').getAttribute('href'), `../token-report-card/?token=${VUSDT}`);
+    assert.equal(await usdt.locator('th > a').getAttribute('href'), `../token-report-card/?token=${VUSDT}`);
     const swap = usdt.locator('a', { hasText: 'Swap' });
     assert.match(await swap.getAttribute('href'), /^https:\/\/afewpools\.com\/swap\.html\?.*from=KOIN.*to=vUSDT/);
     assert.equal(await swap.getAttribute('rel'), 'noopener noreferrer');
@@ -82,7 +82,8 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     await page.waitForFunction(() => document.querySelector('[data-sort="usd"]').closest('th').hidden);
-    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d[\s\S]*KOIN in pools/);
+    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d/);
+    assert.match(await usdt.locator('th').innerText(), /KOIN in pools/);
     assert.ok(await usdt.locator('a', { hasText: /^Swap$/ }).isVisible(), 'Swap is in reach without a sideways swipe');
     assert.equal(await usdt.locator('a', { hasText: /^Chart$/ }).count(), 1);
     const wide = await page.$eval('.table-wrap', (w) => w.scrollWidth - w.clientWidth);
@@ -133,11 +134,21 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors } = await open('?sort=week', { snapshots });
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
-    assert.match(await usdt.locator('td').nth(3).textContent(), /^\+(99|100)\.\d%$|^\+100%$/);
+    assert.match(await usdt.locator('td').nth(2).textContent(), /^\+(99|100)\.\d%$|^\+100%$/);
     assert.equal(await symbols(page).then((s) => s[0]), 'vUSDT', 'sorted by this week from the link');
     assert.ok(await page.locator('#movers').isVisible());
     assert.match(await page.textContent('#movers-up'), /vUSDT/);
     assert.match(await page.textContent('#week-note'), /This week = since/);
+    for (const width of [360, 390, 768, 960, 961, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(150);
+      const over = await page.$eval('.table-wrap', (w) => [w, w.querySelector('table')].map((x) => x.scrollWidth - x.clientWidth));
+      assert.ok(over.every((x) => x <= 0), `at ${width} px the board hides ${over} px: This week must be on the screen`);
+      const split = await page.$$eval('#rows td.num', (tds) => tds.filter((td) => { const r = document.createRange(); r.selectNodeContents(td.firstChild); return r.getClientRects().length > 1; }).length);
+      assert.equal(split, 0, `at ${width} px a price is broken over two lines`);
+      const edge = await page.$eval('#rows tr td.change', (td) => document.querySelector('.table-wrap').getBoundingClientRect().right - td.getBoundingClientRect().right);
+      assert.ok(edge >= -1, `at ${width} px This week ends ${-edge} px off the board`);
+    }
     assert.deepEqual(errors, []);
     await page.close();
   });
