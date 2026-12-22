@@ -454,7 +454,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await page.getAttribute('#paused-note', 'hidden') === null, !NEW_POLLS_ON_MAINNET);
     await page.goto(`${base}/community-polls/?steps=all&rpc=${encodeURIComponent(nodeUrl)}`);
     assert.equal(await page.isDisabled('#deploy'), false);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#deploy-account option').length >= 3);
     await page.selectOption('#wallet', A);

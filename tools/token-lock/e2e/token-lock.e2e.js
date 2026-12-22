@@ -758,7 +758,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.click('#lk-review');
     assert.match(await page.locator('.step-card:visible [data-said-at]').innerText(), /paste a Koinos token address/);
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
     await page.waitForSelector('#locks-list li', { timeout: 30_000 });
     assert.match(await page.textContent('#locks-list'), /Team tokens/);

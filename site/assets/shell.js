@@ -476,7 +476,7 @@ function toolFirst(main, tool, header) {
   networkLast(work);
   // What an action costs in Mana, and that no key is ever asked for, stay right under the tool, never in a fold.
   const upfront = side.filter((n) => n.matches('p.mana-line, p.notice.safe'));
-  const guide = tool.category === 'developer' && !work.querySelector('input, select, textarea, iframe, button:not(.copy)');
+  const guide = tool.category === 'developer' && !work.querySelector('input, select, textarea, iframe, .kit-demo, button:not(.copy)');
   main.append(...(guide ? [aside, work] : [work, ...upfront, aside]), ...[code].filter(Boolean));
   main.classList.add('with-side');
   if (!guide) header?.querySelector('.tagline')?.append(' ', howLink(aside));

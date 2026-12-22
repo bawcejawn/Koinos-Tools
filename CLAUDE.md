@@ -63,6 +63,7 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
+How a page should feel, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`.
 Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
 a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
 (`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words

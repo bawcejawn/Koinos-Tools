@@ -942,7 +942,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     };
 
     await page.goto(`${base}mana-sponsor/?rpc=${encodeURIComponent(nodeUrl)}&koin=${KOIN}&station=${STATION}`);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('look-status', /Station read/);
     // One page (Carl, 2026-12-19): the dashboard, then Get Mana open until the owner connects.
     assert.ok(await page.isVisible('#tank-mana'));

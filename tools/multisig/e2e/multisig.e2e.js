@@ -673,7 +673,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.match(await page.locator('.step-card:visible [data-said-at]').innerText(), /Open the multisig first \(step 1\)/);
     // Read the multisig the test set up: owners and proposals in plain words.
     await page.goto(`${base}multisig/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&wallet=${MS}`);
-    assert.equal(await page.locator('h2').first().textContent(), 'What it is');
+    assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('ms-status', /Team/, 30_000);
     assert.match(await page.textContent('#ms-owners'), new RegExp(DAVE));
     // The list fills one proposal at a time, newest first: wait for the oldest (#1) to be shown.
