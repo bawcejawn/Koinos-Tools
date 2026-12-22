@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Token launch templates · Koinos Tools">
-  <meta property="og:description" content="Launch your own Koinos token in a few minutes, from open, checked code: optional taxes, team share, capped minting and launch limits, each shown to buyers and only able to get better for them. Signed in your own Kondor wallet.">
+  <meta property="og:description" content="Launch your own Koinos token in a few minutes, from open, checked code: a fixed supply, optional taxes that can only go down, and launch limits, all shown to buyers. Signed in your own Kondor wallet.">
   <meta property="og:url" content="https://koinos-tools.pages.dev/token-launch/">
   <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="Launch your own Koinos token in a few minutes, from open, checked code: optional taxes, team share, capped minting and launch limits, each shown to buyers and only able to get better for them. Signed in your own Kondor wallet.">
+  <meta name="description" content="Launch your own Koinos token in a few minutes, from open, checked code: a fixed supply, optional taxes that can only go down, and launch limits, all shown to buyers. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <!-- long first: koilib then does exact 64-bit math (token supplies up to 2^64 - 1). -->
@@ -42,11 +42,11 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>A form that launches a real Koinos token from one open, checked template. You pick the name, symbol and supply, and if you want, taxes, a team share, capped minting and launch limits.</p>
+        <p>A form that launches a real Koinos token from one open, checked template. You pick the name, symbol and supply, and if you want, taxes and launch limits.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
-        <p>Every option is honest by force: buyers see it on chain in plain words, and it can only ever get better for them. A tax is at most 10% and only goes down, a team share must unlock slowly, minting has a hard cap and an end date, nobody can be frozen.</p>
+        <p>Buyers see every option on chain in plain words. The supply is fixed, a tax is at most 10% and only goes down, and nobody can be frozen.</p>
         <p class="example"><strong>Example:</strong> your community wants its own token, with 2% of each sale going to the project wallet. Fill in the form, launch, add it to a pool. Done in minutes.</p>
       </section>
     </div>
@@ -101,6 +101,7 @@
     <section class="step-card">
     <h3>3. More options (all optional)</h3>
     <p class="hint">Each one is shown to buyers, and after launch it can only change in their favour.</p>
+    <p class="notice" id="paused-note" role="status" hidden></p>
     <div class="form options">
       <label><input id="opt-team" type="checkbox"> Team share, unlocked slowly</label>
       <div id="row-team" hidden>

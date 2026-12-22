@@ -73,6 +73,17 @@ test('a publish builds the template before the site, and full-check runs the end
   assert.ok(fullCheckRunsScript('test:token-launch'), 'npm run full-check runs test:token-launch');
 });
 
+test('the page switches the paused options off on mainnet, says so, and checks again before the wallet', () => {
+  const app = read('site/token-launch/app.js');
+  const html = read('site/token-launch/index.html');
+  assert.match(app, /const paused = \(\) => !ALL_OPTIONS_ON_MAINNET && \$\('network'\)\.value === 'mainnet'/);
+  assert.match(app, /for \(const id of \['opt-team', 'opt-mint'\]\) \{\s*if \(off\) \$\(id\)\.checked = false;/);
+  assert.match(app, /if \(off\) \$\('lock-code'\)\.checked = true;/);
+  assert.match(app, /problems\.push\(\.\.\.mainnetProblems\(args, pickNetwork\(\)\.network\)\)/);
+  assert.match(html, /id="paused-note"/);
+  assert.match(html, /<input id="lock-code" type="checkbox" checked>/);
+});
+
 test('UX fix 7: bad values are caught as the person types, and the KOIN needed is shown at the top', async () => {
   const { readFileSync } = await import('node:fs');
   const { readLaunchForm } = await import('../src/launch.js');

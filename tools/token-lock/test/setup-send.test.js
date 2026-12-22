@@ -1,6 +1,7 @@
 // The shared set-up of a sealed contract: what may be signed, and who pays (tools/token-lock/src/setup-send.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Signer, Transaction } from 'koilib';
 import { kondorLike } from '../../kit/testing/kondor-like.js';
 import { sendSetup, verifySetup } from '../src/setup-send.js';
@@ -157,4 +158,14 @@ test('sendSetup: the paying wallet can not throw away the new account\'s signatu
   const f = fixture();
   await assert.rejects(f.run(f.account, { getAddress: () => f.main.getAddress(), signTransaction: async (tx) => f.main.signTransaction({ ...tx, signatures: [] }) }));
   assert.equal(f.sent.length, 0);
+});
+
+test('every set-up a main wallet can pay asks for the same 20% Mana room', () => {
+  for (const [file, setup] of [['../src/setup-send.js', 'sendSetup'], ['../src/lock.js', 'setupTokenLock'], ['../../token-launch/src/splitter.js', 'setupSplitter']]) {
+    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+    const at = src.indexOf(`export async function ${setup}(`);
+    assert.ok(at > 0, setup);
+    const body = src.slice(at, src.indexOf('\n}\n', at));
+    assert.match(body, /signAndSend\(transaction, verify, onStep, waitMs, SETUP_ROOM\)/, setup);
+  }
 });

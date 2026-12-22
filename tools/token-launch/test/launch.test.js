@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENTRY } from '../src/abi.js';
-import { MAINNET_CHAIN_ID, ONE_WAY, buildLaunchOperations, buildOwnerAction, describeError, launchSummary, launchToken, readLaunchForm, sendOwnerAction, verifyLaunchTransaction, verifyOwnerTransaction } from '../src/launch.js';
+import { ALL_OPTIONS_ON_MAINNET, TEMPLATE_SHA256, isPromiseOnly } from '../src/settings.js';
+import { MAINNET_CHAIN_ID, ONE_WAY, buildLaunchOperations, buildOwnerAction, describeError, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, verifyLaunchTransaction, verifyOwnerTransaction } from '../src/launch.js';
 
 const TOKEN = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
 const OWNER = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
@@ -138,6 +139,25 @@ test('verifyOwnerTransaction refuses anything but the one built call, paid by th
     const t = structuredClone(tx);
     change(t);
     assert.throws(() => verifyOwnerTransaction(t, target, { network: 'test' }), /Nothing was sent/);
+  }
+});
+
+test('mainnet launches are fixed supply with locked code while the newest build is not cleared for more', async () => {
+  assert.equal(ALL_OPTIONS_ON_MAINNET, !isPromiseOnly(TEMPLATE_SHA256));
+  const args = readLaunchForm(GOOD).args;
+  assert.equal(args.lock_code, true);
+  assert.deepEqual(mainnetProblems(args, 'mainnet', false), []);
+  for (const change of [{ mint_cap: '5' }, { team_amount: '1' }, { lock_code: false }, { lock_code: undefined }]) {
+    assert.match(mainnetProblems({ ...args, ...change }, 'mainnet', false).join(), /paused on Koinos mainnet/);
+    assert.deepEqual(mainnetProblems({ ...args, ...change }, 'test', false), []);
+    assert.deepEqual(mainnetProblems({ ...args, ...change }, 'mainnet', true), []);
+  }
+  // launchToken itself refuses, before the node or the wallet is asked anything
+  if (ALL_OPTIONS_ON_MAINNET) return;
+  const never = async () => { throw new Error('asked'); };
+  const signer = { getAddress: () => TOKEN, signTransaction: never };
+  for (const change of [{ lockCode: false }, { mintable: true, mintCap: '2000000', mintDays: '10' }, { team: true, teamAmount: '10', teamWallet: OTHER, teamDays: '60' }]) {
+    await assert.rejects(launchToken({ provider: { getChainId: never }, nodeUrl: 'http://x', signer, bytecode: new Uint8Array(4), form: { ...GOOD, ...change }, network: 'mainnet' }), /paused on Koinos mainnet.*Nothing was sent/);
   }
 });
 

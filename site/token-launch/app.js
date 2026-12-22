@@ -3,9 +3,9 @@
 // Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
 import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js';
-import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
+import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
-import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
+import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 import { payerPicker, signSteps } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
@@ -97,7 +97,19 @@ function formValues() {
   };
 }
 
+// Options that only test chains offer for now: switched off while mainnet is picked.
+const paused = () => !ALL_OPTIONS_ON_MAINNET && $('network').value === 'mainnet';
+
 function updateOptions() {
+  const off = paused();
+  for (const id of ['opt-team', 'opt-mint']) {
+    if (off) $(id).checked = false;
+    $(id).disabled = off;
+  }
+  if (off) $('lock-code').checked = true;
+  $('lock-code').disabled = off;
+  $('paused-note').textContent = off ? `⏸️ ${PAUSED_NOTE}` : '';
+  $('paused-note').hidden = !off;
   for (const [box, row] of Object.entries(OPTIONS)) $(row).hidden = !$(box).checked;
 }
 
@@ -253,6 +265,7 @@ $('review').addEventListener('click', () => {
   else if (values.token === values.owner) problems.unshift('The token account and the owner must be two different accounts.');
   let payer = '';
   try {
+    problems.push(...mainnetProblems(args, pickNetwork().network));
     payer = payers.payer();
   } catch (e) {
     problems.push(e.message);

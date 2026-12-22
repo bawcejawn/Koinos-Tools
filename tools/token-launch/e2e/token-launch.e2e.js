@@ -16,7 +16,7 @@ import { Contract, Signer, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { LAUNCH_TOKEN_ABI } from '../src/abi.js';
 import { buildLaunchOperations, buildOwnerAction, launchToken, readLaunchForm, sendOwnerAction } from '../src/launch.js';
-import { LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf, teamVested } from '../src/settings.js';
+import { ALL_OPTIONS_ON_MAINNET, LAUNCH_USAGE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, readLaunchToken, taxOf, teamVested } from '../src/settings.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX, makeRng, stressSeed } from '../../local-chain/src/fuzz.js';
 import { createSiteServer } from '../../../scripts/serve.js';
@@ -155,9 +155,9 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const est = await estimateLaunchMana(url);
     assert.ok(est.mana >= launched.rcUsed, `estimate ${est.mana} covers the real ${launched.rcUsed}`);
     const d = describeLaunchToken(launched.info);
-    assert.equal(d.level, 'info');
+    assert.equal(d.level, 'warning', 'this build can not prove its supply');
     assert.match(d.lines.join(' '), /Buy tax 3%.*Sell tax 5%/);
-    assert.match(d.lines.join(' '), /locked forever/);
+    assert.match(d.lines.join(' '), /The code is locked: nobody/);
   });
 
   // The new account holds no KOIN at all; the owner's wallet pays. Both sign like the real Kondor: the signed copy comes
@@ -393,7 +393,7 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await chain.send([operation], [key2, chain.genesis]); // allowed: signed by the token key, code not locked
     await sendOwnerAction({ provider, nodeUrl: url, signer: owner, token: T2, action: 'lock_code', params: {}, network: 'test' });
     await assert.rejects(chain.send([operation], [key2, chain.genesis]), /authoriz/i);
-    assert.equal(describeLaunchToken(await readLaunchToken(url, T2)).level, 'ok');
+    assert.equal(describeLaunchToken(await readLaunchToken(url, T2)).lines.at(-1), 'The code is locked: nobody, not even its creator, can replace it.');
   });
 
   // ---------- Stress test: edges and a seeded random run against an exact model ----------
@@ -851,7 +851,13 @@ test('launch token on a local chain', { timeout: 30 * 60_000 }, async (t) => {
         }),
       };`,
     }));
+    // On mainnet the page offers what the newest build is cleared for; a test chain offers every option.
+    await page.goto(`${base}/token-launch/?steps=all`);
+    for (const id of ['opt-team', 'opt-mint', 'lock-code']) assert.equal(await page.isDisabled(`#${id}`), !ALL_OPTIONS_ON_MAINNET, id);
+    assert.equal(await page.isChecked('#lock-code'), true);
+    assert.equal(await page.isVisible('#paused-note'), !ALL_OPTIONS_ON_MAINNET);
     await page.goto(`${base}/token-launch/?steps=all&network=local&rpc=${encodeURIComponent(url)}`);
+    for (const id of ['opt-team', 'opt-mint', 'lock-code']) assert.equal(await page.isDisabled(`#${id}`), false, id);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await page.fill('#name', 'Page Token');
     await page.fill('#symbol', 'PAGE');

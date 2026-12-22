@@ -38,6 +38,21 @@ export const TEMPLATE_CODE = Object.freeze({
   'fbf0c6a1d2fdcf6cb25b0458713af7e1e2a8a142c1014d58b415a82020a68218': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
+// Builds of template /2 whose mint cap and team unlock dates are not strong enough to be called a guarantee. While
+// the newest build is one of them, mainnet launches offer a fixed supply with locked code only (see mainnetProblems).
+const PROMISE_ONLY = new Set([
+  '9e30f8a74438ac6bad641e759714b484c752b7fb2b065260b8095da2752a9f6d',
+  '7d6b3210a8b7e9866781dd1c4e6b560cc95389937e86746757f6526ec5b6edea',
+  'fbf0c6a1d2fdcf6cb25b0458713af7e1e2a8a142c1014d58b415a82020a68218',
+]);
+export const isPromiseOnly = (sha) => PROMISE_ONLY.has(sha);
+// No launch build so far records its own set-up, so nobody can confirm from the chain alone how many tokens existed at
+// launch. A token counts as certain only when its reader says so (info.proven), which no build can earn yet.
+export const SUPPLY_NOTE = 'The code can\'t make more tokens, but this version of it can\'t prove how many existed when it launched, or that no spending permissions were set before then. Don\'t treat either as certain: trust the token only as far as you trust the team.';
+export const supplyCertain = (info) => info?.proven === true;
+/** False while the newest build may not launch mintable, team share or unlocked tokens on mainnet. */
+export const ALL_OPTIONS_ON_MAINNET = !isPromiseOnly(TEMPLATE_SHA256);
+export const PAUSED_NOTE = 'Capped minting, a team share and launching without the code lock are paused on Koinos mainnet until the next version of the token code. A fixed supply with locked code works as usual, and every option works on a test chain.';
 const FIRST_BUILD = Object.keys(TEMPLATE_CODE)[0];
 const V1_LAST_BUILD = '91e1a5a4e34bea045e56bed92b727a3c7934f3c070daffaee80ab34ecc9f7fbe';
 
@@ -226,9 +241,10 @@ const pct = (part, whole) => {
 
 /**
  * Every option of a launch token as a list of { key, label, value } in plain words, one per power, for
- * the token pages, the wallet safety scanner and contract diff. `nowMs` decides what has ended.
+ * the token pages, the wallet safety scanner and contract diff. `nowMs` decides what has ended; promiseOnly: the
+ * token runs a build whose mint cap and team dates are the owner's promise (isPromiseOnly); certain: supplyCertain.
  */
-export function describeOptions(s, nowMs = Date.now()) {
+export function describeOptions(s, nowMs = Date.now(), promiseOnly = false, certain = false) {
   const out = [];
   const add = (key, label, value) => out.push({ key, label, value });
   const total = s.minted > 0n ? s.minted : BigInt(s.initial_supply ?? 0);
@@ -236,13 +252,13 @@ export function describeOptions(s, nowMs = Date.now()) {
   if (s.mint_cap > 0n && s.owner && nowMs < s.mint_end_ms && s.mint_cap > s.minted) {
     add('mint', 'Supply', `Mintable: the owner can still make up to ${amount(s.mint_cap - s.minted)} more, until ${dateText(s.mint_end_ms)}. The cap and date can only go down.`);
   } else if (s.mint_cap > 0n) {
-    add('mint', 'Supply', `Minting has ended for good: ${amount(s.minted)} were ever made, no more can be.`);
+    add('mint', 'Supply', `Minting has ended for good: ${promiseOnly ? 'no more can be made' : `${amount(s.minted)} were ever made, no more can be`}.`);
   } else {
-    add('mint', 'Supply', 'Fixed: no more can ever be made.');
+    add('mint', 'Supply', certain ? 'Fixed: no more can ever be made.' : SUPPLY_NOTE);
   }
   if (s.team_amount > 0n) {
     const left = s.team_amount - s.team_claimed;
-    add('team', 'Team share', `${amount(s.team_amount)} (${pct(s.team_amount, total)} of all made) for ${s.team_wallet}, unlocking bit by bit from ${dateText(s.team_cliff_ms)} to ${dateText(s.team_end_ms)}. ${left > 0n ? `${amount(left)} still held by the token.` : 'All of it has been sent.'} ${s.code_locked ? 'Nobody can release it sooner.' : 'The code is not locked yet, so the token address\'s key could still change these rules.'}`);
+    add('team', 'Team share', `${amount(s.team_amount)} (${pct(s.team_amount, total)} of all made) for ${s.team_wallet}, unlocking bit by bit from ${dateText(s.team_cliff_ms)} to ${dateText(s.team_end_ms)}. ${left > 0n ? `${amount(left)} still held by the token.` : 'All of it has been sent.'} ${promiseOnly ? 'With this version of the token code, those dates are the team\'s promise, not a guarantee.' : s.code_locked ? 'Nobody can release it sooner.' : 'The code is not locked yet, so the token address\'s key could still change these rules.'}`);
   }
   if (s.buy_tax_bps || s.sell_tax_bps) {
     const burn = s.tax_to ? (s.tax_burn_bps ? `${bpsToPercent(s.tax_burn_bps)} of it is burned, the rest goes to ${s.tax_to}` : `it goes to ${s.tax_to}`) : 'all of it is burned';
@@ -314,7 +330,7 @@ export async function readLaunchToken(url, address, options) {
  * Plain words about a launch token, for people deciding whether to buy, hold or airdrop it.
  * Returns { level: 'ok' | 'info' | 'warning' | 'danger', title, lines: [string] }.
  * Never claims more than the chain shows: the code fingerprint must be a published template build,
- * and "locked forever" needs both the setting and the upload switch.
+ * "locked" needs both the setting and the upload switch, and "fixed supply" needs a proven set-up (supplyCertain).
  */
 export function describeLaunchToken(info, nowMs = Date.now()) {
   if (!info?.isLaunchToken) return { level: 'info', title: 'Not a launch template token', lines: [info?.reason ?? 'Not a launch template token.'] };
@@ -351,24 +367,38 @@ export function describeLaunchToken(info, nowMs = Date.now()) {
     lines.push(`${s.exempt_count} tax-free address${s.exempt_count === 1 ? '' : 'es'} never pay${s.exempt_count === 1 ? 's' : ''} it (see the list). When you approve a pool to sell X, the sell tax is taken from your wallet on top of X.`);
   }
   const v2 = s.template === TEMPLATE;
+  const certain = supplyCertain(info);
+  const promiseOnly = v2 && isPromiseOnly(info.codeSha256);
   const mintOpen = v2 && s.mint_cap > 0n && Boolean(s.owner) && nowMs < s.mint_end_ms && s.mint_cap > s.minted;
-  if (!v2 || s.mint_cap === 0n) {
+  if (!certain && (!v2 || s.mint_cap === 0n)) {
+    raise('warning');
+    lines.push(`Supply: the token says ${formatAmount(s.initial_supply + (s.team_amount ?? 0n), s.decimals)} ${s.symbol} were made at launch. ${SUPPLY_NOTE}`);
+  } else if (!v2 || s.mint_cap === 0n) {
     lines.push(`Fixed supply: ${formatAmount(s.initial_supply + (s.team_amount ?? 0n), s.decimals)} ${s.symbol} were made at launch and no more can ever be made.`);
   } else if (mintOpen) {
     raise('warning');
     lines.push(`NOT a fixed supply: the owner can still make up to ${formatAmount(s.mint_cap - s.minted, s.decimals)} ${s.symbol} more (cap ${formatAmount(s.mint_cap, s.decimals)}), until ${dateText(s.mint_end_ms)}. New tokens lower the share everyone else holds. The cap and the date can only go down.`);
   } else {
-    lines.push(`Minting has ended for good: ${formatAmount(s.minted, s.decimals)} ${s.symbol} were ever made and no more can be.`);
+    lines.push(promiseOnly ? 'Minting has ended for good: no more can be made.' : `Minting has ended for good: ${formatAmount(s.minted, s.decimals)} ${s.symbol} were ever made and no more can be.`);
   }
+  if (!certain && s.mint_cap > 0n) {
+    raise('warning');
+    lines.push('This version of the code can\'t prove how many tokens existed when it launched, or that no spending permissions were set before then: don\'t treat either as certain.');
+  }
+  if (promiseOnly && s.mint_cap > 0n) {
+    raise('warning');
+    lines.push('With this version of the token code, the mint cap is the owner\'s promise, not a guarantee. Look at the total supply yourself, and count on it only as far as you trust the owner.');
+  }
+  if (promiseOnly && s.team_amount > 0n) raise('warning');
   if (v2) {
-    for (const o of describeOptions(s, nowMs)) {
+    for (const o of describeOptions(s, nowMs, promiseOnly, certain)) {
       if (o.key === 'mint' || o.key === 'tax') continue;
       if (o.key === 'team' || o.key === 'limits' || o.key === 'start') raise('info');
       lines.push(`${o.label}: ${o.value}`);
     }
   }
   if (s.owner) {
-    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses${v2 ? ' (they also skip the launch limits)' : ''} and change the tax wallet.${v2 ? ' Every other option can only move in holders\' favour.' : ''} The owner can't ${mintOpen ? 'pass the mint cap' : 'make new tokens'}, raise taxes, freeze anyone or move anyone's tokens.`);
+    lines.push(`Owner ${s.owner} can lower the taxes, mark pools (only addresses that hold contract code: pools, but also smart wallets; the marked list is shown so anyone can check it), list tax-free addresses${v2 ? ' (they also skip the launch limits)' : ''} and change the tax wallet.${v2 && !(promiseOnly && (s.mint_cap > 0n || s.team_amount > 0n)) ? ' Every other option can only move in holders\' favour.' : ''} The owner can't ${promiseOnly && s.mint_cap > 0n ? '' : mintOpen ? 'pass the mint cap, ' : 'make new tokens, '}raise taxes${certain ? ', freeze anyone or move anyone\'s tokens' : ' or freeze anyone'}.`);
     if (info.codeSha256 === FIRST_BUILD) {
       raise('warning');
       lines.push('It uses the first build of the template: an app the owner signs a transaction in could also use these owner actions (for example change the tax wallet). Newer launches allow them only from the owner\'s own wallet.');
@@ -390,7 +420,7 @@ export function describeLaunchToken(info, nowMs = Date.now()) {
     lines.push('Nobody owns it any more, so its settings can\'t be changed through the token, but see the code warning below.');
   }
   if (s.code_locked && info.uploadNeedsContract) {
-    lines.push('The code is locked forever: nobody, not even its creator, can replace it.');
+    lines.push(`The code is locked${certain ? ' forever' : ''}: nobody, not even its creator, can replace it.`);
   } else {
     raise('warning');
     lines.push('The code is NOT locked: whoever holds the token address\'s key can upload new code that changes these rules. Ask the team why.');

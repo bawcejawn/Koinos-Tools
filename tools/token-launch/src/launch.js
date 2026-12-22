@@ -20,7 +20,7 @@ import { ADDRESS, MAINNET_CHAIN_ID, checkHeader, checkNetwork, checkedSigner, re
 import { ENTRY, LAUNCH_TOKEN_ABI } from './abi.js';
 import { AFP_POOL, KOINDX_PAIR_CODES } from './liquidity.js';
 import {
-  DAY_MS, MAX_FUTURE_DAYS, MAX_LAUNCH_RULE_DAYS, MAX_TAX_BPS, MIN_TEAM_VEST_DAYS, TEMPLATE_SHA256, bpsToPercent, dateText, formatAmount, parseAmount,
+  ALL_OPTIONS_ON_MAINNET, DAY_MS, MAX_FUTURE_DAYS, MAX_LAUNCH_RULE_DAYS, MAX_TAX_BPS, MIN_TEAM_VEST_DAYS, PAUSED_NOTE, TEMPLATE_SHA256, bpsToPercent, dateText, formatAmount, parseAmount,
   percentToBps, readLaunchToken, sharePercentToBps,
 } from './settings.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
@@ -218,6 +218,13 @@ export function readLaunchForm(form, nowMs = Date.now()) {
   return { args, problems };
 }
 
+/** Why these arguments can't be launched on mainnet yet: a list of plain sentences, empty when they can. */
+export function mainnetProblems(args, network, allOptions = ALL_OPTIONS_ON_MAINNET) {
+  if (network !== 'mainnet' || allOptions) return [];
+  const paused = BigInt(args.mint_cap ?? 0) > 0n || BigInt(args.team_amount ?? 0) > 0n || args.lock_code !== true;
+  return paused ? [PAUSED_NOTE] : [];
+}
+
 // Plain-word summary of what will be launched, shown before the wallet opens.
 export function launchSummary(args) {
   const amount = (v) => `${formatAmount(v, args.decimals)} ${args.symbol}`;
@@ -330,6 +337,8 @@ export async function launchToken({ provider, nodeUrl, signer, payerSigner, byte
   // A first check before any request, so a mistake never reaches the node.
   const first = readLaunchForm({ ...form, token });
   if (first.problems.length) throw new Error(first.problems.join(' '));
+  const paused = mainnetProblems(first.args, network);
+  if (paused.length) throw new Error(`${paused[0]} Nothing was sent.`);
   onStep('check');
   const chainId = await checkNetwork(provider, network);
   // Dates count from the chain's own time, which the contract checks them against.

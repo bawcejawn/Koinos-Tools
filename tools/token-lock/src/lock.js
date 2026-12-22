@@ -733,6 +733,12 @@ export function verifySetupTransaction(tx, { locker, payer = locker, operations 
 }
 
 /**
+ * Mana room for a set-up, over what its free test run used: 20% and 0.02 Mana. The paying wallet must hold this much, so
+ * asking for double would turn people away; the test run is the real transaction, so its use barely differs.
+ */
+export const SETUP_ROOM = Object.freeze({ marginPercent: 20, extraRc: 2_000_000n });
+
+/**
  * Throws unless tx is exactly the action that was built, paid by `wallet`: calls to the token lock only,
  * plus (for a deposit) first one approve of the token for the token lock (template /3, tokens with approve), or one
  * transfer of the token to the token lock (older builds); template /3 with a token without approve adds nothing.
@@ -891,7 +897,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, payerSigner, b
   const transaction = new Transaction({ signer: checkedSigner(signWith, (tx) => verify(tx, {})), provider, options });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await signAndSend(transaction, verify, onStep, waitMs, SETUP_ROOM);
   onStep('confirm');
   const read = await readTokenLock({ provider, nodeUrl }, locker);
   if (!read.isTokenLock || !read.knownTemplate || !read.sealed || !read.proven || read.notSetUp || read.info.name !== String(name).trim()) {
