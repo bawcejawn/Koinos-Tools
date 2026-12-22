@@ -15,7 +15,7 @@ Every reason comes from a tool this repo already has, so there is no second copy
 | Code: verified source, the launch template, a system contract, or unknown | [wallet scanner](../wallet-scanner/) lookups, [source verification](../source-verification/) records |
 | Changes: who may replace the code; changed with no notice | [upgrade transparency](../upgrade-transparency/) |
 | Taxes and owner powers | [launch a token](../token-launch/) (`describeLaunchToken`) |
-| Holders (pools and locks are not people) and locks | [token holders](../token-holders/), [token lock](../token-lock/) build fingerprints |
+| Holders (pools and locks are not people) and locks | [token holders](../token-holders/), [token lock](../token-lock/) checks and lock records (`src/locks.js`): only tokens still locked in a confirmed lock count |
 | Pools: A Few Pools first, then KoinDX | [liquidity positions](../liquidity-positions/) (`readAfpPool`), [swap quote](../swap-quote/) (`readKoindxReserves`), every KoinDX pair from [`koindx-pairs.json`](../known-contracts/) |
 | Code facts read by hand (minted once, no taxes, sealed) | [contract audit](../contract-audit/) notes (`facts`), e.g. the [KoinCity template](../../docs/research/koincity-token-template.md) |
 

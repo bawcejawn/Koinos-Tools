@@ -2,13 +2,15 @@
 // code fingerprints, A Few Pools' pool contract and KoinDX's periphery and pairs, in the same layouts as
 // mainnet (A Few Pools and KoinDX through the liquidity positions tool's pretend node, which is checked
 // against real mainnet answers). No network, no keys.
-import { argsBase64, encodeMessage } from '../../wallet-scanner/src/scanner.js';
+import { ENTRY as WALLET, argsBase64, encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addressBytes, base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { ENTRY_POINTS as TOKEN } from '../../token-holders/src/holders.js';
 import { ENTRY as QUOTE } from '../../swap-quote/src/chain.js';
+import { LOCK_ENTRY } from '../src/locks.js';
 import { makeAnswer as lpAnswer } from '../../liquidity-positions/test/fake-node.js';
 
 export const MAINNET_CHAIN_ID = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
+const GET_ALLOWANCES = WALLET.getAllowances;
 const s = (t) => new TextEncoder().encode(t);
 const b64 = (bytes) => argsBase64(bytes);
 const hex = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
@@ -26,6 +28,7 @@ export const transfer = (seq, token, ...impacted) => ({
  *   tokens: { address: { name, symbol, decimals, supply, balances: { owner: n }, history: [entry] | null } },
  *   afp: [...], koindx: { pair: {...} },                             // as in liquidity-positions/test/fake-node.js
  *   periphery: { address, pairs: { 'tokenA|tokenB' (sorted): pair } },
+ *   locks: { address: lock from fixtures.js pretendLock() },          // token lock contracts
  *   down: [method or contract that fails],
  * }
  */
@@ -40,8 +43,14 @@ export function makeAnswer(state) {
       const address = base58Encode(decodeFields(base64ToBytes(params.args))[1][0]);
       const c = state.code?.[address];
       if (!c) return {};
-      const inner = encodeMessage([[1, Uint8Array.from([0x12, 0x20, ...hex(c.sha)])], [2, Boolean(c.system)], [3, false], [4, false], [5, Boolean(c.upload)]]);
+      const inner = encodeMessage([[1, Uint8Array.from([0x12, 0x20, ...hex(c.sha)])], [2, Boolean(c.system)], [3, Boolean(c.sealed)], [4, Boolean(c.sealed)], [5, Boolean(c.upload || c.sealed)]]);
       return { value: b64(encodeMessage([[1, inner]])) };
+    }
+    if (method === 'chain.get_head_info') return { head_topology: { id: '0x1220ff', height: '9000' } };
+    if (method === 'block_store.get_blocks_by_height') {
+      const at = Number(params.ancestor_start_height);
+      const made = Object.values(state.locks ?? {}).filter((l) => l.setupHeight === at && l.setup);
+      return { block_items: [{ block: { transactions: made.map((l) => l.setup) }, receipt: { transaction_receipts: made.map((l) => ({ id: l.setup.id })) } }] };
     }
     if (method === 'account_history.get_account_history') {
       const t = state.tokens?.[params.address];
@@ -70,6 +79,16 @@ export function makeAnswer(state) {
     if (method !== 'chain.read_contract') throw new Error(`unexpected method ${method}`);
     const { contract_id: id, entry_point: entry } = params;
     const f = decodeFields(base64ToBytes(params.args ?? ''));
+    const lock = state.locks?.[id];
+    if (lock) {
+      if (entry === LOCK_ENTRY.get_info) return { result: b64(encodeMessage([[1, s('koinos-tools-token-lock/3')], [8, hex(lock.setupId)], [9, lock.setupHeight]])) };
+      if (entry === LOCK_ENTRY.held) return { result: b64(encodeMessage([[1, lock.held]])) };
+      if (entry === LOCK_ENTRY.get_locks_by_token) {
+        const list = lock.records.map((r, i) => ({ id: BigInt(i + 1), ...r })).filter((r) => r.id > (f[2]?.[0] ?? 0n)).slice(0, Number(f[3][0]));
+        return { result: b64(encodeMessage(list.map((r) => [1, encodeMessage([[1, r.id], [5, r.amount], [6, r.claimed ?? 0n], [12, r.claimable ?? 0n]])]))) };
+      }
+      throw new Error('unknown entry point');
+    }
     const t = state.tokens?.[id];
     if (t) {
       if (entry === TOKEN.name) return { result: b64(encodeMessage([[1, s(t.name)]])) };
@@ -77,6 +96,10 @@ export function makeAnswer(state) {
       if (entry === TOKEN.decimals) return { result: b64(encodeMessage([[1, BigInt(t.decimals)]])) };
       if (entry === TOKEN.totalSupply) return { result: b64(encodeMessage([[1, BigInt(t.supply)]])) };
       if (entry === TOKEN.balanceOf) return { result: b64(encodeMessage([[1, BigInt(t.balances?.[base58Encode(f[1][0])] ?? 0)]])) };
+      if (entry === GET_ALLOWANCES && !t.noAllowances) {
+        const given = t.allowances?.[base58Encode(f[1][0])] ?? [];
+        return { result: b64(encodeMessage([[1, f[1][0]], ...await Promise.all(given.map(async ([who, v]) => [2, encodeMessage([[1, await addressBytes(who)], [2, v]])]))])) };
+      }
       throw new Error('unknown entry point');
     }
     if (state.periphery && id === state.periphery.address && entry === QUOTE.getPair) {

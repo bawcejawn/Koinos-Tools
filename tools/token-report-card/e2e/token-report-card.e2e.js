@@ -10,11 +10,11 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { makeAnswer } from '../test/fake-node.js';
 import { knownLabels } from '../../chain-memory/src/summary.js';
-import { AFP, KOIN, LOCKER, NEW_TOKEN, STAKING, UP, WALLETS, mainnetState, pairsFile } from '../test/fixtures.js';
+import { AFP, KOIN, LOCKER, LOCK_SHA, NEW_TOKEN, STAKING, UP, WALLETS, mainnetState, pairsFile } from '../test/fixtures.js';
 import { transfer } from '../test/fake-node.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
-const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id'];
+const READS = ['chain.get_chain_id', 'chain.read_contract', 'chain.invoke_system_call', 'account_history.get_account_history', 'transaction_store.get_transactions_by_id', 'block_store.get_blocks_by_id', 'block_store.get_blocks_by_height', 'chain.get_head_info'];
 
 test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -52,6 +52,11 @@ test('token report card page', { timeout: 5 * 60_000 }, async (t) => {
     }
     // The pretend chain's KoinDX pairs (the real list names real pairs this pretend node does not have).
     await page.route('**/known-contracts/koindx-pairs.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pairsFile()) }));
+    // The pretend lock's build counts as a published one here.
+    await page.route('**/lib/tools/token-lock/src/builds.js', async (route) => {
+      const real = await (await route.fetch()).text();
+      return route.fulfill({ contentType: 'text/javascript', body: real.replace('TEMPLATE_CODE = Object.freeze({', `TEMPLATE_CODE = Object.freeze({ '${LOCK_SHA}': TEMPLATE,`) });
+    });
     if (uploads) await page.route('**/lib/chain-memory/mainnet/uploads.jsonl', (route) => route.fulfill({ contentType: 'application/x-ndjson', body: uploads }));
     await page.goto(base + query);
     return { page, errors, dialogs };

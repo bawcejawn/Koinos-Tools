@@ -22,6 +22,7 @@ import {
 import { buildSite } from '../../../scripts/build-site.js';
 import { U64_MAX } from '../../local-chain/src/fuzz.js';
 import { launchToken } from '../../token-launch/src/launch.js';
+import { holderKinds } from '../../token-report-card/src/report.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 
 const PROJECT = 'koinos-tools-token-lock-test';
@@ -219,6 +220,18 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual((await listLocks(provider, LOCKER, { by: 'token', address: TKN })).map((l) => l.id), [1n, 2n]);
     assert.deepEqual((await listLocks(provider, LOCKER, { by: 'beneficiary', address: BOB })).map((l) => l.id), [1n, 2n]);
     assert.deepEqual(await listLocks(provider, LOCKER, { by: 'beneficiary', address: ALICE }), []);
+  });
+
+  await t.test('the report card counts what this token lock still holds locked', async () => {
+    const all = await listLocks(provider, LOCKER, { by: 'token', address: TKN });
+    const left = all.reduce((sum, l) => sum + l.amount - l.claimed, 0n);
+    const locks = {};
+    const kinds = await holderKinds(nodeUrl, TKN, [{ address: LOCKER, balance: String(await balance(LOCKER)) }], { locks });
+    assert.equal(kinds[LOCKER], 'lock');
+    assert.equal(locks[LOCKER].ok, true);
+    // a vesting lock frees a little every block, so the two reads differ by at most that
+    assert.ok(locks[LOCKER].locked > 0n && locks[LOCKER].locked <= left);
+    assert.ok(locks[LOCKER].locked + locks[LOCKER].loose <= await balance(LOCKER));
   });
 
   await t.test('nothing comes out early, and nobody can take the tokens', async () => {
