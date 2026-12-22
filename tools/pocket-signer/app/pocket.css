@@ -40,3 +40,7 @@ details.why { margin: 0 0 .4rem; font-size: .92rem; }
 details.why summary { cursor: pointer; color: var(--muted, inherit); }
 .fingerprint-offer h2 { font-size: 1.1rem; }
 #link-title { font-size: 1.15rem; }
+.headline { list-style: none; padding: 0; margin: .4rem 0 .6rem; }
+.headline li { font-size: 1.15rem; font-weight: 700; margin: .3rem 0; word-break: break-word; }
+.headline li.bad { color: #c0392b; }
+#check-details { margin-top: .8rem; }
