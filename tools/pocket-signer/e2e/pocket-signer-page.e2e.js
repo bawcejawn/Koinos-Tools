@@ -64,7 +64,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     [PIE]: { symbol: 'PIE', name: 'Pie', decimals: 2, balance: 12_345n },
     [FAKE_KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8, balance: 5_000_000_000n },
   };
-  async function open({ clock = false, down = [], submitError = null, byNode = {}, block = 'landed' } = {}) {
+  async function open({ clock = false, down = [], submitError = null, byNode = {}, block = 'landed', lose = false } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     if (clock) await page.clock.install();
@@ -94,15 +94,16 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
         'chain.submit_transaction': ({ transaction }) => {
           if (submitError) throw new Error(submitError);
           submitted.push(transaction);
+          if (lose) throw new Error('request timed out'); // it is on its way, but the answer is not
           return { receipt: { id: transaction.id, rc_used: '350000', reverted: false, events: [], logs: [] } };
         },
         'chain.get_head_info': { head_topology: { height: '100', id: '0x1220aa' } },
-        // The block's own receipts: 'landed', 'reverted' (the block refused what the node's first check took), or
+        // 'never': the send is not in any block. The block's own receipts: 'landed', 'reverted' (the block refused what the node's first check took), or
         // 'none' (a node that cannot show them).
         'block_store.get_blocks_by_height': () => ({ block_items: [{
           block_id: '0x1220bb',
           block_height: '100',
-          block: { transactions: submitted.map((x) => ({ id: x.id })) },
+          block: { transactions: block === 'never' ? [] : submitted.map((x) => ({ id: x.id })) },
           ...(block === 'none' ? {} : { receipt: { transaction_receipts: submitted.map((x) => ({ id: x.id, reverted: block === 'reverted', rc_used: '350000', logs: block === 'reverted' ? ['insufficient rc'] : [] })) } }),
         }] }),
       },
@@ -465,10 +466,96 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#review');
     await page.waitForSelector('#sign:not([disabled])');
     await page.click('#sign');
-    await page.waitForFunction(() => /The node said:/.test(document.querySelector('#check-status').textContent), null, { timeout: 30_000 });
-    const text = await page.textContent('#check-status');
-    assert.match(text, /^Something went wrong\. Check your balance before you try again\. \(The node said: /);
-    assert.ok(!text.includes('right now please'), 'cut short');
+    // Words we don't know after a send may hide one that is on its way: ours are shown, never the node's.
+    await page.waitForFunction(() => /could not confirm it/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    assert.doesNotMatch(await page.textContent('body'), /flagged|Re-enter/);
+    await context.close();
+  });
+
+  const review = async (page, clock) => {
+    await page.fill('#to', to);
+    await page.fill('#amount', '1.5');
+    await page.click('#review');
+    for (let k = 0; k < 100 && await page.isDisabled('#sign'); k += 1) {
+      if (clock) await page.clock.runFor(500);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    await page.click('#sign');
+  };
+  const openKey = async (page) => {
+    await page.fill('#key-input', wif);
+    await page.click('#open-key');
+    await page.waitForSelector('#wallet-card:not([hidden])');
+  };
+
+  for (const [name, options] of [['whose answer is lost', { lose: true }], ['not seen in a block for 90 seconds', { block: 'never', clock: true }]]) {
+    await t.test(`a send ${name} says "sent, not confirmed", never "nothing was sent"`, async () => {
+      const { page, submitted, problems, context } = await open(options);
+      await openKey(page);
+      await review(page, options.clock);
+      for (let k = 0; k < 200 && !/could not confirm it/.test(await page.textContent('#send-status')); k += 1) {
+        if (options.clock) await page.clock.runFor(1000);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const text = await page.textContent('#send-status');
+      assert.match(text, /It was sent, but we could not confirm it\..*Look at your wallet history before you send again/);
+      assert.ok(text.includes(submitted[0].id), 'names the transaction');
+      assert.equal(submitted.length, 1);
+      assert.ok(await page.isHidden('#check-card'), 'no box whose Cancel says "nothing was sent"');
+      assert.equal(await page.inputValue('#amount'), '', 'sending again takes typing it again');
+      assert.ok((await page.getAttribute('#explorer-link', 'href')).includes(submitted[0].id));
+      assert.ok(await page.isVisible('#send-done'));
+      // Reviewing another send warns about the first one.
+      await page.fill('#amount', '1.5');
+      await page.click('#review');
+      for (let k = 0; k < 100 && !/last send was not confirmed/.test(await page.textContent('#check-warnings')); k += 1) {
+        if (options.clock) await page.clock.runFor(500);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      assert.match(await page.textContent('#check-warnings'), /last send was not confirmed.*pay twice/);
+      await page.click('#cancel');
+      // Disconnecting and opening the key again does not hide it.
+      await page.click('#disconnect');
+      assert.match(await page.textContent('#open-status'), /last send was not confirmed/);
+      await openKey(page);
+      assert.match(await page.textContent('#send-status'), /could not confirm it/);
+      assert.equal(submitted.length, 1);
+      assert.deepEqual(problems, []);
+      await context.close();
+    });
+  }
+
+  await t.test('disconnecting while a send waits for its block still says to look at the history', async () => {
+    const { page, submitted, context } = await open({ block: 'never', clock: true });
+    await openKey(page);
+    await review(page, true);
+    for (let k = 0; k < 100 && !submitted.length; k += 1) await new Promise((r) => setTimeout(r, 50));
+    await page.click('#disconnect');
+    assert.match(await page.textContent('#open-status'), /send was on its way: look at your wallet history/);
+    await openKey(page);
+    assert.match(await page.textContent('#send-status'), /still on its way/);
+    await page.fill('#to', to);
+    await page.fill('#amount', '1.5');
+    if (await page.isEnabled('#review')) await page.click('#review');
+    assert.ok(await page.isHidden('#check-card'), 'no second send while the first is out');
+    for (let k = 0; k < 200 && !/could not confirm it/.test(await page.textContent('#send-status')); k += 1) {
+      await page.clock.runFor(1000);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.match(await page.textContent('#send-status'), /could not confirm it/);
+    assert.equal(submitted.length, 1);
+    await context.close();
+  });
+
+  await t.test('a send the chain itself refused closes the box and says why, not "nothing was signed"', async () => {
+    const { page, submitted, context } = await open({ submitError: JSON.stringify({ error: 'insufficient pending account resources', code: 104 }) });
+    await openKey(page);
+    await review(page);
+    await page.waitForFunction(() => /Mana is still held/.test(document.querySelector('#send-status').textContent), null, { timeout: 30_000 });
+    assert.ok(await page.isHidden('#check-card'));
+    assert.equal(await page.inputValue('#amount'), '1.5', 'nothing went out: the amount stays');
+    assert.ok(await page.isHidden('#send-done'));
+    assert.equal(submitted.length, 0);
     await context.close();
   });
 
