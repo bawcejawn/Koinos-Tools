@@ -117,6 +117,7 @@ test('movers leave out thin pools; search by symbol or exact address', () => {
 test('plain numbers: tiny prices without exponents, changes with a sign', () => {
   assert.equal(formatPrice(12345.6), '12,346');
   assert.equal(formatPrice(2.5), '2.5');
+  assert.equal(formatPrice(0.99995), '1', 'rounded up to a whole number: no lone dot');
   assert.equal(formatPrice(0.000012345), '0.00001234');
   assert.equal(formatPrice(0), '0');
   assert.equal(formatPrice(NaN), '–');

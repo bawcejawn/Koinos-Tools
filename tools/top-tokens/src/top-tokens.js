@@ -194,7 +194,7 @@ export function formatPrice(n) {
   if (n >= 1) return n.toFixed(4).replace(/\.?0+$/, '');
   if (n === 0) return '0';
   const digits = Math.min(12, Math.max(4, -Math.floor(Math.log10(n)) + 3));
-  return n.toFixed(digits).replace(/0+$/, '');
+  return n.toFixed(digits).replace(/\.?0+$/, '');
 }
 
 /** "+12.3%" / "−4.0%" / "–". */
