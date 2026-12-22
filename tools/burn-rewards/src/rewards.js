@@ -97,7 +97,7 @@ export function estimate(net, { vhp = 0n, burn = 0n, counted = false, feePpm = 0
   const mine = vhp + burn;
   const producing = net.producingVhp - (counted ? vhp : 0n) + mine;
   if (mine === 0n || producing === 0n) {
-    return { mine, shareScaled: 0n, sharePpm: 0n, blocksPerDay: 0, msBetweenBlocks: null, rewardPerYear: 0n, rewardPerDay: 0n, yieldPpm: 0n, vhpBackPerYear: 0n, msToHalfBack: null, manaLost: burn };
+    return { mine, shareScaled: 0n, sharePpm: 0n, blocksPerDay: 0, msBetweenBlocks: null, rewardPerYear: 0n, rewardFirstYear: 0n, rewardPerDay: 0n, yieldPpm: 0n, vhpBackPerYear: 0n, msToHalfBack: null, manaLost: burn };
   }
   const shareScaled = (mine * SCALE) / producing;
   const keep = PPM - feePpm;
@@ -109,13 +109,18 @@ export function estimate(net, { vhp = 0n, burn = 0n, counted = false, feePpm = 0
   // VHP turns back in proportion to what is left (a steady share each block), so half of it is back
   // after ln 2 / yearly rate. Burning again keeps it topped up.
   const backRate = Number(backPerYearRaw) / Number(mine);
+  // Burned once and never again, the VHP shrinks all year, so it earns less than rewardPerYear: the average of
+  // e^(-rate x time) over one year.
+  const leftOnAverage = backRate > 0 ? (1 - Math.exp(-backRate)) / backRate : 1;
+  const rewardFirstYear = (rewardPerYear * BigInt(Math.round(leftOnAverage * 1e9))) / 1_000_000_000n;
   return {
     mine,
     shareScaled,
     sharePpm: (shareScaled * PPM) / SCALE,
     blocksPerDay,
     msBetweenBlocks: Math.round(intervalMs * Number(SCALE) / Number(shareScaled)),
-    rewardPerYear,
+    rewardPerYear, // only when what turns back is burned again all year
+    rewardFirstYear, // when nothing is burned again
     rewardPerDay: rewardPerYear / 365n,
     yieldPpm: (rewardPerYear * PPM) / mine,
     vhpBackPerYear,

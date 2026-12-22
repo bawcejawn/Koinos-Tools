@@ -125,7 +125,7 @@ test('wallet history on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await browserPage.route('**/token-list/mainnet.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(tokenList) }));
 
     const base = `http://127.0.0.1:${server.address().port}`;
-    await browserPage.goto(`${base}/wallet-history/?address=${A}`);
+    await browserPage.goto(`${base}/wallet-history/?network=local&address=${A}`);
     assert.equal(await browserPage.inputValue('#owner'), A, 'the address from the link is filled in');
     assert.equal(nodeCalls.length, 0, 'nothing is read before Show history is clicked');
 

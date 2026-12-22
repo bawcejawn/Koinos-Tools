@@ -17,7 +17,7 @@ const demo = { pool: null, points: [], rnd: null, got: 0n, note: '' };
 
 const usd = (q) => `$${q64ToDecimal(q, 8, 8, 4)}`;
 const pct = (bps) => `${bps >= 0 ? '+' : ''}${(bps / 100).toFixed(1)}%`;
-const elapsed = () => Number(demo.pool.nowS - BigInt(demo.pool.history[0].time_s));
+const elapsed = () => Number(demo.pool.nowS - BigInt(demo.pool.history[0].time_s)) - demo.warmS;
 
 function mark() {
   demo.points.push({ t: elapsed(), spot: demo.pool.spot(), twap: demo.pool.twap(WINDOW_S) });
@@ -26,6 +26,9 @@ function mark() {
 
 function resetDemo() {
   demo.pool = new SimPool(START);
+  demo.warmS = WINDOW_S; // the pool already had a quiet 30 minutes, so the 30-minute average is really that
+  demo.pool.wait(WINDOW_S);
+  demo.before = null;
   demo.points = [];
   demo.rnd = seededRandom(7);
   demo.got = 0n;
@@ -50,6 +53,7 @@ const actions = {
     demo.note = 'Small trades: both prices move together.';
   },
   'demo-dump': () => {
+    demo.before ??= { twap: demo.pool.twap(WINDOW_S), at: elapsed() };
     demo.got += demo.pool.swap(true, demo.pool.reserveA / 2n);
     demo.pool.wait(3); // one block
     mark();
@@ -71,13 +75,20 @@ const actions = {
     demo.got = 0n;
     demo.pool.wait(3);
     mark();
-    demo.note = 'Bought back. The price right now is normal again, and the average barely noticed. A contract that used the average was never fooled.';
+    const move = deviationBps(demo.pool.twap(WINDOW_S), demo.before.twap);
+    const held = Math.max(1, Math.round((elapsed() - demo.before.at) / 60));
+    demo.before = null;
+    demo.note = Math.abs(move) < 500
+      ? `Bought back. The price right now is normal again, and the average only moved ${pct(move)}. A contract that used the average was hardly fooled.`
+      : `Bought back. Holding the price down for ${held} minutes moved the average ${pct(move)}. That is why a long average matters: holding a price that long costs the attacker real money.`;
   },
   'demo-story': () => {
     const story = attackStory();
     demo.pool = story.pool;
     demo.points = story.points.slice(-400);
     demo.got = 0n;
+    demo.before = null;
+    demo.warmS = 0;
     demo.rnd = seededRandom(11);
     const spotMove = deviationBps(story.during.spot, story.before.spot);
     const twapMove = deviationBps(story.during.twap, story.before.twap);

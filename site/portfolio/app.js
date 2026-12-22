@@ -1,7 +1,7 @@
 // Portfolio page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from the
 // chain (symbols, names) is shown with textContent, never as HTML.
 
-import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
 import { NOT_SPAM_KEY, readNotSpam, splitSpam, writeNotSpam } from '../lib/tools/portfolio/src/spam.js';
 import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
@@ -204,7 +204,7 @@ async function show() {
     if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     const p = await readPortfolio({
-      url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes,
+      url, chainId, owners: input.owners, extraTokens: input.tokens, files, notes, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)),
       onProgress: (s) => say({
         history: 'Finding the tokens in each wallet\'s history…',
         balances: `Reading ${s.total ?? ''} token balances…`,
@@ -247,7 +247,8 @@ function drawRows(p, onMainnet) {
         const kept = readNotSpam(localStorage.getItem(NOT_SPAM_KEY));
         kept.add(r.address);
         localStorage.setItem(NOT_SPAM_KEY, writeNotSpam(kept));
-        drawRows(p, onMainnet);
+        // Now it counts: the total, the goal bar and the table are worked out again from what was already read.
+        render(revalue(p, kept), shownChoice);
       });
       tokenCell.append(el('br'), el('span', { class: 'pill pill-warning', text: 'Junk' }), ' ', keep);
     }
@@ -265,7 +266,9 @@ ui.showSpam.addEventListener('change', () => {
   if (lastPortfolio) drawRows(lastPortfolio, isMainnetChainId(lastPortfolio.chainId));
 });
 
+let shownChoice = 'mainnet';
 function render(p, choice) {
+  shownChoice = choice;
   lastPortfolio = p;
   exampleHeld = null;
   paintGoal();
@@ -284,6 +287,7 @@ function render(p, choice) {
     const read = p.rows.filter((r) => !r.error).length;
     lines.push(el('p', {}, el('strong', { text: `${wallets} ${read} token${read === 1 ? '' : 's'}. No prices on this network.` })));
   }
+  lines.push(el('p', { class: 'hint', text: 'Coins inside pools, staking or other contracts are not in this total.' }));
   if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
   ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;
   // Big numbers, what they mean, and what to do next (Carl, 2026-12-06).
@@ -323,7 +327,7 @@ function render(p, choice) {
   ui.results.hidden = false;
 }
 
-// Wallets in the link (?address=1...,1...) are filled in; nothing is read until Show portfolio is clicked.
+// Wallets in the link (?address=1...,1...) are filled in; and read right away (public data only).
 const params = new URLSearchParams(location.search);
 const fromLink = (params.get('address') ?? '').split(',').filter((a) => /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)).slice(0, LIMITS.owners);
 if (fromLink.length) ui.owners.value = fromLink.join('\n');
@@ -331,3 +335,4 @@ if (params.get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+if (fromLink.length && ui.network.value === 'mainnet') show();

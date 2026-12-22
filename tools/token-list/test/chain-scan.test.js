@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { READ_METHODS, codeSha256, parseArgs, readOnlyRpc, scan, uploadsIn } from '../src/chain-scan.js';
 import { MAINNET_CHAIN_ID } from '../src/token-list.js';
 import { HASH, OTHER, TOKEN, fakeNode } from '../e2e/fake-mainnet-node.js';
+import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 
 test('readOnlyRpc() refuses every method that is not a read', async () => {
   const sent = [];
@@ -41,7 +42,8 @@ test('codeSha256() decodes the fingerprint from get_contract_metadata', async ()
   assert.equal(await codeSha256(async () => ({}), TOKEN), null); // no contract there
 });
 
-test('scan() walks every block once, resumes after a stop, and writes the index', async () => {
+test('scan() walks every block once, resumes after a stop, and writes the index', async (t) => {
+  skipWaits(t);
   const out = mkdtempSync(join(tmpdir(), 'scan-'));
   try {
     const quiet = () => {};

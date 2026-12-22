@@ -70,15 +70,14 @@
         </div>
         <label class="check-inline"><input id="warnings" type="checkbox"> Only warning signs</label>
       </div>
+      <p id="old" class="notice" hidden></p>
       <div id="counts" class="stat-row"></div>
       <p id="status" class="result" role="status" aria-live="polite">Loading the list…</p>
       <div id="feed" class="new-feed"></div>
     </section>
 
     <h2>Get told when something new appears</h2>
-    <p class="notice">Email alerts are not available right now. The old way ran a timer in your own GitHub account,
-      and GitHub doesn't allow that kind of job, so we took it down to keep your account safe.</p>
-    <p>For now, come back to this page, or add <a href="feed.xml">the RSS feed</a> to a feed reader: it updates by itself.</p>
+    <p>Add <a href="feed.xml">the RSS feed</a> to any feed reader. It shows new items by itself. There are no email alerts.</p>
 
     <h2>Code example</h2>
     <p>Use the same list in your own app (Node.js 22 or a browser): it is one JSON file.</p>
@@ -91,12 +90,12 @@ console.log(items.filter((x) =&gt; x.kind === 'token').map((x) =&gt; x.title));<
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>Every hour the site's build adds the newest mainnet blocks to chain memory, then writes the last 30 days of uploads into <code>new.json</code>, with names from our checked lists and the contract audit, grades from Every token, graded, and look-alike checks from the token list.</li>
+        <li>Each time the site is updated, a job on the owner's computer adds the newest mainnet blocks to chain memory, then writes the last 30 days of uploads into <code>new.json</code>, with names from our checked lists and the contract audit, grades from Every token, graded, and look-alike checks from the token list.</li>
         <li>Upload times come from each block. Older uploads that came from the first scan show an estimated time ("about").</li>
-        <li>This page and the alert read only <code>new.json</code>. They never read the chain, sign or send anything.</li>
+        <li>This page reads only <code>new.json</code>. It never reads the chain, signs or sends anything.</li>
       </ul>
       <h3>What already exists</h3>
-      <p>Koinos explorers show the newest blocks and transactions, but not a plain list of new contracts and tokens with warning signs, and no alert for them. Code and tests:
+      <p>Koinos explorers show the newest blocks and transactions, but not a plain list of new contracts and tokens with warning signs. Code and tests:
         <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/new-on-koinos">the tool's README</a>.</p>
     </details>
   </main>

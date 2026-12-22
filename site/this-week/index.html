@@ -57,6 +57,7 @@
       <p id="status" class="result" role="status" aria-live="polite">Loading this week…</p>
       <div id="summary"></div>
 
+      <div id="week" hidden>
       <h3>Koinos Fund proposals</h3>
       <p class="hint">KOIN and VHP holders back the proposals they like with a share of their balance. At noon UTC on the last day of each month the fund pays proposals in order of votes, each its monthly ask, until that payout's budget runs out.</p>
       <p id="fund-budget" class="hint"></p>
@@ -73,6 +74,7 @@
       <h3>New contracts and system changes</h3>
       <p id="new-sum" class="hint"></p>
       <ul id="system" class="plain-list"></ul>
+      </div>
     </section>
 
     <h2>Code example</h2>
@@ -87,7 +89,7 @@ console.log(week.tx, 'transactions,', week.wallets, 'active wallets');</pre></di
       <summary>More details: how it works, what already exists</summary>
       <h3>How it works</h3>
       <ul>
-        <li>Every hour the site's build reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>
+        <li>Each time the site is updated, a job on the owner's computer reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>
         <li>Once a day it also saves KoinDX's public pair list. KoinDX gives all-time totals, so "this week" is the change between two of those daily snapshots.</li>
         <li>The next payout's budget follows the fund's own rule: at most twice what came into the fund since the last payout. The balance on payout day is our estimate.</li>
         <li>This page reads only files on this site. It never reads the chain itself, signs or sends anything.</li>

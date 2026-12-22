@@ -107,6 +107,7 @@ test('token profile page', { timeout: 5 * 60_000 }, async (t) => {
     writeFileSync(join(dir, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
     const { page, errors, dialogs, asked } = await open(base);
     assert.ok(await page.isDisabled('#make-sign'));
+    assert.equal(await page.textContent('#make-status'), '', 'an empty form is not an error');
     await page.fill('#make-token', token);
     await page.fill('#make-name', 'My Bun');
     await page.fill('#make-about', 'Fresh <script>bread</script>.');

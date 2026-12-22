@@ -7,6 +7,10 @@
 //   take_args 8-9       fee_give, fee_get: the fees the taker reviewed (the escrow refuses a take whose fees differ)
 //   info fields 4-5     owner, paused
 //   get_owner, get_upgrade, get_take_fees (the fees a take by this taker pays now)
+//   get_settings (fee wallet, rate and caps in force, and an announced change), get_open_total (open deals an upload
+//   still waits for), get_parked_total and get_parked (deals in a frozen token set aside for the announced upgrade)
+//   upgrade_event 5-10  the announced code's sha256, its three authorize flags, the next possible announcement, and
+//                       applied (true only in the event sent when that code was uploaded)
 // Entry points are the first 4 bytes of SHA-256 of the method name, as for every Koinos Tools contract (a test checks).
 import { ESCROW_ABI } from './abi.js';
 
@@ -37,6 +41,29 @@ Object.assign(types, {
       allowed_from: { type: 'uint64', id: 2, options: U64 },
       allowed_until: { type: 'uint64', id: 3, options: U64 },
       cancelled: { type: 'bool', id: 4 },
+      code_sha256: { type: 'bytes', id: 5 },
+      authorizes_call_contract: { type: 'bool', id: 6 },
+      authorizes_transaction_application: { type: 'bool', id: 7 },
+      authorizes_upload_contract: { type: 'bool', id: 8 },
+      next_announce_at: { type: 'uint64', id: 9, options: U64 },
+      applied: { type: 'bool', id: 10 },
+    },
+  },
+  uint64: { fields: { value: { type: 'uint64', id: 1, options: U64 } } },
+  bool_value: { fields: { value: { type: 'bool', id: 1 } } },
+  fee_cap: { fields: { token: { type: 'bytes', id: 1, options: { '(btype)': 'CONTRACT_ID' } }, cap: { type: 'uint64', id: 2, options: U64 } } },
+  fee_settings: {
+    fields: {
+      fee_to: { type: 'bytes', id: 1, options: ADDR },
+      fee_bps: { type: 'uint32', id: 2 },
+      caps: { rule: 'repeated', type: 'fee_cap', id: 3 },
+    },
+  },
+  settings_info: {
+    fields: {
+      current: { type: 'fee_settings', id: 1 },
+      pending: { type: 'fee_settings', id: 2 },
+      effective_at: { type: 'uint64', id: 3, options: U64 },
     },
   },
   take_fees_args: { fields: { id: { type: 'uint64', id: 1, options: U64 }, taker: { type: 'bytes', id: 2, options: ADDR } } },
@@ -52,6 +79,10 @@ const read = (argument, ret, entry, description) => ({ argument, return: ret, de
 Object.assign(abi.methods, {
   get_owner: read('escrow.empty_object', 'escrow.address', 0xecabdcbb, 'The owner (who may announce an upgrade)'),
   get_upgrade: read('escrow.empty_object', 'escrow.upgrade_event', 0xec69cae1, 'An announced upgrade (announced_at 0 = none)'),
+  get_settings: read('escrow.empty_object', 'escrow.settings_info', 0xf2dddcff, 'The fee settings in force, and an announced change'),
+  get_open_total: read('escrow.empty_object', 'escrow.uint64', 0xa4fbd770, 'Open deals an announced upgrade still waits for'),
+  get_parked_total: read('escrow.empty_object', 'escrow.uint64', 0x29f6abd7, 'Open deals set aside for the announced upgrade (frozen token)'),
+  get_parked: read('escrow.deal_id_args', 'escrow.bool_value', 0x7e33ccf0, 'Is this deal set aside for the announced upgrade?'),
   get_take_fees: read('escrow.take_fees_args', 'escrow.take_fees', 0x6b04d032, 'The fees a take of this deal by this taker pays now'),
 });
 

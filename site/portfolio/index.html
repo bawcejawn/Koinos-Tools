@@ -59,6 +59,14 @@
     <nav class="wallet-tabs" data-current="portfolio" aria-label="Your wallet"></nav>
     <h2>See a portfolio</h2>
     <div class="form">
+      <label for="owners">Wallet addresses (one per line, up to 10)</label>
+      <textarea id="owners" data-wallet-cta data-wallet-run="show" data-wallet-fill="koinos" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
+      <details>
+        <summary>Also check these tokens (optional)</summary>
+        <label for="tokens">Token contract addresses, one per line</label>
+        <textarea id="tokens" rows="2" spellcheck="false" autocomplete="off"></textarea>
+      </details>
+      <button id="show" type="button">Show portfolio</button>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -72,16 +80,21 @@
           <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
         </div>
       </details>
-      <label for="owners">Wallet addresses (one per line, up to 10)</label>
-      <textarea id="owners" data-wallet-cta data-wallet-run="show" data-wallet-fill="koinos" rows="2" placeholder="1..." spellcheck="false" autocomplete="off"></textarea>
-      <details>
-        <summary>Also check these tokens (optional)</summary>
-        <label for="tokens">Token contract addresses, one per line</label>
-        <textarea id="tokens" rows="2" spellcheck="false" autocomplete="off"></textarea>
-      </details>
-      <button id="show" type="button">Show portfolio</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <p id="related" class="hint related"></p>
+      <div id="total" class="answer"></div>
+      <p id="spam-line" class="spam-line" hidden><span id="spam-count"></span>
+        <label class="inline"><input id="show-spam" type="checkbox"> Show hidden</label></p>
+      <table>
+        <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <ul id="notes" class="notes"></ul>
+      <p><a id="share" href="#">Link to this portfolio</a> <span class="hint">(fills in the wallets; it reads when you click Show portfolio)</span></p>
+    </section>
 
     <section id="goal" class="goal-card" aria-label="Savings goal">
       <h2>Savings goal</h2>
@@ -108,19 +121,6 @@
         <div id="goal-track" class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         <p id="goal-cheer" class="goal-cheer" hidden></p>
       </div>
-    </section>
-
-    <section id="results" hidden>
-      <p id="related" class="hint related"></p>
-      <div id="total" class="answer"></div>
-      <p id="spam-line" class="spam-line" hidden><span id="spam-count"></span>
-        <label class="inline"><input id="show-spam" type="checkbox"> Show hidden</label></p>
-      <table>
-        <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <ul id="notes" class="notes"></ul>
-      <p><a id="share" href="#">Link to this portfolio</a> <span class="hint">(fills in the wallets; it reads when you click Show portfolio)</span></p>
     </section>
     </section>
 

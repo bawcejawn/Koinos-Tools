@@ -213,6 +213,27 @@ test('someone spending the wallet\'s tokens with an allowance is pointed out', a
   assert.ok(w.lines.some((l) => /You did not send this transaction/.test(l)));
 });
 
+test('a trade that moves the same token more than once is added up: split routes, change handed back, loops', async () => {
+  const UP = files.tokenList.tokens.find((t) => t.symbol === 'UP').address;
+  const split = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 600000000), transfer(KOIN, ME, STRANGER, 400000000), transfer(UP, FRIEND, ME, 100000000), transfer(UP, STRANGER, ME, 50000000)] }), ME);
+  assert.match(split.title, /^Swapped 10 KOIN for 1\.5 UP/);
+  assert.equal(split.moves.length, 4, 'every move is still listed');
+  const change = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(KOIN, FRIEND, ME, 100000000), transfer(UP, FRIEND, ME, 100000000)] }), ME);
+  assert.match(change.title, /^Swapped 9 KOIN for 1 UP/);
+  const loop = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 300000000), transfer(KOIN, ME, STRANGER, 200000000), transfer(KOIN, FRIEND, ME, 510000000)] }), ME);
+  assert.match(loop.title, /^Traded 5 KOIN in a loop.* and gained 0\.1 KOIN$/);
+  const even = await words(entry({ events: [transfer(KOIN, ME, FRIEND, 5), transfer(KOIN, FRIEND, ME, 5)] }), ME);
+  assert.match(even.title, /in a loop.* and ended even$/);
+});
+
+test('a trade made for the wallet by someone else (an allowance) tells both halves', async () => {
+  const UP = files.tokenList.tokens.find((t) => t.symbol === 'UP').address;
+  const w = await words(entry({ payer: STRANGER, events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(UP, FRIEND, ME, 100000000)] }), ME);
+  assert.match(w.title, /^Sent 10 KOIN to .* and received 1 UP$/);
+  assert.ok(w.tags.includes('exchange'));
+  assert.ok(w.lines.some((l) => /You did not send this transaction/.test(l)));
+});
+
 test('burning KOIN for VHP, failed transactions, uploads, calls and mentions', async () => {
   const burn = await words(entry({ events: [ev(KOIN, 'token.burn_event', [[1, A(ME)], [2, 1000000000n]]), ev(VHP, 'token.mint_event', [[1, A(ME)], [2, 1000000000n]])] }), ME);
   assert.equal(burn.title, 'Burned 10 KOIN for 10 VHP (for block production)');
@@ -310,4 +331,21 @@ test('money put into or taken out of a pool is said as a pool move, not "Sent" (
   assert.match(fakeAfp.title, /^Sent 1 KOIN/);
   const noFlag = await words(entry({ events: [transfer(KOIN, ME, POOL, 100000000), ev(POOL, 'pool.liquidity_event', [[1, A(ME)]])] }), ME);
   assert.match(noFlag.title, /^Sent 1 KOIN/);
+});
+
+test('a payment and a swap in one transaction stay two things', async () => {
+  const LP = addr('pair');
+  const NEXT = addr('next-pair');
+  const pay = (to, value) => ({ call_contract: { contract_id: KOIN, entry_point: 0x27f576ca, args: bytesToBase64url(encodeMessage([[1, A(ME)], [2, A(to)], [3, BigInt(value)]])) } });
+  const router = { call_contract: { contract_id: addr('router'), entry_point: 7, args: '' } };
+  const both = await words(entry({ operations: [pay(FRIEND, 1000000000), router], events: [transfer(KOIN, ME, FRIEND, 1000000000), transfer(KOIN, ME, LP, 500000000), transfer(ODD_TOKEN, LP, ME, 7)] }), ME);
+  assert.match(both.title, /^Swapped 5 KOIN for .*, and sent 10 KOIN to /);
+  assert.deepEqual(both.moves.map((m) => Boolean(m.payment)), [true, false, false]);
+  // Coins sent straight to a pool that passes them on are the swap's price, not a payment.
+  const hop = await words(entry({ operations: [pay(LP, 500000000), router], events: [transfer(KOIN, ME, LP, 500000000), transfer(ODD_TOKEN, LP, NEXT, 9), transfer(ODD_TOKEN, NEXT, ME, 7)] }), ME);
+  assert.ok(hop.moves.every((m) => !m.payment));
+  // Paying a seller and getting the goods from a market contract is one purchase.
+  const buy = await words(entry({ operations: [pay(FRIEND, 500000000), router], events: [transfer(KOIN, ME, FRIEND, 500000000), transfer(ODD_TOKEN, STRANGER, ME, 7)] }), ME);
+  assert.match(buy.title, /^Swapped 5 KOIN for /);
+  assert.ok(buy.moves.every((m) => !m.payment));
 });

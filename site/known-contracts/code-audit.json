@@ -10065,6 +10065,117 @@
    "level": "watch"
   },
   {
+   "codeSha256": "3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b",
+   "members": 1,
+   "addresses": [
+    "1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc"
+   ],
+   "tokens": 1,
+   "symbols": [
+    "BUN"
+   ],
+   "upgraded": 0,
+   "name": "BUN (picture book reward token)",
+   "kind": "token",
+   "confidence": "known",
+   "namedBy": "code",
+   "project": "Koinos Tools",
+   "source": [
+    {
+     "name": "Koinos Tools: RewardToken.ts (same fingerprint when built)",
+     "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/book-rewards/contract/assembly/RewardToken.ts"
+    }
+   ],
+   "codeRead": true,
+   "size": 64350,
+   "abi": "abis/3083ff7b5bd4948d29e6c17755e00d091def3985fb4e75cd80073938080d451b.json",
+   "methods": [
+    "allowance",
+    "approve",
+    "authorize",
+    "balance_of",
+    "burn",
+    "claim",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "get_reward_info",
+    "has_claimed",
+    "initialize",
+    "mint",
+    "name",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "uses": [],
+   "abiMethods": [
+    "allowance",
+    "approve",
+    "balance_of",
+    "burn",
+    "claim",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "get_reward_info",
+    "has_claimed",
+    "initialize",
+    "mint",
+    "name",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "hidden": [],
+   "unanswered": [],
+   "unnamed": 0,
+   "switches": {
+    "authorizesCallContract": true,
+    "authorizesTransactionApplication": true,
+    "authorizesUploadContract": true
+   },
+   "powers": [
+    {
+     "id": "mint",
+     "level": "note",
+     "words": "Nobody can mint at will: its mint always fails, and coins are made only when a wallet claims one of its fixed airdrops.",
+     "functions": [
+      "mint"
+     ]
+    },
+    {
+     "id": "burn",
+     "level": "note",
+     "words": "Coins can be burned (destroyed).",
+     "functions": [
+      "burn"
+     ]
+    },
+    {
+     "id": "no-upgrade",
+     "level": "note",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and once set up it always says no.",
+     "functions": []
+    },
+    {
+     "id": "smart-wallet",
+     "level": "note",
+     "words": "Its own code, not just a key, approves what this address does.",
+     "functions": []
+    }
+   ],
+   "guards": [],
+   "level": "note",
+   "summary": "The picture book's reward token. Coins are made only when a wallet claims one of its fixed airdrops, once each. No owner and no tax, and nobody can replace its code.",
+   "facts": {
+    "mint": "claims",
+    "info": "once",
+    "taxes": "none",
+    "upgrade": "never"
+   }
+  },
+  {
    "codeSha256": "309506ccfaadd3427e937aa88cd34c9ea2a9e6088e49e51f014d546489dd5f35",
    "members": 1,
    "addresses": [
@@ -14330,6 +14441,147 @@
     "owner"
    ],
    "level": "note"
+  },
+  {
+   "codeSha256": "5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e",
+   "members": 1,
+   "addresses": [
+    "13bm6b223bAnXrUfWHSpx6u3RR2eUs1zrb"
+   ],
+   "tokens": 1,
+   "symbols": [
+    "FLOUR"
+   ],
+   "upgraded": 0,
+   "name": "FLOUR (picture book taxed token)",
+   "kind": "token",
+   "confidence": "known",
+   "namedBy": "code",
+   "project": "Koinos Tools",
+   "source": [
+    {
+     "name": "Koinos Tools: FlourToken.ts (same fingerprint when built)",
+     "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/book-flour/contract/assembly/FlourToken.ts"
+    }
+   ],
+   "codeRead": true,
+   "size": 91427,
+   "abi": "abis/5e6b4ff03bf92007d3a7c2d6b93a211ab951b42ddb4d410704a5b255327a417e.json",
+   "methods": [
+    "allowance",
+    "approve",
+    "authorize",
+    "balance_of",
+    "burn",
+    "claim",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "get_reward_info",
+    "get_tax_info",
+    "has_claimed",
+    "initialize",
+    "mark_pool",
+    "mint",
+    "name",
+    "run",
+    "set_owner",
+    "set_taxes",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "uses": [
+    "add_liquidity",
+    "swap"
+   ],
+   "abiMethods": [
+    "allowance",
+    "approve",
+    "balance_of",
+    "burn",
+    "claim",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "get_reward_info",
+    "get_tax_info",
+    "has_claimed",
+    "initialize",
+    "mark_pool",
+    "mint",
+    "name",
+    "run",
+    "set_owner",
+    "set_taxes",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "hidden": [],
+   "unanswered": [],
+   "unnamed": 0,
+   "switches": {
+    "authorizesCallContract": true,
+    "authorizesTransactionApplication": true,
+    "authorizesUploadContract": true
+   },
+   "powers": [
+    {
+     "id": "mint",
+     "level": "note",
+     "words": "Nobody can mint at will: its mint always fails, and coins are made only when a wallet claims one of its fixed airdrops.",
+     "functions": [
+      "mint"
+     ]
+    },
+    {
+     "id": "owner",
+     "level": "note",
+     "words": "Has an owner (an address with special powers).",
+     "functions": [
+      "set_owner"
+     ]
+    },
+    {
+     "id": "fees",
+     "level": "note",
+     "words": "Takes a fee or tax, and someone may be able to change it.",
+     "functions": [
+      "set_taxes"
+     ]
+    },
+    {
+     "id": "burn",
+     "level": "note",
+     "words": "Coins can be burned (destroyed).",
+     "functions": [
+      "burn"
+     ]
+    },
+    {
+     "id": "no-upgrade",
+     "level": "note",
+     "words": "No one can replace its code: the chain asks its own authorize function before any upload, and once set up it always says no.",
+     "functions": []
+    },
+    {
+     "id": "smart-wallet",
+     "level": "note",
+     "words": "Its own code, not just a key, approves what this address does.",
+     "functions": []
+    }
+   ],
+   "guards": [
+    "owner"
+   ],
+   "level": "note",
+   "summary": "The picture book's taxed token. Coins are made only by airdrop claims. Swaps in marked pools pay a tax; its owner can lower it, never raise it, and picks which pools count. Nobody can replace its code.",
+   "facts": {
+    "mint": "claims",
+    "info": "once",
+    "upgrade": "never"
+   }
   },
   {
    "codeSha256": "601b18cdb590e3aca2ba394c3d3fa268bdc555caea9e97acc54774b0127fb45b",

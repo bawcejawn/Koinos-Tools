@@ -61,6 +61,10 @@ test('the site build copies the library and everything it imports', () => {
 test('the library imports only dependency-free files of this repo', () => {
   const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
   for (const file of imports) {
+    if (file === './spam.js') {
+      assert.doesNotMatch(read('tools/portfolio/src/spam.js'), /^import /m, file);
+      continue;
+    }
     assert.match(file, /^\.\.\/\.\.\/[a-z-]+\/src\/[a-z-]+\.js$/, file);
     assert.doesNotMatch(read(`tools/${file.replace('../../', '')}`), /from '(koilib|kondor-js|node:)/, file);
   }

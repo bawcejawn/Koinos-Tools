@@ -162,6 +162,7 @@ async function check() {
   if (busy) return;
   busy = true;
   $('refresh').disabled = true;
+  $('status').className = 'result';
   $('status').textContent = 'Reading the Governance contract…';
   try {
     let list;

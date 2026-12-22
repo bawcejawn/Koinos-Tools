@@ -116,11 +116,11 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     // The public node list is part of the network health page (no separate page: no overlap).
     await page.goto(`${base}/rpc-nodes/`);
     await page.waitForURL(/\/health-board\/#public-list$/);
-    await page.waitForFunction(() => /GitHub last ranked/.test(document.querySelector('#published')?.textContent ?? ''));
-    // GitHub's order: the working node first, with its uptime.
+    await page.waitForFunction(() => /Nodes last ranked/.test(document.querySelector('#published')?.textContent ?? ''));
+    // The published order: the working node first, with its uptime.
     assert.match(await page.textContent('#app-order tr:first-child'), /1.*api\.koinosblocks\.com.*100%/s);
     assert.match(await page.textContent('#app-order tr:nth-child(2)'), /2.*api\.koinos\.io/s);
-    assert.match(await page.textContent('#published'), /GitHub last ranked the nodes \d+ min ago\.$/);
+    assert.match(await page.textContent('#published'), /Nodes last ranked \d+ min ago\.$/);
     // The health checks on the same page see the same nodes.
     await page.waitForFunction(() => /api\.koinos\.io/.test(document.querySelector('#nodes')?.textContent ?? ''));
     for (const m of methods) assert.ok(['chain.get_chain_id', 'chain.get_head_info', 'block_store.get_blocks_by_height'].includes(m), m);
@@ -139,7 +139,7 @@ test('public node list on a local chain', { timeout: 25 * 60_000 }, async (t) =>
     // Text from the file is never run as HTML (a bad file is not used at all).
     published = { ...ranked, nodes: ranked.nodes.map((n) => ({ ...n, operator: '<img src=x onerror="window.pwned=1">', url: 'javascript:alert(1)' })) };
     await page.click('#check');
-    await page.waitForFunction(() => /not published its ranking/.test(document.querySelector('#published')?.textContent ?? ''));
+    await page.waitForFunction(() => /No ranking has been published yet/.test(document.querySelector('#published')?.textContent ?? ''));
     assert.equal(await page.evaluate(() => window.pwned), undefined);
 
     // Add your node: http is refused in plain words; a working https node gets its entry to copy.
