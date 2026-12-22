@@ -849,6 +849,7 @@ export async function signedAsBuilt(tx, target, expect = {}) {
 
 const LOOK_FIRST = 'Look it up in a minute before trying again.';
 const RECEIPT_TRIES = 4; // the node that answers may be a block behind the one that saw the block
+const RECEIPT_MS = 20_000; // and never longer than this in all: a swap claim may need to be sent again soon
 
 // Sent, but nobody could say whether it worked: never "Done", and never "Nothing was sent".
 function unconfirmed(id, retryNote, cause) {
@@ -857,26 +858,39 @@ function unconfirmed(id, retryNote, cause) {
   return error;
 }
 
+// The chain ran it and refused it: nothing moved, but it was sent and its Mana is spent.
+function failedOnChain(logs) {
+  const list = Array.isArray(logs) ? logs.map(String) : [];
+  const error = new Error(`It failed on chain, so nothing changed (the Mana it used is still spent): ${list.join('; ') || 'no reason given'}`);
+  error.revertedInBlock = true;
+  error.logs = list;
+  return error;
+}
+
+function within(ms, promise) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('The node did not answer in time.')), Math.max(ms, 0)); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Waits for the block and reads the block's own receipt. koilib's wait() only says which block holds the transaction:
  * the block can still have reverted it, so nothing moved. Returns the block number only when the block kept it. Throws
- * an error with `revertedInBlock` (final, nothing changed) or `unconfirmed` (it may have worked).
+ * an error with `revertedInBlock` (nothing changed in that block) or `unconfirmed` (it may have worked).
  */
 async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
   const { id } = transaction.transaction;
   let blockNumber;
   try { ({ blockNumber } = await transaction.wait('byBlock', waitMs)); } catch (e) { throw unconfirmed(id, retryNote, e); }
   let cause;
-  for (let i = 0; i < RECEIPT_TRIES; i++) {
+  const end = Date.now() + RECEIPT_MS;
+  for (let i = 0; i < RECEIPT_TRIES && Date.now() < end; i++) {
     if (i > 0) await new Promise((done) => { setTimeout(done, 1000); });
     let r;
-    try { r = await blockReceipt(provider, id, blockNumber); } catch (e) { cause = e; continue; }
+    try { r = await within(end - Date.now(), blockReceipt(provider, id, blockNumber)); } catch (e) { cause = e; continue; }
     if (!r.found) continue;
     if (!r.reverted) return blockNumber;
-    const error = new Error(`It failed on chain, so nothing changed (the Mana it used is still spent): ${r.logs.join('; ') || 'no reason given'}`);
-    error.revertedInBlock = true;
-    error.logs = r.logs;
-    throw error;
+    throw failedOnChain(r.logs);
   }
   throw unconfirmed(id, retryNote, cause);
 }
@@ -921,8 +935,13 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   if (beforeSend) await beforeSend();
   onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The contract refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
+  let receipt;
+  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
+    // the node went silent while it was handed over: it may have gone through
+    if (e?.name === 'SubmitUnknownError') throw unconfirmed(transaction.transaction.id, retryNote, e);
+    throw e;
+  }
+  if (receipt?.reverted) throw failedOnChain(receipt.logs);
   onStep('wait');
   const blockNumber = await waitUntilLanded({ transaction, provider, waitMs, retryNote });
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };

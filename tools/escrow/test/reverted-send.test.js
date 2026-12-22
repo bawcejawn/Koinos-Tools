@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Signer } from 'koilib';
+import { SubmitUnknownError } from '../../koilib-fixes/src/index.js';
 import { buildCancelOperations, describeError, signAndSend } from '../src/escrow.js';
 import { buildKoinosClaimOperations, buildKoinosRefundOperations } from '../../cross-chain-swap/src/koinos.js';
 
@@ -14,7 +15,8 @@ const CONTRACT = newSigner().getAddress();
 const LOG = 'transaction reverted: insufficient rc';
 
 // answer: 'good' | 'reverted' | 'missing' (no receipt in the block) | 'down' (the block can't be read) | 'no block' |
-// 'late' (the first two reads fail, then good) | 'late reverted'
+// 'late' (the first two reads fail, then good) | 'late reverted' | 'refused' (the submit itself says reverted) |
+// 'silent' (the node dies while the transaction is handed over)
 function node(answer) {
   const sent = [];
   let reads = 0;
@@ -36,8 +38,9 @@ function node(answer) {
     },
     sendTransaction: async (transaction, broadcast = true) => {
       if (broadcast) sent.push(transaction.id);
+      if (broadcast && answer === 'silent') throw new SubmitUnknownError('no answer. It may still have gone through. Check for it before sending it again.', { txId: transaction.id });
       const wait = async () => { if (answer === 'no block') throw new Error('Transaction not mined after 1000 ms'); return { blockId: '0xblock', blockNumber: 9 }; };
-      return { transaction: { ...transaction, wait }, receipt: { id: transaction.id, rc_used: '1000', reverted: false, events: [], logs: [] } };
+      return { transaction: { ...transaction, wait }, receipt: { id: transaction.id, rc_used: '1000', reverted: broadcast && answer === 'refused', events: [], logs: ['not enough mana'] } };
     },
   };
 }
@@ -58,14 +61,14 @@ const SENDS = {
 };
 for (const [what, send] of Object.entries(SENDS)) {
   test(`${what} the block reverted is a failure with its reason, not "Done"`, async () => {
-    for (const answer of ['reverted', 'late reverted']) {
+    for (const answer of ['reverted', 'late reverted', 'refused']) {
       const { error } = await run(answer, ...send);
       assert.equal(error?.revertedInBlock, true, answer);
-      for (const step of ['wait', 'sign']) assert.match(describeError(error, step), /^It failed on chain, so nothing changed .*insufficient rc$/);
+      for (const step of ['wait', 'sign']) assert.match(describeError(error, step), /^It failed on chain, so nothing changed .*(insufficient rc|not enough mana)$/);
     }
   });
   test(`${what} nobody could confirm is "sent, not confirmed", with its id`, async () => {
-    await Promise.all(['missing', 'down', 'no block'].map(async (answer) => {
+    await Promise.all(['missing', 'down', 'no block', 'silent'].map(async (answer) => {
       const { error, id } = await run(answer, ...send);
       assert.equal(error?.unconfirmed, true, answer);
       assert.equal(error.revertedInBlock, undefined);
