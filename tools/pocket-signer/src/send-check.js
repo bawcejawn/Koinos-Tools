@@ -202,7 +202,7 @@ export async function recentOwnHistory(readPage, owner, { maxPages = 5, wanted =
       return page === 0 ? null : items;
     }
     items.push(...(Array.isArray(answer?.items) ? answer.items : []));
-    const own = items.filter((i) => i?.kind === 'tx' && (i.payee || i.payer) === owner).length;
+    const own = items.filter((i) => i?.kind === 'tx' && !i.reverted && (i.payee || i.payer) === owner).length;
     if (own >= wanted || answer?.next === null || answer?.next === undefined) break;
     before = answer.next;
   }

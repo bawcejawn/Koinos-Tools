@@ -378,6 +378,9 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#review');
     await page.waitForSelector('#risk-box:not([hidden])', { timeout: 30_000 });
     assert.match(await page.textContent('#check-warnings'), /Look-alike/);
+    // The headline counts the send's own checks too: never calmer than the warning under it (review 2026-12-22).
+    assert.match(await page.getAttribute('#verdict', 'class'), /\bdanger\b/);
+    assert.match(await page.textContent('#verdict'), /Do not sign/);
     await page.waitForTimeout(1000);
     assert.equal(await page.isDisabled('#sign'), true, 'Sign waits for the tick');
     await page.check('#risk-ok');

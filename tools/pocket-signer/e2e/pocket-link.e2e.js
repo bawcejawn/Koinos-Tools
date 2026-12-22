@@ -68,7 +68,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
   const pocket = `http://127.0.0.1:${pocketServer.address().port}`;
   const tools = `http://localhost:${toolsServer.address().port}`;
 
-  let historyGate = null; // { promise, open }: holds the history read back while set
+  let historyGate = null; // holds the history read back while set
+  const waitFor = async (ok) => { for (let i = 0; i < 200 && !ok(); i += 1) await new Promise((r) => setTimeout(r, 50)); assert.ok(ok(), 'waited 10 s'); };
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const problems = [];
   context.on('page', (p) => {
@@ -82,7 +83,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     const url = route.request().url();
     return url.startsWith(pocket) || url.startsWith(tools) ? route.continue() : route.abort('internetdisconnected');
   });
-  await pretendNode(context, {
+  const node = await pretendNode(context, {
     site: pocket,
     answers: {
       'chain.get_chain_id': { chain_id: MAINNET_CHAIN_ID },
@@ -233,7 +234,9 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     await popup.fill('#to', other);
     await popup.fill('#amount', '1');
     await popup.click('#review');
+    // Disconnect while the Review waits on the history read (the last step before the box).
     await popup.waitForFunction(() => /Building/.test(document.querySelector('#send-status')?.textContent ?? ''));
+    await waitFor(() => node.calls.some((c) => c.method === 'account_history.get_account_history'));
     await popup.click('#disconnect');
     open();
     historyGate = null;
