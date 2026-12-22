@@ -124,7 +124,10 @@
       <section id="check" class="panel" hidden>
         <div id="verdict" class="answer"></div>
         <ul id="findings" class="findings"></ul>
-        <ul id="details"></ul>
+        <details id="proof-more" hidden><summary>What was checked, and what the proof says</summary>
+          <ul id="checked"></ul>
+          <ul id="details"></ul>
+        </details>
         <div class="form">
           <label for="expect-name">Your name (as in your challenge link)</label>
           <input id="expect-name" type="text" placeholder="Bob" autocomplete="off" maxlength="40">

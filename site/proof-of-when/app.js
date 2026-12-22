@@ -210,9 +210,18 @@ if (proof) {
   }
   let result = null;
   let fileMatch = null; // true / false once a file is dropped
+  let fileSaid = ''; // that file's fingerprint
   const show = () => {
     const w = proofWords({ ...result, matches: fileMatch });
-    say(ui.checkStatus, w.text, w.level);
+    const answer = $('check-answer');
+    answer.className = `answer ${w.level === 'good' ? 'good' : 'danger'}`;
+    const line = (cls, text) => Object.assign(document.createElement('p'), { className: cls, textContent: text });
+    answer.replaceChildren(line('answer-big', `${w.level === 'bad' ? '❌' : fileMatch ? '✅' : '🕒'} ${w.big}`), ...(w.note ? [line('', w.note)] : []));
+    answer.hidden = false;
+    say(ui.checkStatus, '');
+    const details = [...w.details, ...(fileSaid ? [`Fingerprint of your file: ${fileSaid}`] : [])];
+    $('check-details').replaceChildren(...details.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    $('check-more').hidden = !details.length;
   };
   (async () => {
     say(ui.checkStatus, 'Reading the stamp from the chain…');
@@ -235,8 +244,9 @@ if (proof) {
       const sha = await fileSha(file);
       if (ui.checkFile.files?.[0] !== file) return;
       fileMatch = sha === proof.sha;
-      if (fileMatch) say(ui.checkMatch, `✅ Same file: its fingerprint matches the stamp (${sha}).`, 'good');
-      else say(ui.checkMatch, `❌ Not the same file: its fingerprint is ${sha}, the stamp holds ${proof.sha}. Even one changed letter gives another fingerprint.`, 'bad');
+      fileSaid = sha;
+      if (fileMatch) say(ui.checkMatch, '✅ Same file: its fingerprint matches the stamp.', 'good');
+      else say(ui.checkMatch, '❌ Not the same file: its fingerprint is not the one in this link.', 'bad');
       if (result?.ok) show();
     } catch (e) {
       say(ui.checkMatch, e.message, 'bad');

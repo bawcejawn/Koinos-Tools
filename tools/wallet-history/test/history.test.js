@@ -7,7 +7,7 @@ import { base58Decode, bytesToBase64url } from '../../upgrade-transparency/src/u
 import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
 import {
-  KOIN, VHP, UNLIMITED, addTimes, csvCell, decodeTokenEvent, describe, loadAbiNames, loadHistory, makeContext,
+  KOIN, VHP, UNLIMITED, addTimes, csvCell, decodeTokenEvent, describe, happened, loadAbiNames, loadHistory, makeContext,
   nameOf, readEntry, readHistoryPage, toCsv,
 } from '../src/history.js';
 
@@ -54,7 +54,7 @@ test('mainnet: a multi-hop swap with Mana paid by a free Mana service', async ()
   assert.ok(w.lines.includes('Mana was paid by 162Gh…GKdG, not by you.'));
   assert.ok(w.lines.includes('Allowed KoinDX swap (periphery) to spend 0.00001523 vUSDC.'));
   assert.deepEqual(w.moves.map((m) => [m.direction, m.token.symbol, m.amount]), [['out', 'vUSDC', 1523n], ['in', 'vUSDT', 1526n]]);
-  assert.deepEqual(w.tags, ['swap', 'approval']);
+  assert.deepEqual(w.tags, ['swap', 'approval', 'gave-approval']);
 });
 
 test('mainnet: a swap the wallet paid Mana for', async () => {
@@ -348,4 +348,15 @@ test('a payment and a swap in one transaction stay two things', async () => {
   const buy = await words(entry({ operations: [pay(FRIEND, 500000000), router], events: [transfer(KOIN, ME, FRIEND, 500000000), transfer(ODD_TOKEN, STRANGER, ME, 7)] }), ME);
   assert.match(buy.title, /^Swapped 5 KOIN for /);
   assert.ok(buy.moves.every((m) => !m.payment));
+});
+
+test('what happened, in a sentence: every entry counted once', () => {
+  const w = (tags, ways = [], failed = false) => ({ tags, failed, moves: ways.map((direction) => ({ direction })) });
+  assert.equal(happened([w(['received'], ['in']), w(['sent'], ['out']), w(['approval', 'gave-approval'])], { all: true }),
+    '1 payment in, 1 payment out. 1 entry gave an app the right to spend tokens: check it on Approvals.');
+  assert.equal(happened([w(['swap'], ['in', 'out']), w(['block'], ['in']), w(['block'], ['in']), w(['call'])]),
+    'In the newest 4 entries: 1 swap or trade, 2 blocks made, 1 other action.', 'a swap is not also a payment in and out');
+  assert.equal(happened([w(['approval'])], { all: true }), 'No coins moved.', 'cancelling a right is not giving one');
+  assert.equal(happened([w(['sent', 'approval', 'gave-approval'], ['out'], true)], { all: true }), '1 transaction failed (Mana may still have been used).');
+  assert.equal(happened([]), '');
 });

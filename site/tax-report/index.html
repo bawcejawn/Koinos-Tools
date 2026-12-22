@@ -77,6 +77,29 @@
         <ul><li><strong>Swap</strong><span>100 KOIN for 12 UP</span></li><li><strong>Got paid</strong><span>+25 KOIN</span></li><li><strong>Sent</strong><span>5 KOIN to @sam</span></li><li><strong>Block reward</strong><span>+1.2 KOIN</span></li></ul>
       </figure>
       </div>
+      <div id="result" hidden>
+        <div id="ready" class="answer good">
+          <p id="ready-big" class="answer-big"></p>
+          <p id="ready-notes" hidden></p>
+          <p class="save-row">
+            <button id="save-koinly" type="button">Koinly file</button>
+            <button id="save-plain" type="button" class="secondary">Spreadsheet</button>
+          </p>
+          <p id="ready-check" class="hint">Check the first rows after you import it: we have not tried this file in a real Koinly account yet.</p>
+          <details>
+            <summary>How to put it in Koinly</summary>
+            <p>Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file. If anything looks
+              wrong, use the spreadsheet.</p>
+            <p>The file has no dollar prices: Koinly fills in the ones it knows, and marks the rest for you to check. Coins other than
+              KOIN carry their Koinos address, so they are never mixed up with another coin of the same name.</p>
+          </details>
+        </div>
+        <div id="summary"></div>
+        <div class="table-wrap"><table id="rows-table" class="ticker">
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Value in KOIN</th><th scope="col">What happened</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -85,22 +108,6 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <div id="result" hidden>
-        <div id="summary"></div>
-        <p class="save-row">
-          <button id="save-koinly" type="button">Koinly file</button>
-          <button id="save-plain" type="button" class="secondary">Spreadsheet</button>
-        </p>
-        <p class="hint">Koinly: Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file.
-          It has no dollar prices: Koinly fills in the ones it knows, and marks the rest for you to check. Coins other than KOIN
-          carry their Koinos address, so they are never mixed up with another coin of the same name.</p>
-        <p class="hint">The file follows Koinly's own published format. We have not tried it in a real Koinly account yet: check the first rows
-          after you import it, and use the spreadsheet if anything looks wrong.</p>
-        <div class="table-wrap"><table id="rows-table" class="ticker">
-          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Value in KOIN</th><th scope="col">What happened</th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table></div>
-      </div>
     </section>
 
     <h2>Code example</h2>

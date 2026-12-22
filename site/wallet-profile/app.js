@@ -4,7 +4,7 @@
 // read code (portfolio, liquidity positions, names, wallet history).
 
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
-import { KOIN, VHP, profileActions, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
+import { KOIN, VHP, profileActions, profileSentence, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
 import { readHistoryPage } from '../lib/tools/wallet-history/src/history.js';
 import { readPortfolio, formatUsd } from '../lib/tools/portfolio/src/portfolio.js';
 import { splitSpam } from '../lib/tools/portfolio/src/spam.js';
@@ -75,6 +75,7 @@ function drawActions() {
 
 function drawHead() {
   const { profile: p, named } = current;
+  $('headline').textContent = profileSentence(p, { holds: p.koin === null || p.koin === undefined ? null : coins(p.koin), producer: Boolean(named) });
   $('who').replaceChildren(el('span', { class: 'addr', text: p.address }), ' ', copyButton(p.address, 'Copy', 'copy'));
   const badges = [];
   if (viewer && viewer === p.address) badges.push(el('span', { class: 'pill pill-ok', text: 'You' }));

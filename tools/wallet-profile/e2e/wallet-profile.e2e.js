@@ -69,6 +69,7 @@ test('wallet-profile page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#balance'), /12\.5[\s\S]*KOIN[\s\S]*7[\s\S]*Mana/);
     assert.match(await page.textContent('#contracts'), new RegExp(`Mana Station: ${STATION}`));
     assert.ok(await page.locator('#producer-card').isVisible());
+    assert.equal(await page.textContent('#headline'), 'This wallet holds 12.5 KOIN, makes blocks and runs 1 contract.');
     assert.match(await page.textContent('#badges'), /Wallet[\s\S]*Block producer[\s\S]*Runs 1 contract/);
     assert.doesNotMatch(await page.textContent('#badges'), /You/);
     assert.match(await page.getAttribute('#share-row button', 'data-copy-text'), new RegExp(`/wallet-profile/\\?address=${ME}$`), 'a link to share');

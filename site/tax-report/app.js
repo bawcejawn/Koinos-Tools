@@ -83,6 +83,13 @@ function show() {
   if (state.weak) notes.push('Our token list or scam reports did not load, so junk and copied tokens may be in here. Make the report again in a minute.');
   const junk = all.length - rows.length;
   if (junk) notes.push(`${junk} row${junk === 1 ? '' : 's'} of junk tokens left out.`);
+  const careful = Boolean(got.capped || got.undated || unread || state.weak);
+  $('ready').className = `answer ${careful ? 'unsure' : 'good'}`;
+  $('ready-big').textContent = s.rows ? `Your ${year} file is ready: ${s.rows.toLocaleString('en-US')} ${s.rows === 1 ? 'entry' : 'entries'}${careful ? ', but read this first' : ''}`
+    : careful ? `Nothing found for ${year}, but read this first` : `Nothing moved in this wallet in ${year}, so there is no file to save`;
+  $('ready-notes').textContent = notes.join(' ');
+  $('ready-notes').hidden = !notes.length;
+  $('ready-check').hidden = !s.rows;
   report(ui.summary, {
     items: [
       { value: String(s.rows), label: `rows in ${year}` },
@@ -93,9 +100,8 @@ function show() {
       ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
     ],
     says: s.rows
-      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.${notes.length ? ` ${notes.join(' ')}` : ''}`
-      : `Nothing moved in this wallet in ${year}.${notes.length ? ` ${notes.join(' ')}` : ''}`,
-    mood: got.capped || got.undated || unread || state.weak ? 'warn' : 'info',
+      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.`
+      : '',
     next: [],
   });
   drawRows(rows);

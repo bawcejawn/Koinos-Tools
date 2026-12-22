@@ -169,23 +169,24 @@ test('proof of when on a local chain', { timeout: 25 * 60_000 }, async (t) => {
 
     for (let i = 0; i < 5; i += 1) await chain.advanceBlocks(1);
     await page.goto(link);
-    await page.waitForFunction(() => /A real stamp|Could not|Proven|This network|Proof of when stamp|NOT the stamped|not in a block|receipt|no block time|dropped|another/.test(document.getElementById('check-status').textContent), null, { timeout: 60_000 });
-    assert.match(await page.textContent('#check-status'), /A real stamp from .* by 1/);
+    await page.waitForFunction(() => !document.getElementById('check-answer').hidden || document.querySelector('#check-status.bad'), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#check-answer'), /A real stamp from \w+ \d+, \d{4}, .* UTC.*Drop the file below/, await page.textContent('#check-status'));
+    assert.match(await page.textContent('#check-details'), /Stamped by: 1/);
     assert.match(await page.textContent('#check-label'), /Mia <b>song<\/b>/);
     assert.equal(await page.locator('#check-label b').count(), 0, 'the label is text');
     await page.setInputFiles('#check-file', otherFile);
     await page.waitForSelector('#check-match.bad');
-    assert.match(await page.textContent('#check-status'), /NOT the stamped file/);
+    assert.match(await page.textContent('#check-answer'), /NOT the stamped file/);
     await page.setInputFiles('#check-file', songFile);
     await page.waitForSelector('#check-match.good');
-    assert.match(await page.textContent('#check-status'), /Proven: this exact file existed by/);
+    assert.match(await page.textContent('#check-answer .answer-big'), /^✅ Proven: this file existed by \w+ \d+, \d{4}, \d+:\d\d [AP]M UTC$/);
 
     // A changed link (another fingerprint) is caught.
     const changed = new URL(link);
     changed.searchParams.set('sha', 'c'.repeat(64));
     await page.goto(changed.href);
-    await page.waitForSelector('#check-status.bad', { timeout: 60_000 });
-    assert.match(await page.textContent('#check-status'), /the link was changed/);
+    await page.waitForSelector('#check-answer.danger', { timeout: 60_000 });
+    assert.match(await page.textContent('#check-answer'), /the link was changed/);
     assert.deepEqual(problems, []);
   });
 });

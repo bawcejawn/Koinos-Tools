@@ -146,10 +146,16 @@ export function describeStamp({ from, sha, fileName }) {
 
 /** The plain words for a checked proof: { level: good|bad, text }. */
 export function proofWords(r) {
-  if (!r.ok) return { level: 'bad', text: r.why };
+  if (!r.ok) return { level: 'bad', text: r.why, big: r.why, note: '', details: [] };
   const date = new Date(r.time).toISOString().replace('T', ' ').slice(0, 16);
   const when = `${date} UTC (block ${r.blockNumber}${r.final ? ', final' : ', not final yet: check again in a few minutes'})`;
-  if (r.matches === false) return { level: 'bad', text: `This is NOT the stamped file: its fingerprint differs from the stamp (a real stamp from ${when}, for another file).` };
-  if (r.matches === true) return { level: 'good', text: `Proven: this exact file existed by ${when}, stamped by ${r.from}.` };
-  return { level: 'good', text: `A real stamp from ${when}, by ${r.from}. Drop the file to see that it is the same one.` };
+  const day = `${new Date(r.time).toLocaleString('en-US', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }).replace(/\u202f/g, ' ')} UTC`;
+  const soon = r.final ? '' : 'Not final yet: check again in a few minutes.';
+  const details = [`Stamped by: ${r.from}`, `Block: ${r.blockNumber}`, `Fingerprint in the stamp: ${r.sha}`];
+  const short = r.matches === false ? { big: 'This is NOT the stamped file', note: `The stamp is real, from ${day}, but for another file. Even one changed letter makes another file. ${soon}`.trim(), details }
+    : r.matches === true ? { big: `Proven: this file existed by ${day}`, note: soon, details }
+      : { big: `A real stamp from ${day}`, note: `Drop the file below to see that it is the stamped one. ${soon}`.trim(), details };
+  if (r.matches === false) return { ...short, level: 'bad', text: `This is NOT the stamped file: its fingerprint differs from the stamp (a real stamp from ${when}, for another file).` };
+  if (r.matches === true) return { ...short, level: 'good', text: `Proven: this exact file existed by ${when}, stamped by ${r.from}.` };
+  return { ...short, level: 'good', text: `A real stamp from ${when}, by ${r.from}. Drop the file to see that it is the same one.` };
 }

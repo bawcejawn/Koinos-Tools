@@ -166,8 +166,13 @@ async function check() {
       : ['unsure', '⚠️ Signed by this wallet, but not yet proof it was made for you. Type the code you gave below.'];
   $('verdict').className = `answer ${kind}`;
   $('verdict').replaceChildren(el('p', { class: 'big' }, el('strong', { text: words })));
-  $('findings').replaceChildren(...r.findings.map((f) => el('li', { class: `finding level-${f.level === 'good' ? 'info' : f.level}`, text: f.text })));
   const p = r.proof;
+  // Which wallet it is about stays in sight, under the line that says if it is proven.
+  if (p) $('verdict').append(el('p', {}, r.ok ? 'Wallet: ' : 'The wallet it names: ', el('span', { class: 'addr', text: p.address })));
+  // Anything to watch out for stays in sight; the checks that passed say the same as the line above, so they fold.
+  $('findings').replaceChildren(...r.findings.filter((f) => f.level !== 'good').map((f) => el('li', { class: `finding level-${f.level}`, text: f.text })));
+  $('checked').replaceChildren(...r.findings.filter((f) => f.level === 'good').map((f) => el('li', { text: `✓ ${f.text}` })));
+  $('proof-more').hidden = !p;
   const rows = [];
   if (p) {
     rows.push(['Wallet', p.address]);

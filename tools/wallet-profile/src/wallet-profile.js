@@ -146,6 +146,20 @@ export function manageLink(template, contract) {
   return `${template.page}/?${template.param}=${encodeURIComponent(contract)}`;
 }
 
+/** One sentence a stranger could say about this wallet. holds: the KOIN amount in words, or null when it did not load. Pure. */
+export function profileSentence(profile, { holds = null, producer = false } = {}) {
+  const who = profile.isContract ? `This contract${profile.template ? ` (${profile.template.name})` : ''}` : 'This wallet';
+  const n = (profile.owned ?? []).length;
+  const parts = [
+    holds === null ? '' : holds === '0' ? 'holds no KOIN' : `holds ${holds} KOIN`,
+    producer || profile.activity?.blocks > 0 ? 'makes blocks' : '',
+    n ? `runs ${n} contract${n === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  if (!parts.length) return `${who}'s KOIN did not load. Try again in a minute.`;
+  const last = parts.pop();
+  return `${who} ${parts.length ? `${parts.join(', ')} and ` : ''}${last}.`;
+}
+
 /**
  * The page's buttons, by who is looking: the connected owner gets actions, everyone else read-only links.
  * profile: readProfile's answer (producer: true when a producer list names it). Pure.

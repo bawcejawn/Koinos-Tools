@@ -3,7 +3,7 @@
 // (an explorer, this site's own pages) become clickable.
 
 import { dayLabel } from '../lib/tools/wallet-history/src/days.js';
-import { EXPLORERS, LIMITS, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
+import { EXPLORERS, LIMITS, happened, loadAbiNames, loadHistory, makeContext, toCsv, MAINNET_CHAIN_ID } from '../lib/tools/wallet-history/src/history.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { resolveInput } from '../lib/tools/address-book/src/address-book.js';
@@ -242,7 +242,6 @@ function summarize() {
   const incoming = count('in');
   const outgoing = count('out');
   const approvals = count('approval');
-  const failed = count('failed');
   const warnings = words.filter((w) => w.level === 'danger' || w.level === 'warning').length;
   const newest = state.items.find((i) => i.time)?.time;
   const items = [
@@ -251,9 +250,10 @@ function summarize() {
     { value: outgoing, label: 'money out', tone: 'info' },
   ];
   if (warnings) items.push({ value: warnings, label: 'to look at (in red or orange)', tone: 'bad' });
-  let says = state.items.length ? `Newest first${newest ? `: the last thing happened ${new Date(newest).toLocaleString()}` : ''}. Pick "Show only" to see one kind.` : 'This address has no history on this network.';
-  if (approvals) says += ` ${approvals} entr${approvals === 1 ? 'y gives or cancels' : 'ies give or cancel'} spending rights: check them on Approvals.`;
-  if (failed) says += ` ${failed} transaction${failed === 1 ? '' : 's'} failed (fees may still have been used).`;
+  // What happened, first. Junk that only landed here is left out, as in the list.
+  const real = words.filter((w) => !isSpamItem(w, { reports: state.ctx.knowledge.reports }));
+  let says = state.items.length ? happened(real, { all: state.done }) || 'Only junk tokens were sent here.' : 'This address has no history on this network.';
+  if (newest) says += ` The last thing happened ${new Date(newest).toLocaleString()}.`;
   const enc = encodeURIComponent(state.owner) + (state.choice === 'local' ? '&network=local' : '');
   report(box, {
     items, says, mood: warnings ? 'warn' : 'info',

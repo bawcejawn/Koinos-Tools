@@ -114,6 +114,8 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => document.querySelector('#verdict').textContent.length > 0);
     assert.match(await page.textContent('#verdict'), /Signed by this wallet, but not yet proof it was made for you/);
     assert.equal(await page.getAttribute('#verdict', 'class'), 'answer unsure', 'never green without your code: it could be a copy');
+    assert.match(await page.innerText('#verdict'), new RegExp(`Wallet: ${me}`), 'which wallet stays in sight');
+    assert.ok(await page.locator('#findings .level-warning').first().isVisible(), 'warnings are never folded');
     assert.equal(await page.isVisible('#tabs'), false);
     const details = await page.locator('#details li').allTextContents();
     assert.ok(details.includes(`Wallet: ${me}`));
@@ -122,8 +124,9 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#expect-name', 'Bob');
     await page.fill('#expect', code);
     await page.click('#recheck');
-    await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#findings').textContent));
+    await page.waitForFunction(() => /has your challenge code/.test(document.querySelector('#checked').textContent));
     assert.match(await page.textContent('#verdict'), /✅ Proven/);
+    assert.equal(await page.locator('#findings li').count(), 0, 'nothing to watch out for: only the big line');
     await page.fill('#expect', code === 'Zz9yXw8v' ? 'Yy8xWv7u' : 'Zz9yXw8v');
     await page.click('#recheck');
     await page.waitForFunction(() => /Do not trust/.test(document.querySelector('#verdict').textContent));
@@ -132,6 +135,7 @@ test('wallet proof page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#expect-name', 'Carol');
     await page.click('#recheck');
     await page.waitForFunction(() => /made for "Bob", not for "Carol"/.test(document.querySelector('#findings').textContent));
+    assert.ok(await page.locator('#findings .level-danger').first().isVisible());
     assert.match(await page.textContent('#verdict'), /Do not trust/);
     assert.deepEqual(errors, []);
     await page.close();

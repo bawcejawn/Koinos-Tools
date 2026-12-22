@@ -70,9 +70,11 @@
       <h2 id="check-title">Check a proof</h2>
       <p id="check-label" class="hint" hidden></p>
       <p id="check-status" class="result" role="status" aria-live="polite"></p>
+      <div id="check-answer" class="answer" role="status" aria-live="polite" hidden></div>
       <label for="check-file">The file (optional: only its fingerprint is made, here in your browser)</label>
       <input id="check-file" type="file">
       <p id="check-match" class="result" role="status" aria-live="polite"></p>
+      <details id="check-more" hidden><summary>Who stamped it, and the fingerprints</summary><ul id="check-details"></ul></details>
     </section>
 
     <section class="app-card steps-app" aria-label="Stamp a file">

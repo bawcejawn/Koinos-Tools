@@ -72,16 +72,9 @@
         <ul><li><strong>Holds</strong><span>2,500 KOIN, 600 VHP</span></li><li><strong>Pools</strong><span>KOIN / VHP</span></li><li><strong>Runs</strong><span>a poll, a Mana Station</span></li></ul>
       </figure>
       </div>
-      <details class="advanced">
-        <summary>Advanced: network (default: Koinos mainnet)</summary>
-        <label for="network">Network</label>
-        <select id="network">
-          <option value="mainnet">Koinos mainnet</option>
-          <option value="local">Local test chain (this computer)</option>
-        </select>
-      </details>
       <div id="result" class="profile" hidden>
         <div class="card" id="head-card">
+          <p id="headline" class="answer-big"></p>
           <h3 id="who"></h3>
           <p id="badges" class="profile-badges"></p>
           <p id="viewer-line" class="hint"></p>
@@ -120,6 +113,14 @@
         <div class="profile-actions" data-section="safety"></div>
         <ul id="notes" class="hint"></ul>
       </div>
+      <details class="advanced">
+        <summary>Advanced: network (default: Koinos mainnet)</summary>
+        <label for="network">Network</label>
+        <select id="network">
+          <option value="mainnet">Koinos mainnet</option>
+          <option value="local">Local test chain (this computer)</option>
+        </select>
+      </details>
     </section>
 
     <h2>Code example</h2>
