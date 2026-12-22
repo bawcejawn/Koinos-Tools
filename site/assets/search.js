@@ -162,19 +162,21 @@ export function rankTools(query, tools, more = () => '') {
     const fields = [[stems(t.name), 10], [stems(WORDS[t.id]), 8], [stems(t.tagline), 5], [stems(more(t)), 2]];
     let score = 0;
     let fits = 0;
+    let clear = 0; // words found in the name, our plain words or the tagline, not just somewhere in the summary
     for (const word of words) {
       const best = Math.max(...fields.map(([list, weight]) => fit(word, list) * weight));
       if (best > 0) fits += 1;
+      if (best >= 3.5) clear += 1;
       score += best;
     }
     // The words side by side, as typed ("rug pull", "where to buy"), count more; a tool's own name counts most.
     if (typed.trim().includes(' ') && [t.name, WORDS[t.id], t.tagline].some((text) => ` ${split(text).join(' ')} `.includes(typed))) score += 8;
     if (` ${split(t.name).join(' ')} ` === typed) score += 30;
-    return { t, order, score, fits };
+    return { t, order, score, fits, clear };
   });
   const most = Math.max(0, ...scored.map((s) => s.fits));
   if (most === 0 || most < words.length / 2) return [];
-  return scored.filter((s) => s.fits === most).sort((a, b) => b.score - a.score || a.order - b.order).map((s) => s.t);
+  return scored.filter((s) => s.fits === most && (most === words.length || s.clear >= words.length / 2)).sort((a, b) => b.score - a.score || a.order - b.order).map((s) => s.t);
 }
 
 /** True when a text fits every word of the query that says something (the table of contents hides the rest). */

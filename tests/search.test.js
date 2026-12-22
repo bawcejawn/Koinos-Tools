@@ -65,3 +65,11 @@ test('word endings, little words and typos', () => {
   assert.deepEqual(queryWords('what is this'), ['what', 'is', 'thi'], 'only little words: kept');
   for (const [a, b, yes] of [['raffle', 'rafle', true], ['raffle', 'raflfe', true], ['raffle', 'rafflee', true], ['raffle', 'ruffle', true], ['raffle', 'rifles', false], ['gift', 'give', false]]) assert.equal(oneTypo(a, b), yes, `${a} ${b}`);
 });
+
+test('a word found only somewhere in a summary never stands in for the words nobody has', () => {
+  const tools = [{ id: 'x', name: 'Mana calculator', tagline: 'What a send costs' }];
+  const summary = () => 'Nothing is sent.';
+  assert.deepEqual(rankTools('qqqq nothing', tools, summary), []);
+  assert.equal(rankTools('qqqq mana', tools, summary).length, 1);
+  assert.equal(rankTools('nothing sent', tools, summary).length, 1);
+});
