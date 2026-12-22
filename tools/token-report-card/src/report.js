@@ -200,7 +200,7 @@ export function reportedReason(knowledge, token, family = null) {
   const report = knowledge.reports?.get(token);
   if (report) return { id: 'reported', level: 'bad', fail: true, title: 'Reported as a scam', detail: `${reportLine(report)} Do not buy it, and never approve it to spend your other coins.` };
   const copy = sameCodeReport(knowledge.scamCodes ?? new Map(), family, token);
-  return copy ? { id: 'reported', level: 'bad', title: 'It runs the same code as a reported scam', detail: `${sameCodeLine(copy)} Be very careful.` } : null;
+  return copy ? { id: 'reported', level: 'bad', cap: 'D', title: 'It runs the same code as a reported scam', detail: `${sameCodeLine(copy)} Be very careful.` } : null;
 }
 
 /** Name: the token list. */
@@ -222,6 +222,11 @@ export function codeReason(contract, launch) {
   if (contract.changedSinceVerified) return { id: 'code', level: 'bad', title: 'Code: changed after it was verified', detail: 'It was upgraded after its source was checked. The code running now is not verified.' };
   if (launch?.isLaunchToken && !launch.knownTemplate) return { id: 'code', level: 'bad', title: 'Code: unknown code that claims to be a launch template', detail: 'Its code is not a build Koinos Tools published, so none of the template\'s promises hold.' };
   if (launch?.isLaunchToken) return { id: 'code', level: 'good', title: 'Code: the Koinos Tools launch template', detail: 'Its code fingerprint matches a published, tested build, so its rules are known (below).' };
+  // byAddress false (wallet scanner): we know this code, but this address is on none of our lists. Checked code says what
+  // it can do, never who runs it, so a copy must not read like the original.
+  if (contract.verified && contract.byAddress === false) {
+    return { id: 'code', level: 'info', title: `Code: a copy of checked code (${contract.verified.name})`, detail: `It runs the same code as ${contract.verified.name}, but this address is not one we know. The code being checked does not make this token the original, and says nothing about who runs it.` };
+  }
   if (contract.verified) return { id: 'code', level: 'good', title: `Code: source verified (${contract.verified.name})`, detail: 'Its source code was rebuilt and matches what runs on chain.' };
   const family = contract.audit;
   if (family?.confidence === 'known' && family.namedBy !== 'address' && family.source?.length) {
@@ -385,6 +390,9 @@ export function grade(reasons) {
   // Too little known AND something to warn about can't be a B either (audit AB-131): unread code or one-key upgrades
   // with powers and taxes unchecked is at most a C.
   if (['A', 'B'].includes(letter) && unchecked >= GRADING.uncheckedCap && reasons.some((r) => r.level === 'warn' || r.level === 'bad')) letter = 'C';
+  // A reason with a cap (the same rare code as a reported scam): the best grade it allows.
+  const letters = GRADING.grades.map(([l]) => l);
+  for (const { cap } of reasons) if (cap && letters.indexOf(letter) < letters.indexOf(cap)) letter = cap;
   const words = unchecked ? `${GRADE_WORDS[letter]} ${unchecked} check${unchecked === 1 ? '' : 's'} could not be made here, and cost${unchecked === 1 ? 's' : ''} nothing.` : GRADE_WORDS[letter];
   return { letter, score, words, unchecked };
 }

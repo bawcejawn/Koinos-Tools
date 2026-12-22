@@ -30,7 +30,8 @@ and mainnet cards link A Few Pools' holders page too.
 The grade: start at 100; red takes 30, amber 10, a plain note 2, green nothing. A check this site could not
 make (grey, like taxes outside the launch template or a very long history) costs nothing, but with 2 or more
 of them the best grade is a B. A is 90+, B 75+, C 60+, D 40+, else F. A copy of a famous token, or an address
-that is not a token, is always F (`GRADING`, `grade()`). A contract that holds most of the supply is amber,
+that is not a token, is always F (`GRADING`, `grade()`). So is a token with a checked scam report; one running the same rare
+code as a reported scam is never above D, and checked code at an address nobody knows is called a copy. A contract that holds most of the supply is amber,
 not red: it is often a staking or reward pool (Carl, 2026-12-09: fairer grades).
 
 **Raising a grade, fairly:** `card.improve` (and `improvements(reasons)`) lists one real fix for each reason

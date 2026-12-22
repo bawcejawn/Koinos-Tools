@@ -1,7 +1,7 @@
 // Token report card and checked scam reports (site/report-scam/reports.json), against a pretend node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reportCard, reportedReason } from '../src/report.js';
+import { codeReason, grade, reportCard, reportedReason } from '../src/report.js';
 import { REASONS, scamCodeIndex } from '../../report-scam/src/report-scam.js';
 import { fakeFetch } from './fake-node.js';
 import { KOIN, UP, mainnetState, siteFiles } from './fixtures.js';
@@ -28,5 +28,16 @@ test('scam reports: the same rare code as a reported scam is a red warning', () 
   const r = reportedReason({ reports, scamCodes }, UP, family);
   assert.equal(r.level, 'bad');
   assert.equal(r.fail, undefined);
+  assert.equal(grade([r, { id: 'code', level: 'good' }]).letter, 'D', 'never better than a D, however good the rest looks');
+  assert.equal(grade([r, { id: 'name', level: 'bad', fail: true }]).letter, 'F', 'a cap never lifts a grade');
   assert.equal(reportedReason({ reports, scamCodes }, UP, null), null);
+});
+
+test('code: a copy of checked code at an address nobody knows never says "source verified"', () => {
+  const contract = { isContract: true, state: {}, verified: { name: 'BUN' } };
+  const copy = codeReason({ ...contract, byAddress: false }, null);
+  assert.equal(copy.level, 'info');
+  assert.match(copy.title, /a copy of checked code \(BUN\)/);
+  assert.match(copy.detail, /not one we know/);
+  assert.equal(codeReason({ ...contract, byAddress: true }, null).level, 'good');
 });

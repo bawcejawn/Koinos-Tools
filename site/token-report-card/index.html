@@ -135,6 +135,7 @@ for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
       <summary>More details: how the grade is made, what already exists</summary>
       <h3>How the grade is made</h3>
       <p>Every token starts at 100. Each reason takes points off: red 30, amber 10, grey (like not being on a list) 2, green nothing.
+        A token with a checked scam report is always F, and one running the same rare code as a reported scam is never above D.
         A check that could not be made costs nothing, but two or more keep the grade below A.
         A is 90 or more, B 75, C 60, D 40, below that F. A copy of a famous token, or an address that is not a token, is always F.</p>
       <ul>
