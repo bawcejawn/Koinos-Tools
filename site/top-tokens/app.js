@@ -12,7 +12,7 @@ import {
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
 
-const phone = matchMedia('(max-width: 900px)');
+const phone = matchMedia('(max-width: 960px)');
 const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
 const VENUE = { afp: 'A Few Pools', koindx: 'KoinDX' };
 const SORT_KEYS = ['symbol', 'price', 'usd', 'depth', 'week', 'pools'];

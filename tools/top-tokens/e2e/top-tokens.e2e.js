@@ -139,11 +139,13 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.locator('#movers').isVisible());
     assert.match(await page.textContent('#movers-up'), /vUSDT/);
     assert.match(await page.textContent('#week-note'), /This week = since/);
-    for (const width of [360, 390, 768, 1280]) {
+    for (const width of [360, 390, 768, 960, 961, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
       const over = await page.$eval('.table-wrap', (w) => [w, w.querySelector('table')].map((x) => x.scrollWidth - x.clientWidth));
       assert.ok(over.every((x) => x <= 0), `at ${width} px the board hides ${over} px: This week must be on the screen`);
+      const split = await page.$$eval('#rows td.num', (tds) => tds.filter((td) => { const r = document.createRange(); r.selectNodeContents(td.firstChild); return r.getClientRects().length > 1; }).length);
+      assert.equal(split, 0, `at ${width} px a price is broken over two lines`);
       const edge = await page.$eval('#rows tr td.change', (td) => document.querySelector('.table-wrap').getBoundingClientRect().right - td.getBoundingClientRect().right);
       assert.ok(edge >= -1, `at ${width} px This week ends ${-edge} px off the board`);
     }
