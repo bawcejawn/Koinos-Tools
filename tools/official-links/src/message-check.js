@@ -4,6 +4,7 @@
 //
 // It can only point out warning signs: a message with none can still be a scam, and the page says so.
 
+import { reportLine } from '../../report-scam/src/report-scam.js';
 import { checkLink } from './official-links.js';
 
 export const MAX_MESSAGE = 5000;
@@ -64,6 +65,11 @@ export function checkMessage(input, directory, reports = null) {
   if (text.length > MAX_MESSAGE) throw new Error(`That is longer than ${MAX_MESSAGE.toLocaleString('en-US')} characters. Paste the part with the ask and the links.`);
   const signs = SIGNS.filter((s) => s.re.test(text)).map(({ id, level, title, why }) => ({ id, level, title, why }));
   const links = findLinks(text).map((link) => ({ link, ...checkLink(link, directory, reports) }));
+  // A Koinos address in the message that is a checked scam report is as bad as a fake link.
+  for (const address of new Set(text.match(/\b1[1-9A-HJ-NP-Za-km-z]{25,34}\b/g) ?? [])) {
+    const report = reports?.get(address);
+    if (report) links.push({ link: address, level: 'danger', text: `${reportLine(report)} Do not send to it or approve it.`, report });
+  }
   const any = (lvl) => signs.some((s) => s.level === lvl) || links.some((l) => l.level === lvl);
   // A link not on the list is worth a look but is not a scam sign on its own.
   const level = any('danger') ? 'danger' : any('warning') ? 'warning' : 'none';

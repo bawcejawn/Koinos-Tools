@@ -51,7 +51,8 @@ test('address poisoning alarm on the address book page', { timeout: 3 * 60_000 }
     const page = await browser.newPage();
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers: answers([entry(FAKE, ME, 0n), entry(ME, MOM, 250000000n)]) });
-    await page.goto(`${site}/address-book/`);
+    await page.goto(`${site}/address-book/#poisoning`); // the link opens that job
+    assert.equal(await page.isVisible('#target'), false);
     await page.fill('#poison-owner', ME);
     await page.click('#poison-scan');
     await page.waitForSelector('#poison-found:not([hidden]) .poison-row');
@@ -72,6 +73,7 @@ test('address poisoning alarm on the address book page', { timeout: 3 * 60_000 }
     const seen = watchPage(page);
     await pretendNode(page, { site, answers: answers([entry(ME, MOM, 1n)]) });
     await page.goto(`${site}/address-book/`);
+    await page.click('#jobs [data-pane="poisoning"]');
     await page.click('#poison-scan');
     assert.match(await page.textContent('#poison-status'), /Paste your own Koinos address/);
     await page.fill('#poison-owner', ME);

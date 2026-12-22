@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { warningText } from '../src/report-scam.js';
 import {
   CONFIRMED, REJECTED, STANDARD, buildReports, cleanTarget, findReport, formFields, indexReports, reportLine, reportOf, reportUrl, validateReports,
 } from '../src/report-scam.js';
@@ -189,4 +190,14 @@ test('findReport: the site itself, any part of it, and an address; never a site 
   assert.equal(findReport(shared, 'https://t.me/scammer/5')?.issue, 8);
   assert.equal(findReport(shared, 'https://t.me/someone'), null);
   for (const t of ['notfake-koin.com', 'fake-koin.com.example.org', 'fake-koin', 'com', '', null]) assert.equal(findReport(index, t), null, String(t));
+});
+
+test('warningText: a site cannot be tapped, the reason is from our list, and it says nobody checked it', () => {
+  const site = warningText({ kind: 'site', target: 'fake-koin.xyz', reason: 'fake-site' });
+  assert.match(site, /fake-koin\[\.\]xyz/);
+  assert.doesNotMatch(site, /fake-koin\.xyz/);
+  assert.match(site, /may be a scam[\s\S]*a fake website[\s\S]*nobody has checked it yet/);
+  const wallet = warningText({ kind: 'wallet', target: '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK', reason: '<b>made up</b>' });
+  assert.match(wallet, /This wallet may be a scam: 19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK\nWhy: a scam\./);
+  assert.match(wallet, /Do not send to it or approve it/);
 });

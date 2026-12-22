@@ -29,6 +29,8 @@ test('got-hacked page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#plan li');
     assert.deepEqual(await page.locator('#plan h3').allTextContents(), ['1. Stop and breathe', '2. Cancel spending rights', '3. Make a new wallet', '4. Move what is left', '5. Check who controls the account', '6. See what happened', '7. Warn others']);
     assert.equal(await page.getAttribute('#step-approvals a', 'href'), '../allowances/');
+    const next = () => page.$$eval('.hack-step.is-next', (x) => x.map((li) => li.id));
+    assert.deepEqual(await next(), ['step-stop'], 'one step stands out');
     await page.fill('#address', ME);
     await page.click('#use');
     await page.waitForFunction(() => /now opens for this wallet/.test(document.querySelector('#status').textContent));
@@ -38,6 +40,9 @@ test('got-hacked page', { timeout: 5 * 60_000 }, async (t) => {
     await page.check('#done-stop');
     await page.check('#done-approvals');
     assert.equal(await page.textContent('#plan-count'), '2 of 7 done');
+    assert.deepEqual(await next(), ['step-new-wallet']);
+    assert.ok(await page.isVisible('#step-new-wallet .now-tag'));
+    assert.ok(await page.isVisible('#step-move a'), 'later steps can still be opened');
     await page.fill('#address', '1abc');
     await page.click('#use');
     await page.waitForFunction(() => /not a Koinos address/.test(document.querySelector('#status').textContent));

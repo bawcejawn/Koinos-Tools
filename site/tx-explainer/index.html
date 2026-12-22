@@ -50,18 +50,20 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Copy the transaction (its JSON) from your wallet or app, or a transaction id (starts with <code>0x1220</code>) from an explorer.</li>
-      <li>Paste it into the box below, or click an example under it.</li>
+      <li>Already sent? Copy its transaction id (starts with <code>0x1220</code>) from your wallet or an explorer.</li>
+      <li>Not signed yet? Copy the whole transaction (its JSON) from your wallet or app.</li>
+      <li>Paste it into the box, or press an example under it.</li>
       <li>Click <strong>Explain</strong>.</li>
       <li>Read the summary first. <strong>Red</strong>: do not sign until you understand it. <strong>Amber</strong>: check something first.</li>
     </ol>
     <p class="notice safe">This page only reads. It never asks for a key or seed phrase, and it cannot sign or send anything. Pasting a transaction here does not send it.</p>
-    <h2>Explain a transaction</h2>
+    <h2>What does this transaction do?</h2>
+    <div class="try-it">
     <div class="form">
-      <label for="input">Transaction JSON or transaction id</label>
-      <textarea id="input" rows="8" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}  or  0x1220...'></textarea>
+      <label for="input">Paste a transaction id <span class="hint">(or the whole transaction, before you sign it)</span></label>
+      <textarea id="input" rows="3" spellcheck="false" autocomplete="off" placeholder="0x1220..."></textarea>
       <button id="explain" type="button">Explain</button>
-      <p class="demos"><span class="hint">Try an example:</span> <span class="demos" id="examples"></span></p>
+      <p class="demos"><span class="hint">Just looking? Try one:</span> <span class="demos" id="examples"></span></p>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -77,10 +79,19 @@
         </div>
       </details>
     </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real transaction">
+      <figcaption class="sample-tag">Example, not your transaction</figcaption>
+      <p class="sample-big bad">🛑 Do not sign this</p>
+      <p>A site called it a “claim”. This is what it really does:</p>
+      <ul><li><strong>Lets an app spend</strong><span><strong class="bad">ALL your KOIN</strong></span></li><li><strong>For how long</strong><span>Until you cancel it</span></li></ul>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
       <div id="verdict" class="answer"></div>
+      <h3>Warnings</h3>
+      <ul id="findings" class="findings"></ul>
       <h2>What it does</h2>
       <ol id="operations" class="findings"></ol>
       <div id="result-box" hidden>
@@ -88,8 +99,6 @@
         <p id="receipt"></p>
         <ul id="events" class="notes"></ul>
       </div>
-      <h3>Warnings</h3>
-      <ul id="findings" class="findings"></ul>
       <details>
         <summary>Transaction details</summary>
         <table><tbody id="header-rows"></tbody></table>

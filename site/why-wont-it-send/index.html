@@ -20,6 +20,7 @@
   <meta name="description" content="One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="reasons.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -56,6 +57,7 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Why won't it send?">
+      <h2>Why is my send stuck?</h2>
       <div class="form">
         <label for="address">Koinos address</label>
         <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
@@ -73,6 +75,14 @@
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" hidden></div>
       <ul id="findings" class="findings" hidden></ul>
+
+      <h3>It is almost always one of these three</h3>
+      <ul class="reasons">
+        <li><span class="reason-pic" aria-hidden="true">⏳</span><strong>One is still on its way</strong><span>Wait about a minute. Do not send again yet.</span></li>
+        <li><span class="reason-pic" aria-hidden="true">🪫</span><strong>Not enough Mana</strong><span>Mana is the free fuel your KOIN makes. It refills by itself.</span></li>
+        <li><span class="reason-pic" aria-hidden="true">🔒</span><strong>The wallet is locked or hidden</strong><span>Open Kondor, type your password there, and look for its window.</span></li>
+      </ul>
+      <p class="hint">The check above looks at the first two. The third one only you can see.</p>
 
       <div class="send-wallet-checks">
         <h3>Still stuck? Check the wallet</h3>

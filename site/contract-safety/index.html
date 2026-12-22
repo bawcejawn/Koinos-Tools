@@ -46,24 +46,27 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Paste a contract address, or tap one of the examples.</li>
+      <li>Paste a contract address, or press one of the examples.</li>
       <li>Press <strong>Check</strong>.</li>
       <li>Read the five answers. A red <strong>Yes</strong> means someone holds that power: find out who before you approve or deposit.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Contract safety check">
+      <h2>Can I trust this contract?</h2>
+      <div class="try-it">
+      <div>
+      <div class="form">
+        <label for="address">Contract address <span class="hint">(a token, pool, game or vault)</span></label>
+        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
+        <button id="check" type="button">Check</button>
+      </div>
       <div class="demos" id="demos">
-        <span class="hint">Try:</span>
+        <span class="hint">Just looking? Try one:</span>
         <button type="button" class="secondary" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK">KOIN</button>
         <button type="button" class="secondary" data-demo="12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh">A token that can mint (vUSDT)</button>
         <button type="button" class="secondary" data-demo="1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC">A sealed token (EGG)</button>
         <button type="button" class="secondary" data-demo="1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis">A staking pool</button>
-      </div>
-      <div class="form">
-        <label for="address">Contract address</label>
-        <input id="address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
-        <button id="check" type="button">Check</button>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -73,6 +76,14 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
+      </div>
+      <figure class="sample" data-until="result" aria-label="An example answer, not a real contract">
+        <figcaption class="sample-tag">Example, not a real contract</figcaption>
+        <p class="sample-big bad">Careful: someone can pause it</p>
+        <p>You could be stuck inside. Find out who before you deposit.</p>
+        <ul><li><strong>Make more coins?</strong><span>Not found</span></li><li><strong>Pause it?</strong><span><strong class="bad">Yes</strong></span></li><li><strong>Block wallets?</strong><span>Not found</span></li><li><strong>Change its code?</strong><span><strong class="warn">Yes, by its key</strong></span></li></ul>
+      </figure>
+      </div>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <div id="result" class="safety" hidden>
         <p id="verdict" class="safety-verdict"></p>

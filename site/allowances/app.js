@@ -185,6 +185,7 @@ function render(view) {
   // Someone else's wallet: looking is fine, cancelling is not possible, so offer the person's own.
   const otherWallet = Boolean(state.connected && state.connected !== view.owner);
   el.cancelTools.hidden = !open.length || !canRevoke();
+  document.getElementById('connect-row').hidden = otherWallet || !open.length || canRevoke();
   el.table.hidden = !view.rows.length;
   // Some reads failed, were cut short or are not possible on this node: never a green "nothing to do".
   const gaps = coverageGaps(view);
@@ -200,7 +201,7 @@ function render(view) {
     mood: unlimited ? 'bad' : open.length || gaps.any ? 'warn' : 'good',
     next: otherWallet ? [{ label: '👛 Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
       ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
-      : [{ label: '👛 Connect Kondor to cancel', primary: true, onClick: () => document.getElementById('connect')?.click() }],
+      : [], // not connected: the Connect button right below
   });
   if (state.busy) el.report.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   for (const [i, row] of view.rows.entries()) {
