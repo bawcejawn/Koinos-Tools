@@ -103,7 +103,10 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#address', EGG);
     await page.click('#check');
     await page.waitForFunction(() => /could not read/.test(document.querySelector('#verdict').textContent));
-    assert.equal(await page.locator('.safety-q.unknown').count(), 4);
+    // One card for everything unread, and the one about replacing its code.
+    assert.equal(await page.locator('.safety-q.unknown').count(), 1);
+    assert.match(await page.textContent('.safety-q.unknown'), /make more coins, pause it, block wallets or take coins out\?[\s\S]*Unknown[\s\S]*not read this code yet/);
+    assert.equal(await page.locator('.safety-q').count(), 2);
     assert.match(await page.textContent('#notes'), /changed since our whole-chain scan/);
     assert.deepEqual(seen.errors, []);
     await page.close();
