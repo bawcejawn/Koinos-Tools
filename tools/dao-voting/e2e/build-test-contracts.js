@@ -1,7 +1,7 @@
 // Builds the DAO voting end-to-end test's TEST ONLY contracts with the DAO's own pinned compiler, under
 // contract/build/test-contracts (git-ignored). Never deployed anywhere but a local test chain.
-//  - fast-dao: the real DAO source with one change, an hour lasting one second (a day = 24 s), so the test
-//    can reach the end of a vote. Its fingerprint differs, so the page code never accepts it.
+//  - fast-dao: the real DAO source with an hour lasting one second (a day = 24 s), so the test can reach the end
+//    of a vote, and a late-vote window of 12 s that may move the end at most 6 s past the first end. Its fingerprint differs, so the page code never accepts it.
 //  - reenter-wallet, fee-token, relay: the escrow's attack contracts (tools/escrow/e2e/contracts).
 //  - evil-token: a token that, inside its own transfer, tries calls of the test's choice (e2e/contracts/evil-token).
 import { execFileSync } from 'node:child_process';
@@ -13,6 +13,8 @@ const CONTRACT = fileURLToPath(new URL('../contract/', import.meta.url));
 const ATTACKS = fileURLToPath(new URL('../../escrow/e2e/contracts/', import.meta.url));
 const OWN = fileURLToPath(new URL('./contracts/', import.meta.url));
 export const FAST_HOUR = 'const HOUR_MS: u64 = 1000; // TEST ONLY fast clock';
+export const FAST_LATE = 'const LATE_MS: u64 = 12 * HOUR_MS; // TEST ONLY: 12 s';
+export const FAST_MOST = 'const MAX_EXTEND_MS: u64 = 6 * HOUR_MS; // TEST ONLY: 6 s';
 
 function compile(dir, name) {
   const out = join(dir, `${name}.wasm`);
@@ -29,7 +31,11 @@ export function buildFastDao() {
   const src = readFileSync(file, 'utf8');
   const hour = 'const HOUR_MS: u64 = 3600 * 1000;';
   if (!src.includes(hour)) throw new Error('DaoVoting.ts no longer has the HOUR_MS line the fast test build changes');
-  writeFileSync(file, src.replace(hour, FAST_HOUR));
+  // the late-vote window and the 72-hour limit, made wide and short enough to hit with real blocks: 12 s and 6 s
+  const late = 'const LATE_MS: u64 = HOUR_MS;';
+  const most = 'const MAX_EXTEND_MS: u64 = 72 * HOUR_MS;';
+  if (!src.includes(late) || !src.includes(most)) throw new Error('DaoVoting.ts no longer has the LATE_MS / MAX_EXTEND_MS lines the fast test build changes');
+  writeFileSync(file, src.replace(hour, FAST_HOUR).replace(late, FAST_LATE).replace(most, FAST_MOST));
   return compile(dir, 'fast-dao');
 }
 

@@ -22,14 +22,20 @@ import {
 import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { DAO_VOTING_ABI, ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-dao-voting/2';
+export const TEMPLATE = 'koinos-tools-dao-voting/3';
 // SHA-256 of every DAO voting build this repo published -> template name (the newest = contract/wasm.sha256).
 // The one-contract-per-DAO build /1 never went to mainnet and was replaced by this shared one.
 export const TEMPLATE_CODE = Object.freeze({
   // Audit 2026-12-10 (AB-125): initialize in the upload transaction refuses an address holding data, and records a
   // set-up proof the pages check. Never deployed, so the name stays and the old build (0f575740…) is dropped.
-  'd8555817ba76e2015d90d4f597351d683870f7963eb0caf90a5284462979a643': TEMPLATE,
+  // /2 (d8555817…) never went to mainnet and is dropped: a vote bought in its last block could change the result and
+  // be sold right after. /3: a late change of result adds an hour (at most 72), no withdrawing in the last hour, and
+  // votes stay locked 24 hours after the end.
+  'e25346f2dbf46da0035738a8f61c15dbf5791bce771ba52a6c7c7677552b0881': TEMPLATE,
 });
+export const LATE_MS = 3600 * 1000;
+export const HOLD_MS = 24 * 3600 * 1000;
+export const MAX_EXTEND_MS = 72 * 3600 * 1000;
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // The shared DAO contract on each network (Carl uploads it once on mainnet with Kondor).
 export const DEPLOYMENTS = Object.freeze({ mainnet: null });
@@ -72,6 +78,7 @@ export function normalizeProposal(p = {}) {
     link: p.link ?? '',
     start: Number(p.start ?? 0),
     end: Number(p.end ?? 0),
+    firstEnd: Number(p.first_end ?? p.end ?? 0),
     yes: BigInt(p.yes ?? 0),
     no: BigInt(p.no ?? 0),
     abstain: BigInt(p.abstain ?? 0),
@@ -143,6 +150,7 @@ export function describeSettings(s, meta) {
     s.proposalThreshold > 0n ? `To start a vote you need to hold at least ${amount(s.proposalThreshold)}.` : 'Any holder can start a vote.',
     `A vote lasts ${s.minDays === s.maxDays ? `${s.minDays}` : `${s.minDays} to ${s.maxDays}`} days. It counts only if at least ${amount(s.quorum)} vote (yes, no and abstain together).`,
     s.passBps >= 10000 ? 'It passes only if some vote yes and nobody votes no.' : `It passes when yes is more than ${s.passBps / 100}% of yes + no.`,
+    'A vote in the last hour that changes the result makes voting an hour longer (at most 72 hours), so the other side can answer. Locked tokens stay locked in the last hour and for 24 hours after the end.',
     // audit AB-002: the contract can't stop a token whose own code lets its owner move or freeze balances
     'Nobody can change these rules, and nobody can move the locked tokens except back to their owners, unless the token\'s own code lets its owner move or freeze balances.',
   ];
@@ -161,8 +169,14 @@ export function describeProposal(p, settings, meta, now = Date.now()) {
   if (p.link) lines.push(`More: ${plain(p.link)}`);
   let status;
   if (now < p.start) status = `Voting starts in ${timeLeft(p.start - now)} (${utc(p.start)}).`;
-  else if (now < p.end) status = `Voting is open for ${timeLeft(p.end - now)} more (until ${utc(p.end)}).`;
-  else status = { passed: 'Passed.', rejected: 'Rejected.', 'turnout too low': 'Did not count: not enough tokens voted.' }[p.result] ?? 'Ended.';
+  else if (now < p.end) {
+    status = `Voting is open for ${timeLeft(p.end - now)} more (until ${utc(p.end)}).`;
+    if (p.firstEnd && p.end > p.firstEnd) status += ' Voting got longer: a late vote changed the result, so the other side gets an hour to answer.';
+  }
+  else {
+    status = { passed: 'Passed.', rejected: 'Rejected.', 'turnout too low': 'Did not count: not enough tokens voted.' }[p.result] ?? 'Ended.';
+    if (now < p.end + HOLD_MS) status += ` Locked tokens come back from ${utc(p.end + HOLD_MS)}.`;
+  }
   return { status, lines };
 }
 
@@ -290,6 +304,8 @@ export function checkDaoAction({ action, network, verified = [], allowUnverified
   if (expect?.title !== undefined && expect.title !== proposal.title) throw new Error('This proposal is not the one you were shown. Read it again. Nothing was sent.');
   if (action === 'withdraw') {
     if (!ballot || ballot.locked === 0n) throw new Error('You have no tokens locked on this proposal. Nothing was sent.');
+    if (now < proposal.end && now + LATE_MS >= proposal.end) throw new Error('In the last hour of a vote, locked tokens stay until it ends. Nothing was sent.');
+    if (now >= proposal.end && now < proposal.end + HOLD_MS) throw new Error(`Votes stay locked for 24 hours after voting ends: you can take your tokens back from ${utc(proposal.end + HOLD_MS)}. Nothing was sent.`);
     return 0;
   }
   if (now < proposal.start) throw new Error('Voting on this proposal has not started yet. Nothing was sent.');

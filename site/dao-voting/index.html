@@ -41,7 +41,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>One shared voting contract where any community makes its own DAO for its token. Holders start yes/no votes; you vote by locking tokens, and take them back when it ends.</p>
+        <p>One shared voting contract where any community makes its own DAO for its token. Holders start yes/no votes; you vote by locking tokens, and take them back a day after it ends.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -56,7 +56,7 @@
       <li><strong>New community?</strong> Make your own DAO in step 2: pick your token and the rules. One cheap transaction.</li>
       <li>Type your community's DAO number (or open a shared link) and press <strong>Open</strong>. <strong>All DAOs</strong> lists them.</li>
       <li><strong>Vote:</strong> pick yes, no or abstain, type how many tokens to lock, press <strong>Vote</strong>.</li>
-      <li><strong>When it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
+      <li><strong>A day after it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
       <li><strong>Start a vote:</strong> fill in <em>Start a vote</em>.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote or a proposal in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
@@ -198,7 +198,7 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The DAO is an AssemblyScript contract (<code>koinos-tools-dao-voting/2</code>), MIT licensed, one shared
+      <p>The DAO is an AssemblyScript contract (<code>koinos-tools-dao-voting/3</code>), MIT licensed, one shared
         contract that holds every community's DAO, each under its own number. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
         The build is reproducible: its tests
         rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
@@ -206,8 +206,10 @@
         fixes its rules for good; the creator gets no powers. <code>propose</code> needs the proposer's signature and at least
         <code>proposal_threshold</code> tokens. <code>vote</code> pulls exactly <code>add</code> tokens from the voter
         (a token that delivers less is refused) and counts every locked token as one vote; the choice can change
-        while voting is open. <code>withdraw</code> before the end needs the voter and removes the vote; after the end
-        anyone may send a voter's tokens back to that voter, and the vote stays counted. The result after the end:
+        while voting is open. <code>withdraw</code> before the last hour needs the voter and removes the vote; from 24 hours after the end
+        anyone may send a voter's tokens back to that voter, and the vote stays counted. A vote in the last hour that
+        changes the result moves the end to an hour later (at most 72 hours past the first end); after that limit such a
+        vote is refused. The result after the end:
         turnout too low when yes + no + abstain is under <code>quorum</code>, else passed when
         yes &times; 10000 &gt; (yes + no) &times; <code>pass_bps</code> (with <code>pass_bps</code> 10000: some yes
         and no "no" at all). The proposal threshold checks the proposer's balance when they propose; it

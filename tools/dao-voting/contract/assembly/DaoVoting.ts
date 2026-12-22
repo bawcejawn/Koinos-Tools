@@ -1,4 +1,4 @@
-// Koinos Tools shared DAO voting (template "koinos-tools-dao-voting/2"). MIT licensed.
+// Koinos Tools shared DAO voting (template "koinos-tools-dao-voting/3"). MIT licensed.
 //
 // ONE contract holds every DAO (Carl, 2026-12-08): it is uploaded once, then anyone makes a DAO in it with one
 // cheap call (create_dao), instead of paying to upload a contract per DAO. Each DAO has its own number, token and
@@ -8,8 +8,13 @@
 //  - To vote, a holder LOCKS tokens in the proposal: the vote counts exactly the tokens locked. Locked tokens
 //    can't be moved to another wallet and voted again, so nobody can vote twice with the same tokens.
 //  - A voter can change yes / no / abstain and add more tokens while voting is open. Withdrawing before the
-//    end takes the tokens AND the vote back. After the end, withdrawing returns the tokens and the vote stays
-//    counted in the final result.
+//    last hour takes the tokens AND the vote back. From 24 hours after the end, withdrawing returns the tokens and
+//    the vote stays counted in the final result.
+//  - Late votes (/3): a vote in the last hour that changes the result (passed or not) moves the end to an hour
+//    from then, at most 72 hours past the first end, so the other side always gets an hour to answer. Once the end
+//    can't move any more, a vote that would change the result in the last hour is refused. In the last hour locked
+//    tokens can't be taken back, and every vote stays locked 24 hours after the end, so tokens bought to swing a
+//    vote can't be sold right after it.
 //  - Result after the end: "turnout too low" unless yes + no + abstain reach `quorum`; otherwise "passed" when
 //    yes is more than `pass_bps` / 10000 of yes + no (5000 = a simple majority), else "rejected".
 //  - Every locked token is booked to one DAO, proposal and voter, and only ever goes back to that voter. DAOs
@@ -26,7 +31,7 @@
 import { System, Storage, Protobuf, Arrays, authority } from "@koinos/sdk-as";
 import { dao } from "./proto";
 
-export const TEMPLATE = "koinos-tools-dao-voting/2";
+export const TEMPLATE = "koinos-tools-dao-voting/3";
 
 const YES: u32 = 1;
 const NO: u32 = 2;
@@ -42,6 +47,9 @@ const HOUR_MS: u64 = 3600 * 1000;
 const DAY_MS: u64 = 24 * HOUR_MS;
 const MAX_START_DELAY_HOURS: u32 = 168;
 const MAX_LIST: u32 = 50;
+const LATE_MS: u64 = HOUR_MS;            // a result change in the last hour moves the end to an hour from then
+const MAX_EXTEND_MS: u64 = 72 * HOUR_MS;  // but never more than 72 hours past the first end
+const HOLD_MS: u64 = DAY_MS;              // votes stay locked this long after the end
 
 const BALANCE_OF: u32 = 0x5c721497;
 const TRANSFER: u32 = 0x27f576ca;
@@ -205,14 +213,27 @@ export class DaoVoting {
       // yes + no + abstain can't overflow: _tally refuses any vote that would make it
       const total = p.yes + p.no + p.abstain;
       if (total < s.quorum || total == 0) p.result = LOW_TURNOUT;
-      else {
-        // passed when yes / (yes + no) > pass_bps / 10000, that is yes * 10000 > (yes + no) * pass_bps;
-        // 10000 means everyone: passed only with some yes and no "no" at all
-        if (s.pass_bps >= 10000) p.result = p.yes > 0 && p.no == 0 ? PASSED : REJECTED;
-        else p.result = this._moreThan(p.yes, 10000, p.yes + p.no, u64(s.pass_bps)) ? PASSED : REJECTED;
-      }
+      else p.result = this._passes(p, s) ? PASSED : REJECTED;
     }
     return p;
+  }
+
+  // would these votes pass if voting ended now? passed when yes / (yes + no) > pass_bps / 10000, that is
+  // yes * 10000 > (yes + no) * pass_bps; 10000 means everyone: passed only with some yes and no "no" at all
+  _passes(p: dao.proposal, s: dao.dao_record): bool {
+    const total = p.yes + p.no + p.abstain;
+    if (total < s.quorum || total == 0) return false;
+    if (s.pass_bps >= 10000) return p.yes > 0 && p.no == 0;
+    return this._moreThan(p.yes, 10000, p.yes + p.no, u64(s.pass_bps));
+  }
+
+  // a vote in the last hour that changes passed / not passed moves the end to an hour from then (at most 72 h past
+  // the first end); once the end can't give the other side a full hour, such a vote is refused
+  _lateChange(p: dao.proposal, before: bool, after: bool, now: u64): void {
+    if (before == after || now + LATE_MS <= p.end) return;
+    const to = now + LATE_MS;
+    System.require(to <= p.first_end + MAX_EXTEND_MS, "voting is closing: this vote would change the result too late to give the other side time");
+    if (to > p.end) p.end = to;
   }
 
   // a * b > c * d for u64 values, without overflow (b and d are at most 10000)
@@ -369,6 +390,7 @@ export class DaoVoting {
     p.link = args.link;
     p.start = now + u64(args.start_delay_hours) * HOUR_MS;
     p.end = p.start + u64(args.days) * DAY_MS;
+    p.first_end = p.end;
     p.created_at = now;
     s.proposal_count = p.id;
     this.daos.put(idKey(s.id), s);
@@ -388,6 +410,7 @@ export class DaoVoting {
     System.require(isAddress(args.voter) && !Arrays.equal(args.voter, this.contractId), "voter must be a Koinos address");
     System.require(args.choice >= YES && args.choice <= ABSTAIN, "choice must be 1 (yes), 2 (no) or 3 (abstain)");
     this._requireAuthority(args.voter, "voter");
+    const before = this._passes(p, s);
 
     const key = ballotKey(s.id, p.id, args.voter);
     const b = this.ballots.get(key)!;
@@ -402,6 +425,7 @@ export class DaoVoting {
     b.locked += args.add;
     b.weight = b.locked;
     this._tally(p, b.choice, b.weight);
+    this._lateChange(p, before, this._passes(p, s), now);
     this.proposals.put(proposalKey(s.id, p.id), p);
     this.ballots.put(key, b);
     this._exit();
@@ -420,7 +444,9 @@ export class DaoVoting {
     const now = this._now();
     const amount = b.locked;
     if (now < p.end) {
-      // before the end only the voter can do this, and the vote goes too
+      // before the end only the voter can do this, and the vote goes too; never in the last hour, so a big vote
+      // can't leave in the final block and a free vote-then-withdraw loop can't keep moving the end
+      System.require(now + LATE_MS < p.end, "in the last hour of a vote, locked tokens stay until it ends");
       this._requireAuthority(args.voter, "voter");
       this._untally(p, b.choice, b.weight);
       if (b.weight > 0) p.voters -= 1;
@@ -428,7 +454,8 @@ export class DaoVoting {
       b.weight = 0;
       this.proposals.put(proposalKey(s.id, p.id), p);
     }
-    // after the end anyone may send a voter's tokens back to that voter; the vote stays counted
+    // from 24 hours after the end anyone may send a voter's tokens back to that voter; the vote stays counted
+    else System.require(now >= p.end + HOLD_MS, "votes stay locked for 24 hours after voting ends");
     b.locked = 0;
     this.ballots.put(key, b);
     this._push(s.token, args.voter, amount);

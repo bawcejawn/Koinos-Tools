@@ -3,7 +3,7 @@
 // file, and tools/dao-voting/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/dao-voting/contract';
-export const TITLE = 'Koinos Tools shared DAO voting (koinos-tools-dao-voting/2)';
+export const TITLE = 'Koinos Tools shared DAO voting (koinos-tools-dao-voting/3)';
 export const PACKAGE = 'dao';
 export const CLASS = 'DaoVoting';
 export const NAME = 'dao-voting';
@@ -43,7 +43,7 @@ export const MESSAGES = {
   proposal: [
     [1, 'id', 'uint64'], [2, 'proposer', 'address'], [3, 'title', 'string'], [4, 'link', 'string'],
     [5, 'start', 'uint64'], [6, 'end', 'uint64'], [7, 'yes', 'uint64'], [8, 'no', 'uint64'], [9, 'abstain', 'uint64'],
-    [10, 'voters', 'uint32'], [11, 'result', 'uint32'], [12, 'created_at', 'uint64'], [13, 'dao', 'uint64'],
+    [10, 'voters', 'uint32'], [11, 'result', 'uint32'], [12, 'created_at', 'uint64'], [13, 'dao', 'uint64'], [14, 'first_end', 'uint64'],
   ],
   // choice: 1 = yes, 2 = no, 3 = abstain
   vote_args: [[1, 'dao', 'uint64'], [2, 'proposal', 'uint64'], [3, 'voter', 'address'], [4, 'choice', 'uint32'], [5, 'add', 'uint64']],
@@ -67,8 +67,8 @@ export const METHODS = [
   ['initialize', 'empty_object', 'empty_object', false, 'Once, in the upload transaction: refuses an address that holds data from other code, and records the set-up (AB-125)'],
   ['create_dao', 'create_args', 'dao_record', false, 'Make a new DAO with fixed rules (signed by its creator, who gets no special powers)'],
   ['propose', 'propose_args', 'proposal', false, 'Holders of at least the threshold: start a yes/no vote'],
-  ['vote', 'vote_args', 'ballot', false, 'Lock tokens on a proposal and vote yes, no or abstain (change it any time while voting is open)'],
-  ['withdraw', 'voter_args', 'ballot', false, 'Take your locked tokens back (before the end this also takes your vote back)'],
+  ['vote', 'vote_args', 'ballot', false, 'Lock tokens on a proposal and vote yes, no or abstain (change it while voting is open; a change of result in the last hour adds an hour, up to 72 hours)'],
+  ['withdraw', 'voter_args', 'ballot', false, 'Take your locked tokens back: before the last hour (this also takes your vote back), or from 24 hours after the end'],
 ];
 
 export const EVENTS = {

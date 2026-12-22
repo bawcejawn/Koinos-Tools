@@ -23,7 +23,7 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/airdrop-claims` (Airdrop claims) | `856af71a…` | no | Passed on 2026-12-22 (build 6). Carl's upload, with his separate upgrade wallet (upgradeable openly: 2-day notice) |
 | `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | Passed on 2026-12-22 for the site's own basket: Carl's upload, with his upgrade wallet. Baskets other people make are sealed, and wait for the next version |
 | `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5) | **live**: Carl's own station runs /3 (`d4533ced…`) since 2026-12-19; /5 not yet | /5 passed on 2026-12-22: Carl announces it, waits 2 days, then uploads it to his own station with his upgrade wallet. Every new station is sealed and gives Koinos Tools 10% of each sale |
-| `tools/dao-voting` (DAO voting) | `d8555817…` | no | Passed on 2026-12-22. Carl's upload once he says yes to its permanent limits, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
+| `tools/dao-voting` (DAO voting) | `e25346f2…` | no | `/3` (late-vote rules) waits for its audit; `/2` (`d8555817…`) is dropped and never goes up. Carl's upload once he says yes to its permanent limits, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
 | `tools/token-lock` (Token lock and staking) | `6198abf0…` | each person uploads their own | Passed on 2026-12-22. Each person uploads their own from the page |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
 | `tools/token-launch/splitter-contract` (Tax splitter) | `d39acf27…` | no, the page's mainnet switch is off | Passed on 2026-12-22. Waits for the new launch token version and Carl's own audit |
@@ -200,7 +200,7 @@ not on the verified list unless you tick a risk box, and third parties never can
 
 ### DAO voting (shared contract, 2026-12-08)
 
-Carl chose one shared DAO contract (template `koinos-tools-dao-voting/2`) instead of one upload per DAO: it is
+Carl chose one shared DAO contract (template `koinos-tools-dao-voting/3`) instead of one upload per DAO: it is
 uploaded once, then anyone makes a DAO in it for about 1 KOIN of Mana. Same voting rules as `/1` (which never
 went to mainnet), with every proposal and ballot keyed by its DAO number. Retested end to end (two DAOs on one
 token kept apart, an evil-token DAO that tries to move other DAOs' tokens or call back in, a DAO on real KOIN,

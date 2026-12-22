@@ -101,8 +101,21 @@ test('a vote counts only after its tokens arrived; a withdraw clears the ballot 
   const w = body('withdraw');
   assert.ok(w.lastIndexOf('this.ballots.put(') > 0 && w.indexOf('this._push(') > w.lastIndexOf('this.ballots.put('), 'withdraw: ballot cleared before push');
   // before the end only the voter may withdraw, and the vote goes too
-  assert.match(src, /if \(s\.pass_bps >= 10000\) p\.result = p\.yes > 0 && p\.no == 0 \? PASSED : REJECTED;/, '100% means nobody voted no');
-  assert.match(body('withdraw'), /if \(now < p\.end\) \{\s*\/\/[^\n]*\n\s*this\._requireAuthority\(args\.voter, "voter"\);\s*this\._untally/);
+  assert.match(src, /if \(s\.pass_bps >= 10000\) return p\.yes > 0 && p\.no == 0;/, '100% means nobody voted no');
+  assert.match(body('withdraw'), /if \(now < p\.end\) \{(\s*\/\/[^\n]*\n)+\s*System\.require\(now \+ LATE_MS < p\.end, [^\n]*\n\s*this\._requireAuthority\(args\.voter, "voter"\);\s*this\._untally/);
+});
+
+test('late votes: a change of result in the last hour adds an hour (at most 72), then is refused; tokens stay 24 hours', () => {
+  const v = body('vote');
+  assert.ok(v.indexOf('const before = this._passes(p, s)') > 0 && v.indexOf('const before') < v.indexOf('this._tally('), 'result read before the vote');
+  assert.ok(v.indexOf('this._lateChange(p, before, this._passes(p, s), now)') > v.indexOf('this._tally('), 'late change checked after counting');
+  assert.ok(v.indexOf('this._lateChange(') < v.indexOf('this.proposals.put('), 'before the proposal is saved');
+  assert.match(src, /const LATE_MS: u64 = HOUR_MS;/);
+  assert.match(src, /const MAX_EXTEND_MS: u64 = 72 \* HOUR_MS;/);
+  assert.match(src, /const HOLD_MS: u64 = DAY_MS;/);
+  assert.match(src.slice(src.indexOf('  _lateChange(p: dao.proposal'), src.indexOf('  _event(')), /System\.require\(to <= p\.first_end \+ MAX_EXTEND_MS,/);
+  assert.match(body('propose'), /p\.first_end = p\.end;/);
+  assert.match(body('withdraw'), /else System\.require\(now >= p\.end \+ HOLD_MS, "votes stay locked for 24 hours after voting ends"\);/);
 });
 
 test('actions for a person accept only a direct call or the person\'s own smart wallet, never another contract', () => {
