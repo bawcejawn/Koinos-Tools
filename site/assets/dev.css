@@ -50,3 +50,6 @@
 .dev-badges { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
 .dev-badges li { border: 1px solid var(--border); border-radius: 999px; padding: .2rem .8rem; background: var(--card); color: var(--muted); }
 .dev-badges li.won { background: var(--good-soft); border-color: var(--good-line); color: var(--good); font-weight: 700; }
+
+/* Long addresses in findings never push a phone page wide */
+.findings li { overflow-wrap: anywhere; }

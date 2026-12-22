@@ -20,6 +20,7 @@
   <meta name="description" content="Checks a contract before upload for the Koinos traps we found (1 KB system buffer, authority checks, allowances that survive sealing), with plain fixes.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -49,6 +50,7 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
+      <li>New here? Press <strong>Try an example with mistakes</strong> to see what it catches.</li>
       <li>Paste your contract's <strong>.ts</strong> files (or open them), then press <strong>Check the code</strong>.</li>
       <li>Fix every red and orange line. Blue lines are things to look at once.</li>
       <li>Open your built <strong>.wasm</strong> file to see if the chain can run it and what the upload costs.</li>
@@ -56,11 +58,13 @@
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. Your code is checked inside this page and is never sent anywhere.</p>
 
-    <section class="predeploy" aria-label="Pre-deploy checklist">
+    <section class="viewer-app predeploy" aria-label="Pre-deploy checklist">
+      <h2>Is your contract ready to upload?</h2>
       <div class="predeploy-part">
         <h3>1. Your code</h3>
         <label for="source">Contract code (AssemblyScript, the Koinos SDK)</label>
-        <textarea id="source" rows="10" spellcheck="false" autocomplete="off" placeholder="import { System } from &quot;@koinos/sdk-as&quot;; ..."></textarea>
+        <p class="dev-row"><button id="example-source" type="button">Try an example with mistakes</button> <span class="hint">or paste your own:</span></p>
+        <textarea id="source" rows="6" spellcheck="false" autocomplete="off" placeholder="import { System } from &quot;@koinos/sdk-as&quot;; ..."></textarea>
         <div class="form">
           <label for="source-files">Or open .ts files</label>
           <input id="source-files" type="file" accept=".ts,.txt" multiple>

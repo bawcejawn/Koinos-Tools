@@ -70,7 +70,7 @@ test('the README documents every export and the A Few Pools provenance', async (
 
 test('package.json runs the end-to-end test, and full-check runs that script', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.scripts['test:koilib-fixes'], 'node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js');
+  assert.equal(pkg.scripts['test:koilib-fixes'], 'node --test tools/koilib-fixes/e2e/koilib-fixes.e2e.js tools/koilib-fixes/e2e/page.e2e.js');
   assert.equal(pkg.dependencies.koilib, '10.0.0', 'the fixes are written for koilib 10.0.0 exactly');
   assert.ok(fullCheckRunsScript('test:koilib-fixes'), 'npm run full-check runs test:koilib-fixes');
 });

@@ -100,3 +100,12 @@ async function roll() {
 
 ui.check.addEventListener('click', roll);
 if (ui.height.value) roll();
+
+// ---------- three jobs, one at a time ----------
+const PARTS = ['game-night', 'secret-moves', 'fair-dice'];
+function showPart(id) {
+  for (const part of PARTS) $(part).hidden = part !== id;
+  for (const b of document.querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === id));
+}
+for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('click', () => showPart(b.dataset.show));
+if (params.get('block') && !params.get('night')) showPart('fair-dice'); // a shared roll opens its own part

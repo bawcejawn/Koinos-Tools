@@ -30,6 +30,8 @@ test('fair-game-helpers page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site, answers: {} });
     await page.goto(base);
+    assert.ok(await page.locator('#fair-dice').isHidden(), 'one job at a time');
+    await page.click('[data-show="secret-moves"]');
     await page.fill('#move', 'rock');
     await page.click('#lock');
     await page.waitForSelector('#locked:not([hidden])');
@@ -61,6 +63,7 @@ test('fair-game-helpers page', { timeout: 5 * 60_000 }, async (t) => {
       'block_store.get_blocks_by_height': (p) => ({ block_items: [{ block_id: BLOCK, block_height: p.ancestor_start_height }] }),
     } });
     await page.goto(base);
+    await page.click('[data-show="fair-dice"]');
     await page.click('#future');
     await page.waitForFunction(() => document.querySelector('#height').value === '1020');
     await page.click('#check');

@@ -5,6 +5,7 @@
 
 import { createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { checkSource, readWasm, uploadCost, readAccount, learnedUrl, REFERENCE_PRICES, MAX_SOURCE } from '../lib/tools/predeploy-check/src/predeploy-check.js';
+import { EXAMPLE_SOURCE } from '../lib/tools/predeploy-check/src/example.js';
 import { plainError } from '../assets/errors.js';
 import { nice, report } from '../assets/viewer.js';
 
@@ -206,6 +207,12 @@ async function checkAccount() {
 }
 
 ui.checkSource.addEventListener('click', showSource);
+$('example-source').addEventListener('click', () => {
+  state.files = [];
+  ui.source.value = EXAMPLE_SOURCE;
+  showSource();
+  ui.sourceResult.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
 ui.files.addEventListener('change', async () => {
   try {
     state.files = await readFiles(ui.files.files ?? []);

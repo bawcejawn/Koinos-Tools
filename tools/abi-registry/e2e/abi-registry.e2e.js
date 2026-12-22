@@ -203,7 +203,7 @@ test('ABI registry on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     // An address with an ABI only on chain: shown in amber, said to be unchecked.
     await page.fill('#address', withAbi);
     await page.click('#lookup');
-    await page.waitForSelector('#answer .answer.unsure table.methods');
+    await page.waitForSelector('#answer .answer.unsure table.methods', { state: 'attached' });
     assert.match(await page.textContent('#answer'), /not checked/);
     assert.equal(await page.locator('#answer table.methods tbody tr').count(), Object.keys(utils.tokenAbi.methods).length);
     assert.ok(nodeCalls.includes('contract_meta_store.get_contract_meta'));

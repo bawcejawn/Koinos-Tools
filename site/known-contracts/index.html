@@ -20,6 +20,7 @@
   <meta name="description" content="Names and code fingerprints of well-known Koinos contracts, in one open file anyone can read.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -47,16 +48,22 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Paste an address, or type a name like <code>A Few Pools</code>, in the box below.</li>
-      <li>Read the name, project and fingerprint of each match.</li>
+      <li>Read who made it and what it is.</li>
       <li>Read <strong>What its code can do</strong>: mint, pause, block wallets, hidden functions. Any mainnet contract address works, even ones not on the list.</li>
       <li>Click <strong>Check against the chain</strong> to see if each contract still runs the listed code.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h2>Look up a contract</h2>
+    <section class="viewer-app dev-app" aria-label="The tool">
+    <h2>Who is behind this address?</h2>
     <div class="form">
-      <label for="query">Address, name or project</label>
+      <label for="query">Paste an address, or type a name</label>
       <input id="query" type="text" placeholder="1... or a name" autocomplete="off" spellcheck="false">
+      <div class="actions dev-row"><span>Try:</span>
+        <button type="button" class="chip" data-try="17JXKTCKbhAemkUnU7414frEXBj2X6DebR">17JXK…DebR</button>
+        <button type="button" class="chip" data-try="KoinDX">KoinDX</button>
+        <button type="button" class="chip" data-try="1KD9Es7LBBjA1FY3ViCgQJ7e6WH1ipKbhz">1KD9E…Kbhz</button>
+      </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -71,10 +78,11 @@
         </div>
         <p class="hint">These contracts are on Koinos mainnet. A test chain shows every one as "not on this chain".</p>
       </details>
-      <button id="check" type="button">Check against the chain</button>
+      <button id="check" type="button" class="secondary">Check against the chain</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="list" class="cards"></div>
+    </section>
     <p><a href="code-audit.json" download>Download the code audit of every contract (code-audit.json)</a>, format koinos-code-audit/1.</p>
     <p><a href="mainnet.json" download>Download the list (mainnet.json)</a>. The format: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/known-contracts">koinos-known-contracts/1</a>.</p>
 
