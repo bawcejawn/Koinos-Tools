@@ -71,7 +71,8 @@ export async function rpc(url, method, params, { fetchFn = globalThis.fetch, tim
       if (!res.ok) throw new Error(`the node answered HTTP ${res.status}`);
       const body = await res.json();
       if (body?.error) throw new Error(`the node said: ${String(body.error.message ?? body.error.data ?? 'error').slice(0, 200)}`);
-      return body?.result ?? {};
+      if (!body || typeof body !== 'object' || !('result' in body)) throw new Error('the node sent an answer with no result'); // not "empty": a lost answer must never read as 0
+      return body.result ?? {};
     } catch (e) {
       if (e?.name === 'AbortError') throw new Error(`no answer from the node within ${timeoutMs / 1000} seconds`);
       throw e;
@@ -106,11 +107,15 @@ export async function readToken(url, token, options = {}) {
   await addressBytes(token);
   const empty = new Uint8Array(0);
   let supplyError = null;
+  let decimalsError = null;
   const safe = async (entry, pick) => {
     try {
       return pick(await readEntry(url, token, entry, empty, options));
     } catch (e) {
       if (entry === 'totalSupply') supplyError = e;
+      // Only the token itself may answer "no decimals". A read that got lost must not count as 0: every amount
+      // would show 100,000,000 times too big.
+      if (entry === 'decimals' && !/^the node said/.test(String(e?.message))) decimalsError = e;
       return null;
     }
   };
@@ -124,6 +129,7 @@ export async function readToken(url, token, options = {}) {
   // cannot access system space", mainnet 2026-12-16) but answer their name and symbol: still a
   // token, with the supply counted from the holders found.
   if (supplyError && !symbol && !name) throw new Error(`this address did not answer as a token (${supplyError.message})`);
+  if (decimalsError) throw new Error(`the token's decimals could not be read, so amounts would be wrong (${decimalsError.message}). Try again`);
   return { symbol, name, decimals: Number.isInteger(decimals) && decimals <= 30 ? decimals : 0, totalSupply };
 }
 
@@ -229,11 +235,17 @@ export async function readMore(url, progress, { maxEntries = Infinity, until = I
     pages += 1;
   };
   const stopped = () => signal?.aborted;
+  // Entries are numbered without gaps, so an empty page here means the node left some out. Calling the list whole
+  // would miss holders (an airdrop to them would skip people): keep what was read and say so.
+  const gap = async (seq) => {
+    await flush();
+    throw new Error(`the node sent nothing for history entry ${seq}, so the holder list would not be whole: try again, or use another node`);
+  };
 
   // (1) anything new since the last reading, oldest first
   while (p.top < end && !stopped()) {
     const values = (await readHistory(url, token, { seq: p.top, ascending: true }, options)).filter((v) => seqOf(v) >= p.top);
-    if (!values.length) break;
+    if (!values.length) await gap(p.top);
     note(values);
     newEntries += values.length;
     p.top = seqOf(values.at(-1)) + 1;
@@ -243,10 +255,7 @@ export async function readMore(url, progress, { maxEntries = Infinity, until = I
   while (p.hi > p.lo && olderEntries < maxEntries && Date.now() < until && !stopped()) {
     const limit = Math.min(LIMITS.page, p.hi - p.lo, Math.max(1, maxEntries - olderEntries));
     const values = (await readHistory(url, token, { seq: p.hi - 1, limit, ascending: false }, options)).filter((v) => seqOf(v) >= p.lo && seqOf(v) < p.hi);
-    if (!values.length) {
-      p.hi = p.lo;
-      break;
-    }
+    if (!values.length) await gap(p.hi - 1);
     note(values);
     olderEntries += values.length;
     p.hi = Math.min(...values.map(seqOf));

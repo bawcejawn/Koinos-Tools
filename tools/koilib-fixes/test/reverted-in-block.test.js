@@ -1,0 +1,93 @@
+// A node can take a transaction and the block can still revert it. Every tool that sends must then say it failed,
+// never "Done": a claim, a stamp, a gift, a payment and a new @name, each against a pretend node whose block
+// holds the transaction as reverted. (The same sends with a good receipt must still finish.)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { Signer } from 'koilib';
+import { describeActionError, runAction } from '../../koincity-stakes/src/actions.js';
+import { sendStamp } from '../../proof-of-when/src/stamp.js';
+import { createName, describeError as nameError } from '../../names/src/create.js';
+import { sendGift } from '../../gift-links/src/direct.js';
+import { assertFreeClaimLanded } from '../../gift-links/src/gifts.js';
+import { describeError as payError, payRequest } from '../../pay-links/src/pay.js';
+import { checkRequest } from '../../pay-links/src/request.js';
+
+const CHAIN = Buffer.from([0x12, 0x20, ...new Array(32).fill(7)]).toString('base64url');
+const newSigner = () => new Signer({ privateKey: randomBytes(32).toString('hex') });
+const STAKING = newSigner().getAddress();
+const LOCKS = newSigner().getAddress();
+const TOKEN = newSigner().getAddress();
+const TO = newSigner().getAddress();
+const LOG = 'transaction reverted: insufficient rc';
+
+// A node that takes everything; its block holds each sent transaction, reverted or not.
+function node(reverted) {
+  const sent = [];
+  const items = () => ({ block_items: [{ receipt: { transaction_receipts: sent.map((id) => ({ id, reverted, logs: reverted ? [LOG] : [], events: [] })) } }] });
+  return {
+    sent,
+    getChainId: async () => CHAIN,
+    getNextNonce: async () => 'KAE=',
+    getNonce: async () => 0,
+    getAccountRc: async () => '1000000000',
+    getHeadInfo: async () => ({ head_topology: { id: '0xhead', height: '9' } }),
+    call: async (method) => (method.startsWith('block_store.') ? items() : {}),
+    sendTransaction: async (transaction, broadcast = true) => {
+      if (broadcast) sent.push(transaction.id);
+      const wait = async () => ({ blockId: '0xblock', blockNumber: 9 });
+      return { transaction: { ...transaction, wait }, receipt: { id: transaction.id, rc_used: '1000', reverted: false, events: [], logs: [] } };
+    },
+  };
+}
+
+// Plain reads (names, history) from a node that knows nothing yet.
+async function withEmptyReads(run) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+  try { return await run(); } finally { globalThis.fetch = real; }
+}
+
+const SENDS = {
+  'a KoinCity claim': (provider, signer) => runAction({ provider, signer, action: 'claim', params: { pool: 1, user: signer.getAddress() }, contracts: { staking: STAKING, locks: LOCKS }, network: 'test' }),
+  'a Proof of when stamp': (provider, signer) => sendStamp({ provider, signer, from: signer.getAddress(), sha: 'a'.repeat(64), network: 'test', koin: TOKEN, to: TO }),
+  'a gift': (provider, signer) => sendGift({ provider, signer, from: signer.getAddress(), to: TO, token: TOKEN, raw: 5n, network: 'test' }),
+  'a payment': async (provider, signer) => payRequest({
+    provider, nodeUrl: 'https://n.test', signer, payer: signer.getAddress(), request: await checkRequest({ to: TO, token: TOKEN, amount: '5', id: 'AbCdEfGh1234' }), raw: 5n, network: 'test', confirmTries: 1,
+  }),
+};
+
+for (const [what, send] of Object.entries(SENDS)) {
+  test(`${what} the block reverted is an error with its reason; one that worked is done`, async () => {
+    const bad = node(true);
+    await assert.rejects(withEmptyReads(() => send(bad, newSigner())), (e) => /reverted/.test(e.message) && e.message.includes(LOG));
+    assert.equal(bad.sent.length, 1, 'it really was sent');
+    const good = await withEmptyReads(() => send(node(false), newSigner()));
+    assert.equal(good.blockNumber, 9);
+  });
+}
+
+test('an @name the block reverted says so, not "look it up again in a minute"', async () => {
+  const run = (provider) => {
+    const signer = newSigner();
+    return withEmptyReads(() => createName({ provider, nodeUrl: 'https://n.test', signer, owner: signer.getAddress(), name: 'alice', contract: TOKEN, network: 'test' }));
+  };
+  await assert.rejects(run(node(true)), (e) => /reverted/.test(e.message) && !/did not confirm it in time/.test(nameError(e, 'confirm')));
+  await assert.rejects(run(node(false)), /does not point to your wallet yet/, 'not reverted, only not readable yet');
+});
+
+test('the words people read name the failure, never "it may still go through"', () => {
+  const e = Object.assign(new Error(`The block reverted it (the Mana it used is still spent): ${LOG}`), { revertedInBlock: true });
+  assert.match(describeActionError(e, 'wait'), /^It failed on chain, so nothing moved/);
+  assert.match(describeActionError(new Error('timeout'), 'wait'), /may still go through/);
+  assert.doesNotMatch(payError(e, 'confirm'), /did not confirm it in time/);
+});
+
+test('a free gift claim the block reverted is never "Claimed!": it says the free try is used up', async () => {
+  const bad = node(true);
+  bad.sent.push('0xclaim');
+  await assert.rejects(assertFreeClaimLanded(bad, '0xclaim', 9), /failed in its block \(transaction reverted: insufficient rc\), so the gift's free try is used up/);
+  const good = node(false);
+  good.sent.push('0xclaim');
+  await assertFreeClaimLanded(good, '0xclaim', 9);
+});

@@ -18,7 +18,7 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Signer, Transaction, utils } from 'koilib';
-import { getMana } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
@@ -479,6 +479,16 @@ export async function claimGift({ provider, nodeUrl, signer, link, to, network, 
   return { ...sent, gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 
+/** After a free claim's block: an error when the block reverted it (the gift is still there, but its one free try is gone). */
+export async function assertFreeClaimLanded(provider, transactionId, blockNumber) {
+  try {
+    await assertNotRevertedInBlock(provider, transactionId, blockNumber);
+  } catch (e) {
+    if (!e?.revertedInBlock) throw e;
+    throw new Error(`The free claim was sent but failed in its block (${e.logs.join('; ') || 'reverted'}), so the gift's free try is used up. Claim it from a wallet with KOIN (Kondor).`);
+  }
+}
+
 /**
  * Claims a gift to `to` WITHOUT any KOIN: the gift contract pays the Mana from the KOIN its giver added, and the
  * gift key signs (the friend's wallet signs nothing). Works once per gift: if it fails, claim with claimGift.
@@ -535,6 +545,7 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');
+  await assertFreeClaimLanded(provider, transaction.transaction.id, blockNumber);
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0), gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 

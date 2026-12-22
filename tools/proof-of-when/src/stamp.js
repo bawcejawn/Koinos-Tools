@@ -8,7 +8,7 @@
 //  4. sent, then waited for in a block; the page shows the proof link, which anyone checks with checkProof.
 
 import { Transaction } from 'koilib';
-import { estimateMana } from '../../koilib-fixes/src/index.js';
+import { assertNotRevertedInBlock, estimateMana } from '../../koilib-fixes/src/index.js';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { KOIN } from '../../pay-links/src/request.js';
@@ -67,5 +67,6 @@ export async function sendStamp({ provider, signer, from, sha, network, koin = K
   if (receipt?.reverted) throw new Error(`KOIN refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
   onStep('wait');
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  await assertNotRevertedInBlock(provider, id, blockNumber); // a stamp the block reverted proves nothing
   return { transactionId: transaction.transaction.id, blockNumber };
 }

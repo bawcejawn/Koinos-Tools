@@ -86,7 +86,7 @@ export async function readPublished(baseUrl, { fetchFn = globalThis.fetch, base,
  * Adds the blocks after memory.index.scannedTo, up to the last irreversible block (at most maxBlocks of
  * them per run). Returns { memory, added, newContracts, upgraded, changed }.
  */
-export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, parallel = 4, now = () => Date.now(), log = console.log } = {}) {
+export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, parallel = 4, now = () => Date.now(), log = console.log, pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const chainId = (await call('chain.get_chain_id', {})).chain_id;
   if (chainId !== memory.index.chainId) throw new Error(`the node is on chain ${chainId}, but the memory is from ${memory.index.chainId}`);
   const info = await call('chain.get_head_info', {});
@@ -119,7 +119,7 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
           return result;
         } catch (e) {
           if (attempt >= 4) throw e;
-          await new Promise((r) => setTimeout(r, 1000 * attempt));
+          await pause(1000 * attempt);
         }
       }
     }));
@@ -147,10 +147,20 @@ export async function refresh(memory, { call, maxBlocks = 100_000, batch = 100, 
       upgraded += 1;
     }
     row.uploads += mine.length;
-    try {
-      row.codeSha256 = (await codeSha256(call, address)) ?? row.codeSha256;
-    } catch (e) {
-      log(`  ${address}: could not read its code fingerprint (${e.message.slice(0, 120)})`);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        row.codeSha256 = (await codeSha256(call, address)) ?? row.codeSha256;
+        break;
+      } catch (e) {
+        if (attempt < 4) {
+          await pause(1000 * attempt);
+          continue;
+        }
+        // This contract just got new code: keeping the old fingerprint would name the wrong code for good.
+        row.codeSha256 = null;
+        log(`  ${address}: could not read its new code fingerprint (${e.message.slice(0, 120)}), so it has none for now`);
+        break;
+      }
     }
     row.token = (await tokenInfo(call, address)) ?? row.token ?? null;
   }

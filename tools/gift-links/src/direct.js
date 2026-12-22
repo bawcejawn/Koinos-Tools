@@ -104,6 +104,11 @@ export async function sendGift({ provider, signer, from, to, token, raw, note = 
   onStep('confirm');
   // The receipt the block itself holds (not the one from sending, which the mempool made).
   const inBlock = await blockReceipt(provider, blockId, transaction.transaction.id);
+  if (inBlock?.reverted) {
+    const error = new Error(`The block reverted the gift, so nothing was given (the Mana it used is still spent): ${(inBlock.logs ?? []).join('; ') || 'no reason given'}`);
+    error.revertedInBlock = true;
+    throw error;
+  }
   return {
     transactionId: transaction.transaction.id,
     blockNumber,

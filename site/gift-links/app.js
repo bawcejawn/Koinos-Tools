@@ -654,7 +654,7 @@ $('send-now').addEventListener('click', async () => {
     $('send-amount').value = '';
     $('send-note').value = '';
   } catch (e) {
-    if (sentId && (step === 'wait' || step === 'confirm')) {
+    if (sentId && !e?.revertedInBlock && (step === 'wait' || step === 'confirm')) {
       // The node took it: do not send it again before looking.
       hidePreview();
       say('send-status', `It was most likely sent (transaction ${sentId}), but the node did not confirm it in time. Look in your wallet history before sending again.`, 'warn');
