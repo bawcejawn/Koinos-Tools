@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Writer, fromBase58, fromBase64, toBase64url, toHex } from '../src/proto.js';
 import {
-  CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, headline, launchOf, readLaunchedCode, sameChanges, summarize,
+  CODE_LAUNCHER, CODE_STORE, MAX_CODE_READS, decodeStoredCode, describeOperation, encodeGetBytecode, headline, meaning, launchOf, readLaunchedCode, sameChanges, summarize,
   twinsOf, voteConfig,
 } from '../src/governance.js';
 import { issueBody, report } from '../src/cli.js';
@@ -108,6 +108,10 @@ test('plain words for a system upgrade: what is replaced, by which saved code, a
   const leave = { type: 'set_system_contract', contractId: KOIN, systemContract: false };
   assert.equal(headline({ operations: [leave] }), 'Take a contract out of the chain itself');
   assert.equal(headline({ operations: [{ ...leave, systemContract: true }] }), 'Make a contract part of the chain itself');
+  assert.match(meaning({ operations: [leave] }), /loses the special powers/);
+  assert.match(meaning({ operations: [{ ...leave, systemContract: true }] }), /who wrote it/);
+  assert.equal(meaning({ operations: [leave, launch('koin2', KOIN)] }), '', 'a mixed proposal gets no one-line meaning');
+  assert.equal(meaning({ operations: [{ type: 'new_kind' }] }), '');
   assert.equal(headline({ operations: [leave, launch('koin2', KOIN)] }), '2 changes to Koinos at once');
   assert.equal(headline({ operations: [{ type: 'new_kind' }] }), 'One action this page does not know');
   assert.equal(headline({ operations: [{ type: 'set_system_call', callId: 1 }] }), 'Change how one built-in job of the chain works');

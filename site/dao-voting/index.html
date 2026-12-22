@@ -70,7 +70,7 @@
       <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏛️</span><strong>Set up voting</strong><span>For a token your community holds</span></button>
     </nav>
     <p id="where" class="where unsure">🧪 <strong>Practice only for now.</strong> Token votes are not open on Koinos mainnet yet. You can try everything with fake coins on a <a href="../local-chain/">test chain on your own computer</a>.</p>
-    <section class="step-card">
+    <section class="step-card" data-wizard-needs="rules" data-wizard-needs-say="Open your community first: type its number and press Open, or press Show the list.">
     <h3>1. Your community and wallet</h3>
     <div class="form">
       <div id="contract-fold"><details class="advanced">
@@ -108,36 +108,34 @@
       <select id="wallet"><option value="">Connect Kondor first</option></select>
     </div>
     <p id="setup-status" class="result" role="status" aria-live="polite"></p>
-    <div id="rules"></div>
+    <div data-job="vote ask"><div id="rules" hidden></div></div>
     <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>
     </section>
 
     <section class="step-card" data-wizard-param="new">
     <h3>2. Make a new DAO</h3>
-      <p>Anyone can make a DAO for any token: that token is the voting power. Each DAO gets its own number inside the
-        shared contract. Its rules can never be changed, not even by you, so think them through. Try them on the local
-        test chain first. Already have a DAO? Skip this step.</p>
-      <ol>
-        <li>Connect your wallet in step 1. It pays a little Mana; there is no upload and no fee.</li>
-        <li>Fill in the rules, press <strong>Review</strong>, then <strong>Make the DAO</strong>.</li>
-        <li>Share the link it gives you with your holders.</li>
-      </ol>
+      <p>Pick a name and the token that votes. It costs a little Mana and no fee. <strong>The rules can never be changed, not
+        even by you</strong>, so try them on a test chain first.</p>
       <div class="form">
         <label for="new-name">Name</label>
         <input id="new-name" type="text" placeholder="My Club" autocomplete="off" maxlength="40">
         <label for="new-token">Token that votes (its contract address)</label>
         <input id="new-token" type="text" list="known-tokens" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="60">
         <p class="hint" id="new-token-note"></p>
-        <label for="new-threshold">Tokens a wallet must hold to start a vote (0 = anyone)</label>
-        <input id="new-threshold" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="30">
         <label for="new-quorum">Minimum turnout: tokens that must vote for a result to count</label>
         <input id="new-quorum" type="text" inputmode="decimal" placeholder="1000" autocomplete="off" maxlength="30">
+        <p class="hint">Example: 1000. If fewer tokens than this vote, the result does not count.</p>
+        <details id="more-rules">
+          <summary>More rules, already filled in: votes last 3 to 14 days, more yes than no passes, any holder can ask</summary>
         <label for="new-min">Shortest vote (days)</label>
         <input id="new-min" type="text" inputmode="numeric" value="3" autocomplete="off" maxlength="2">
         <label for="new-max">Longest vote (days, at most 90)</label>
         <input id="new-max" type="text" inputmode="numeric" value="14" autocomplete="off" maxlength="2">
         <label for="new-pass">Passes when yes is more than this % of yes + no (50 = simple majority)</label>
         <input id="new-pass" type="text" inputmode="decimal" value="50" autocomplete="off" maxlength="6">
+        <label for="new-threshold">Tokens a wallet must hold to start a vote (0 = anyone)</label>
+        <input id="new-threshold" type="text" inputmode="decimal" value="0" autocomplete="off" maxlength="30">
+        </details>
         <datalist id="known-tokens"></datalist>
         <label><input id="create-unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list (needed on mainnet for such a token)</label>
         <div id="create-review"></div>
@@ -180,6 +178,13 @@
     </div>
     <p id="propose-status" class="result" role="status" aria-live="polite"></p>
     </section>
+    <figure class="sample" data-until="rules" aria-label="An example vote, not a real one">
+      <figcaption class="sample-tag">Example, not a real vote</figcaption>
+      <p class="sample-big">Paint the club house blue?</p>
+      <div class="dw-votebar" aria-hidden="true"><span class="yes sample-yes"></span></div>
+      <ul><li><strong>Yes</strong><span>7,200 CLUB</span></li><li><strong>No</strong><span>2,800 CLUB</span></li><li><strong>Open for</strong><span>2 more days</span></li></ul>
+      <p>One token is one vote. Your tokens are locked while you vote, and you take them back after.</p>
+    </figure>
     </section>
 
 

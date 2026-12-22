@@ -1,6 +1,7 @@
 // Portfolio page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read from the
 // chain (symbols, names) is shown with textContent, never as HTML.
 
+import { labelCells } from '../assets/stack-table.js';
 import { checkInput, formatAmount, formatKoin, formatUsd, formatUsdPrice, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
 import { NOT_SPAM_KEY, readNotSpam, splitSpam, writeNotSpam } from '../lib/tools/portfolio/src/spam.js';
 import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
@@ -271,6 +272,7 @@ function drawRows(p, onMainnet) {
   }
   if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'Only junk tokens here: tick Show hidden to see them.' })));
   if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+  labelCells(ui.rows);
 }
 
 ui.showSpam.addEventListener('change', () => {
@@ -310,7 +312,7 @@ function render(p, choice) {
   if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsd(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
   items.push({ value: tokens.length, label: `token${tokens.length === 1 ? '' : 's'} held`, tone: 'info' });
   if (risky) items.push({ value: risky, label: `token${risky === 1 ? ' looks' : 's look'} fake or risky`, tone: 'bad' });
-  let says = tokens.length ? 'These are the tokens this wallet holds now, valued at today\'s pool prices.' : 'This wallet holds no tokens right now.';
+  let says = tokens.length ? `These are the tokens this wallet holds now${onMainnet ? ', valued at today\'s pool prices' : ''}.` : 'This wallet holds no tokens right now.';
   if (top && share !== null && share >= 50) says = `${share}% of the value is in ${top.symbol ?? 'one token'}. If that price drops, the whole wallet drops with it.`;
   if (risky) says += ` ${risky} token${risky === 1 ? ' is' : 's are'} flagged in red below: do not buy more of ${risky === 1 ? 'it' : 'them'}, and never approve ${risky === 1 ? 'it' : 'them'}.`;
   const box = el('div');

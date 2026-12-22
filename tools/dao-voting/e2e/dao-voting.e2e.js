@@ -765,6 +765,7 @@ test('shared DAO voting on a local chain', { timeout: 40 * 60_000 }, async (t) =
     assert.equal(await page.locator('h3', { hasText: '2. Make a new DAO' }).count(), 1, 'making a DAO is its own step, near the top');
     await page.fill('#new-name', '<b>Page club</b>');
     await page.fill('#new-token', TKN);
+    await page.click('#more-rules > summary');
     await page.fill('#new-threshold', '1');
     await page.fill('#new-quorum', '10');
     await page.fill('#new-min', '1');

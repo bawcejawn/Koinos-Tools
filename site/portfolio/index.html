@@ -20,6 +20,7 @@
   <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <link rel="stylesheet" href="goal.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
@@ -98,7 +99,7 @@
       <div id="total" class="answer"></div>
       <p id="spam-line" class="spam-line" hidden><span id="spam-count"></span>
         <label class="inline"><input id="show-spam" type="checkbox"> Show hidden</label></p>
-      <table>
+      <table class="stack">
         <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>

@@ -420,6 +420,11 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.equal(await page.isVisible('#network'), true, 'which network is in sight while the contract is not on mainnet');
       assert.equal(await page.locator('.wizard-chips button:visible').count(), 2);
       await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      if (picksDao) { // no community open: Next says so instead of showing an empty step
+        assert.deepEqual(await shown(), [0], name);
+        assert.match(await page.textContent('.wizard-missing'), /Open your community first/);
+        await page.click('.wizard-chips li:not([hidden]):last-child button, .wizard-chips li:not([hidden]) ~ li:not([hidden]) button');
+      }
       assert.deepEqual(await shown(), [last], name);
     }
     await page.goto(`${base}dao-voting/?steps=all`);

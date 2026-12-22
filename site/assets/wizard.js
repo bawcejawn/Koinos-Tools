@@ -60,7 +60,7 @@ export function startWizard() {
   // Is what this step asks for there? If not, say so beside the button and go to the first empty box.
   function ready(card, row) {
     const missing = (card.dataset.wizardNeeds ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).find((el) => {
-      if (!el) return false; // a page's typo must not trap anyone
+      if (!el || el.closest('[data-job][hidden]')) return false; // a page's typo, or a part for another job, must not trap anyone
       if (el.matches('input, select, textarea')) return !el.value.trim();
       return el.hidden || !el.textContent.trim();
     });

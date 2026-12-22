@@ -703,12 +703,24 @@ const KIND_WORDS = {
   run: ['Run one contract call', (n) => `Run ${n} contract calls`],
   other: ['One action this page does not know', (n) => `${n} actions this page does not know`],
 };
+// What that kind of change means for people, true for every proposal of its kind.
+const KIND_MEANS = {
+  code: 'The contract will follow new rules. It matters whether people can read the new code before voting ends.',
+  join: 'It could then do things only Koinos itself can do, so it matters who wrote it and whether its code can be read.',
+  leave: 'It loses the special powers of the chain and becomes an ordinary contract. Anything that still leans on it could stop working.',
+  call: 'A basic part of how Koinos works would run different code from then on.',
+};
+/** One plain sentence on what the change means, or '' for a mixed or unknown proposal. */
+export function meaning(p) {
+  const kinds = new Set((p.operations ?? []).map(kindOf));
+  return kinds.size === 1 ? KIND_MEANS[[...kinds][0]] ?? '' : '';
+}
+function kindOf(op) {
+  if (op.type === 'upload_contract' || launchOf(op)) return 'code';
+  if (op.type === 'set_system_contract') return op.systemContract ? 'join' : 'leave';
+  return { set_system_call: 'call', call_contract: 'run' }[op.type] ?? 'other';
+}
 export function headline(p) {
-  const kindOf = (op) => {
-    if (op.type === 'upload_contract' || launchOf(op)) return 'code';
-    if (op.type === 'set_system_contract') return op.systemContract ? 'join' : 'leave';
-    return { set_system_call: 'call', call_contract: 'run' }[op.type] ?? 'other';
-  };
   const kinds = (p.operations ?? []).map(kindOf);
   if (!kinds.length) return 'A proposal that changes nothing';
   const [one, many] = KIND_WORDS[kinds[0]];

@@ -277,6 +277,7 @@ async function showWatched(list) {
 
 function show(kind, ...parts) {
   $('answer').replaceChildren(el('div', { class: `answer ${kind}` }, ...parts.map((p) => (typeof p === 'string' ? el('p', { text: p }) : p))));
+  $('answer').hidden = false;
 }
 
 let checking = 0;

@@ -50,7 +50,7 @@ function setMode(mode) {
   state.shown++;
   say('');
   if (mode === 'demo') {
-    el.note.textContent = 'Practice: made-up pools and an order book, so you can see how routing works. These are not real prices.';
+    el.note.textContent = 'Practice: made-up pools and an order book, so you can see how routing works. These are not real prices. Press Real prices when you want to swap.';
     fillTokens(DEMO_TOKENS, 1); // KOIN to USDT
     showMarket(demoVenues(), Object.fromEntries(DEMO_TOKENS.map((t) => [t.address, t])), 'Made-up numbers for the demo.');
   } else {

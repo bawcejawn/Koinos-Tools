@@ -107,6 +107,7 @@ function forgetDao() {
   state.dao = null;
   state.armed = null;
   $('rules').replaceChildren();
+  $('rules').hidden = true;
   $('proposals').replaceChildren();
   $('dao-list').replaceChildren();
   $('older-daos').hidden = true;
@@ -136,10 +137,15 @@ async function openDao() {
   const risky = unverifiedTokens([d.settings.token], net.network, verifiedList()).length > 0;
   state.dao = { net, address, id, settings: d.settings, meta, risky };
   const box = el('div', { class: risky ? 'answer danger' : 'answer good' }, el('p', {}, el('strong', { text: `DAO ${id}, ${plain(d.settings.name)}: rules nobody can change.` })),
-    el('ul', {}, ...describeSettings(d.settings, meta).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` }),
-      el('li', { text: `Votes so far: ${d.settings.proposalCount}.` })));
+    el('p', { text: `Votes so far: ${d.settings.proposalCount}.` }));
+  const said = describeSettings(d.settings, meta);
+  const all = el('details', {}, el('summary', { text: 'Its rules' }),
+    el('ul', {}, ...said.slice(0, -1).map((l) => el('li', { text: l })), el('li', { text: `Token: ${d.settings.token}` }), el('li', { text: `Made by: ${d.settings.creator} (no special powers)` })));
+  if (risky) all.setAttribute('open', '');
+  box.append(el('p', { class: 'hint', text: said.at(-1) }), all); // who could move locked tokens stays in sight
   if (risky) box.append(el('p', { class: 'hint', text: `Warning: the DAO's token is not on the verified token list. ${UNVERIFIED_RISK}` }));
   $('rules').replaceChildren(box);
+  $('rules').hidden = false;
   $('risk-row').hidden = !risky;
   return state.dao;
 }
@@ -254,12 +260,22 @@ function shareLink(net, contract, dao, id) {
 
 // ---------- proposals ----------
 
+// Yes against no as one bar. No yes and no "no" yet: nothing to draw.
+function voteBar(p) {
+  const decided = p.yes + p.no;
+  if (decided === 0n) return '';
+  const yes = el('span', { class: 'yes' });
+  yes.style.width = `${Number((p.yes * 1000n) / decided) / 10}%`;
+  return el('div', { class: 'dw-votebar', 'aria-hidden': 'true' }, yes);
+}
+
 async function proposalCard(p, now, ctx) {
   const { settings, meta, risky } = ctx.dao;
   const w = describeProposal(p, settings, meta, now);
   const open = now >= p.start && now < p.end;
   const card = el('div', { class: `answer ${open ? 'good' : p.result === 'passed' ? 'good' : ''}` },
-    el('p', {}, el('strong', { text: w.status })),
+    el('p', { class: 'answer-big' }, el('strong', { text: plain(p.title, 100) })),
+    el('p', {}, el('strong', { text: w.status })), voteBar(p),
     el('ul', {}, ...w.lines.map((l) => el('li', { text: l }))));
   let ballot = { choice: 'none', locked: 0n };
   if (ctx.viewer) {

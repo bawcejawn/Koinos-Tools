@@ -61,7 +61,7 @@ export const TOOLS = [
   "page": "upgrade-transparency",
   "name": "Contract upgrades",
   "icon": "🔔",
-  "tagline": "See which contracts changed, and who can change them",
+  "tagline": "See who can change a contract, and whether anyone did",
   "category": "network"
  },
  {
@@ -117,7 +117,7 @@ export const TOOLS = [
   "page": "governance",
   "name": "Governance tracker",
   "icon": "🗳️",
-  "tagline": "Read open governance proposals in plain words",
+  "tagline": "See what may change in Koinos, and what it means for you",
   "category": "network"
  },
  {
@@ -317,7 +317,7 @@ export const TOOLS = [
   "page": "pool-depth",
   "name": "Pool depth board",
   "icon": "🌊",
-  "tagline": "How much is in every KOIN pool, with drain warnings",
+  "tagline": "See if a pool holds enough KOIN before you swap in it",
   "category": "trading"
  },
  {
