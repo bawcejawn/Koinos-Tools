@@ -3,12 +3,30 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { base58Encode } from '../../upgrade-transparency/src/upgrades.js';
-import { TEMPLATE_CODE as LOCK_CODE } from '../../token-lock/src/builds.js';
-
-const LOCK_SHA = Object.keys(LOCK_CODE).at(-1);
 import { MAINNET } from '../src/report.js';
 import { afpOrder } from '../../liquidity-positions/src/positions.js';
 import { transfer } from './fake-node.js';
+import { LOCK_ENTRY } from '../src/locks.js';
+
+// A pretend token lock build: a published one's bytes are not in the repo, and its set-up proof needs them.
+const LOCK_WASM = Buffer.from('a pretend token lock build');
+export const LOCK_SHA = createHash('sha256').update(LOCK_WASM).digest('hex');
+export const VENUES = Object.freeze({ ...MAINNET, lockCodes: { [LOCK_SHA]: 'koinos-tools-token-lock/3' } });
+
+/** A token lock for the pretend node, set up cleanly. records: [{ amount, claimed?, claimable? }]; held: all it owes. */
+export function pretendLock(address, records, held = records.reduce((s, r) => s + r.amount - (r.claimed ?? 0n), 0n), setupHeight = 500) {
+  const setupId = `1220${createHash('sha256').update(address).digest('hex')}`;
+  return {
+    records, held, setupId, setupHeight,
+    setup: {
+      id: `0x${setupId}`,
+      operations: [
+        { upload_contract: { contract_id: address, bytecode: LOCK_WASM.toString('base64url'), authorizes_call_contract: true, authorizes_transaction_application: true, authorizes_upload_contract: true } },
+        { call_contract: { contract_id: address, entry_point: LOCK_ENTRY.initialize, args: '' } },
+      ],
+    },
+  };
+}
 
 const root = new URL('../../../', import.meta.url);
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
@@ -79,13 +97,14 @@ export async function mainnetState({ evil = false } = {}) {
   upBalances[AFP] = 15_000_000n * E8;
   const upHolders = [...WALLETS.slice(0, 25), LOCKER, AFP];
   return {
+    locks: { [LOCKER]: pretendLock(LOCKER, [{ amount: 10_000_000n * E8 }]) },
     code: {
       [KOIN]: { sha: 'eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6', system: true },
       // Real fingerprints (site/upgrade-transparency/watchlist.json), so nothing looks changed.
       [UP]: { sha: 'ad3776a10baeca82b244292daef4217fc09071e1faa920838f1d979c9ea223dc' },
       [NEW_TOKEN]: { sha: SHA('new-token') },
       [FAKE_KOIN]: { sha: SHA('fake-koin') },
-      [LOCKER]: { sha: LOCK_SHA, upload: true },
+      [LOCKER]: { sha: LOCK_SHA, sealed: true },
       [AFP]: { sha: '5ed4148ee5969bc1c0ecf4b1d7c2a99c09329a248e8798182e94ee815f7a0460' },
       [VUSDT]: { sha: SHA('vusdt') },
     },
