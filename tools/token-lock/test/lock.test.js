@@ -191,7 +191,9 @@ test('plain words for locks and reward rates', () => {
   assert.equal(describeLock(l, 6000).status, 'fully unlocked');
   assert.equal(describeLock({ ...l, claimed: 100n }, 6000).status, 'fully claimed');
   const p = normalizePool({ rate_hi: '0', rate_lo: String((1000n * SCALE) / 86_400_000n) });
-  assert.ok(rewardsPerDay(p) >= 999n && rewardsPerDay(p) <= 1000n);
+  assert.equal(rewardsPerDay(p), 1000n);
+  // 3,000 tokens over 30 days reads as 100 a day, not 99.99999999
+  assert.equal(rewardsPerDay({ rate: (300_000_000_000n * SCALE) / (30n * 86_400_000n) }), 10_000_000_000n);
   assert.equal(normalizePool({ rate_hi: '1', rate_lo: '0' }).rate, 1n << 64n);
   assert.throws(() => parseDate('', 'Unlock date'), /Unlock date: pick a date/);
 });

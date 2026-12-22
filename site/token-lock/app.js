@@ -331,9 +331,11 @@ async function poolItem(pool) {
   const rewardT = await tokenInfo(pool.rewardToken).catch(() => ({ symbol: '?' }));
   li.append(el('p', { text: `Stake ${stakeT.symbol}, earn ${rewardT.symbol}. Staked now: ${await show(pool.totalStaked, pool.stakeToken)}. ${pool.stakers} wallet(s) have staked here so far.` }));
   const active = pool.periodEndMs > BigInt(Date.now());
+  const notYet = pool.startMs > BigInt(Date.now());
+  const from = notYet ? ` from ${when(pool.startMs)}` : '';
   li.append(el('p', {
     text: active
-      ? `Paying about ${await show(rewardsPerDay(pool), pool.rewardToken)} a day in all, until about ${when(pool.periodEndMs)}${pool.totalStaked === 0n ? ' (waiting: nobody stakes yet)' : ''}.`
+      ? `${notYet ? 'Will pay' : 'Paying'} about ${await show(rewardsPerDay(pool), pool.rewardToken)} a day in all${from}, until about ${when(pool.periodEndMs)}${pool.totalStaked === 0n ? ' (waiting: nobody stakes yet)' : ''}.`
       : 'No rewards are being paid right now.',
   }));
   li.append(el('p', { text: `Rewards added ${await show(pool.rewardsFunded, pool.rewardToken)}, paid ${await show(pool.rewardsPaid, pool.rewardToken)}.` }));
@@ -341,7 +343,7 @@ async function poolItem(pool) {
     const bonusT = await tokenInfo(pool.bonusToken).catch(() => ({ symbol: '?' }));
     li.append(el('p', {
       text: pool.bonusPeriodEndMs > BigInt(Date.now())
-        ? `Bonus: about ${await show(bonusPerDay(pool), pool.bonusToken)} ${bonusT.symbol} a day in all, until about ${when(pool.bonusPeriodEndMs)}.`
+        ? `Bonus: about ${await show(bonusPerDay(pool), pool.bonusToken)} ${bonusT.symbol} a day in all${from}, until about ${when(pool.bonusPeriodEndMs)}.`
         : `Bonus token ${bonusT.symbol}: no bonus is being paid right now.`,
     }));
   }

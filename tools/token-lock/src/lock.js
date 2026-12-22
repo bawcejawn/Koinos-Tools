@@ -113,9 +113,9 @@ export function describePoolOptions(pool, nowMs = Date.now(), show = (v) => `${v
 
 export const SCALE = 10n ** 18n;
 /** Rewards a pool pays per day right now, in base units (rate is per ms, in 10^18ths). */
-export const rewardsPerDay = (pool) => (pool.rate * 86_400_000n) / SCALE;
+export const rewardsPerDay = (pool) => (pool.rate * 86_400_000n + SCALE / 2n) / SCALE;
 /** Bonus rewards a pool pays per day right now, in base units. */
-export const bonusPerDay = (pool) => ((pool.bonusRate ?? 0n) * 86_400_000n) / SCALE;
+export const bonusPerDay = (pool) => ((pool.bonusRate ?? 0n) * 86_400_000n + SCALE / 2n) / SCALE;
 
 /** What a lock is, in plain words: { kind, status } */
 export function describeLock(lock, nowMs) {
