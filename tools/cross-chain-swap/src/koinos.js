@@ -302,6 +302,8 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   const claimOptions = action === 'claim' || action === 'claim_to' ? {
     rcLimit,
     beforeSend: async () => { await check(await readKoinosLock({ provider, address: htlc, id }), await chainNow(provider)); },
+    // the secret may be public now, so waiting is the danger; the contract pays a lock only once
+    retryNote: 'Claiming again is safe: the coins can only be claimed once.',
   } : {};
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, ...claimOptions });
   onStep('confirm');

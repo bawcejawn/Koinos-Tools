@@ -58,7 +58,8 @@ export async function deployClaims({ provider, nodeUrl, signer, bytecode, networ
   checkUpgraderChoice(upgrader, contract, { mainnet: isMainnetChainId(chainId) });
   if ((await d.readContractState(nodeUrl, contract)).exists) throw new Error('This address already has a contract. Make a NEW, empty account in Kondor for the claims contract. Nothing was sent.');
   await d.checkSetupAccount(provider, contract, { network });
-  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: await deployOperations(contract, bytecode, upgrader), waitMs, onStep });
+  const sent = await d.signAndSend({ provider, signer, chainId, network, payer: contract, operations: await deployOperations(contract, bytecode, upgrader), waitMs, onStep,
+    retryNote: 'Look the NEW account up in the wallet scanner in a minute: if it shows a contract, it worked. Do not upload again.' });
   onStep('confirm');
   try {
     await d.checkClaimsContract(nodeUrl, contract, provider, { network });

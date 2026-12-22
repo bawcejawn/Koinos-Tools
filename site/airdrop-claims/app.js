@@ -726,6 +726,7 @@ const SETUP_STEPS = {
 // Errors in plain words; a send the node did not confirm is never shown as "try again" (that would upload twice).
 function setupError(e, step) {
   if (isNetworkError(e) && !['wait', 'confirm'].includes(step)) return OFFLINE;
+  if (e?.revertedInBlock || e?.unconfirmed) return describeError(e, step); // both already say what to do next
   if (step === 'wait' && !/refused|reverted/i.test(String(e?.message))) {
     return 'It was sent, but the node did not confirm it in time. Wait a minute and look the NEW account up in the wallet scanner: if it shows a contract, it worked. Do not upload again.';
   }
