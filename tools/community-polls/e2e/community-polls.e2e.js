@@ -447,7 +447,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
     const press = async (page, label, re) => {
       await page.click(`#items button:text-is("${label}")`);
-      await waitFor(page, 'vote-status', /Press it again/);
+      await waitFor(page, 'vote-status', /Nothing is sent yet: press it again/);
       await page.click(`#items button:has-text("${label}")`);
       await waitFor(page, 'vote-status', re);
     };
@@ -533,11 +533,11 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     assert.equal(await looker.page.locator('#items .recounted button:text-is("Correct it")').count(), 1);
     // a first press before a new count is forgotten: the fresh button asks again
     await looker.page.click('#items .recounted button');
-    await waitFor(looker.page, 'vote-status', /Press it again/);
+    await waitFor(looker.page, 'vote-status', /Nothing is sent yet: press it again/);
     await looker.page.click('#items .count-again');
     await looker.page.waitForFunction(() => document.getElementById('vote-status').textContent === '' && document.querySelector('#items .recounted button'));
     await looker.page.click('#items .recounted button');
-    await waitFor(looker.page, 'vote-status', /Press it again/);
+    await waitFor(looker.page, 'vote-status', /Nothing is sent yet: press it again/);
     // a vote cast after the question was shown: the page says so and never calls its old total right
     await act(alice, { action: 'vote', id: 2n, choice: 'down' });
     await looker.page.click('#items .count-again');

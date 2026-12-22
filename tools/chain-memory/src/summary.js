@@ -218,6 +218,18 @@ export function whoMade(index, uploads, address, labels = new Map(), limit = 50)
 }
 
 /**
+ * The day an upload was made: exact when the memory kept its block's time ("Dec 22, 2026"), else worked out from the
+ * block number at one block every 3 seconds ("about Mar 2024"). '' when unknown. UTC.
+ */
+export function uploadDay(index, upload) {
+  const words = (t, options) => new Date(t).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
+  if (Number.isSafeInteger(upload?.time) && upload.time > 0) return words(upload.time, { year: 'numeric', month: 'short', day: 'numeric' });
+  const read = Date.parse(index?.generatedAt ?? '');
+  if (!Number.isFinite(read) || !(upload?.height <= index.scannedTo)) return '';
+  return `about ${words(read - (index.scannedTo - upload.height) * 3000, { year: 'numeric', month: 'short' })}`;
+}
+
+/**
  * How long ago a block was made, in plain words, from the block the memory goes up to and when that was read. Koinos
  * makes a block about every 3 seconds, so this is close, not exact: always shown with "about". '' when unknown.
  */

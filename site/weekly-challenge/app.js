@@ -23,6 +23,10 @@ const ago = (iso) => {
   return `${h} hour${h === 1 ? '' : 's'} ago`;
 };
 
+// "2026-12-21" as "Monday, Dec 21". The weeks are UTC weeks, so the dates are read and shown as UTC.
+const dayWords = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const weekWords = (dates) => `${dayWords(dates[0])} to ${dayWords(dates[6])} (midnight to midnight, UTC time).`;
+
 function link(h) {
   const a = document.createElement('a');
   a.className = 'button secondary';
@@ -39,7 +43,7 @@ const helpLinks = (goal) => goal.help.flatMap((h, i) => (i ? [' ', link(h)] : [l
 function drawNext(week) {
   $('next').replaceChildren(...comingUp(week).map((c) => {
     const li = document.createElement('li');
-    li.textContent = `${c.goal.icon} From ${c.starts}: ${c.goal.title}`;
+    li.textContent = `${c.goal.icon} From ${dayWords(c.starts)}: ${c.goal.title}`;
     return li;
   }));
 }
@@ -57,7 +61,7 @@ function drawWithoutCount() {
   $('no-count').hidden = false;
   $('no-count').textContent = 'The count did not load, so there is no bar right now. What you do still counts.';
   const dates = weekDates(week);
-  $('when').textContent = `Week of ${dates[0]} to ${dates[6]} (UTC).`;
+  $('when').textContent = weekWords(dates);
   $('help').replaceChildren(...helpLinks(goal));
   drawNext(week);
   $('goal').hidden = false;
@@ -75,7 +79,7 @@ function draw(p) {
   $('runner').textContent = p.met ? '🏆' : '🏃';
   $('runner').style.left = `clamp(0px, calc(${pct}% - 1rem), calc(100% - 1.9rem))`;
   const pace = p.wrongWeek ? null : paceOf(p);
-  $('due').hidden = !pace;
+  $('due').hidden = $('due-words').hidden = !pace;
   if (pace) $('due').style.left = `${pace.due * 100}%`;
   $('pace').textContent = pace?.says ?? '';
   $('fill').className = p.met ? 'is-met' : '';
@@ -83,7 +87,7 @@ function draw(p) {
   $('bar').setAttribute('aria-label', `${pct}% of the goal`);
   $('words').textContent = said(p);
   const week = weekDates(p.week);
-  $('when').textContent = `Week of ${week[0]} to ${week[6]} (UTC). ${p.counted ? `Counted up to ${ago(p.counted)}.` : 'Not counted yet.'}`
+  $('when').textContent = `${weekWords(week)} ${p.counted ? `Counted up to ${ago(p.counted)}.` : 'Not counted yet.'}`
     + (p.stale ? ' The count is behind; it catches up on its own.' : '');
   $('help').replaceChildren(...helpLinks(p.goal));
   drawNext(p.week);
@@ -92,7 +96,7 @@ function draw(p) {
   const past = [...p.results].reverse().map((r) => {
     const li = document.createElement('li');
     const g = goalById(r.goal);
-    li.textContent = `${r.met ? '✅' : '➖'} ${weekDates(r.week)[0]}: ${g.title}, ${r.total.toLocaleString('en-US')} of ${r.target.toLocaleString('en-US')} ${g.unit}`;
+    li.textContent = `${r.met ? '✅' : '➖'} ${dayWords(weekDates(r.week)[0])}: ${g.title}, ${r.total.toLocaleString('en-US')} of ${r.target.toLocaleString('en-US')} ${g.unit}`;
     return li;
   });
   if (!past.length) {

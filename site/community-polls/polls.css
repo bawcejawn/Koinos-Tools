@@ -1,0 +1,5 @@
+/* Community polls: the result bars line up under their words, in the site's own colour. */
+.poll-bar progress, #poll-sample progress { display: block; width: 100%; max-width: 26rem; height: .8rem; margin-top: .25rem; accent-color: var(--accent); }
+#poll-try { margin-top: .9rem; }
+#poll-try .next-actions { flex-wrap: nowrap; }
+#poll-try .next-actions button { flex: 0 1 auto; width: auto; }
