@@ -52,4 +52,4 @@ Same package as the koilib fixes. Pin a commit of `main` that includes this fold
   local chain (port 8380, project `koinos-tools-fast-tx-test`): today's behaviour (nonce clash, the
   10 limit, dry-run nonce, Mana held for 60 blocks, transactions checked against the last block) and
   the sender putting 10 transfers into one block. It pauses automatic blocks while it fills the
-  mempool (`chain.pauseBlocks()` in the local chain kit). CI runs it on Linux.
+  mempool (`chain.pauseBlocks()` in the local chain kit).

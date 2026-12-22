@@ -19,6 +19,7 @@ import { Serializer, Signer, Transaction, utils } from 'koilib';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 import { checkRequestedTransaction } from './link.js';
+import { blockReceipt } from '../../koilib-fixes/src/receipt.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
@@ -369,9 +370,17 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       await here(verifyPayTransaction(transaction.transaction, target, { ...expect, header }));
       if (transaction.transaction.id !== id) throw new SaidHere('The transaction changed after it was shown. Nothing was sent.');
       const receipt = await transaction.send({ broadcast: true });
-      if (receipt?.reverted) throw new SaidHere(`The token refused it, and the Mana it used is still spent. The node said: ${(receipt.logs ?? []).join('; ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 120)}`);
+      // A send that went out is marked, so the page never says "Nothing was sent" after it.
+      const wentOut = (text) => Object.assign(new SaidHere(text), { wentOut: true, transactionId: id });
+      if (receipt?.reverted) throw wentOut(`The node says the token refused it, and the Mana it used is still spent. Check your balance or history before sending again. The node said: ${(receipt.logs ?? []).join('; ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 120)}`);
       const done = await transaction.wait('byBlock', waitMs);
-      return { transactionId: id, blockNumber: done.blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0) };
+      // The node's first check above is not the block's: a block can still revert it (out of Mana, a balance that
+      // moved). Read the block's own receipt; only a receipt that says "reverted" is a failure. A node that cannot
+      // show it leaves blockChecked false, and the page says to look at the history instead of "Sent".
+      let block = null;
+      try { block = await blockReceipt(provider, id, done.blockNumber); } catch { /* no block store on this node */ }
+      if (block?.reverted) throw wentOut(`The node says the block refused it, and the Mana it used is still spent. Check your balance or history before sending again. The node said: ${block.logs.join('; ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 120) || 'no reason given'}`);
+      return { transactionId: id, blockNumber: done.blockNumber, rcUsed: BigInt((block?.found ? block.rcUsed : receipt?.rc_used) ?? 0), blockChecked: Boolean(block?.found) };
     },
   };
 }

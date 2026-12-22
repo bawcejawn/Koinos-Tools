@@ -1,5 +1,5 @@
 // Game kit: reading a game with fixed decoding, plain words, and every check made before a wallet opens.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { base58Decode, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
 import {
@@ -8,20 +8,23 @@ import {
 } from '../src/game-kit.js';
 import { checkGameAction, readSetupForm, wholeNumber } from '../src/send.js';
 import { ENTRY } from '../src/abi.js';
+import { SETUP_HEIGHT, SETUP_ID, setupBlocks, setupFields, standInBuild } from '../../kit/testing/setup-proof.js';
 
 const G = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir'; // real address shapes, only as text
 const O = '17Ufp79MpoKSppwg6aieg119jQdTSnCgPY';
 const A = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const B = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
 const ab = (a) => base58Decode(a);
+standInBuild(mock, TEMPLATE_SHA256);
+const setupTransaction = bytesToBase64url(Buffer.from(SETUP_ID.slice(2), 'hex'));
 const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
 const boolField = (n, v) => uint64Field(n, v ? 1 : 0);
 
-const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dash'), bytesField(2, ab(o.owner ?? O)), str(4, 'koinos-tools-game-kit/1'), boolField(5, o.ownerScores ?? false), uint64Field(6, o.players ?? 3), uint64Field(7, o.maxScore ?? 1000));
+const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dash'), bytesField(2, ab(o.owner ?? O)), str(4, 'koinos-tools-game-kit/2'), boolField(5, o.ownerScores ?? false), uint64Field(6, o.players ?? 3), uint64Field(7, o.maxScore ?? 1000), o.setup === false ? new Uint8Array() : setupFields());
 const playerBytes = (p) => concatBytes(uint64Field(1, p.checkins), uint64Field(2, p.streak), uint64Field(3, p.best), uint64Field(4, p.last), uint64Field(5, p.first), uint64Field(6, p.badges));
 const entryBytes = (player, score, at) => concatBytes(bytesField(1, ab(player)), uint64Field(2, score), uint64Field(3, at));
 
-function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {} } = {}, calls = []) {
+function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {}, setup = {} } = {}, calls = []) {
   return async (url, init) => {
     const { method, params } = JSON.parse(init.body);
     calls.push({ method, params });
@@ -34,6 +37,11 @@ function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {} 
       const a = answers[params.entry_point];
       result = { result: bytesToBase64url(typeof a === 'function' ? a(params) : a ?? new Uint8Array()) };
     }
+    if (method === 'chain.get_head_info') result = { head_topology: { id: '0x1220ff', height: '100' }, head_block_time: '1765000000000' };
+    if (method === 'block_store.get_blocks_by_height') {
+      if (!setup) return new Response('busy', { status: 503 });
+      result = setupBlocks(G, ENTRY.initialize, setup);
+    }
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
   };
 }
@@ -43,12 +51,26 @@ test('readGame: a published, sealed, set-up game reads back; anything else says 
   const calls = [];
   const ok = await readGame(reader({ answers: { [ENTRY.get_settings]: settingsBytes() } }, calls), G);
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/1', ownerScores: false, players: 3n, maxScore: 1000n });
-  assert.ok(calls.every((c) => ['chain.invoke_system_call', 'chain.read_contract'].includes(c.method)));
+  assert.deepEqual(ok.settings, { name: 'Bakery dash', owner: O, pendingOwner: '', template: 'koinos-tools-game-kit/2', ownerScores: false, players: 3n, maxScore: 1000n, setupTransaction, setupHeight: BigInt(SETUP_HEIGHT) });
+  assert.ok(calls.every((c) => ['chain.invoke_system_call', 'chain.read_contract', 'chain.get_head_info', 'block_store.get_blocks_by_height'].includes(c.method)));
   assert.match((await readGame(reader({ code: 'ab'.repeat(32) }), G)).reason, /not a game kit build/);
   assert.match((await readGame(reader({ switches: [1, 1, 0], answers: { [ENTRY.get_settings]: settingsBytes() } }), G)).reason, /sealed way/);
   assert.match((await readGame(reader({ answers: { [ENTRY.get_settings]: new Uint8Array() } }), G)).reason, /never set up/);
   await assert.rejects(readGame(reader({}), 'hello'), /not a Koinos address/);
+});
+
+test('readGame refuses a contract whose set-up is not a clean one on the chain', async () => {
+  for (const [setup, why] of [[{ reverted: true }, /reverted/], [{ upload: { authorizes_upload_contract: false } }, /switch off/], [{ bytecode: new Uint8Array([1]) }, /not a Koinos Tools build/], [{ id: `0x1220${'cd'.repeat(32)}` }, /not found/]]) {
+    const r = await readGame(reader({ answers: { [ENTRY.get_settings]: settingsBytes() }, setup }), G);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, why);
+    assert.match(r.reason, /Don't trust this game/);
+  }
+  const r = await readGame(reader({ answers: { [ENTRY.get_settings]: settingsBytes() }, setup: null }), G);
+  assert.equal(r.ok, false);
+  assert.equal(r.unread, true, 'no answer is not a pass');
+  // a contract that saved no set-up transaction
+  assert.match((await readGame(reader({ answers: { ...{}, [ENTRY.get_settings]: settingsBytes({ setup: false }) } }), G)).reason, /does not say how it was set up/);
 });
 
 test('players, boards and badges decode with fixed code', async () => {

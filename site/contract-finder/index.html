@@ -63,7 +63,10 @@
     </section>
 
     <h2>Code example</h2>
-    <p>Search the same way in your own app (Node.js 22 or a browser, no dependencies).</p>
+    <p>Search the same way in your own app (Node.js 22, or a browser app with a bundler such as Vite).</p>
+    <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { buildRows, find } from 'koinos-tools/tools/contract-finder/src/find.js';
 
 const base = 'https://koinos-tools.pages.dev/lib/chain-memory/mainnet/';

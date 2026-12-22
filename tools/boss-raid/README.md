@@ -6,8 +6,9 @@ Page: https://koinos-tools.pages.dev/boss-raid/
 
 ## How it works
 
-- `contract/`: the raid contract (template `koinos-tools-boss-raid/2`), one per raid, sealed for good, with no owner.
-  Set up once in its deploy transaction (signed by the raid address): name, boss health (up to 1,000,000,000,000) and
+- `contract/`: the raid contract (template `koinos-tools-boss-raid/3`), one per raid, sealed for good, with no owner.
+  Set up once in its deploy transaction (signed by the raid address), on an address with no records; the settings keep
+  that transaction's id and block height. It sets the name, boss health (up to 1,000,000,000,000) and
   the biggest hit. A day's hit is two transactions (audit AB-137): `aim` uses up the day's turn and records the id and
   height of the block it lands in (no damage is rolled), then `hit` must land within `STRIKE_BLOCKS` (40) blocks
   after it. Each is signed and paid by the player, from a plain wallet (no contract code), directly, as the only
@@ -20,7 +21,8 @@ Page: https://koinos-tools.pages.dev/boss-raid/
   write). Messages and methods live in `contract/messages.js`; `node scripts/contract-codegen.js tools/boss-raid/contract`
   writes the rest. `contract/wasm.sha256` is the build the reader accepts.
 - `src/boss-raid.js`: reads a raid through the starter kit's read-only client and decodes with fixed code: `readRaid`
-  (checks the code fingerprint and the seal), `readPlayer`, `readRound`, `readDamage`, `rollDamage` (check a hit
+  (checks the code fingerprint, the seal, and that its set-up transaction on the chain is a clean one:
+  `tools/kit/src/setup-proof.js`), `readPlayer`, `readRound`, `readDamage`, `rollDamage` (check a hit
   yourself), plain words.
 - `src/send.js`: `sendHit` (checks, then the aim and the hit through the escrow's checked sending, signed in the
   person's own wallet: the wallet asks twice; if an aim is already waiting, only the hit) and
@@ -40,9 +42,10 @@ random numbers in place of the two block ids, 3 hits a UTC day. Nothing is read 
 
 ## Putting a raid on a chain
 
-Make a NEW, empty account (its address becomes the raid's), give it only the KOIN its Mana needs (about 16 KOIN on a
-local chain; whatever is left there is stuck for good once sealed), then call `deployRaid` with
-`{ name, health, maxHit, minRc }` (minRc in KOIN). Mainnet is refused until the contract has had its audits.
+Make a NEW, empty account (its address becomes the raid's), then call `deployRaid` with
+`{ name, health, maxHit, minRc }` (minRc in KOIN) and `payerSigner`: your main wallet, which pays the Mana (about 16 on a
+local chain). The new account needs no KOIN; without `payerSigner` it pays itself, and its KOIN is stuck there for good
+once sealed. Mainnet is refused until the contract has had its audits.
 
 ## Tests
 

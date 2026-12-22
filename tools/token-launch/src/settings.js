@@ -18,7 +18,7 @@ export const MIN_TEAM_VEST_DAYS = 30; // a team share unlocks over at least 30 d
 export const MAX_FUTURE_DAYS = 3650; // mint end and team end within 10 years
 
 // The SHA-256 of every launch template build this repo has published, and its template name. A test
-// checks the newest one equals contract/wasm.sha256, so the page can't offer code the CI did not build.
+// checks the newest one equals contract/wasm.sha256, so the page can't offer code that is not the published build.
 export const TEMPLATE_CODE = Object.freeze({
   // First build (PR 46): owner actions also passed for any app contract the owner signed a transaction for.
   'b3d5cf8e5dfa06d774cd201e456f86ef597c1293db8a41493a7beb8c87b7de23': TEMPLATE_V1,

@@ -18,6 +18,7 @@ import { Contract, Transaction, utils } from 'koilib';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { createReader } from '../../kit/src/chain-read.js';
 import { RELAY_ABI } from '../../escrow/e2e/contracts/relay/abi.js';
+import { RAW_PLANTER_ABI } from '../../escrow/e2e/contracts/raw-planter/abi.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { BOSS_RAID_ABI } from '../src/abi.js';
@@ -97,6 +98,26 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     return { event: decodeHitEvent(utils.decodeBase64url(ev.data)), time: Number(item.block.header.timestamp) };
   };
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded', async () => {
+    const fresh = await chain.newAccount({ koin: '0', token: '0' });
+    fresh.provider = provider;
+    const koinOf = async (a) => BigInt((await new Contract({ id: info.koin.address, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? '0');
+    const before = await koinOf(alice.getAddress());
+    // Without a paying wallet, an account with no KOIN can't set anything up: nothing is sent.
+    await assert.rejects(deployRaid({ signer: fresh, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /Mana/i);
+    // A second signature that swaps the payer, or that is missing, is refused.
+    const sneaky = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: bob.getAddress() } }) };
+    await assert.rejects(deployRaid({ signer: fresh, payerSigner: sneaky, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /changed the transaction|pays for it/);
+    const silent = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => tx };
+    await assert.rejects(deployRaid({ signer: fresh, payerSigner: silent, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /did not add its own signature/);
+    const done = await deployRaid({ signer: fresh, payerSigner: alice, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } });
+    assert.equal(done.raid, fresh.getAddress());
+    t.diagnostic(`set-up usage: disk ${done.usage.disk}, network ${done.usage.network}, compute ${done.usage.compute}, code ${bytecode.length} bytes`);
+    assert.equal(await koinOf(done.raid), 0n, 'no KOIN on the new contract');
+    assert.equal(await koinOf(alice.getAddress()), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    assert.equal(done.settings.health, 5n);
+  });
+
   await t.test('make a raid: refused for mainnet, changed code and bad forms, then done from a new account', async () => {
     const form = { name: 'Bakery dragon', health: '5', maxHit: '5', minRc: '0.1' };
     await assert.rejects(deployRaid({ provider, reader, signer: raidKey, bytecode, network: 'mainnet', form }), /not Koinos mainnet/);
@@ -110,7 +131,7 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(steps, ['check', 'estimate', 'sign', 'send', 'wait', 'confirm']);
     assert.equal(d.raid, R);
     t.diagnostic(`make a raid used ${d.rcUsed} rc`);
-    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/2', strikeBlocks: 40, health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
+    assert.deepEqual(d.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/3', setupTransaction: utils.encodeBase64url(Buffer.from(d.transactionId.slice(2), 'hex')), setupHeight: BigInt(d.blockNumber), strikeBlocks: 40, health: 5n, maxHit: 5n, players: 0n, minRc: 10000000n });
     const r = await readRaid(reader, R);
     assert.equal(r.boss.round, 1n);
     assert.equal(r.boss.left, 5n);
@@ -141,12 +162,15 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     }
   });
 
-  await t.test('a raid uploaded the unsealed way is refused by the reader; the seal holds', async () => {
+  await t.test('a raid uploaded the unsealed way can\'t be set up, and the reader refuses it; the seal holds', async () => {
     const other = await chain.newAccount({ koin: '500', token: '0' });
     other.provider = provider;
     const ops = await buildDeployOperations(other.getAddress(), bytecode, { name: 'Unsealed', health: '9', max_hit: '9', min_rc: '10000000' });
+    for (const s of ['authorizes_call_contract', 'authorizes_transaction_application', 'authorizes_upload_contract']) {
+      assert.match(await raw(other, [{ upload_contract: { ...ops[0].upload_contract, [s]: false } }, ops[1]]), /all three 'authorizes' options on/, s);
+    }
     ops[0].upload_contract.authorizes_upload_contract = false;
-    assert.equal(await raw(other, ops), 'ok');
+    assert.equal(await raw(other, [ops[0]]), 'ok');
     const r = await readRaid(reader, other.getAddress());
     assert.equal(r.ok, false);
     assert.match(r.reason, /sealed way/);
@@ -156,6 +180,38 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const out = (await koin.functions.transfer({ from: R, to: A, value: '1' }, { onlyOperation: true })).operation;
     assert.notEqual(await raw(raidKey, [out]), 'ok');
     assert.equal((await readRaid(reader, R)).ok, true);
+  });
+
+  await t.test('set up refuses an address that already holds records, in any space; on an empty one it passes the set-up check', async () => {
+    const planter = utils.encodeBase64url(buildAttackContract('raw-planter'));
+    const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(v)); return b; };
+    const who = Buffer.from(utils.decodeBase58(alice.getAddress()));
+    const num = (field, v) => Uint8Array.from([field << 3, v]);
+    const start = async (records) => {
+      const key = await chain.newAccount({ koin: '900', token: '0' });
+      key.provider = provider;
+      const id = key.getAddress();
+      if (records.length) {
+        const c = new Contract({ id, abi: RAW_PLANTER_ABI });
+        const ops = [{ upload_contract: { contract_id: id, bytecode: planter, abi: '{}' } }];
+        for (const [space, k, v] of records) ops.push((await c.functions.plant({ space, key: utils.encodeBase64url(k), value: utils.encodeBase64url(v) }, { onlyOperation: true })).operation);
+        assert.equal(await raw(key, ops), 'ok');
+      }
+      return { id, status: await raw(key, await buildDeployOperations(id, bytecode, { name: 'Clean', health: '9', max_hit: '9', min_rc: '10000000' })) };
+    };
+    for (const [space, k, v] of [[1, new Uint8Array(0), num(3, 9)], [2, who, num(1, 9)], [3, u64(1), num(4, 9)], [4, Buffer.concat([u64(1), who]), num(2, 9)]]) {
+      const r = await start([[space, k, v]]);
+      assert.match(r.status, /already holds data from other code/, `space ${space}`);
+      assert.equal((await readRaid(reader, r.id)).ok, false);
+    }
+    // settings left by other code: set-up says it is done, and the reader refuses it (no real set-up transaction)
+    const fake = await start([[0, new Uint8Array(0), num(3, 9)]]);
+    assert.match(fake.status, /already set up/);
+    const clean = await start([]);
+    assert.equal(clean.status, 'ok');
+    const g = await readRaid(reader, clean.id);
+    assert.equal(g.ok, true, g.reason);
+    assert.ok(g.settings.setupHeight > 0n && g.settings.setupTransaction);
   });
 
   await t.test('a hit: aim then hit, signed by the player, once a day, damage from both block ids, never more than the health left', async () => {

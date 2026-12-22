@@ -184,12 +184,13 @@ app gets the same answer; it covers the tricks seen so far, not every Unicode lo
   as `known-code` or `unreviewed`, and copies of verified names as look-alikes.
 - **Verified:** someone opens an issue or pull request with the address and a public source from
   the token's own project (its site, docs or official account) or an established list.
-- The **Token list mainnet check** workflow re-reads every entry's symbol, decimals and code
-  fingerprint on each change and every week (read only, nothing is signed). A `known-code` token
+- `npm run token-list:recheck` re-reads every entry's symbol, decimals and code
+  fingerprint (run by hand, read only, nothing is signed). A `known-code` token
   whose code changed fails the check.
 - Nobody pays to be listed, and the list never takes a fee.
 
-What this list does **not** do yet: scan every block of the chain. A token with no public pool
-and no KoinCity stake pool is only found when someone reports it.
+What this list does **not** hold: every token on the chain. A token with no public pool and no KoinCity
+stake pool is added when someone reports it. [Chain memory](../../tools/chain-memory/) lists every contract
+found by a scan of every block, and `same-names.json` flags the ones that share a name.
 
 Removing a token or changing an address raises the major version and needs a stated reason.

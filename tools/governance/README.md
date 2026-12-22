@@ -6,13 +6,11 @@ its votes so far, whether it can still pass, and when each stage ends. Also show
 are voting yes in the newest blocks.
 
 - **Page:** https://koinos-tools.pages.dev/governance/
-- **Alerts:** one [GitHub issue per proposal](https://github.com/bawcejawn/Koinos-Tools/issues?q=label%3Agovernance-proposal),
-  opened when it appears, updated at each stage and closed when it ends (`.github/workflows/governance.yml`,
-  every 6 hours, free). Watch the repo's issues to get an email. The closed issues are the history: the
-  contract itself forgets finished proposals.
+- **Alerts:** none now. The GitHub job that opened an issue per proposal was removed on 2026-12-12 (no GitHub
+  Actions). `npm run governance` prints every open proposal and its stage; its `--issues` and `--plan` options
+  still work out what an alert would say.
 - **Code:** [`src/governance.js`](src/governance.js) (reader and rules, no dependencies, browser and Node.js),
-  [`src/proto.js`](src/proto.js) (a small protobuf reader), [`src/cli.js`](src/cli.js) (`npm run governance` and
-  the scheduled check).
+  [`src/proto.js`](src/proto.js) (a small protobuf reader), [`src/cli.js`](src/cli.js) (`npm run governance`).
 - **Nodes:** the health board's checked list, [`site/health-board/nodes.json`](../../site/health-board/nodes.json);
   if one node fails, the next is used.
 
@@ -37,7 +35,7 @@ vote threshold, so a test build of the contract is read right too.
 ## Tests
 
 - `npm test` runs the fast tests (`test/`): decoding checked against koilib with the contract's own ABI,
-  every stage and outlook, failover, the issue plan, the page and workflow safety.
+  every stage and outlook, failover, the issue plan, the page's safety checks.
 - `npm run test:governance` (needs Docker) runs the official governance contract on the local test chain,
   built with its 10-block test weeks ([`contract/`](contract/)): proposals are submitted, the kit's block
   producer votes on one, and the tracker follows each one to the end. Then the page in a real browser.

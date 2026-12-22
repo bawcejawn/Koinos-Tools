@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { Signer } from 'koilib';
+import { Signer, Transaction, utils } from 'koilib';
+import { MANA, buildOwnerOperation, buildSetupOperations } from '../../mana-sponsor/src/sponsor.js';
 import { LocalChain, MAINNET_CHAIN_ID } from '../../local-chain/src/index.js';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
@@ -77,7 +78,7 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
 
   let sent;
   await t.test('send, cap, approve, spend, revoke', async () => {
-    sent = await R.sendToken(koinAlice, C, R.toUnits('2.5')); run('send');
+    sent = await R.sendToken(koinAlice, C, R.toUnits('2.5')); run('send'); run('confirmed'); run('submit');
     assert.ok(sent.block > 0 && Number(sent.manaUsed) > 0);
     assert.equal(await R.balanceOf(koinRead, C, 8), '2.5');
     const limit = await R.manaLimit(provider, A, '1'); run('mana-limit');
@@ -107,7 +108,7 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
     const r = await R.sendMany(provider, koinAlice, alice, [{ to: C, value: R.toUnits('1') }, { to: B, value: R.toUnits('1') }]); run('batch');
     assert.equal(r.operations, 2);
     assert.equal(await R.balanceOf(koinRead, C, 8), '4');
-    await R.signThenSend(provider, koinAlice, alice, C, R.toUnits('1')); run('sign-then-send');
+    await R.signThenSend(provider, koinAlice, alice, C, R.toUnits('1')); run('sign-then-send'); run('sign-exactly');
     assert.equal(await R.balanceOf(koinRead, C, 8), '5');
     // noKoin holds a token but no KOIN (so no Mana): bob pays.
     await R.sendToken(tknAlice, noKoin.getAddress(), R.toUnits('3', dec));
@@ -115,6 +116,40 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
     await R.sendPaidBy(provider, tknNoKoin, noKoin, bob, C, R.toUnits('1', dec)); run('another-payer');
     assert.equal(await R.balanceOf(tknAlice, C, dec), '1');
     assert.equal(await R.manaOf(provider, noKoin.getAddress()), '0');
+  });
+
+  await t.test('your own contract, and a Mana Station that pays', async () => {
+    // Any contract with its ABI file: the test token, opened as a builder would open their own.
+    const mine = R.openContract(provider, TKN, utils.tokenAbi, alice); run('open-contract');
+    assert.equal((await R.callContract(mine, 'balanceOf', { owner: C })).value, R.toUnits('1', dec)); run('call-contract');
+    assert.match(await R.callContract(mine, 'transfer', { from: A, to: C, value: R.toUnits('1', dec) }), /^0x1220/);
+    assert.equal(await R.balanceOf(tknAlice, C, dec), '2');
+    await assert.rejects(R.callContract(mine, 'transfer', { from: B, to: C, value: '1' }), /not authorized|failed/);
+
+    // A station (the contract live on mainnet since 2026-12-19, kept as a test file by the Mana Station's own tests).
+    const wasm = readFileSync(new URL('../../mana-sponsor/e2e/fixtures/mana-sponsor-v3.wasm', import.meta.url));
+    const [key, owner] = [await chain.newAccount({ koin: '500' }), await chain.newAccount({ koin: '50' })];
+    const S = key.getAddress();
+    const send = async (signer, operations, rcLimit = '500000000') => {
+      signer.provider = provider;
+      const tx = new Transaction({ signer, provider, options: { rcLimit } });
+      for (const op of operations) await tx.pushOperation(op);
+      R.checkReceipt(await tx.send());
+      await tx.wait('byBlock', 60_000);
+    };
+    const rules = { max_rc: 5n * MANA, free_day_cap: 50n * MANA, keep_mana: 50n * MANA, sell_cap: 20n * MANA, big_cap: 300n * MANA, min_plan_mana: MANA, gift_day_cap: 10n * MANA };
+    await send(key, await buildSetupOperations({ wallet: S, bytecode: wasm, settings: { koin: info.koin.address, owner: owner.getAddress(), rules } }), '20000000000'); // not all of its Mana: the station must have some left to pay with
+    const tkn = R.openToken(provider, TKN, noKoin);
+    const { operation } = await tkn.functions.transfer({ from: noKoin.getAddress(), to: C, value: R.toUnits('1', dec) }, { onlyOperation: true });
+    const abis = { [TKN]: utils.tokenAbi };
+    const no = await R.stationPays(provider, S, noKoin.getAddress(), [operation], '200000000'); run('station-pays');
+    assert.equal(no.ok, false);
+    await assert.rejects(R.sendPaidByStation(provider, noKoin, S, [operation], { abis }), /does not pay for this/);
+    await send(owner, [await buildOwnerOperation(S, 'set_sender', { sender: noKoin.getAddress(), manaPerDay: 10n * MANA, allowTransfers: true })]);
+    assert.deepEqual(await R.stationPays(provider, S, noKoin.getAddress(), [operation], '200000000'), { ok: true });
+    await R.sendPaidByStation(provider, noKoin, S, [operation], { abis }); run('send-by-station');
+    assert.equal(await R.balanceOf(tknAlice, C, dec), '3');
+    assert.equal(await R.manaOf(provider, noKoin.getAddress()), '0', 'the sender had no Mana at all');
   });
 
   await t.test('events, receipts, history, signatures', async () => {
@@ -158,6 +193,11 @@ test('every chain recipe on a local chain, then the page', { timeout: 25 * 60_00
       await page.waitForSelector('#recipes article');
       assert.equal(await page.locator('#recipes article').count(), RECIPES.length);
       for (const a of await page.locator('#recipes article').all()) assert.equal(await a.locator('button.copy').count(), 1);
+      // The group links are apart from each other, and a recipe that uses others can be copied whole.
+      const chips = await page.locator('#groups a').evaluateAll((all) => all.map((a) => a.getBoundingClientRect()).map(({ left, right, top }) => ({ left, right, top })));
+      for (let i = 1; i < chips.length; i += 1) assert.ok(chips[i].top > chips[i - 1].top || chips[i].left >= chips[i - 1].right + 3, 'space between group links');
+      const all = page.locator('#recipe-revoke .uses button');
+      assert.match(await all.getAttribute('data-copy-text'), /function revoke[\s\S]*function approve[\s\S]*function manaLimit/);
       await page.fill('#find', 'cancel approval');
       await page.waitForFunction(() => document.querySelectorAll('#recipes article:not([hidden])').length === 1);
       assert.match(await page.textContent('#recipes article:not([hidden]) h3'), /Cancel an approval/);

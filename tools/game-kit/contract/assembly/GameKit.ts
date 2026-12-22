@@ -1,4 +1,4 @@
-// Koinos Tools game kit (template "koinos-tools-game-kit/1"). MIT licensed.
+// Koinos Tools game kit (template "koinos-tools-game-kit/2"). MIT licensed.
 //
 // One contract per game. It keeps, for every wallet that plays:
 //  - daily check-ins: once per UTC day; days in a row make a streak, and streaks of 3, 7, 30 and 100 days earn
@@ -16,6 +16,8 @@
 //  - No stored lock: every write checks who signed FIRST (a smart wallet's authorize may run other calls then), reads
 //    the state only after that, and makes every check before its first write. So a call that fails leaves nothing
 //    half done, even for a caller that ignores the failure.
+//  - Set up once, on an address with no records, by its own deploy transaction. That transaction's id and block height
+//    are saved in the settings, so a page can check on the chain how the game was set up.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the game. A new
 //    version is a new game contract.
 //
@@ -25,7 +27,7 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
 import { gamekit } from "./proto";
 
-export const TEMPLATE = "koinos-tools-game-kit/1";
+export const TEMPLATE = "koinos-tools-game-kit/2";
 
 const DAY_MS: u64 = 86400000;
 const BOARD_SIZE: i32 = 10;
@@ -135,6 +137,12 @@ export class GameKit {
     return now;
   }
 
+  _height(): u64 {
+    const h = System.getHeadInfo().head_topology!.height;
+    System.require(h > 0, "no block height");
+    return h;
+  }
+
   _ready(): gamekit.settings {
     const s = this.settings.get()!;
     System.require(s.owner.length > 0, "this game is not set up yet");
@@ -203,12 +211,29 @@ export class GameKit {
     return out;
   }
 
+  // The set-up is one transaction signed by this address: this code uploaded with every "authorizes" switch on, then
+  // initialize, on an address with no records. Its id and height are saved in the settings, so pages can check it.
+  _requireCleanStart(): void {
+    const meta = System.getContractMetadata(this.contractId);
+    System.require(
+      meta != null && meta!.authorizes_call_contract && meta!.authorizes_transaction_application && meta!.authorizes_upload_contract,
+      "upload the game with all three 'authorizes' options on, so its key can never act for it"
+    );
+    const empty = new Uint8Array(0);
+    System.require(
+      this.players.getNext(empty) == null && this.badges.getNext(empty) == null && this.scores.getNext(empty) == null &&
+      this.boards.getNext(empty) == null && this.ranks.getNext(empty) == null,
+      "this address already holds data from other code: set up a game on a NEW, empty account"
+    );
+  }
+
   // ---------- set up ----------
 
   initialize(args: gamekit.initialize_args): gamekit.empty_object {
     const s = this.settings.get()!;
     System.require(s.owner.length == 0, "already set up");
     System.require(this._signedByContractKey(), "set up needs the game address's own signature (the deploy transaction)");
+    this._requireCleanStart();
     System.require(plainText(args.name, 1, 40), "name: 1 to 40 plain characters");
     System.require(isAddress(args.owner) && !Arrays.equal(args.owner, this.contractId), "owner must be another Koinos address, not the game itself");
     const n = new gamekit.settings();
@@ -217,6 +242,8 @@ export class GameKit {
     n.template = TEMPLATE;
     n.owner_scores = args.owner_scores;
     n.max_score = args.max_score;
+    n.setup_transaction = System.getTransactionField("id")!.bytes_value;
+    n.setup_height = this._height();
     this.settings.put(n);
     this._settingsEvent(n, new Uint8Array(0));
     return new gamekit.empty_object();

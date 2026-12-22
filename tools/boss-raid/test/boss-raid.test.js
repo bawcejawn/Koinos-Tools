@@ -1,5 +1,5 @@
 // Boss raid: reading a raid with fixed decoding, the damage rule, plain words, and every check made before a wallet opens.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { base58Decode, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
@@ -9,18 +9,21 @@ import {
 } from '../src/boss-raid.js';
 import { checkHit, readSetupForm, wholeNumber } from '../src/send.js';
 import { ENTRY } from '../src/abi.js';
+import { SETUP_HEIGHT, SETUP_ID, setupBlocks, setupFields, standInBuild } from '../../kit/testing/setup-proof.js';
 
 const R = '1PZcw756emuLZ5D2S9WuYxRGGjGGLu3Lir'; // real address shapes, only as text
 const A = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const B = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
 const ab = (a) => base58Decode(a);
+standInBuild(mock, TEMPLATE_SHA256);
+const setupTransaction = bytesToBase64url(Buffer.from(SETUP_ID.slice(2), 'hex'));
 const str = (n, s) => bytesField(n, new TextEncoder().encode(s));
 
-const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dragon'), str(2, 'koinos-tools-boss-raid/2'), uint64Field(3, o.health ?? 1000), uint64Field(4, o.maxHit ?? 100), uint64Field(5, o.players ?? 3), uint64Field(6, o.minRc ?? 100000000), uint64Field(7, 40));
+const settingsBytes = (o = {}) => concatBytes(str(1, o.name ?? 'Bakery dragon'), str(2, 'koinos-tools-boss-raid/3'), uint64Field(3, o.health ?? 1000), uint64Field(4, o.maxHit ?? 100), uint64Field(5, o.players ?? 3), uint64Field(6, o.minRc ?? 100000000), uint64Field(7, 40), o.setup === false ? new Uint8Array() : setupFields());
 const bossBytes = (o = {}) => concatBytes(uint64Field(1, o.round ?? 2), uint64Field(2, o.health ?? 1000), uint64Field(3, o.left ?? 250), uint64Field(4, o.hits ?? 7), uint64Field(5, o.started ?? 1765000000000));
 const entryBytes = (player, damage) => concatBytes(bytesField(1, ab(player)), uint64Field(2, damage));
 
-function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {} } = {}, calls = []) {
+function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {}, setup = {} } = {}, calls = []) {
   return async (url, init) => {
     const { method, params } = JSON.parse(init.body);
     calls.push({ method, params });
@@ -34,6 +37,11 @@ function fakeFetch({ code = TEMPLATE_SHA256, switches = [1, 1, 1], answers = {} 
       const a = answers[params.entry_point];
       result = { result: bytesToBase64url(typeof a === 'function' ? a(params) : a ?? new Uint8Array()) };
     }
+    if (method === 'chain.get_head_info') result = { head_topology: { id: '0x1220ff', height: '100' }, head_block_time: '1765000000000' };
+    if (method === 'block_store.get_blocks_by_height') {
+      if (!setup) return new Response('busy', { status: 503 });
+      result = setupBlocks(R, ENTRY.initialize, setup);
+    }
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
   };
 }
@@ -43,7 +51,7 @@ const good = { answers: { [ENTRY.get_settings]: settingsBytes(), [ENTRY.get_boss
 test('decoding: settings, boss, player, round and hit event, field by field', async () => {
   const r = await readRaid(reader(good), R);
   assert.equal(r.ok, true);
-  assert.deepEqual(r.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/2', health: 1000n, maxHit: 100n, players: 3n, minRc: 100000000n, strikeBlocks: 40 });
+  assert.deepEqual(r.settings, { name: 'Bakery dragon', template: 'koinos-tools-boss-raid/3', health: 1000n, maxHit: 100n, players: 3n, minRc: 100000000n, strikeBlocks: 40, setupTransaction, setupHeight: BigInt(SETUP_HEIGHT) });
   assert.deepEqual(r.boss, { round: 2n, health: 1000n, left: 250n, hits: 7n, started: 1765000000000 });
   assert.deepEqual(decodeBoss(new Uint8Array()), { round: 0n, health: 0n, left: 0n, hits: 0n, started: 0 });
   assert.deepEqual(decodePlayer(concatBytes(uint64Field(1, 4), uint64Field(2, 321), uint64Field(3, 20431), uint64Field(4, 1), uint64Field(5, 99))),
@@ -80,6 +88,20 @@ test('readRaid refuses: no contract, other code, unsealed, never set up', async 
   assert.match((await readRaid(reader({ ...good, switches: [1, 0, 1] }), R)).reason, /sealed way/);
   assert.match((await readRaid(reader({ answers: {} }), R)).reason, /never set up/);
   await assert.rejects(readRaid(reader(good), 'nope'), /address/i);
+});
+
+test('readRaid refuses a contract whose set-up is not a clean one on the chain', async () => {
+  for (const [setup, why] of [[{ reverted: true }, /reverted/], [{ upload: { authorizes_upload_contract: false } }, /switch off/], [{ bytecode: new Uint8Array([1]) }, /not a Koinos Tools build/], [{ id: `0x1220${'cd'.repeat(32)}` }, /not found/]]) {
+    const r = await readRaid(reader({ ...good, setup }), R);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, why);
+    assert.match(r.reason, /Don't trust this raid/);
+  }
+  const r = await readRaid(reader({ ...good, setup: null }), R);
+  assert.equal(r.ok, false);
+  assert.equal(r.unread, true, 'no answer is not a pass');
+  // a contract that saved no set-up transaction
+  assert.match((await readRaid(reader({ answers: { ...good.answers, [ENTRY.get_settings]: settingsBytes({ setup: false }) } }), R)).reason, /does not say how it was set up/);
 });
 
 test('the damage rule matches sha256(block id ++ wallet ++ day) in plain Node.js, and stays 1 to maxHit', async () => {

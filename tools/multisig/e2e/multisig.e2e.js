@@ -108,6 +108,28 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     return reenter;
   };
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded', async () => {
+    const fresh = await chain.newAccount({ koin: '0', token: '0' });
+    fresh.provider = provider;
+    const koinOf = async (a) => BigInt((await new Contract({ id: KOIN, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? '0');
+    const before = await koinOf(alice.getAddress());
+    // Without a paying wallet, an account with no KOIN can't set anything up: nothing is sent.
+    await assert.rejects(setupMultisig({ signer: fresh, provider, nodeUrl, bytecode, network: 'test', name: 'Paid by Alice', owners: [ALICE, BOB, CAROL] }), /Mana/i);
+    // A second signature that swaps the payer, or that is missing, is refused.
+    const sneaky = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: bob.getAddress() } }) };
+    await assert.rejects(setupMultisig({ signer: fresh, payerSigner: sneaky, provider, nodeUrl, bytecode, network: 'test', name: 'Paid by Alice', owners: [ALICE, BOB, CAROL] }), /changed the transaction|pays for it/);
+    const silent = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => tx };
+    await assert.rejects(setupMultisig({ signer: fresh, payerSigner: silent, provider, nodeUrl, bytecode, network: 'test', name: 'Paid by Alice', owners: [ALICE, BOB, CAROL] }), /did not add its own signature/);
+    const done = await setupMultisig({ signer: fresh, payerSigner: alice, provider, nodeUrl, bytecode, network: 'test', name: 'Paid by Alice', owners: [ALICE, BOB, CAROL] });
+    assert.equal(done.wallet, fresh.getAddress());
+    t.diagnostic(`set-up usage: disk ${done.usage.disk}, network ${done.usage.network}, compute ${done.usage.compute}, code ${bytecode.length} bytes`);
+    assert.equal(await koinOf(done.wallet), 0n, 'no KOIN on the new contract');
+    assert.equal(await koinOf(alice.getAddress()), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    assert.equal(done.read.proven, true);
+    assert.equal(done.read.sealed, true);
+    assert.deepEqual(done.read.info.owners, [ALICE, BOB, CAROL]);
+  });
+
   let setupDone;
   await t.test('set up: one transaction uploads the code, seals the address and names the 3 owners', async () => {
     const steps = [];
@@ -617,7 +639,7 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     const { chromium } = await import('playwright');
     const browser = await chromium.launch();
     t.after(() => browser.close());
-    const pageKey = await chain.newAccount({ koin: '500', token: '0' });
+    const pageKey = await chain.newAccount({ koin: '0', token: '0' });
     const PAGE_MS = pageKey.getAddress();
     pageKey.provider = provider;
     const keys = { [PAGE_MS]: pageKey, [ALICE]: alice, [BOB]: bob };
@@ -645,6 +667,10 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       }
     };
 
+    // Step by step, as people see it: Review pressed too early says why in the step they are on.
+    await page.goto(`${base}multisig/?step=3&network=local&rpc=${encodeURIComponent(nodeUrl)}`);
+    await page.click('#send-review');
+    assert.match(await page.locator('.step-card:visible [data-said-at]').innerText(), /Open the multisig first \(step 1\)/);
     // Read the multisig the test set up: owners and proposals in plain words.
     await page.goto(`${base}multisig/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&wallet=${MS}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
@@ -658,8 +684,17 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     // Set up a new multisig from the page: Alice, Bob and Carol.
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
-    await page.locator('summary', { hasText: 'Set up a new multisig wallet' }).click();
+    // The way in for someone with no multisig yet: the button in step 1 opens the set-up box.
+    await page.click('[data-open-box="setup-box"]');
+    await page.waitForSelector('#setup-box[open]');
     await page.selectOption('#setup-account', PAGE_MS);
+    assert.equal(await page.inputValue('#setup-payer'), await page.inputValue('#me'), 'the wallet in use pays by default');
+    assert.notEqual(await page.inputValue('#setup-payer'), '');
+    await page.selectOption('#setup-payer', PAGE_MS);
+    await page.click('#setup');
+    await statusIs('setup-status', /must not be the new account/);
+    await page.selectOption('#setup-payer', ALICE);
+    await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });
     await page.fill('#setup-name', 'Page team');
     await page.fill('#setup-owner1', ALICE);
     await page.fill('#setup-owner2', BOB);
@@ -668,6 +703,8 @@ test('2-of-3 multisig on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await statusIs('setup-status', /Done: your multisig wallet is at/);
     await statusIs('ms-status', /Page team/);
     assert.equal(await page.inputValue('#ms-address'), PAGE_MS);
+    assert.equal(await balance(PAGE_MS, KOIN), 0n, 'no KOIN had to go to the new multisig');
+    await raw(alice, [{ call_contract: await transferCall(KOIN, ALICE, PAGE_MS, 20n * E8) }]); // Mana for its runs
     await raw(alice, [{ call_contract: await transferCall(TKN, ALICE, PAGE_MS, 50n * E8) }]);
 
     // Alice proposes a send: review first, then send.

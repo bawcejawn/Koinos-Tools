@@ -43,9 +43,20 @@
       <button id="send" type="button" disabled>Send</button>
       <p id="send-status" class="status" role="status" aria-live="polite"></p>
     </section>
+
+    <!-- Your own contract: contract/ holds its code, guestbook.js this card's. Hidden until config.js has its address. -->
+    <section id="guestbook" class="card" aria-labelledby="guestbook-title" hidden>
+      <h2 id="guestbook-title">Guestbook</h2>
+      <label for="message">Leave a message</label>
+      <input id="message" type="text" autocomplete="off" maxlength="200" placeholder="Hello, Koinos">
+      <button id="sign" type="button" disabled>Sign the guestbook</button>
+      <p id="guestbook-status" class="status" role="status" aria-live="polite"></p>
+      <p id="messages-hint" class="note"></p>
+      <ul id="messages"></ul>
+    </section>
   </main>
   <footer>
-    <p>Need some <span id="swap-symbol">UP</span>? <a id="swap" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>.</p>
+    <p id="swap-line">Need some <span id="swap-symbol">UP</span>? <a id="swap" href="https://afewpools.com/" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>.</p>
     <p>Made from the <a href="https://koinos-tools.pages.dev/starter-app/" target="_blank" rel="noopener noreferrer">Koinos Tools starter app</a> (MIT).</p>
   </footer>
 </body>

@@ -29,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏷️</span><h1>Known contracts list</h1></div>
     <p class="tagline">Names and fingerprints of well-known contracts.</p>
-    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Open JSON file</li><li>Checked every week</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Open JSON file</li><li>Each entry says when it was checked</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -79,7 +79,10 @@
     <p><a href="mainnet.json" download>Download the list (mainnet.json)</a>. The format: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/standards/known-contracts">koinos-known-contracts/1</a>.</p>
 
     <h2>Code example</h2>
-    <p>Label an address in your own app (Node.js 22 or a browser, no dependencies).</p>
+    <p>Label an address in your own app (Node.js 22, or a browser app with a bundler such as Vite).</p>
+    <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { findKnown, validateKnown, SITE_URL } from 'koinos-tools/tools/known-contracts/src/known.js';
 
 const list = await (await fetch(SITE_URL)).json();
@@ -97,10 +100,10 @@ console.log(findKnown(list, '17JXKTCKbhAemkUnU7414frEXBj2X6DebR')?.name); // A F
       </ul>
       <h3>How it is kept right</h3>
       <ul>
-        <li>A GitHub workflow reads every fingerprint from mainnet on every change to the list and every Monday (read only).
-          It fails when a contract is gone, or changed code without being marked as updated often.</li>
+        <li>A check reads every fingerprint from mainnet (read only); each entry shows the day
+          it was last checked. It fails when a contract is gone, or changed code without being marked as updated often.</li>
         <li>The wallet safety scanner, wallet history and preview before signing show these names.</li>
-        <li>"What its code can do" comes from <code>code-audit.json</code>: a GitHub workflow reads the code of every contract
+        <li>"What its code can do" comes from <code>code-audit.json</code>: a read-only scan read the code of every contract
           ever uploaded to Koinos (read only), finds every function the code answers (the 4-byte numbers it compares),
           and matches each code to public builds. Names marked "likely" come from the functions, not from the project.
           Tools: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-audit">tools/contract-audit</a>.</li>

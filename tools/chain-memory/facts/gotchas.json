@@ -70,8 +70,8 @@
     {
       "id": "sdk-buffer",
       "topic": "contracts",
-      "fact": "The AssemblyScript SDK's system call buffer is 1024 bytes by default, so bigger answers fail. Call System.setSystemBufferSize with a bigger size in contracts that pass large lists.",
-      "source": "tools/airdrop-claims/contract/assembly/index.ts"
+      "fact": "The AssemblyScript SDK gives a contract 1024 bytes for anything it RECEIVES: its arguments, stored records, answers from other contracts. Bigger ones fail. Call System.setSystemBufferSize(16384) first thing in the contract's entry file.",
+      "source": "tools/starter-app/template/contract/generate.js"
     },
     {
       "id": "untrusted-abi",
@@ -96,6 +96,90 @@
       "topic": "apps",
       "fact": "KoinCity no longer exists. Its staking and lock contracts are still on chain, so leftover stakes can still be viewed and withdrawn on chain (the Koinos Tools KoinCity stakes page does this), but never send anyone to the KoinCity site.",
       "source": "tools/koincity-stakes/README.md"
+    },
+    {
+      "id": "contract-start",
+      "topic": "contracts",
+      "fact": "The quickest way to a working contract is the contract folder of the Koinos Tools starter app: a guestbook in AssemblyScript (@koinos/sdk-as 1.5.1, assemblyscript 0.27.29). messages.js lists messages and methods and generates the protobuf code, the entry file and the ABI, with no protoc; npm run contract:deploy builds it and puts it on the local test chain.",
+      "source": "tools/starter-app/template/contract/messages.js"
+    },
+    {
+      "id": "contract-build-settings",
+      "topic": "contracts",
+      "fact": "A contract build needs these asconfig.json options: \"exportStart\": \"_start\", \"disable\": [\"sign-extension\", \"bulk-memory\"] and \"use\": [\"abort=\"]. Without _start the chain cannot run it; with bulk memory the upload is refused (\"could not parse fizzy module\", section 12). A contract may import only env.invoke_system_call.",
+      "source": "tools/starter-app/template/contract/asconfig.json"
+    },
+    {
+      "id": "entry-point",
+      "topic": "contracts",
+      "fact": "A method's number on the chain (entry_point, or method number in some tools) is the first 4 bytes of the SHA-256 of its name, read as a big-endian number. Example: transfer is 0x27f576ca.",
+      "source": "tools/starter-app/template/contract/generate.js"
+    },
+    {
+      "id": "contract-address",
+      "topic": "contracts",
+      "fact": "A contract lives at the address of the account that uploads it, so use a new account for each contract. Whoever holds that account's key can replace the code later, unless the contract overrides upload authority and refuses. One account holds one contract.",
+      "source": "tools/starter-app/template/contract/deploy.js"
+    },
+    {
+      "id": "contract-check-caller",
+      "topic": "contracts",
+      "fact": "In a contract, check who signs before changing anything: System.requireAuthority(authority.authorization_type.contract_call, address). To make sure the person called directly and not through another contract, also require System.getCaller().caller.length to be 0.",
+      "source": "tools/starter-app/template/contract/assembly/Guestbook.ts"
+    },
+    {
+      "id": "event-names",
+      "topic": "contracts",
+      "fact": "Name an event after its protobuf message with its package, like guestbook.entry, in System.event. koilib decodes an event by its name, so any other name cannot be read back without a list in the ABI.",
+      "source": "tools/starter-app/template/contract/assembly/Guestbook.ts"
+    },
+    {
+      "id": "abi-shape",
+      "topic": "contracts",
+      "fact": "koilib 10 reads each ABI method's argument, return, entry_point and read_only. The JSON ABI that the Koinos SDK's own tool writes says input, output, entryPoint and readOnly: rename them, or reads are treated as sends and fail with signer not found.",
+      "source": "tools/starter-app/template/README.md"
+    },
+    {
+      "id": "empty-fields",
+      "topic": "apps",
+      "fact": "Protobuf does not send empty values. koilib 10 fills in some of them (uint64 '0', lists [], bytes '') but leaves out false, uint32 0, empty text and unset messages, and result itself is undefined when the whole answer is empty. Always write a default, like result?.value ?? '0'.",
+      "source": "tools/starter-app/template/guestbook.js"
+    },
+    {
+      "id": "success-is-the-block",
+      "topic": "transactions",
+      "fact": "A transaction that was accepted is not done yet, and one in a block can still be REVERTED (Mana spent, nothing changed) without koilib throwing. Wait with transaction.wait('byBlock'), then read the block with getBlocks and returnReceipt and check that its receipt is there and not reverted.",
+      "source": "tools/starter-app/template/send.js"
+    },
+    {
+      "id": "maybe-sent",
+      "topic": "transactions",
+      "fact": "If the node gives no clear answer after a send (a time limit, lost connection, web error page), the transaction may still land. Show its id and say it may have gone through; never offer a plain try again, or people pay twice.",
+      "source": "tools/starter-app/template/send.js"
+    },
+    {
+      "id": "wallet-kondor",
+      "topic": "wallets",
+      "fact": "Kondor (a computer browser add-on) signs for web pages through kondor-js: window.kondor.getAccounts() asks to connect, and window.kondor.getSigner(address).signTransaction(tx, abis) signs without sending. Load long, then koilib, then kondor. It can stay silent when locked, so put a time limit on every call. Pass it plain JSON data, not class objects.",
+      "source": "tools/starter-app/template/send.js"
+    },
+    {
+      "id": "station-header",
+      "topic": "mana",
+      "fact": "To let a Mana Station pay, set the transaction header to payer = station address, payee = the user, and let the user sign. The station must cover the user or the exact contract and method. Ask its would_pay method first, and set rc_limit to the call's usual cost plus 1.5 Mana for the station's own check.",
+      "source": "tools/starter-app/template/mana-station.js"
+    },
+    {
+      "id": "local-chain",
+      "topic": "apps",
+      "fact": "The Koinos Tools local test chain (Docker) answers JSON-RPC on http://127.0.0.1:8280 and has a tap on http://127.0.0.1:8281: GET /info gives the chain id and test coin addresses, POST /fund with {\"address\": \"1...\", \"koin\": \"100\"} sends test coins. Every start is a new, empty chain with new addresses.",
+      "source": "tools/local-chain/README.md"
+    },
+    {
+      "id": "local-chain-mana",
+      "topic": "mana",
+      "fact": "Mana prices on a local test chain are far lower than on mainnet: a 30 KB contract upload costs about 0.01 Mana there and more than 20 on mainnet. Never copy a Mana number or rc_limit measured on a test chain to mainnet.",
+      "source": "tools/local-chain/README.md"
     }
   ]
 }

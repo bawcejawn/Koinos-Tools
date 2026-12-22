@@ -11,7 +11,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 ## Chain memory
 
 - [The next 100 ideas](chain-memory/next-100.md): what Carl's whole-chain scan found, and 100 ideas for
-  Koinos Tools, highest priority first, for Carl to pick from (not on the roadmap yet).
+  Koinos Tools, highest priority first, for Carl to pick from (50 became items 58 to 107).
 - [Prompts to teach Claude Code Koinos](chain-memory/learn-koinos-prompts.md): paste-ready prompts that
   make Claude Code learn the repo, Koinos and every contract in the scan, and keep the scan fresh.
 
@@ -75,12 +75,12 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Easter egg hunt](research/egg-hunt.md): refillable token eggs hidden on the site's pages; what exists (faucets, the book's BUN drops, airdrop claims) and how the basket contract is built (item 128).
 - [Report a scam](research/report-scam.md): GitHub report form, checked list, warnings in the wallet scanner (item 71).
 - [Starter app](research/starter-app.md): no small copy-and-run Koinos app existed; plain files, pinned libraries, preview before signing (item 101).
-- [Code cookbook](research/code-cookbook.md): koilib docs show single calls; 36 everyday recipes, each run on a local chain (item 102).
+- [Code cookbook](research/code-cookbook.md): koilib docs show single calls; everyday recipes, each run on a local chain (item 102).
 - [Boss raid](research/boss-raid.md): no Koinos boss game existed; a sealed raid contract with no owner, damage from the block id (item 123).
 - [Word of the block](research/word-of-the-block.md): no Koinos word game existed; the last block of the day before picks the word (item 124).
 - [Chain scavenger hunt](research/scavenger-hunt.md): ten weekly clues checked against real blocks and this site's lists (item 125).
 - [Found in search, nice when shared](research/search-previews.md): Open Graph tags, sitemap and RSS feeds, made without a site generator (item 156).
-- [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 128).
+- [Install the hub as an app](research/installable-app.md): a standard web app manifest and a network-first offline copy (item 129).
 - [Partner links](research/partner-links.md): outside services we recommend, each labelled with how it pays us, if at all (item 154).
 - [Weekly challenge](research/weekly-challenge.md): one shared weekly goal counted from This week on Koinos's data (item 117).
 - [Classroom pack](research/classroom-pack.md): money and scam lessons that exist for schools, and how ours use the book and the tools (item 167).

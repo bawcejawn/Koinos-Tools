@@ -20,12 +20,12 @@ test('players: one per line, trimmed; refuses too few, too many, repeats and hid
   assert.throws(() => readPlayers(Array.from({ length: MAX_PLAYERS + 1 }, (_, i) => `p${i}`).join('\n')), /At most/);
 });
 
-test('the fingerprint fixes the list in any typed order; a start block is 20 ahead', async () => {
+test('the fingerprint fixes the list in any typed order; a start block is 60 ahead (about 3 minutes, time to post it)', async () => {
   const a = await lockBracket(EIGHT);
   assert.equal(a.fingerprint, (await lockBracket([...EIGHT].reverse())).fingerprint);
   assert.notEqual(a.fingerprint, (await lockBracket([...EIGHT, 'Ivy'])).fingerprint);
   assert.match(a.fingerprint, /^[0-9a-f]{64}$/);
-  assert.equal(bracketStart(100), 120);
+  assert.equal(bracketStart(100), 160);
   assert.throws(() => bracketStart(-1), /Bad block/);
   assert.equal(BRACKET_SPEC, 'koinos-bracket v1');
 });
@@ -101,6 +101,7 @@ test('share links round trip, live after #, and damaged ones are refused plainly
 
 test('the lock message names the fingerprint and the start block', () => {
   const text = lockMessage({ fingerprint: 'ab'.repeat(32), start: 120, count: 8 });
+  assert.match(text, /Posted after that block already exists\? Then ask for a new draw/);
   assert.match(text, /8 players/);
   assert.match(text, /Start block: 120/);
   assert.match(text, new RegExp(`Fingerprint: ${'ab'.repeat(32)}`));

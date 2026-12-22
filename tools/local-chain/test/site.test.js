@@ -61,10 +61,10 @@ test('guide: arrow keys move between tabs and wrap around', async () => {
   assert.equal(nextTab(1, 3, 'a'), null);
 });
 
-test('guide: three tabs, each tab points at a real panel, and every copy button has its text', () => {
+test('guide: four tabs, each tab points at a real panel, and every copy button has its text', () => {
   const page = read('site/local-chain/index.html');
   const tabs = [...page.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
-  assert.deepEqual(tabs.map((m) => m[1]), ['tab-have', 'tab-need', 'tab-fix']);
+  assert.deepEqual(tabs.map((m) => m[1]), ['tab-have', 'tab-need', 'tab-fix', 'tab-unix']);
   for (const [, tab, panel] of tabs) {
     assert.match(page, new RegExp(`role="tabpanel" id="${panel}" aria-labelledby="${tab}"`));
   }

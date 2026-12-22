@@ -2,7 +2,7 @@
 //   npm run verify-source -- hash <file.wasm>          fingerprint of a .wasm file
 //   npm run verify-source -- check <address> [--node <url>]   is this mainnet contract verified?
 //   npm run verify-source -- rebuild <fingerprint | record.json>   rebuild a record (needs Docker)
-//   npm run verify-source -- rebuild-all               rebuild every record (what CI does)
+//   npm run verify-source -- rebuild-all               rebuild every record (by hand)
 //   npm run verify-source -- index                     rewrite records/index.json from the records
 // Reads only. Never signs or sends anything.
 

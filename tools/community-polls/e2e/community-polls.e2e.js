@@ -91,6 +91,28 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
   const transfer = async (from, to, value) => assert.equal(await raw(from, [(await token.functions.transfer({ from: from.getAddress(), to, value: String(value) }, { onlyOperation: true })).operation]), 'ok');
   const act = (signer, args, poll = P) => sendPollAction({ provider, nodeUrl, signer, poll, network: 'test', ...args });
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded', async () => {
+    const fresh = await chain.newAccount({ koin: '0', token: '0' });
+    fresh.provider = provider;
+    const koinOf = async (a) => BigInt((await new Contract({ id: info.koin.address, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? '0');
+    const before = await koinOf(alice.getAddress());
+    // Without a paying wallet, an account with no KOIN can't set anything up: nothing is sent.
+    await assert.rejects(deployPoll({ signer: fresh, provider, nodeUrl, bytecode, network: 'test', form: { name: 'Paid by Alice', owner: alice.getAddress() } }), /Mana/i);
+    // A second signature that swaps the payer, or that is missing, is refused.
+    const sneaky = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: bob.getAddress() } }) };
+    await assert.rejects(deployPoll({ signer: fresh, payerSigner: sneaky, provider, nodeUrl, bytecode, network: 'test', form: { name: 'Paid by Alice', owner: alice.getAddress() } }), /changed the transaction|pays for it/);
+    const silent = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => tx };
+    await assert.rejects(deployPoll({ signer: fresh, payerSigner: silent, provider, nodeUrl, bytecode, network: 'test', form: { name: 'Paid by Alice', owner: alice.getAddress() } }), /did not add its own signature/);
+    const done = await deployPoll({ signer: fresh, payerSigner: alice, provider, nodeUrl, bytecode, network: 'test', form: { name: 'Paid by Alice', owner: alice.getAddress() } });
+    assert.equal(done.poll, fresh.getAddress());
+    t.diagnostic(`set-up usage: disk ${done.usage.disk}, network ${done.usage.network}, compute ${done.usage.compute}, code ${bytecode.length} bytes`);
+    assert.equal(await koinOf(done.poll), 0n, 'no KOIN on the new contract');
+    assert.equal(await koinOf(alice.getAddress()), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    const r = await readPoll({ nodeUrl, provider, address: done.poll });
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(r.settings.owner, alice.getAddress());
+  });
+
   await t.test('make a poll: refused for mainnet, changed code and bad forms, then done from a new account', async () => {
     const form = { name: 'Bakery club', owner: O };
     await assert.rejects(deployPoll({ provider, nodeUrl, signer: pollKey, bytecode, network: 'mainnet', form }), NEW_POLLS_ON_MAINNET ? /not Koinos mainnet/ : /mainnet are paused/);
@@ -385,7 +407,7 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
       server.close();
     });
     const base = `http://127.0.0.1:${server.address().port}`;
-    const newKey = await chain.newAccount({ koin: '500', token: '0' });
+    const newKey = await chain.newAccount({ koin: '0', token: '0' }); // the main wallet pays its set-up
     const NEW = newKey.getAddress();
     const keys = { [NEW]: newKey, [A]: alice, [C]: carol };
 
@@ -440,12 +462,16 @@ test('community polls on a local chain', { timeout: 30 * 60_000 }, async (t) => 
     await page.fill('#new-name', '<b>Page club</b>');
     await page.selectOption('#new-owner', A);
     await page.selectOption('#deploy-account', NEW);
+    assert.equal(await page.inputValue('#setup-payer'), A, 'the main wallet is picked to pay the Mana');
+    await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });
     await page.check('#deploy-confirm');
     await page.click('#deploy');
-    await waitFor(page, 'deploy-status', /Read it/);
+    await waitFor(page, 'deploy-status', /Kondor asks 4 times/);
+    assert.match(await page.textContent('#deploy-review'), new RegExp(`Your wallet ${A} pays the Mana`));
     await page.click('#deploy');
     await waitFor(page, 'deploy-status', /Done: the poll is at/);
     assert.equal(await page.inputValue('#poll'), NEW);
+    assert.equal(await chain.balanceOf(chain.koin, NEW), 0n, 'no KOIN was stranded in the new poll');
     await waitFor(page, 'about', /community poll/);
     assert.equal(await page.locator('#about b').count(), 0, 'names are text, never HTML');
     assert.match(await page.textContent('#about'), /<b>Page club<\/b>/);

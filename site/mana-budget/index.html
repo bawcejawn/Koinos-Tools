@@ -84,10 +84,14 @@
     </section>
 
     <h2>Code example</h2>
-    <p>Show a player their budget in your own game (Node.js 22 or a browser).</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from './tools/kit/src/chain-read.js';
-import { manaBudget, budgetText } from './tools/mana-budget/src/mana-budget.js';
+    <p>Show a player their budget in your own game (Node.js 22, or a browser app with a bundler such as Vite).</p>
+    <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { createReader } from 'koinos-tools/tools/kit/src/chain-read.js';
+import { manaBudget, budgetText } from 'koinos-tools/tools/mana-budget/src/mana-budget.js';
 
+const playerAddress = '1...'; // the player's Koinos address
 const b = await manaBudget(createReader(), playerAddress, { cost: 3_000_000n }); // 0.03 Mana a move
 console.log(budgetText(b, { action: 'move' })); // "You can make 41 moves now. 1 more every 3 min."
 if (!b.enough) console.log('next move in', b.nextInMs, 'ms');</pre></div>
