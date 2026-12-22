@@ -24,6 +24,7 @@ export function readOnlyRpc(url, { fetchFn = globalThis.fetch, timeoutMs = 30_00
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       let res;
+      let body;
       try {
         id += 1;
         res = await fetchFn(url, {
@@ -32,6 +33,7 @@ export function readOnlyRpc(url, { fetchFn = globalThis.fetch, timeoutMs = 30_00
           body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
           signal: controller.signal,
         });
+        if (res.ok) body = await res.json(); // inside the time limit too: an answer that stalls is given up
       } catch (e) {
         if (e?.name === 'AbortError') throw new Error(`${method}: no answer within ${timeoutMs / 1000} seconds`);
         throw new Error(`${method}: could not reach the node (${String(e?.message ?? e).slice(0, 120)})`);
@@ -43,13 +45,13 @@ export function readOnlyRpc(url, { fetchFn = globalThis.fetch, timeoutMs = 30_00
         continue;
       }
       if (!res.ok) throw new Error(`${method}: the node answered HTTP ${res.status}`);
-      const body = await res.json();
       if (body?.error) {
         const err = new Error(`${method}: ${String(body.error.message ?? '')} ${String(body.error.data ?? '')}`.trim().slice(0, 300));
         err.rpc = true; // the chain answered with an error (not a network problem)
         throw err;
       }
-      return body?.result ?? {};
+      if (!body || typeof body !== 'object' || !('result' in body)) throw new Error(`${method}: the node sent an answer with no result`);
+      return body.result ?? {};
     }
   };
 }

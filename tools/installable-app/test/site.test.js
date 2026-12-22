@@ -103,3 +103,30 @@ test('"Get the app" in the top bar of every page: the install box where there is
   assert.match(fn, /if \(canPrompt\(\)\) \{\s+const outcome = await installNow\(\);/);
   assert.match(fn, /installSteps\(apple\)/);
 });
+
+test('the note on a saved or long-open page: how old it is, and it stays when internet comes back', async () => {
+  const { OLD_PAGE_MS, noteFor, savedAge } = await import('../../../site/assets/install.js');
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  assert.equal(savedAge('Tue, 22 Dec 2026 09:00:00 GMT', now), 'today');
+  assert.equal(savedAge('Mon, 21 Dec 2026 09:00:00 GMT', now), 'yesterday');
+  assert.equal(savedAge('Thu, 10 Dec 2026 09:00:00 GMT', now), '12 days ago');
+  assert.equal(savedAge(null, now), '');
+  assert.equal(savedAge('soon', now), '');
+  assert.equal(noteFor({ online: false, startedOffline: true, openedAt: now, now }), 'offline');
+  assert.equal(noteFor({ online: true, startedOffline: true, openedAt: now, now }), 'back', 'still the old copy');
+  assert.equal(noteFor({ online: true, startedOffline: false, openedAt: now, now }), '');
+  assert.equal(noteFor({ online: true, startedOffline: false, openedAt: now - OLD_PAGE_MS, now }), 'old');
+});
+
+test('tooOld: only a page that needs an import map, in a browser that has none', async () => {
+  const { tooOld } = await import('../../../site/assets/install.js');
+  const doc = { querySelector: () => ({}) };
+  const plain = { querySelector: () => null };
+  assert.equal(await tooOld({ doc: plain, scriptType: {} }), false);
+  assert.equal(await tooOld({ doc, scriptType: { supports: () => true } }), false);
+  assert.equal(await tooOld({ doc, scriptType: { supports: () => false } }), true);
+  // no way to ask: try it
+  assert.equal(await tooOld({ doc, scriptType: {}, load: async () => {} }), false);
+  assert.equal(await tooOld({ doc, scriptType: {}, load: async () => { throw new TypeError('bare specifier'); }, online: () => true }), true);
+  assert.equal(await tooOld({ doc, scriptType: {}, load: async () => { throw new TypeError('offline'); }, online: () => false }), false);
+});

@@ -92,3 +92,17 @@ test('the command line prints the big moves; bad settings are refused', async ()
   await assert.rejects(run({ token: T, min: 0, reader }), /percent/);
   await assert.rejects(run({ token: T, entries: 0, reader }), /entries/);
 });
+
+test('lost reads are errors: decimals are never guessed as 0, and missing history is never "all of it"', async () => {
+  const quick = { retries: 0, nodes: ['https://a.example'] };
+  const only = (over) => createReader({ ...quick, fetch: async (url, init) => over(JSON.parse(init.body)) ?? fakeFetch(answers)(url, init) });
+  const noDecimals = (reply) => only(({ params }) => (params?.entry_point === ENTRY.decimals ? reply() : null));
+  await assert.rejects(readToken(noDecimals(() => new Response('', { status: 503 })), T), /No node answered/);
+  assert.equal((await readToken(noDecimals(() => new Response(JSON.stringify({ error: { message: 'no such method' } }))), T)).decimals, 0);
+  const gap = only(({ method, params }) => (method === 'account_history.get_account_history' && Number(params.seq_num ?? 1e9) < 700 ? new Response('{"result":{}}') : null));
+  const state = newState(T);
+  await readMoves(gap, state, { step: 500 });
+  state.next = 700;
+  await assert.rejects(readMoves(gap, state), /no older history, but there is more/);
+  assert.equal(state.done, false);
+});

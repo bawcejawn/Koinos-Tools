@@ -51,6 +51,7 @@ export function startApp() {
   addLink('manifest', MANIFEST);
   addLink('apple-touch-icon', new URL('apple-touch-icon.png', import.meta.url).href);
   offlineNote();
+  oldBrowserNote().catch(() => { /* only a note */ });
   addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferred = event;
@@ -65,22 +66,95 @@ export function startApp() {
   }
 }
 
-// Offline, pages come from the saved copy: say so, plainly, at the top of the page.
+/** "today", "yesterday" or "12 days ago" for a saved copy's date header, or '' when there is none. */
+export function savedAge(dateHeader, now = Date.now()) {
+  const at = Date.parse(dateHeader ?? '');
+  if (!Number.isFinite(at)) return '';
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days < 1) return 'today';
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/** Which note a page needs: 'offline', 'back' (internet is back, the page is still the saved copy), 'old' or ''. */
+export const OLD_PAGE_MS = 12 * 3600_000;
+export function noteFor({ online, startedOffline, openedAt, now }) {
+  if (!online) return 'offline';
+  if (startedOffline) return 'back';
+  return now - openedAt >= OLD_PAGE_MS ? 'old' : '';
+}
+
+// Offline, pages come from the saved copy: say so, plainly, at the top of the page, with how old it is. The note stays
+// (with Reload) when internet comes back, because the page itself is still the old copy. A page left open for half a
+// day, as phones do with an installed app, says that too: its numbers and rules may have changed since.
 function offlineNote() {
+  const openedAt = Date.now();
+  const startedOffline = navigator.onLine === false;
+  let age = '';
   const show = () => {
+    const kind = noteFor({ online: navigator.onLine !== false, startedOffline, openedAt, now: Date.now() });
     let note = document.getElementById('offline-note');
-    if (navigator.onLine) return note?.remove();
-    if (note) return;
-    note = document.createElement('p');
-    note.id = 'offline-note';
-    note.className = 'notice';
-    note.setAttribute('role', 'status');
-    note.textContent = '📶 No internet: this is the saved copy of this page. Tools that read the chain or send need internet.';
-    document.body.prepend(note);
+    if (!kind) return note?.remove();
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'offline-note';
+      note.className = 'notice';
+      note.setAttribute('role', 'status');
+      document.body.prepend(note);
+    }
+    const saved = age ? `, saved ${age}` : '';
+    note.textContent = {
+      offline: startedOffline
+        ? `📶 No internet: this is the saved copy of this page${saved}. Tools that read the chain or send need internet.`
+        : '📶 No internet: what you see was read before it went away. Tools that read the chain or send need internet.',
+      back: `📶 Internet is back, but this is still the saved copy of this page${saved}. `,
+      old: '🕒 This page has been open for a long time, so what it shows may be old. ',
+    }[kind];
+    if (kind !== 'offline') {
+      const reload = document.createElement('button');
+      reload.type = 'button';
+      reload.className = 'secondary small';
+      reload.textContent = 'Reload';
+      reload.addEventListener('click', () => location.reload());
+      note.append(reload);
+    }
   };
   addEventListener('online', show);
   addEventListener('offline', show);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
   show();
+  if (startedOffline && 'caches' in globalThis) {
+    caches.match(location.origin + location.pathname)
+      .then((r) => { age = savedAge(r?.headers.get('date')); if (age) show(); })
+      .catch(() => { /* no date: the note says "saved copy" */ });
+  }
+}
+
+/**
+ * True when this browser can't run the page: pages that use a wallet load their code through an import map, which
+ * browsers from before about 2023 (iPhones before iOS 16.4) don't know, so their buttons would do nothing.
+ * Browsers that can't be asked (no HTMLScriptElement.supports) are tried: load() imports the mapped name.
+ */
+export async function tooOld({ doc = document, scriptType = globalThis.HTMLScriptElement, load = () => import('koilib'), online = () => navigator.onLine !== false } = {}) {
+  if (!doc.querySelector('script[type="importmap"]')) return false;
+  if (typeof scriptType?.supports === 'function') return !scriptType.supports('importmap');
+  try {
+    await load();
+    return false;
+  } catch {
+    return online(); // offline, the file itself may be what is missing
+  }
+}
+
+async function oldBrowserNote() {
+  if (!await tooOld()) return;
+  const note = document.createElement('p');
+  note.id = 'old-browser-note';
+  note.className = 'notice warn';
+  note.setAttribute('role', 'alert');
+  note.textContent = isApple()
+    ? '⚠️ This page can\'t work here: its buttons need iOS 16.4 or newer. Update your iPhone or iPad (Settings, General, Software Update), or open this page on another device. Nothing was signed or sent.'
+    : '⚠️ This page can\'t work in this browser: it is too old for its buttons. Update the browser, or open this page in a new one. Nothing was signed or sent.';
+  document.body.prepend(note);
 }
 
 /** How many saved files the offline copy holds (0 when none). */

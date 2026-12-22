@@ -49,12 +49,18 @@ export async function rpcCall(url, method, params, {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res;
+    let body;
     try {
       res = await fetchFn(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
         signal: controller.signal,
+      });
+      // The time limit covers the whole answer: one that starts and then stalls is given up too.
+      if (res.ok) body = await res.json().catch((e) => {
+        if (controller.signal.aborted) throw e;
+        return undefined; // not JSON
       });
     } catch {
       if (controller.signal.aborted) throw new ChainError(`no answer from the node within ${Math.round(timeoutMs / 1000)} seconds`, 'timeout');
@@ -67,12 +73,7 @@ export async function rpcCall(url, method, params, {
       continue;
     }
     if (!res.ok) throw new ChainError(`the node answered HTTP ${res.status}`, 'http');
-    let body;
-    try {
-      body = await res.json();
-    } catch {
-      throw new ChainError('the node\'s answer is not JSON', 'bad-answer');
-    }
+    if (body === undefined) throw new ChainError('the node\'s answer is not JSON', 'bad-answer');
     if (body && typeof body === 'object' && body.error) {
       const msg = typeof body.error.message === 'string' ? body.error.message.slice(0, 200) : 'error';
       throw new ChainError(`the node said: ${msg}`, 'chain');

@@ -65,7 +65,7 @@
           <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>:</p>
-        <div class="code"><button type="button" class="copy" data-copy="one-line-have">Copy</button><pre id="one-line-have">$c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61'</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-have">Copy</button><pre id="one-line-have">$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '096778162624cc795dc6cd3277938e3d9e1ea1f47443199a865a4a57e09ab570'</pre></div>
       </section>
 
       <section class="panel" role="tabpanel" id="panel-need" aria-labelledby="tab-need">
@@ -78,7 +78,7 @@
           <li>Open <strong>install-koinos-test-chain.cmd</strong> again (in <strong>Downloads</strong>). Wait for <strong>Ready.</strong></li>
         </ol>
         <p>Or skip the download: open <strong>Windows PowerShell</strong>, paste this, press <kbd>Enter</kbd>. Then follow the same steps (restart, open Docker Desktop, paste it again).</p>
-        <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">$c='ab6bc99c68077fe0d4e73b6a2a1097206418d9a1'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '511de7532cda5eef7f3026a9924dafdc17e544b35f14a9d8d89ecd261fe22f61'</pre></div>
+        <div class="code"><button type="button" class="copy" data-copy="one-line-need">Copy</button><pre id="one-line-need">$c='ba8c6a735e1dba54b777561efba3f23aa13e0eb5'; $s=irm ('https://raw.githubusercontent.com/bawcejawn/Koinos-Tools/'+$c+'/tools/local-chain/install.ps1'); if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($s))) -replace '-') -ne '0ff53eb5ad0f1ad62e856809522d639a0fedd014cef7899a1b5f4c6c1fe27d49') { throw 'This is not the pinned install.ps1. Nothing was run.' }; &amp; ([scriptblock]::Create($s)) -Commit $c -TreeSha256 '096778162624cc795dc6cd3277938e3d9e1ea1f47443199a865a4a57e09ab570'</pre></div>
         <p>Or get Docker yourself: <a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a> (free).</p>
       </section>
 
@@ -101,7 +101,7 @@ copy /y machine.config.default machine.config</pre></div></li>
         <ol class="clicks">
           <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker</a>, <a href="https://nodejs.org">Node.js</a> 22 or newer and <a href="https://git-scm.com/downloads">Git</a>. Start Docker.</li>
           <li>Paste this into a terminal:
-            <div class="code"><button type="button" class="copy" data-copy="unix-first">Copy</button><pre id="unix-first">git clone https://github.com/bawcejawn/Koinos-Tools.git ~/Koinos-Tools &amp;&amp; cd ~/Koinos-Tools &amp;&amp; git checkout ab6bc99c68077fe0d4e73b6a2a1097206418d9a1 &amp;&amp; npm ci &amp;&amp; npm run chain</pre></div></li>
+            <div class="code"><button type="button" class="copy" data-copy="unix-first">Copy</button><pre id="unix-first">git clone https://github.com/bawcejawn/Koinos-Tools.git ~/Koinos-Tools &amp;&amp; cd ~/Koinos-Tools &amp;&amp; git checkout ba8c6a735e1dba54b777561efba3f23aa13e0eb5 &amp;&amp; npm ci &amp;&amp; npm run chain</pre></div></li>
           <li>Wait for <strong>Ready.</strong> Keep the window open. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops it.</li>
           <li>Next time, paste only this:
             <div class="code"><button type="button" class="copy" data-copy="unix-again">Copy</button><pre id="unix-again">cd ~/Koinos-Tools &amp;&amp; npm run chain</pre></div></li>

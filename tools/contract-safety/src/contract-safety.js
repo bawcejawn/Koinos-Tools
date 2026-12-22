@@ -53,7 +53,8 @@ export function checkContract({ address, live, memory = null, audit = null }) {
     return { address, kind: 'wallet', name: null, codeSha256: null, family: null, questions: [], notes: [], level: 'wallet', changedSinceAudit: false, uploads: 0 };
   }
   const family = audit ? familyOf(audit, { codeSha256: live.codeSha256 }) : null;
-  const changedSinceAudit = Boolean(memory?.codeSha256 && memory.codeSha256 !== live.codeSha256);
+  // No fingerprint in chain memory: a new upload it could not read. One with more than one upload did change.
+  const changedSinceAudit = Boolean(memory && (memory.codeSha256 ? memory.codeSha256 !== live.codeSha256 : memory.uploads > 1));
   const readable = Boolean(family?.codeRead && family.level !== 'unknown');
   const powers = new Map((family?.powers ?? []).map((p) => [p.id, p]));
   const who = (family?.guards ?? []).map((g) => WHO[g] ?? g);

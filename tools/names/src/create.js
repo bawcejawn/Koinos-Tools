@@ -9,7 +9,7 @@
 //  5. After the block, the name is read back: it must point to the wallet.
 
 import { Transaction } from 'koilib';
-import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, assertNotRevertedInBlock, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { ENTRY, MAINNET_CHAIN_ID, NICKNAMES_MAINNET, checkAvailable, cleanName, lookupName, mintArgs, nameProblem, readMintArgs } from './names.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
@@ -128,6 +128,7 @@ export async function createName({ provider, nodeUrl, signer, owner, name, contr
   const { blockNumber } = await transaction.wait('byBlock', waitMs);
   onStep('confirm');
   const back = await lookupName(nodeUrl, n, { contract });
+  if (back.address !== owner) await assertNotRevertedInBlock(provider, id, blockNumber); // say so when the block refused it
   if (back.address !== owner) throw new Error(`Sent (transaction ${transaction.transaction.id}), but @${n} does not point to your wallet yet. Look it up again in a minute.`);
   return { name: n, transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed), rcLimit: estimate.rcLimit };
 }
