@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { base58Decode, bytesField, bytesToBase64url, concatBytes, createReader, uint64Field } from '../../kit/src/chain-read.js';
 import {
-  TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, healthShare, plain,
+  TEMPLATE_SHA256, dayOf, decodeAimEvent, decodeBoss, decodeHitEvent, decodePlayer, decodeRound, describeHit, describePlayer, STRIKE_BLOCKS, glancingDamage, healthShare, plain,
   readDamage, readPlayer, readRaid, readRound, rollDamage, strikeWindow,
 } from '../src/boss-raid.js';
-import { checkHit, readSetupForm, wholeNumber } from '../src/send.js';
+import { checkHit, describeHitError, manaForTurn, readSetupForm, retryingProvider, turnProblem, wholeNumber } from '../src/send.js';
 import { ENTRY } from '../src/abi.js';
 import { SETUP_HEIGHT, SETUP_ID, setupBlocks, setupFields, standInBuild } from '../../kit/testing/setup-proof.js';
 
@@ -66,7 +66,8 @@ test('decoding: settings, boss, player, round and hit event, field by field', as
   assert.equal(decodeRound(new Uint8Array()).slayer, '');
   const seed = Uint8Array.from([0x12, 0x20, ...Array(32).fill(7)]);
   const ev = decodeHitEvent(concatBytes(bytesField(1, ab(A)), uint64Field(2, 3), uint64Field(3, 20431), uint64Field(4, 42), uint64Field(5, 8), uint64Field(6, 1), bytesField(7, seed), bytesField(8, aimSeedBytes)));
-  assert.deepEqual(ev, { player: A, round: 3n, day: 20431, damage: 42n, left: 8n, slain: true, seed: `1220${'07'.repeat(32)}`, aimSeed: `1220${'09'.repeat(32)}` });
+  assert.deepEqual(ev, { player: A, round: 3n, day: 20431, damage: 42n, left: 8n, slain: true, seed: `1220${'07'.repeat(32)}`, aimSeed: `1220${'09'.repeat(32)}`, glancing: false });
+  assert.equal(decodeHitEvent(uint64Field(9, 1)).glancing, true);
   assert.throws(() => decodeRound(bytesField(2, new Uint8Array(5))), /cannot read/);
 });
 
@@ -156,6 +157,8 @@ test('plain words: health share, a player\'s day, a hit', () => {
   assert.match(describeHit({ round: 2n, damage: 40n, left: 10n, slain: false }), /hit boss 2 for 40\. It has 10 health left/);
   assert.equal(describeHit({ round: 2n, damage: 40n, left: null, slain: false }), 'You hit boss 2 for 40.');
   assert.match(describeHit({ round: 2n, damage: 10n, left: 0n, slain: true }), /SLEW boss 2/);
+  assert.match(describeHit({ round: 2n, damage: 25n, left: null, slain: false, glancing: true }), /for 25 \(a glancing blow/);
+  assert.deepEqual([1000n, 7n, 3n, 1n].map(glancingDamage), [250n, 1n, 1n, 1n]);
   assert.equal(describeHit({ round: null, damage: 3n, left: null, slain: false }), 'You hit the boss for 3.');
   assert.equal(plain('a‮b<img>', 5), 'a?b<i');
 });
@@ -176,6 +179,35 @@ test('checks before the wallet opens', () => {
   assert.throws(() => checkHit({ raid: { address: R, boss: { left: 0n } }, me: A, player: null, today }), /no boss/);
 });
 
+test('throwing away low rolls: with one roll per aim the best a cheat can average is a hair above fair, not almost the most', () => {
+  const M = 1000;
+  const fair = (M + 1) / 2;
+  let sum = 0;
+  for (let roll = 1; roll <= M; roll += 1) sum += Math.max(roll, Number(glancingDamage(M)));
+  assert.ok(sum / M < fair * 1.07, String(sum / M));
+  // build /3: a new roll in each of the 40 blocks (best stopping): almost the biggest hit every day
+  let best = fair;
+  for (let i = 1; i < STRIKE_BLOCKS; i += 1) { let t = 0; for (let roll = 1; roll <= M; roll += 1) t += Math.max(roll, best); best = t / M; }
+  assert.ok(best > 940, String(best));
+});
+
+test('Mana for a turn: both limits are held at once, so twice the raid\'s smallest and a little; one for a hit alone', () => {
+  assert.equal(manaForTurn(100_000_000n, 'aim'), 210_000_000n);
+  assert.equal(manaForTurn(100_000_000n, 'hit'), 100_000_000n);
+});
+
+test('a hit refused because the node has not seen the aim is offered again; any other no is final', async () => {
+  let calls = 0;
+  const p = retryingProvider({ sendTransaction: async () => { calls += 1; if (calls < 3) throw new Error('aim first (step 1), then hit'); return 'sent'; } }, { pauseMs: 1 });
+  assert.equal(await p.sendTransaction({}), 'sent');
+  assert.equal(calls, 3);
+  for (const [why, times] of [['not authorized', 1], ['request timed out', 1], ['too late: the hit had to land', 4]]) {
+    calls = 0;
+    await assert.rejects(retryingProvider({ sendTransaction: async () => { calls += 1; throw new Error(why); } }, { tries: 4, pauseMs: 1 }).sendTransaction({}), new RegExp(why));
+    assert.equal(calls, times, why);
+  }
+});
+
 test('the make-a-raid form', () => {
   assert.deepEqual(readSetupForm({ name: ' Dragon ', health: '1000000', maxHit: '10000' }), { args: { name: 'Dragon', health: '1000000', max_hit: '10000', min_rc: '100000000' }, problems: [] });
   assert.equal(readSetupForm({ name: 'x', health: '5', maxHit: '5', minRc: '0.5' }).args.min_rc, '50000000');
@@ -189,4 +221,33 @@ test('the make-a-raid form', () => {
   assert.match(readSetupForm({ name: 'café', health: '5', maxHit: '1' }).problems.join(), /Name/);
   assert.equal(wholeNumber('12'), 12n);
   for (const bad of ['', '-1', '1.5', '1e3', '12345678901234', null]) assert.equal(wholeNumber(bad), null, String(bad));
+});
+
+test('a turn that stops: "the hit did not" only when the chain refused it', () => {
+  const hit = (e, step, aimed = true) => turnProblem(e, { phase: 'hit', step, aimed, strikeBlocks: 40 });
+  const aim = (e, step) => turnProblem(e, { phase: 'aim', step });
+  const down = new Error('The Koinos node x did not answer within 10 s.');
+  const late = new Error('{"error":"An internal server error has occurred","data":"rpc failed, context deadline exceeded"}');
+  const unconfirmed = Object.assign(new Error('It was sent (transaction 0x1220), but the result is not confirmed.'), { unconfirmed: true });
+  const reverted = Object.assign(new Error('It failed on chain, so nothing changed (the Mana it used is still spent): out of rc'), { revertedInBlock: true });
+  // nobody could say: it may have counted, with an aim of this turn or an older one
+  for (const [e, step] of [[down, 'wait'], [late, 'send'], [late, 'wait']]) {
+    for (const aimed of [true, false]) assert.match(hit(e, step, aimed), /^Your hit was sent, but .*It may have counted\./);
+  }
+  assert.equal(hit(unconfirmed, 'wait'), null, 'it says so itself');
+  assert.equal(describeHitError(unconfirmed, 'wait'), unconfirmed.message);
+  // refused: said in whole sentences, and never "Nothing was sent" once the aim is on chain
+  assert.match(hit(reverted, 'wait'), /^Your aim landed, but the hit did not: It failed on chain.*out of rc\. Press Check before you sign again within 40 blocks/);
+  assert.equal(hit(reverted, 'wait', false), null);
+  const behind = hit(new Error('{"error":"aim first","code":1,"logs":["transaction reverted: aim first"]}'), 'send');
+  assert.equal(behind, 'Your aim landed, but the hit did not: the node had not caught up with your aim. Press Check before you sign again within 40 blocks for a glancing blow.');
+  assert.doesNotMatch(hit(new Error('{"error":"a hit must be the only operation","code":1,"logs":["transaction reverted: a hit must be the only operation"]}'), 'send'), /Nothing was sent|["}\]]/);
+  // the aim itself: the hit never went out
+  for (const [e, step] of [[down, 'wait'], [late, 'send'], [unconfirmed, 'wait']]) assert.match(aim(e, step), /^Your aim was sent, .*so the hit was not sent\./);
+  assert.equal(aim(reverted, 'wait'), null);
+  // nothing was handed to the node yet: the usual words
+  for (const step of ['', 'estimate', 'sign']) {
+    assert.equal(hit(down, step), null);
+    assert.equal(aim(down, step), null);
+  }
 });

@@ -1,10 +1,15 @@
-// Koinos Tools boss raid (template "koinos-tools-boss-raid/3"). MIT licensed.
+// Koinos Tools boss raid (template "koinos-tools-boss-raid/4"). MIT licensed.
 //
 // One giant monster for a whole community:
 //  - every wallet hits it once per UTC day, in two steps (audit AB-137): aim, then hit. The aim uses up the day's turn
-//    and records the id and height of the block it lands in; no damage is rolled then. The hit must land within
-//    STRIKE_BLOCKS blocks after it. The damage, 1 to max_hit, is sha256(aim block id ++ hit block id ++ wallet ++ day), so
-//    nobody picks their own damage and anyone can check it afterwards (the hit event carries both block ids).
+//    and records the id and height of the block it lands in; no damage is rolled then. The damage, 1 to max_hit, is
+//    sha256(aim block id ++ id of the block right after it ++ wallet ++ day): ONE roll per aim, fixed the moment that next
+//    block exists, whatever block the hit lands in. Nobody picks their own damage, and anyone can check it afterwards
+//    (the hit event carries both block ids).
+//  - a contract can only read the id of the block it is in and of the one before it. So a hit lands with its roll in the
+//    first or second block after the aim. In any other block (the aim's own, or up to STRIKE_BLOCKS after it) it is a
+//    glancing blow: always max_hit / GLANCE, no roll. So nothing is won by hitting early, late, or again after making a
+//    bad roll fail: at best a bad roll becomes a glancing blow.
 //  - the hit that takes the boss's health to 0 slays it: that wallet is the round's slayer, and a new boss with full
 //    health appears at once (the next round). A hit never does more damage than the health left.
 //  - each round keeps its top 10 hitters by damage (most first; on a tie the earlier keeps its place) and its slayer.
@@ -21,26 +26,24 @@
 //  - Set up once, on an address with no records, by its own deploy transaction. That transaction's id and block height
 //    are saved in the settings, so a page can check on the chain how the raid was set up.
 //  - SEALED: nobody can ever upload new code to it, call contracts or send transactions as the raid.
-//  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana); a
-//    block producer could pick which block a hit lands in; and a player who sends another transaction just before the
-//    hit, in the same block, can see the roll there and, if they don't like it, empty the wallet's Mana so the hit
-//    fails. The two steps limit that: the turn is used up at the aim, so such a player gets only the few blocks of the
-//    strike window to try again, not the whole day (or forever, as before), and a hit that misses the window is lost.
-//    A contract can't read an older block's id, so it can't be closed fully here. It is a game, not a lottery: nothing
-//    of value is won.
+//  - Honest limits: one wallet = one hit a day, but a person can make many wallets (each hit still costs Mana). The
+//    producer of the block after an aim could pick its id. A player who sees a roll below a glancing blow can skip it
+//    and take the glancing blow instead (worth about 3% of max_hit a day on average, and open to everyone). It is a game,
+//    not a lottery: nothing of value is won.
 //
 // The set-up signed by the contract key and the direct-call check follow the Koinos Tools game kit (tools/game-kit).
 
 import { System, Storage, Protobuf, Arrays, Crypto, authority, value } from "@koinos/sdk-as";
 import { bossraid } from "./proto";
 
-export const TEMPLATE = "koinos-tools-boss-raid/3";
+export const TEMPLATE = "koinos-tools-boss-raid/4";
 
 const DAY_MS: u64 = 86400000;
 const TOP_SIZE: i32 = 10;
 const MAX_HEALTH: u64 = 1000000000000; // a million million
 const MIN_RC_FLOOR: u64 = 1000000;      // 0.01 KOIN of Mana: the lowest min_rc a raid may set
 export const STRIKE_BLOCKS: u64 = 40;   // the hit must land within this many blocks after the aim (about 2 minutes)
+export const GLANCE: u64 = 4;           // a glancing blow does max_hit / GLANCE (at least 1)
 
 const SETTINGS_SPACE_ID = 0;
 const BOSS_SPACE_ID = 1;
@@ -159,6 +162,14 @@ export class BossRaid {
     const id = System.getHeadInfo().head_topology!.id;
     System.require(id.length > 0, "no block id");
     return id;
+  }
+
+  // The id of block number `height`, or empty: only the block this transaction is in and the one before it can be read.
+  _idOf(height: u64): Uint8Array {
+    const top = System.getHeadInfo().head_topology!;
+    if (top.height == height) return top.id;
+    if (top.height == height + 1) return top.previous;
+    return new Uint8Array(0);
   }
 
   _height(): u64 {
@@ -280,7 +291,8 @@ export class BossRaid {
     return e;
   }
 
-  // Step 2: in one of the STRIKE_BLOCKS blocks after the aim. The damage comes from the aim's block id and this block's.
+  // Step 2, within STRIKE_BLOCKS blocks of the aim. In the first or second block after the aim: the roll, from the aim's
+  // block id and the id of the block right after it. In any other block: a glancing blow, with no roll.
   hit(args: bossraid.player_args): bossraid.hit_event {
     const first = this._ready();
     this._requirePlayer(args.player);
@@ -292,19 +304,26 @@ export class BossRaid {
     System.require(p.aim_height > 0 && p.aim_seed.length > 0, "aim first (step 1), then hit");
     const height = this._height();
     // (a node checks a transaction against the head block when it is sent, so a hit sent right after its aim is
-    // checked at the aim's height; it lands in a later block)
+    // checked at the aim's height, as a glancing blow; it lands in a later block)
     System.require(height >= p.aim_height, "the hit can't come before its aim");
     System.require(height <= p.aim_height + STRIKE_BLOCKS, "too late: the hit had to land within " + STRIKE_BLOCKS.toString() + " blocks of the aim, so today's turn is lost");
     const day = p.aim_day;
     const b = this.boss.get()!;
     System.require(b.left > 0 && b.round > 0, "no boss to hit");
 
-    const seed = this._blockId();
+    const seed = this._idOf(p.aim_height + 1);
     const aimSeed = p.aim_seed;
-    const both = new Uint8Array(aimSeed.length + seed.length);
-    both.set(aimSeed, 0);
-    both.set(seed, aimSeed.length);
-    let dmg = rollDamage(both, args.player, day, s.max_hit);
+    const glancing = seed.length == 0;
+    let dmg: u64 = 0;
+    if (glancing) {
+      dmg = s.max_hit / GLANCE;
+      if (dmg == 0) dmg = 1;
+    } else {
+      const both = new Uint8Array(aimSeed.length + seed.length);
+      both.set(aimSeed, 0);
+      both.set(seed, aimSeed.length);
+      dmg = rollDamage(both, args.player, day, s.max_hit);
+    }
     if (dmg > b.left) dmg = b.left;
     const round = b.round;
 
@@ -368,6 +387,7 @@ export class BossRaid {
     e.slain = slain;
     e.seed = seed;
     e.aim_seed = aimSeed;
+    e.glancing = glancing;
     System.event("bossraid.hit_event", Protobuf.encode(e, bossraid.hit_event.encode), [args.player]);
     return e;
   }

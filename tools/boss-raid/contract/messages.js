@@ -3,7 +3,7 @@
 // and tools/boss-raid/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/boss-raid/contract';
-export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/3)';
+export const TITLE = 'Koinos Tools boss raid (koinos-tools-boss-raid/4)';
 export const PACKAGE = 'bossraid';
 export const CLASS = 'BossRaid';
 export const NAME = 'boss-raid';
@@ -35,12 +35,13 @@ export const MESSAGES = {
     [1, 'hits', 'uint64'], [2, 'damage', 'uint64'], [3, 'last_day', 'uint64'], [4, 'slain', 'uint32'], [5, 'best_hit', 'uint64'],
     [6, 'aim_height', 'uint64'], [7, 'aim_day', 'uint64'], [8, 'aim_seed', 'hex'], [9, 'aims', 'uint64'],
   ],
-  // height = the block the aim landed in; the hit must land in one of the next strike_blocks blocks
+  // height = the block the aim landed in; the hit lands with its roll in one of the next 2 blocks, and as a glancing blow up to strike_blocks after it
   aim_event: [[1, 'player', 'address'], [2, 'day', 'uint64'], [3, 'height', 'uint64'], [4, 'seed', 'hex']],
-  // the damage came from aim_seed ++ seed: the ids of the block the aim landed in and the block the hit landed in
+  // the damage came from aim_seed ++ seed: the ids of the block the aim landed in and the block right after it. glancing:
+  // the hit landed in neither of the two blocks after its aim, so it did max_hit / 4 with no roll (seed is then empty)
   hit_event: [
     [1, 'player', 'address'], [2, 'round', 'uint64'], [3, 'day', 'uint64'], [4, 'damage', 'uint64'], [5, 'left', 'uint64'],
-    [6, 'slain', 'bool'], [7, 'seed', 'hex'], [8, 'aim_seed', 'hex'],
+    [6, 'slain', 'bool'], [7, 'seed', 'hex'], [8, 'aim_seed', 'hex'], [9, 'glancing', 'bool'],
   ],
 
   entry: [[1, 'player', 'address'], [2, 'damage', 'uint64']],
@@ -61,7 +62,7 @@ export const METHODS = [
   ['get_damage', 'round_player_args', 'entry', true, 'One wallet\'s damage to one boss'],
   ['initialize', 'initialize_args', 'empty_object', false, 'Set the name, boss health, biggest hit and smallest Mana limit for a hit once, in the deploy transaction (signed by the raid address)'],
   ['aim', 'player_args', 'aim_event', false, 'Step 1 of the day\'s hit: uses up the day\'s turn and records the block it lands in; no damage is rolled yet'],
-  ['hit', 'player_args', 'hit_event', false, 'Step 2: within strike_blocks blocks after the aim, the hit lands; the damage comes from the aim\'s and the hit\'s block ids; the last hit slays the boss and the next one appears'],
+  ['hit', 'player_args', 'hit_event', false, 'Step 2: in the 2 blocks after the aim, damage from the ids of the aim\'s block and the next one; later (up to strike_blocks) a fixed glancing blow; the last hit slays the boss and the next one appears'],
 ];
 
 export const EVENTS = {

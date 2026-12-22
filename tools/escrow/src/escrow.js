@@ -898,9 +898,10 @@ async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
 // Builds, dry-runs, signs, checks, sends, waits, and checks the block kept it. Returns { transactionId, blockNumber, rcUsed }.
 // rcLimit (optional): a fixed Mana limit instead of the signed dry run. Use it when the transaction carries
 // something the node must not see before it is really sent (the dry run hands the node a signed copy).
+// nonce (optional, only with rcLimit): the transaction's nonce, for one signed to follow another that is not sent yet.
 // beforeSend (optional): runs after the wallet signed and before the transaction leaves; throw to stop.
 // retryNote (optional): what to do when the result can't be confirmed (a swap claim should be tried again at once).
-export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep, rcLimit, beforeSend, retryNote = LOOK_FIRST }) {
+export async function signAndSend({ provider, signer, chainId, network, payer, operations, waitMs, onStep, rcLimit, nonce, beforeSend, retryNote = LOOK_FIRST }) {
   const target = { payer, operations };
   const verify = (tx, extra) => verifyTransaction(tx, target, { chainId, network, ...extra });
   const transaction = new Transaction({ signer: checkedSigner(signer, (tx) => signedAsBuilt(tx, target, { chainId, network })), provider, options: { chainId, payer } });
@@ -910,7 +911,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   if (rcLimit !== undefined) {
     const { available } = await getMana(provider, payer);
     if (available < BigInt(rcLimit)) throw new Error('The paying account does not have enough Mana. Mana comes from the KOIN an account holds: add some KOIN, wait a minute, and try again. Nothing was sent.');
-    await transaction.prepare({ rcLimit: String(rcLimit) });
+    await transaction.prepare({ rcLimit: String(rcLimit), ...(nonce ? { nonce } : {}) });
     estimate = { rcUsed: BigInt(rcLimit) };
   } else {
     onStep('estimate');

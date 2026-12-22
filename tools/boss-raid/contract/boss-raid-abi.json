@@ -66,7 +66,7 @@
     "hit": {
       "argument": "bossraid.player_args",
       "return": "bossraid.hit_event",
-      "description": "Step 2: within strike_blocks blocks after the aim, the hit lands; the damage comes from the aim's and the hit's block ids; the last hit slays the boss and the next one appears",
+      "description": "Step 2: in the 2 blocks after the aim, damage from the ids of the aim's block and the next one; later (up to strike_blocks) a fixed glancing blow; the last hit slays the boss and the next one appears",
       "entry_point": 1674595822,
       "read_only": false,
       "entry-point": "0x63d04dee",
@@ -381,6 +381,10 @@
                 "options": {
                   "(btype)": "HEX"
                 }
+              },
+              "glancing": {
+                "type": "bool",
+                "id": 9
               }
             }
           },
