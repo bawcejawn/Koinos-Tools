@@ -51,19 +51,17 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Copy the transaction (its JSON) from your wallet or app, or a transaction id (starts with <code>0x1220</code>) from an explorer.</li>
-      <li>Paste it into the box below, or click an example:
-        <span class="demos" id="examples"></span></li>
+      <li>Paste it into the box below, or click an example under it.</li>
       <li>Click <strong>Explain</strong>.</li>
       <li>Read the summary first. <strong>Red</strong>: do not sign until you understand it. <strong>Amber</strong>: check something first.</li>
     </ol>
     <p class="notice safe">This page only reads. It never asks for a key or seed phrase, and it cannot sign or send anything. Pasting a transaction here does not send it.</p>
-    <p class="hint-inline">Building an app? Show this to your users before their wallet opens:
-      <a href="../sign-preview/">Preview before signing, for apps</a>.</p>
-
     <h2>Explain a transaction</h2>
     <div class="form">
       <label for="input">Transaction JSON or transaction id</label>
       <textarea id="input" rows="8" spellcheck="false" autocomplete="off" placeholder='{"header": {...}, "operations": [...]}  or  0x1220...'></textarea>
+      <button id="explain" type="button">Explain</button>
+      <p class="demos"><span class="hint">Try an example:</span> <span class="demos" id="examples"></span></p>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -78,7 +76,6 @@
           <input id="custom-url" type="url" placeholder="http://127.0.0.1:8080" title="A test node on this computer (127.0.0.1 or localhost)" autocomplete="off" spellcheck="false">
         </div>
       </details>
-      <button id="explain" type="button">Explain</button>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
@@ -98,6 +95,9 @@
         <table><tbody id="header-rows"></tbody></table>
       </details>
     </section>
+
+    <p class="hint-inline">Building an app? Show this to your users before their wallet opens:
+      <a href="../sign-preview/">Preview before signing, for apps</a>.</p>
 
     <details>
       <summary>More details: how it works, what already exists, code</summary>

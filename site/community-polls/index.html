@@ -45,7 +45,7 @@
       </section>
       <section class="why">
         <h2>Why it matters</h2>
-        <p>Chat polls can be faked and nobody can check them. Here every vote is signed by its wallet and anyone can count them.</p>
+        <p>Chat polls can be faked and nobody can check them. Here every vote is signed by its wallet and written on the chain.</p>
         <p class="example"><strong>Example:</strong> you ask your holders “which feature should we build next?”. Each wallet taps 👍 or 👎 on each idea, and the totals are on chain for all to see.</p>
       </section>
     </div>
@@ -70,7 +70,7 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. A poll only records opinions: it never moves any money.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
-    <p class="where">🔌 Works on <strong>Koinos mainnet</strong> once your community makes its poll (bottom of the page). Want to practise with fake coins first? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
+    <p class="where">🔌 Vote on a poll your community already has on <strong>Koinos mainnet</strong>. Making a new one there is paused until the next version of the poll code. Want to practise with fake coins? Pick <em>Local test chain</em> in step 1 (<a href="../local-chain/">how to start one</a>).</p>
     <section class="step-card">
     <h3>1. Network, poll and wallet</h3>
     <div class="form">
@@ -148,6 +148,7 @@
     <details>
       <summary>Make a new poll</summary>
       <p>Each community gets its own poll. Try it on the local test chain first.</p>
+      <p id="paused-note" class="notice" role="status" hidden></p>
       <ol>
         <li>In Kondor, add a <strong>new account</strong>: its address becomes the poll's address.</li>
         <li>Send it a little KOIN for Mana. <strong>That KOIN stays in the poll account for good</strong> (nobody can

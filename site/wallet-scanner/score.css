@@ -23,10 +23,14 @@
   margin: .4rem 0 .6rem;
   font-weight: 600;
 }
-.health-todos { margin: .3rem 0 0; padding-left: 1.2rem; }
-.health-todos li { margin: .55rem 0; }
-.health-todos p { margin: .25rem 0 0; }
-#wallet-scanner-examples button,
+.health-top { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.health-card .answer { border: 0; padding: 0; background: none; font-size: 1.1rem; }
+.health-card .next-actions { margin: .7rem 0 .4rem; }
+.health-card .addr { margin: .3rem 0 0; overflow-wrap: anywhere; }
+.finding-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.finding-links a { margin-right: 0; white-space: normal; overflow-wrap: anywhere; }
+.finding-links a.button { padding: .45rem .9rem; font-size: .92rem; }
+.more-findings { margin: 1rem 0; }
 #example-fix,
 #example-clean {
   min-height: 44px;
@@ -35,3 +39,5 @@
   .health-number { font-size: 2rem; }
   .health-card { padding: .75rem .8rem .85rem; }
 }
+.form .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.form .actions button { margin: 0; }

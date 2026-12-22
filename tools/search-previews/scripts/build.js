@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // npm run search-previews            puts the preview tags in every page and writes site/sitemap.xml (commit the result)
 // npm run search-previews -- --check fails when a page or the sitemap is out of date (npm test runs this check)
-// npm run search-previews -- feeds   writes the RSS feeds from the published lists (the Pages build runs it; no network)
+// npm run search-previews -- feeds   writes the RSS feeds from the published lists and makes the pages load faster (the last step of every publish; no network)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { applyMeta, pagesOf, sitemap, newOnKoinosFeed, thisWeekFeed } from '../src/search-previews.js';
+import { speedUpSite } from '../../../scripts/page-speed.js';
 import { summarizeWeek } from '../../this-week/src/this-week.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -37,6 +38,9 @@ function feeds() {
     writeFileSync(join(SITE, 'this-week/feed.xml'), thisWeekFeed(summarizeWeek(JSON.parse(readFileSync(week, 'utf8')), Date.now())));
     made.push('this-week/feed.xml');
   }
+  // The last step of every publish, here and on Carl's PC runner (whose own list of steps ends with this one), so
+  // the pages are made faster here: scripts/page-speed.js.
+  console.log(`Faster loading: ${speedUpSite(SITE)} pages.`);
   console.log(made.length ? `Wrote ${made.join(', ')}` : 'No lists to make feeds from.');
 }
 

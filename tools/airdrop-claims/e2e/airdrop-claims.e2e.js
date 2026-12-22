@@ -30,6 +30,8 @@ import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { buildTestContract } from '../../escrow/e2e/build-test-contracts.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { SENDER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/sender-tax-token/abi.js';
+// the smart-wallet creator test (audit 2026-12-21), on its own chain
+import './reentry.js';
 
 const PROJECT = 'koinos-tools-airdrop-claims-test';
 const RPC_PORT = 8470;
@@ -89,7 +91,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
   const E8 = 10n ** 8n;
 
   await t.test('upload: all three switches on, and a contract uploaded without them refuses to work', async () => {
-    // A copy uploaded the default way (no switches) must refuse create.
+    // A copy uploaded the default way (no switches) must refuse create: it can never be set up (initialize needs the switches).
     const plainKey = new Signer({ privateKey: randomBytes(32), provider });
     await chain.fund(plainKey.getAddress(), { koin: '50', token: '0' });
     const plain = { upload_contract: { contract_id: plainKey.getAddress(), bytecode: utils.encodeBase64url(bytecode), abi: JSON.stringify(CLAIMS_ABI) } };
@@ -97,7 +99,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     const pi = await readInfo(provider, plainKey.getAddress());
     assert.equal(pi.codeLocked, false);
     const plan = await planClaimTransactions({ contract: plainKey.getAddress(), token: TKN, creator: A, rows: [{ address: B, amount: 1n }], nextId: pi.nextId });
-    await assert.rejects(send(alice, plan.transactions[0]), /not uploaded with its code locked/);
+    await assert.rejects(send(alice, plan.transactions[0]), /never set up/);
 
     // The set-up the page does (Carl's way on mainnet): refused from a used account, then from the NEW one.
     const used = await chain.newAccount({ koin: '100', token: '0' });

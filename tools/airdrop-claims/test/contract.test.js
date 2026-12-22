@@ -128,14 +128,21 @@ test('AB-125: initialize refuses an address holding data in any space, and nothi
   const at = src.indexOf('  initialize(args: claims.initialize_args): claims.empty_object {');
   assert.ok(at > 0);
   const init = src.slice(at, src.indexOf('\n  }\n', at));
-  for (const space of ['setup', 'state', 'campaigns', 'entries', 'locked']) assert.match(init, new RegExp(`this\\.${space}\\.`), space);
+  for (const space of ['setup', 'state', 'campaigns', 'entries', 'locked', 'lock']) assert.match(init, new RegExp(`this\\.${space}\\.`), space);
   assert.match(init, /already holds data from other code/);
   assert.match(init, /this\.codeLocked\(\)/);
   assert.match(init, /this\.upgrade\.init\(args\.upgrader\);/, 'the upgrade wallet (or none: sealed) is set once, at set up');
   const spaces = [...src.matchAll(/const ([A-Z_]+)_SPACE_ID = (\d+);/g)].map((m) => m[1]);
-  assert.deepEqual(spaces, ['STATE', 'CAMPAIGNS', 'CLAIMS', 'LOCKED', 'SETUP']);
+  assert.deepEqual(spaces, ['STATE', 'CAMPAIGNS', 'CLAIMS', 'LOCKED', 'SETUP', 'LOCK']);
   for (const fn of ['create(args', 'add_recipients(args', 'open(args', 'cancel(args', 'claim(args', 'burn_expired(args']) {
     const i = src.indexOf(`  ${fn}`);
-    assert.ok(i > 0 && /this\.mustBeSetUp\(\);/.test(src.slice(i, i + 400)), fn);
+    // build 6 (audit 2026-12-21): the busy lock comes first, before any read or authority check; _enter checks the set-up
+    assert.equal(src.slice(i).split('\n')[1].trim(), 'this._enter();', fn);
+  }
+  assert.match(src.slice(src.indexOf('  _enter(): void {'), src.indexOf('  _exit(): void {')), /this\.mustBeSetUp\(\);/);
+  // the creator's authority is checked before the airdrop is read for use, so the copy used is the one after the check
+  for (const fn of ['add_recipients(args', 'open(args', 'cancel(args']) {
+    const body = src.slice(src.indexOf(`  ${fn}`), src.indexOf('\n  }\n', src.indexOf(`  ${fn}`)));
+    assert.ok(body.indexOf('this.requireCreator(') < body.indexOf('const c = this.mustGet(args.id);'), fn);
   }
 });

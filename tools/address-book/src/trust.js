@@ -82,7 +82,7 @@ export function dealCard(facts, { now = Date.now() } = {}) {
   const ageValue = !age ? 'not read' : age.error ? 'could not read' : !age.entries ? 'never used' : age.first === null ? 'unknown' : `${ageWords(now - age.first)} (since ${dateOf(age.first)})`;
   rows.push({ label: 'Wallet age', value: ageValue });
   rows.push({ label: 'Last active', value: age?.last ? dateOf(age.last) : age?.entries === 0 ? 'never' : 'unknown' });
-  rows.push({ label: 'Scam reports', value: facts?.report ? `reported (checked report #${facts.report.issue})` : 'none on our checked list' });
+  rows.push({ label: 'Scam reports', value: facts?.report ? `reported (checked report #${facts.report.issue})` : facts?.reportsMissing ? 'our list did not load' : 'none on our checked list' });
   const names = facts?.names;
   rows.push({ label: '@name', value: names?.main ? `@${names.main}` : names ? 'none' : 'not read' });
   return rows;

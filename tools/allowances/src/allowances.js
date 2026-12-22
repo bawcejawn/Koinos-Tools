@@ -625,3 +625,15 @@ export function describeError(error, step) {
 }
 
 export { explainError };
+
+/**
+ * What a checkWallet() answer could not see, so no page calls it "nothing to do":
+ * { any, retry (trying again may help), unreadable: [tokens this wallet approved that cannot list their allowances] }.
+ */
+export function coverageGaps(result) {
+  const { history } = result;
+  const approved = new Set(history.tokens ?? []);
+  const unreadable = result.unsupported.filter((t) => approved.has(t.address));
+  const retry = result.failed.length > 0 || Boolean(history.error);
+  return { retry, unreadable, any: retry || unreadable.length > 0 || result.skipped > 0 || result.incomplete.length > 0 || !history.available || !history.complete };
+}
