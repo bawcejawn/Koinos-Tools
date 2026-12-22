@@ -62,6 +62,13 @@ async function start() {
   $('setup').textContent = data.setup;
   render();
   $('find').addEventListener('input', filter);
+  for (const b of document.querySelectorAll('[data-recipe]')) {
+    b.addEventListener('click', () => {
+      $('find').value = '';
+      filter();
+      document.getElementById(`recipe-${b.dataset.recipe}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
   if (location.hash.startsWith('#recipe-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 

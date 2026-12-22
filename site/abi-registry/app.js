@@ -63,22 +63,46 @@ async function registryAbi(id) {
   return { entry, abi: await abiCache.get(id) };
 }
 
+// "balance_of" reads as "balance of": the names are the uploader's own words, shown as text.
+const spoken = (name) => String(name).replaceAll('_', ' ');
+
+function nameList(methods) {
+  const shown = methods.slice(0, 8).map((m) => el('li', { text: spoken(m.name) }));
+  if (methods.length > 8) shown.push(el('li', { text: `and ${methods.length - 8} more, in the full list below` }));
+  return shown.length ? el('ul', {}, ...shown) : el('p', { text: 'Nothing.' });
+}
+
+// The answer in words first; the table with entry points is for people who write code.
 function methodTable(abi) {
-  const rows = methodList(abi).map((m) => el('tr', {},
+  const methods = methodList(abi);
+  const rows = methods.map((m) => el('tr', {},
     el('td', {}, el('strong', { text: m.name }), m.description ? el('div', { class: 'notes', text: m.description }) : null),
     el('td', { text: m.readOnly ? 'reads' : 'changes something' }),
     el('td', { text: m.argument || '(nothing)' }),
     el('td', {}, el('code', { text: m.entryHex }))));
-  return el('table', { class: 'methods' },
-    el('thead', {}, el('tr', {}, el('th', { text: 'Function' }), el('th', { text: 'Does' }), el('th', { text: 'Takes' }), el('th', { text: 'Entry point' }))),
-    el('tbody', {}, ...rows));
+  return el('div', {},
+    el('div', { class: 'dev-can' },
+      el('section', {}, el('h3', { text: '✍️ It can change' }), nameList(methods.filter((m) => !m.readOnly))),
+      el('section', {}, el('h3', { text: '👀 It can tell you' }), nameList(methods.filter((m) => m.readOnly)))),
+    el('details', {}, el('summary', { text: `All ${methods.length} functions, for code` }),
+      el('table', { class: 'methods' },
+        el('thead', {}, el('tr', {}, el('th', { text: 'Function' }), el('th', { text: 'Does' }), el('th', { text: 'Takes' }), el('th', { text: 'Entry point' }))),
+        el('tbody', {}, ...rows))));
+}
+
+function countLine(name, abi) {
+  const methods = methodList(abi);
+  const writes = methods.filter((m) => !m.readOnly).length;
+  return el('p', { class: 'dev-big', text: `${name} can do ${methods.length} thing${methods.length === 1 ? '' : 's'}: ${writes} change something, ${methods.length - writes} only answer questions.` });
 }
 
 function show(kind, ...parts) {
   $('answer').replaceChildren(el('div', { class: `answer ${kind}` }, ...parts.map((p) => (typeof p === 'string' ? el('p', { text: p }) : p))));
 }
 
+let latest = 0; // a slow answer never replaces a newer one
 async function lookUp(raw) {
+  const mineNow = latest += 1;
   const address = String(raw ?? '').trim();
   if (!KOINOS_ADDRESS.test(address)) {
     show('danger', 'That is not a Koinos address. It starts with 1 and has 26 to 35 letters and digits.');
@@ -90,6 +114,8 @@ async function lookUp(raw) {
     known ? registryAbi(known.abiId).catch((e) => ({ error: e.message })) : null,
     readChainAbi(call, address).catch((e) => ({ unreachable: e.message })),
   ]);
+
+  if (mineNow !== latest) return;
 
   const chainLine = (() => {
     if (chain.unreachable) return `Could not read the chain just now (${chain.unreachable}).`;
@@ -105,22 +131,25 @@ async function lookUp(raw) {
   if (mine?.abi) {
     const what = known.from === 'registry' ? `${known.name}` : `${known.name}, a token on the token list`;
     show('good',
-      el('p', {}, el('strong', { text: `${what}: checked ABI “${mine.entry.name}”` })),
-      sourceLine(mine.entry.source),
-      mine.entry.note ? el('p', { class: 'notes', text: mine.entry.note }) : null,
-      chainLine ? el('p', { class: 'notes', text: chainLine }) : null,
+      countLine(known.name, mine.abi),
+      methodTable(mine.abi),
       el('p', {}, copyButton(JSON.stringify(mine.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address'), ' ',
         // Upgrade pass: try its read functions with no code.
         el('a', { href: `../contract-playground/?address=${encodeURIComponent(address)}`, text: 'Try its read functions in the playground' })),
-      methodTable(mine.abi));
+      el('details', {}, el('summary', { text: 'Checked: where this comes from' }),
+        el('p', {}, el('strong', { text: `${what}: checked ABI “${mine.entry.name}”` })),
+        sourceLine(mine.entry.source),
+        mine.entry.note ? el('p', { class: 'notes', text: mine.entry.note }) : null,
+        chainLine ? el('p', { class: 'notes', text: chainLine }) : null));
     return;
   }
   if (chain.abi) {
     show('unsure',
       el('p', {}, el('strong', { text: 'ABI attached on the chain by the uploader: not checked' })),
       'Nobody has checked this ABI against the contract\'s code. Function names could be wrong or misleading, so do not trust them alone before you sign.',
-      el('p', {}, copyButton(JSON.stringify(chain.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address')),
-      methodTable(chain.abi));
+      countLine('By its own words, it', chain.abi),
+      methodTable(chain.abi),
+      el('p', {}, copyButton(JSON.stringify(chain.abi, null, 1), 'Copy ABI'), ' ', copyButton(address, 'Copy address')));
     return;
   }
   // Only say "none" when both places were really read.
@@ -168,6 +197,12 @@ try {
   registry = r;
   tokens = Array.isArray(list?.tokens) ? list.tokens : [];
   fillLists();
+  // Something real on the first screen: the contract in the link, or KOIN.
+  const asked = new URLSearchParams(location.search).get('address');
+  if (!latest) {
+    $('address').value = (asked ?? '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK').slice(0, 40);
+    lookUp($('address').value);
+  }
 } catch (e) {
   const msg = `The registry file has a problem: ${e.message}`;
   $('contracts').replaceChildren(el('tr', {}, el('td', { colspan: '3', text: msg })));

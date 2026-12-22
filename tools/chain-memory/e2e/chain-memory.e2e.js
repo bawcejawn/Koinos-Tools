@@ -41,7 +41,7 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
     });
     if (prepare) await prepare(page);
     await page.goto(`http://127.0.0.1:${port}/chain-memory/${query}`);
-    await page.waitForSelector('#families li');
+    await page.waitForSelector('#families li', { state: 'attached' });
     return { page, errors, outside };
   }
 
@@ -179,7 +179,7 @@ test('chain memory page', { timeout: 5 * 60_000 }, async (t) => {
     // A missing pack leaves the download links and the page working.
     await page.route('**/koinos-facts.json', (route) => route.fulfill({ status: 404, body: '' }));
     await page.reload();
-    await page.waitForSelector('#families li');
+    await page.waitForSelector('#families li', { state: 'attached' });
     assert.equal(await page.locator('#facts-topics li').count(), 0);
     assert.deepEqual(outside, []);
     assert.deepEqual(errors.filter((e) => !/404/.test(e)), []);

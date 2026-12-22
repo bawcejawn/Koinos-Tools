@@ -2,7 +2,7 @@
 // wallet through the shared wallet spot (kondorAccounts from assets/wallet.js), as every page here must.
 // It only gets the public address. Nothing is signed, sent or kept by the demo; everything is shown as text.
 
-import { mountConnectButton } from '../lib/tools/connect-button-kit/src/connect-button-kit.js';
+import { explain, mountConnectButton } from '../lib/tools/connect-button-kit/src/connect-button-kit.js';
 import { kondorAccounts } from '../assets/wallet.js';
 
 const status = document.getElementById('status');
@@ -22,3 +22,24 @@ mountConnectButton(document.getElementById('demo'), {
     status.className = 'result';
   },
 });
+
+// Every ending as a small picture of the button, with the kit's own words for it (nothing here can be pressed).
+const ENDINGS = [
+  ['connected', 'It worked', '1Abc…xyz ✓'],
+  ['slow', 'No Kondor here', 'Connect wallet'],
+  ['refused', 'They pressed No', 'Connect wallet'],
+  ['cancelled', 'They changed their mind', 'Connect wallet'],
+];
+document.getElementById('endings').replaceChildren(...ENDINGS.map(([reason, title, button]) => {
+  const card = document.createElement('figure');
+  card.className = `ending is-${explain(reason).tone}`;
+  const name = document.createElement('figcaption');
+  name.textContent = title;
+  const face = document.createElement('span');
+  face.className = 'ending-button';
+  face.textContent = button;
+  const says = document.createElement('p');
+  says.textContent = explain(reason).words;
+  card.append(name, face, says);
+  return card;
+}));
