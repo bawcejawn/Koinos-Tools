@@ -601,3 +601,25 @@ test('small things on forms and the About panel: boxes keep their size, link but
     await context.close();
   }
 });
+
+test('a jump inside a page stops below the top bar; the footer is one row of groups on a computer', async () => {
+  for (const [width, height] of [[390, 844], [1280, 900]]) {
+    const context = await browser.newContext({ viewport: { width, height } });
+    await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
+    const page = await context.newPage();
+    try {
+      await page.goto(`${base}multisig/?steps=all`);
+      await page.waitForSelector('.site-foot', { state: 'attached' });
+      const { bar, top } = await page.evaluate(() => {
+        const fold = [...document.querySelectorAll('main details > summary')].find((s) => /Set up a new multisig/.test(s.textContent));
+        fold.scrollIntoView({ block: 'start' });
+        return { bar: document.querySelector('.site-bar').getBoundingClientRect().bottom, top: fold.getBoundingClientRect().top };
+      });
+      assert.ok(top >= bar, `at ${width}px the heading lands at ${Math.round(top)}px, under the bar that ends at ${Math.round(bar)}px`);
+      const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.site-foot-col')].map((c) => Math.round(c.getBoundingClientRect().top))).size);
+      if (width > 1100) assert.equal(rows, 1, 'all seven footer columns side by side');
+    } finally {
+      await context.close();
+    }
+  }
+});
