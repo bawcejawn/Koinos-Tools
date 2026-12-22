@@ -6,7 +6,7 @@
 // chain. checkToken() uses it when the list carries it as `list.sameNames`, so every page that checks a token
 // (wallet scanner, report card, portfolio, history, airdrop audit, token list page) warns about it.
 
-import { KOINOS_ADDRESS, look, readsLike, tierOf } from './token-list.js';
+import { KOINOS_ADDRESS, look, reading, readsLike, tierOf } from './token-list.js';
 
 export const SAME_NAMES_STANDARD = 'koinos-same-names/1';
 const LP_SYMBOL = 'KOINDX-LP'; // one per KoinDX pair, the same name on purpose
@@ -35,7 +35,7 @@ export const FAMOUS = Object.freeze({
  * ("KO|N", "B₮C"). Two unknown names are never put together on signs alone.
  */
 export function sameNameGroup(names, symbol) {
-  const key = look(symbol);
+  const { key } = reading(symbol);
   return (key ? names.find((n) => n.look === key) : null) ?? names.find((n) => (n.verified || n.famous) && readsLike(symbol, n.look)) ?? null;
 }
 

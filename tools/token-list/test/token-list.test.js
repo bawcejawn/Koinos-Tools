@@ -340,7 +340,7 @@ test('AB-130: Armenian, Cherokee, Lisu, small-capital and unmapped look-alike le
 
 // Audit, 2026-12-22: signs, currency symbols and drawn letters were dropped, so these came back "unknown".
 const DISGUISED = {
-  KOIN: ['KO|N', 'KO!N', 'KO/N', 'KO\\N', 'KO¡N', 'K()IN', 'K[]IN', 'K{}IN', 'K<>IN', 'K@IN', 'K*IN', 'K°IN', 'K●IN', 'K⭕IN', 'K0|N', '$KO|N', 'KO|N!', '|<OIN', '|<()||\\|', 'KOI|\\|', '₭OIN', 'KOI₦', '🅺🅞🅘🅝', '🇰🇴🇮🇳', 'K🪙IN', 'К()ӀN', 'K O | N', 'K\u200b()IN'],
+  KOIN: ['KO|N', 'KO!N', 'KO/N', 'KO\\N', 'KO¡N', 'K()IN', 'K[]IN', 'K{}IN', 'K<>IN', 'K@IN', 'K*IN', 'K°IN', 'K●IN', 'K⭕IN', 'K0|N', '$KO|N', 'KO|N!', '|<OIN', '|<()||\\|', 'KOI|\\|', '₭OIN', 'KOI₦', '🅺🅞🅘🅝', '🇰🇴🇮🇳', 'K🪙IN', 'K💰IN', 'К()ӀN', 'K O | N', 'K\u200b()IN'],
   vUSDT: ['vU$DT', '\\/USDT', 'vUSD₮', 'vU§DT', 'vUSD7', 'vUSD†', '√USDT'],
   VHP: ['VH₽', 'VH₱', 'V#P', '\\/HP', 'V|-|P', 'VH|>', 'VVHP'.slice(1)],
 };
@@ -377,4 +377,26 @@ test('every token name on the chain: the new reading flags no honest name', () =
   const plain = symbols.filter((s) => /^[A-Za-z0-9]+$/.test(s));
   assert.ok(plain.length > 200);
   for (const s of plain) for (const t of real) if (readsLike(s, t.symbol)) assert.equal(look(s), look(t.symbol), `${s} ~ ${t.symbol}`);
+});
+
+test('a token with a giant name cannot freeze the page, and is always warned about (review of PR 329)', () => {
+  const read = (p) => JSON.parse(readFileSync(new URL(`../../../site/token-list/${p}`, import.meta.url), 'utf8'));
+  const list = { ...read('mainnet.json'), sameNames: read('same-names.json') };
+  const check = (symbol) => checkToken(list, { address: '1FakeToken2222222222222222222222222', symbol });
+  check('warm up');
+  for (const symbol of [`Z${'|'.repeat(1_000_000)}Q`, `KOIN${'🪙'.repeat(500_000)}`, 'O'.repeat(1_000_000)]) {
+    const start = performance.now();
+    const r = check(symbol);
+    const ms = performance.now() - start;
+    assert.ok(ms < 1500, `${ms} ms`); // was 5,200 ms; about 200 to 300 ms here, more on a busy computer
+    assert.match(r.warnings.join(' '), /characters long\. Real tokens use a few letters/);
+  }
+  // Hidden characters cannot push the real letters out of sight.
+  assert.equal(check(`${'\u200b'.repeat(5000)}KO|N`).status, 'lookalike');
+  assert.equal(check(`KOIN${'!'.repeat(5000)}`).status, 'lookalike');
+  assert.equal(check('KOINDXX').warnings.some((w) => /characters long/.test(w)), false);
+  // A very long search text is answered at once too.
+  const start = performance.now();
+  assert.equal(search(list, 'Q'.repeat(100_000)).verified.length, 0);
+  assert.ok(performance.now() - start < 1500);
 });

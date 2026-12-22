@@ -109,7 +109,7 @@ export function sameLook(a, b) {
 const SIGN = new Map();
 for (const [letter, signs] of Object.entries({
   a: '@₳^∧△∆▲', b: '₿฿', c: '¢©₵₡(⊂', d: '₫', e: '€£∈∑=≡', f: '₣', g: '₲', h: '#', i: '|!¡/\\¦∣│┃❘❙❚⎮₤£:;[]', k: '₭', l: '₺₾', m: '₼', n: '₦∩',
-  o: '@*°•●○◯◦⚪⚫⭕⊙⊚⊕⊗∅■□◆◇🔴🔵🟠🟡🟢🟣🟤🔘🪙🌕🌑☉☻☺', p: '₱₽℗', r: '®₹', s: '$§₴', t: '†‡₮₸⊤┬', u: '∪', v: '∨√▽▼', w: '₩', x: '×✕✖✗✘❌', y: '¥',
+  o: '@*°•●○◯◦⚪⚫⭕⊙⊚⊕⊗∅■□◆◇🔴🔵🟠🟡🟢🟣🟤🔘🪙💰🌕🌑☉☻☺', p: '₱₽℗', r: '®₹', s: '$💲§₴', t: '†‡₮₸⊤┬', u: '∪', v: '∨√▽▼', w: '₩', x: '×✕✖✗✘❌', y: '¥',
 })) for (const c of signs) SIGN.set(c, (SIGN.get(c) ?? '') + (letter === 'l' ? 'i' : letter));
 // Digits beyond look()'s 0, 1, 3 and 5. Only in names of 3 letters or more: "K9" is not "KG".
 const DIGIT = { 2: 'z', 4: 'a', 6: 'g', 7: 't', 8: 'b', 9: 'g' };
@@ -126,6 +126,23 @@ function emojiLetter(c) {
   return null;
 }
 
+/** A symbol longer than this is no real token name: checkToken() warns about it, whatever it says. */
+export const LONGEST_SYMBOL = 64;
+const READ_AT_MOST = 200;
+
+// A token contract picks its own symbol, so it can be a million characters long, and one check compares it with every
+// known name. So a text is prepared once, not once per name: { text, key: look(text), chars: its first characters }.
+let lastReading = { text: null, key: '', chars: [] };
+export function reading(text) {
+  const t = String(text ?? '');
+  if (lastReading.text !== t) {
+    // Hidden characters are dropped before the cut, so they cannot push the real letters past it.
+    const shown = t.normalize('NFKD').replace(/\p{M}|\p{C}/gu, '').slice(0, READ_AT_MOST * 2).toLowerCase();
+    lastReading = { text: t, key: look(t), chars: [...shown].slice(0, READ_AT_MOST) };
+  }
+  return lastReading;
+}
+
 /**
  * True when a person could read `text` as `symbol`: the same look() key, or the same letters once signs, currency
  * symbols, digits and drawn letters ("K()IN", "|<OIN") are read as the letters they look like. An unknown letter
@@ -134,8 +151,9 @@ function emojiLetter(c) {
 export function readsLike(text, symbol) {
   const key = look(symbol);
   if (!key) return false;
-  if (sameLook(look(text), key)) return true;
-  const chars = [...String(text ?? '').normalize('NFKD').replace(/\p{M}|\p{C}/gu, '').toLowerCase()].slice(0, 200);
+  const { key: plainKey, chars } = reading(text);
+  if (sameLook(plainKey, key)) return true;
+  if (key.length > READ_AT_MOST) return false;
   // best[j]: the fewest unknown letters used to read the characters so far as the first j letters of the key
   const best = Array.from({ length: chars.length + 1 }, () => new Array(key.length + 1).fill(Infinity));
   best[0][0] = 0;
@@ -313,8 +331,9 @@ export function checkToken(list, token) {
   const extra = sameName ? { sameName } : {};
   if (shownSymbol !== undefined) {
     if (hasHiddenLetters(shownSymbol)) warnings.push('Its symbol uses letters from other alphabets or hidden characters, a common trick to copy a name.');
+    if (String(shownSymbol).length > LONGEST_SYMBOL) warnings.push(`Its symbol is ${String(shownSymbol).length.toLocaleString('en-US')} characters long. Real tokens use a few letters: treat it as a fake.`);
     warnings.push(...(sameName?.warnings ?? []));
-    const key = look(shownSymbol);
+    const { key } = reading(shownSymbol);
     const real = verifiedTokens.find((t) => look(t.symbol) === key) ?? verifiedTokens.find((t) => readsLike(shownSymbol, t.symbol)) ?? sameName?.bridged ?? undefined;
     if (real) return { status: 'lookalike', real, token: entry, warnings, ...extra };
   }
@@ -352,7 +371,7 @@ export function search(list, text) {
   const copyAt = lookalikeList.filter((l) => l.address.toLowerCase() === raw.toLowerCase());
   if (copyAt.length) return { ...none, verified: withReal([], copyAt), lookalikes: copyAt, verdict: 'danger' };
 
-  const same = (symbol) => readsLike(raw, symbol) || readsLike(symbol, raw);
+  const same = (symbol) => readsLike(raw, symbol) || (raw.length <= LONGEST_SYMBOL && readsLike(symbol, raw));
   const lower = raw.toLowerCase();
   const matches = (tokens) => {
     const bySymbol = tokens.filter((t) => same(t.symbol));

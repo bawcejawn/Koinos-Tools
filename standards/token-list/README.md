@@ -177,7 +177,8 @@ So `K0IN`, `K O I N`, `КОIN` and `KOlN` all read as `KOIN`.
 A symbol is also a look-alike when it can be read as a listed one by taking signs for letters (`readsLike()`):
 `KO|N`, `KO!N`, `K()IN`, `vU$DT`, `VH₽`, `|<OIN`, `F4ITH`. Every sign is tried both as a letter and as plain
 punctuation, so `$KOIN` is still caught. Digits other than 0, 1, 3 and 5 count only in names of three letters or
-more (`K9` is not `KG`).
+more (`K9` is not `KG`). That also flags a short name such as `RW4` (RWA) or `G45` (GAS), on purpose: a red answer there costs
+a second look, a missed copy costs coins. A symbol over 64 characters always gets a warning.
 
 This is a simple, fixed rule so every
 app gets the same answer; it covers the tricks seen so far, not every Unicode look-alike
