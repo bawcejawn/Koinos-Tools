@@ -97,6 +97,26 @@ test('boss raid on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     return { event: decodeHitEvent(utils.decodeBase64url(ev.data)), time: Number(item.block.header.timestamp) };
   };
 
+  await t.test('set up paid by another wallet: the new account needs no KOIN and none is stranded', async () => {
+    const fresh = await chain.newAccount({ koin: '0', token: '0' });
+    fresh.provider = provider;
+    const koinOf = async (a) => BigInt((await new Contract({ id: info.koin.address, abi: utils.tokenAbi, provider }).functions.balanceOf({ owner: a })).result?.value ?? '0');
+    const before = await koinOf(alice.getAddress());
+    // Without a paying wallet, an account with no KOIN can't set anything up: nothing is sent.
+    await assert.rejects(deployRaid({ signer: fresh, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /Mana/i);
+    // A second signature that swaps the payer, or that is missing, is refused.
+    const sneaky = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => bob.signTransaction({ ...tx, header: { ...tx.header, payer: bob.getAddress() } }) };
+    await assert.rejects(deployRaid({ signer: fresh, payerSigner: sneaky, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /changed the transaction|pays for it/);
+    const silent = { getAddress: () => alice.getAddress(), signTransaction: async (tx) => tx };
+    await assert.rejects(deployRaid({ signer: fresh, payerSigner: silent, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } }), /did not add its own signature/);
+    const done = await deployRaid({ signer: fresh, payerSigner: alice, provider, reader, bytecode, network: 'test', form: { name: 'Paid by Alice', health: '5', maxHit: '5', minRc: '0.1' } });
+    assert.equal(done.raid, fresh.getAddress());
+    t.diagnostic(`set-up usage: disk ${done.usage.disk}, network ${done.usage.network}, compute ${done.usage.compute}, code ${bytecode.length} bytes`);
+    assert.equal(await koinOf(done.raid), 0n, 'no KOIN on the new contract');
+    assert.equal(await koinOf(alice.getAddress()), before, 'Mana is not KOIN: the paying wallet keeps every KOIN');
+    assert.equal(done.settings.health, 5n);
+  });
+
   await t.test('make a raid: refused for mainnet, changed code and bad forms, then done from a new account', async () => {
     const form = { name: 'Bakery dragon', health: '5', maxHit: '5', minRc: '0.1' };
     await assert.rejects(deployRaid({ provider, reader, signer: raidKey, bytecode, network: 'mainnet', form }), /not Koinos mainnet/);

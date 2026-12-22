@@ -72,7 +72,7 @@ test('a list or code that does not match the posted fingerprint is refused', asy
 });
 
 test('the start block is a little after the head', () => {
-  assert.equal(santaStart(1000), 1020);
+  assert.equal(santaStart(1000), 1060);
   assert.throws(() => santaStart(-1), /Bad block/);
 });
 
@@ -113,6 +113,7 @@ test('damaged, odd or foreign links are refused in plain words; other hashes are
 test('the lock message names the fingerprint and start block, and nothing secret', async () => {
   const { fingerprint } = await lockSanta(NAMES, SECRET);
   const text = lockMessage({ fingerprint, start: 1020, people: 6 });
+  assert.match(text, /Posted after that block already exists\? Then ask for a new draw/);
   assert.match(text, new RegExp(fingerprint));
   assert.match(text, /Start block: 1020/);
   assert.ok(!text.includes(SECRET));

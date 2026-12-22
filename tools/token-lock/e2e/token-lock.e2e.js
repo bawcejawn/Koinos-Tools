@@ -760,6 +760,10 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.deepEqual(asked, []);
 
     // Read the token lock the test set up.
+    // Step by step, as people see it: a Review that can't go on says why in the step they are on.
+    await page.goto(`${base}token-lock/?step=2&network=local&rpc=${encodeURIComponent(nodeUrl)}`);
+    await page.click('#lk-review');
+    assert.match(await page.locator('.step-card:visible [data-said-at]').innerText(), /paste a Koinos token address/);
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
@@ -778,6 +782,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
     assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
+    await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });
     await page.fill('#setup-name', 'Page locks');
     await page.click('#setup');
     await statusIs('setup-status', /Done: your token lock is at/);

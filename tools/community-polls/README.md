@@ -43,7 +43,8 @@ npm run test:community-polls   # local chain in Docker + the page in Chromium
 
 The page's "Make a new poll" section uploads the published build from a NEW Kondor account (its address becomes
 the poll's) and sets its name and owner in the same transaction. Keep that account: its key is the second key
-any future upgrade needs. The KOIN it holds for Mana stays there for good.
+any future upgrade needs. Your main wallet pays the Mana
+(`payerSigner` in `deployPoll`), so no KOIN has to go to the new account, where it would stay for good.
 
 ## Read a question from your own code
 

@@ -177,14 +177,19 @@
       <summary>Put the shared DAO contract on a new chain (one time)</summary>
       <p>Only needed once per chain. On mainnet it is already done when the contract box above fills in by itself.</p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>: its address becomes the shared contract's address.</li>
-        <li>Send it KOIN for the upload's Mana. <strong>That KOIN stays in that account for good</strong> (nobody can
-          move it, by design).</li>
-        <li>Press <strong>Connect Kondor</strong> above and share the new account. Pick it below and press <strong>Upload</strong>.</li>
+        <li>In Kondor, add a <strong>new account</strong>, never used before: its address becomes the shared contract's address.</li>
+        <li>Press <strong>Connect Kondor</strong> and share both the new account and your main wallet. Your main wallet
+          pays the Mana, so the new account needs no KOIN.</li>
+        <li>Pick them below and press <strong>Upload</strong>. Kondor asks 4 times: a free test run, then the real one, each
+          for both accounts.</li>
       </ol>
       <div class="form">
+        <div class="row"><button type="button" class="secondary" data-press="connect">Connect Kondor</button></div>
         <label for="deploy-account">New account (becomes the shared contract)</label>
         <select id="deploy-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label><input id="deploy-confirm" type="checkbox"> I understand this account can never be used for anything else</label>
         <div class="row"><button type="button" id="deploy">Upload</button></div>
       </div>

@@ -132,6 +132,12 @@ test('set up: 3 different owners, never the multisig itself; upload with all swi
   off[0].upload_contract.authorizes_upload_contract = false;
   assert.throws(() => verifySetupTransaction({ header: h, operations: off }, { wallet: MS, operations: copy() }), /safety switch is off/);
   assert.throws(() => verifySetupTransaction({ header: { ...h, payer: A }, operations: copy() }, { wallet: MS, operations: copy() }), /another account pays/);
+  // Paid by an owner's wallet: the multisig must be the payee, and nothing else may change.
+  const paid = { wallet: MS, payer: A, operations: copy() };
+  verifySetupTransaction({ header: { ...h, payer: A, payee: MS }, operations: copy() }, paid);
+  assert.throws(() => verifySetupTransaction({ header: { ...h, payer: A }, operations: copy() }, paid), /new account is not its payee/);
+  assert.throws(() => verifySetupTransaction({ header: { ...h, payer: B, payee: MS }, operations: copy() }, paid), /another account pays/);
+  assert.throws(() => verifySetupTransaction({ header: h, operations: copy().slice(0, 1) }, { wallet: MS, operations: copy().slice(0, 1) }), /exactly two operations/);
 });
 
 test('what the wallet signs must be exactly what was built', async () => {

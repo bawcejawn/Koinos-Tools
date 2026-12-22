@@ -58,7 +58,7 @@
       <li>Another owner opens this page and presses <strong>Approve</strong>. That sends it.</li>
       <li><strong>To add money:</strong> send KOIN or tokens to the multisig's address, as usual.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 3 KOIN for each step; setting up a new multisig needs about 70 in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 3 KOIN for each step; setting up a new multisig needs about 60 in your main wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Read every proposal before you approve it: your approval covers exactly the calls shown, and once 2 owners approve, anyone can run it and it can not be undone.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -88,6 +88,7 @@
         <input id="ms-address" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open" class="secondary">Open</button>
       </div>
+      <p class="hint">No multisig yet? <button type="button" class="secondary" data-open-box="setup-box">Set one up</button></p>
     </div>
     <p id="ms-status" class="result" role="status" aria-live="polite"></p>
     <ul id="ms-owners" class="findings"></ul>
@@ -177,22 +178,26 @@
     </section>
     </section>
 
-    <details>
+    <details id="setup-box">
       <summary>Set up a new multisig wallet</summary>
-      <p>Set up once, with the 3 owners' wallet addresses:</p>
+      <p>You do this once, with the 3 owners' wallet addresses:</p>
       <ol>
-        <li>In Kondor, add a <strong>new account</strong>. Its address becomes the multisig's address.</li>
-        <li>Use a brand-new account that has never been used for anything else. The page refuses an account that has
-          given token allowances (they would let someone take the multisig's tokens without the owners).</li>
-        <li>Send it some KOIN for Mana. Setting up uses about as much Mana as launching a token; the free test run in
-          Kondor shows the exact amount. After the set up this account's key can do nothing, and KOIN left in it
-          belongs to the multisig (2 owners can send it).</li>
-        <li>Press Connect Kondor above and share the new account. Pick it below, type a name and the 3 owners'
-          addresses (for example your main wallet, a second wallet of yours kept safe, and a partner's), then Set up.</li>
+        <li>In Kondor, add a <strong>new account</strong>, never used before. Its address becomes the multisig's address,
+          and after this its key can do nothing.</li>
+        <li>Press <strong>Connect Kondor</strong> and share both the new account and your main wallet. Your main wallet
+          pays the Mana, so the new account needs no KOIN.</li>
+        <li>Type a name and the 3 owners' addresses: for example your main wallet, a second wallet of yours kept safe,
+          and a partner's.</li>
+        <li>Press <strong>Set up</strong>. Kondor asks 4 times: a free test run, then the real one, each for both accounts.</li>
       </ol>
+      <p class="hint">Needs the Kondor browser extension on a computer: Pocket Signer can not upload a contract.</p>
       <div class="form">
+        <div class="row"><button type="button" class="secondary" data-press="connect">Connect Kondor</button></div>
         <label for="setup-account">New account</label>
         <select id="setup-account"><option value="">Connect Kondor first</option></select>
+        <label for="setup-payer">Who pays the Mana</label>
+        <select id="setup-payer"><option value="">Connect Kondor first</option></select>
+        <p id="setup-cost" class="result" role="status" aria-live="polite"></p>
         <label for="setup-name">Name</label>
         <input id="setup-name" type="text" placeholder="My project treasury" autocomplete="off" maxlength="32">
         <label for="setup-owner1">Owner 1</label>

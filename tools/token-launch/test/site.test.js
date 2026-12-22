@@ -25,7 +25,7 @@ test('the page: pinned local scripts only, the import map hash matches, no key o
 test('the page shows data only as text and imports only this repo\'s code', () => {
   const app = read('site/token-launch/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) if (m[1] !== '../assets/wallet.js') assert.match(m[1], /^\.\.\/lib\/tools\/(token-launch|koilib-fixes)\/src\//); // the shared wallet connection
+  for (const m of app.matchAll(/from '([^']+)'/g)) if (!['../assets/wallet.js', '../assets/setup-help.js'].includes(m[1])) assert.match(m[1], /^\.\.\/lib\/tools\/(token-launch|koilib-fixes)\/src\//); // the shared wallet connection
   // the code it uploads is checked against the pinned fingerprint before use
   assert.match(app, /await sha256Hex\(bytes\) !== TEMPLATE_SHA256/);
   // one-way actions need a tick
@@ -98,5 +98,6 @@ test('UX fix 7: bad values are caught as the person types, and the KOIN needed i
   assert.match(app, /addEventListener\('input', \(\) => \{ touched\.add\(id\); liveCheck\(\); \}\)/);
   assert.match(page, /id="form-check"[^>]*aria-live="polite"/);
   assert.match(page, /id="launch-cost"/);
-  assert.match(app, /You will need about \$\{koin\.toLocaleString\('en-US'\)\} KOIN in the new token account/);
+  assert.match(app, /You will need about \$\{koin\.toLocaleString\('en-US'\)\} KOIN in your main wallet/);
+  assert.doesNotMatch(app + page, /stays in the token account for good/); // only the code is locked: its key can still send KOIN out
 });

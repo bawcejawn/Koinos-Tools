@@ -113,9 +113,9 @@ export function describePoolOptions(pool, nowMs = Date.now(), show = (v) => `${v
 
 export const SCALE = 10n ** 18n;
 /** Rewards a pool pays per day right now, in base units (rate is per ms, in 10^18ths). */
-export const rewardsPerDay = (pool) => (pool.rate * 86_400_000n) / SCALE;
+export const rewardsPerDay = (pool) => (pool.rate * 86_400_000n + SCALE / 2n) / SCALE;
 /** Bonus rewards a pool pays per day right now, in base units. */
-export const bonusPerDay = (pool) => ((pool.bonusRate ?? 0n) * 86_400_000n) / SCALE;
+export const bonusPerDay = (pool) => ((pool.bonusRate ?? 0n) * 86_400_000n + SCALE / 2n) / SCALE;
 
 /** What a lock is, in plain words: { kind, status } */
 export function describeLock(lock, nowMs) {
@@ -624,7 +624,7 @@ async function buildActionOps(kind, params, ctx) {
       if (!pool) throw new Error('Open the pool first.');
       if (pool.admin !== wallet) throw new Error('Only the pool\'s admin can hand it over. Connect that wallet.');
       const to = address(params.admin, 'New admin');
-      return { operations: [await op('set_pool_admin', { id: String(pool.id), admin: to })], lines: [`Hand pool ${pool.id} to ${to}. Only that wallet can add rewards from then on.`], oneWay: true };
+      return { operations: [await op('set_pool_admin', { id: String(pool.id), admin: to })], lines: [`Hand pool ${pool.id} to ${to}. Only that address can add rewards or a bonus from then on, not you: add everything you plan to give first.`], oneWay: true };
     }
     default:
       throw new Error(`Unknown action ${kind}`);
@@ -685,9 +685,11 @@ async function ourWay(signed, ours) {
   return keepOwnOperations({ ...signed, header }, ours.operations);
 }
 
-/** Kondor may set its own Mana limit when it signs: a whole number above 0, at most the Mana the payer has. */
-export function checkWalletRc(rc, available) {
+/** Kondor may set its own Mana limit when it signs: a whole number above 0, at most the Mana the payer has, and at least
+ * what the free test run used (needed): below that it would only waste the Mana. */
+export function checkWalletRc(rc, available, needed = 0n) {
   if (!/^\d+$/.test(String(rc)) || BigInt(rc) <= 0n || BigInt(rc) > BigInt(available)) refuser('the wallet set a Mana limit that is not a whole number above 0, or is above what the account has');
+  if (BigInt(rc) < BigInt(needed)) refuser('the wallet set a Mana limit below what this needs');
   return BigInt(rc);
 }
 
@@ -735,6 +737,12 @@ export function verifySetupTransaction(tx, { locker, payer = locker, operations 
   }
   if (!same(ops, operations)) refuser('the operations were changed');
 }
+
+/**
+ * Mana room for a set-up, over what its free test run used: 20% and 0.02 Mana. The paying wallet must hold this much, so
+ * asking for double would turn people away; the test run is the real transaction, so its use barely differs.
+ */
+export const SETUP_ROOM = Object.freeze({ marginPercent: 20, extraRc: 2_000_000n });
 
 /**
  * Throws unless tx is exactly the action that was built, paid by `wallet`: calls to the token lock only,
@@ -786,11 +794,12 @@ export function checkedSigner(signer, check) {
   };
 }
 
-export async function signAndSend(transaction, verify, onStep, waitMs) {
+// room: the Mana kept above the dry run (estimateMana options).
+export async function signAndSend(transaction, verify, onStep, waitMs, room = { marginPercent: 100, extraRc: 2_000_000n }) {
   onStep('estimate');
   // Generous room: a staking pool's reward counter does more work in the block than in the test run
   // when time has passed since its last update. Unused Mana is not charged.
-  const estimate = await estimateMana(transaction, { marginPercent: 100, extraRc: 2_000_000n });
+  const estimate = await estimateMana(transaction, room);
   verify(transaction.transaction, {});
   const header = { ...transaction.transaction.header };
   const id = transaction.transaction.id;
@@ -803,7 +812,7 @@ export async function signAndSend(transaction, verify, onStep, waitMs) {
   // other header field must stay, and the signed id must be the hash of that header with OUR operations.
   const signedRc = String(transaction.transaction.header?.rc_limit ?? '');
   const rcChanged = signedRc !== String(header.rc_limit ?? '');
-  if (rcChanged) checkWalletRc(signedRc, (await getMana(transaction.provider, header.payer)).available);
+  if (rcChanged) checkWalletRc(signedRc, (await getMana(transaction.provider, header.payer)).available, estimate.rcUsed);
   const wantHeader = rcChanged ? { ...header, rc_limit: signedRc } : header;
   const wantId = rcChanged
     ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id
@@ -894,7 +903,7 @@ export async function setupTokenLock({ provider, nodeUrl, signer, payerSigner, b
   const transaction = new Transaction({ signer: checkedSigner(signWith, (tx) => verify(tx, {})), provider, options });
   for (const o of operations) await transaction.pushOperation(o);
   verify(transaction.transaction, {});
-  const sent = await signAndSend(transaction, verify, onStep, waitMs);
+  const sent = await signAndSend(transaction, verify, onStep, waitMs, SETUP_ROOM);
   onStep('confirm');
   const read = await readTokenLock({ provider, nodeUrl }, locker);
   if (!read.isTokenLock || !read.knownTemplate || !read.sealed || !read.proven || read.notSetUp || read.info.name !== String(name).trim()) {
