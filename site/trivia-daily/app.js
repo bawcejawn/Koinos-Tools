@@ -1,17 +1,17 @@
-// Koinos trivia daily: the quiz. Nothing is read from a node, signed, sent or saved; the questions are built in,
-// and everything is shown as text (textContent), never as HTML.
+// Koinos trivia daily: the quiz. Nothing is read from a node, signed or sent; the questions are built in, today's
+// result is kept only in this browser (assets/play.js), and everything is shown as text (textContent), never as HTML.
 
-import { dayQuestions, daySeed, result, sourceUrl } from '../lib/tools/trivia-daily/src/trivia-daily.js';
+import { dayQuestions, daySeed, result, sourceUrl, todaysQuestions } from '../lib/tools/trivia-daily/src/trivia-daily.js';
+import { bringUp, calm, soundButton, todaysResult } from '../assets/play.js';
+import { drawDots, feel, numberKeys, showEnd, streakWords } from '../assets/play-quiz.js';
 
 const $ = (id) => document.getElementById(id);
+const ID = 'trivia-daily';
 const params = new URLSearchParams(location.search);
-const game = { questions: [], at: 0, answers: [], seed: 0 };
+const game = { questions: [], at: 0, answers: [], seed: 0, daily: false };
 
-function start(seed) {
-  game.questions = dayQuestions(seed);
-  game.seed = seed;
-  game.at = 0;
-  game.answers = [];
+function start(questions, seed, daily = false) {
+  Object.assign(game, { questions, seed, daily, at: 0, answers: [] });
   $('start-box').hidden = true;
   $('end').hidden = true;
   $('play').hidden = false;
@@ -22,7 +22,7 @@ function show() {
   const q = game.questions[game.at];
   $('round-no').textContent = `Question ${game.at + 1} of ${game.questions.length}`;
   $('score').textContent = `${game.answers.filter(Boolean).length} right`;
-  $('bar').style.width = `${(game.at / game.questions.length) * 100}%`;
+  drawDots(game.questions.length, game.answers);
   $('clue').textContent = q.question;
   $('answer').hidden = true;
   const box = $('options');
@@ -39,7 +39,8 @@ function show() {
     b.addEventListener('click', () => answer(i));
     box.append(b);
   });
-  box.querySelector('button')?.focus();
+  box.querySelector('button')?.focus({ preventScroll: true });
+  bringUp($('game'));
 }
 
 function answer(i) {
@@ -59,7 +60,9 @@ function answer(i) {
       tag.textContent = o.right ? 'Right' : 'Your pick';
       b.append(tag);
     }
+    if (index === i) feel(right, b);
   }
+  drawDots(game.questions.length, game.answers);
   $('verdict').textContent = right ? '✓ Right!' : '✗ Not quite.';
   $('verdict').className = `fake-verdict ${right ? 'good' : 'bad'}`;
   $('why').textContent = q.why;
@@ -67,25 +70,46 @@ function answer(i) {
   $('score').textContent = `${game.answers.filter(Boolean).length} right`;
   $('next').textContent = game.at + 1 < game.questions.length ? 'Next' : 'See my score';
   $('answer').hidden = false;
-  $('next').focus();
+  $('next').focus({ preventScroll: true });
+  $('next').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+}
+
+function finish(replay = false) {
+  showEnd({
+    game: ID,
+    daily: game.daily,
+    replay,
+    answers: game.answers,
+    r: result(game.answers, { seed: game.seed }),
+    missed: game.questions.filter((_, i) => !game.answers[i]).map((q) => ({ title: q.question, why: `${q.options.find((o) => o.right).text}. ${q.why}` })),
+    next: 'Five new questions',
+  });
 }
 
 function next() {
   game.at += 1;
-  if (game.at < game.questions.length) return show();
-  const r = result(game.answers, { seed: game.seed });
-  $('play').hidden = true;
-  $('final').textContent = `${r.right} of ${r.total}`;
-  $('final-words').textContent = r.words;
-  $('share').textContent = r.share;
-  $('end').hidden = false;
+  if (game.at < game.questions.length) show();
+  else finish();
 }
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] % 10_000_000; // below 20,000,000: never looks like a date
+const playRandom = () => { const seed = randomSeed(); start(dayQuestions(seed), seed); };
 
-$('start').addEventListener('click', () => start(daySeed()));
-$('random').addEventListener('click', () => start(randomSeed()));
-$('again').addEventListener('click', () => start(randomSeed()));
+$('game').prepend(soundButton());
+numberKeys();
+$('streak').textContent = streakWords(ID);
+$('start').addEventListener('click', () => start(todaysQuestions(Date.now()), daySeed(), true));
+$('random').addEventListener('click', playRandom);
+$('again').addEventListener('click', playRandom);
 $('next').addEventListener('click', next);
-// ?seed=N replays a set (tests, or sharing a random five).
-if (/^\d{1,9}$/.test(params.get('seed') ?? '')) start(Number(params.get('seed')));
+
+const done = todaysResult(ID);
+if (/^\d{1,9}$/.test(params.get('seed') ?? '')) {
+  // ?seed=N replays a set (tests, or sharing a random five).
+  const seed = Number(params.get('seed'));
+  start(dayQuestions(seed), seed);
+} else if (Array.isArray(done)) {
+  // Today's five are played once a day: coming back shows how it went and when the next five come.
+  Object.assign(game, { questions: todaysQuestions(Date.now()), seed: daySeed(), daily: true, answers: done });
+  finish(true);
+}

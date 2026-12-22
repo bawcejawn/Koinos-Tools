@@ -20,6 +20,7 @@
   <meta name="description" content="A daily five-letter word whose answer is locked on chain the day before. Guesses are free; posting your result keeps your streak.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -49,26 +50,26 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Type a five-letter word and press <strong>Guess</strong> (or Enter).</li>
+      <li>Type any five-letter word (tap the letters or use your keyboard) and press <strong>Enter</strong>.</li>
       <li>Read the colours: green right place, yellow wrong place, grey not in the word.</li>
-      <li>Win in six tries, copy your squares to share, and come back tomorrow (UTC) to grow your streak.</li>
+      <li>Win in six tries, share your squares, and come back tomorrow (UTC) to grow your streak.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public blocks.
       Your guesses and streak stay only in this browser.</p>
 
-    <section id="game" class="word-game" aria-label="Word of the block">
+    <section id="game" class="play-stage word-game" aria-label="Word of the block">
       <p id="day" class="word-day"></p>
       <p id="status" class="result" role="status" aria-live="polite">Reading the chain…</p>
       <ol id="board" class="word-board" aria-label="Your guesses"></ol>
-      <div class="form word-form">
-        <label for="guess">Your guess</label>
-        <input id="guess" type="text" maxlength="5" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="BREAD" disabled>
-        <button id="go" type="button" disabled>Guess</button>
-      </div>
+      <div id="keys" class="word-keys" role="group" aria-label="Letters" hidden></div>
+      <p id="legend" class="word-legend" hidden><b class="is-right">Green</b> right place · <b class="is-near">Yellow</b> in the word, another place · <b class="is-no">Grey</b> not in the word</p>
+      <p class="actions"><button id="retry" type="button" hidden>Try again</button></p>
       <p id="streak" class="word-streak"></p>
       <div id="end" hidden>
-        <p id="final" class="fake-final"></p>
+        <p id="final" class="play-lead"></p>
+        <div id="after" class="play-after"></div>
         <div class="code"><button type="button" class="copy" data-copy="share">Copy</button><pre id="share"></pre></div>
+        <ul id="bars" class="word-bars" aria-label="How many guesses your last wins took"></ul>
       </div>
       <p id="proof" class="word-proof"></p>
       <details class="advanced">

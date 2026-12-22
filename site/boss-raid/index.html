@@ -20,6 +20,7 @@
   <meta name="description" content="A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/play.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -55,7 +56,8 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li>Open a raid link, or paste the raid's address and press <strong>Look</strong>.</li>
+      <li>New here? Press <strong>Hit the boss</strong> in the practice fight. No wallet, 3 hits a day.</li>
+      <li>For a real raid, open a raid link, or paste the raid's address and press <strong>Look</strong>.</li>
       <li>Press <strong>Connect Kondor</strong> and pick your wallet.</li>
       <li>Press <strong>Check before you sign</strong>, read the box, then <strong>Sign</strong>. Kondor asks twice: approve the
         <strong>aim</strong>, then the <strong>hit</strong> within about 2 minutes.</li>
@@ -64,6 +66,22 @@
     <p class="mana-line">⚡ <strong>Mana:</strong> each hit uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. A hit needs about 1 KOIN of Mana free (most raids ask for that as a limit; far less is used). <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.
       A hit moves no tokens and wins nothing of value: it is a game.</p>
+
+    <section id="practice" class="play-stage practice" aria-label="Practice fight">
+      <p class="practice-tag">PRACTICE · no wallet needed</p>
+      <div class="practice-arena">
+        <span id="practice-boss" class="practice-boss" aria-hidden="true"></span>
+        <span id="practice-damage" class="practice-damage" aria-hidden="true"></span>
+      </div>
+      <h2 id="practice-name" class="practice-name"></h2>
+      <div class="boss-health" aria-hidden="true"><span id="practice-bar"></span></div>
+      <p id="practice-health" class="boss-words"></p>
+      <p class="actions"><button id="practice-hit" class="play-big" type="button">⚔️ Hit the boss</button></p>
+      <p id="practice-say" class="result" role="status" aria-live="polite">Nobody can pick the damage, not even you.</p>
+      <p id="practice-left" class="quiz-streak"></p>
+      <p id="practice-log" class="hint"></p>
+      <p class="hint">This boss is only yours and lives in this browser. In a real raid (below) everyone shares one boss on the chain and hits it once a day.</p>
+    </section>
 
     <section class="app-card steps-app" aria-label="The raid">
       <p id="where" class="where">🔌 Runs on <strong>Koinos mainnet</strong>. No raid is on mainnet yet: it waits for its audits. Try it on a local test chain (Advanced).</p>

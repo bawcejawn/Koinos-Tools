@@ -90,7 +90,7 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForSelector('#options button:not([disabled])');
       assert.ok(await page.locator('#message').isVisible());
       assert.ok((await page.textContent('#message-body')).length > 20);
-      assert.match(await page.textContent('#clue'), /Scam or real\?$/);
+      assert.match(await page.textContent('#clue'), /^Scam or real\?$/);
       assert.deepEqual(await page.$$eval('#options button', (bs) => bs.map((b) => b.textContent)), ['🚩 Scam', '✅ Real']);
       await page.click('#options button[data-index="0"]');
       await page.waitForSelector('#answer:not([hidden])');
@@ -103,6 +103,15 @@ test('spot-the-fake page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(share, /^Scam text quiz \(\d{4}-\d{2}-\d{2}\): \d+\/10\n[🟩🟥]{10}\nhttps:\/\/koinos-tools\.pages\.dev\/spot-the-fake\/\?mode=everyday$/u);
     // "Always say scam" can never get all ten: every ten has real messages in it.
     assert.doesNotMatch(share, /: 10\/10/);
+    // the other edition is offered next, and today's result shows on its start card after a reload
+    assert.match(await page.textContent('#other'), /Koinos fakes/);
+    await page.reload();
+    assert.match(await page.textContent('#everyday-done'), /^✓ Today: \d+ of 10$/);
+    await page.click('#everyday');
+    for (let i = 0; i < 10; i += 1) {
+      await page.click('#options button:not([disabled])');
+      await page.click('#next');
+    }
     // Play again stays in the everyday edition.
     await page.click('#again');
     await page.waitForSelector('#message:not([hidden])');

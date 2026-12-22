@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
-import { dayQuestions } from '../src/trivia-daily.js';
+import { dayQuestions, todaysQuestions } from '../src/trivia-daily.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 
@@ -78,9 +78,16 @@ test('trivia-daily page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#start');
     await page.waitForSelector('#play:not([hidden])');
     assert.match(await page.textContent('#round-no'), /Question 1 of 5/);
-    await playAll(page, null);
+    await playAll(page, todaysQuestions(Date.now()));
     await page.waitForSelector('#end:not([hidden])');
     assert.match(await page.textContent('#share'), /^Koinos trivia \(\d{4}-\d{2}-\d{2}\): \d\/5/);
+    assert.match(await page.textContent('#after'), /Five new questions in/);
+    // today's five count once: coming back shows the same result, not a second try
+    await page.reload();
+    await page.waitForSelector('#end:not([hidden])');
+    assert.equal(await page.textContent('#final'), '5 of 5');
+    assert.match(await page.textContent('#final-words'), /You played today/);
+    assert.match(await page.textContent('#end-streak'), /1 day in a row/);
     await page.click('#again');
     await page.waitForSelector('#play:not([hidden])');
     assert.match(await page.textContent('#round-no'), /Question 1 of 5/);

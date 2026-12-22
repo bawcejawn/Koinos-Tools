@@ -3,7 +3,7 @@
 // Every question has one right answer, three wrong ones, a one-line "why", and a source: the file in this
 // repo (or the public page) that shows the fact, so a test can check every source exists and a reader can
 // look it up. Nothing is read from a node, nothing is signed or saved: today's five come from today's date,
-// so everyone answers the same five, and a seed replays any set.
+// so everyone answers the same five, and a seed replays any random set.
 
 import { seeded, daySeed } from '../../spot-the-fake/src/spot-the-fake.js';
 
@@ -105,6 +105,78 @@ export const QUESTIONS = Object.freeze([
     'Every tool is free and open source. You only pay your own Mana when you sign something.', 'README.md'),
   q('backup', 'safety', 'Where should your seed phrase backup live?', 'Offline, somewhere only you can reach', ['In a group chat', 'In a public GitHub repo', 'In an email to yourself with the subject "seed"'],
     'Keep it offline and private. Anyone who has it owns your coins.', 'CLAUDE.md'),
+  q('block-is', 'chain', 'What is a block?', 'A bundle of transactions added to the chain',
+    ['A banned wallet', 'A kind of token', 'A company that runs Koinos'],
+    'Each block holds transactions and points to the block before it. That is what makes it a chain.', 'tools/glossary/src/glossary.js'),
+  q('wallet-holds', 'basics', 'Where do your coins actually live?', 'On the chain; your wallet app only holds the key',
+    ['Inside the wallet app', 'On your phone\'s memory card', 'In a bank'],
+    'A wallet app keeps your key and signs for you. Lose the phone and the coins are still there, if you have your backup.', 'tools/glossary/src/glossary.js'),
+  q('address-share', 'safety', 'Is it safe to share your wallet address?', 'Yes, it is like an email address for coins',
+    ['No, anyone could take your coins', 'Only with the Koinos team', 'Only on weekends'],
+    'An address is public. The private key and the recovery words are what must stay secret.', 'tools/glossary/src/glossary.js'),
+  q('private-key', 'safety', 'What can someone do with your private key?', 'Take everything in that wallet',
+    ['Only see your balance', 'Only send you coins', 'Nothing without your email'],
+    'The key controls the address. Never type it into a website and never send it to anyone.', 'tools/glossary/src/glossary.js'),
+  q('contract-is', 'basics', 'What is a smart contract?', 'A program stored on the chain that anyone can call',
+    ['A PDF you sign', 'A lawyer\'s website', 'A faster kind of wallet'],
+    'Tokens, pools and games are all contracts: programs that follow their rules for everyone.', 'tools/glossary/src/glossary.js'),
+  q('swap-is', 'tokens', 'What is a swap?', 'Trading one token for another through a pool',
+    ['Changing your password', 'Moving to a new wallet app', 'Sending the same coin twice'],
+    'A pool holds two tokens, so you can trade one for the other in one signed transaction.', 'tools/glossary/src/glossary.js'),
+  q('slippage', 'tokens', 'What does slippage mean?', 'The price got worse between asking and swapping',
+    ['Your coins fell out of the pool', 'A bug in the wallet', 'A tax the chain takes'],
+    'Big swaps and moving prices both cause it. Good swap pages show it before you sign.', 'tools/glossary/src/glossary.js'),
+  q('airdrop-pay', 'safety', 'An airdrop asks you to pay a small fee to unlock your tokens. What is it?', 'A scam: free tokens never need a payment',
+    ['Normal, all airdrops do that', 'A Koinos rule', 'A bank fee'],
+    'Never pay, and never share a key, to claim something that is meant to be free.', 'tools/glossary/src/glossary.js'),
+  q('drainer', 'safety', 'What does a "drainer" site try to make you do?', 'Sign an approval that lets it take your coins',
+    ['Empty your browser history', 'Drink more water', 'Buy a new phone'],
+    'It looks like a normal app. Read what you sign: an approval lets a contract move your tokens later.', 'tools/glossary/src/glossary.js'),
+  q('unlimited', 'safety', 'An app asks for an unlimited allowance. What does that allow?', 'It could take all of that token, now or later',
+    ['It can use the app faster', 'It gives you unlimited Mana', 'It doubles your tokens'],
+    'Approve only the amount you need, and cancel approvals you no longer use.', 'tools/glossary/src/glossary.js'),
+  q('multisig', 'tokens', 'A "2 of 3" multisig wallet needs...', 'Any two of its three owners to sign',
+    ['Two passwords and three emails', 'All three owners every time', 'Two of every three coins'],
+    'No single person can move the coins, and losing one key does not lose the wallet.', 'tools/glossary/src/glossary.js'),
+  q('escrow', 'tokens', 'What does an escrow contract do in a trade?', 'Holds both sides and swaps them only when both are in',
+    ['Picks the best price', 'Delivers a parcel', 'Lends you the money'],
+    'Neither side has to go first and hope, so neither side can cheat.', 'tools/glossary/src/glossary.js'),
+  q('token-lock', 'tokens', 'Why would a team lock its tokens until a date?', 'So holders can see they can\'t be sold early',
+    ['To make them heavier', 'Because the chain is closed at night', 'To get free Mana'],
+    'A lock is a promise the chain keeps: before the date, nobody can move them.', 'tools/glossary/src/glossary.js'),
+  q('irreversible', 'chain', 'What does it mean when a block is "irreversible"?', 'It is old enough that it can never be undone',
+    ['It has no transactions', 'It was made by hand', 'It is waiting to be deleted'],
+    'For a big payment, wait until its block is irreversible before you count on it.', 'tools/glossary/src/glossary.js'),
+  q('node-is', 'chain', 'What is a node?', 'A computer that keeps a copy of the chain',
+    ['A type of coin', 'A person who votes', 'A page in a wallet'],
+    'Apps ask nodes what is on the chain. Many copies mean no single computer can change the story.', 'tools/glossary/src/glossary.js'),
+  q('operations', 'chain', 'A transaction has three actions and one of them fails. What happens?', 'None of them happen',
+    ['The other two still happen', 'The chain stops', 'You try again tomorrow'],
+    'A transaction is all or nothing. That makes a swap safe: you can\'t pay and get nothing.', 'tools/glossary/src/glossary.js'),
+  q('governance', 'chain', 'How do the rules of Koinos itself change?', 'Block producers vote for a proposal in their blocks',
+    ['The richest wallet decides', 'A company sends an update', 'They can never change'],
+    'A proposal passes when enough of the blocks made in the voting time support it.', 'tools/glossary/src/glossary.js'),
+  q('producer-is', 'chain', 'What does a block producer do?', 'Runs a node that makes new blocks',
+    ['Prints paper money', 'Designs token logos', 'Answers support emails'],
+    'Producers hold VHP and get new KOIN for the blocks they make.', 'tools/glossary/src/glossary.js'),
+  q('burn-back', 'basics', 'You burned KOIN for VHP. Can you press a button to turn it back?', 'No, burning is one way',
+    ['Yes, within 24 hours', 'Yes, for a small fee', 'Yes, but only on Mondays'],
+    'VHP turns back into KOIN only bit by bit, by producing blocks. Burn only what you mean to.', 'tools/glossary/src/glossary.js'),
+  q('test-chain', 'basics', 'What is a test chain for?', 'Practising where nothing has real value',
+    ['Storing old coins', 'Checking your internet speed', 'Voting'],
+    'Builders try things on a test chain first, so a mistake costs nothing.', 'tools/glossary/src/glossary.js'),
+  q('nonce', 'chain', 'Each transaction carries a counter called a nonce. Why?', 'So the same signed transaction can\'t be used twice',
+    ['To count your friends', 'To make it look longer', 'To set the price'],
+    'Without it, someone could replay your payment again and again.', 'tools/glossary/src/glossary.js'),
+  q('explorer', 'basics', 'What does a block explorer show?', 'Every block, transaction and address on the chain',
+    ['Only your own coins', 'The weather', 'Hidden passwords'],
+    'It is a website for looking things up on the public chain.', 'tools/glossary/src/glossary.js'),
+  q('kcs4', 'tokens', 'What is KCS-4?', 'The common rulebook for Koinos tokens',
+    ['A block producer', 'A wallet app', 'The fourth Koinos coin'],
+    'Because tokens follow the same rules, every wallet and app knows how to show and send them.', 'tools/glossary/src/glossary.js'),
+  q('logo-trust', 'safety', 'A token has the right name and the right logo. Is it the real one?', 'Not for sure: check its address',
+    ['Yes, logos can\'t be copied', 'Yes, if the logo is sharp', 'Yes, names are protected'],
+    'Names and pictures can be copied by anyone. The contract address can\'t.', 'tools/glossary/src/glossary.js'),
 ]);
 
 const shuffle = (list, random) => {
@@ -132,6 +204,19 @@ export function dayQuestions(seed, { count = DAILY, bank = QUESTIONS } = {}) {
     why: x.why,
     source: x.source,
   }));
+}
+
+/**
+ * The five for a day (time in ms, UTC): the whole bank is dealt out five a day, so no question comes back until every
+ * other one had its day; then it is shuffled and dealt again. Everyone gets the same five in the same order.
+ */
+export function todaysQuestions(ms, { bank = QUESTIONS } = {}) {
+  if (!Number.isFinite(ms) || ms < 0) throw new TypeError('time must be in ms');
+  const day = Math.floor(ms / 86_400_000);
+  const deals = Math.floor(bank.length / DAILY);
+  const at = (day % deals) * DAILY;
+  const five = shuffle(bank, seeded(Math.floor(day / deals))).slice(at, at + DAILY);
+  return dayQuestions(daySeed(new Date(ms)), { bank: five });
 }
 
 /** A link for a question's source: a repo file on GitHub, or the public page itself. */

@@ -1,7 +1,9 @@
 // Streak garden: the page. Nothing is read from a node, signed or sent. The garden is the only thing saved, in this
 // browser (STORE_KEY). Everything is shown as text (textContent), never as HTML.
 
+import { plantShapes, tomorrow } from '../lib/tools/streak-garden/src/plant.js';
 import { STORE_KEY, readGarden, newGarden, water, look, said, shareLine, dayOf } from '../lib/tools/streak-garden/src/streak-garden.js';
+import { calm, confetti, pop, saveResult, showAfter, sound, soundButton } from '../assets/play.js';
 
 const $ = (id) => document.getElementById(id);
 const today = () => dayOf(Date.now());
@@ -27,10 +29,13 @@ let garden = load();
 function draw() {
   const day = today();
   const v = look(garden, day);
-  $('plant').textContent = v.state === 'wilted' ? '🥀' : v.stage.icon;
-  $('plant').className = `garden-plant is-${v.state} level-${v.stage.level}`;
+  drawPlant(v);
+  $('scene').className = `garden-scene is-${v.state}${isNight() ? ' is-night' : ''}`;
   $('stage').textContent = v.state === 'wilted' ? 'Wilted' : v.stage.name;
-  $('growth').textContent = v.stage.next ? `${v.stage.words} ${v.stage.toNext} more day${v.stage.toNext === 1 ? '' : 's'} to ${v.stage.next.name.toLowerCase()}.` : v.stage.words;
+  // the meter: how far from this stage to the next one
+  const from = v.stage.from;
+  $('meter').style.width = `${v.stage.next && v.state !== 'wilted' ? ((v.streak - from) / (v.stage.next.from - from)) * 100 : v.stage.next ? 0 : 100}%`;
+  $('growth').textContent = v.state === 'wilted' ? 'It happens. Your best streak is safe.' : v.stage.next ? `${v.stage.words} ${v.stage.toNext} more day${v.stage.toNext === 1 ? '' : 's'} to ${v.stage.next.name.toLowerCase()}.` : v.stage.words;
   $('streak').textContent = `${v.streak} day${v.streak === 1 ? '' : 's'}`;
   $('best').textContent = `Best: ${v.best}`;
   $('rain').textContent = v.rainFree ? 'Rain day: free this week' : 'Rain day: used this week';
@@ -50,16 +55,62 @@ function draw() {
     $('status').className = v.state === 'thirsty' || v.state === 'rain-saves' ? 'result warn' : 'result';
   }
   $('share').textContent = shareLine(garden, day);
+  $('share-box').hidden = garden.waters === 0;
+  $('after').hidden = v.state !== 'watered';
+  if (v.state === 'watered') {
+    showAfter($('after'), { game: 'streak-garden', next: `Tomorrow: ${tomorrow(v.streak)}. Water again`, share: () => $('share').textContent });
+  }
+}
+
+const isNight = () => { const h = new Date().getHours(); return h < 6 || h >= 20; };
+const VISITORS = [[60, '🦉'], [30, '🐝'], [14, '🦋'], [7, '🐞'], [3, '🐛']]; // someone new moves in at each stage
+
+function drawPlant(v) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'garden-stem');
+  for (const { tag, attrs } of plantShapes(v.streak, { wilted: v.state === 'wilted' })) {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, x] of Object.entries(attrs)) el.setAttribute(k, String(x));
+    g.append(el);
+  }
+  const soil = document.createElementNS(NS, 'ellipse');
+  for (const [k, x] of Object.entries({ cx: 120, cy: 210, rx: 74, ry: 18, class: 'garden-soil' })) soil.setAttribute(k, String(x));
+  // young plants are drawn closer, so the first days already show
+  const wide = v.state === 'wilted' ? 190 : Math.min(240, 125 + v.streak * 5);
+  $('plant').setAttribute('viewBox', `${(240 - wide) / 2} ${236 - wide} ${wide} ${wide}`);
+  $('plant').replaceChildren(soil, g);
+  $('plant').setAttribute('aria-label', `Your plant: ${v.state === 'wilted' ? 'wilted' : v.stage.name}`);
+  const visitor = v.state === 'wilted' ? null : VISITORS.find(([from]) => v.streak >= from);
+  $('visitor').hidden = !visitor;
+  $('visitor').textContent = visitor?.[1] ?? '';
+}
+
+function rain() {
+  if (calm()) return;
+  $('drops').replaceChildren(...Array.from({ length: 16 }, (_, i) => {
+    const d = document.createElement('i');
+    d.style.left = `${30 + Math.random() * 40}%`;
+    d.style.animationDelay = `${i * 0.05}s`;
+    return d;
+  }));
+  setTimeout(() => $('drops').replaceChildren(), 1600);
 }
 
 $('water').addEventListener('click', () => {
+  const before = look(garden, today()).stage.level;
   const r = water(garden, today());
   garden = r.garden;
   save(garden);
   $('status').textContent = said(r.what, garden);
   $('status').className = r.what === 'wilted' ? 'result warn' : 'result ok';
   $('status').dataset.said = '1';
+  saveResult('streak-garden', garden.streak);
   draw();
+  rain();
+  pop($('plant'), 'is-pop');
+  sound('water');
+  if (garden.streak > 1 && look(garden, today()).stage.level > before) { confetti(); sound('win'); }
 });
 
 // The day can change while the page is open (midnight UTC): look again every minute.
@@ -67,4 +118,5 @@ let shown = today();
 setInterval(() => {
   if (today() !== shown) { shown = today(); delete $('status').dataset.said; garden = load(); draw(); }
 }, 60_000);
+$('garden').prepend(soundButton());
 draw();
