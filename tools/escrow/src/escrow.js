@@ -858,6 +858,14 @@ function unconfirmed(id, retryNote, cause) {
   return error;
 }
 
+// While the transaction is handed over, only the chain's own refusal means it will not land. A timeout ("context deadline
+// exceeded"), a broken answer or words we don't know may still land. A contract may name its own deadline: that is a refusal.
+const REFUSALS = new Set(['mana_reserved', 'rc_limit_over_mana', 'rc_limit_too_low', 'out_of_mana', 'koin_locked', 'nonce', 'reverted']);
+function chainRefused(error) {
+  const text = String(error?.message ?? error);
+  return !/deadline exceeded|time[ds]?[ -]?out/i.test(text) && REFUSALS.has(explainError(error)?.kind);
+}
+
 // The chain ran it and refused it: nothing moved, but it was sent and its Mana is spent.
 function failedOnChain(logs) {
   const list = Array.isArray(logs) ? logs.map(String) : [];
@@ -937,9 +945,8 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   onStep('send');
   let receipt;
   try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
-    // the node went silent while it was handed over: it may have gone through
-    if (e?.name === 'SubmitUnknownError') throw unconfirmed(transaction.transaction.id, retryNote, e);
-    throw e;
+    if (chainRefused(e)) throw e;
+    throw unconfirmed(transaction.transaction.id, retryNote, e); // it may have gone through
   }
   if (receipt?.reverted) throw failedOnChain(receipt.logs);
   onStep('wait');
