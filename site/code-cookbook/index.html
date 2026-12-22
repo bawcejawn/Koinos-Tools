@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Code cookbook · Koinos Tools">
-  <meta property="og:description" content="36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
+  <meta property="og:description" content="43 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
   <meta property="og:url" content="https://koinos-tools.pages.dev/code-cookbook/">
   <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="36 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
+  <meta name="description" content="43 tiny copy-paste recipes (read a balance, send, approve, read events), each tested on the local chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/copy.js"></script>
@@ -29,7 +29,7 @@
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📖</span><h1>Code cookbook</h1></div>
     <p class="tagline">Tiny copy-paste recipes for everyday Koinos code.</p>
-    <ul class="facts" aria-label="At a glance"><li>36 recipes</li><li>koilib 10.0.0</li><li>Each one tested on a local chain</li><li>Free, MIT</li></ul>
+    <ul class="facts" aria-label="At a glance"><li>43 recipes</li><li>koilib 10.0.0</li><li>Each one tested on a local chain</li><li>Free, MIT</li></ul>
   </header>
   <main class="guide">
     <div class="intro">
@@ -48,7 +48,8 @@
     <ol class="steps">
       <li>Copy the setup line once: it loads koilib.</li>
       <li>Search, or pick a group below.</li>
-      <li>Press <strong>Copy</strong> on a recipe and paste it into your code.</li>
+      <li>Press <strong>Copy</strong> on a recipe and paste it into your code. If it uses other recipes, <strong>Copy with what it uses</strong> takes them all.</li>
+      <li>First time? <a href="#from-zero">Run one from an empty folder</a> in two minutes.</li>
     </ol>
     <p class="notice safe">No recipe asks for a private key or seed phrase. Sends take a signer: in a browser, the person's wallet.</p>
 
@@ -60,17 +61,39 @@ import { Contract, Provider, Signer, Transaction, utils } from 'koilib';</pre></
         <label for="find">Find a recipe</label>
         <input id="find" type="search" placeholder="balance, approve, events…" autocomplete="off" spellcheck="false" maxlength="80">
       </div>
-      <nav id="groups" class="jump" aria-label="Groups"></nav>
+      <nav id="groups" class="contents-parts" aria-label="Groups"></nav>
       <p id="status" class="result" role="status" aria-live="polite"></p>
       <p id="none" class="result" hidden>No recipe matches. Try one word, like "send" or "Mana".</p>
       <div id="recipes"></div>
     </section>
 
-    <h2>Code example</h2>
-    <p>Two recipes together: open KOIN and read a balance.</p>
-    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">const provider = connectToNode();
-const koin = openToken(provider, '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
-console.log(await balanceOf(koin, '1...your address', 8)); // "12.5" (KOIN has 8 decimals)</pre></div>
+    <h2 id="from-zero">Code example: from an empty folder</h2>
+    <p>You need <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22 or newer</a>. No wallet and no key: this only reads.</p>
+    <p>1. In a terminal (PowerShell on Windows), make a folder and get koilib:</p>
+    <div class="code"><button type="button" class="copy" data-copy="zero-1">Copy</button><pre id="zero-1">mkdir my-koinos-script; cd my-koinos-script; npm install koilib@10.0.0</pre></div>
+    <p class="note">Windows says npm "cannot be loaded because running scripts is disabled"? Type <code>npm.cmd</code> instead of <code>npm</code>.</p>
+    <p>2. Save this as <code>balance.mjs</code> in that folder (the name must end in <code>.mjs</code>). It is the setup line, three recipes and two lines that use them:</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { Contract, Provider, Signer, Transaction, utils } from 'koilib';
+
+function connectToNode(nodes = ['https://api.koinos.io', 'https://api.koinosblocks.com']) {
+  return new Provider(nodes);
+}
+
+function openToken(provider, address, signer) {
+  return new Contract({ id: address, abi: utils.tokenAbi, provider, signer });
+}
+
+async function tokenInfo(token) {
+  const read = async (name) =&gt; (await token.functions[name]()).result?.value;
+  const [name, symbol, decimals, supply] = await Promise.all([read('name'), read('symbol'), read('decimals'), read('totalSupply')]);
+  return { name, symbol, decimals: Number(decimals), supply: utils.formatUnits(supply ?? '0', Number(decimals)) };
+}
+
+const koin = openToken(connectToNode(), '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK');
+console.log(await tokenInfo(koin));</pre></div>
+    <p>3. Run it. It prints the KOIN supply:</p>
+    <div class="code"><button type="button" class="copy" data-copy="zero-3">Copy</button><pre id="zero-3">node balance.mjs</pre></div>
+    <p>Sending needs test coins, not real ones: start the <a href="../local-chain/">local test chain</a> and pass its address, <code>connectToNode(['http://127.0.0.1:8280'])</code>. Building a page? The <a href="../starter-app/">starter app</a> has the wallet, the preview box and the send ready, and a small contract of your own to change.</p>
 
     <details>
       <summary>More details: how it works, what already exists</summary>
@@ -78,7 +101,8 @@ console.log(await balanceOf(koin, '1...your address', 8)); // "12.5" (KOIN has 8
       <ul>
         <li>Every recipe lives in one file, <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/code-cookbook/recipes/recipes.js">recipes.js</a>. This page shows each function exactly as written there.</li>
         <li>An end-to-end test runs every recipe that touches the chain on a real local test chain (sends, approvals, another payer, events), and fails if one is skipped.</li>
-        <li>Contracts use koilib's built-in token ABI only, never one read from the chain or typed by a person.</li>
+        <li>Token recipes use koilib's built-in token ABI. "Open your own contract" takes the ABI file from your own build: never one read from the chain or typed by a person.</li>
+        <li>Phone users without Kondor: see <a href="../connect-button-kit/#pocket-signer">Pocket Signer in the Connect button kit</a>.</li>
       </ul>
       <h3>What already exists</h3>
       <p>The koilib README and the Koinos docs explain each call one at a time. These recipes put the everyday tasks in one place, each small and tested together.

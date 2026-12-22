@@ -117,8 +117,8 @@ same bytes every time:
 This project keeps a list of proven records at
 `https://koinos-tools.pages.dev/source-verification/records/<codeSha256>.json`, with an
 `index.json` of all of them (fingerprint, name, app, deployments). To add one, open a pull request that
-adds the file and runs `npm run verify-source -- index`. CI rebuilds every record from scratch in
-Docker and refuses the pull request if any fingerprint differs. Reviewers also check, by hand:
+adds the file and runs `npm run verify-source -- index`. A reviewer rebuilds it from scratch in
+Docker (`npm run verify-source -- rebuild-all`); it is merged only if the fingerprint is the same. They also check, by hand:
 
 - the build commands and the scripts they run really compile the source (they do not copy or
   download a finished `.wasm`);

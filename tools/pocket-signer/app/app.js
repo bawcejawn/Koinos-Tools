@@ -9,7 +9,8 @@ import { checkFiles, formatAmount, loadSiteFiles, readBalance, readChainId, read
 import { readSystemAddress } from './lib/tools/upgrade-transparency/src/upgrades.js';
 import { proofLink } from './lib/tools/wallet-proof/src/proof.js';
 import { fingerprintPossible, forgetSavedKey, lockedBackupText, openLockedBackup, openWithFingerprint, passwordProblem, readLockedBackup, saveWithFingerprint, savedKey } from './lib/tools/pocket-signer/src/lock.js';
-import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
+import { BUILT_IN_LIST, MENU_TOKENS, VHP_MAINNET, readTokenTwice, receiverWarnings, recentOwnHistory, sendProblem, tokenWarnings } from './lib/tools/pocket-signer/src/send-check.js';
+import { decodeTokenEvent, readHistoryPage } from './lib/tools/wallet-history/src/history.js';
 import { APP_ORIGINS, POCKET_ORIGIN, PROTOCOL, appAllowed, checkRequestedTransaction, isLocalOrigin, readMessage, siteName } from './lib/tools/pocket-signer/src/link.js';
 import { forgetShare, rememberShare, sharedBefore } from './lib/tools/pocket-signer/src/share-memory.js';
 
@@ -204,6 +205,7 @@ function show(connected) {
 function clearSendForm() {
   infoTurn += 1; // a token check still on its way is dropped
   buildTurn += 1; // and a Review still being built
+  building = false; // which no longer holds a linked page's request back (review 2026-12-22)
   $('token').value = 'koin';
   $('token-address').value = '';
   $('token-address').hidden = true;
@@ -640,15 +642,24 @@ $('review').addEventListener('click', async () => {
     const raw = toRaw($('amount').value, t.decimals);
     sendProblem({ token: t.address, to, raw, balance: t.balance, symbol: t.symbol, decimals: t.decimals, stuck: t.stuck });
     const prepared = await prepareSend({ provider: providerFor(c.url), session: s, token: t.address, to, raw, memo: $('memo').value.trim(), expectChainId: c.chainId });
-    building = false;
+    // Your recent sends: a receiver that looks like one you sent to before is a "Do not sign". Best effort: up to 5
+    // pages, past strangers' dust, within 5 seconds and no retries, since it only adds a warning. Sends you made
+    // through another contract (a router) are not counted, which can only mean fewer warnings, never a hidden one.
+    const history = await recentOwnHistory(
+      (before, left) => readHistoryPage(c.url, s.address, { before, limit: 50, timeoutMs: Math.min(5_000, left), retries: 0 }),
+      s.address,
+    );
+    if (build === buildTurn) building = false;
     if (session !== s) return; // disconnected while it was being built
     pending = prepared;
     prepared.shown = { amount: formatAmount(raw, t.decimals), symbol: t.symbol, token: t.address, decimals: t.decimals, to, balance: formatAmount(t.balance, t.decimals), after: formatAmount(t.balance - raw, t.decimals) };
-    prepared.tokenWarnings = t.warnings;
+    let lookalike = [];
+    try { lookalike = receiverWarnings(s.address, to, history, decodeTokenEvent); } catch { /* only ever adds a warning */ }
+    prepared.tokenWarnings = [...t.warnings, ...lookalike];
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
   } catch (e) {
-    building = false;
+    if (build === buildTurn) building = false;
     if (session === s) say('send-status', plain(e), 'bad');
   } finally {
     // Only the newest Review unlocks: an old one that finishes after Disconnect and a new Review leaves it alone.
@@ -704,18 +715,24 @@ async function showCheck(prepared, url) {
       // A contract on no list and with no checked code is worth a look, however readable the call.
       for (const op of r.operations) {
         if (!op.contractName && !op.warnings.some((w) => w.level === 'danger' || w.level === 'warning')) {
-          op.warnings.push({ level: 'warning', text: 'This contract is not on any list here and its code is not checked. It runs with your signature: sign only if you trust the site.' });
+          // Raise the explainer's own "on none of our lists" note (it knows when the code is a copy of known
+          // code) instead of adding a second one that says the same thing.
+          const trust = ' It runs with your signature: sign only if you trust the site.';
+          const note = op.warnings.find((w) => w.level === 'info' && /not on any list|none of our lists/.test(w.text));
+          if (note) { note.level = 'warning'; note.text += trust; }
+          else op.warnings.push({ level: 'warning', text: `This contract is not on any list here and its code is not checked.${trust}` });
         }
       }
     }
-    // The verdict counts everything above, so it never reads calmer than the warnings under it.
-    const verdict = prepared.kind === 'app' ? verdictOf([...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false) : r.verdict;
+    // The verdict counts everything above, your own send's checks too, so it never reads calmer than the warnings
+    // under it.
+    const own = prepared.tokenWarnings ?? [];
+    const verdict = verdictOf([...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)], r.operations.length, false);
     $('verdict').className = `verdict ${verdict.level}`;
     $('verdict').textContent = verdict.text;
     // Every detail the box could read, under each action (security review 2026-12-22): for a pool swap or a game
     // call, who gets the coins and how many is in these details, not in the one-line text.
     $('check-ops').replaceChildren(...r.operations.map((op) => opItem(op, prepared.kind === 'app')));
-    const own = prepared.tokenWarnings ?? [];
     opDanger ||= own.some((w) => w.level === 'danger');
     const warnings = [...own, ...r.findings, ...r.operations.flatMap((op) => op.warnings)].filter((w) => w.level === 'danger' || w.level === 'warning');
     $('check-warnings').replaceChildren(...warnings.map((w) => li(w.text, w.level)));
@@ -784,7 +801,8 @@ $('sign').addEventListener('click', async () => {
   try {
     const r = await p.send();
     $('check-card').hidden = true;
-    say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
+    if (r.blockChecked) say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
+    else say('send-status', `In block ${r.blockNumber}, but the node could not show the block's result, so it may still have failed. Check your balance or history before sending again. Transaction ${r.transactionId}`, 'bad');
     if (p.network === 'mainnet') {
       $('explorer-link').href = EXPLORER_TX(r.transactionId);
       $('send-done').hidden = false;
@@ -793,7 +811,12 @@ $('sign').addEventListener('click', async () => {
     showBalance();
     showTokenInfo();
   } catch (e) {
-    say('check-status', plain(e), 'bad');
+    if (e?.wentOut) {
+      // It went out: the box closes (its Cancel would say "nothing was sent") and the result stays under the form.
+      $('check-card').hidden = true;
+      say('send-status', `${plain(e)} Transaction ${e.transactionId}`, 'bad');
+      showBalance();
+    } else say('check-status', plain(e), 'bad');
   } finally {
     inFlight = false;
     $('cancel').disabled = false;

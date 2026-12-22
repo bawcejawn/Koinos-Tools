@@ -102,6 +102,9 @@
 
     <h2>Code example</h2>
     <p>Compare versions from your own code. Full guide: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">the tool's README</a>.</p>
+    <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
     <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { compareVersions, readVersions } from 'koinos-tools/tools/contract-diff/src/diff.js';
 
 const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
@@ -115,12 +118,6 @@ if (before) console.log(compareVersions(before, newest).notes); // plain-words l
         <code>get_contract_metadata</code> reports), the three rights flags, and usually the ABI the uploader attached.
         That ABI is not checked by anyone: it is compared only as data and never used to decode. Long histories are
         read newest first (up to 500 entries) plus the first 100.</p>
-      <p>Use it in your own code (no dependencies, browser or Node.js; read only):</p>
-      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { compareVersions, readVersions } from './tools/contract-diff/src/diff.js';
-
-const { versions } = await readVersions('https://api.koinos.io', '1ContractAddress...');
-const [newest, before] = versions;
-console.log(compareVersions(before, newest).notes);</pre></div>
       <p><a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/contract-diff">Code and tests</a></p>
     </details>
   </main>

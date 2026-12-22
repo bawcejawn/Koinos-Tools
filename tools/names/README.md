@@ -41,11 +41,11 @@ Independent review: done before merge (a separate reviewer); all findings fixed 
 ## Tests
 
 - `npm test`: rules, warnings, protobuf, lookups against a fake node, every way a signed
-  transaction can differ, page and workflow wiring.
+  transaction can differ, page wiring.
 - `npm run test:names` (Docker): deploys the pinned `nicknames.wasm` (newest published Koinos Box
-  build, v3.3.0; mainnet runs an unpublished build `7b0217ee…`, so the weekly recheck guards the
-  interface and alerts on any upgrade) on a
+  build, v3.3.0; mainnet runs an unpublished build `7b0217ee…`, so the recheck below guards the
+  interface and fails on any upgrade) on a
   local chain, creates names with test wallets made at run time, refuses taken and too-close names
   and a wallet that signs something else, then drives the page in Chromium with a stand-in Kondor.
-- `.github/workflows/names.yml`: weekly and on pull requests, checks mainnet's contract (read only):
+- `npm run names:recheck` (by hand, [docs/ops/data-refresh.md](../../docs/ops/data-refresh.md)): checks mainnet's contract (read only):
   name/symbol, `verify_valid_name`, `get_address`, `get_tokens_by_address`, `get_main_token`, code fingerprint.

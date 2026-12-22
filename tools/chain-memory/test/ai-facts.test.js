@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildFacts, checkGotchas, cleanText, factsFromRepo, factsMarkdown, main, parseArgs, ROOT, STANDARD, writeFacts } from '../src/ai-facts.js';
@@ -25,7 +25,12 @@ test('the pack carries the chain memory numbers, system contracts and verified t
   assert.equal(facts.systemContracts.find((c) => c.systemName === 'koin')?.address, LIVE_KOIN);
   assert.ok(facts.systemContracts.some((c) => c.systemName === 'governance'));
   assert.equal(facts.tokens.find((t) => t.symbol === 'KOIN')?.address, LIVE_KOIN);
-  assert.equal(facts.tokens.length, read('site/token-list/mainnet.json').tokens.length);
+  // Only tokens a person checked: the list's known-code and unreviewed ones are never called verified.
+  const list = read('site/token-list/mainnet.json').tokens;
+  const unchecked = new Set(list.filter((t) => t.tier).map((t) => t.address));
+  assert.ok(unchecked.size > 0);
+  assert.equal(facts.tokens.length, list.length - unchecked.size);
+  assert.ok(facts.tokens.every((t) => !unchecked.has(t.address)));
   assert.ok(facts.apps.some((a) => a.project === 'A Few Pools'));
   assert.ok(facts.abis.every((a) => /^https:\/\/koinos-tools\.pages\.dev\/abi-registry\/abis\/[a-z0-9-]+\.json$/.test(a.abi)));
   assert.equal(facts.codeFamilies.length, 15);
@@ -54,6 +59,13 @@ test('every lesson has a known topic and a source file that is really in the rep
   assert.throws(() => checkGotchas(null), /no facts/);
 });
 
+test('links for builders point at pages and files that exist', () => {
+  for (const url of [...Object.values(facts.build), facts.tools]) {
+    const path = url.replace('https://koinos-tools.pages.dev/', 'site/');
+    assert.ok(existsSync(join(ROOT, path)), url);
+  }
+});
+
 test('text from the lists is cleaned before it goes into the pack', () => {
   assert.equal(cleanText('a\nb c <b>`x`</b>'), 'a b c bx/b');
   assert.equal(cleanText('x'.repeat(700)).length, 600);
@@ -71,7 +83,7 @@ test('text from the lists is cleaned before it goes into the pack', () => {
 
 test('the Markdown has every section, every lesson and no private data', () => {
   const md = factsMarkdown(facts);
-  for (const h of ['## The chain at a glance', '## System contracts', '## Verified tokens', '## Known apps', '## Biggest code families', '## ABIs you can trust', '## Lessons learned', '## Open files']) {
+  for (const h of ['## The chain at a glance', '## System contracts', '## Verified tokens', '## Known apps', '## Biggest code families', '## ABIs you can trust', '## Lessons learned', '## Open files', '## Building something']) {
     assert.ok(md.includes(h), h);
   }
   for (const l of facts.lessons) assert.ok(md.includes(l.fact), l.id);

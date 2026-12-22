@@ -21,6 +21,7 @@ import { APPROVE_ENTRY, MAX_DECIMALS, TOKEN_APPROVE_ABI, safeSymbol } from '../.
 
 import { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 } from './builds.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { checkSetup } from '../../kit/src/setup-proof.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
 export { TEMPLATE, TEMPLATE_CODE, TEMPLATE_V1 };
@@ -139,31 +140,11 @@ const fromB64 = (text) => utils.decodeBase64url(String(text ?? '').replace(/\+/g
  * this address with all three switches on, then initialize. (initialize refuses when the address holds
  * data written by earlier code, so a copy with fake records can never have such a transaction.)
  * Returns { ok, reason }. Other sealed templates (the multisig wallet) pass their own initialize entry point
- * and published builds in `options`.
+ * and published builds in `options`. The check itself is in tools/kit/src/setup-proof.js.
  */
 export async function checkSetupProof(provider, locker, info, { initializeEntry = ENTRY.initialize, codes = TEMPLATE_CODE } = {}) {
-  if (!info.setupTransaction || !info.setupHeight) return { ok: false, reason: 'It does not say how it was set up.' };
-  const txId = `0x${toHex(fromB64(info.setupTransaction))}`;
-  const head = await provider.getHeadInfo();
-  const answer = await provider.call('block_store.get_blocks_by_height', {
-    head_block_id: head.head_topology.id, ancestor_start_height: Number(info.setupHeight), num_blocks: 2, return_block: true, return_receipt: true,
-  });
-  for (const item of answer?.block_items ?? []) {
-    const tx = (item.block?.transactions ?? []).find((x) => x?.id === txId);
-    if (!tx) continue;
-    const receipt = (item.receipt?.transaction_receipts ?? []).find((x) => x?.id === txId);
-    if (!receipt || receipt.reverted) return { ok: false, reason: 'Its set-up transaction was reverted.' };
-    const ops = tx.operations ?? [];
-    const up = ops[0]?.upload_contract;
-    const init = ops[1]?.call_contract;
-    if (ops.length !== 2 || !up || !init) return { ok: false, reason: 'Its set-up transaction is not an upload followed by initialize.' };
-    if (up.contract_id !== locker || init.contract_id !== locker || Number(init.entry_point) !== initializeEntry) return { ok: false, reason: 'Its set-up transaction is for another address.' };
-    if (!(up.authorizes_call_contract && up.authorizes_transaction_application && up.authorizes_upload_contract)) return { ok: false, reason: 'It was set up with a safety switch off.' };
-    const sha = await sha256Hex(fromB64(up.bytecode));
-    if (!codes[sha]) return { ok: false, reason: 'It was set up with code that is not a Koinos Tools build.' };
-    return { ok: true };
-  }
-  return { ok: false, reason: 'Its set-up transaction was not found where it says.' };
+  const call = (method, params) => (method === 'chain.get_head_info' ? provider.getHeadInfo() : provider.call(method, params));
+  return checkSetup(call, locker, info, { initializeEntry, codes });
 }
 
 /**

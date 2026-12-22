@@ -72,8 +72,8 @@ to only check the node. Elsewhere: `npm run contract-scan -- --node http://127.0
 share, and every token named after a famous coin from another chain, built from
 [chain memory](../chain-memory/) by `npm run token-list:same-names` (`src/same-names.js`). Give it to
 `checkToken()` as `list.sameNames` to get its warnings; a token called ETH, USDT or USDC then counts as a
-look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. The Pages build
-rebuilds it every hour from the refreshed chain memory.
+look-alike of vETH, vUSDT or vUSDC. The wallet scanner's `loadSiteFiles()` reads it for you. Each publish
+rebuilds it from the refreshed chain memory.
 
 ## Token logos (item 87)
 
@@ -90,8 +90,7 @@ rebuilds it every hour from the refreshed chain memory.
 
 - `npm run token-list:recheck` reads every listed token's symbol, decimals and code fingerprint
   from Koinos mainnet and compares them with the list. It is **read only**: no key, nothing signed or sent.
-- The **Token list mainnet check** GitHub workflow runs it on every pull request that changes the
-  list, every Monday, and on demand.
+  It is run by hand: [docs/ops/data-refresh.md](../../docs/ops/data-refresh.md) says where each check runs.
 - `npm test` checks the list's format, its sources, that no two verified symbols read the same,
   and the page. `npm run test:token-list` (needs Docker) tests the chain reader on the local test
   chain and the page in a real browser, with the page's mainnet calls answered by the local chain.

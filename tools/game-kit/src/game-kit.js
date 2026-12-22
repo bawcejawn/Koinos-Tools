@@ -1,19 +1,19 @@
-// Game kit: read one game contract (koinos-tools-game-kit/1) and put it in plain words. Runs in Node.js 22+ and in
+// Game kit: read one game contract (koinos-tools-game-kit/2) and put it in plain words. Runs in Node.js 22+ and in
 // the browser. READ ONLY: every read goes through the starter kit's client (tools/kit/src/chain-read.js), which
 // refuses anything that writes, and every answer is decoded with fixed code here (no ABI from the chain).
 //
 // One game contract keeps daily check-ins and streaks, badges and top-10 leaderboards for every wallet that plays.
 // Building, deploying and sending (signed in the person's own wallet) is in ./send.js.
 
-import { addressBytes, base58Encode, bytesField, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
+import { addressBytes, base58Encode, bytesField, bytesToBase64url, concatBytes, readFields, uint64Field } from '../../kit/src/chain-read.js';
+import { readerSetupProof } from '../../kit/src/setup-proof.js';
 import { ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-game-kit/1';
+export const TEMPLATE = 'koinos-tools-game-kit/2';
 // SHA-256 of every game kit build this repo published -> template name (the newest = contract/wasm.sha256).
+// The /1 builds (6ba86057…, a2b539e8…, no saved set-up) were never cleared for mainnet and are no longer accepted.
 export const TEMPLATE_CODE = Object.freeze({
-  '6ba86057fc60659d77c018d352a8799083c382e6dc4855aa351b691688e0e2b7': TEMPLATE,
-  // Audit AB-138: clear_score refills the top 10 from every remaining best score, in order (a sorted index).
-  'a2b539e87e41e359dd349179879cc7813db53ad1bfd71ac7b047c04ac9150189': TEMPLATE,
+  '18e30f002a76c8db9f6accb9715343c7f7b45e78ccb191991dafd715c4c5320e': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 
@@ -42,7 +42,10 @@ export const plain = (s, max = 60) => String(s ?? '').replace(/[^\x20-\x7e]/g, '
 
 export function decodeSettings(bytes) {
   const f = readFields(bytes);
-  return { name: text(f, 1), owner: addr(f, 2), pendingOwner: addr(f, 3), template: text(f, 4), ownerScores: big(f, 5) !== 0n, players: big(f, 6), maxScore: big(f, 7) };
+  return {
+    name: text(f, 1), owner: addr(f, 2), pendingOwner: addr(f, 3), template: text(f, 4), ownerScores: big(f, 5) !== 0n, players: big(f, 6), maxScore: big(f, 7),
+    setupTransaction: f[8]?.[0] instanceof Uint8Array ? bytesToBase64url(f[8][0]) : '', setupHeight: big(f, 9),
+  };
 }
 
 export function decodePlayer(bytes) {
@@ -81,8 +84,9 @@ export function badgeIds(mask) {
 // ---------- reading ----------
 
 /**
- * Checks the address runs a game kit build published here, put on the chain sealed, and set up; reads its settings.
- * Returns { ok: true, settings, codeSha256 } or { ok: false, reason }.
+ * Checks the address runs a game kit build published here, put on the chain sealed, and set up from a clean start
+ * (its set-up transaction is read back from the chain: tools/kit/src/setup-proof.js); reads its settings.
+ * Returns { ok: true, settings, codeSha256 } or { ok: false, reason } (unread: true = the node did not answer).
  */
 export async function readGame(reader, address) {
   await addressBytes(address);
@@ -95,6 +99,8 @@ export async function readGame(reader, address) {
   }
   const settings = decodeSettings(await reader.readContract(address, ENTRY.get_settings));
   if (!settings.owner) return { ok: false, codeSha256: code.codeSha256, reason: 'This game was never set up.' };
+  const proof = await readerSetupProof(reader, address, settings, { initializeEntry: ENTRY.initialize, codes: TEMPLATE_CODE });
+  if (!proof.ok) return { ok: false, codeSha256: code.codeSha256, unread: Boolean(proof.unread), reason: proof.unread ? proof.reason : `${proof.reason} Don't trust this game.` };
   return { ok: true, codeSha256: code.codeSha256, settings };
 }
 

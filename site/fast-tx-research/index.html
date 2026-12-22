@@ -89,7 +89,10 @@
       <p><code>BackToBackSender</code> keeps one queue per account, sizes each Mana limit from a practice run
         (with the last block's nonce), then sends with the waiting nonce + 1, and turns the node's codes into plain
         messages. It is in this repo's package, next to the <a href="../koilib-fixes/">koilib fixes</a> it builds on:</p>
-      <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { BackToBackSender } from 'koinos-tools/tools/fast-tx-research/src/index.js';
+      <p>Once, in your project folder (Node.js 22 or newer; on Windows type <code>npm.cmd</code> if <code>npm</code> is blocked):</p>
+    <div class="code"><button type="button" class="copy" data-copy="install">Copy</button><pre id="install">npm install github:bawcejawn/Koinos-Tools#ab6bc99c68077fe0d4e73b6a2a1097206418d9a1</pre></div>
+    <p>Then, in a file whose name ends in <code>.mjs</code>:</p>
+    <div class="code"><button type="button" class="copy" data-copy="usage">Copy</button><pre id="usage">import { BackToBackSender } from 'koinos-tools/tools/fast-tx-research/src/index.js';
 
 const sender = new BackToBackSender({ provider, signer }); // signer: your wallet or koilib Signer
 const first = await sender.send(async (tx) => {

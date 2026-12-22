@@ -44,11 +44,13 @@ export async function latestBlock(provider) {
  * @recipe is-mainnet
  * @group read
  * @title Is this node on mainnet?
- * Compare the node's chain id with Koinos mainnet's before showing "real coins".
+ * Compare the node's chain id with Koinos mainnet's before showing "real coins". Nodes may spell the same id two
+ * ways (- or +, _ or /), so compare one spelling.
  */
 export async function isMainnet(provider) {
-  const MAINNET = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==';
-  return (await provider.getChainId()) === MAINNET;
+  const MAINNET = 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA';
+  const id = String(await provider.getChainId());
+  return id.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') === MAINNET;
 }
 
 /**
@@ -197,12 +199,68 @@ export function isGoodAddress(text) {
  * @recipe reverted
  * @group send
  * @title Check a send really worked
- * A transaction can land in a block REVERTED: Mana is spent, nothing moves, and koilib does not throw. Check every receipt.
+ * A transaction can land in a block REVERTED: Mana is spent, nothing moves, and koilib does not throw. Check the block's receipt.
  */
 export function checkReceipt(receipt) {
   if (!receipt) throw new Error('No receipt: the node did not take the transaction');
   if (receipt.reverted) throw new Error(`The transaction failed: ${(receipt.logs ?? []).join('; ') || 'reverted'}`);
   return receipt;
+}
+
+/**
+ * @recipe confirmed
+ * @group send
+ * @title Wait for the block, and check it worked
+ * Only the block's own receipt says a send worked. An error with sentId means "maybe sent": look it up before sending again.
+ */
+export async function confirmed(provider, id) {
+  let receipt;
+  let block;
+  try {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('no answer')), 90_000); });
+    const look = async () => {
+      ({ blockNumber: block } = await provider.wait(id, 'byBlock', 60_000));
+      const [entry] = await provider.getBlocks(block, 1, undefined, { returnReceipt: true });
+      receipt = entry?.receipt?.transaction_receipts?.find((r) => r.id === id);
+    };
+    await Promise.race([look(), late]).finally(() => clearTimeout(timer));
+  } catch { /* told below */ }
+  if (!receipt) throw Object.assign(new Error(`Maybe sent: look up transaction ${id} before you send again`), { sentId: id });
+  checkReceipt(receipt);
+  return { id, block: Number(block), manaUsed: utils.formatUnits(receipt.rc_used ?? '0', 8) };
+}
+
+/**
+ * @recipe submit
+ * @group send
+ * @title Send a signed transaction, once
+ * Tells the chain's own "no" (an error) from no clear answer ("maybe sent", an error with sentId), so nobody sends twice.
+ */
+export async function submit(provider, signedTransaction) {
+  const { id } = signedTransaction;
+  try {
+    await provider.sendTransaction(signedTransaction);
+  } catch (error) {
+    let code; // the chain answers with its own error code; a lost connection or a busy gateway does not
+    try { ({ code } = JSON.parse(error.message)); } catch { /* not the chain's answer */ }
+    if (Number.isInteger(code) && code !== 429 && !(code >= 500 && code < 600)) throw error;
+    throw Object.assign(new Error(`Maybe sent: look up transaction ${id} before you send again`), { sentId: id });
+  }
+  return confirmed(provider, id);
+}
+
+/**
+ * @recipe sign-exactly
+ * @group wallet
+ * @title Get signatures for exactly this transaction
+ * The wallet gets a copy, and its signatures count only if it signed the same transaction (same id). abis: { [contract
+ * address]: abi }, so the wallet shows the calls in words.
+ */
+export async function signExactly(signer, transaction, abis) {
+  const signed = await signer.signTransaction(JSON.parse(JSON.stringify(transaction)), abis);
+  if (signed.id !== transaction.id || !signed.signatures?.length) throw new Error('The wallet changed the transaction. Nothing was sent.');
+  return signed.signatures;
 }
 
 /**
@@ -215,10 +273,8 @@ export function checkReceipt(receipt) {
 export async function sendToken(token, to, value) {
   const from = token.signer.getAddress();
   const rcLimit = await manaLimit(token.provider, from);
-  const { transaction, receipt } = await token.functions.transfer({ from, to, value }, { rcLimit });
-  checkReceipt(receipt);
-  const { blockNumber } = await transaction.wait('byBlock', 60_000);
-  return { id: transaction.id, block: blockNumber, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
+  const { transaction } = await token.functions.transfer({ from, to, value }, { rcLimit, sendTransaction: false });
+  return submit(token.provider, transaction);
 }
 
 /**
@@ -242,10 +298,8 @@ export async function manaLimit(provider, address, capKoin = '1') {
  * The same transfer with rcLimit set, so one send can never use more Mana than you allow.
  */
 export async function sendWithLimit(token, to, value, rcLimit) {
-  const { transaction, receipt } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit });
-  checkReceipt(receipt);
-  await transaction.wait('byBlock', 60_000);
-  return transaction.id;
+  const { transaction } = await token.functions.transfer({ from: token.signer.getAddress(), to, value }, { rcLimit, sendTransaction: false });
+  return (await submit(token.provider, transaction)).id;
 }
 
 /**
@@ -258,10 +312,8 @@ export async function sendWithLimit(token, to, value, rcLimit) {
 export async function approve(token, spender, value) {
   const owner = token.signer.getAddress();
   const rcLimit = await manaLimit(token.provider, owner);
-  const { transaction, receipt } = await token.functions.approve({ owner, spender, value }, { rcLimit });
-  checkReceipt(receipt);
-  await transaction.wait('byBlock', 60_000);
-  return transaction.id;
+  const { transaction } = await token.functions.approve({ owner, spender, value }, { rcLimit, sendTransaction: false });
+  return (await submit(token.provider, transaction)).id;
 }
 
 /**
@@ -287,9 +339,8 @@ export async function sendMany(provider, token, signer, payments) {
     const { operation } = await token.functions.transfer({ from, to, value }, { onlyOperation: true });
     await tx.pushOperation(operation);
   }
-  const receipt = checkReceipt(await tx.send());
-  await tx.wait('byBlock', 60_000);
-  return { id: tx.transaction.id, operations: payments.length, manaUsed: utils.formatUnits(receipt.rc_used, 8) };
+  await tx.sign();
+  return { operations: payments.length, ...(await submit(provider, tx.transaction)) };
 }
 
 /**
@@ -302,11 +353,8 @@ export async function signThenSend(provider, token, signer, to, value) {
   const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });
   const header = { rc_limit: await manaLimit(provider, signer.getAddress()) };
   const tx = await Transaction.prepareTransaction({ header, operations: [operation] }, provider, signer.getAddress());
-  const signed = await signer.signTransaction(tx);
-  const { transaction, receipt } = await provider.sendTransaction(signed);
-  checkReceipt(receipt);
-  await transaction.wait('byBlock', 60_000);
-  return transaction.id;
+  const signatures = await signExactly(signer, tx);
+  return (await submit(provider, { ...tx, signatures })).id;
 }
 
 /**
@@ -320,12 +368,76 @@ export async function sendPaidBy(provider, token, signer, payerSigner, to, value
   const { operation } = await token.functions.transfer({ from: signer.getAddress(), to, value }, { onlyOperation: true });
   const payer = payerSigner.getAddress();
   const tx = await Transaction.prepareTransaction({ header: { payer, rc_limit: await manaLimit(provider, payer) }, operations: [operation] }, provider, payer);
-  await signer.signTransaction(tx);
-  await payerSigner.signTransaction(tx);
-  const { transaction, receipt } = await provider.sendTransaction(tx);
-  checkReceipt(receipt);
-  await transaction.wait('byBlock', 60_000);
-  return transaction.id;
+  const signatures = [...await signExactly(signer, tx), ...await signExactly(payerSigner, tx)];
+  return (await submit(provider, { ...tx, signatures })).id;
+}
+
+/**
+ * @recipe open-contract
+ * @group send
+ * @title Open your own contract
+ * abi: the ABI file your contract build made, kept in your app. In a browser, never pass an ABI read from the chain or
+ * typed by a person.
+ */
+export function openContract(provider, address, abi, signer) {
+  return new Contract({ id: address, abi, provider, signer });
+}
+
+/**
+ * @recipe call-contract
+ * @group send
+ * @title Call any contract
+ * A read answers at once and costs nothing; a write is signed, sent and checked. method and args are named as in your ABI.
+ */
+export async function callContract(contract, method, args = {}) {
+  if (!contract.abi?.methods?.[method]) throw new Error(`The ABI has no method "${method}"`);
+  if (contract.abi.methods[method].read_only) return (await contract.functions[method](args)).result;
+  if (!contract.signer) throw new Error('Open the contract with a signer to change something');
+  const rcLimit = await manaLimit(contract.provider, contract.signer.getAddress());
+  const { transaction } = await contract.functions[method](args, { rcLimit, sendTransaction: false });
+  return (await submit(contract.provider, transaction)).id;
+}
+
+/**
+ * @recipe station-pays
+ * @group send
+ * @title Would a Mana Station pay for this?
+ * A Mana Station is a contract that pays other people's Mana for the calls its owner allows. Ask it first: free, read only.
+ */
+export async function stationPays(provider, station, sender, operations, rcLimit) {
+  const address = { type: 'bytes', options: { '(btype)': 'ADDRESS' } };
+  const abi = {
+    methods: { would_pay: { argument: 'sponsor.check_args', return: 'sponsor.check_result', entry_point: 0xda1fd8f5, read_only: true } },
+    koilib_types: { nested: { sponsor: { nested: {
+      check_args: { fields: { sender: { ...address, id: 1 }, rc: { type: 'uint64', id: 2 }, contract: { ...address, id: 3 }, entry_point: { type: 'uint32', id: 4 } } },
+      check_result: { fields: { ok: { type: 'bool', id: 1 }, reason: { type: 'string', id: 2 } } },
+    } } } },
+  };
+  const contract = new Contract({ id: station, abi, provider });
+  for (const { call_contract: call } of operations) {
+    if (!call) return { ok: false, reason: 'only contract calls' };
+    const { result } = await contract.functions.would_pay({ sender, rc: rcLimit, contract: call.contract_id, entry_point: call.entry_point });
+    if (!result?.ok) return { ok: false, reason: result?.reason ?? 'it said no' };
+  }
+  return { ok: true };
+}
+
+/**
+ * @recipe send-by-station
+ * @group send
+ * @title Pay the Mana with a Mana Station
+ * The person needs no KOIN and signs once. usualMana: what the calls normally cost (the station's check adds 1.5).
+ * abis: { [contract address]: abi }, so the wallet shows the calls in words.
+ */
+export async function sendPaidByStation(provider, signer, station, operations, { usualMana = '0.5', abis } = {}) {
+  const sender = signer.getAddress();
+  const rcLimit = (BigInt(utils.parseUnits(usualMana, 8)) + 150_000_000n).toString();
+  const answer = await stationPays(provider, station, sender, operations, rcLimit);
+  if (!answer.ok) throw new Error(`The Mana Station does not pay for this: ${answer.reason}`);
+  const header = { payer: station, payee: sender, rc_limit: rcLimit };
+  const tx = await Transaction.prepareTransaction({ header, operations }, provider, station);
+  const signatures = await signExactly(signer, tx, abis);
+  return (await submit(provider, { ...tx, signatures })).id;
 }
 
 /**
@@ -335,12 +447,14 @@ export async function sendPaidBy(provider, token, signer, payerSigner, to, value
  * Turn a node error into one plain line for people.
  */
 export function plainError(error) {
-  const m = String(error?.message ?? error);
-  if (/insufficient.*(rc|mana|resources)|rc limit/i.test(m)) return 'Not enough Mana. Wait for it to refill, or hold more KOIN.';
+  if (error?.sentId) return `It may have gone through (transaction ${error.sentId}). Look it up before you send again.`;
+  let m = String(error?.message ?? error);
+  try { m = String(JSON.parse(m).error ?? m); } catch { /* plain text */ }
+  if (/insufficient.*\b(rc|mana|resources)\b|\brc limit\b/i.test(m)) return 'Not enough Mana. Wait for it to refill, or hold more KOIN.';
   if (/insufficient|balance/i.test(m)) return 'Not enough coins for this send.';
-  if (/nonce/i.test(m)) return 'Another send from this account is still pending. Wait a few seconds and try again.';
+  if (/\bnonce\b/i.test(m)) return 'Another send from this account is still pending. Wait a few seconds and try again.';
   if (/reject|denied|cancel/i.test(m)) return 'The wallet said no. Nothing was sent.';
-  if (/fetch|network|timeout/i.test(m)) return 'Could not reach the node. Try again.';
+  if (/fetch|network|timeout/i.test(m)) return 'Could not reach the node. Check your balance before you send again.';
   return `It did not go through: ${m.slice(0, 200)}`;
 }
 
@@ -413,10 +527,14 @@ export async function waitFor(transaction, ms = 60_000) {
  * @recipe kondor-signer
  * @group wallet
  * @title Use the person's Kondor wallet
- * In a browser with Kondor: ask for the accounts, then get a signer. Kondor asks the person before signing.
+ * Load kondor-js (npm: kondor-js) on the page first. Without the Kondor extension it never answers, so give up after a
+ * while. Kondor asks the person before signing.
  */
-export async function kondorSigner(kondor = globalThis.kondor) {
-  const [account] = await kondor.getAccounts();
+export async function kondorSigner(kondor = globalThis.kondor, waitMs = 120_000) {
+  if (!kondor) throw new Error('Load kondor-js first');
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('No answer from Kondor. Is it installed and unlocked?')), waitMs); });
+  const [account] = await Promise.race([kondor.getAccounts(), late]).finally(() => clearTimeout(timer));
   if (!account) throw new Error('Kondor shared no account');
   return kondor.getSigner(account.address);
 }

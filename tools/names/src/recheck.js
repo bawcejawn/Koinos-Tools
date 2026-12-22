@@ -1,5 +1,5 @@
 // Checks the Koinos Nicknames contract on mainnet against what this tool and its tests assume.
-// READ ONLY: run by .github/workflows/names.yml and by anyone:  npm run names:recheck
+// READ ONLY: run by hand, by anyone:  npm run names:recheck
 //  - the contract answers name() = "Nicknames" and symbol() = "NICK";
 //  - verify_valid_name answers for a new random name, and refuses a bad one in the contract's words;
 //  - get_address, get_main_token and get_tokens_by_address answer with the entry points and data

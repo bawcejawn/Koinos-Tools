@@ -35,7 +35,7 @@ import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src
 
 export const TEMPLATE = 'koinos-tools-gifts/2';
 // SHA-256 of every gift contract build this repo published -> template name. The newest must equal
-// contract/wasm.sha256 (a test checks it), so the page never offers code the CI did not build.
+// contract/wasm.sha256 (a test checks it), so the page never offers code that is not the published build.
 export const TEMPLATE_CODE = Object.freeze({
   // /2 (Carl, 2026-12-16): the shared upgrade rule (tools/kit/src/upgrade.js): an upgrade wallet set at set up may
   // upload new code only after a 2-day notice on chain; no upgrade wallet = sealed for good. Includes every fix of

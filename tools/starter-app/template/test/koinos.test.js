@@ -46,7 +46,7 @@ test('network, swap link and error lines', () => {
   assert.equal(link.origin + link.pathname, 'https://afewpools.com/swap.html');
   assert.equal(link.searchParams.get('from'), KOIN);
   assert.equal(plainSendError(new Error('x'), true), 'Cancelled. Nothing was signed or sent.');
-  assert.match(plainSendError(new Error('User rejected the request')), /wallet said no/);
+  assert.match(plainSendError(Object.assign(new Error('User rejected the request'), { wallet: true })), /wallet said no/);
   assert.match(plainSendError(new Error('insufficient rc')), /Mana/);
   assert.match(plainSendError(new Error('insufficient balance')), /Not enough coins/);
   assert.match(plainSendError(new Error('Failed to fetch')), /reach the node/);

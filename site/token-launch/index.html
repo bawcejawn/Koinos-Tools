@@ -395,8 +395,8 @@
       <summary>For developers</summary>
       <p>The template is an AssemblyScript KCS-4 token (<code>koinos-tools-launch-token/2</code>; older <code>/1</code> builds stay recognized), MIT licensed. Its
         KCS-4 part follows the Koinos Box token by Julián González (MIT). Code fingerprint (SHA-256) of the build this
-        page uploads: <code id="fingerprint" class="addr"></code>. The build is reproducible: CI rebuilds it and checks
-        that fingerprint on every change.</p>
+        page uploads: <code id="fingerprint" class="addr"></code>. The build is reproducible: its tests
+        rebuild it and check that fingerprint, and this page refuses to upload any other code.</p>
       <p>Template /2 options (<code>get_token_settings</code> fields 14 to 32): <code>mint_cap</code> and
         <code>mint_end_ms</code> (0 = fixed supply; only lowered by <code>limit_minting</code>; <code>minted</code> counts every
         token ever made, so burns never make room); a team share held by the token's own address and paid only to

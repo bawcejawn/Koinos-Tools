@@ -347,6 +347,7 @@ export function readWasm(input) {
   if (bytes[4] !== 1 || bytes[5] !== 0 || bytes[6] !== 0 || bytes[7] !== 0) throw new Error('That .wasm file is an unknown WebAssembly version.');
   const imports = [];
   const exports = [];
+  let bulkMemory = false;
   const at = { i: 8 };
   while (at.i < bytes.length) {
     const id = bytes[at.i];
@@ -377,15 +378,19 @@ export function readWasm(input) {
         leb(bytes, at);
         exports.push({ name: n, kind: KINDS[kind] ?? 'unknown' });
       }
-    }
+    } else if (id === 12) bulkMemory = true; // the "data count" section, written only for bulk memory
     at.i = end;
   }
   const findings = [];
   const say = (id, level, title, says) => findings.push({ id, level, title, says });
   if (!exports.some((e) => e.name === '_start' && e.kind === 'function')) {
-    say('no-start', 'danger', 'No _start function', 'Koinos runs a contract through its _start export. Build it with the Koinos AssemblyScript SDK\'s settings.');
+    say('no-start', 'danger', 'No _start function', 'Koinos runs a contract through its _start export. Put "exportStart": "_start" under options in asconfig.json, then build again.');
   } else {
     say('start', 'good', 'Has _start', 'The chain can run it.');
+  }
+  if (bulkMemory) {
+    say('bulk-memory', 'danger', 'Built with bulk memory, which the chain cannot read',
+      'The upload would be refused ("could not parse fizzy module … section 12"). Put "disable": ["sign-extension", "bulk-memory"] under options in asconfig.json, then build again.');
   }
   const isAbort = (i) => i.module === 'env' && i.name === 'abort';
   const odd = imports.filter((i) => !isAbort(i) && !(i.module === 'env' && (i.name === 'invoke_system_call' || i.kind === 'memory')));

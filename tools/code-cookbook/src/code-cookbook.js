@@ -43,6 +43,19 @@ export function parseRecipes(source) {
   return out;
 }
 
+/** A recipe with every other recipe it needs (and what those need), once each: ready to paste on its own. */
+export function withHelpers(recipes, id) {
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const need = new Set();
+  const add = (x) => {
+    if (need.has(x) || !byId.has(x)) return;
+    need.add(x);
+    byId.get(x).uses.forEach(add);
+  };
+  add(id);
+  return [...need].map((x) => byId.get(x).code).join('\n\n');
+}
+
 /** The file the page reads. */
 export const toFile = (recipes) => ({ format: FORMAT, koilib: KOILIB, setup: SETUP, groups: GROUPS, recipes });
 

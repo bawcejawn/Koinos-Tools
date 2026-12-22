@@ -13,7 +13,7 @@ contract call (`entry_point` + `args` bytes) into a function name and readable a
 
 | Order | Source | Trust |
 |---|---|---|
-| 1 | This registry (`contracts` list) | Copied from public source code at a fixed commit; each contract's read-only functions are called on mainnet every week to confirm the ABI fits the code there. |
+| 1 | This registry (`contracts` list) | Copied from public source code at a fixed commit; `npm run abi-registry:recheck` calls each contract's read-only functions on mainnet to confirm the ABI fits the code there. |
 | 2 | The [token list](../token-list/): a token there gets the shared `kcs4` ABI | The token answered as a KCS-4 token. A token without some function (for example `mint`) refuses that call. |
 | 3 | The chain: the ABI the uploader attached to `upload_contract`, kept by the node's `contract_meta_store` service (`contract_meta_store.get_contract_meta`) | **Unchecked.** Anyone can attach any ABI. Show it, but say it is unchecked. |
 
@@ -90,4 +90,4 @@ uploaded, which ABI fits it:
 1. Find its ABI in public source code. Clean it: `npm run abi-registry -- normalize path/to/file.abi > site/abi-registry/abis/<id>.json`.
 2. Add an `abis` entry with the source link at a fixed commit, and a `contracts` entry with 1 to 4
    read-only `probe` functions.
-3. Open a pull request. CI checks the files, and the mainnet check calls the probes.
+3. Open a pull request. `npm test` checks the files, and `npm run abi-registry:recheck` calls the probes on mainnet.
