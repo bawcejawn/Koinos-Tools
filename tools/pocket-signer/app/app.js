@@ -46,9 +46,10 @@ let session = null;
 let idle = null;
 let pending = null; // the prepared send, or a page's request, shown in the check box
 let inFlight = false; // a signature (and send) is under way: no page request is taken meanwhile
-// A send that went out from here and was not confirmed (yet): { address, id }. Only in this tab's memory, and never the
-// key. Disconnecting must not hide it, or the person comes back, sees nothing, and pays twice.
-let unsettled = null;
+// Sends that went out from here and were not confirmed (yet): sender's address -> { id, mainnet }, the newest one each.
+// Only in this tab's memory, and never the key. Disconnecting, or a send from another key, must not hide one, or the
+// person comes back, sees nothing, and pays twice.
+const unsettled = new Map();
 let building = false; // a send is being built here (Review): no page request is taken meanwhile
 let lastActivity = Date.now();
 let hiddenAt = null;
@@ -271,7 +272,7 @@ function disconnect(why = '', { forget = false } = {}) {
   closeUnlock();
   showSaved();
   show(false);
-  say('open-status', unsettled ? `${why} ${inFlight ? 'A send was on its way' : 'Your last send was not confirmed'}: look at your wallet history before you send again.`.trim() : why);
+  say('open-status', unsettled.size ? `${why} ${inFlight ? 'A send was on its way' : 'A send from this tab was not confirmed'}: look at your wallet history before you send again.`.trim() : why);
   const wasShared = LINK.shared;
   if (LINK.shared) {
     LINK.shared = false;
@@ -326,7 +327,7 @@ function connect(newSession, note = '', { fresh = false } = {}) {
   show(true);
   idle = idleTimer({ ms: IDLE_MS, onIdle: () => disconnect('Disconnected after 5 quiet minutes. Your key is no longer in this tab.') });
   if (note) say('send-status', note);
-  if (unsettled?.address === session.address) showUnsettled();
+  if (unsettled.has(session.address)) showUnsettled();
   showBalance();
   showTokenInfo();
   // The same key, shared with this same site earlier in this tab: no Share step again.
@@ -632,18 +633,20 @@ function li(text, level) {
   return item;
 }
 
-// The last send went out, but nobody can say yet whether it landed.
+// The open key's last send went out, but nobody can say yet whether it landed.
 function showUnsettled() {
-  say('send-status', `${inFlight ? 'Your last send is still on its way. Look at your wallet history before you send again, or you could pay twice.' : UNCONFIRMED} Transaction ${unsettled.id}`, 'bad');
-  $('explorer-link').href = EXPLORER_TX(unsettled.id);
-  $('send-done').hidden = !unsettled.mainnet;
+  const last = unsettled.get(session.address);
+  say('send-status', `${inFlight ? 'Your last send is still on its way. Look at your wallet history before you send again, or you could pay twice.' : UNCONFIRMED} Transaction ${last.id}`, 'bad');
+  $('explorer-link').href = EXPLORER_TX(last.id);
+  $('send-done').hidden = !last.mainnet;
 }
 
+const STILL_OUT = 'Your last send is still on its way. Wait a minute or two, then look at your wallet history before you send again.';
 $('review').addEventListener('click', async () => {
   const s = session;
   if (!s) return;
   // Disconnected and opened again while a send was still waiting for its block: one at a time.
-  if (inFlight) return say('send-status', 'Your last send is still on its way. Wait a minute or two, then look at your wallet history before you send again.', 'bad');
+  if (inFlight) return say('send-status', STILL_OUT, 'bad');
   $('review').disabled = true;
   $('check-card').hidden = true;
   if (pending?.kind === 'app') reply(pending.id, 'refused', { message: 'You started a send in Pocket Signer instead. Nothing was signed.' });
@@ -675,7 +678,7 @@ $('review').addEventListener('click', async () => {
     prepared.shown = { amount: formatAmount(raw, t.decimals), symbol: t.symbol, token: t.address, decimals: t.decimals, to, balance: formatAmount(t.balance, t.decimals), after: formatAmount(t.balance - raw, t.decimals) };
     let lookalike = [];
     try { lookalike = receiverWarnings(s.address, to, history, decodeTokenEvent); } catch { /* only ever adds a warning */ }
-    const again = unsettled?.address === s.address ? [{ level: 'warning', text: `Your last send was not confirmed, so it may still go through. Look at your wallet history first, or you could pay twice. Its transaction: ${unsettled.id}` }] : [];
+    const again = unsettled.has(s.address) ? [{ level: 'warning', text: `Your last send was not confirmed, so it may still go through. Look at your wallet history first, or you could pay twice. Its transaction: ${unsettled.get(s.address).id}` }] : [];
     prepared.tokenWarnings = [...again, ...t.warnings, ...lookalike];
     await showCheck(prepared, c.url);
     if (session === s) say('send-status', '');
@@ -850,7 +853,7 @@ function settledAway(address, words) {
       $('send-done').hidden = true;
     } else showUnsettled();
     showBalance();
-  }
+  } else if ($('send-status').textContent === STILL_OUT) say('send-status', 'The send from your other key is no longer holding this one back. You can send now.'); // pressed Review meanwhile
 }
 
 $('sign').addEventListener('click', async () => {
@@ -873,11 +876,11 @@ $('sign').addEventListener('click', async () => {
   say('check-status', 'Signing and sending…');
   const s = session;
   const from = s.address; // a disconnected session no longer tells
-  const before = unsettled;
-  unsettled = { address: from, id: p.transaction.id, mainnet: p.network === 'mainnet' };
+  const before = unsettled.get(from);
+  unsettled.set(from, { id: p.transaction.id, mainnet: p.network === 'mainnet' });
   try {
     const r = await p.send();
-    if (r.blockChecked) unsettled = null;
+    if (r.blockChecked) unsettled.delete(from);
     if (session !== s) return settledAway(from, r.blockChecked ? `Your last send landed in block ${r.blockNumber}.` : '');
     $('check-card').hidden = true;
     if (r.blockChecked) say('send-status', `Sent in block ${r.blockNumber}. Transaction ${r.transactionId}`, 'good');
@@ -891,7 +894,10 @@ $('sign').addEventListener('click', async () => {
     showTokenInfo();
   } catch (e) {
     // Nothing of this one is on its way: the chain refused it, or it never left this page.
-    if (!e?.unconfirmed) unsettled = e?.wentOut ? null : before;
+    if (!e?.unconfirmed) {
+      if (before && !e?.wentOut) unsettled.set(from, before);
+      else unsettled.delete(from);
+    }
     if (session !== s) return settledAway(from, e?.unconfirmed ? '' : e?.wentOut ? 'Your last send failed: the chain refused it.' : 'Your last send did not go out.');
     // Once a signature may have left this page the box closes, because its Cancel says "nothing was signed or sent".
     if (e?.wentOut) {

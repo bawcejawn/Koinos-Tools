@@ -64,7 +64,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     [PIE]: { symbol: 'PIE', name: 'Pie', decimals: 2, balance: 12_345n },
     [FAKE_KOIN]: { symbol: 'KOIN', name: 'Koin', decimals: 8, balance: 5_000_000_000n },
   };
-  async function open({ clock = false, down = [], submitError = null, byNode = {}, block = 'landed', lose = false } = {}) {
+  async function open({ clock = false, down = [], submitError = null, byNode = {}, block = 'landed', lose = false } = {}) { // `lose` may be a function: lose this one's answer?
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     if (clock) await page.clock.install();
@@ -94,7 +94,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
         'chain.submit_transaction': ({ transaction }) => {
           if (submitError) throw new Error(submitError);
           submitted.push(transaction);
-          if (lose) throw new Error('request timed out'); // it is on its way, but the answer is not
+          if (typeof lose === 'function' ? lose(submitted.length) : lose) throw new Error('request timed out'); // it is on its way, but the answer is not
           return { receipt: { id: transaction.id, rc_used: '350000', reverted: false, events: [], logs: [] } };
         },
         'chain.get_head_info': { head_topology: { height: '100', id: '0x1220aa' } },
@@ -482,8 +482,8 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     }
     await page.click('#sign');
   };
-  const openKey = async (page) => {
-    await page.fill('#key-input', wif);
+  const openKey = async (page, key = wif) => {
+    await page.fill('#key-input', key);
     await page.click('#open-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
   };
@@ -516,7 +516,7 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
       await page.click('#cancel');
       // Disconnecting and opening the key again does not hide it.
       await page.click('#disconnect');
-      assert.match(await page.textContent('#open-status'), /last send was not confirmed/);
+      assert.match(await page.textContent('#open-status'), /send from this tab was not confirmed/);
       await openKey(page);
       assert.match(await page.textContent('#send-status'), /could not confirm it/);
       assert.equal(submitted.length, 1);
@@ -544,6 +544,47 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     }
     assert.match(await page.textContent('#send-status'), /could not confirm it/);
     assert.equal(submitted.length, 1);
+    await context.close();
+  });
+
+  await t.test('an unconfirmed send stays remembered when another key sends in between', async () => {
+    const other = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getPrivateKey('wif');
+    const { page, submitted, context } = await open({ lose: (n) => n === 1 });
+    const says = (id, re) => page.waitForFunction(([sel, src]) => new RegExp(src).test(document.querySelector(sel).textContent), [id, re.source], { timeout: 30_000 });
+    await openKey(page);
+    await review(page);
+    await says('#send-status', /could not confirm it/);
+    await page.click('#disconnect');
+    await openKey(page, other);
+    assert.doesNotMatch(await page.textContent('#send-status'), /could not confirm/, 'not this key\'s send');
+    await review(page);
+    await says('#send-status', /^Sent in block/);
+    await page.click('#disconnect');
+    await openKey(page);
+    assert.match(await page.textContent('#send-status'), /could not confirm it/);
+    assert.ok((await page.textContent('#send-status')).includes(submitted[0].id));
+    await page.fill('#to', to);
+    await page.fill('#amount', '1');
+    await page.click('#review');
+    await says('#check-warnings', /last send was not confirmed/);
+    await context.close();
+  });
+
+  await t.test('another key that waits for a send is told when the wait is over', async () => {
+    const other = new Signer({ privateKey: globalThis.crypto.getRandomValues(new Uint8Array(32)) }).getPrivateKey('wif');
+    const { page, submitted, context } = await open({ block: 'never', clock: true });
+    await openKey(page);
+    await review(page, true);
+    for (let k = 0; k < 100 && !submitted.length; k += 1) await new Promise((r) => setTimeout(r, 50));
+    await page.click('#disconnect');
+    await openKey(page, other);
+    await page.click('#review');
+    assert.match(await page.textContent('#send-status'), /still on its way/);
+    for (let k = 0; k < 200 && !/You can send now/.test(await page.textContent('#send-status')); k += 1) {
+      await page.clock.runFor(1000);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.match(await page.textContent('#send-status'), /You can send now/);
     await context.close();
   });
 
