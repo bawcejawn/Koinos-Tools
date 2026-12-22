@@ -57,10 +57,10 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#santa-lock-box:not([hidden])');
     const message = await page.textContent('#santa-message');
     assert.match(message, /^Secret Santa for 4 people/);
-    assert.match(message, /Fingerprint: [0-9a-f]{64}\nStart block: 1020\n/);
+    assert.match(message, /Fingerprint: [0-9a-f]{64}\nStart block: 1060\n/);
     for (const n of NAMES) assert.ok(!message.includes(n), 'the message names nobody');
     await page.click('#santa-draw');
-    await page.waitForFunction(() => /Not yet: the 5 blocks from block 1020/.test(document.querySelector('#santa-draw-status').textContent));
+    await page.waitForFunction(() => /Not yet: the 5 blocks from block 1060/.test(document.querySelector('#santa-draw-status').textContent));
     assert.ok(await page.locator('#santa-links-box').isHidden());
     lib = 1100;
     await page.click('#santa-draw');
@@ -74,13 +74,13 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(new Set(node.calls.map((c) => c.method)), new Set(['chain.get_head_info', 'block_store.get_blocks_by_height']));
     // coming back later shows the same lock
     await page.reload();
-    await page.waitForFunction(() => /Your last Secret Santa: 4 names, start block 1020/.test(document.querySelector('#santa-lock-status').textContent));
+    await page.waitForFunction(() => /Your last Secret Santa: 4 names, start block 1060/.test(document.querySelector('#santa-lock-status').textContent));
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.dialogs, []);
     await page.close();
   });
 
-  const blockIds = [1020, 1021, 1022, 1023, 1024].map(idAt);
+  const blockIds = [1060, 1061, 1062, 1063, 1064].map(idAt);
 
   await t.test('each person link shows only their own match, the same as the library draws', async () => {
     const expected = await drawSanta({ names: NAMES, secret: stored.secret, fingerprint: stored.fingerprint, blockIds });
@@ -95,7 +95,7 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
       const to = await page.textContent('#santa-to');
       got.push({ from, to });
       assert.ok(await page.locator('#santa-organizer').isHidden());
-      assert.match(await page.textContent('#santa-person-status'), new RegExp(`fingerprint ${stored.fingerprint} and start block 1020`));
+      assert.match(await page.textContent('#santa-person-status'), new RegExp(`fingerprint ${stored.fingerprint} and start block 1060`));
       assert.equal(node.calls.length, 0, 'a person link reads no node');
       assert.deepEqual(seen.errors, []);
       await page.close();
@@ -110,7 +110,7 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     await pretendNode(page, { site, answers });
     await page.goto(check);
-    await page.waitForFunction(() => /Every match, worked out again from blocks 1020 to 1024/.test(document.querySelector('#santa-check-status').textContent));
+    await page.waitForFunction(() => /Every match, worked out again from blocks 1060 to 1064/.test(document.querySelector('#santa-check-status').textContent));
     const rows = await page.$$eval('#santa-pairs tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent)));
     const expected = await drawSanta({ names: NAMES, secret: stored.secret, blockIds });
     assert.deepEqual(rows, expected.pairs.map((p) => [p.from, '→', p.to]));
