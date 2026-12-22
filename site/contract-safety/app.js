@@ -70,7 +70,11 @@ function show(result, alerts) {
   ui.what.textContent = result.kind === 'wallet'
     ? 'Nothing to check here. If someone told you this is a contract, they were wrong.'
     : `${name ? `${name}. ` : 'A contract we have no name for. '}${result.family?.summary ?? ''}`.trim();
-  ui.answers.replaceChildren(...result.questions.map((q) => {
+  // Code nobody has read: one card says so for all of it, instead of the same "Unknown" four times.
+  const unread = result.questions.filter((q) => q.answer === 'unknown');
+  const questions = unread.length < 2 ? result.questions
+    : [{ ...unread[0], ask: 'Can someone make more coins, pause it, block wallets or take coins out?' }, ...result.questions.filter((q) => q.answer !== 'unknown')];
+  ui.answers.replaceChildren(...questions.map((q) => {
     const [label, cls] = PILL[q.answer] ?? PILL.unknown;
     return el('li', { class: `safety-q ${q.answer}` },
       el('span', { class: 'safety-ask', text: q.ask }),

@@ -28,7 +28,7 @@ const ui = {
   status: $('status'), result: $('result'), verdict: $('verdict'), findings: $('findings'), resultLinks: $('result-links'), dealList: $('deal-list'),
   entryAddress: $('entry-address'), entryLabel: $('entry-label'), entryNote: $('entry-note'), entryWatch: $('entry-watch'), save: $('save'),
   bookStatus: $('book-status'), refresh: $('refresh'), exportBook: $('export'), importButton: $('import-button'), importFile: $('import'),
-  entries: $('entries'), bookHint: $('book-hint'),
+  entries: $('entries'), bookHint: $('book-hint'), bookProblem: $('book-problem'), bookCount: $('book-count'), keep: $('keep'),
 };
 
 function el(tag, props = {}, ...children) {
@@ -43,6 +43,32 @@ function el(tag, props = {}, ...children) {
 }
 
 const say = (where, text, kind = '') => where.replaceChildren(el('span', { class: kind, text }));
+
+// ---- three jobs, one at a time: check, scan, saved ----
+
+const PANES = ['check', 'poisoning', 'book'];
+const jobs = [...$('jobs').querySelectorAll('button[data-pane]')];
+function openPane(name) {
+  if (!PANES.includes(name)) return;
+  for (const p of PANES) $(`pane-${p}`).hidden = p !== name;
+  for (const b of jobs) b.setAttribute('aria-pressed', String(b.dataset.pane === name));
+}
+for (const b of jobs) b.addEventListener('click', () => openPane(b.dataset.pane));
+// A link to a part of the page (#poisoning, #entry-address) opens the job that holds it.
+function openLinked() {
+  const at = location.hash.length > 1 ? $(location.hash.slice(1)) : null;
+  const pane = at?.closest('section[id^="pane-"]');
+  if (!pane) return;
+  openPane(pane.id.slice('pane-'.length));
+  at.scrollIntoView({ block: 'start' });
+}
+window.addEventListener('hashchange', openLinked);
+
+// Something is wrong with the saved book: said above all three jobs, because a check without the book can miss a look-alike.
+function bookTrouble(text, ...more) {
+  ui.bookProblem.replaceChildren(el('span', { class: 'bad', text }), ...more);
+  ui.bookProblem.hidden = false;
+}
 
 function nodeChoice() {
   const choice = ui.network.value;
@@ -73,7 +99,7 @@ function keep(next) {
   try {
     if (storage) storeBook(storage, book);
   } catch {
-    say(ui.bookStatus, 'This browser would not keep the book (it may be full or in private mode). Save it to a file.', 'bad');
+    bookTrouble('This browser would not keep the book (it may be full or in private mode). Save it to a file.');
   }
   renderBook();
 }
@@ -102,6 +128,7 @@ function renderBook() {
     const checkIt = el('button', { type: 'button', class: 'secondary', text: 'Check' });
     checkIt.addEventListener('click', () => {
       ui.target.value = e.address;
+      openPane('check');
       check();
     });
     const edit = el('button', { type: 'button', class: 'secondary', text: 'Edit' });
@@ -133,6 +160,7 @@ function renderBook() {
   if (!book.entries.length) ui.entries.append(el('tr', {}, el('td', { colspan: '4', text: 'No addresses saved yet.' })));
   const watched = book.entries.filter((e) => e.watch).length;
   ui.bookHint.textContent = `${book.entries.length} of ${LIMITS.entries} addresses, ${watched} of ${LIMITS.watch} watched. Kept only in this browser.`;
+  ui.bookCount.textContent = book.entries.length ? `${book.entries.length} saved` : 'Give people names';
   ui.refresh.disabled = watched === 0;
 }
 
@@ -246,6 +274,10 @@ ui.network.addEventListener('change', () => {
   renderBook();
 });
 ui.check.addEventListener('click', () => check());
+ui.keep.addEventListener('click', () => {
+  openPane('book');
+  ui.entryLabel.focus();
+});
 ui.target.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') check();
 });
@@ -287,6 +319,8 @@ function render(r, choice) {
   // More about this address: the tools that fit what it is (a wallet, a contract, a token).
   ui.resultLinks.replaceChildren(el('strong', { text: 'More about this address: ' }),
     ...relatedTools(r.facts).map((t) => el('a', { href: pageLink(t.page, r.address, choice, t.param), text: t.text })));
+  // No offer to save what the check says to stop for: saving it would make a fake look familiar.
+  ui.keep.hidden = Boolean(r.label) || r.verdict.level === 'danger';
   if (!r.label) {
     ui.entryAddress.value = r.address;
     ui.entryLabel.value = '';
@@ -350,13 +384,11 @@ window.addEventListener('storage', async (e) => {
   const loaded = await loadBook(storage);
   book = loaded.book;
   if (loaded.problem) {
-    say(ui.bookStatus, loaded.problem, 'bad');
-    if (loaded.backup) {
-      const blob = new Blob([loaded.backup], { type: 'application/json' });
-      ui.bookStatus.append(' ', el('a', { href: URL.createObjectURL(blob), download: 'koinos-address-book-damaged-copy.json', text: 'Download the copy' }));
-    }
-  } else if (!storage) say(ui.bookStatus, 'This browser does not let the page keep data. Save the book to a file before you leave.', 'bad');
+    const copy = loaded.backup ? el('a', { href: URL.createObjectURL(new Blob([loaded.backup], { type: 'application/json' })), download: 'koinos-address-book-damaged-copy.json', text: 'Download the copy' }) : null;
+    bookTrouble(loaded.problem, ...(copy ? [' ', copy] : []));
+  } else if (!storage) bookTrouble('This browser does not let the page keep data. Save the book to a file before you leave.');
   renderBook();
+  openLinked();
   // ?address=1... (from another page or the site search) fills in the check box and checks it: only reads.
   const params = new URLSearchParams(location.search);
   const fromLink = params.get('address');

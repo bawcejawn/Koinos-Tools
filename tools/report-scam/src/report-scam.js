@@ -180,6 +180,19 @@ export function reportUrl({ kind, target, reason }) {
   return u.href;
 }
 
+/**
+ * A warning to paste in a chat, for people without a GitHub account: one person's words, said to be unchecked. A site
+ * is written with [.] so nobody can tap it by accident. target: already cleaned with cleanTarget().
+ */
+export function warningText({ kind, target, reason }) {
+  const what = { token: 'token', contract: 'contract', wallet: 'wallet', site: 'website' }[kind] ?? 'address';
+  const shown = kind === 'site' ? String(target).replaceAll('.', '[.]') : String(target);
+  return `⚠️ Koinos scam warning. This ${what} may be a scam: ${shown}
+Why: ${REASON_WORDS[reason] ?? REASON_WORDS.other}.
+Do not ${kind === 'site' ? 'open it, connect a wallet or type a seed phrase there' : 'send to it or approve it'}.
+This is one person's warning and nobody has checked it yet. Checked reports: https://koinos-tools.pages.dev/report-scam/`;
+}
+
 // ---- same code as a reported scam (item 74) ----
 
 // A code fingerprint shared by more contracts than this is a common template (a standard token, a pool): a scam

@@ -1,0 +1,8 @@
+/* The three jobs stay one short row each on a phone, so the box to paste into is on the first screen. */
+.sample mark { background: #fde2a7; color: #1c1c22; padding: 0 .1rem; border-radius: 3px; }
+.sample li span { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .paths.jobs { gap: .45rem; }
+  .jobs > .path-tile { display: grid; grid-template-columns: auto 1fr; column-gap: .7rem; row-gap: 0; align-items: center; padding: .5rem .8rem; }
+  .jobs > .path-tile .path-icon { grid-row: span 2; font-size: 1.5rem; }
+}

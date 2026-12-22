@@ -110,6 +110,22 @@ test('report-scam page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
+  await t.test('no GitHub account: a warning to paste in a chat, never sent, said to be unchecked', async () => {
+    const { page, seen } = await openPage(browser, site, base);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.waitForFunction(() => /checked reports/.test(document.querySelector('#status').textContent));
+    await page.click('#copy-warning');
+    assert.match(await page.textContent('#report-status'), /starts with 1/);
+    await page.fill('#target', 'https://claim-free-koin.xyz/now');
+    await page.click('#copy-warning');
+    await page.waitForFunction(() => /Copied/.test(document.querySelector('#report-status').textContent));
+    assert.match(await page.textContent('#report-status'), /does not reach our list/);
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /website may be a scam: claim-free-koin\[\.\]xyz[\s\S]*nobody has checked it yet/);
+    assert.equal((await page.evaluate(() => window.__opened)).length, 0);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
   await t.test('the report form refuses a bad address, and an address already reported', async () => {
     const { page } = await openPage(browser, site, base);
     await page.waitForFunction(() => /checked reports/.test(document.querySelector('#status').textContent));

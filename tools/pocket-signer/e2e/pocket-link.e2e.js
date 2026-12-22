@@ -355,6 +355,8 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
       const p1 = await fresh.newPage();
       if (how.includes('3 minutes')) await p1.clock.install();
       await p1.goto(toolsUrl('allowances/'));
+      // The page's own button ("Connect Kondor to cancel") sits under the list of approvals.
+      await p1.evaluate(() => { document.querySelector('#results').hidden = false; });
       await p1.click('#connect');
       await p1.waitForSelector('#kondor-pocket');
       assert.match(await p1.textContent('#kondor-wait-text'), /On a phone, use Pocket Signer/);

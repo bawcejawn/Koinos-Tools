@@ -235,8 +235,10 @@ test('address book: a saved book that cannot be read is kept, offered as a downl
       }
     }, newer);
     await page.goto(`${base}address-book/`);
-    await page.waitForSelector('#book-status a[download]');
-    assert.match(await page.textContent('#book-status'), /could not be read/);
+    await page.waitForSelector('#book-problem a[download]');
+    assert.match(await page.textContent('#book-problem'), /could not be read/);
+    assert.ok(await page.isVisible('#target'), 'said above the check too: without the book a look-alike can be missed');
+    await page.click('#jobs [data-pane="book"]');
     await page.fill('#entry-address', '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL');
     await page.fill('#entry-label', 'x');
     await page.click('#save');

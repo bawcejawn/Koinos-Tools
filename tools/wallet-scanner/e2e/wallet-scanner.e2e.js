@@ -184,8 +184,21 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
     assert.match(await page.textContent('#allowance-rows'), /Unlimited/);
     assert.match(await page.textContent('#token-rows'), /Look-alike/);
 
-    // A typo in the address is caught before anything is read.
+    // The two examples: said to be examples, nothing read, and the box's own example is back after them.
     const before = nodeCalls.length;
+    const example = await browser.newPage();
+    await example.goto(`${base}/wallet-scanner/`);
+    await example.click('#example-fix');
+    assert.match(await example.textContent('#status'), /Example only/);
+    assert.equal(await example.textContent('#health-value'), '65');
+    await example.click('#health-next button:has-text("all-clear")');
+    assert.match(await example.textContent('#health-owner'), /Example only/);
+    assert.equal(await example.isVisible('.sample'), false);
+    await example.click('#health-next button:has-text("Scan a real wallet")');
+    assert.ok(await example.isVisible('.sample'));
+    await example.close();
+
+    // A typo in the address is caught before anything is read.
     await page.fill('#owner', `${A.slice(0, -1)}${A.endsWith('a') ? 'b' : 'a'}`);
     await page.click('#scan');
     await page.waitForFunction(() => /valid Koinos wallet address/.test(document.querySelector('#status')?.textContent ?? ''));

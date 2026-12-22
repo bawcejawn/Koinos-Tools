@@ -202,7 +202,8 @@ test('allowance checker on a local chain', { timeout: 25 * 60_000 }, async (t) =
     await page.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; })); // the network sits under Advanced
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
-    await page.click('#connect');
+    assert.equal(await page.isVisible('#connect'), false, 'one Connect button to start with');
+    await page.click('.connect-cta button');
     await page.waitForFunction(() => document.querySelector('#owner').value.length > 20);
     assert.equal(await page.inputValue('#owner'), D);
     await page.click('#check');
