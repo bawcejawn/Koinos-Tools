@@ -90,3 +90,17 @@ test('the command writes the file whole and refuses a memory from another chain'
   assert.equal(readFileSync(out, 'utf8'), format(committed));
   assert.throws(() => main(['--out', out, '--what', 'x'], { log: () => {} }), /unknown option/);
 });
+
+test('a name written with signs joins the group of the name it copies; SOL is a famous name too', () => {
+  const at = (n) => `1FakeToken${n}222222222222222222222`;
+  const add = (symbol, n) => ({ address: at(n), firstUpload: { height: n, tx: '0x' }, uploads: 1, codeSha256: 'x', token: { symbol, name: 'x', decimals: 8 } });
+  const file = buildSameNames({ ...index, contracts: [...index.contracts, add('KO|N', 3), add('U$DC', 4), add('SOL', 5), add('A|B', 6)] }, list);
+  assert.deepEqual(validateSameNames(file), []);
+  assert.ok(file.names.find((n) => n.look === 'koin').tokens.includes(at(3)));
+  assert.ok(file.names.find((n) => n.look === 'usdc').tokens.includes(at(4)));
+  assert.equal(file.names.find((n) => n.tokens.includes(at(5))).famous, FAMOUS.sol.name);
+  assert.equal(file.names.some((n) => n.tokens.includes(at(6))), false);
+  const check = sameNameCheck({ ...list, sameNames: committed }, at(7), 'U$DC');
+  assert.match(check.warnings.join(' '), /is the name of USD Coin/);
+  assert.equal(check.bridged.symbol, 'vUSDC');
+});
