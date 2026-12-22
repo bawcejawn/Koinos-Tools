@@ -207,6 +207,14 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#new-key');
     await page.waitForSelector('#wallet-card:not([hidden])');
     assert.equal(await page.isDisabled('#save-backup'), true);
+    // No backup yet (security review 2026-12-22): a warning, no Copy address, Disconnect asks twice.
+    assert.equal(await page.isVisible('#backup-first'), true);
+    assert.equal(await page.isDisabled('#copy-address'), true);
+    for (const id of ['#fingerprint-box', '#send-card', '#proof-card']) assert.equal(await page.isHidden(id), true, `${id} waits for the backup`);
+    assert.match(await page.textContent('#idle-note'), /no backup yet/);
+    await page.click('#disconnect');
+    assert.equal(await page.isVisible('#wallet-card'), true, 'the first Disconnect only warns');
+    assert.match(await page.textContent('#backup-first'), /no backup/);
     // The locked (password) backup comes first; the plain file is folded under Advanced.
     assert.equal(await page.isVisible('#save-locked-backup'), true);
     await page.click('#backup-box details summary');
@@ -216,6 +224,11 @@ test('Pocket Signer page', { timeout: 5 * 60_000 }, async (t) => {
     const text = readFileSync(path, 'utf8');
     assert.match(text, /Address \(safe to share\): 1/);
     assert.equal(await page.isDisabled('#save-backup'), true, 'the box unticks after saving');
+    assert.equal(await page.isHidden('#backup-first'), true, 'backed up: the warning goes');
+    assert.equal(await page.isEnabled('#copy-address'), true);
+    assert.equal(await page.isVisible('#fingerprint-box'), true, 'then the fingerprint save shows');
+    await page.click('#disconnect');
+    assert.equal(await page.isHidden('#wallet-card'), true, 'backed up: one Disconnect is enough');
     await context.close();
   });
 

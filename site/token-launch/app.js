@@ -3,9 +3,9 @@
 // Everything from the chain, a file or the person is shown with textContent, never as HTML.
 
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
-import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
+import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
-import { TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
+import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
@@ -96,7 +96,19 @@ function formValues() {
   };
 }
 
+// Options that only test chains offer for now: switched off while mainnet is picked.
+const paused = () => !ALL_OPTIONS_ON_MAINNET && $('network').value === 'mainnet';
+
 function updateOptions() {
+  const off = paused();
+  for (const id of ['opt-team', 'opt-mint']) {
+    if (off) $(id).checked = false;
+    $(id).disabled = off;
+  }
+  if (off) $('lock-code').checked = true;
+  $('lock-code').disabled = off;
+  $('paused-note').textContent = off ? `⏸️ ${PAUSED_NOTE}` : '';
+  $('paused-note').hidden = !off;
   for (const [box, row] of Object.entries(OPTIONS)) $(row).hidden = !$(box).checked;
 }
 
@@ -251,6 +263,11 @@ $('review').addEventListener('click', () => {
   const { args, problems } = readLaunchForm(values);
   if (!values.token) problems.unshift('Token account: connect Kondor and pick the NEW account for the token.');
   else if (values.token === values.owner) problems.unshift('The token account and the owner must be two different accounts.');
+  try {
+    problems.push(...mainnetProblems(args, pickNetwork().network));
+  } catch (e) {
+    problems.push(e.message);
+  }
   if (!state.bytecode) problems.unshift('The token code did not load. Reload the page.');
   if (problems.length) {
     say('launch-status', problems.join(' '), 'bad');

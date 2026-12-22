@@ -14,6 +14,7 @@ import { appButton, startApp } from './install.js';
 import { sectionsOf } from './topics.js';
 import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
 import { startRefLinks } from './ref-links.js';
+import { rankTools } from './search.js';
 
 // The menus, the footer and "More like this" show one entry per family of tabs (site/assets/families.js).
 const LISTED = oneEntryPerFamily(TOOLS);
@@ -92,12 +93,8 @@ export function moreLikeThis(tool, n = 6, tools = LISTED) {
   return out.slice(0, n);
 }
 
-/** Tools whose name or tagline holds every word of the query (for the search box). */
-export function searchTools(query, tools = TOOLS) {
-  const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return tools.filter((t) => words.every((w) => `${t.name} ${t.tagline}`.toLowerCase().includes(w)));
-}
+/** Tools for plain words typed in the search box, best match first (site/assets/search.js). */
+export const searchTools = (query, tools = TOOLS) => rankTools(query, tools, (t) => familyOf(t.id)?.name ?? '');
 
 /**
  * What the search box does with a query (Carl, 2026-12-11: "type a wallet or contract address into the search bar"):
@@ -149,8 +146,9 @@ function closeMenus(except) {
 
 function searchBox() {
   const box = make('div', { class: 'site-search', role: 'search' });
-  const input = make('input', { type: 'search', placeholder: 'Find a tool, or paste an address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
+  const input = make('input', { type: 'search', placeholder: 'Tool name or address…', 'aria-label': 'Find a tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
   const list = make('div', { class: 'site-search-results', hidden: true });
+  const status = make('span', { class: 'sr-only', role: 'status' }); // read out by a screen reader as you type
   const draw = () => {
     const shortcut = searchShortcut(input.value);
     const found = shortcut ? [] : searchTools(input.value).slice(0, 8);
@@ -160,7 +158,11 @@ function searchBox() {
         make('span', { class: 'site-icon', 'aria-hidden': 'true', text: shortcut.icon }),
         make('span', { class: 'site-link-text' }, make('strong', { text: shortcut.name }), make('span', { text: shortcut.tagline }))));
     }
-    if (input.value.trim() && !found.length && !shortcut) list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer words.' }));
+    if (input.value.trim() && !found.length && !shortcut) {
+      list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer or other words.' }),
+        make('a', { class: 'site-menu-item', href: href('contents/') }, '📑 See every tool'));
+    }
+    status.textContent = !input.value.trim() ? '' : shortcut ? shortcut.name : found.length ? `${found.length} ${found.length === 1 ? 'tool' : 'tools'} found. Press the down arrow to pick one.` : 'No tool matches.';
     // An empty box with a wallet connected offers "My profile".
     const mine = input.value.trim() ? null : myProfileShortcut(rememberedKoinos());
     if (mine) {
@@ -179,8 +181,24 @@ function searchBox() {
       if (first) location.href = first.href;
     }
   });
+  // Keyboard: the arrows walk through the results, Escape goes back to the box, "/" on any page jumps to it.
+  box.addEventListener('keydown', (e) => {
+    const links = [...list.querySelectorAll('a')];
+    if (list.hidden || !links.length) return;
+    const at = links.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(at + 1, links.length - 1)].focus(); }
+    if (e.key === 'ArrowUp' && at >= 0) { e.preventDefault(); (links[at - 1] ?? input).focus(); }
+    if (e.key === 'Escape' && at >= 0) { e.stopPropagation(); input.focus(); }
+  });
+  box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) list.hidden = true; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !input.offsetParent) return;
+    if (document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    input.focus();
+  });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) list.hidden = true; });
-  box.append(input, list);
+  box.append(input, status, list);
   return box;
 }
 
@@ -247,23 +265,20 @@ export function browserTabs(tools = TOOLS) {
 }
 
 /**
- * Tools for a search typed in the tool browser: words in the name, the tagline, the family, the group or the section
- * all count, plus any `extra` words per tool id (Home adds each tool's summary from tools.json).
+ * Tools for a search typed in the tool browser, best match first: plain words (search.js), the name, the tagline, the
+ * family, the group and the section all count, plus any `extra` words per tool id (Home adds each tool's summary from tools.json).
  */
 export function browserSearch(query, tools = TOOLS, extra = new Map()) {
-  const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
   const where = new Map();
   for (const g of menuOf(tools)) {
     for (const sec of g.sections) {
       for (const t of sec.tools) for (const id of [t.id, ...t.tabs.map((x) => x.id)]) where.set(id, `${g.label} ${sec.label}`);
     }
   }
-  const text = (t) => {
+  return rankTools(query, tools, (t) => {
     const f = familyOf(t.id);
-    return [t.name, t.tagline, f?.name, f?.tagline, where.get(t.id), extra.get(t.id)].filter(Boolean).join(' ').toLowerCase();
-  };
-  return tools.filter((t) => words.every((w) => text(t).includes(w)));
+    return [f?.name, f?.tagline, where.get(t.id), extra.get(t.id)].filter(Boolean).join(' ');
+  });
 }
 
 const SOON_LABELS = Object.freeze({ planned: 'Coming soon', building: 'Being built' });
@@ -354,7 +369,7 @@ export function toolBrowser({ start = 'popular', search = false, soon = [], hove
       const typed = q.toLowerCase().split(/\s+/).filter(Boolean);
       const soonFound = shortcut ? [] : soon.filter((t) => typed.every((w) => `${t.name} ${t.tagline} ${words.get(t.id) ?? ''}`.toLowerCase().includes(w)));
       if (shortcut) count.textContent = '';
-      else if (found.length + soonFound.length === 0) count.textContent = 'No tool matches. Try fewer words, or clear the search.';
+      else if (found.length + soonFound.length === 0) count.textContent = 'No tool matches. Try fewer or other words, or clear the search.';
       else count.textContent = `${found.length} ${found.length === 1 ? 'tool matches' : 'tools match'}${soonFound.length ? `, plus ${soonFound.length} coming soon` : ''}.`;
       results.replaceChildren(make('div', { class: 'tb-grid' },
         ...(shortcut ? [browserCard(shortcut)] : []),
@@ -403,7 +418,13 @@ function topBar(tool) {
   });
   // only a person's click closes menus: a page pressing its own Run button after Connect must not
   document.addEventListener('click', (e) => { if (e.isTrusted && !bar.contains(e.target)) closeMenus(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    // The focus goes back to what opened the menu, not to the top of the page.
+    const open = document.activeElement?.closest?.('.site-bar details[open]') ?? null;
+    closeMenus();
+    open?.querySelector('summary')?.focus();
+  });
   return bar;
 }
 
@@ -434,10 +455,13 @@ function toolFirst(main) {
   if (!intro) return;
   const side = [intro];
   const how = [...main.querySelectorAll(':scope > h2')].find((h) => /^How to use it/.test(h.textContent.trim()));
+  // The heading moves only with its steps. On a page whose steps are the tool itself (tabs), it stays above them.
   if (how) {
-    side.push(how);
+    const steps = [];
     let n = how.nextElementSibling;
-    while (n && (n.matches('ol.steps, p.notice.safe, p.mana-line, div.afp-cta'))) { side.push(n); n = n.nextElementSibling; }
+    while (n && (n.matches('ol.steps, p.notice.safe, p.mana-line, div.afp-cta'))) { steps.push(n); n = n.nextElementSibling; }
+    if (steps.some((x) => x.matches('ol.steps'))) side.push(how);
+    side.push(...steps);
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
   const about = make('details', { class: 'about-box', open: true },
@@ -485,6 +509,21 @@ function siteFooter() {
   return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
 }
 
+// Keyboard and screen readers: the first Tab on a page jumps past the menu, to the tool itself.
+function skipLink(main) {
+  const target = main.querySelector(':scope > .tool-main') ?? main;
+  target.id ||= 'main-content';
+  target.tabIndex = -1;
+  const link = make('a', { class: 'skip-link', href: `#${target.id}` }, 'Skip to the tool');
+  // Moves the focus only: the address may carry data after # (a gift link holds its key there), so it never changes.
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  });
+  return link;
+}
+
 // Phones: a table wider than the screen scrolls inside itself; say so above it (UX fix 24).
 export const SWIPE_HINT = 'Swipe sideways to see more →';
 function markWideTables(main) {
@@ -519,6 +558,7 @@ export function startShell() {
     if (tabs) header.append(tabs);
   }
   if (tool && main?.classList.contains('guide')) toolFirst(main);
+  if (main) document.body.prepend(skipLink(main));
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));
   if (footer) footer.prepend(siteFooter());

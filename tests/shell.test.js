@@ -40,12 +40,13 @@ test('moreLikeThis: next steps first, then the same group, never the tool itself
   assert.deepEqual(moreLikeThis(null), []);
 });
 
-test('searchTools matches every word in name or tagline, case ignored', () => {
+test('searchTools finds a tool by name in any case, and drops a word that fits nothing (more in tests/search.test.js)', () => {
   assert.deepEqual(searchTools(''), []);
   assert.deepEqual(searchTools('   '), []);
   const port = searchTools('PORTFOLIO');
   assert.ok(port.some((t) => t.id === 'portfolio'));
-  assert.deepEqual(searchTools('portfolio zzzzzz'), []);
+  assert.equal(searchTools('portfolio zzzzzz')[0].id, 'portfolio');
+  assert.deepEqual(searchTools('zzzzzz'), []);
 });
 
 test('shell writes text only (no innerHTML) and fetches nothing', () => {
@@ -88,7 +89,7 @@ test('UX fix 18: the home page has paths for checking a token, prices, the netwo
 
 test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons and the menu', () => {
   const css = read('site/assets/style.css');
-  assert.match(css, /nav\.wallet-tabs ul \{ flex-wrap: wrap;/);
+  assert.match(css, /nav\.wallet-tabs ul \{ display: grid; grid-template-columns: repeat\(3,/);
   assert.match(css, /button\.copy, \.copy-small, td \.copy-small \{ min-height: 44px;/);
   const shell = read('site/assets/shell.js');
   assert.match(shell, /SWIPE_HINT/);
@@ -142,6 +143,14 @@ test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to co
   }
 });
 
+test('keyboard: a skip link to the tool that never touches the address (a gift link holds its key after #)', () => {
+  const shell = read('site/assets/shell.js');
+  const link = shell.slice(shell.indexOf('function skipLink'), shell.indexOf('// Phones: a table wider'));
+  assert.match(link, /e\.preventDefault\(\);/);
+  assert.doesNotMatch(link, /location/);
+  assert.match(read('site/assets/style.css'), /:focus-visible \{ outline: 3px solid var\(--accent\)/);
+});
+
 test('a group page is the contents with ?group=<id>; anything else shows the whole table', () => {
   assert.equal(pickedGroup('?group=wallet')?.id, 'wallet');
   assert.equal(pickedGroup('?group=nope'), null);
@@ -192,4 +201,12 @@ test('Carl 2026-12-20: Mana Station is easy to find: Most used, its own Mana sec
   const home = read('site/index.html');
   assert.match(home, /<a class="spotlight mana-spot" href="\.\/mana-sponsor\/">/);
   assert.ok(home.indexOf('mana-spot') < home.indexOf('id="tool-browser"'), 'above the tool list');
+});
+
+test('every place that counts tools counts the same ones: the Home headline, the menu tabs and the table of contents groups (T1)', async () => {
+  const { toolTotals } = await import('../site/assets/registry.js');
+  const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
+  const { live } = toolTotals(registry);
+  assert.equal(TOOLS.length, live, 'site-map.js lists every live tool once');
+  assert.equal(menuOf().reduce((sum, g) => sum + g.count, 0), live, 'the groups add up to the headline');
 });

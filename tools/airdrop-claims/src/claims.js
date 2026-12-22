@@ -14,23 +14,26 @@ import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { checkUpgraderChoice, describeUpgrade, readUpgrade } from '../../kit/src/upgrade.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 
-export const TEMPLATE = 'koinos-tools-airdrop-claims/5';
+export const TEMPLATE = 'koinos-tools-airdrop-claims/6';
 // SHA-256 of contract/build/airdrop-claims.wasm (= contract/wasm.sha256; a test keeps them equal).
-export const CLAIMS_SHA256 = '0ddf78d0ed7b6b9bac032af016e267438991dcbe9abbb0b4eefa12929f71a3cf';
+export const CLAIMS_SHA256 = '856af71a04c034b960b96aad2e6f2219a8ce18ba678dd8162e1cd3a8f3fb9815';
 // Earlier builds this site published, so a contract running one is named, not just refused. None is on mainnet.
 // Builds 1 and 2 counted tokens already in the contract as a new airdrop's deposit and did not measure payouts
 // (audit AB-012, AB-013), so the pages no longer set up airdrops on them.
 // Build 3 could be uploaded over records planted by other code, with no set-up proof (audit AB-125).
 // Build 4 (/4) was sealed for good; build 5 (/5, Carl 2026-12-16) is the same contract with the shared upgrade rule
 // (tools/kit/src/upgrade.js), so the shared contract can be fixed openly. /4 was never deployed.
+// Build 6 (/6, audit 2026-12-21) takes a per-transaction busy lock in every action and reads an airdrop again after
+// the creator's authority check. /5 was never deployed.
 export const OLD_BUILDS = Object.freeze({
+  '0ddf78d0ed7b6b9bac032af016e267438991dcbe9abbb0b4eefa12929f71a3cf': Object.freeze({ build: 5, template: 'koinos-tools-airdrop-claims/5', usable: false, firstCome: true, upgradeRule: true }),
   '91d5389a4ce9d6130504a16cad7fbdb5e62e134bba13a11cde3c71eb2c85d125': Object.freeze({ build: 4, template: 'koinos-tools-airdrop-claims/4', usable: false, firstCome: true }),
   '97dda127b1b46c1913b07512519d8388c24bdf13b0859b5e6f0c51a674d1ee98': Object.freeze({ build: 3, template: 'koinos-tools-airdrop-claims/3', usable: false, firstCome: true }),
   e6ca7a496128a0ab69e7699b814067a029f7debf14d12971d99b1d9cd0dc9a8d: Object.freeze({ build: 2, template: 'koinos-tools-airdrop-claims/2', usable: false, firstCome: true }),
   cd206f85c6d68ae236a4cf61905ac14309c5920495022a5b4f3f97e38cf48b90: Object.freeze({ build: 1, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
   '60e2eea02823fc7d8441adef08108901013652e43ad599c0d57608c82e49494e': Object.freeze({ build: 0, template: 'koinos-tools-airdrop-claims/1', usable: false, firstCome: false }),
 });
-export const CURRENT_BUILD = Object.freeze({ build: 5, template: TEMPLATE, usable: true, firstCome: true, upgradeRule: true });
+export const CURRENT_BUILD = Object.freeze({ build: 6, template: TEMPLATE, usable: true, firstCome: true, upgradeRule: true });
 /** What this site knows about a claims contract build, by its code fingerprint (null = not ours). */
 export const buildOf = (sha) => (sha === CLAIMS_SHA256 ? CURRENT_BUILD : OLD_BUILDS[sha] ?? null);
 /** sha256 -> template of every usable build with the upgrade rule: the codes a claims contract may run, or be set up with. */

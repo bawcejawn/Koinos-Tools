@@ -30,6 +30,7 @@
     <section class="app-card link-card" id="link-card" aria-labelledby="link-title" hidden>
       <h2 id="link-title">Connected to <span id="link-name"></span></h2>
       <p>This tab is linked to <strong id="link-origin"></strong>. It can ask for your address and ask you to sign. Your key stays here: you check every request below and press Sign yourself.</p>
+      <p class="hint">Each time you come back to this tab, check the address bar still says <strong>pocket-signer.pages.dev</strong> before you type a key or password.</p>
       <p class="status" id="link-status" role="status"></p>
       <div id="back-box" hidden>
         <button id="back-to-site" type="button" class="big-button">Back to <span id="back-name"></span></button>
@@ -93,6 +94,7 @@
         <button id="copy-address" type="button" class="secondary copy-small">Copy address</button>
         <button id="disconnect" type="button" class="danger-button">Disconnect</button>
       </div>
+      <p class="status bad" id="backup-first" hidden>⚠️ New key made. Save its backup file now (below): until then its address is not shared or copied, because coins sent to it would be lost if this tab closes. Then you can save it with your fingerprint.</p>
       <p id="balance">Reading your balance…</p>
       <p class="hint" id="idle-note">Disconnects by itself after 5 minutes with no taps.</p>
       <div class="fingerprint-offer" id="fingerprint-box">
@@ -189,7 +191,7 @@
       <p>Pocket Signer is an extra way in for phone users, next to wallets such as Kondor and Koin Vault. It is free and open source (MIT), made by <a href="https://koinos-tools.pages.dev/" target="_blank" rel="noopener noreferrer">Koinos Tools</a>.</p>
     </details>
     <footer class="legal-links">
-      <p>By using Pocket Signer you agree to its <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>. It collects nothing about you: <a href="legal.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="legal.html#notices" target="_blank" rel="noopener noreferrer">Legal notices</a>. Free software, given as is, with no warranty. Not financial advice. (These open in a new tab; a minute away from this tab closes your open key.)</p>
+      <p>By using Pocket Signer you agree to its <a href="legal.html#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>. It collects nothing about you: <a href="legal.html#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="legal.html#notices" target="_blank" rel="noopener noreferrer">Legal notices</a>. Free software, given as is, with no warranty. Not financial advice. (These open in a new tab. If you stay away from this tab for more than a minute, your open key is wiped when you come back.)</p>
     </footer>
   </main>
   </div>

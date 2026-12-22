@@ -33,6 +33,7 @@ export const SHARED = [
   ['assets/topics.js', 'assets/topics.js'],
   ['assets/families.js', 'assets/families.js'],
   ['assets/ref-links.js', 'assets/ref-links.js'],
+  ['assets/search.js', 'assets/search.js'], // shell.js's search box; not drawn on the book's pages
   // shell.js imports the hub's app set-up (manifest, offline copy); it never runs on the book's pages
   ['assets/install.js', 'assets/install.js'],
   ['tools.json', 'tools.json'],
