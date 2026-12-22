@@ -31,6 +31,7 @@ import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.
 import { describeFamily, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, setUpSeen } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
+import { reportLine, sameCodeLine, sameCodeReport } from '../../report-scam/src/report-scam.js';
 import { activityReason, readTokenActivity } from '../../token-report-card/src/activity.js';
 
 export { MAINNET_CHAIN_ID, readChainId };
@@ -193,6 +194,14 @@ export function afpHoldersLink(token) {
 }
 
 // ---- the reasons, one check at a time (pure: no reads) ----
+
+/** Scam reports: a token with a checked report is always an F; the same rare code as a reported scam costs as much as any red reason. */
+export function reportedReason(knowledge, token, family = null) {
+  const report = knowledge.reports?.get(token);
+  if (report) return { id: 'reported', level: 'bad', fail: true, title: 'Reported as a scam', detail: `${reportLine(report)} Do not buy it, and never approve it to spend your other coins.` };
+  const copy = sameCodeReport(knowledge.scamCodes ?? new Map(), family, token);
+  return copy ? { id: 'reported', level: 'bad', title: 'It runs the same code as a reported scam', detail: `${sameCodeLine(copy)} Be very careful.` } : null;
+}
 
 /** Name: the token list. */
 export function nameReason(list, token, info) {
@@ -544,6 +553,7 @@ export async function reportCard({ url, token, network = 'mainnet', files = {}, 
   const card = {
     token, info, chainId, network, pools, held,
     reasons: [
+      reportedReason(knowledge, token, contract.audit),
       nameReason(knowledge.tokenList, token, info),
       codeReason(contract, launch),
       changesReason(contract, launch),
