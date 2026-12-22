@@ -372,10 +372,24 @@ $('pay-now').addEventListener('click', async () => {
     box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
-    await refreshPaid();
-    if (r.status === 'paid' && state.paid?.status !== 'paid') {
-      // The block holds the payment; the node's history has not caught up yet.
-      state.paid = { ...state.paid, status: 'paid', paid: r.paid };
+    try {
+      await refreshPaid();
+    } catch {
+      state.paid = null; // paid, but nobody could look: Pay stays off until Check has
+      say('paid-status', 'The payment is in its block, but the node did not answer the last look. Press Check again in a minute.', 'warn');
+      return;
+    }
+    if (state.paid.payments.some((p) => p.txId === r.transactionId)) return;
+    // The block holds the payment; the node's history has not caught up yet, so never ask for the same money again.
+    if (r.status === 'unpaid') {
+      state.paid = null;
+      say('paid-status', 'The payment is in its block, but the node did not say how much arrived. Press Check again in a minute.', 'warn');
+      return;
+    }
+    state.paid = { ...state.paid, status: r.status, paid: r.paid };
+    if (r.status === 'part') {
+      say('paid-status', `Part paid: ${formatAmount(r.paid, t.decimals)} of ${state.request.amount} ${t.symbol} so far (the token may keep a fee on each transfer).`, 'warn');
+    } else {
       say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (in block ${r.blockNumber}; the history list catches up in a minute).`, 'ok');
     }
   } catch (e) {

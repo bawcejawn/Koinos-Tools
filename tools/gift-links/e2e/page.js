@@ -126,6 +126,35 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
   });
 
   let link;
+  await t.test('the node takes a gift and loses its answer: the page says it was sent, and no Send button is left to give twice', async () => {
+    const { page, problems, context } = await open('?network=local', alice);
+    let sends = 0;
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const sent = JSON.parse(route.request().postData());
+      if (sent.method !== 'chain.submit_transaction' || sent.params.broadcast === false) return route.fallback();
+      sends += 1;
+      await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: sent.id, error: { code: -32603, message: 'rpc failed, context deadline exceeded' } }) });
+    });
+    await page.click('#connect');
+    await status(page, 'send-status', /Connected/);
+    await page.fill('#send-to', bob.getAddress());
+    await page.fill('#send-amount', '1.5');
+    await page.selectOption('#send-token-pick', 'other');
+    await page.fill('#send-token', KOIN);
+    await page.click('#send-check');
+    await page.waitForSelector('#send-preview:not([hidden])');
+    const before = await balance(bob.getAddress());
+    await page.click('#send-now');
+    await status(page, 'send-status', /^It was sent \(transaction 0x1220[0-9a-f]+\), but the result is not confirmed\. Look in your wallet history/);
+    assert.equal(await page.isVisible('#send-now'), false, 'one more press cannot give twice');
+    for (let i = 0; i < 30 && await balance(bob.getAddress()) === before; i += 1) await new Promise((r) => { setTimeout(r, 1000); });
+    assert.equal(await balance(bob.getAddress()) - before, 150000000n, 'it did arrive, once');
+    assert.equal(sends, 1);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   await t.test('Alice makes a gift: the link shows before Kondor signs, and the gift is listed under My gifts', async () => {
     const { page, problems, signed, context } = await open(`?network=local&contract=${G}`, alice);
     assert.match(await page.textContent('#where'), /local test chain/);

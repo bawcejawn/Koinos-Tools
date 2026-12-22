@@ -655,7 +655,8 @@ $('send-now').addEventListener('click', async () => {
     $('send-note').value = '';
     lookAgain();
   } catch (e) {
-    if (e?.unconfirmed) hidePreview(); // it may have gone out: no Send button here, so one more press can't give twice
+    // It may have gone out, or did: no Send button here, so one more press can't give twice.
+    if (e?.unconfirmed || step === 'confirm') hidePreview();
     say('send-status', describeError(e, step), e?.unconfirmed ? 'warn' : 'bad');
   } finally {
     state.busy = false;

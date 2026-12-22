@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { findPayment, readRequestLink } from '../src/request.js';
+import { findPayment, newRequestId, readRequestLink } from '../src/request.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PAGE_NODE = 'http://127.0.0.1:8280';
@@ -137,6 +137,36 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await page.waitForSelector('#contacts-row:not([hidden])');
     await page.selectOption('#contacts', sam.getAddress());
     assert.equal(await page.inputValue('#to'), sam.getAddress());
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('the node takes a payment and loses its answer: the page says it was sent, and Pay stays off until Check again', async () => {
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    const { page, problems, context } = await open(again.search, jo);
+    let sends = 0;
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const sent = JSON.parse(route.request().postData());
+      if (sent.method !== 'chain.submit_transaction' || sent.params.broadcast === false) return route.fallback();
+      sends += 1;
+      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: sent.id, error: { code: -32603, message: 'rpc failed, context deadline exceeded' } }) });
+    });
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    await page.click('#pay-now');
+    await page.waitForFunction(() => /^It was sent \(transaction 0x1220[0-9a-f]+\), but the result is not confirmed\. Press Check again in a minute/.test(document.getElementById('pay-status').textContent), null, { timeout: 60_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true, 'no second payment before looking');
+    for (let i = 0; i < 30 && !/✅ Paid/.test(await page.textContent('#paid-status')); i += 1) {
+      await new Promise((r) => { setTimeout(r, 1000); });
+      await page.click('#check');
+      await page.waitForFunction(() => !/Looking/.test(document.getElementById('paid-status').textContent));
+    }
+    assert.match(await page.textContent('#paid-status'), /✅ Paid: 2\.5 /);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    assert.equal(sends, 1);
     assert.deepEqual(problems, []);
     await context.close();
   });

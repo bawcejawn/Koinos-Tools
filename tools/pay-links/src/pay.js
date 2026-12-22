@@ -135,7 +135,7 @@ export async function payRequest({ provider, nodeUrl, signer, payer, request, ra
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
-  const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check in a minute: pay again only if it still says unpaid.' });
+  const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Press Check again in a minute: pay again only if it still says unpaid.' });
   onStep('confirm');
   // The node's account history can lag behind its blocks: look a few times, then fall back on the receipt.
   let after;

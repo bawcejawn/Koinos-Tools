@@ -92,7 +92,7 @@ test('the page sends a gift straight to a wallet by default; gift links are the 
   assert.match(app, /signer: kondorSigner\(g\.from, g\.token\), from: g\.from/);
   assert.match(app, /if \(state\.connected !== g\.from\) \{/, 'the wallet shown in the box is the one that sends');
   assert.match(app, /Once sent, it cannot be taken back\. Check the address\./);
-  assert.match(app, /if \(e\?\.unconfirmed\) hidePreview\(\);/, 'a lost answer never leaves the Send button for a second gift');
+  assert.match(app, /if \(e\?\.unconfirmed \|\| step === 'confirm'\) hidePreview\(\);/, 'a lost answer never leaves the Send button for a second gift');
   assert.match(app, /Not a verified token \(\$\{g\.token\}\): it may be fake or worthless\. Never follow links in its note\./);
   assert.match(app, /const symbol = m \? cleanNote\(m\.symbol, PAY_LIMITS\.symbol\)/);
   assert.match(page, /id="send-danger-ok"/);

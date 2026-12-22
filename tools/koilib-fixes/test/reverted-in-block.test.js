@@ -187,7 +187,7 @@ test('no tool sends through the escrow pipeline without that last look', () => {
 
 // Every one-press send, with the words its page shows and what they tell the person to look at first.
 const ONE_PRESS = {
-  'a payment': [SENDS['a payment'], payError, /Press Check in a minute: pay again only if it still says unpaid\.$/],
+  'a payment': [SENDS['a payment'], payError, /Press Check again in a minute: pay again only if it still says unpaid\.$/],
   'a gift': [SENDS['a gift'], giftError, /Look in your wallet history in a minute, before you send again: a second gift would be paid too\.$/],
   'a Proof of when stamp': [SENDS['a Proof of when stamp'], (e) => e.message, /Open the proof link in a minute before you stamp again\.$/],
   'an allowance cancel': [ALLOWANCE, allowanceError, /Press Check allowances again in a minute, before cancelling again\.$/],
@@ -231,8 +231,12 @@ test('a gift its block kept is done, even when the node dies before it says how 
 
 test('after a send nobody could confirm, the pages leave no button that would send a second time', () => {
   const page = (id) => readFileSync(new URL(`../../../site/${id}/app.js`, import.meta.url), 'utf8');
-  assert.match(page('gift-links'), /if \(e\?\.unconfirmed\) hidePreview\(\);/);
+  assert.match(page('gift-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) hidePreview\(\);/);
   assert.match(page('pay-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) state\.paid = null;/);
+  // paid, but the node's history lags: the amount from the block counts, so Pay never asks for the same money again
+  assert.match(page('pay-links'), /payments\.some\(\(p\) => p\.txId === r\.transactionId\)\) return;[\s\S]*?state\.paid = \{ \.\.\.state\.paid, status: r\.status, paid: r\.paid \};/);
+  // a stamp the block refused was sent and used Mana: never "raise the Mana limit"
+  assert.match(page('proof-of-when'), /const words = \(e\) => \(e\?\.revertedInBlock \? e\.message :/);
   assert.match(page('names'), /if \(e\?\.unconfirmed\) state\.checked = null;/);
   assert.match(page('proof-of-when'), /if \(e\?\.sentId\) \{[^}]*showLink\(e\.sentId\);/);
 });
