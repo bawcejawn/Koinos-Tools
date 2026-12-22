@@ -279,6 +279,18 @@ test('one line says what a station gives, and never promises Mana it can not pay
   assert.match(stationOffer({ ...base, open: { ...open, hourPct: 10, hour: hour - 1, usedHour: 10n * MANA } }, NOW), /^Any wallet can use/);
   assert.match(stationOffer({ ...base, open: { ...open, day: day - 1, usedDay: 100n * MANA } }, NOW), /^Any wallet can use/, 'yesterday does not count');
   assert.match(stationOffer({ ...base, openWallet: { wallet: B, day, usedDay: 60n * MANA } }, NOW), /has used its free 60 Mana for today/);
+  // The contract's own rules (openPays, senderPays): no second allowance on the day a plan ended, and Mana held for tickets.
+  assert.match(stationOffer({ ...base, plan: row({ mana_per_day: String(5n * MANA), until: String(NOW - 1), used_today: '1' }) }, NOW), /free play starts tomorrow/);
+  assert.match(stationOffer({ ...base, info: { ...base.info, bigOpen: 400n * MANA } }, NOW), /no Mana to give/);
+  const capped = { ...base.info, rules: { ...base.info.rules, freeDayCap: 50n * MANA, giftDayCap: 20n * MANA }, freeDay: day, freeUsed: 50n * MANA, giftUsed: 0n };
+  assert.match(stationOffer({ ...base, info: capped, plan: paid(5) }, NOW), /free Mana for today is used up/);
+  assert.match(stationOffer({ ...base, info: capped, plan: { ...paid(5), paid: true } }, NOW), /^Your wallet has 5 Mana a day here/, 'a bought plan does not share the free Mana');
+  assert.match(stationOffer({ ...base, info: capped, plan: row(gift) }, NOW), /^Your wallet has 5 Mana a day here/, 'gifts have a daily cap of their own');
+  assert.match(stationOffer({ ...base, info: { ...capped, giftUsed: 20n * MANA }, plan: row(gift) }, NOW), /used up/);
+  assert.match(stationOffer({ ...base, info: { ...capped, freeDay: day - 1 }, plan: paid(5) }, NOW), /^Your wallet has 5 Mana a day here/, 'yesterday does not count');
+  const { freePlayStop, waysToGetMana } = await import('../src/mana-sponsor.js');
+  assert.match(freePlayStop({ ...base, plan: paid(5) }, NOW), /its own Mana here, 5 Mana a day/);
+  assert.equal(waysToGetMana({ open, prices: [price], paused: true })[2].state, 'off');
 });
 
 test('the Check before you sign box says where the money goes on a /4 station', () => {

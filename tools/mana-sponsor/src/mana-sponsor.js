@@ -108,7 +108,7 @@ export function priceCard(p, token) {
 /** A price row that sells at least one plan length. */
 export const isSelling = (p) => Boolean(p?.active && (p.price1d > 0n || p.price7d > 0n || p.price30d > 0n));
 
-export function waysToGetMana({ open, prices = [], ownerShort = '', stop = '' } = {}) {
+export function waysToGetMana({ open, prices = [], ownerShort = '', stop = '', paused = false } = {}) {
   const selling = prices.filter(isSelling);
   const apps = open?.targets?.length ?? 0;
   return [
@@ -118,18 +118,37 @@ export function waysToGetMana({ open, prices = [], ownerShort = '', stop = '' } 
       ? { icon: '🌐', title: 'Free play', state: 'on', text: `Any wallet gets ${mana(open.walletDay)} a day free on ${apps} app contract${apps === 1 ? '' : 's'}, no sign-up. Just use the app.` }
       : { icon: '🌐', title: 'Free play', state: 'off', text: 'Off at this station: wallets must be on its list.' },
     { icon: '🎁', title: 'A free spot', state: 'ask', text: `The owner${ownerShort ? ` (${ownerShort})` : ''} can add your wallet for free, or give you Mana as a gift.` },
-    selling.length
+    paused && selling.length
+      ? { icon: '🏷️', title: 'Buy a plan', state: 'off', text: 'Not while this station is paused.' }
+      : selling.length
       ? { icon: '🏷️', title: 'Buy a plan', state: 'on', text: `From ${selling.length === 1 ? 'one token' : `${selling.length} tokens`}: pick Mana a day and how long below.` }
       : { icon: '🏷️', title: 'Buy a plan', state: 'off', text: 'Not selling plans yet: the owner has not set prices.' },
   ];
 }
 
+/** What is left today for a wallet on the list, after the station's own daily caps for free wallets and gifts. */
+function listMana(plan, info, nowMs) {
+  const r = info?.rules ?? {};
+  const spent = info?.freeDay === Math.floor(nowMs / DAY_MS);
+  const under = (value, cap, used) => {
+    if (cap === undefined) return value;
+    const left = cap - (spent ? used ?? 0n : 0n);
+    return left <= 0n ? 0n : value < left ? value : left;
+  };
+  const base = plan.until === 0 || nowMs < plan.until ? plan.manaPerDay : 0n;
+  const gift = plan.giftUntil > nowMs ? plan.giftPerDay : 0n;
+  return (plan.paid ? base : under(base, r.freeDayCap, info?.freeUsed)) + under(gift, r.giftDayCap, info?.giftUsed);
+}
+
 /** Why this wallet gets no free Mana here right now, or '' when it does (or when open mode is off). */
-export function freePlayStop({ open, info, rc = 0n, openWallet = null } = {}, nowMs = Date.now()) {
+export function freePlayStop({ open, info, rc = 0n, openWallet = null, plan = null } = {}, nowMs = Date.now()) {
   if (info?.paused) return 'This station is paused: it pays for nothing right now.';
-  if (rc <= (info?.rules?.keepMana ?? 0n)) return 'This station has no Mana to give right now. Try again later.';
+  // (Mana held for big-upload tickets is not for anyone else.)
+  if (rc <= (info?.rules?.keepMana ?? 0n) + (info?.bigOpen ?? 0n)) return 'This station has no Mana to give right now. Try again later.';
   if (!open?.on) return '';
   if (openWallet?.blocked) return 'The owner stopped free Mana for your wallet.';
+  if (senderStatus(plan, nowMs) === 'active') return `Your wallet has its own Mana here, ${mana(limitToday(plan, nowMs))} a day: free play is for wallets without it.`;
+  if ((plan?.usedToday ?? 0n) > 0n) return 'Your wallet already used Mana from the station\'s list today: free play starts tomorrow.';
   const today = Math.floor(nowMs / DAY_MS);
   if ((open.day === today ? open.usedDay ?? 0n : 0n) >= (open.poolDay ?? 0n)) return 'Today\'s free Mana is used up here: more tomorrow.';
   if (open.hourPct > 0 && open.hour === Math.floor(nowMs / HOUR_MS) && (open.usedHour ?? 0n) >= (open.poolDay * BigInt(open.hourPct)) / 100n) return 'This hour\'s free Mana is used up here: more next hour.';
@@ -149,11 +168,12 @@ export function stationOffer({ open, prices = [], info, rc = 0n, plan = null, op
   if (senderStatus(plan, nowMs) === 'active') {
     const limit = limitToday(plan, nowMs);
     if (usedOfLimit(plan, nowMs) >= limit) return `Your wallet has used its ${mana(limit)} for today here. More tomorrow.`;
+    if (listMana(plan, info, nowMs) === 0n) return `The station's free Mana for today is used up. Your wallet has ${mana(limit)} a day here: more tomorrow.`;
     return `Your wallet has ${mana(limit)} a day here${plan.contracts?.length ? ', only for the contracts its owner picked' : ''}.`;
   }
   const buy = prices.some(isSelling) ? 'You can buy Mana by the day here.' : '';
   if (open?.on && open.targets?.length) {
-    const stop = freePlayStop({ open, info, rc, openWallet }, nowMs);
+    const stop = freePlayStop({ open, info, rc, openWallet, plan }, nowMs);
     if (stop) return `${stop} ${buy}`.trim();
     return `Any wallet can use ${mana(open.walletDay)} a day free here, in the apps this station covers.`;
   }

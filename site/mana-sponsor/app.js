@@ -283,6 +283,15 @@ function forgetWallet() {
   $('me').replaceChildren(li(me() ? 'Reading what the station gives this wallet…' : 'Connect your wallet to see what the station gives it.'));
 }
 
+// The owner's forms and wallet list are one station's: gone until the next one is read.
+function forgetOwner() {
+  $('owner-tools').hidden = true;
+  $('owner-only').hidden = false;
+  $('accept-row').hidden = true;
+  $('senders').replaceChildren();
+  $('senders-title').textContent = 'Wallets on the station';
+}
+
 // No station on screen (a failed read, another network): nothing of the last one stays to be quoted or bought.
 function forgetStation() {
   state.read = null;
@@ -293,6 +302,7 @@ function forgetStation() {
   for (const sel of ['plan-token', 'big-token']) $(sel).replaceChildren(option('', 'Pick a station first'));
   $('prices').replaceChildren();
   $('ways').replaceChildren();
+  forgetOwner();
   state.offer = '';
   showStationWait('');
   showOffer();
@@ -339,8 +349,7 @@ async function openStation({ asked = false } = {}) {
     state.read = null;
     state.prices = [];
     $('big-token').replaceChildren(option('', 'Reading the prices…'));
-    $('owner-tools').hidden = true;
-    $('accept-row').hidden = true;
+    forgetOwner();
     fillAppHelp();
     updateTotal();
     showOffer();
@@ -411,7 +420,7 @@ async function openStation({ asked = false } = {}) {
     state.offer = exitOnly || read.allowanceWarning ? '' : stationOffer({ open, prices: read.prices, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet });
     showOffer();
     const owner = read.info.owner;
-    $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, stop: freePlayStop({ open, info: read.info, rc, openWallet: mineRead?.openWallet }), ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
+    $('ways').replaceChildren(...waysToGetMana({ open, prices: read.prices, paused: read.info.paused, stop: freePlayStop({ open, info: read.info, rc, plan: mineRead?.plan, openWallet: mineRead?.openWallet }), ownerShort: owner ? `${owner.slice(0, 6)}…${owner.slice(-4)}` : '' }).map(wayCard));
     updateTotal();
     if (mineRead) {
       const { plan, ticket, openWallet } = mineRead;
@@ -750,11 +759,14 @@ const FEE_PCT = `${Number(FEE_BPS) / 100}%`;
 async function updateTotal() {
   try { await showTotal(); } catch { $('plan-total').textContent = '-'; $('plan-total-detail').textContent = ''; }
 }
+let totalSeq = 0;
 async function showTotal() {
+  const seq = ++totalSeq;
   const row = (state.prices ?? []).find((p) => p.token === $('plan-token').value && isSelling(p)) ?? null;
   let manaPerDay = 0n;
   try { manaPerDay = $('plan-mana').value.trim() ? manaUnits($('plan-mana').value, 'Mana a day') : 0n; } catch { manaPerDay = -1n; }
   const t = row ? await tokenInfo(row.token) : null;
+  if (seq !== totalSeq) return; // typed again, or another station, meanwhile
   // A token that did not answer has no known decimals: no total rather than a number with no unit.
   const total = manaPerDay < 0n ? { ok: false, text: 'Mana a day: a number, like 10.' }
     : row && !t ? { ok: false, text: 'The token did not load: the station will quote the price before you sign.' }

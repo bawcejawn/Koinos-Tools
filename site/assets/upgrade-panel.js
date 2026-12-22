@@ -62,6 +62,7 @@ export function mountUpgradePanel(root, opts) {
   root.replaceChildren(status, owner, offered, result);
   let last = null; // { address, u }: the state read last, and the contract it belongs to
   let reads = 0;
+  let drawn = null; // the contract the box was last about
 
   async function newestCode() {
     const res = await fetch(opts.codeUrl);
@@ -76,6 +77,11 @@ export function mountUpgradePanel(root, opts) {
     const address = opts.contract();
     const seq = ++reads;
     last = null;
+    if (address !== drawn) { // another contract: what was typed or done for the last one says nothing about it
+      drawn = address;
+      sealInput.value = offerInput.value = '';
+      if (!busy.on) result.textContent = '';
+    }
     owner.hidden = true;
     offered.hidden = true;
     if (!address) {
@@ -111,6 +117,8 @@ export function mountUpgradePanel(root, opts) {
     try {
       // Everything below is for this one contract, whatever is picked on the page while the wallet is open.
       const address = opts.contract();
+      const provider = opts.provider();
+      const network = opts.network();
       const u = last && last.address === address ? last.u : await refresh();
       if (!u || !address || opts.contract() !== address) throw new Error('Pick the contract first.');
       const signerAddress = action === 'accept' ? u.offeredUpgrader : u.upgrader;
@@ -124,7 +132,7 @@ export function mountUpgradePanel(root, opts) {
       if (action === 'offer') extra.upgrader = offerInput.value.trim();
       if (action === 'seal' && sealInput.value.trim() !== 'SEAL') throw new Error('Type SEAL in the box first: sealing can never be undone.');
       const r = await sendUpgradeAction({
-        provider: opts.provider(), signer: opts.signerFor(signerAddress), contract: address, abi: opts.abi, network: opts.network(),
+        provider, signer: opts.signerFor(signerAddress), contract: address, abi: opts.abi, network,
         action, codes: opts.codes, ...extra,
         onStep: (s) => {
           result.className = 'result';
@@ -132,7 +140,8 @@ export function mountUpgradePanel(root, opts) {
         },
       });
       result.className = 'result ok';
-      result.textContent = `Done (block ${r.blockNumber}).`;
+      result.textContent = `Done for ${address} (block ${r.blockNumber}).`;
+      sealInput.value = '';
       await refresh();
     } catch (e) {
       // After a send, the words come from the sender itself: "check your internet, try again" would invite a second one.

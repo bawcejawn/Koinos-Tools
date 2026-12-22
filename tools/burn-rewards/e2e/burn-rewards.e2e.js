@@ -73,13 +73,20 @@ test('burn and block reward page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(mine, /About [\d.,]+ KOIN a day at first\.Over a year: about [\d.,]+ KOIN if you never burn again, or [\d.,]+ KOIN/);
     assert.match(mine, /blocks a day|a block about every/);
     assert.match(mine, /lowers your most Mana by 10,000 Mana/);
+    // What matters before burning is in sight, not in "How this is worked out" (Carl's rule, 2026-12-22).
+    const inSight = () => page.$$eval('#mine > p', (ps) => ps.map((p) => p.textContent).join(' '));
+    assert.match(await inSight(), /VHP that makes no blocks never turns back/);
+    assert.match(await inSight(), /lowers your most Mana by 10,000 Mana/);
+    assert.match(await inSight(), /a computer running all the time/);
+    assert.doesNotMatch(mine, /null|undefined/);
     const own = mine.match(/about ([\d.,]+) KOIN if you never/)[1];
     await page.click('#more-choices > summary');
     await page.selectOption('#how', 'pool');
     await page.fill('#fee', '10');
     await page.click('#calc button[type=submit]');
     const pooled = await page.textContent('#mine');
-    assert.match(pooled, /After the pool's 10.00% fee/);
+    assert.match(await inSight(), /after the pool's 10.00% fee/);
+    assert.doesNotMatch(pooled, /null|undefined/);
     assert.ok(Number(pooled.match(/about ([\d.,]+) KOIN if you never/)[1].replace(/,/g, '')) < Number(own.replace(/,/g, '')));
     await page.fill('#fee', '150');
     await page.click('#calc button[type=submit]');

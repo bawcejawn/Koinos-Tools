@@ -46,7 +46,7 @@ const quote = async (price) => { await late('quote'); if (window.set.refuse) thr
 export const quotePlan = () => quote(20000000n);
 export const quoteBigUpload = () => quote(30000000n);
 export async function buildOwnerOperation(...args) { await late('build'); return R.buildOwnerOperation(...args); }
-export async function sendStationOperations(o) { window.sent.push({ by: o.signer.getAddress(), station: o.station }); return { transactionId: '0x12' }; }
+export async function sendStationOperations(o) { await late('send'); window.sent.push({ by: o.signer.getAddress(), station: o.station }); return { transactionId: '0x12' }; }
 `;
 const LOCK = `export * from './lock.js?real';
 export async function readToken(provider) {
@@ -56,7 +56,7 @@ export async function readToken(provider) {
 const UPGRADE = `export * from './upgrade.js?real';
 export async function readUpgrade({ contract }) { await new Promise((r) => setTimeout(r, window.slow['upgrade ' + contract] ?? 0)); return { contract, upgrader: '${OWNER}' }; }
 export const describeUpgrade = (u) => ({ level: 'info', text: 'Upgrades of ' + u.contract });
-export async function sendUpgradeAction(o) { window.upgraded.push(o.contract); return { blockNumber: 1 }; }`;
+export async function sendUpgradeAction(o) { window.upgraded.push(o.contract + ' ' + o.network); return { blockNumber: 1 }; }`;
 const WALLET = `export * from './wallet.js?real';
 export const walletReady = () => true;
 export const kondorAccounts = async () => [{ address: '${OWNER}', name: 'one' }, { address: '${OTHER}', name: 'two' }];
@@ -136,10 +136,12 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
       const plain = await open({ set });
       await ask(plain);
       await plain.waitForFunction(() => !document.getElementById('sign').disabled);
+      await plain.evaluate(() => { window.slow.send = 300; });
       await press(plain, 'sign');
+      await plain.evaluate(() => { document.getElementById('sign').disabled = false; });
       await press(plain, 'sign');
       await plain.waitForFunction(() => window.sent.length > 0);
-      await plain.waitForTimeout(200);
+      await plain.waitForTimeout(500);
       assert.deepEqual(await plain.evaluate(() => window.sent), [{ by: OWNER, station: A }], 'pressing Sign twice sends once');
       assert.deepEqual(plain.errors, []);
       await plain.close();
@@ -228,6 +230,7 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
     await page.waitForTimeout(200);
     assert.equal(await page.textContent('#plan-total'), '-');
     assert.ok(await page.isHidden('#owner-tools'));
+    assert.equal(await page.textContent('#senders'), '');
     assert.doesNotMatch(await page.textContent('#app-prompt'), new RegExp(A));
     await page.waitForTimeout(1600);
     assert.match(await page.textContent('#senders-title'), /\(0\)/);
@@ -245,7 +248,24 @@ test('Mana Station page: late answers', { timeout: 10 * 60_000 }, async (t) => {
       panel.querySelector('[data-upgrade-action=seal]').click();
     });
     await page.waitForFunction(() => window.upgraded.length > 0);
-    assert.deepEqual(await page.evaluate(() => window.upgraded), [A]);
+    assert.deepEqual(await page.evaluate(() => window.upgraded), [`${A} mainnet`]);
+    // Another station and network picked while the build file loads: the action stays with the station it was pressed for.
+    await fill(page, { station: A });
+    await press(page, 'look');
+    await page.waitForTimeout(300);
+    await page.route('**/mana-sponsor.wasm', async (route) => { await new Promise((r) => setTimeout(r, 500)); await route.continue(); });
+    await page.evaluate(() => { window.upgraded = []; document.querySelector('[data-upgrade-action=announce]').click(); });
+    await page.waitForTimeout(100);
+    await CHANGES.network(page);
+    await page.waitForFunction(() => window.upgraded.length > 0);
+    assert.deepEqual(await page.evaluate(() => window.upgraded), [`${A} mainnet`]);
+    await page.evaluate(() => { const n = document.getElementById('network'); n.value = 'mainnet'; n.dispatchEvent(new Event('change', { bubbles: true })); });
+    await ready(page);
+    await page.evaluate(() => { document.querySelector('#upgrade-panel input[placeholder="type SEAL"]').value = 'SEAL'; });
+    await openB(page);
+    await page.waitForFunction((b) => document.getElementById('upgrade-panel').textContent.includes(`Upgrades of ${b}`), B);
+    assert.equal(await page.inputValue('#upgrade-panel input[placeholder="type SEAL"]'), '', 'SEAL typed for one station never counts for the next');
+    assert.doesNotMatch(await page.textContent('#upgrade-panel'), /Done/);
     await page.evaluate((a) => { window.slow[`upgrade ${a}`] = 900; }, A);
     await fill(page, { station: A });
     await press(page, 'look');
