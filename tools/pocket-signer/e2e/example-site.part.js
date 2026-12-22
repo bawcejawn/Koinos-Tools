@@ -151,6 +151,7 @@ test('Pocket Signer from a small example site (A Few Pools / Knode Games style)'
     const box = await readBox();
     assert.equal(box.headline, 'Swap 1 KOIN for at least 0.00004242 VHP, on A Few Pools. The coins go to you.');
     assert.equal(box.open, false, 'nothing to warn about: the details stay folded');
+    assert.match(await popup.textContent('#verdict'), /Still check the amounts and addresses above\.$/, 'the sentence is above the verdict');
     assert.ok(await popup.isVisible('#check-headline'));
     assert.ok(await popup.isHidden('#check-ops'), 'raw fields folded away');
     const ops = await popup.textContent('#check-ops');
