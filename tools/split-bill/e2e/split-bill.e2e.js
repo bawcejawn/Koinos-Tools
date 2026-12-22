@@ -70,6 +70,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('split a bill: shares add up, one link, nothing signed', async () => {
     const state = koinOnly();
     const { page, errors, dialogs } = await open(base, state);
+    await page.click('#koin-bill > summary');
     await page.fill('#to', JO);
     await page.fill('#total', '100');
     await page.fill('#note', 'Pizza <b>Friday</b>');
@@ -98,6 +99,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#calc-total', '100');
     await page.fill('#calc-tip', '15');
     await page.fill('#calc-people', '3');
+    assert.deepEqual(await page.locator('#look-shares li span').allTextContents(), ['38.34', '38.33', '38.33'], 'each share shows while typing');
     await page.click('#calc-go');
     await page.waitForSelector('#calc-result:not([hidden])');
     assert.deepEqual(await page.locator('#calc-shares li').allTextContents(), ['Person 1 pays 38.34', 'Person 2 pays 38.33', 'Person 3 pays 38.33']);
@@ -142,6 +144,7 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('mistakes get a plain message', async () => {
     const { page } = await open(base, koinOnly());
+    await page.click('#koin-bill > summary');
     await page.fill('#to', JO);
     await page.fill('#total', '10');
     await page.fill('#people', 'Sam: 20\nLee');

@@ -134,9 +134,17 @@ $('split').addEventListener('click', async () => {
 
 // ---- open a bill ----
 
+// Someone who opens a bill came to pay their share: the bill is all they see.
+function showBillFirst() {
+  $('calc').hidden = true;
+  $('make').hidden = true;
+  $('koin-bill').open = true;
+  $('koin-bill').querySelector('summary').hidden = true;
+}
+
 async function openBill(bill) {
   state.bill = bill;
-  $('make').hidden = true;
+  showBillFirst();
   $('bill').hidden = false;
   say('bill-status', 'Reading the chain…');
   try {
@@ -208,7 +216,7 @@ fillContacts();
 readBillLink(params)
   .then((bill) => (bill ? openBill(bill) : null))
   .catch((error) => {
-    $('make').hidden = true;
+    showBillFirst();
     $('bill').hidden = false;
     say('bill-status', `${error.message} Ask for a new link.`, 'bad');
   });

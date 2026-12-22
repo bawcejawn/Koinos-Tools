@@ -120,8 +120,8 @@ ui.file.addEventListener('change', async () => {
 ui.review.addEventListener('click', () => {
   resetReview();
   try {
-    if (!state.address) throw new Error('Connect your wallet first (step 1).');
-    if (!state.sha) throw new Error('Pick your file first (step 2).');
+    if (!state.address) throw new Error('Connect your wallet first (step 2).');
+    if (!state.sha) throw new Error('Pick your file first (step 1).');
     if (state.address === STAMP_TO) throw new Error('This wallet is the stamp address itself: stamp from another wallet.');
     const lines = describeStamp({ from: state.address, sha: state.sha, fileName: state.fileName });
     ui.reviewLines.replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));

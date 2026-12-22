@@ -20,6 +20,7 @@
   <meta name="description" content="What happened to a Koinos wallet, newest first, in plain words: sent, received, swapped, allowed, failed. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -55,7 +56,9 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="wallet-history" aria-label="Your wallet"></nav>
-    <h2>Read a wallet's history</h2>
+    <h2>What happened in your wallet?</h2>
+    <div class="try-it">
+    <div>
     <div class="form">
       <label for="owner">Wallet address</label>
       <div class="row">
@@ -75,6 +78,14 @@
           <input id="custom-url" type="url" placeholder="https://..." autocomplete="off" spellcheck="false">
         </div>
       </details>
+    </div>
+    </div>
+    <figure class="sample" data-until="results" aria-label="Example sentences, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <ul class="look-story"><li><span aria-hidden="true">⬇️</span><span><strong>Got 25 KOIN</strong> from @sam, with the note "Bread for Friday"</span></li>
+        <li><span aria-hidden="true">🔁</span><span><strong>Swapped 100 KOIN</strong> for 12 UP on A Few Pools</span></li>
+        <li><span aria-hidden="true">✋</span><span><strong>Let a contract spend</strong> up to 50 KOIN</span></li></ul>
+    </figure>
     </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 

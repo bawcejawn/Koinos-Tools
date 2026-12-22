@@ -20,6 +20,7 @@
   <meta name="description" content="How much Mana a Koinos wallet has, what common actions cost, and when it will be full again.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -48,12 +49,14 @@
     <ol class="steps">
       <li>Paste a Koinos address (starts with <strong>1</strong>), or type how much KOIN you have.</li>
       <li>Press <strong>Show Mana</strong>.</li>
-      <li>Read Mana now and when it is full. The table shows how many of each action you can do.</li>
+      <li>The first line says how many sends you have left. Open <strong>What each action costs</strong> for the rest.</li>
       <li>Planning? Use <strong>How much KOIN do I need?</strong> below.</li>
     </ol>
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing.</p>
 
-    <h3>Your Mana</h3>
+    <h2>How much can you do right now?</h2>
+    <div class="try-it">
+    <div>
     <form id="lookup" class="form">
       <label for="who">Koinos address, or an amount of KOIN</label>
       <div class="row">
@@ -61,10 +64,18 @@
         <button id="show-mana" type="submit">Show Mana</button>
       </div>
     </form>
+    </div>
+    <figure id="look" class="sample" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big">You can send KOIN about 40 times right now.</p>
+      <p>Your Mana is 80% full. Full again in 1 day.</p>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
     <div id="summary"></div>
 
-    <h3>What things cost</h3>
+    <details id="costs-box">
+    <summary>What each action costs, and how many you can do</summary>
     <p id="costs-note" class="hint"></p>
     <table>
       <thead><tr><th>Action</th><th>Typical (Mana)</th><th>Up to (Mana)</th><th>You can do now</th><th>Next one ready</th></tr></thead>
@@ -79,8 +90,10 @@
       </div>
       <p id="custom-note" class="hint" aria-live="polite"></p>
     </form>
+    </details>
 
-    <h3>How much KOIN do I need?</h3>
+    <details id="plan-box">
+    <summary>How much KOIN do I need?</summary>
     <form id="plan" class="form">
       <label for="plan-kind">Action</label>
       <select id="plan-kind"></select>
@@ -91,6 +104,7 @@
       </div>
     </form>
     <p id="plan-answer" class="result" aria-live="polite"></p>
+    </details>
 
     <details>
       <summary>For developers</summary>

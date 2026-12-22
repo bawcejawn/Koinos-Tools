@@ -20,6 +20,7 @@
   <meta name="description" content="Ask for a KOIN or token payment with a link or QR code. The payer checks a preview and pays in their own wallet; the page shows paid or not paid from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -65,8 +66,9 @@
       <p class="actions"><button id="connect" type="button" class="secondary">Connect Kondor</button> <span class="hint">Fills in your address to get paid, or lets you pay a link.</span></p>
 
       <section id="make" class="panel">
-        <h2>Make a link</h2>
-        <div class="form">
+        <h2>How much should they pay you?</h2>
+        <div class="try-it">
+        <div class="form" id="link-form">
           <label for="to">Who gets paid (an address or an @name)</label>
           <input id="to" type="text" data-wallet-fill="koinos" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
           <div id="contacts-row" hidden>
@@ -88,6 +90,16 @@
           <label for="note">Note (optional, stays in the link)</label>
           <input id="note" type="text" placeholder="Bread for Friday" autocomplete="off" maxlength="120">
           <button id="make-link" type="button">Make my link</button>
+        </div>
+        <figure id="look" class="sample live" data-until="made" data-typed="What they will see" aria-label="What the person who pays will see">
+          <figcaption class="sample-tag">Example of what they see</figcaption>
+          <p id="look-big" class="sample-big"></p>
+          <p id="look-to"></p>
+          <p id="look-note"></p>
+          <div class="look-qr"><span aria-hidden="true">🔳</span><span>Your link and a QR code to scan come with it.</span></div>
+          <span class="look-button">Pay</span>
+          <p class="hint">Opening your link shows them <strong>Paid</strong> or <strong>Not paid yet</strong>, so you both know.</p>
+        </figure>
         </div>
         <p id="make-status" class="result" role="status" aria-live="polite"></p>
         <div id="made" class="answer good" hidden>
@@ -131,8 +143,8 @@
       </details>
     </section>
 
-    <section id="qr-any-card" class="app-card">
-      <h2>A QR code for any link or text</h2>
+    <details id="qr-any-card" class="app-card">
+      <summary><strong>A QR code for any link or text</strong>: a menu, a website, a note</summary>
       <p class="hint">A menu, your website, a Wi-Fi note: anything people should open with their phone camera. No wallet needed.</p>
       <div class="form">
         <label for="qr-any-text">Link or text</label>
@@ -146,7 +158,7 @@
         <p class="actions"><a id="qr-any-download" href="#" download="qr-code.png">Save the QR code</a></p>
       </div>
       <p class="hint">Want to get paid in KOIN? <a href="#make">Make a Pay me link</a> above: its QR code asks for an exact amount.</p>
-    </section>
+    </details>
 
     <h2>Code example</h2>
     <p>Make a payment link from your own shop or bot, and check whether it was paid (Node.js 22 or a browser).</p>

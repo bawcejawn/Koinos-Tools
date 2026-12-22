@@ -22,6 +22,7 @@ import { loadSiteFiles, readTokenInfo } from '../lib/tools/wallet-scanner/src/sc
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { anyTyped, live, plainAmount, shortAddress } from '../assets/live.js';
 import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
@@ -690,6 +691,7 @@ async function showGot() {
   // On mainnet anyone can make a "token" and send it with a gift note: only KOIN and verified tokens look like gifts.
   const mainnet = $('network').value === 'mainnet';
   const verified = mainnet ? new Set([KOIN_MAINNET, ...await verifiedList()]) : null;
+  if (r.gifts.length) $('got-box').open = true;
   $('got-list').replaceChildren(...r.gifts.slice(0, 50).map((g) => {
     const m = metas[g.token];
     const symbol = m ? cleanNote(m.symbol, PAY_LIMITS.symbol) || '?' : '?';
@@ -711,6 +713,17 @@ async function showGot() {
   const more = r.complete ? '' : ` (in your newest ${r.searched} history entries)`;
   say('got-status', r.gifts.length ? `${r.gifts.length} gift${r.gifts.length === 1 ? '' : 's'}${more}. They are already in your wallet.` : `No gifts yet${more}.`, r.gifts.length ? 'ok' : '');
 }
+// The gift filling in beside the form. A picture only: "Send gift" checks the real one and shows what you sign.
+live($('send-form'), $('look'), () => {
+  const typed = anyTyped('send-to', 'send-amount', 'send-note');
+  const symbol = $('send-token-pick').value === 'KOIN' ? 'KOIN' : 'your token';
+  $('look-big').textContent = `${typed ? plainAmount($('send-amount').value) ?? '…' : '20'} ${symbol}`;
+  $('look-to').textContent = `for ${typed ? shortAddress($('send-to').value.trim()) || '…' : '@ana'}`;
+  const note = typed ? $('send-note').value.trim() : 'Happy birthday!';
+  $('look-note').textContent = note ? `“${note}”` : '';
+  return typed;
+});
+
 $('got-show').addEventListener('click', () => showGot().catch((e) => say('got-status', plainError(e), 'bad')));
 
 // ---- start ----

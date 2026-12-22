@@ -17,6 +17,7 @@ import { addTimes } from '../lib/tools/wallet-history/src/history.js';
 import { readSystemAddress } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { anyTyped, live, plainAmount, shortAddress } from '../assets/live.js';
 import { kondorAccounts, lastAnswerFromMemory, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
@@ -115,6 +116,19 @@ $('make-link').addEventListener('click', async () => {
     state.busy = false;
     $('make-link').disabled = false;
   }
+});
+
+// The payment page filling in beside the form. A picture only: the real request is checked by "Make my link".
+live($('link-form'), $('look'), () => {
+  const typed = anyTyped('to', 'amount', 'note');
+  const symbol = $('token-pick').value === 'KOIN' ? 'KOIN' : 'your token';
+  const amount = typed ? plainAmount($('amount').value) : '50';
+  const to = typed ? shortAddress($('to').value.trim()) : '@sam';
+  const note = typed ? $('note').value.trim() : 'Bread for Friday';
+  $('look-big').textContent = `Pay ${amount ?? '…'} ${symbol}`;
+  $('look-to').textContent = `to ${to || '…'}`;
+  $('look-note').textContent = note ? `“${note}”` : '';
+  return typed;
 });
 
 function showLink(link, title) {

@@ -86,6 +86,8 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await page.selectOption('#send-token-pick', 'other');
     await page.fill('#send-token', KOIN);
     await page.fill('#send-note', 'Hi <b>Bob</b>, enjoy');
+    assert.equal(await page.textContent('#look-big'), '1.25 your token', 'the gift fills in while typing');
+    assert.equal(await page.textContent('#look-note'), '“Hi <b>Bob</b>, enjoy”');
     await page.click('#send-check');
     await page.waitForSelector('#send-preview:not([hidden])');
     const lines = await page.textContent('#send-lines');
@@ -106,6 +108,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const bobPage = await open('?network=local', bob);
     await bobPage.page.click('#connect');
     assert.equal(await bobPage.page.inputValue('#got-address'), bob.getAddress());
+    await bobPage.page.evaluate(() => { document.getElementById('got-box').open = true; });
     // the node's account history can lag its blocks by a minute or more: look again until it catches up
     for (let i = 0; i < 180; i += 1) {
       await bobPage.page.waitForFunction(() => !/Looking/.test(document.getElementById('got-status').textContent), null, { timeout: 60_000 });

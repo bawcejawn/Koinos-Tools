@@ -71,6 +71,7 @@ test('wallet-profile page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.locator('#producer-card').isVisible());
     assert.match(await page.textContent('#badges'), /Wallet[\s\S]*Block producer[\s\S]*Runs 1 contract/);
     assert.doesNotMatch(await page.textContent('#badges'), /You/);
+    assert.match(await page.getAttribute('#share-row button', 'data-copy-text'), new RegExp(`/wallet-profile/\\?address=${ME}$`), 'a link to share');
     assert.match(await page.textContent('#viewer-line'), /Read only/);
     const l = await links(page);
     assert.ok(l.some(([text, href]) => text === 'Open: Mana Station' && href === `../mana-sponsor/?station=${STATION}`));

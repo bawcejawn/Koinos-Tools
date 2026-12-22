@@ -20,6 +20,7 @@
   <meta name="description" content="Type or search any address to see its profile: KOIN, VHP, Mana and tokens, liquidity in A Few Pools and KoinDX pools, its @names, the Koinos Tools contracts it runs (with a link to manage each) and whether it makes blocks. Your own wallet gets buttons to act; everyone else's is read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -54,10 +55,21 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
 
     <section aria-label="Wallet profile">
+      <h2>What do others see when they look at your wallet?</h2>
+      <div class="try-it">
+      <div>
       <div class="form">
-        <label for="address">Koinos address</label>
+        <label for="address">Any Koinos address</label>
         <input id="address" data-wallet-cta data-wallet-run="check" data-wallet-fill="koinos" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button id="check" type="button">Show profile</button>
+      </div>
+      </div>
+      <figure class="sample" data-until="result" aria-label="An example profile, not a real wallet">
+        <figcaption class="sample-tag">Example, not your wallet</figcaption>
+        <p class="sample-big">@ana</p>
+        <p>One page about a wallet, with a link to share.</p>
+        <ul><li><strong>Holds</strong><span>2,500 KOIN, 600 VHP</span></li><li><strong>Pools</strong><span>KOIN / VHP</span></li><li><strong>Runs</strong><span>a poll, a Mana Station</span></li></ul>
+      </figure>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -73,6 +85,7 @@
           <h3 id="who"></h3>
           <p id="badges" class="profile-badges"></p>
           <p id="viewer-line" class="hint"></p>
+          <p id="share-row" class="actions"></p>
         </div>
         <div class="card" id="balance-card">
           <h3>Balance</h3>

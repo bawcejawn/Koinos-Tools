@@ -20,6 +20,7 @@
   <meta name="description" content="A one-line KOIN tip button for any website, stream page or README. Visitors pick an amount and tip in their own wallet, after a preview.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="supporters.js"></script>
@@ -58,8 +59,9 @@
     <section class="app-card">
       <p id="where" class="where good">Tips on <strong>Koinos mainnet</strong>, paid in the visitor's own Kondor wallet.</p>
       <section id="make" class="panel">
-        <h2>Make a tip button</h2>
-        <div class="form">
+        <h2>Where should your tips go?</h2>
+        <div class="try-it">
+        <div class="form" id="jar-form">
           <label for="to">Who gets the tips (an address or an @name)</label>
           <input id="to" type="text" data-wallet-fill="koinos-receiver" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="60">
           <div id="contacts-row" hidden>
@@ -81,6 +83,17 @@
             <input id="token" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
           </div>
           <button id="make-jar" type="button">Make my tip button</button>
+        </div>
+        <figure id="look" class="sample live" data-until="made" data-typed="Your button so far" aria-label="What visitors will see">
+          <figcaption class="sample-tag">Example button</figcaption>
+          <div class="look-site">
+            <div class="look-bar">Your website</div>
+            <div class="look-page"><span class="look-line"></span><span class="look-line short"></span>
+              <span id="look-button" class="look-button tip"></span></div>
+          </div>
+          <p>A visitor presses it and picks:</p>
+          <div id="look-amounts" class="look-pills"></div>
+        </figure>
         </div>
         <p id="make-status" class="result" role="status" aria-live="polite"></p>
         <div id="made" class="answer good" hidden>

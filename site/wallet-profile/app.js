@@ -82,6 +82,11 @@ function drawHead() {
   if (named || p.activity.blocks > 0) badges.push(el('span', { class: 'pill pill-live', text: named?.kind === 'pool' ? 'Block producer (pool)' : 'Block producer' }));
   if (p.owned.length) badges.push(el('span', { class: 'pill', text: `Runs ${p.owned.length} contract${p.owned.length === 1 ? '' : 's'}` }));
   $('badges').replaceChildren(...badges);
+  // The link opens this same page: only the public address is in it.
+  const link = new URL('./', location.href);
+  link.searchParams.set('address', p.address);
+  if (ui.network.value === 'local') link.searchParams.set('network', 'local');
+  $('share-row').replaceChildren(copyButton(link.href, 'Copy a link to this profile', 'secondary'));
 }
 
 function drawBalance(p) {

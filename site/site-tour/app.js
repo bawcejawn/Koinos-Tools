@@ -43,6 +43,15 @@ function stopBody(stop, n) {
   box.append(el('p', 'tour-count', `Stop ${n + 1} of ${STOPS.length}`));
   box.append(el('h3', null, `${stop.icon} ${stop.title}`));
   box.append(el('p', 'tour-says', stop.says));
+  if (stop.pic) {
+    const img = el('img', 'tour-pic');
+    img.src = `pics/${stop.id}.webp`;
+    img.alt = stop.pic;
+    img.width = 640;
+    img.height = 400;
+    img.loading = 'lazy';
+    box.append(img);
+  }
   const look = el('p', 'tour-look');
   look.append(el('strong', null, 'Look for: '), stop.look);
   box.append(look, tryLinks(stop));

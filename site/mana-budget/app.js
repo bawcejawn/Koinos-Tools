@@ -18,6 +18,7 @@ if (params.get('network') === 'local') {
 }
 if (params.get('address')) ui.address.value = params.get('address').slice(0, 40);
 if (/^[\d.]{1,14}$/.test(params.get('cost') ?? '')) ui.cost.value = params.get('cost');
+if (params.get('cost')) $('cost-box').open = true;
 
 function say(text, kind = '') {
   ui.status.textContent = text;
@@ -35,6 +36,7 @@ async function check() {
     if (cost <= 0n) throw new Error('The Mana one action uses must be more than 0.');
   } catch (e) {
     ui.check.disabled = false;
+    $('cost-box').open = true; // where the wrong number is
     return say(e.message, 'bad');
   }
   say('Reading the chain…');

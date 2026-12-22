@@ -20,6 +20,7 @@
   <meta name="description" content="Every buy, sell, swap, reward and payment of a Koinos wallet for one year, with the KOIN value of each swap, as a spreadsheet to give an accountant or import into a tax app like Koinly (read only). Koinos only: other chains are left to tax apps that already cover them.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -56,6 +57,9 @@
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain. It is not tax advice.</p>
 
     <section aria-label="Yearly tax report">
+      <h2>What did your wallet do this year?</h2>
+      <div class="try-it">
+      <div>
       <div class="form">
         <label for="address">Koinos wallet address</label>
         <input id="address" data-wallet-cta data-wallet-run="make" data-wallet-fill="koinos" type="text" placeholder="1... or @name" autocomplete="off" spellcheck="false" maxlength="40">
@@ -63,6 +67,14 @@
         <select id="year"></select>
         <label class="inline"><input id="skip-junk" type="checkbox" checked> Leave out junk tokens sent to this wallet</label>
         <button id="make" type="button">Make report</button>
+      </div>
+      </div>
+      <figure class="sample" data-until="result" aria-label="An example report, not a real wallet">
+        <figcaption class="sample-tag">Example, not your wallet</figcaption>
+        <p class="sample-big">42 rows for 2026</p>
+        <p>Ready for Koinly or a spreadsheet.</p>
+        <ul><li><strong>Swap</strong><span>100 KOIN for 12 UP</span></li><li><strong>Got paid</strong><span>+25 KOIN</span></li><li><strong>Sent</strong><span>5 KOIN to @sam</span></li><li><strong>Block reward</strong><span>+1.2 KOIN</span></li></ul>
+      </figure>
       </div>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
@@ -82,6 +94,8 @@
         <p class="hint">Koinly: Wallets, Add wallet, pick "Custom file" (or any wallet), Import from file, choose the Koinly file.
           It has no dollar prices: Koinly fills in the ones it knows, and marks the rest for you to check. Coins other than KOIN
           carry their Koinos address, so they are never mixed up with another coin of the same name.</p>
+        <p class="hint">The file follows Koinly's own published format. We have not tried it in a real Koinly account yet: check the first rows
+          after you import it, and use the spreadsheet if anything looks wrong.</p>
         <div class="table-wrap"><table id="rows-table" class="ticker">
           <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Type</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Value in KOIN</th><th scope="col">What happened</th></tr></thead>
           <tbody id="rows"></tbody>

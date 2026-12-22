@@ -20,6 +20,7 @@
   <meta name="description" content="Your A Few Pools and KoinDX pool shares, what they are worth now, and how they compare to just holding. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
@@ -47,7 +48,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Paste a wallet address (starts with <strong>1</strong>), or click <strong>Connect wallet</strong>.</li>
-      <li>Click <strong>Show positions</strong> and wait a few seconds.</li>
+      <li>Click <strong>Show my pool shares</strong> and wait a few seconds.</li>
       <li>Green means the pool beat holding, amber means holding would have been better.</li>
       <li>To add or take out liquidity, use A Few Pools.</li>
     </ol>
@@ -55,11 +56,14 @@
 
     <section class="viewer-app" aria-label="The tool">
     <nav class="wallet-tabs" data-current="liquidity-positions" aria-label="Your wallet"></nav>
-    <h2>See positions</h2>
+    <h2>How are my pool shares doing?</h2>
+    <p>Put tokens in a pool on A Few Pools or KoinDX? See what your share is worth now, and if just holding would have been better.</p>
+    <div class="try-it">
+    <div>
     <div class="form">
       <label for="owner">Wallet address</label>
       <input id="owner" data-wallet-cta data-wallet-run="show" type="text" data-wallet-fill="koinos" placeholder="1... or @name" spellcheck="false" autocomplete="off">
-      <button id="show" type="button">Show positions</button>
+      <button id="show" type="button">Show my pool shares</button>
       <details class="advanced">
         <summary>Advanced: network (default: Koinos mainnet)</summary>
         <label for="network">Network</label>
@@ -81,6 +85,14 @@
         </div>
       </details>
     </div>
+    </div>
+    <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
+      <figcaption class="sample-tag">Example, not your wallet</figcaption>
+      <p class="sample-big">Your share: 1,020 KOIN</p>
+      <p>Just holding the same tokens: 1,000 KOIN.</p>
+      <ul><li><strong>KOIN in it</strong><span>510</span></li><li><strong>UP in it</strong><span>61.4</span></li><li><strong>Your part of the pool</strong><span>0.8%</span></li></ul>
+    </figure>
+    </div>
     <p id="status" class="result" role="status" aria-live="polite"></p>
 
     <section id="results" hidden>
@@ -91,9 +103,9 @@
         <a class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a>
         <a href="https://afewpools.com/pools.html?ref=tools" target="_blank" rel="noopener noreferrer">Add or take out liquidity on A Few Pools</a>
       </p>
-      <p class="hint">KoinDX positions are managed on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
+      <p class="hint">KoinDX pool shares are managed on <a href="https://koindx.com" target="_blank" rel="noopener noreferrer">KoinDX</a>.</p>
       <ul id="notes" class="notes"></ul>
-      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show positions)</span></p>
+      <p><a id="share" href="#">Link to this view</a> <span class="hint">(fills in the address; it reads when you click Show my pool shares)</span></p>
     </section>
     </section>
 

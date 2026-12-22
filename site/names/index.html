@@ -20,6 +20,7 @@
   <meta name="description" content="Look up a Koinos @name or address, get a warning when a name looks like another one, and create your own free @name, signed in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -51,16 +52,21 @@
 
     <h2>How to use it</h2>
     <ol class="steps">
-      <li><strong>Look up:</strong> type an @name or address in the first box, press <strong>Look up</strong>, and use the address shown.</li>
-      <li><strong>Your own name:</strong> install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, press <strong>Connect Kondor</strong>, type a name and press <strong>Check name</strong>.</li>
+      <li><strong>Look up:</strong> pick <strong>Find who has a name</strong>, type an @name or address, press <strong>Look up</strong>, and use the address shown.</li>
+      <li><strong>Your own name:</strong> pick <strong>Get my own @name</strong>, install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, press <strong>Connect Kondor</strong>, type a name and press <strong>Check name</strong>.</li>
       <li>Press <strong>Create</strong>. Kondor opens twice: a free test run, then the real one (it says <code>mint</code>). Accept both.</li>
     </ol>
     <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (making an @name is one action) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Looking up only reads public data. Creating a name is signed in your own Kondor wallet, and you see it there before anything is sent.</p>
-    <p class="hint-inline">About to send to someone? The <a href="../address-book/">address check</a> also looks up @names,
-      and compares the address with the ones you saved.</p>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="find" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔎</span><strong>Find who has a name</strong><span>See the wallet behind an @name, or the names of a wallet</span></button>
+      <button type="button" class="path-tile" data-name="mine" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏷️</span><strong>Get my own @name</strong><span>So people can pay @you, not a long address</span></button>
+    </nav>
 
-    <h3>Look up a name or address</h3>
+    <div data-job="find">
+    <h3>Whose name is it?</h3>
+    <div class="try-it">
     <form id="lookup" class="form">
       <label for="q">@name or Koinos address</label>
       <div class="row">
@@ -68,11 +74,40 @@
         <button type="submit">Look up</button>
       </div>
     </form>
+    <figure id="look" class="sample live" aria-label="An example answer, not a real name">
+      <figcaption class="sample-tag">Example answer</figcaption>
+      <p class="sample-big">@ana</p>
+      <p>points to the wallet <strong>1AnaX7…k3Fq</strong></p>
+      <p>✓ Both public nodes agree.</p>
+    </figure>
+    </div>
     <p id="look-status" class="result" role="status" aria-live="polite"></p>
     <div id="look-result"></div>
+    <p class="hint-inline">About to send to someone? The <a href="../address-book/">address check</a> also looks up @names,
+      and compares the address with the ones you saved.</p>
+    </div>
 
-    <h3>Get your own @name</h3>
+    <div data-job="mine" hidden>
+    <h3>What name do you want?</h3>
+    <p id="where" class="where good"></p>
     <div class="form">
+      <label for="new-name">The name you want</label>
+      <div class="row">
+        <input id="new-name" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="check-name">Check name</button>
+      </div>
+      <div class="row">
+        <button type="button" id="connect" class="secondary">Connect Kondor</button>
+        <span id="connected" class="hint"></span>
+      </div>
+      <button type="button" id="create" disabled>Create</button>
+    </div>
+    <p id="create-status" class="result" role="status" aria-live="polite"></p>
+    <div id="create-warnings"></div>
+    <p class="hint">3 to 32 characters: small letters a-z, numbers, dots and dashes. Each word starts with a letter.
+      A name too close to an existing one (1 or 2 letters different) is refused by the contract.</p>
+    <details class="advanced">
+      <summary>Advanced: network (default: Koinos mainnet)</summary>
       <label for="network">Network</label>
       <select id="network">
         <option value="mainnet">Koinos mainnet</option>
@@ -87,21 +122,8 @@
         <label for="contract">Nicknames contract on that chain</label>
         <input id="contract" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
       </div>
-      <div class="row">
-        <button type="button" id="connect">Connect Kondor</button>
-        <span id="connected" class="hint"></span>
-      </div>
-      <label for="new-name">The name you want</label>
-      <div class="row">
-        <input id="new-name" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="40">
-        <button type="button" id="check-name" class="secondary">Check name</button>
-        <button type="button" id="create" disabled>Create</button>
-      </div>
-      <p class="hint">3 to 32 characters: small letters a-z, numbers, dots and dashes. Each word starts with a letter.
-        A name too close to an existing one (1 or 2 letters different) is refused by the contract.</p>
+    </details>
     </div>
-    <p id="create-status" class="result" role="status" aria-live="polite"></p>
-    <div id="create-warnings"></div>
 
     <details>
       <summary>For developers</summary>

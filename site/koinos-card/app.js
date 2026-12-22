@@ -4,9 +4,10 @@
 // the starter kit's read-only client (tools/kit/src/chain-read.js).
 
 import { createReader } from '../lib/tools/kit/src/chain-read.js';
-import { checkCard, cardLink, readCardLink, namesOnChain, payLink, groupedAddress, SITE_URL } from '../lib/tools/koinos-card/src/koinos-card.js';
+import { checkCard, cardLink, cleanLink, readCardLink, namesOnChain, payLink, groupedAddress, SITE_URL } from '../lib/tools/koinos-card/src/koinos-card.js';
 import { qrcode } from '../lib/qrcode-generator/qrcode.mjs';
 import { plainError } from '../assets/errors.js';
+import { anyTyped, live, typedOr } from '../assets/live.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -128,6 +129,45 @@ async function make() {
 }
 
 $('make-card').addEventListener('click', make);
+
+// The card filling in beside the form. A picture only: the real card is checked when "Make my card" is pressed.
+function lookLinks() {
+  const out = [];
+  for (const box of document.querySelectorAll('.link-input')) {
+    try {
+      if (box.value.trim()) out.push(cleanLink(box.value).label);
+    } catch {
+      // half typed: it shows once it is a whole link
+    }
+  }
+  return out;
+}
+
+let lookedAt = '';
+live($('card-form'), $('look'), () => {
+  const mine = anyTyped('address', 'name', 'bio') || lookLinks().length > 0;
+  $('look-card').className = `kcard kcard-${$('color').value}`;
+  $('look-name').textContent = typedOr('name', mine ? 'Koinos card' : "Sam's Bakery");
+  $('look-bio').textContent = typedOr('bio', mine ? '' : 'Fresh bread every Saturday. KOIN welcome!');
+  $('look-bio').hidden = !$('look-bio').textContent;
+  const address = $('address').value.trim();
+  const whole = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(address);
+  $('look-address').textContent = address ? groupedAddress(address) : 'Your address and its QR code go here';
+  if (address !== lookedAt) {
+    lookedAt = address;
+    $('look-qr').hidden = true;
+    // Only an address that passes the typo check gets a code: anyone could scan it off the screen.
+    if (whole) checkCard({ address }).then(() => { if (lookedAt === address) $('look-qr').hidden = !drawQr($('look-qr'), address); }).catch(() => {});
+  }
+  const links = mine ? lookLinks() : ['sams-bakery.example'];
+  $('look-links').hidden = links.length === 0;
+  $('look-links').replaceChildren(...links.map((text) => {
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('span'), { textContent: text }));
+    return li;
+  }));
+  return mine;
+});
 
 const network = $('network');
 if (params.get('network') === 'local') {

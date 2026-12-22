@@ -6,6 +6,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ADDRESS, DEFAULT_NODES, checkAvailable, cleanName, lookupEverywhere, nameProblem, nameWarnings, namesOf } from '../lib/tools/names/src/names.js';
 import { NETWORKS, createName, describeError } from '../lib/tools/names/src/create.js';
+import { jobs } from '../assets/live.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,11 @@ async function loadKnown() {
   }
 }
 
+const pickJob = jobs(document.querySelector('.paths.jobs'));
+
 async function lookup(text) {
+  pickJob('find');
+  $('look').hidden = true;
   const box = $('look-result');
   box.replaceChildren();
   box.className = '';
@@ -115,6 +120,7 @@ async function lookup(text) {
       box.append(el('p', {}, el('strong', { text: `Nobody has @${name}.` }), ' It can be yours.'));
       const get = el('button', { type: 'button', class: 'secondary', text: `Get @${name}` });
       get.addEventListener('click', () => {
+        pickJob('mine');
         $('new-name').value = name;
         $('create-warnings').replaceChildren();
         $('new-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -160,6 +166,8 @@ function updateRows() {
   const choice = $('network').value;
   $('custom-row').hidden = choice !== 'custom';
   $('contract-row').hidden = choice === 'mainnet';
+  $('where').className = `where ${choice === 'mainnet' ? 'good' : 'unsure'}`;
+  $('where').textContent = choice === 'mainnet' ? 'Names on Koinos mainnet. You sign in your own Kondor wallet; it costs a little Mana, no fee.' : 'A test chain. Names made here are only practice.';
   state.checked = null;
   updateCreate();
 }
@@ -187,7 +195,9 @@ function withTimeout(promise, ms, message) {
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); })]).finally(() => clearTimeout(timer));
 }
 
-$('connect').addEventListener('click', async () => {
+$('connect').addEventListener('click', async (event) => {
+  // Connect wallet in the header presses this too: show the part it connects. Not when the page only remembers.
+  if (!event.walletRestore) pickJob('mine');
   if (!walletReady()) {
     say('create-status', 'Kondor was not found. On a computer, install the Kondor extension (link above) and reload this page. On a phone, press Connect wallet at the top and pick Use Pocket Signer.', 'bad');
     return;
@@ -324,5 +334,7 @@ if (fromLink && fromLink.length <= 64) {
 }
 if (new URLSearchParams(location.search).get('network') === 'local') {
   $('network').value = 'local';
+  $('network').closest('details')?.setAttribute('open', '');
+  pickJob('mine');
   updateRows();
 }

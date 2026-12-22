@@ -20,6 +20,7 @@
   <meta name="description" content="Split a shared bill into KOIN shares with one link. Each person pays their share in their own wallet, and the page shows who has paid, read from the chain.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="calculator.js"></script>
@@ -48,7 +49,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Just need the sums? Type the total, the tip and how many people, and press <strong>Work it out</strong>. No wallet needed.</li>
-      <li>To get paid back in KOIN: fill in who gets paid back (you), the total and a note.</li>
+      <li>To get paid back in KOIN: open <strong>Get paid back in KOIN</strong>, fill in who gets paid back (you), the total and a note.</li>
       <li>Write who is in, one per line. Add an amount after a colon if someone had more, like <code>Ana: 50</code>.</li>
       <li>Press <strong>Split it</strong> and send the link to the group.</li>
       <li>Each person opens it, taps <strong>Pay my share</strong> next to their name and pays in their own wallet.</li>
@@ -58,9 +59,10 @@
     <p class="notice safe">This page never asks for a private key or seed phrase, and sends nothing itself. Each share is paid on the <a href="../pay-links/">Pay me links</a> page, after a preview, in the payer's own wallet.</p>
 
     <section id="calc" class="app-card" aria-label="Just work out the shares">
-      <h2>Just work out the shares</h2>
+      <h2>Who owes what?</h2>
       <p class="where good">Any money: dollars, euros, KOIN. No wallet, nothing to sign, nothing sent.</p>
-      <div class="form">
+      <div class="try-it">
+      <div class="form" id="calc-form">
         <label for="calc-total">Total of the bill</label>
         <input id="calc-total" type="text" inputmode="decimal" placeholder="86.40" autocomplete="off" maxlength="30">
         <label for="calc-tip">Tip in % (optional)</label>
@@ -68,6 +70,13 @@
         <label for="calc-people">How many people, or their names (one per line; add an amount after a colon if someone had more)</label>
         <textarea id="calc-people" rows="4" placeholder="4&#10;or&#10;Sam&#10;Lee&#10;Ana: 30" spellcheck="false"></textarea>
         <button id="calc-go" type="button">Work it out</button>
+      </div>
+      <figure id="look" class="sample live" data-until="calc-result" data-typed="Your bill so far" aria-label="What each person pays">
+        <figcaption class="sample-tag">Example: 86.40 and a 15% tip</figcaption>
+        <p id="look-big" class="sample-big"></p>
+        <p id="look-sum"></p>
+        <ul id="look-shares"></ul>
+      </figure>
       </div>
       <p id="calc-status" class="result" role="status" aria-live="polite"></p>
       <div id="calc-result" class="answer good" hidden>
@@ -83,10 +92,11 @@
       </div>
     </section>
 
-    <section class="app-card">
+    <details id="koin-bill" class="app-card">
+      <summary><strong>Get paid back in KOIN</strong>: one link where everyone pays their share</summary>
       <p id="where" class="where good">Bills on <strong>Koinos mainnet</strong>. Each person pays in their own Kondor wallet.</p>
       <section id="make" class="panel">
-        <h2>Split a bill</h2>
+        <h2>Who gets paid back, and who pays?</h2>
         <p id="koin-note" class="where good" hidden></p>
         <div class="form">
           <label for="to">Who gets paid back (an address or an @name)</label>
@@ -143,7 +153,7 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-    </section>
+    </details>
 
     <h2>Code example</h2>
     <p>Split a bill and see who has paid, from your own app or bot (Node.js 22 or a browser).</p>
