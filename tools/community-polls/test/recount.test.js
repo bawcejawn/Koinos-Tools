@@ -53,9 +53,9 @@ test('coins walked through three wallets count once, across pages of history', a
   const r = await count(n, { limits: { page: 2, entries: 100, voters: 100 } });
   assert.deepEqual([r.up, r.down, r.voters], [100n, 0n, 1]);
   assert.deepEqual(r.changed.map((c) => c.voter).sort(), [ANN.text, BEN.text].sort());
-  const words = describeRecount(r, { symbol: 'CLUB', decimals: 0 });
+  const words = describeRecount(r, { symbol: 'CLUB', decimals: 0 }, n.item);
   assert.equal(words.same, false);
-  assert.match(words.lines.join(' '), /👍 100 CLUB, 👎 0 CLUB.*2 votes are out of date\. Go by this count/);
+  assert.match(words.lines.join(' '), /👍 100 CLUB, 👎 0 CLUB.*2 votes are out of date\. Go by this count, not the total above\./);
 });
 
 test('only this question and this poll count, a reverted vote never does, and a taken-back vote is left out', async () => {
@@ -70,7 +70,7 @@ test('only this question and this poll count, a reverted vote never does, and a 
   const n = node({ history, votes: { [ANN.text]: { choice: 2, weight: 7n } }, balances: { [ANN.text]: 7n }, item: { up: 0n, down: 7n, voters: 1 } });
   const r = await count(n);
   assert.deepEqual([r.up, r.down, r.changed], [0n, 7n, []]);
-  assert.match(describeRecount(r).lines.join(' '), /still holds what was counted/);
+  assert.match(describeRecount(r, undefined, n.item).lines.join(' '), /still holds what was counted.*was right when this page counted/);
 });
 
 test('a missing vote, a vote cast meanwhile or a one-wallet question gives no number', async () => {
@@ -82,6 +82,30 @@ test('a missing vote, a vote cast meanwhile or a one-wallet question gives no nu
 });
 
 test('says when the recount changes the outcome', () => {
-  const r = { up: 5n, down: 8n, voters: 2, recorded: { up: 20n, down: 8n }, changed: [{ voter: ANN.text, choice: 'up', was: 20n, now: 5n }] };
-  assert.match(describeRecount(r, { symbol: 'CLUB', decimals: 0 }).lines.join(' '), /thumbs down is ahead.*1 vote is out of date, and that changes the outcome/);
+  const r = { up: 5n, down: 8n, voters: 2, recorded: { up: 20n, down: 8n, voters: 2 }, changed: [{ voter: ANN.text, choice: 'up', was: 20n, now: 5n }] };
+  assert.match(describeRecount(r, { symbol: 'CLUB', decimals: 0 }, r.recorded).lines.join(' '), /thumbs down is ahead.*1 vote is out of date\. Go by this count, not the total above: the outcome is different\./);
+});
+
+test('votes cast since the question was shown: the total on the page is never called right', () => {
+  const r = { up: 100n, down: 900n, voters: 2, recorded: { up: 100n, down: 900n, voters: 2 }, changed: [] };
+  const words = describeRecount(r, { symbol: 'CLUB', decimals: 0 }, { up: 100n, down: 0n, voters: 1 });
+  assert.equal(words.same, false);
+  assert.match(words.lines.join(' '), /Votes changed since this question was shown\. Go by this count, not the total above: the outcome is different\./);
+  assert.doesNotMatch(words.lines.join(' '), /right/);
+});
+
+test('tokens that move between two voters while the page reads give no number', async () => {
+  const n = node({
+    history: [entry(1, [await event(2, ANN, 1)]), entry(2, [await event(2, BEN, 1)])],
+    votes: { [ANN.text]: { choice: 1, weight: 100n }, [BEN.text]: { choice: 1, weight: 100n } }, item: { up: 200n, down: 0n, voters: 2 },
+  });
+  // 100 coins: whoever is read first holds them, then passes them to the other
+  const holders = [];
+  n.reader.balanceOf = async (token, who) => { holders.push(who); return holders.length <= 2 || who === holders[1] ? 100n : 0n; };
+  await assert.rejects(count(n), /Tokens moved between voters/);
+});
+
+test('votes older than the history this page reads: says so, not "try again"', async () => {
+  const n = node({ history: [entry(1, [await event(2, ANN, 1)]), ...[2, 3, 4, 5, 6].map((s) => entry(s, []))], votes: {}, balances: {}, item: { up: 5n, down: 0n, voters: 1 } });
+  await assert.rejects(count(n, { limits: { page: 2, entries: 4, voters: 10 } }), /very long history/);
 });

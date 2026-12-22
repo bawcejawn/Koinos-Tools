@@ -268,6 +268,9 @@ function countButton(item, ctx, meta, box) {
   const b = el('button', { type: 'button', class: 'count-again', text: 'Count everyone again' });
   b.addEventListener('click', async () => {
     if (state.busy) return;
+    // The buttons under an older count are replaced: a first press on one of them no longer counts.
+    state.armed = null;
+    say('vote-status', '');
     setBusy(true);
     const line = el('p', { role: 'status', text: 'Finding the voters…' });
     box.replaceChildren(line);
@@ -277,7 +280,7 @@ function countButton(item, ctx, meta, box) {
         reader: createReader({ network: 'custom', nodes: [net.rpc] }), poll: address,
         readItem: () => readItem({ provider: provider(net), address, id: item.id }), onStep: (text) => { line.textContent = text; },
       });
-      const words = describeRecount(result, meta);
+      const words = describeRecount(result, meta, item);
       const list = el('ul', { class: 'findings' }, ...result.changed.slice(0, 50).map((v) => el('li', { class: 'finding' },
         `${v.choice === 'up' ? '👍' : '👎'} ${v.voter}: counted ${words.amount(v.was)}, holds ${words.amount(v.now)} now. `,
         actionButton('Correct it', 'recount', item, ctx, { voter: v.voter }))));
@@ -576,7 +579,7 @@ $('deploy').addEventListener('click', async () => {
       box.replaceChildren(el('p', {}, el('strong', { text: `You are about to make the poll "${args.name}" at ${account}:` })), el('ul', {},
         el('li', { text: `Owner (asks the questions, can hand the role over): ${args.owner}.` }),
         el('li', { text: payer ? `Your wallet ${payer} pays the Mana. Its KOIN stays there; all of it can be sent again once the Mana refills, about 5 days.` : 'The new account pays the Mana, and any KOIN in it stays there for good.' }),
-        el('li', { text: 'Keep the new account in Kondor: new code ever needs both the owner and that account.' })));
+        el('li', { text: 'The poll\'s code is then sealed for good: nobody can change it, not even you.' })));
       $('deploy').textContent = 'Make the poll';
       say('deploy-status', `Read it, then press Make the poll. Kondor asks ${payer ? 4 : 2} times: a free test run, then the real one${payer ? ', each for both accounts' : ''}.`, 'ok');
       return;

@@ -36,7 +36,7 @@ function say(id, text, kind = '') {
   box.textContent = text;
 }
 
-// The same network the rest of the page uses (Launch step).
+// The same network the rest of the page uses (Advanced: network, at the top).
 function pickNetwork() {
   const choice = $('network').value;
   if (choice === 'mainnet') return { ...NETWORKS.mainnet };
@@ -45,7 +45,7 @@ function pickNetwork() {
   try {
     url = new URL($('custom-url').value.trim());
   } catch {
-    throw new Error('Type the node address in the Launch step, like http://127.0.0.1:8280.');
+    throw new Error('Type the node address under "Advanced: network" at the top, like http://127.0.0.1:8280.');
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with http:// or https://, with no name or password in it.');
   return { label: url.origin, rpc: `${url.origin}${url.pathname}`.replace(/\/+$/, ''), network: 'test' };
@@ -198,7 +198,7 @@ $('split-check').addEventListener('click', () => {
     if (payer === account) throw new Error('The paying wallet must be another account than the new splitter account (KOIN sent to the splitter would stay there for good).');
     if (args.parts.some((p) => p.to === account)) throw new Error('A part can not send to the splitter itself.');
     const net = pickNetwork();
-    if (net.network === 'mainnet' && !MAINNET_SETUP_READY) throw new Error('Setting up a tax splitter on mainnet opens after its contract audit. Pick a test chain in the Launch step to try it now.');
+    if (net.network === 'mainnet' && !MAINNET_SETUP_READY) throw new Error('Setting up a tax splitter on mainnet opens after its contract audit. Pick a test chain under "Advanced: network" at the top to try it now.');
     const lines = describeParts(args.parts.map((p) => ({
       kind: { 1: 'send', 2: 'stake', 3: 'burn' }[p.kind], to: p.to ?? '', poolId: BigInt(p.pool_id), durationMs: BigInt(p.duration_ms), bps: p.bps,
     })), { full: true });
