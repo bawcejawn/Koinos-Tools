@@ -6,7 +6,7 @@ import { TimeoutProvider, getMana } from '../lib/tools/koilib-fixes/src/index.js
 import { ACTIONS, ADDRESS, LAUNCH_TOKEN_ABI, NETWORKS, ONE_WAY, buildOwnerAction, describeError, poolCode, launchSummary, launchToken, mainnetProblems, readLaunchForm, sendOwnerAction, sha256Hex } from '../lib/tools/token-launch/src/launch.js';
 import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tools/token-launch/src/liquidity.js';
 import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
-import { payerPicker, signSteps } from '../assets/setup-help.js';
+import { networkLine, payerPicker, signSteps } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 
 // Optional options: a tick shows its fields.
@@ -513,7 +513,7 @@ function showLiquidity() {
   const token = state.token;
   if (pickNetwork().network !== 'mainnet') {
     box.className = 'answer unsure';
-    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" in step 5 and read your token in "Manage a token".' }));
+    box.append(el('p', { text: 'A Few Pools is on Koinos mainnet. Pick "Koinos mainnet" under "Advanced: network" in the Launch step, then read your token in "Manage my token".' }));
     return;
   }
   if (!token || token.network !== 'mainnet') {
@@ -609,6 +609,7 @@ if (LOCAL_NODE.test(params.get('rpc') ?? '')) {
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 updateTaxExample();
 updateOptions();
 updateAction();

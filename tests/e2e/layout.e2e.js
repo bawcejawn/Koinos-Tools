@@ -310,7 +310,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
   const page = await context.newPage();
   const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
   try {
-    for (const path of ['airdrop/', 'token-launch/', 'raffle/', 'cross-chain-swap/']) {
+    for (const path of ['airdrop/', 'raffle/', 'cross-chain-swap/']) {
       await page.goto(`${base}${path}`);
       await page.waitForSelector('nav.wizard-nav');
       const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
@@ -362,6 +362,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     const JOBS = {
       'multisig/': { approve: [0, 1, 3], send: [0, 2, 3], make: [0, 4] },
       'token-lock/': { lock: [0, 1, 4], find: [0, 2, 4], stake: [0, 3, 4], make: [0, 5] },
+      'token-launch/': { launch: [0, 1, 3], manage: [2], pool: [2, 3], split: [4] },
       'community-polls/': { vote: [0, 1], ask: [0, 2], make: [0, 3] },
     };
     const ASKS = { 'multisig/': '#ms-address', 'token-lock/': '#locker', 'community-polls/': '#poll' };
@@ -371,7 +372,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.deepEqual(await shown(), [], `${path}: nothing until a job is picked`);
       for (const [name, steps] of Object.entries(list)) {
         await page.click(`nav.jobs [data-name="${name}"]`);
-        assert.equal(await page.isVisible(ASKS[path]), name !== 'make', `${path} ${name}: asks for an address only when it needs one`);
+        if (ASKS[path]) assert.equal(await page.isVisible(ASKS[path]), name !== 'make', `${path} ${name}: asks for an address only when it needs one`);
         for (const [at, k] of steps.entries()) {
           assert.deepEqual(await shown(), [k], `${path} ${name}`);
           assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step ${at + 1} of ${steps.length}: `));
@@ -379,7 +380,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
         }
       }
       // "Set one up" beside the empty address box opens the set-up step, also a second time
-      for (let i = 0; i < 2; i += 1) {
+      for (let i = 0; i < 2 && ASKS[path]; i += 1) {
         await page.click('nav.jobs button >> nth=0');
         await page.click('[data-open-box="setup-box"]');
         await page.waitForSelector('#setup-box:visible');
@@ -387,7 +388,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       }
       // a test network says so on the top line and opens the folded choice
       assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
-      await page.goto(`${base}${path}?network=local&step=1`);
+      await page.goto(`${base}${path}?network=local&step=${path === 'token-launch/' ? 2 : 1}`);
       await page.waitForFunction(() => /you are on a test chain/.test(document.getElementById('where').textContent));
       assert.equal(await page.isVisible('#network'), true);
       await page.selectOption('#network', 'mainnet');
@@ -396,7 +397,7 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     }
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
-    assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');
+    assert.deepEqual(await shown(), [2], 'a link to a token opens Manage a token');
     // a result filled in after a click opens the step that holds it
     await page.goto(`${base}token-lock/`);
     await page.click('nav.jobs [data-name="lock"]');
