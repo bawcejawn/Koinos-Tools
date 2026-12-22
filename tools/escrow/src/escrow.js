@@ -894,7 +894,7 @@ function within(ms, promise) {
  * the block can still have reverted it, so nothing moved. Returns the block number only when the block kept it. Throws
  * an error with `revertedInBlock` (nothing changed in that block) or `unconfirmed` (it may have worked).
  */
-async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
+async function waitUntilLanded({ transaction, provider, waitMs, retryNote, refused }) {
   const { id } = transaction.transaction;
   let blockNumber;
   try { ({ blockNumber } = await transaction.wait('byBlock', waitMs)); } catch (e) { throw unconfirmed(id, retryNote, e); }
@@ -906,9 +906,27 @@ async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
     try { r = await within(end - Date.now(), blockReceipt(provider, id, blockNumber)); } catch (e) { cause = e; continue; }
     if (!r.found) continue;
     if (!r.reverted) return blockNumber;
-    throw failedOnChain(r.logs);
+    throw refused(r.logs);
   }
   throw unconfirmed(id, retryNote, cause);
+}
+
+/**
+ * Sends a signed, checked transaction and waits until its block kept it: { receipt, blockNumber }. The one place that
+ * tells three endings apart: the chain's own refusal of the send (thrown as it is: nothing was sent), an error with
+ * `revertedInBlock` (final; refused(logs) makes it), or one with `unconfirmed` (it may have worked; retryNote says what
+ * to do). Used by signAndSend below, by the token lock's (tools/token-lock/src/lock.js) and by a gift's free claim.
+ */
+export async function sendAndWait({ transaction, provider, waitMs, onStep, retryNote = LOOK_FIRST, refused = failedOnChain }) {
+  onStep('send');
+  let receipt;
+  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
+    if (chainRefused(e)) throw e;
+    throw unconfirmed(transaction.transaction.id, retryNote, e); // it may have gone through
+  }
+  if (receipt?.reverted) throw refused(receipt.logs);
+  onStep('wait');
+  return { receipt, blockNumber: await waitUntilLanded({ transaction, provider, waitMs, retryNote, refused }) };
 }
 
 // Builds, dry-runs, signs, checks, sends, waits, and checks the block kept it. Returns { transactionId, blockNumber, rcUsed }.
@@ -950,15 +968,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   const wantId = rcChanged ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id : id;
   if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   if (beforeSend) await beforeSend();
-  onStep('send');
-  let receipt;
-  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
-    if (chainRefused(e)) throw e;
-    throw unconfirmed(transaction.transaction.id, retryNote, e); // it may have gone through
-  }
-  if (receipt?.reverted) throw failedOnChain(receipt.logs);
-  onStep('wait');
-  const blockNumber = await waitUntilLanded({ transaction, provider, waitMs, retryNote });
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote });
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
 }
 
