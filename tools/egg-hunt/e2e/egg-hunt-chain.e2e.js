@@ -181,6 +181,8 @@ test('egg hunt on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     await assert.rejects(act(owner, 'refill', { id: 1n, amount: 10n ** 8n }, X), /permission to move its tokens/);
     assert.equal(await raw(owner, [await transferOp(TKN, O, X, 2n)]), 'ok', 'a send-in waits as free tokens');
     await assert.rejects(act(owner, 'fund', { id: 1n, amount: 1n }, X), /permission to move its tokens/);
+    // changing an egg's rules moves no token: still possible, so its owner can stop it
+    assert.equal((await act(owner, 'set_egg', { id: 1n, form: fixedForm({ title: 'Stopped' }), decimals: 8 }, X)).result.title, 'Stopped');
   });
 
   await t.test('the seal: nobody can upload new code or move the basket\'s KOIN with its old key', async () => {

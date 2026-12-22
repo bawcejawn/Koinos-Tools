@@ -160,7 +160,8 @@ export async function sendEggAction({ provider, reader, signer, basket, network,
     const { args: a, word, keepWord, problems } = readEggForm(form, args.decimals ?? 8);
     checkEggAction({ ...base, egg, args: { ...a, problems } });
     const codeHash = word ? await wordHash(word) : (keepWord && egg ? egg.codeHash : '');
-    tokenIn = a.token;
+    // a new egg on such a basket is refused; changing an egg's rules (or pausing it) moves no token and stays possible
+    if (action === 'add_egg') tokenIn = a.token;
     if (action === 'add_egg') {
       operations = await buildAddEggOperations(basket, a, codeHash);
       const next = b.settings.eggs + 1n;
