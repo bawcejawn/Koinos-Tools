@@ -4,6 +4,7 @@
 // Only this browser knows the streak: a list of day keys in localStorage, nothing sent anywhere, text only.
 
 import { dailyList, loadResults } from './play.js';
+import { sign } from './signs.js';
 import { TOOLS } from './site-map.js';
 
 export const PLAY_DAYS_KEY = 'koinos-tools.play-days';
@@ -52,7 +53,7 @@ export function startPlayBar(tool, { storage = globalThis.localStorage, now = Da
   bar.setAttribute('aria-label', 'Your play streak and today\'s games');
   const count = document.createElement('span');
   count.className = 'play-streak';
-  count.textContent = streak > 1 ? `🔥 ${streak}-day play streak` : '🔥 Day 1 of your play streak';
+  count.textContent = streak > 1 ? `${streak}-day play streak` : 'Day 1 of your play streak';
   count.title = 'Days in a row you opened a game here. Come back tomorrow to grow it.';
   const chips = document.createElement('ul');
   chips.className = 'play-today';
@@ -65,11 +66,9 @@ export function startPlayBar(tool, { storage = globalThis.localStorage, now = Da
     if (g.id === tool.id) a.setAttribute('aria-current', 'page');
     a.title = `${g.name}: ${g.done ? 'played today' : 'not played yet today'}`;
     a.setAttribute('aria-label', a.title);
-    const icon = document.createElement('span');
-    icon.textContent = g.icon;
     const name = document.createElement('small');
     name.textContent = g.done ? '✓' : g.short;
-    a.append(icon, name);
+    a.append(sign(g.id), name);
     li.append(a);
     return li;
   }));

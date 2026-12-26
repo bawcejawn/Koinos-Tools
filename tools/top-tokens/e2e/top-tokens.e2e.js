@@ -83,7 +83,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     await page.waitForFunction(() => document.querySelector('[data-sort="usd"]').closest('th').hidden);
     assert.match(await usdt.locator('td').first().innerText(), /\n\$\d/);
-    assert.match(await usdt.locator('th').innerText(), /KOIN in pools/);
+    assert.match(await usdt.locator('th').innerText(), /[\d,]+ KOIN/);
     assert.ok(await usdt.locator('a', { hasText: /^Swap$/ }).isVisible(), 'Swap is in reach without a sideways swipe');
     assert.equal(await usdt.locator('a', { hasText: /^Chart$/ }).count(), 1);
     const wide = await page.$eval('.table-wrap', (w) => w.scrollWidth - w.clientWidth);
@@ -139,7 +139,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.locator('#movers').isVisible());
     assert.match(await page.textContent('#movers-up'), /vUSDT/);
     assert.match(await page.textContent('#week-note'), /This week = since/);
-    for (const width of [360, 390, 768, 960, 961, 1280]) {
+    for (const width of [360, 390, 768, 901, 960, 961, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
       const over = await page.$eval('.table-wrap', (w) => [w, w.querySelector('table')].map((x) => x.scrollWidth - x.clientWidth));

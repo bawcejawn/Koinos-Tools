@@ -21,8 +21,8 @@ const camel = (id) => id.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 function head(tool, type) {
   const app = type === 'app';
   const csp = app
-    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'`
-    : "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'";
+    ? `default-src 'none'; script-src 'self' 'unsafe-eval' '${IMPORT_MAP_HASH}'; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'`
+    : "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'";
   const scripts = app
     ? [
       '  <!-- long first: koilib then does exact 64-bit math. -->',
@@ -50,6 +50,7 @@ function head(tool, type) {
   <meta name="description" content="${h(tool.summary)}">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
 ${scripts.join('\n')}
 </head>`;
 }
@@ -72,7 +73,7 @@ function intro(tool) {
 
 const header = (tool, facts) => `  <header>
     <a class="back" href="../">← All tools</a>
-    <div class="title-row"><span class="tool-icon" aria-hidden="true">${tool.icon}</span><h1>${h(tool.name)}</h1></div>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true"></span><h1>${h(tool.name)}</h1></div>
     <p class="tagline">${h(tool.tagline)}${/[?!]$/.test(tool.tagline) ? "" : "."}</p>
     <ul class="facts" aria-label="At a glance">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
   </header>`;

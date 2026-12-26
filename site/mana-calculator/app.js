@@ -113,7 +113,11 @@ function showSummary() {
     return;
   }
   const answer = sendsLine(g);
-  if (answer) box.append(el('p', { class: 'answer-big', text: answer }));
+  if (answer) {
+    const big = el('p', { class: 'answer-big tank', text: answer }); // a tank, as full as the Mana
+    big.style.setProperty('--full', `${g.percent}%`);
+    box.append(big);
+  }
   else if (costsFailed) box.append(el('p', { class: 'hint', text: 'What a send costs did not load, so this page cannot say how many you can do. Reload to try again.' }));
   box.append(el('p', {}, el('strong', { text: `${mana(g.now)} of ${mana(g.max)} (${g.percent}%)` }), currentLabel ? ` · ${currentLabel}` : ''));
   box.append(el('p', { text: g.msToFull === 0 ? 'Full. Mana you use now starts coming back right away.' : `Full again ${whenText(g.msToFull)}.` }));

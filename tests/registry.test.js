@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CATEGORIES, comingSoon, isLiveUpgrade, toolTotals, totalsText, matchesQuery, validateRegistry } from '../site/assets/registry.js';
+import { CATEGORIES, comingSoon, isLiveUpgrade, toolTotals, matchesQuery, validateRegistry } from '../site/assets/registry.js';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -45,18 +45,18 @@ test('README roadmap shows each tool\'s group', () => {
 
 const onSite = registry.tools.filter((t) => t.status !== 'removed' && !isLiveUpgrade(t) && typeof t.site !== 'string');
 
-test('hub page loads the hub script and the tool browser (Carl, 2026-12-20: tools you can see on Home)', () => {
+test('Home: one search box over every tool, then the twelve categories (Carl, 2026-12-26: no long list of tools)', () => {
   const html = read('site/index.html');
   assert.match(html, /<script type="module" src="\.\/assets\/hub\.js"><\/script>/);
-  assert.match(html, /<div id="tool-browser"/);
+  assert.match(html, /<input id="hub-search"[^>]*aria-label=/);
+  assert.match(html, /<p id="hub-count"[^>]*role="status">/);
   const hub = read('site/assets/hub.js');
   assert.match(hub, /fetch\('\.\/tools\.json'/);
-  assert.match(hub, /toolBrowser\(\{ search: true, soon, words, idPrefix: 'home' \}\)/);
+  assert.match(hub, /searchPanel\(input\.value, extra\)/);
   assert.doesNotMatch(hub, /innerHTML/, 'Home draws text only');
-  // the browser sits right under the task tiles and the Mana Station spot, above everything else
-  assert.ok(html.indexOf('What do you want to do?') < html.indexOf('id="tool-browser"'));
-  assert.ok(html.indexOf('id="tool-browser"') < html.indexOf('Fresh on Koinos'));
-  assert.doesNotMatch(html, /Browse by group|all-tools-fold|id="group-cards"/, 'the old group cards and folded card list are gone');
+  assert.ok(html.indexOf('id="hub-search"') < html.indexOf('class="cats"'), 'the search box is above the tiles');
+  assert.ok(html.indexOf('class="cats"') < html.indexOf('Fresh on Koinos'));
+  assert.doesNotMatch(html, /tool-browser|all-tools-fold|id="group-cards"/, 'the old lists are gone');
 });
 
 test('Home: Coming soon lists every tool not live yet, never a removed one or one with its own site', () => {
@@ -126,23 +126,19 @@ test('every upgrade on the real list names a real tool', () => {
   }
 });
 
-test('UX fix 29: the hub says how many tools are live and how many are coming, upgrades not counted twice', () => {
+test('UX fix 29: live and coming tools are counted once, upgrades not counted twice', () => {
   const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
   const { live, coming } = toolTotals(registry);
   assert.ok(live >= 50);
   assert.equal(coming, 0, 'Carl scrapped every unbuilt item (2026-12-12); Pocket Signer has its own site');
   const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
   assert.equal(live, pages);
-  assert.equal(totalsText({ live: 50, coming: 42 }), '50 tools live, 42 coming next');
-  assert.equal(totalsText({ live: 50, coming: 12, later: 24 }), '50 tools live, 12 coming next, 24 saved for later');
-  assert.equal(totalsText({ live: 7, coming: 0 }), '7 tools live');
   // Carl, 2026-12-11: his picks are "coming next"; the rest (parked) are "saved for later".
   const { later } = toolTotals(registry);
   const notLive = registry.tools.filter((t) => t.status !== 'live' && t.status !== 'removed' && typeof t.site !== 'string');
   assert.equal(coming, notLive.filter((t) => !t.parked).length);
   assert.equal(later, notLive.filter((t) => t.parked).length);
   assert.equal(coming + later, notLive.length);
-  assert.match(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), /<li id="hub-totals" hidden><\/li>/);
 });
 
 test('UX fix 26: every page has the site icon', async () => {

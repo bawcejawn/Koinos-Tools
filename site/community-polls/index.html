@@ -65,9 +65,9 @@
     <section class="app-card steps-app" aria-label="The tool">
     <nav class="paths jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-name="vote" data-steps="1 2" aria-pressed="false"><span class="path-icon" aria-hidden="true">👍</span><strong>Vote</strong><span>Say what you think, change it any time</span></button>
-      <button type="button" class="path-tile" data-name="ask" data-steps="1 3" aria-pressed="false"><span class="path-icon" aria-hidden="true">🙋</span><strong>Ask a question</strong><span>For the owner of a poll</span></button>
-      <button type="button" class="path-tile" data-name="make" data-steps="1 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">📋</span><strong>Set up a poll</strong><span id="make-tile-note">One for your whole community</span></button>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 2" aria-pressed="false"><span class="path-icon" data-sign="community-polls" aria-hidden="true"></span><strong>Vote</strong><span>Say what you think, change it any time</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 3" aria-pressed="false"><span class="path-icon" data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask a question</strong><span>For the owner of a poll</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 4" aria-pressed="false"><span class="path-icon" data-sign="token" aria-hidden="true"></span><strong>Set up a poll</strong><span id="make-tile-note">One for your whole community</span></button>
     </nav>
     <p id="where" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
     <section class="step-card" id="poll-step" data-wizard-param="poll">
@@ -112,7 +112,7 @@
       <p>In a real poll you press a thumb, then press it again to send. You can change it, or take it back, any time.</p>
     </figure>
     <div id="poll-try" data-job="vote">
-      <div class="next-actions"><button type="button" class="secondary" data-try="up">👍 Try the example</button> <button type="button" class="secondary" data-try="down">👎 Try the example</button></div>
+      <div class="next-actions"><button type="button" class="secondary" data-try="up">Try the example</button> <button type="button" class="secondary" data-try="down">Try the example</button></div>
       <p id="try-says" class="hint" role="status"></p>
     </div>
     <label id="risk-row" hidden><input id="unverified-ok" type="checkbox"> I understand the risk of a token that is not on the verified list</label>

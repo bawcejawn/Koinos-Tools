@@ -64,17 +64,17 @@
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where"></p>
     <ol class="dw-flow" aria-label="How a payment works">
-      <li><span aria-hidden="true">💰</span><strong>Fill it</strong><span>Anyone sends tokens to it.</span></li>
-      <li><span aria-hidden="true">✋</span><strong>Ask</strong><span>A member asks for one payment.</span></li>
-      <li><span aria-hidden="true">🗳️</span><strong>Vote</strong><span>Members vote yes or no.</span></li>
-      <li><span aria-hidden="true">⏳</span><strong>Time to object</strong><span>A last chance to say no.</span></li>
-      <li><span aria-hidden="true">✅</span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
+      <li><span data-sign="tip-jar" aria-hidden="true"></span><strong>Fill it</strong><span>Anyone sends tokens to it.</span></li>
+      <li><span data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask</strong><span>A member asks for one payment.</span></li>
+      <li><span data-sign="community-polls" aria-hidden="true"></span><strong>Vote</strong><span>Members vote yes or no.</span></li>
+      <li><span data-sign="proof-of-when" aria-hidden="true"></span><strong>Time to object</strong><span>A last chance to say no.</span></li>
+      <li><span data-sign="pay-links" aria-hidden="true"></span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
     </ol>
     <nav class="paths jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false" id="job-vote"><span class="path-icon" aria-hidden="true">🗳️</span><strong>Vote or pay</strong><span>My group has a wallet and a payment to decide</span></button>
-      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false" id="job-ask"><span class="path-icon" aria-hidden="true">✋</span><strong>Ask for a payment</strong><span>Let the members vote on paying someone</span></button>
-      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false" id="job-make"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures</span></button>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false" id="job-vote"><span class="path-icon" data-sign="community-polls" aria-hidden="true"></span><strong>Vote or pay</strong><span>My group has a wallet and a payment to decide</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false" id="job-ask"><span class="path-icon" data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask for a payment</strong><span>Let the members vote on paying someone</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false" id="job-make"><span class="path-icon" data-sign="token" aria-hidden="true"></span><strong>Make one for my group</strong><span>Four questions and two signatures</span></button>
     </nav>
     <section class="step-card">
     <h3>1. Your group's wallet and yours</h3>

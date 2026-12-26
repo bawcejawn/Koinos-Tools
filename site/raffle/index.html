@@ -63,9 +63,9 @@
 
     <div class="paths jobs" id="modes" role="group" aria-label="What do you want to draw?" hidden>
       <h2>What do you want to draw?</h2>
-      <button type="button" class="path-tile" data-mode="raffle" aria-pressed="true"><span class="path-icon" aria-hidden="true">🎟️</span><strong>Raffle</strong><span>Pick winners for a giveaway</span></button>
-      <button type="button" class="path-tile" data-mode="santa" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎅</span><strong>Secret Santa</strong><span>Who gives a gift to whom</span></button>
-      <button type="button" class="path-tile" data-mode="bracket" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏆</span><strong>Bracket</strong><span>Who plays whom in a tournament</span></button>
+      <button type="button" class="path-tile" data-mode="raffle" aria-pressed="true"><span class="path-icon" data-sign="raffle" aria-hidden="true"></span><strong>Raffle</strong><span>Pick winners for a giveaway</span></button>
+      <button type="button" class="path-tile" data-mode="santa" aria-pressed="false"><span class="path-icon" data-sign="gift-links" aria-hidden="true"></span><strong>Secret Santa</strong><span>Who gives a gift to whom</span></button>
+      <button type="button" class="path-tile" data-mode="bracket" aria-pressed="false"><span class="path-icon" data-sign="top-tokens" aria-hidden="true"></span><strong>Bracket</strong><span>Who plays whom in a tournament</span></button>
     </div>
     <section class="app-card steps-app" aria-label="The tool">
     <p id="where" class="where good">✅ <strong>Free, with real Koinos blocks.</strong> No wallet, nothing to set up.</p>
@@ -159,7 +159,7 @@
     </section>
 
     <section class="santa-card" id="santa" aria-labelledby="santa-title">
-    <h2 id="santa-title">🎅 Secret Santa draw</h2>
+    <h2 id="santa-title">Secret Santa draw</h2>
     <p>A fair gift draw for a family, a class or an office. Everyone gets their own link that shows only who they
       give to. The matches come from Koinos blocks that do not exist yet when you lock the names, so nobody, not even
       you, can pick them. No wallet and no sign-up.</p>
@@ -209,7 +209,7 @@
     </section>
 
     <section class="santa-card bracket-card" id="bracket" aria-labelledby="bracket-title">
-    <h2 id="bracket-title">🏆 Bracket maker</h2>
+    <h2 id="bracket-title">Bracket maker</h2>
     <p>A knockout bracket for a game night, a sports day or an office pool. Who meets whom comes from Koinos blocks
       that do not exist yet when you lock the players, so nobody can rig the draw. Tick the winners as you go and share
       one link that shows the bracket so far. No wallet and no sign-up.</p>

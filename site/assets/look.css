@@ -4,7 +4,7 @@
    Two ideas run through all of it. Every category has a colour, set by data-cat on <body> or on a card
    (site/assets/topics.js has the names). Light comes from the left, so every solid colour has a darker right side. */
 
-@font-face { font-family: Rubik; src: url("fonts/rubik.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: Rubik; src: url("fonts/rubik.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 /* --cat and --cat-d: the colour and its shaded side. --cat-on: words on it. --cat-sun: the filled part of a drawing on it.
    --accent, --soft, --line: the same colour for words, pale boxes and edges. tests/look.test.js checks each pair. */
@@ -105,11 +105,70 @@ button:not(.secondary, .copy, .chip, .tb-tab, .site-menu-toggle, .how-link, .sit
 .notice { border-left: 0; background: var(--soft); }
 .where { border-left-width: 4px; }
 
-/* The answer in one big sentence: a solid panel, green, amber or red when it says good, careful or bad. */
-.tone { --p: var(--cat); --pd: var(--cat-d); --po: var(--cat-on); }
-.tone.good { --p: #157a4b; --pd: #0e6139; --po: #ffffff; }
-.tone.warn, .tone.unsure { --p: #ffc83d; --pd: #f5b21c; --po: #1b1d3a; }
-.tone.bad, .tone.danger { --p: #c42a24; --pd: #9f1c18; --po: #ffffff; }
+/* The answer in one big sentence: a solid panel in the page's colour; green, amber or red when it says good, careful or bad.
+   An example (.sample) wears the same panel, so it shows what the real answer will look like. */
+.answer-big { --p: var(--shade); --po: var(--cat-on); }
+.sample { --p: var(--cat); --po: var(--cat-on); }
+.good > .answer-big, .answer-big.good { --p: #157a4b; --po: #ffffff; }
+:is(.warn, .unsure, .maybe) > .answer-big, .answer-big:is(.warn, .unsure), .sample:has(> .sample-big.warn) { --p: #ffc83d; --po: #1b1d3a; }
+:is(.bad, .danger) > .answer-big, .answer-big:is(.bad, .danger), .sample:has(> .sample-big.bad) { --p: #c42a24; --po: #ffffff; }
+.answer-big { background: var(--p); color: var(--po); padding: 1.1rem 1.3rem; border-radius: var(--r-card); margin: 0 0 .9rem; font-size: clamp(1.35rem, 4.6vw, 1.75rem); text-wrap: balance; }
+.answer-big a { color: inherit; }
+.sample:has(> .sample-tag + .sample-big) { padding: 0; overflow: hidden; }
+.sample > .sample-tag:has(+ .sample-big), .sample > .sample-tag + .sample-big, .sample > .sample-big + p { margin: 0; padding: 0 1.3rem; background: var(--p); color: var(--po); }
+.sample > .sample-tag:has(+ .sample-big) { padding-top: 1rem; }
+.sample > .sample-tag + .sample-big { padding-block: .3rem .1rem; font-size: clamp(1.45rem, 5vw, 1.8rem); }
+.sample > .sample-tag + .sample-big + p, .sample > .sample-tag + .sample-big:not(:has(+ p)) { padding-bottom: 1.1rem; }
+.sample > .sample-tag + .sample-big ~ ul { margin: 0; padding: .5rem 1.3rem .7rem; }
+.sample > .sample-tag + .sample-big ~ ul li:first-child { border-top: 0; }
+
+/* An answer box: its big sentence is the top of the box, the details sit under it. */
+.answer { background: var(--soft); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.answer:has(> .answer-big:first-child) { padding-top: 0; overflow: hidden; }
+.answer > .answer-big:first-child { margin: 0 -1.3rem .9rem; border-radius: 0; }
+
+/* One tool, one touch: what people come to a page for gets a shape of its own. */
+/* Token report card: the grade as large as on a school report. */
+.report-head.answer { --p: #157a4b; --po: #ffffff; background: var(--p); color: var(--po); padding: 1.2rem 1.5rem; gap: 1.5rem; }
+.report-head.unsure { --p: #ffc83d; --po: #1b1d3a; }
+.report-head.danger { --p: #c42a24; }
+.report-head :is(p, .hint) { color: inherit; }
+.report-head .who strong { font-size: var(--fs-xl); }
+.report-head .grade-letter { background: none; color: inherit; width: auto; height: auto; min-width: 5.5rem; font-size: clamp(6rem, 20vw, 9rem); line-height: .8; }
+/* KOIN price: the price on the wall. */
+.price-now { background: var(--shade); border-radius: var(--r-card); padding: 1.6rem 1rem 1.8rem; margin-bottom: 1.2rem; }
+.price-now :is(p, .hint, .price-big), .price-now.good .price-big, .price-now.unsure .price-big { color: var(--cat-on); }
+/* Mana calculator: a tank, filled as far as the wallet's Mana. */
+.answer > .answer-big.tank { --po: #1b1d3a; background: linear-gradient(0deg, #ff9466 var(--full), #ffd9c7 var(--full)); padding-block: 2.6rem 1.4rem; }
+
+/* Tiles that ask what you came to do, with a drawing each. */
+.path-tile .path-icon .sign, .reason-pic .sign { width: 2.6rem; height: 2.6rem; color: var(--accent); --sun: var(--cat); }
+.path-tile { background: var(--soft); border-color: transparent; }
+.path-tile:hover { border-color: var(--accent); }
+.path-tile[aria-current], .path-tile[aria-pressed="true"], .path-tile.on, .path-tile.current { background: var(--shade); color: var(--cat-on); border-color: transparent; }
+:is(.path-tile[aria-current], .path-tile[aria-pressed="true"], .path-tile.on, .path-tile.current) :is(span, strong, .sign, .path-text) { color: inherit; --sun: var(--cat-sun); }
+nav.wallet-tabs .sign, .play-today .sign { width: 1.5rem; height: 1.5rem; }
+nav.wallet-tabs a { display: inline-flex; align-items: center; gap: .4rem; }
+nav.wallet-tabs a:not([aria-current]) .sign, .play-today .sign { color: var(--accent); --sun: var(--cat); }
+
+/* A picked choice is solid, the same everywhere. */
+button.chip[aria-pressed="true"], .koin-way[aria-selected="true"], .ww-answer[aria-pressed="true"], .night-picks button[aria-pressed="true"] { background: var(--cat); color: var(--cat-on); border-color: transparent; }
+.koin-way[aria-selected="true"] * { color: inherit; }
+.try-it > .result:empty { margin: 0; min-height: 0; }
+@media (max-width: 859px) { .try-it { gap: .9rem; } }
+
+/* The other ways a page says its answer in one line. */
+.meaning, .safety-verdict { --p: var(--soft); --po: var(--text); background: var(--p); color: var(--po); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.meaning-good, .safety-verdict.good { --p: #157a4b; --po: #ffffff; }
+.meaning-warn, .safety-verdict.warn { --p: #ffc83d; --po: #1b1d3a; }
+.meaning-bad, .safety-verdict.bad { --p: #c42a24; --po: #ffffff; }
+.meaning a { color: inherit; }
+.safety-verdict { font-size: clamp(1.25rem, 4vw, 1.6rem); line-height: 1.25; text-wrap: balance; }
+.link-verdict { border: 0; background: var(--soft); border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.link-verdict.good { background: var(--good-soft); }
+.link-verdict.bad { background: var(--bad-soft); }
+.link-verdict.warn { background: var(--warn-soft); }
+progress { accent-color: var(--accent); }
 
 /* ---- Under the tool: how it works, then more like it ---- */
 main.with-side > .tool-side { border: 0; background: var(--soft); border-radius: var(--r-card); padding: .3rem 1.4rem; margin-top: 2rem; }

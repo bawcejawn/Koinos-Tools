@@ -1,5 +1,7 @@
 // "Also for this wallet": links between the wallet pages, with the address filled in, so a person
 // can go from a safety scan to the portfolio, history or allowances without pasting it again.
+import { sign } from './signs.js';
+
 export const WALLET_PAGES = [
   ['wallet-scanner', 'Safety scan', 'address'],
   ['portfolio', 'Portfolio', 'address'],
@@ -41,23 +43,23 @@ export function showRelated(box, address, current, network) {
 // ---- One wallet app: tabs across the wallet pages (Carl, 2026-12-06: the pages felt alike and
 // separate). Each tab is one question about the same wallet; the address travels with the tab.
 export const WALLET_TABS = [
-  ['portfolio', '💼', 'Holdings', 'address'],
-  ['liquidity-positions', '🏊', 'Pool shares', 'address'],
-  ['koincity-stakes', '🏙️', 'KoinCity', 'address'],
-  ['wallet-history', '📜', 'History', 'address'],
-  ['wallet-scanner', '🛡️', 'Safety', 'address'],
-  ['allowances', '✋', 'Approvals', 'address'],
+  ['portfolio', 'Holdings', 'address'],
+  ['liquidity-positions', 'Pool shares', 'address'],
+  ['koincity-stakes', 'KoinCity', 'address'],
+  ['wallet-history', 'History', 'address'],
+  ['wallet-scanner', 'Safety', 'address'],
+  ['allowances', 'Approvals', 'address'],
 ];
 
 /** The tab links for `address` (may be empty: then the tabs open the pages without one). */
 export function walletTabs(address, current, network = 'mainnet') {
   const ok = ADDRESS.test(String(address ?? ''));
-  return WALLET_TABS.map(([id, icon, label, param]) => {
+  return WALLET_TABS.map(([id, label, param]) => {
     const query = new URLSearchParams();
     if (ok) query.set(param, address);
     if (network === 'local') query.set('network', 'local');
     const q = query.toString();
-    return { id, icon, label, href: `../${id}/${q ? `?${q}` : ''}`, current: id === current };
+    return { id, label, href: `../${id}/${q ? `?${q}` : ''}`, current: id === current };
   });
 }
 
@@ -71,10 +73,7 @@ export function drawWalletTabs(nav, address, network) {
     const a = document.createElement('a');
     a.href = t.href;
     if (t.current) a.setAttribute('aria-current', 'page');
-    const icon = document.createElement('span');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = t.icon;
-    a.append(icon, ` ${t.label}`);
+    a.append(sign(t.id), ` ${t.label}`);
     li.append(a);
     list.append(li);
   }

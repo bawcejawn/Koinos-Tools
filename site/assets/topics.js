@@ -1,7 +1,8 @@
 // The twelve categories (Carl, 2026-12-26: "make enough categories in one area that covers access to every tool. Keep the
 // number of tools showing"). Every live tool sits in exactly one, in a section of it. Home, the All tools menu, the footer,
 // the table of contents and each category's own page (site/contents/?group=<id>) read this file; the colour of a category
-// is in site/assets/look.css under the same id. A tool not listed here still shows, under "More" of the category its
+// is in site/assets/look.css under the same id. Tabs of one tool (families.js) sit in the same category,
+// so the page keeps its colour from tab to tab (the wallet pages are two: what you hold, and is it safe). A tool not listed here still shows, under "More" of the category its
 // tools.json group falls back to: add it to the section it fits when you build it. tests/topics.test.js checks the ids.
 //   spotlight: the tool shown large on the category's page. project: the project shown there (site/assets/spots.js).
 
@@ -16,14 +17,14 @@ export const TOPICS = {
   ],
   mana: [
     // Carl, 2026-12-20: Mana Station in a better place. Mana is what every send needs, so it has its own category.
-    { id: 'mana', label: 'Mana: get it and check it', ids: ['mana-sponsor', 'mana-calculator', 'why-wont-it-send'] },
+    { id: 'mana', label: 'Mana: get it and check it', ids: ['mana-sponsor', 'mana-calculator', 'why-wont-it-send', 'mana-budget'] },
   ],
   safe: [
     { id: 'safe', label: 'Check my wallet', ids: ['wallet-scanner', 'allowances', 'address-book', 'tx-explainer', 'wallet-proof'] },
-    { id: 'scams', label: 'Spot a scam', ids: ['token-list', 'official-links', 'contract-safety', 'report-scam', 'got-hacked'] },
+    { id: 'scams', label: 'Spot a scam', ids: ['official-links', 'contract-safety', 'report-scam', 'got-hacked'] },
   ],
   check: [
-    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-grades', 'top-tokens', 'token-holders', 'big-holder-moves'] },
+    { id: 'check', label: 'Check a token', ids: ['token-report-card', 'token-list', 'token-grades', 'top-tokens', 'token-holders', 'big-holder-moves'] },
   ],
   price: [
     { id: 'prices', label: 'Prices', ids: ['koin-usd-price', 'twap-price', 'swap-quote'] },
@@ -51,7 +52,7 @@ export const TOPICS = {
   ],
   build: [
     { id: 'build', label: 'Kits and code', ids: ['starter-app', 'code-cookbook', 'connect-button-kit', 'sign-preview', 'koilib-fixes', 'local-chain', 'fast-tx-research', 'search-previews'] },
-    { id: 'for-games', label: 'For game makers', ids: ['game-kit', 'mana-budget', 'fair-game-helpers'] },
+    { id: 'for-games', label: 'For game makers', ids: ['game-kit', 'fair-game-helpers'] },
     { id: 'contracts', label: 'Contract tools', ids: ['predeploy-check', 'contract-finder', 'contract-playground', 'contract-diff', 'source-verification', 'abi-registry', 'known-contracts', 'event-decoder', 'chain-memory', 'bug-bounty'] },
   ],
 };

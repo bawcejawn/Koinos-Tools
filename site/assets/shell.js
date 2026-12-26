@@ -83,7 +83,7 @@ export function moreLikeThis(tool, n = 6, tools = LISTED) {
   if (!tool) return [];
   const root = rootOf(tool.id);
   const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === rootOf(id))).filter(Boolean);
-  const group = tools.filter((t) => categoryOf(t) === categoryOf(tool));
+  const group = tools.filter((t) => categoryOf(t) === categoryOf(tool) && rootOf(t.id) !== root); // its own tabs are above the page
   const out = [];
   for (const t of [...next, ...group]) if (t.id !== tool.id && t.id !== root && !out.includes(t)) out.push(t);
   return out.slice(0, n);
@@ -567,6 +567,8 @@ export function startShell() {
   }
   if (tool) document.body.dataset.cat = categoryOf(tool); // also in the HTML (scripts/site-look.js), so the colour is there first
   if (tool && main?.classList.contains('guide')) { toolFirst(main, tool, header); sampleUntilResult(main); }
+  // Drawings a page asks for by name: <span data-sign="token-lock"></span>.
+  for (const place of document.querySelectorAll('[data-sign]')) place.replaceChildren(sign(place.dataset.sign));
   if (main) document.body.prepend(skipLink(main));
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));

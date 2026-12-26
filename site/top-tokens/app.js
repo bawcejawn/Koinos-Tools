@@ -114,7 +114,7 @@ function rowOf(row) {
       row.thin ? ' ' : null,
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null,
       el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')),
-      phone.matches ? el('small', { class: 'hint ticker-links', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN in pools` }) : null),
+      phone.matches ? el('small', { class: 'hint ticker-links', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN`, title: "KOIN in this token's pools" }) : null),
     el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
     phone.matches ? null : el('td', { class: 'num', text: usd }),
     state.noWeek ? null : changeCell(row),

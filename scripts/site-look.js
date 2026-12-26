@@ -10,7 +10,7 @@ import { SIGNS } from '../site/assets/signs.js';
 
 const site = new URL('../site/', import.meta.url);
 // Pages with a look of their own.
-const OWN_LOOK = new Set(['assets', 'book', 'lib', 'sign-preview']);
+const OWN_LOOK = new Set(['assets', 'book', 'lib']);
 
 /** One page with the look put on: `cat` is a category id, or null for a page that is no tool (it wears the first colour). */
 export function withLook(html, cat) {

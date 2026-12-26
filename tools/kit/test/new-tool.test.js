@@ -97,7 +97,7 @@ test('build a viewer: every file, the roadmap switched to live, script, docs and
   assert.match(r.read('docs/research/kit-check.md'), new RegExp(`^## Item ${item.number}: Kit check$`, 'm'));
   assert.doesNotMatch(r.read('tests/tool-pages.test.js'), /kit-check/, 'a viewer is not an app page');
   const page = r.read('site/kit-check/index.html');
-  assert.ok(page.includes('<span class="tool-icon" aria-hidden="true">🧪</span><h1>Kit check</h1>'));
+  assert.ok(page.includes('<span class="tool-icon" aria-hidden="true"></span><h1>Kit check</h1>'));
   assert.ok(page.includes('<p class="tagline">A tool made by the kit test.</p>'));
   assert.ok(page.includes(TODO_MARK), 'the parts only a person can write are marked');
   assert.match(r.read('site/book/chapters.js'), new RegExp(`id: '${BOOK_CHAPTER.wallet}',[\\s\\S]*?tools: \\['kit-check'\\],\\n      \\},\\n    \\],`));
@@ -117,23 +117,22 @@ test('the book page lands in a valid chapter and keeps the book valid', async (t
   assert.ok(p.text.split(/\s+/).length <= 32);
 });
 
-test('the new tool goes in a menu section of its group: the first by default, or --topic', async (t) => {
+test('the new tool goes in a section of the category its group falls back to: the first by default, or any with --topic', async (t) => {
   const r = copy(t);
   r.run('plan', 'kit-check', ...PLAN);
   r.run('plan', 'kit-two', ...PLAN, '--name', 'Kit two');
   r.run('kit-check');
   r.run('kit-two', '--topic', 'pay');
   const { TOPICS } = await import(`${pathToFileURL(join(r.dir, 'site/assets/topics.js')).href}?v=1`);
-  assert.equal(TOPICS.wallet[0].ids.at(-1), 'kit-check');
-  assert.equal(TOPICS.wallet.find((s) => s.id === 'pay').ids.at(-1), 'kit-two');
-  assert.equal(TOPICS.wallet.flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
+  assert.equal(TOPICS.see[0].ids.at(-1), 'kit-check');
+  assert.equal(TOPICS.pay.find((s) => s.id === 'pay').ids.at(-1), 'kit-two');
+  assert.equal(Object.values(TOPICS).flat().flatMap((s) => s.ids).filter((id) => id.startsWith('kit-')).length, 2, 'each once');
   r.run('plan', 'kit-three', ...PLAN, '--name', 'Kit three');
-  assert.throws(() => r.run('kit-three', '--topic', 'prices'), /--topic must be one of the "wallet" sections: see, mana, safe, pay/);
-  // A section whose label has an apostrophe (double quotes) can be picked too.
+  assert.throws(() => r.run('kit-three', '--topic', 'nope'), /--topic must be a section of site\/assets\/topics\.js: see, records, pay/);
   r.run('plan', 'kit-four', ...PLAN.slice(0, 6), '--category', 'network', ...PLAN.slice(8), '--name', 'Kit four');
   r.run('kit-four', '--topic', 'health');
   const again = await import(`${pathToFileURL(join(r.dir, 'site/assets/topics.js')).href}?v=2`);
-  assert.equal(again.TOPICS.network.find((s) => s.id === 'health').ids.at(-1), 'kit-four');
+  assert.equal(again.TOPICS.news.find((s) => s.id === 'health').ids.at(-1), 'kit-four');
 });
 
 test('build an app: app card page, on the app-page guard list', (t) => {
