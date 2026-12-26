@@ -4,6 +4,8 @@
 //  - keeps the browser's install prompt for the "Install the hub as an app" page (installNow()).
 // Nothing here reads a wallet, a node or anything private.
 
+import { sign } from './signs.js';
+
 export const MANIFEST = new URL('../app.webmanifest', import.meta.url).href;
 export const SW = new URL('../sw.js', import.meta.url).href;
 export const SCOPE = new URL('../', import.meta.url).href;
@@ -172,7 +174,7 @@ export async function clearSaved() {
 }
 
 /**
- * "📲 Get the app": a button in the top bar of every page (Carl, 2026-12-12: "something that can easily land on
+ * "Get the app": a button in the top bar of every page (Carl, 2026-12-12: "something that can easily land on
  * someone's phone to open and use rather than going to the web browser every time"). Where the browser can install
  * (Chrome, Edge, Samsung Internet on Android: a real app in the app list), one tap opens its install box; elsewhere
  * (iPhone Safari, Firefox) it shows the 3 taps. Gone once the site is opened as the app. Text only (textContent).
@@ -185,9 +187,7 @@ export function appButton(moreHref) {
   button.type = 'button';
   button.className = 'site-app-button';
   button.setAttribute('aria-expanded', 'false');
-  const icon = document.createElement('span');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '📲';
+  const icon = sign('installable-app');
   const label = document.createElement('span');
   label.className = 'site-app-label';
   label.textContent = ' Get the app';

@@ -1,18 +1,30 @@
-import { KOINOS_ADDRESS, comingSoon, searchText, toolTotals, totalsText, validateRegistry } from './registry.js';
+import { KOINOS_ADDRESS, comingSoon, searchText, validateRegistry } from './registry.js';
 import { copyButton } from './copy.js';
-import { toolBrowser } from './shell.js';
+import { searchPanel } from './shell.js';
 
-// "Every tool" on Home (Carl, 2026-12-20: "the only tools i even know exist are the what do you want to do"): the same
-// tool browser as the All tools menu, always open, with a search box and the tools still being built. Text only.
-const target = document.getElementById('tool-browser');
+// "Find a tool" on Home (Carl, 2026-12-26): the category tiles are in the HTML (scripts/site-look.js counts them). A search
+// swaps them for the tools that fit, tools still being built included. Text only.
+const input = document.getElementById('hub-search');
+const results = document.getElementById('hub-results');
+const extra = { soon: [], words: new Map() }; // filled once tools.json is read
 
-function drawBrowser(soon = [], words = new Map()) {
-  const browser = toolBrowser({ search: true, soon, words, idPrefix: 'home' });
-  target.replaceChildren(browser);
-  // A search can also come in the link: ...?q=mana
-  const q = new URLSearchParams(location.search).get('q');
-  if (q) browser.searchFor(q);
+function search() {
+  const on = input.value.trim() !== '';
+  const found = on ? searchPanel(input.value, extra) : { say: '', cards: [] };
+  document.getElementById('categories').hidden = on;
+  results.hidden = !on;
+  results.replaceChildren(...found.cards);
+  document.getElementById('hub-count').textContent = found.say;
 }
+input.addEventListener('input', search);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { input.value = ''; search(); }
+  if (e.key === 'Enter') { const first = results.querySelector('a'); if (first) location.href = first.href; }
+});
+// A search can also come in the link: ...?q=mana
+const asked = new URLSearchParams(location.search).get('q');
+if (asked) input.value = asked;
+if (input.value) search();
 
 // "Support this project": the Koinos tip address from tools.json, as text, with a Copy button.
 function showTipAddress(address) {
@@ -43,12 +55,10 @@ try {
   const registry = await response.json();
   const problems = validateRegistry(registry);
   if (problems.length > 0) throw new Error(problems.join('; '));
-  drawBrowser(comingSoon(registry), new Map(registry.tools.map((t) => [t.id, searchText(t)])));
+  extra.soon = comingSoon(registry);
+  extra.words = new Map(registry.tools.map((t) => [t.id, searchText(t)]));
+  if (input.value) search();
   showTipAddress(registry.donate?.koinos);
-  const totals = document.getElementById('hub-totals');
-  totals.textContent = totalsText(toolTotals(registry));
-  totals.hidden = false;
 } catch {
-  // The browser's list is built into the site (site-map.js), so it still shows when tools.json does not load.
-  drawBrowser();
+  // The search still finds every live tool (site-map.js is built into the site) when tools.json does not load.
 }

@@ -6,7 +6,7 @@
 // - The connection is remembered across pages, tabs and reloads, until "Disconnect". Only the
 //   PUBLIC addresses Kondor or MetaMask shared are kept (localStorage, this site only; the picture
 //   book lives on its own site, so its guest wallet never shares this storage).
-// - The header shows the state at a glance: "👛 Connect wallet", or a green dot with the short
+// - The header shows the state at a glance: "Connect wallet", or a green dot with the short
 //   address (and the wallet's @name on mainnet, when it has one), with an account switcher (every
 //   account the wallet shared, no new pop-up), Copy, Share other accounts and
 //   Disconnect in the panel.
@@ -17,6 +17,7 @@
 // - Other pages get their address box (input[data-wallet-fill]) filled.
 // Text only: addresses are shown with textContent.
 
+import { sign } from './signs.js';
 import './shell.js'; // the website around every tool: top bar, menus, footer (site/assets/shell.js)
 import './why-off.js'; // a plain reason under every greyed-out button that has data-why-off
 import './egg-spots.js'; // a hidden 🥚 on pages where this site's egg basket has an egg (egg-hunt/eggs.json)
@@ -490,6 +491,12 @@ function addConnectPrompts() {
 const views = {}; // chain -> { show(address), clear() }
 let summaryLabel = null;
 
+function walletIcon() {
+  const span = make('span', { class: 'wallet-icon', 'aria-hidden': 'true' });
+  span.append(sign('see'));
+  return span;
+}
+
 // The header's own summary line: what everyone sees without opening the panel.
 function updateSummary() {
   if (!summaryLabel) return;
@@ -498,7 +505,7 @@ function updateSummary() {
   const bar = summaryLabel.closest('details.wallet-bar');
   if (!k && !e) {
     bar?.classList.remove('connected');
-    summaryLabel.replaceChildren(make('span', { class: 'wallet-icon', 'aria-hidden': 'true', text: '👛 ' }), 'Connect wallet');
+    summaryLabel.replaceChildren(walletIcon(), 'Connect wallet');
     summaryLabel.title = '';
     return;
   }

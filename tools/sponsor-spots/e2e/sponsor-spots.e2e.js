@@ -25,12 +25,12 @@ test('sponsor-spots page', { timeout: 5 * 60_000 }, async (t) => {
   const site = `http://127.0.0.1:${server.address().port}`;
   const now = Date.now();
   const file = {
-    format: FORMAT, updated: now, pricePerWeekKoin: null, payee: '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB',
+    format: FORMAT, updated: now, pricePerWeekKoin: 10, payee: '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB',
     spots: [
       { issue: 7, project: 'Koin Kart <b>', line: 'A racing game on Koinos.', link: 'https://koinkart.example.org/', start: now - 86_400_000, end: now + WEEK },
       { issue: 9, project: 'Next One', line: 'Comes after.', link: 'https://next.example.org/', start: now + WEEK, end: now + 2 * WEEK },
     ],
-    waiting: [{ issue: 12, id: bookingId(12), project: 'Waiting Co', weeks: 2, paid: '0', needed: null }],
+    waiting: [{ issue: 12, id: bookingId(12), project: 'Waiting Co', line: 'Waits.', link: 'https://waiting.example.org/', weeks: 2, approvedAt: now, paid: '500000000', needed: '2000000000' }],
     problems: [],
   };
 
@@ -57,9 +57,11 @@ test('sponsor-spots page', { timeout: 5 * 60_000 }, async (t) => {
 
     const b = await open('/sponsor-spots/', file);
     await b.page.waitForFunction(() => document.querySelectorAll('#queue li').length === 2);
-    assert.match(await b.page.textContent('#price'), /Bookings open soon/);
-    assert.match(await b.page.textContent('#waiting'), /Waiting Co · 2 weeks/);
-    assert.equal(await b.page.locator('#waiting a').count(), 0, 'no pay link while no price is set');
+    assert.match(await b.page.textContent('#price'), /^10 KOIN a week/);
+    assert.match(await b.page.textContent('#waiting'), /Waiting Co · 2 weeks · 20 KOIN · 5 KOIN arrived so far/);
+    const pay = new URL(await b.page.getAttribute('#waiting a', 'href'));
+    assert.match(pay.pathname, /pay-links/);
+    assert.match(decodeURIComponent(pay.search + pay.hash), /amount=15(&|$)/, 'asks for what is still missing');
     assert.equal(await b.page.getAttribute('#book', 'href'), 'https://github.com/bawcejawn/Koinos-Tools/issues/new?template=sponsor-spot.yml');
     assert.deepEqual(b.seen.errors, []);
     await b.page.close();
