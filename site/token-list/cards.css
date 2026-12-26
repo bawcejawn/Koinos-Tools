@@ -1,11 +1,11 @@
 /* Verified tokens as cards: the logo (or a coloured letter until the token has a signed one), its name, its address. */
 .token-cards { list-style: none; margin: .8rem 0; padding: 0; display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
-.token-card { display: grid; gap: .55rem; align-content: start; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.token-card { display: grid; gap: .55rem; align-content: start; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--card); }
 .token-card[hidden] { display: none; }
-.token-card .token-logo { width: 44px; height: 44px; font-size: 1.15rem; }
-.token-card .token-name strong { font-size: 1.15rem; }
+.token-card .token-logo { width: 44px; height: 44px; font-size: var(--fs-md); }
+.token-card .token-name strong { font-size: var(--fs-md); }
 .token-card .token-where { display: flex; flex-wrap: wrap; gap: .3rem .4rem; align-items: center; }
-.token-card .addr { overflow-wrap: anywhere; font-size: .86rem; }
+.token-card .addr { overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .token-card .hint { margin: 0; }
 .token-logo.tint-0 { background: #e8e0ff; color: #4a2fb0; border-color: #c9b8ff; }
 .token-logo.tint-1 { background: #d9f2e3; color: #14603a; border-color: #a9dcbf; }

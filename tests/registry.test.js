@@ -133,9 +133,9 @@ test('UX fix 29: the hub says how many tools are live and how many are coming, u
   assert.equal(coming, 0, 'Carl scrapped every unbuilt item (2026-12-12); Pocket Signer has its own site');
   const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
   assert.equal(live, pages);
-  assert.equal(totalsText({ live: 50, coming: 42 }), '🧰 50 tools live, 42 coming next');
-  assert.equal(totalsText({ live: 50, coming: 12, later: 24 }), '🧰 50 tools live, 12 coming next, 24 saved for later');
-  assert.equal(totalsText({ live: 7, coming: 0 }), '🧰 7 tools live');
+  assert.equal(totalsText({ live: 50, coming: 42 }), '50 tools live, 42 coming next');
+  assert.equal(totalsText({ live: 50, coming: 12, later: 24 }), '50 tools live, 12 coming next, 24 saved for later');
+  assert.equal(totalsText({ live: 7, coming: 0 }), '7 tools live');
   // Carl, 2026-12-11: his picks are "coming next"; the rest (parked) are "saved for later".
   const { later } = toolTotals(registry);
   const notLive = registry.tools.filter((t) => t.status !== 'live' && t.status !== 'removed' && typeof t.site !== 'string');

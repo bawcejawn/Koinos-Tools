@@ -148,7 +148,7 @@ const { ok, fresh, findings } = await verifyProof(proof, { expectChallenge: 'Ab3
 console.log(ok, findings.map((f) => f.text));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The message says which wallet, who asked for it, your note, the challenge code and the time. The name of who asked is signed too, so a request someone passes on to the real owner shows the wrong name. Kondor signs the SHA-256 of it, the same as koilib's <code>signMessage</code>.</li>

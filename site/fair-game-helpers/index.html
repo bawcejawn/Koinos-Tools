@@ -177,7 +177,7 @@ console.log(await checkMove(fingerprint, 'rock', code)); // true: the move was n
 console.log(await rollDice('0x1220...block id', { sides: 6, count: 2, label: 'my-game round 1' }));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Secret move fingerprint: SHA-256 of <code>koinos-fair-move v1</code>, the 64-character code and the move, one per line. The code is a game value, not a wallet key.</li>

@@ -456,7 +456,7 @@ function addConnectPrompts() {
   for (const input of document.querySelectorAll('[data-wallet-fill="koinos"][data-wallet-cta]')) {
     const at = (input.id && document.querySelector(`label[for="${input.id}"]`)) || input;
     if (at.previousElementSibling?.classList.contains('connect-cta')) continue;
-    const button = make('button', { type: 'button', class: 'connect-button' }, make('span', { 'aria-hidden': 'true', text: '👛 ' }), onPhone() ? 'Connect a wallet to see your own' : 'Connect Kondor to see your own');
+    const button = make('button', { type: 'button', class: 'connect-button' }, onPhone() ? 'Connect a wallet to see your own' : 'Connect Kondor to see your own');
     const note = make('span', { class: 'hint', 'aria-live': 'polite' }, 'or type any address below.');
     const box = make('div', { class: 'connect-cta' }, button, note);
     const showMine = (address) => {
@@ -498,7 +498,7 @@ function updateSummary() {
   const bar = summaryLabel.closest('details.wallet-bar');
   if (!k && !e) {
     bar?.classList.remove('connected');
-    summaryLabel.replaceChildren(make('span', { 'aria-hidden': 'true', text: '👛 ' }), 'Connect wallet');
+    summaryLabel.replaceChildren(make('span', { class: 'wallet-icon', 'aria-hidden': 'true', text: '👛 ' }), 'Connect wallet');
     summaryLabel.title = '';
     return;
   }

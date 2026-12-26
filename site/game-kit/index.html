@@ -116,7 +116,7 @@ await sendGameAction({ provider, reader, signer, game, network: 'mainnet', actio
 console.log((await readBoard(reader, game, weekBoard(Date.now()))).entries);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>One contract per game (template koinos-tools-game-kit/2), put on the chain from a new, empty account with every "authorizes" switch on; the game keeps the id of that transaction, and this page reads it back to check it. Its authorize always says no, so nobody can upload new code or act as it. A new version is a new game.</li>

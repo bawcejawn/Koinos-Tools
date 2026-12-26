@@ -7,37 +7,37 @@
 .sample.live .kcard { margin: .8rem 0 0; padding: 1.1rem 1rem; box-shadow: none; }
 .sample.live .kcard-links li { display: block; padding: 0; border: 0; }
 .sample.live .kcard-links span { display: block; color: var(--kc); border: 1px solid var(--kc); border-radius: 999px; padding: .35rem .8rem; text-align: center; }
-.sample.live .paper { margin: .8rem 0 0; padding: 1rem; font-size: .9rem; }
+.sample.live .paper { margin: .8rem 0 0; padding: 1rem; font-size: var(--fs-sm); }
 /* Looks like the button, cannot be pressed: it is a picture of what comes later. */
-.look-button { display: inline-block; padding: .55rem 1.2rem; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; cursor: default; }
-.look-button.tip { background: #1f8a4c; border-radius: 999px; padding: 10px 18px; font-weight: 600; }
-.look-button.kc { background: var(--kc); }
+.look-button { display: inline-block; padding: .55rem 1.2rem; border-radius: var(--r-card); background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: default; }
+.look-button.tip { background: #1b7a43; color: #fff; border-radius: 999px; padding: 10px 18px; font-weight: 600; }
+.look-button.kc { background: var(--kc); color: #fff; }
 @media (prefers-color-scheme: dark) { .sample.live .kcard-links span { color: color-mix(in srgb, var(--kc) 45%, #fff); } }
-.look-site { border: 1px solid var(--border); border-radius: 12px; background: var(--card); margin: .8rem 0; overflow: hidden; }
-.look-bar { background: var(--soft); color: var(--muted); font-size: .82rem; padding: .3rem .8rem; border-bottom: 1px solid var(--border); }
+.look-site { border: 1px solid var(--border); border-radius: var(--r-card); background: var(--card); margin: .8rem 0; overflow: hidden; }
+.look-bar { background: var(--soft); color: var(--muted); font-size: var(--fs-xs); padding: .3rem .8rem; border-bottom: 1px solid var(--border); }
 .look-page { padding: .9rem 1rem 1.1rem; }
-.look-line { display: block; height: .6rem; border-radius: 6px; background: var(--border); margin: 0 0 .55rem; }
+.look-line { display: block; height: .6rem; border-radius: var(--r); background: var(--border); margin: 0 0 .55rem; }
 .look-line.short { width: 60%; margin-bottom: 1rem; }
 .look-pills { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 0; }
 .look-pills span { border: 1px solid var(--border); border-radius: 999px; padding: .2rem .8rem; background: var(--card); font-weight: 600; }
 .look-qr { display: flex; align-items: center; gap: .8rem; margin: .8rem 0; }
-.look-qr > span:first-child { flex: none; width: 74px; height: 74px; border: 2px dashed var(--border); border-radius: 10px; display: grid; place-items: center; font-size: 1.9rem; }
-.look-qr > span:last-child { color: var(--muted); font-size: .92rem; }
+.look-qr > span:first-child { flex: none; width: 74px; height: 74px; border: 2px dashed var(--border); border-radius: var(--r); display: grid; place-items: center; font-size: var(--fs-xl); }
+.look-qr > span:last-child { color: var(--muted); font-size: var(--fs-sm); }
 /* A gift, the way the friend sees it. */
-.look-gift { border-radius: 16px; padding: 1.2rem 1rem; margin: .8rem 0 0; text-align: center; color: #fff; background: linear-gradient(140deg, #6d3fd1, #b83280); }
+.look-gift { border-radius: var(--r-card); padding: 1.2rem 1rem; margin: .8rem 0 0; text-align: center; color: #fff; background: linear-gradient(140deg, #6d3fd1, #b83280); }
 .look-gift .gift-icon { font-size: 2.6rem; line-height: 1; }
 .look-gift .sample-big { margin: .4rem 0 0; }
-.look-gift .gift-note { font-size: 1.05rem; margin: .5rem 0 0; }
+.look-gift .gift-note { font-size: 1rem; margin: .5rem 0 0; }
 /* The hub on a phone's home screen. */
 .look-phone { width: 210px; max-width: 100%; margin: .8rem auto 0; padding: 1.5rem .9rem 1.2rem; border: 9px solid #23202e; border-radius: 34px; background: linear-gradient(165deg, #7b5be0, #2b7de0); color: #fff; }
-.look-phone p { text-align: center; font-size: 1.7rem; font-weight: 700; margin: 0 0 1rem; }
+.look-phone p { text-align: center; font-size: var(--fs-xl); font-weight: 700; margin: 0 0 1rem; }
 .look-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem .5rem; }
-.look-apps span { display: block; text-align: center; font-size: .72rem; }
-.look-apps span::before { content: ""; display: block; width: 44px; height: 44px; margin: 0 auto .25rem; border-radius: 12px; background: rgba(255, 255, 255, .28); }
-.look-apps .ours { font-weight: 800; }
-.look-apps .ours::before { content: "🧰"; background: #fff; font-size: 1.6rem; line-height: 44px; box-shadow: 0 0 0 3px #ffd34d; }
+.look-apps span { display: block; text-align: center; font-size: var(--fs-xs); }
+.look-apps span::before { content: ""; display: block; width: 44px; height: 44px; margin: 0 auto .25rem; border-radius: var(--r-card); background: rgba(255, 255, 255, .28); }
+.look-apps .ours { font-weight: 700; }
+.look-apps .ours::before { content: "🧰"; background: #fff; font-size: var(--fs-xl); line-height: 44px; box-shadow: 0 0 0 3px #ffd34d; }
 /* The answer people came for, as the first line of an .answer box. */
-.answer .answer-big, .profile .answer-big { font-size: clamp(1.35rem, 5vw, 1.8rem); font-weight: 800; line-height: 1.25; margin: .1rem 0 .5rem; }
+.answer .answer-big, .profile .answer-big { font-size: clamp(1.35rem, 5vw, 1.8rem); font-weight: 700; line-height: 1.25; margin: .1rem 0 .5rem; }
 /* The question at the top of the tool sits at the top. */
 main.with-side .tool-main > section > h2:first-child, main.with-side .app-card > h2:first-child { margin-top: 0; }
 main.with-side .app-card > .panel > h2:first-child { margin-top: .3rem; }
@@ -49,9 +49,9 @@ main.with-side .app-card > .panel > h2:first-child { margin-top: .3rem; }
 /* Classroom pack: the lesson picked opens, the others wait (all of them print). */
 @media screen { .lesson.folded { display: none; } }
 /* Partner links: what you want to do, then who does it. */
-ul.partners .partner-goal { font-size: 1.15rem; font-weight: 800; margin: 0 0 .15rem; }
+ul.partners .partner-goal { font-size: var(--fs-md); font-weight: 700; margin: 0 0 .15rem; }
 /* Get KOIN safely: pictures on tiles of their own. */
-.koin-way .koin-way-icon { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; margin: 0 auto .5rem; border-radius: 18px; background: var(--card); font-size: 2rem; box-shadow: 0 6px 16px rgba(40, 20, 90, .14); }
+.koin-way .koin-way-icon { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; margin: 0 auto .5rem; border-radius: var(--r-card); background: var(--card); font-size: var(--fs-2xl); box-shadow: 0 6px 16px rgba(40, 20, 90, .14); }
 /* Glossary on a phone: topics in one row that scrolls, so the first word is on the first screen. */
 @media (max-width: 600px) {
   .glossary-topics { flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px .4rem; }
@@ -60,9 +60,9 @@ ul.partners .partner-goal { font-size: 1.15rem; font-weight: 800; margin: 0 0 .1
   .glossary-topics { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent); }
 }
 /* Guided tour: a small picture of the page a stop talks about. */
-.tour-pic { display: block; width: 100%; max-width: 26rem; height: auto; margin: .8rem 0; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 22px rgba(40, 20, 90, .12); }
+.tour-pic { display: block; width: 100%; max-width: 26rem; height: auto; margin: .8rem 0; border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: 0 8px 22px rgba(40, 20, 90, .12); }
 /* The invoice's heading in the picture: a plain line, because it is not a real invoice yet. */
-.paper .paper-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 .25rem; }
+.paper .paper-title { font-size: var(--fs-xl); font-weight: 700; margin: 0 0 .25rem; }
 .try-it .result:empty { display: none; }
 /* On a phone the one column never grows wider than the page, however long an address or transaction id in it is. */
 .try-it .result { overflow-wrap: anywhere; }

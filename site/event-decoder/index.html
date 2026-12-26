@@ -110,7 +110,7 @@ const { items } = await readContractEvents(reader, '19GYjDBVXU7keLbYvMLazsGQn3GT
 for (const e of filterEvents(await decodeEvents(ctx, items), 'transfer')) console.log(e.text, e.args);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>A contract: its own history (<code>account_history</code>), newest first, 50 entries a press, keeping only

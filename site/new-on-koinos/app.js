@@ -3,6 +3,7 @@
 
 import { ageWords, isOld } from '../lib/tools/kit/src/age.js';
 import { FLAGS, byDay, foldUpgrades, countKinds, pickItems, validateNewList, warningsOf } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { counts: $('counts'), status: $('status'), feed: $('feed'), warnings: $('warnings'), old: $('old') };
@@ -56,6 +57,7 @@ function card(x) {
 }
 
 function draw() {
+  keepInAddress({ kind: state.kind === 'all' ? '' : state.kind, hours: state.hours === 168 ? '' : state.hours, warnings: ui.warnings.checked });
   for (const b of document.querySelectorAll('[data-hours]')) b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === state.hours));
   for (const b of document.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(b.dataset.kind === state.kind));
   // The tiles count what the list below shows, one per card.

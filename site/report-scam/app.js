@@ -3,6 +3,7 @@
 // Everything from the file or the person is shown as text (textContent), never as HTML.
 
 import { REASON_WORDS, cleanTarget, findReport, indexReports, reportUrl, validateReports, warningText } from '../lib/tools/report-scam/src/report-scam.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -39,6 +40,7 @@ function row(r) {
 
 function show() {
   if (!reports) return;
+  if (ui.q.value.length <= 80) keepInAddress({ q: ui.q.value });
   const typed = ui.q.value.trim();
   const hit = typed ? findReport(index, typed) : null;
   const all = reports.reports;

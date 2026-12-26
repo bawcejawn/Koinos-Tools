@@ -86,7 +86,7 @@ test('token-grades page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await row(T.good).locator('a', { hasText: 'Swap' }).getAttribute('rel'), 'noopener noreferrer');
     assert.equal(await row(T.scam).locator('a', { hasText: 'Swap' }).count(), 0, 'no buy button on an F');
     assert.equal(await row(T.waiting).locator('a', { hasText: 'Swap' }).count(), 0);
-    assert.match(await row(T.waiting).textContent(), /Waiting for its first grade/);
+    assert.match(await row(T.waiting).textContent(), /Not graded yet/);
     // Text from the list stays text.
     assert.equal(await page.locator('#tokens img, #tokens script, #tokens b').count(), 0);
     assert.match(await row(T.sneaky).textContent(), /<script>alert\(1\)<\/script>/);

@@ -14,6 +14,7 @@ import { loadSiteFiles, reachableNode, readChainId } from '../lib/tools/wallet-s
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet', backup: 'https://api.koinosblocks.com' },
@@ -53,7 +54,8 @@ function openPane(name) {
   for (const p of PANES) $(`pane-${p}`).hidden = p !== name;
   for (const b of jobs) b.setAttribute('aria-pressed', String(b.dataset.pane === name));
 }
-for (const b of jobs) b.addEventListener('click', () => openPane(b.dataset.pane));
+for (const b of jobs) b.addEventListener('click', () => { openPane(b.dataset.pane); keepInAddress({ job: b.dataset.pane === 'check' ? '' : b.dataset.pane }); });
+openPane(new URLSearchParams(location.search).get('job') ?? '');
 // A link to a part of the page (#poisoning, #entry-address) opens the job that holds it.
 function openLinked() {
   const at = location.hash.length > 1 ? $(location.hash.slice(1)) : null;

@@ -7,6 +7,7 @@ import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { ADDRESS, DEFAULT_NODES, checkAvailable, cleanName, lookupEverywhere, nameProblem, nameWarnings, namesOf } from '../lib/tools/names/src/names.js';
 import { NETWORKS, createName, describeError } from '../lib/tools/names/src/create.js';
 import { jobs } from '../assets/live.js';
+import { keepInAddress } from '../assets/url-state.js';
 import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
 
 const $ = (id) => document.getElementById(id);
@@ -65,6 +66,8 @@ async function loadKnown() {
 }
 
 const pickJob = jobs(document.querySelector('.paths.jobs'));
+for (const b of document.querySelectorAll('.paths.jobs button')) b.addEventListener('click', () => keepInAddress({ job: b.dataset.name === 'mine' ? 'mine' : '' }));
+if (new URLSearchParams(location.search).get('job') === 'mine') pickJob('mine');
 
 async function lookup(text) {
   pickJob('find');

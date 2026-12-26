@@ -58,7 +58,7 @@
       <li>Press <strong>Find</strong> on the egg (type its magic word if it has one).</li>
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each find uses a little Mana, paid by the wallet that finds the egg (so one person can't find with a hundred empty wallets). It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 1 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> Each find uses a little Mana, paid by the wallet that finds the egg (so one person can't find with a hundred empty wallets). You will need about 1 KOIN in your wallet. Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Finding an egg never takes tokens from your wallet: only a little Mana.</p>
 
     <section id="practice" class="play-stage egg-intro" aria-label="Practice hunt">
@@ -216,7 +216,7 @@ for (const egg of await readEggs(reader, basket)) console.log(egg.id, egg.title,
 await sendEggAction({ provider, reader, signer, basket, network: 'test', action: 'find', args: { id: 1 } });</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>One contract per owner, the "basket" (template koinos-tools-egg-hunt/2), put on the chain from a new, empty account with every "authorizes" switch on. Its authorize lets only its own code move its tokens, so nobody, the owner included, can take an egg's tokens any other way. Baskets people make are sealed for good. The site's own basket can be upgraded only openly: its upgrade wallet announces the new code on chain, and it can land 2 days later (tools/kit/src/upgrade.js).</li>

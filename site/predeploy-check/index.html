@@ -134,7 +134,7 @@ const wasm = readWasm(readFileSync('build/release/contract.wasm'));
 console.log(wasm.size, 'bytes, about', Number(uploadCost(wasm.size)) / 1e8, 'KOIN of Mana');</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The code check reads the text only (comments left out): it looks for patterns, like System.requireAuthority with no

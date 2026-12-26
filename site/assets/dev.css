@@ -9,41 +9,41 @@
 
 /* Today / with this tool, side by side */
 .versus { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
-.versus-card { background: var(--card); border: 1px solid var(--border); border-top: 6px solid var(--border); border-radius: 16px; padding: 1rem 1.1rem; }
+.versus-card { background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: var(--r-card); padding: 1rem 1.1rem; }
 .versus-card.bad { border-top-color: var(--bad); }
 .versus-card.good { border-top-color: var(--good); }
 .versus-card.bad, .versus-card.good { color: var(--text); }
 .versus-card h3 { margin: 0 0 .5rem; }
-.versus-end { font-size: 1.15rem; font-weight: 800; margin-top: .8rem; }
+.versus-end { font-size: var(--fs-md); font-weight: 700; margin-top: .8rem; }
 .versus-card.bad .versus-end { color: var(--bad); }
 .versus-card.good .versus-end { color: var(--good); }
 .versus ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
-.versus li { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: .5rem .7rem; }
+.versus li { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: .5rem .7rem; }
 .versus li.ok { background: var(--good-soft); border-color: var(--good-line); }
 .versus li.stop { background: var(--bad-soft); border-color: var(--bad-line); }
 
 /* The race: one dot per send, one box per block */
-.race-clock { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.race-clock { font-size: var(--fs-2xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .race-blocks { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0 0; min-height: 3.4rem; align-content: flex-start; }
-.race-block { display: flex; flex-wrap: wrap; gap: .25rem; align-content: center; max-width: 9.4rem; border: 2px solid var(--border); border-radius: 10px; padding: .4rem; background: var(--bg); }
+.race-block { display: flex; flex-wrap: wrap; gap: .25rem; align-content: center; max-width: 9.4rem; border: 2px solid var(--border); border-radius: var(--r); padding: .4rem; background: var(--bg); }
 .race-dot { width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--accent); }
 .versus-card.good .race-dot { background: var(--good-fill); }
 
 /* A row of buttons, and the answer under them */
 .dev-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.dev-answer { font-size: 1.15rem; font-weight: 700; border: 1px solid var(--border); border-left: 6px solid var(--border); border-radius: 12px; background: var(--card); padding: .8rem 1rem; }
+.dev-answer { font-size: var(--fs-md); font-weight: 700; border: 1px solid var(--border); border-left: 6px solid var(--border); border-radius: var(--r-card); background: var(--card); padding: .8rem 1rem; }
 .dev-answer.good { border-left-color: var(--good); }
 .dev-answer.warn { border-left-color: var(--warn); }
 .dev-answer.bad { border-left-color: var(--bad); }
-.dev-big { font-size: 1.45rem; font-weight: 800; line-height: 1.25; }
+.dev-big { font-size: var(--fs-lg); font-weight: 700; line-height: 1.25; }
 .dev-can { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: .8rem 0; }
-.dev-can section { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem; }
-.dev-can h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.dev-can section { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-card); padding: .8rem 1rem; }
+.dev-can h3 { margin: 0 0 .4rem; font-size: 1rem; }
 .dev-can ul { margin: 0; padding-left: 1.1rem; }
 
 /* The example game */
-.practice { border: 2px dashed var(--border); border-radius: 18px; padding: 1rem 1.1rem; background: var(--bg); display: grid; gap: .9rem; }
-.practice-tag { justify-self: start; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 999px; padding: .1rem .7rem; font-size: .85rem; font-weight: 700; }
+.practice { border: 2px dashed var(--border); border-radius: var(--r-card); padding: 1rem 1.1rem; background: var(--bg); display: grid; gap: .9rem; }
+.practice-tag { justify-self: start; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 999px; padding: .1rem .7rem; font-size: var(--fs-sm); font-weight: 700; }
 .practice h3 { margin: .3rem 0 0; }
 .practice .game-board { margin: 0; }
 .practice .game-board .who { font-family: inherit; }
@@ -56,15 +56,15 @@
 
 /* The connect button's four endings */
 .endings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .8rem; }
-.ending { margin: 0; border: 1px solid var(--border); border-top: 5px solid var(--border); border-radius: 14px; padding: .8rem 1rem; background: var(--bg); display: grid; gap: .55rem; align-content: start; }
+.ending { margin: 0; border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: var(--r-card); padding: .8rem 1rem; background: var(--bg); display: grid; gap: .55rem; align-content: start; }
 .ending.is-good { border-top-color: var(--good); }
 .ending.is-warn { border-top-color: var(--warn); }
-.ending figcaption { font-weight: 800; }
-.ending-button { justify-self: start; border-radius: 10px; padding: .4rem .9rem; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: .92rem; }
+.ending figcaption { font-weight: 700; }
+.ending-button { justify-self: start; border-radius: var(--r); padding: .4rem .9rem; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: var(--fs-sm); }
 .ending.is-good .ending-button { background: var(--good-soft); color: var(--good); border: 1px solid var(--good-line); }
-.ending p { font-size: .93rem; }
+.ending p { font-size: var(--fs-sm); }
 
-.app-shot { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); margin: .8rem 0 1rem; }
+.app-shot { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); margin: .8rem 0 1rem; }
 .one-line pre { white-space: pre; overflow-x: auto; overflow-wrap: normal; word-break: normal; }
 .bare-link { overflow-wrap: anywhere; color: var(--accent); text-decoration: underline; }
 .sample-big.bad { color: var(--bad); }
@@ -72,7 +72,7 @@
 
 /* A yes or no question: two big buttons side by side, also on a phone */
 .dev-yes-no .tablist { display: grid; grid-template-columns: 1fr 1fr; max-width: 34rem; border-bottom: none; gap: .7rem; margin-bottom: .8rem; }
-.dev-yes-no .tablist [role="tab"] { border: 2px solid var(--border); border-radius: 14px; padding: .9rem .6rem; font-size: 1.1rem; }
+.dev-yes-no .tablist [role="tab"] { border: 2px solid var(--border); border-radius: var(--r-card); padding: .9rem .6rem; font-size: var(--fs-md); }
 .dev-yes-no .tablist [role="tab"][aria-selected="true"] { border-color: var(--accent); }
-.dev-yes-no .panel { border: 1px solid var(--border); border-radius: 14px; }
+.dev-yes-no .panel { border: 1px solid var(--border); border-radius: var(--r-card); }
 .dev-else { margin-bottom: 1rem; }
