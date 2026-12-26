@@ -105,6 +105,12 @@ test('a vote counts only after its tokens arrived; a withdraw clears the ballot 
   assert.match(body('withdraw'), /if \(now < p\.end\) \{(\s*\/\/[^\n]*\n)+\s*System\.require\(now \+ LATE_MS < p\.end, [^\n]*\n\s*this\._requireAuthority\(args\.voter, "voter"\);\s*this\._untally/);
 });
 
+test('the book and the polls page say when locked votes come back: a day after the end, like the contract', () => {
+  const page = (path) => readFileSync(new URL(`../../../site/${path}`, import.meta.url), 'utf8');
+  assert.match(page('book/actions.js'), /back a day after the vote ends/);
+  assert.match(page('community-polls/index.html'), /locked until a day after the vote ends/);
+});
+
 test('late votes: a change of result in the last hour adds an hour (at most 72), then is refused; tokens stay 24 hours', () => {
   const v = body('vote');
   assert.ok(v.indexOf('const before = this._passes(p, s)') > 0 && v.indexOf('const before') < v.indexOf('this._tally('), 'result read before the vote');

@@ -653,7 +653,7 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     assert.equal(await balance(BUN, S), 0n);
     assert.equal(await balance(BUN, V1), 100n * E8);
 
-    // The end of a vote, with the TEST ONLY fast-clock build (a day = 24 s): passed, and anyone returns the BUN.
+    // The end of a vote, with the TEST ONLY fast-clock build (a day = 24 s): passed, and a day after the end anyone returns the BUN.
     const fastKey = await fresh('500');
     const F = fastKey.getAddress();
     await raw(fastKey, daoDeployOps(F, buildFastDao()));
@@ -667,6 +667,10 @@ test('book reward token on a local chain', { timeout: 30 * 60_000 }, async (t) =
     const end = (await readProposal({ provider, address: F, dao: FD, id: fid })).end;
     while (Number((await provider.getHeadInfo()).head_block_time) < end + 1000) await sleep(2000);
     assert.equal((await readProposal({ provider, address: F, dao: FD, id: fid })).result, 'passed');
+    // Shared DAO voting /3: votes stay locked for 24 hours after the end (24 s here), then anyone may send them home.
+    await assert.rejects(async () => raw(nobody, await buildWithdrawOperations(F, { dao: FD, id: fid, voter: V1 })), /locked for 24 hours after voting ends/);
+    assert.equal(await balance(BUN, F), 35n * E8, 'nothing left the DAO before that');
+    while (Number((await provider.getHeadInfo()).head_block_time) < end + 24_000 + 1000) await sleep(2000);
     await raw(nobody, await buildWithdrawOperations(F, { dao: FD, id: fid, voter: V1 }));
     await raw(nobody, await buildWithdrawOperations(F, { dao: FD, id: fid, voter: V2 }));
     assert.equal(await balance(BUN, F), 0n, 'every locked BUN went back');
