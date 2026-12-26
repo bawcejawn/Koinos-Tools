@@ -121,6 +121,13 @@ button:not(.secondary, .copy, .chip, .tb-tab, .site-menu-toggle, .how-link, .sit
 .sample > .sample-tag + .sample-big + p, .sample > .sample-tag + .sample-big:not(:has(+ p)) { padding-bottom: 1.1rem; }
 .sample > .sample-tag + .sample-big ~ ul { margin: 0; padding: .5rem 1.3rem .7rem; }
 .sample > .sample-tag + .sample-big ~ ul li:first-child { border-top: 0; }
+/* Whatever else an example shows, under its coloured part: in line with the words above it. */
+.sample:has(> .sample-tag + .sample-big) > :not(.sample-tag, .sample-big, .sample-big + p, ul, .dw-votebar) { margin: .7rem 1.3rem; }
+figure.sample + :is(h2, h3), .try-it + :is(h2, h3), .tool-main > section + section { margin-top: 1.8rem; }
+.sample > .dw-votebar { border-radius: 0; }
+.check-inline { gap: .5rem; }
+/* Buttons that wrap to a second row keep a little air between the rows. */
+:where(p.actions) > :is(button, a.button) { margin-block: .25rem; }
 
 /* An answer box: its big sentence is the top of the box, the details sit under it. */
 .answer { background: var(--soft); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
@@ -231,6 +238,13 @@ ol.steps > li::before, ol.clicks > li::before { width: 2.5rem; height: 2.5rem; b
 .tb-icon { background: none; }
 .tb-icon .sign { width: 2rem; height: 2rem; }
 .mega-panel .tool-browser { --tb-rail: 230px; }
+/* Phones: the menu opens over the page, so its search box needs its own edge, and the categories are two even columns. */
+@media (max-width: 900px) {
+  .site-bar.open .site-search input { border: 2px solid var(--text); }
+  .tool-browser .tb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+  .tool-browser .tb-tab { width: 100%; min-width: 0; margin: 0; padding: .45rem .6rem; border-radius: var(--r); gap: .4rem; line-height: 1.25; }
+  .tool-browser .tb-tab .n { padding: 0; }
+}
 
 /* The table of contents: a drawing beside each name. A category's own page shows its tools as cards. */
 .toc-list li { position: relative; padding: .3rem 0 .3rem 2.8rem; }
