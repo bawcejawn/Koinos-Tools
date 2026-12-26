@@ -11,7 +11,7 @@ body:
       value: |
         Thank you! **Never write a private key, seed phrase or password here**: this page is public.
         We read every booking first. Once it is approved, its Pay me link shows on the Sponsor spots page; once
-        we see it paid in full, the spot starts the next Monday, or when the booking before it ends.
+        we see it paid in full, the spot starts on a Monday at least two days later, or when the booking before it ends.
         The weekly price is on that page.
   - type: input
     id: project

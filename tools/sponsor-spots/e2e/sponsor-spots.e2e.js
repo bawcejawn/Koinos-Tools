@@ -61,7 +61,7 @@ test('sponsor-spots page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await b.page.textContent('#waiting'), /Waiting Co · 2 weeks · 20 KOIN · 5 KOIN arrived so far/);
     const pay = new URL(await b.page.getAttribute('#waiting a', 'href'));
     assert.match(pay.pathname, /pay-links/);
-    assert.match(decodeURIComponent(pay.search + pay.hash), /amount=15(&|$)/, 'asks for what is still missing');
+    assert.match(decodeURIComponent(pay.search + pay.hash), /amount=20(&|$)/, 'the full price: the Pay me page takes off the 5 that arrived');
     assert.equal(await b.page.getAttribute('#book', 'href'), 'https://github.com/bawcejawn/Koinos-Tools/issues/new?template=sponsor-spot.yml');
     assert.deepEqual(b.seen.errors, []);
     await b.page.close();

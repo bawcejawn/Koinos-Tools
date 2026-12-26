@@ -37,27 +37,29 @@ async function show() {
     $('queue').replaceChildren(item(e.status === 404 ? 'Nothing booked yet.' : 'The list did not load. Try again in a minute.'));
     return;
   }
-  try {
+  const fill = (id, draw) => { try { $(id).replaceChildren(...draw()); } catch (e) { $(id).replaceChildren(item(e.message)); } };
+  fill('queue', () => {
     const now = Date.now();
     const queue = checkSpots(data).filter((s) => s.end > now);
-    $('queue').replaceChildren(...(queue.length
+    return queue.length
       ? queue.map((s) => item(strong(s.project), ` · ${day(s.start)} to ${day(s.end - 1)}`))
-      : [item('Nothing booked yet: the next booking paid in full starts the Monday after.')]));
-    const waiting = checkWaiting(data);
-    $('waiting').replaceChildren(...(waiting.length ? waiting.map((w) => {
+      : [item('Nothing booked yet: the next booking paid in full goes first.')];
+  });
+  fill('waiting', () => {
+    const waiting = checkWaiting(data).filter((w) => !w.stopped);
+    return waiting.length ? waiting.map((w) => {
       const parts = [strong(w.project), ` · ${w.weeks} week${w.weeks === 1 ? '' : 's'} · ${koinText(w.needed)} KOIN`];
       if (payee) {
         if (w.paid > 0n) parts.push(` · ${koinText(w.paid)} KOIN arrived so far`);
+        // The full price: the Pay me page takes off what already arrived for this booking.
         const link = document.createElement('a');
-        link.href = requestLink({ to: payee, name: '', token: KOIN, amount: koinText(w.needed - w.paid), note: `Sponsor spot #${w.issue}`, id: w.id }, new URL('../pay-links/', location.href).href);
+        link.href = requestLink({ to: payee, name: '', token: KOIN, amount: koinText(w.needed), note: `Sponsor spot #${w.issue}`, id: w.id }, new URL('../pay-links/', location.href).href);
         link.textContent = 'Pay with Pay me links';
         parts.push(' · ', link);
       }
       return item(...parts);
-    }) : [item('None right now.')]));
-  } catch (e) {
-    $('queue').replaceChildren(item(e.message));
-  }
+    }) : [item('None right now.')];
+  });
 }
 
 show();

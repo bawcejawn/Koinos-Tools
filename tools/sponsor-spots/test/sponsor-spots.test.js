@@ -192,3 +192,63 @@ test('AB-145: sponsor text loses hidden characters, cannot start with "@", and l
   assert.equal(soundsOfficial('A Few Pools'), false);
   assert.match(readBooking(issue(9, { project: '@koinkart' })).problem, /cannot start with "@"/);
 });
+
+test('review fix: a paid booking survives its issue being closed; without the label it is stopped and never queued', async () => {
+  const paid = reader(pay(1, MON + 1000, 10n * K, memoFor(bookingId(7))));
+  const run = (issues, previous, now, read) => buildSpots({ issues, payee: JAR, previous, now, read, pricePerWeekKoin: 5 });
+  const first = await run([issue(7)], null, MON, reader());
+  const closed = await run([{ ...issue(7), state: 'closed' }], first, MON + DAY, paid);
+  assert.deepEqual(closed.spots.map((s) => s.issue), [7]);
+  for (const issues of [[], [issue(7, {}, ['sponsor-request'])]]) {
+    const stopped = await run(issues, first, MON + DAY, paid);
+    assert.deepEqual([stopped.spots, stopped.waiting.map((w) => [w.issue, w.stopped])], [[], [[7, true]]]);
+    assert.match(stopped.problems[0].problem, /10 KOIN was paid/);
+    assert.equal(checkWaiting(stopped)[0].stopped, true);
+    // The label comes back: it goes on as before.
+    const again = await run([issue(7)], stopped, MON + 2 * DAY, paid);
+    assert.deepEqual([again.spots.map((s) => s.issue), again.waiting], [[7], []]);
+  }
+  const dropped = await run([{ ...issue(7), state: 'closed' }], first, MON + DAY, reader());
+  assert.deepEqual(dropped.waiting, []);
+  assert.match(dropped.problems[0].problem, /Dropped/);
+});
+
+test('review fix: a payment without a time, or a history shorter than before, is an error, never "not paid"', async () => {
+  const p = pay(1, MON + 1000, 6n * K, memoFor(bookingId(7)));
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: JAR, now: MON, read: reader({ ...p, time: null }), pricePerWeekKoin: 5 }), /did not load/);
+  const first = await buildSpots({ issues: [issue(7)], payee: JAR, now: MON, read: reader(p), pricePerWeekKoin: 5 });
+  assert.equal(first.waiting[0].paid, String(6n * K));
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: JAR, previous: first, now: MON + DAY, read: reader(), pricePerWeekKoin: 5 }), /incomplete history/);
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: PAYER, previous: first, now: MON + DAY, read: reader(p), pricePerWeekKoin: 5 }), /tip address changed/);
+});
+
+test('review fix: hidden text or a question answered twice is a problem, never another link', () => {
+  const extra = '\n### Link\n\nhttps://scam.example.org/\n';
+  assert.match(readBooking({ ...issue(7), body: `${body()}\n<!--${extra}-->` }).problem, /hidden text/);
+  assert.match(readBooking({ ...issue(7), body: body() + extra }).problem, /twice/);
+});
+
+test('review fix: two days to publish before a spot starts, and paying too much is listed', async () => {
+  const read = reader(pay(1, MON, 11n * K, memoFor(bookingId(7))));
+  const at = async (now) => (await buildSpots({ issues: [issue(7)], payee: JAR, now, read, pricePerWeekKoin: 5 }));
+  assert.equal((await at(MON + 6 * DAY + 22 * 3_600_000)).spots[0].start, MON + 2 * WEEK, 'a run on Sunday night waits a week');
+  const friday = await at(MON + 4 * DAY);
+  assert.equal(friday.spots[0].start, MON + WEEK);
+  assert.match(friday.problems[0].problem, /1 KOIN too much/);
+});
+
+test('review fix: a missing file stops the run, so bookings are never forgotten', async () => {
+  const { main } = await import('../src/cli.js');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'sponsor-'));
+  try {
+    writeFileSync(join(dir, 'issues.json'), '[]');
+    const run = (...more) => main(['--issues', join(dir, 'issues.json'), ...more], { last: join(dir, 'none.json'), read: reader(), log() {} });
+    await assert.rejects(() => run(), /is missing/);
+    assert.deepEqual((await run('--first-run')).spots, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

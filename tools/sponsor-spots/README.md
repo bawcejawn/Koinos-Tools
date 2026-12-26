@@ -20,16 +20,23 @@ Page: https://koinos-tools.pages.dev/sponsor-spots/
 2. Save the approved issues and run the check. It copies the booking's words, weeks and price into the file's `waiting`
    list and prints them: read them again in the pull request, since an issue can be edited after the label was added.
    ```sh
-   gh api "repos/bawcejawn/Koinos-Tools/issues?labels=sponsor-approved&state=open&per_page=100" > approved.json
+   gh api --paginate --slurp "repos/bawcejawn/Koinos-Tools/issues?labels=sponsor-approved&state=all&per_page=100" > approved.json
    npm run sponsor-spots -- --issues approved.json --out site/sponsor-spots/spots.json
    ```
 3. Once published, the booking page shows its Pay me link. The project pays.
-4. Run the same two commands again. A booking paid in full joins the queue from the next Monday, for its full weeks, and
+4. Run the same two commands again. A booking paid in full joins the queue from the first Monday at least two days later, for its full weeks, and
    its number goes in `done`, so it is never taken twice. Then its issue can be closed.
+
+To stop a booking, take the `sponsor-approved` label away: it is never queued, and the run says if money was already sent.
+Closing the issue alone does not stop a booking that has been paid. Every "Look at" line needs a person before merging.
+Money sent back is not seen: after a refund, remove that entry from `waiting` in the pull request and leave the label off.
+Payments that arrive after a booking joined the queue are not watched either.
 
 An independent review (2026-12-10) asked for three things before a price was set, all done with tests: a spot never starts
 in the past and never moves once queued; a booking already queued never shows as waiting again, however old its payment;
 and text edited after approval is never shown.
+A second one (2026-12-26) found that a part payment was taken off twice, that a paid booking could vanish when its issue
+was closed, and that a payment whose time did not load looked like not paid. All fixed with tests.
 
 ## Tests
 
