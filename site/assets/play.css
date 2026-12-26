@@ -143,9 +143,9 @@
 .word-game .word-cell { width: clamp(2.7rem, 13vw, 3.4rem); height: clamp(2.7rem, 13vw, 3.4rem); font-size: var(--fs-xl); font-weight: 700; border-radius: var(--r); border-width: 2px; background: var(--card); color: var(--text); }
 .word-game .word-cell.is-typed { border-color: var(--muted); }
 .word-cell.is-last { animation: coin-hit .12s; }
-.word-game .word-cell.is-right { background: #2e8b57; border-color: #2e8b57; color: #fff; }
-.word-game .word-cell.is-near { background: #b98600; border-color: #b98600; color: #fff; }
-.word-game .word-cell.is-no { background: #767b85; border-color: #767b85; color: #fff; }
+.word-game .word-cell.is-right { background: #23774a; border-color: #23774a; color: #fff; }
+.word-game .word-cell.is-near { background: #8a6200; border-color: #8a6200; color: #fff; }
+.word-game .word-cell.is-no { background: #656a74; border-color: #656a74; color: #fff; }
 .word-row.is-new .word-cell { animation: word-flip .5s both; }
 .word-row.is-new .word-cell:nth-child(2) { animation-delay: .15s; }
 .word-row.is-new .word-cell:nth-child(3) { animation-delay: .3s; }
@@ -157,16 +157,16 @@
 .word-keys div { display: flex; gap: .3rem; justify-content: center; }
 .play-stage .word-keys button { flex: 1 1 0; min-width: 0; max-width: 3rem; height: 3.3rem; padding: 0; border: 0; border-radius: var(--r); background: var(--border); color: var(--text); font-weight: 700; font-size: 1rem; }
 .play-stage .word-keys button.is-wide { flex-grow: 1.6; max-width: 5rem; font-size: var(--fs-sm); }
-.play-stage .word-keys button.is-right { background: #2e8b57; color: #fff; }
-.play-stage .word-keys button.is-near { background: #b98600; color: #fff; }
-.play-stage .word-keys button.is-no { background: #767b85; color: #fff; opacity: .55; }
+.play-stage .word-keys button.is-right { background: #23774a; color: #fff; }
+.play-stage .word-keys button.is-near { background: #8a6200; color: #fff; }
+.play-stage .word-keys button.is-no { background: #656a74; color: #fff; opacity: .55; }
 .word-legend { font-size: var(--fs-sm); color: var(--muted); margin: .4rem 0 0; }
 .word-legend b { display: inline-block; padding: 0 .4rem; border-radius: .3rem; color: #fff; }
-.word-legend .is-right { background: #2e8b57; } .word-legend .is-near { background: #b98600; } .word-legend .is-no { background: #767b85; }
+.word-legend .is-right { background: #23774a; } .word-legend .is-near { background: #8a6200; } .word-legend .is-no { background: #656a74; }
 .word-bars { max-width: 20rem; margin: .8rem auto 0; padding: 0; list-style: none; text-align: left; }
 .word-bars li { display: flex; gap: .5rem; align-items: center; margin: .2rem 0; font-weight: 700; }
 .word-bars span { background: var(--border); border-radius: .3rem; padding: 0 .5rem; min-width: 1.6rem; text-align: right; }
-.word-bars li.is-now span { background: #2e8b57; color: #fff; }
+.word-bars li.is-now span { background: #23774a; color: #fff; }
 
 /* Scavenger hunt, Weekly challenge */
 .hunt .hunt-clues { text-align: left; }
