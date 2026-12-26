@@ -221,9 +221,10 @@ const parseSent = (text, now) => JSON.parse(text)
  * facts are kept: transaction, time, block, amount. What other tabs kept is read again first and never lost:
  *   mine = the payments this tab sent (added when missing: storage may be off or full);
  *   seen = what a look at the history learned (only updates what is known, so a payment another tab dropped stays gone);
- *   gone = ids that never landed (kept all the same once any tab saw their block).
+ *   gone = ids that never landed (kept all the same once any tab saw their block);
+ *   drop = ids the person asked the receiver about, and that never arrived: dropped whatever was seen.
  */
-export function updateSent(storage, network, request, { mine = [], seen = [], gone = [] } = {}, now = Date.now()) {
+export function updateSent(storage, network, request, { mine = [], seen = [], gone = [], drop = [] } = {}, now = Date.now()) {
   const all = new Map(recallSent(storage, network, request, now).map((m) => [m.txId, m]));
   const learn = (m) => {
     const old = all.get(m.txId);
@@ -232,6 +233,7 @@ export function updateSent(storage, network, request, { mine = [], seen = [], go
   mine.forEach(learn);
   seen.filter((m) => all.has(m.txId)).forEach(learn);
   for (const id of gone) if (!all.get(id)?.blockNumber && !all.get(id)?.arrived) all.delete(id);
+  for (const id of drop) all.delete(id);
   const sent = [...all.values()];
   try {
     const store = storage();

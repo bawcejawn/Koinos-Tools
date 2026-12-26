@@ -165,7 +165,7 @@ async function check(list, text) {
     const same = sameNameLine(list, query);
     const near = nearMiss(list, query);
     if (near) {
-      return show('unsure', el('p', {}, el('strong', { text: `No verified token has that symbol. Did you mean ${near.symbol}?` }), ' A name that is one letter off is a trick copies use.'),
+      return show('unsure', el('p', {}, el('strong', { text: `No verified token has that symbol. Did you mean ${near.symbol}?` }), ' A name that is almost the same is a trick copies use.'),
         verifiedLine(near), nextSteps({ real: near, address: near.address }), ...(same ? [same] : []));
     }
     if (same) return show('unsure', 'No verified token has that symbol or name.', same);

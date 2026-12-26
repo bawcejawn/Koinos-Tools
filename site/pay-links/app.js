@@ -25,9 +25,11 @@ import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, sent: [], mine: [], look: 0 };
-// sent: the payments this browser sent for the request (withMyPayments); mine: those this tab sent; look: the newest look at
-// the chain (an older one that answers late is dropped).
+const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, checked: false, sent: [], counted: [], look: 0, opened: 0 };
+const mine = new Map(); // the payments this tab sent, by request: known here even when the browser keeps nothing
+// sent: the payments this browser sent for the request (withMyPayments); counted: the ids of those that state.paid was worked
+// out with; checked: the receiver's address was looked at; look, opened: the newest look at the chain and the newest opening
+// of a request (an older one that answers late is dropped).
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -163,11 +165,14 @@ function drawQr(text) {
 // ---- pay a link ----
 
 const nextLook = () => { state.look += 1; return state.look; };
+const requestKey = () => sentKey($('network').value, state.request);
 
 async function openRequest(req) {
-  const look = nextLook();
-  Object.assign(state, { request: req, token: null, payee: null, paid: null, mine: [] });
-  state.sent = recallSent(browserStorage, $('network').value, req); // paid from this browser before
+  nextLook();
+  state.opened += 1;
+  const { opened } = state;
+  const late = () => opened !== state.opened; // another network was picked meanwhile
+  Object.assign(state, { request: req, token: null, payee: null, paid: null, checked: false, sent: [], counted: [] });
   $('request').replaceChildren();
   $('payee-checks').replaceChildren();
   $('receipt-box').hidden = true;
@@ -184,13 +189,15 @@ async function openRequest(req) {
     if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a test chain.');
     const token = await readRequestToken(url, req);
     const payee = await checkPayee(url, req, { chainId });
-    if (look !== state.look) return; // another network was picked meanwhile
+    if (late()) return;
     Object.assign(state, { token, payee });
     showRequest(req);
-    await showPayeeChecks(url, chainId, req, look);
-    if (look === state.look) await refreshPaid();
+    await showPayeeChecks(url, chainId, req, late);
+    if (late()) return;
+    state.checked = true;
+    await refreshPaid();
   } catch (error) {
-    if (look === state.look) say('paid-status', plainError(error, 'Could not read this request: '), 'bad');
+    if (!late()) say('paid-status', plainError(error, 'Could not read this request: '), 'bad');
   }
 }
 
@@ -206,10 +213,10 @@ function showRequest(req) {
   );
 }
 
-async function showPayeeChecks(url, chainId, req, look) {
+async function showPayeeChecks(url, chainId, req, late) {
   const box = $('payee-checks');
   box.replaceChildren();
-  const add = (level, text) => { if (look === state.look) box.append(el('li', { class: `finding level-${level}`, text })); };
+  const add = (level, text) => { if (!late()) box.append(el('li', { class: `finding level-${level}`, text })); };
   if (state.payee.nameMoved) add('danger', `@${req.name} now points to ${state.payee.nameNow ?? 'nobody'}, not to the address in this link. The payment goes to the address in the link (${req.to}). Ask the person if that is still right.`);
   if (req.token !== KOIN && isMainnetChainId(chainId)) {
     if (state.token.fakeKoin) add('danger', `This token calls itself ${state.token.symbol}, but it is NOT the real KOIN. Do not pay unless you know why.`);
@@ -225,26 +232,47 @@ async function showPayeeChecks(url, chainId, req, look) {
 }
 
 // The payments sent for this request (withMyPayments), kept in this browser: a reload or another tab must not ask for the
-// same money again. mine = one this tab sent (again with its block once that is known); gone = ids that never landed.
-function keepSent({ mine = null, seen = [], gone = [] }) {
-  if (mine) state.mine = [...state.mine.filter((m) => m.txId !== mine.txId), mine];
-  state.mine = state.mine.filter((m) => !gone.includes(m.txId));
-  state.sent = updateSent(browserStorage, $('network').value, state.request, { mine: state.mine, seen, gone });
+// same money again. sent = one this tab sent (again with its block once that is known); gone = ids that never landed.
+// drop = ids the person says never arrived.
+function keepSent({ sent = null, seen = [], gone = [], drop = [] }) {
+  const key = requestKey();
+  const own = (mine.get(key) ?? []).filter((m) => m.txId !== sent?.txId && !gone.includes(m.txId) && !drop.includes(m.txId));
+  if (sent) own.push(sent);
+  mine.set(key, own);
+  state.sent = updateSent(browserStorage, $('network').value, state.request, { mine: own, seen, gone, drop });
 }
+// False when the browser keeps nothing (storage off or full): then only this tab knows what it sent.
+const isKept = (txId) => recallSent(browserStorage, $('network').value, state.request).some((m) => m.txId === txId);
 
-// Stops when another tab of this browser sent a payment for this request that the box above does not count yet.
+// Stops when this browser sent a payment for this request that the amount on Pay was worked out without.
 function stopIfPaidElsewhere() {
-  const known = state.sent.map((m) => m.txId);
-  if (recallSent(browserStorage, $('network').value, state.request).every((m) => known.includes(m.txId))) return;
+  if (recallSent(browserStorage, $('network').value, state.request).every((m) => state.counted.includes(m.txId))) return;
   const error = new Error('A payment for this request was just sent from another tab, so this one stopped. Nothing was sent from here. Press Check again before you pay.');
   error.paidElsewhere = true;
   throw error;
+}
+
+const STALE_MS = 60 * 60_000; // far longer than any node's history lags behind its blocks
+
+// A payment the history still does not list after an hour: only the person can say, with the receiver, that it never arrived.
+function offerPayAgain(seen) {
+  const stale = state.sent.filter((m) => Date.now() - m.at > STALE_MS && !seen.payments.some((p) => p.txId === m.txId));
+  if (!stale.length) return;
+  const again = el('button', { type: 'button', id: 'never-arrived', text: 'I asked the receiver: it did not arrive' });
+  again.addEventListener('click', () => {
+    if (state.busy) return;
+    keepSent({ drop: stale.map((m) => m.txId) });
+    checkAgain();
+  });
+  $('paid-status').append(' It was sent more than an hour ago and the receiver\'s history does not list it. ', again);
 }
 
 async function refreshPaid() {
   const look = nextLook();
   const req = state.request;
   const { rpc: url } = net();
+  state.paid = null; // Pay stays off until this look has its answer
+  updatePayButton();
   say('paid-status', 'Looking for the payment…');
   const seen = await findPayment(url, req, state.token.raw).catch((e) => { if (look === state.look) throw e; });
   if (look !== state.look) return;
@@ -260,11 +288,13 @@ async function refreshPaid() {
   const { result: r, sent, counted, waiting } = withMyPayments(seen, state.token.raw, state.sent);
   keepSent({ seen: sent, gone: state.sent.filter((m) => !sent.some((k) => k.txId === m.txId)).map((m) => m.txId) });
   state.paid = waiting ? null : r;
+  state.counted = state.sent.map((m) => m.txId);
   const t = state.token;
   if (waiting) {
     say('paid-status', waiting.blockNumber
       ? `Your payment is in block ${waiting.blockNumber}, but the node does not list it yet. Do not pay again: press Check again in a minute.`
       : 'Your payment is not listed yet. It may still arrive, so Pay stays off for 10 minutes after you sent it. Press Check again in a minute.', 'warn');
+    if (!isKept(waiting.txId)) $('paid-status').append(' Keep this page open until then: your browser does not let it remember the payment.');
   } else if (r.status === 'paid') {
     say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (${counted ? `${counted.blockNumber ? `in block ${counted.blockNumber}` : 'in its block'}; the history list catches up in a minute` : `first from ${r.payments[0].from}`}).`, 'ok');
   } else if (r.status === 'part') {
@@ -272,6 +302,7 @@ async function refreshPaid() {
   } else {
     say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
+  offerPayAgain(seen);
   drawReceipt(seen);
   $('unchecked-row').hidden = r.complete || r.status === 'paid' || Boolean(waiting);
   if ($('unchecked-row').hidden) $('unchecked-ok').checked = false;
@@ -303,7 +334,8 @@ function drawReceipt(result) {
 }
 
 function updatePayButton() {
-  const ready = state.connected && state.request && state.token && state.paid && state.paid.status !== 'paid' && !state.busy
+  $('check').disabled = state.busy; // a look while paying would change what the payment was worked out with
+  const ready = state.connected && state.request && state.token && state.checked && state.paid && state.paid.status !== 'paid' && !state.busy
     && (state.paid.complete || $('unchecked-ok').checked);
   $('pay-now').disabled = !ready;
   if (!ready) {
@@ -391,6 +423,7 @@ $('pay-now').addEventListener('click', async () => {
   if (state.busy || $('pay-now').disabled) return;
   state.busy = true;
   $('pay-now').disabled = true;
+  $('check').disabled = true;
   $('network').disabled = true; // the payment, and what is kept about it, belong to the network it started on
   let step = 'start';
   let sending = null; // the payment's id, once it is handed to the node
@@ -411,14 +444,14 @@ $('pay-now').addEventListener('click', async () => {
       provider: new TimeoutProvider([url]), nodeUrl: url, signer: kondorSigner(state.connected, state.request.token),
       payer: state.connected, request: state.request, raw: t.raw, due: t.raw - state.paid.paid, allowUnchecked: $('unchecked-ok').checked, network,
       onStep: (s) => { step = s; say('pay-status', steps[s] ?? s); },
-      onSending: (txId) => { stopIfPaidElsewhere(); sending = txId; keepSent({ mine: { txId, at: Date.now() } }); },
+      onSending: (txId) => { stopIfPaidElsewhere(); sending = txId; keepSent({ sent: { txId, at: Date.now() } }); },
     });
     const box = $('pay-status');
     box.className = 'result ok';
     box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
-    keepSent({ mine: { txId: sending, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived } });
+    keepSent({ sent: { txId: sending, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived } });
     try {
       await refreshPaid();
     } catch {

@@ -175,7 +175,7 @@ export class TaxSplitter {
         }
       }
       // Never by the time left alone: while nobody stakes, a payout's end keeps moving, so its last minute can last for good.
-      System.require(duration >= MIN_REWARD_MS, "the staking pool's payout is in its last minute and this share is too small to go on at its rate: run again in a minute, or with more tax");
+      System.require(duration >= MIN_REWARD_MS, "the staking pool's payout is in its last minute and this share is too small to go on at its rate: run again with more tax, or a minute after somebody stakes");
     }
     this.approve(token, part.to, amount);
     const f = new tax_splitter.fund_pool_args();

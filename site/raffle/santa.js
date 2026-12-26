@@ -154,7 +154,7 @@ async function showWhenMade({ start }, text) {
   try {
     const r = await readDecidingBlocks(node(), start);
     if (r.ready) add(postedBefore(start, r.blocks[0].time));
-    else add(`Careful: the blocks from ${start} are not final yet, so this draw could not have been made from them. Ask the organizer.`, 'bad');
+    else add(`This node does not show the blocks from ${start} as final yet, and a finished draw needs them. The node may be behind: reload this page in a few minutes. Still the same? Ask the organizer.`, 'bad');
   } catch {
     add(`We could not look up when block ${start} was made: reload this page to try again.`);
   }

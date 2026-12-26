@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
+import { sentKey } from '../src/pay.js';
 import { findPayment, newRequestId, readRequestLink } from '../src/request.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -22,7 +23,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
   });
   const site = `http://127.0.0.1:${server.address().port}/pay-links/`;
 
-  async function open(query, signer, context = null) { // a context given: another tab of the same browser
+  async function open(query, signer, context = null, before = async () => {}) { // a context given: another tab of the same browser
     context ??= await browser.newContext();
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await context.newPage();
@@ -53,6 +54,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
         }),
       };`,
     }));
+    await before(page);
     await page.goto(site + query);
     return { page, problems, signed, context };
   }
@@ -262,6 +264,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await second.click('#pay-now');
     while (asked < 2) await new Promise((r) => { setTimeout(r, 50); });
     assert.equal(await second.isDisabled('#network'), true, 'the network stays put while a payment is under way');
+    assert.equal(await second.isDisabled('#check'), true, 'no new look while a payment is under way: it would count the other tab\'s payment as known');
     await first.click('#pay-now');
     const paid = () => /^✅ Paid: 2\.5 \S+ arrived \(in block \d+/.test(document.getElementById('paid-status').textContent);
     await first.waitForFunction(paid, null, { timeout: 90_000 });
@@ -282,6 +285,85 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     assert.equal(await third.isHidden('#receipt-box'), true);
     for (const x of tabs.slice(0, 2)) assert.deepEqual(x.problems, []);
     await one.context.close();
+  });
+
+  const freshLink = () => {
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    return again;
+  };
+  const answer = (route, id, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, ...body }) });
+  const connected = async (page) => {
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    if (await page.isEnabled('#pay-now')) return;
+    await page.click('#connect');
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+  };
+
+  await t.test('the node stops answering after a payment, and the browser keeps nothing: Pay stays off, also after another network', async () => {
+    const { page, problems, context } = await open(freshLink().search, jo, null, (p) => p.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage is blocked'); } });
+    }));
+    const count = { sends: 0, down: false, behind: false };
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const { id, method, params } = JSON.parse(route.request().postData());
+      if (method === 'chain.submit_transaction' && params.broadcast !== false) Object.assign(count, { sends: count.sends + 1, down: true, behind: true });
+      if (method === 'account_history.get_account_history' && count.down) return answer(route, id, { error: { code: -32603, message: 'busy' } });
+      if (method === 'account_history.get_account_history' && count.behind) return answer(route, id, { result: {} });
+      return route.fallback();
+    });
+    await connected(page);
+    await page.click('#pay-now');
+    await page.waitForFunction(() => /node did not answer the last look/.test(document.getElementById('paid-status').textContent), null, { timeout: 120_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    await page.click('#check');
+    await page.waitForFunction(() => document.getElementById('paid-status').classList.contains('bad'), null, { timeout: 60_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true, 'a look that failed does not bring Pay back');
+    count.down = false;
+    await page.route('https://api.koinos.io/**', (route) => route.abort());
+    await page.selectOption('#network', 'mainnet', { force: true });
+    await page.waitForFunction(() => document.getElementById('paid-status').classList.contains('bad'), null, { timeout: 60_000 });
+    await page.selectOption('#network', 'local', { force: true });
+    await page.waitForFunction(() => /^✅ Paid: 2\.5 \S+ arrived \(in block/.test(document.getElementById('paid-status').textContent), null, { timeout: 60_000 });
+    assert.equal(await page.isDisabled('#pay-now'), true, 'this tab still knows what it sent');
+    assert.equal(count.sends, 1);
+    assert.deepEqual(problems.filter((x) => !/ERR_FAILED|api\.koinos\.io/.test(x)), []);
+    await context.close();
+  });
+
+  await t.test('a payment nobody listed for an hour: Pay comes back only when the person says it never arrived', async () => {
+    const again = freshLink();
+    const req = await readRequestLink(again.searchParams);
+    const old = JSON.stringify([{ txId: `0x1220${'ab'.repeat(32)}`, at: Date.now() - 2 * 3600_000, blockNumber: 5, arrived: null }]);
+    const { page, problems, context } = await open(again.search, jo, null, (p) => p.addInitScript(([key, value]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(key, value);
+    }, [sentKey('local', req), old]));
+    await page.waitForSelector('#never-arrived');
+    assert.match(await page.textContent('#paid-status'), /in block 5, but the node does not list it yet.*more than an hour ago/);
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    await page.click('#never-arrived');
+    await connected(page);
+    await page.reload();
+    await connected(page);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
+  await t.test('Check again pressed while the address is still being checked: the warnings still come, and Pay waits for them', async () => {
+    let letGo;
+    const held = new Promise((r) => { letGo = r; });
+    const { page, context } = await open(freshLink().search, jo, null, (p) => p.route('**/token-list/mainnet.json', async (route) => { await held; return route.abort(); }));
+    await page.click('#connect');
+    await page.waitForFunction(() => document.getElementById('request').textContent !== '');
+    await page.click('#check');
+    await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+    assert.equal(await page.isDisabled('#pay-now'), true, 'the address check is not done');
+    letGo();
+    await page.waitForFunction(() => !document.getElementById('pay-now').disabled, null, { timeout: 30_000 });
+    assert.ok(await page.locator('#payee-checks li').count() > 0, 'the warning is there');
+    await context.close();
   });
 
   await t.test('a damaged link pays nothing and says why', async () => {

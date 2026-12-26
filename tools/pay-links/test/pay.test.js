@@ -158,6 +158,7 @@ test('updateSent: two tabs never lose or bring back each other\'s payments', () 
   assert.deepEqual(update({ mine: [b], seen: both }, 30).map((m) => m.txId), [b.txId], 'the second tab does not bring it back');
   update({ mine: [{ ...b, blockNumber: 7, arrived: 3n }] }, 30);
   assert.deepEqual(update({ mine: [], seen: [b], gone: [b.txId] }, 30), [{ ...b, blockNumber: 7, arrived: 3n }], 'a tab that knows less changes nothing');
+  assert.deepEqual(updateSent(pretendStorage().storage, 'mainnet', req, { mine: [{ ...b, blockNumber: 7 }], drop: [b.txId] }, 30), [], 'the person says it never arrived');
   const before = [...kept.values()].join();
   update({ seen: recallSent(storage, 'mainnet', req) }, 40);
   assert.equal([...kept.values()].join(), before, 'nothing new: the same text, so tabs do not wake each other for ever');

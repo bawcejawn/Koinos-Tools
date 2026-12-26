@@ -107,7 +107,7 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
   });
 
   await t.test('a person link: blocks that are not final yet are called out; a silent node takes nothing away', async () => {
-    for (const [block, words] of [[() => ({ ...answers['chain.get_head_info'](), last_irreversible_block: '1050' }), /Careful: the blocks from 1060 are not final yet/], [() => { throw new Error('busy'); }, /could not look up when block 1060 was made: reload/]]) {
+    for (const [block, words] of [[() => ({ ...answers['chain.get_head_info'](), last_irreversible_block: '1050' }), /does not show the blocks from 1060 as final yet.*may be behind: reload/], [() => { throw new Error('busy'); }, /could not look up when block 1060 was made: reload/]]) {
       const page = await context.newPage();
       await pretendNode(page, { site, answers: { ...answers, 'chain.get_head_info': block } });
       await page.goto(links[0]);
