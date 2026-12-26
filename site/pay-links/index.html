@@ -58,7 +58,7 @@
       <li><strong>To pay:</strong> open the link, check who and how much, press <strong>Connect Kondor</strong>, then <strong>Pay</strong>.</li>
       <li>Open the link again any time to see <strong>Paid</strong> or <strong>Not paid yet</strong>. Once paid, print or copy the <strong>receipt</strong>.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (one payment uses about 1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> You will need about 2 KOIN in your wallet (one payment uses about 1 Mana). Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You pay in your own Kondor wallet, after a preview. The note stays in the link; the payment's memo (a request number) is public on the chain.</p>
 
     <section class="app-card">
@@ -170,7 +170,7 @@ const { raw } = await readRequestToken('https://api.koinos.io', req);
 const { status } = await findPayment('https://api.koinos.io', req, raw); // 'paid', 'part' or 'unpaid'</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The link holds who gets paid, the token, the amount, the note and a random request number. Nothing is kept on a server.</li>

@@ -117,7 +117,7 @@ const sameNames = JSON.parse(readFileSync('site/token-list/same-names.json', 'ut
 for (const r of makeRounds({ tokenList, sameNames, seed: daySeed() })) console.log(r.kind, r.clue);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Token rounds use real same-name tokens from the chain memory (<a href="../token-list/">token list</a> and its same-name list).

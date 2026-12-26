@@ -7,6 +7,7 @@ import {
 } from '../lib/tools/swap-quote/src/index.js';
 import { isNetworkError, plainError } from '../assets/errors.js';
 import { afpUrl } from '../assets/viewer.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -205,8 +206,9 @@ async function checkAgainstKoindx(best, live, number) {
   el.facts.append(li);
 }
 
-el.demo.addEventListener('click', () => setMode('demo'));
-el.live.addEventListener('click', () => setMode('live'));
+for (const [tab, mode] of [[el.demo, 'demo'], [el.live, 'live']]) {
+  tab.addEventListener('click', () => { setMode(mode); keepInAddress({ mode: mode === 'demo' ? 'demo' : '' }); });
+}
 el.go.addEventListener('click', quote);
 // Upgrade pass: swap what you give and what you get, and quote again if a quote is showing.
 $('flip').addEventListener('click', () => {

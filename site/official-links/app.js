@@ -5,6 +5,7 @@ import { checkLink, owns, projectOfContract, validateDirectory, parseSite } from
 import { reportLine } from '../lib/tools/report-scam/src/report-scam.js';
 import { showMessage } from './message.js';
 import { REPORTS_MISSING, reports } from './reports.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { link: $('link'), check: $('check'), status: $('status'), verdict: $('verdict'), filter: $('filter'), projects: $('projects') };
@@ -70,6 +71,7 @@ function check() {
 }
 
 function renderProjects() {
+  keepInAddress({ find: ui.filter.value });
   const q = ui.filter.value.trim().toLowerCase();
   const list = directory.projects.filter((p) => !q || [p.name, p.about, ...p.sites, ...p.contracts.map((c) => `${c.name} ${c.address}`)].join(' ').toLowerCase().includes(q));
   ui.projects.replaceChildren(...list.map((p) => el('article', { class: 'project-card' },
@@ -102,6 +104,7 @@ try {
   const file = res.ok ? await res.json() : null;
   if (!file || validateDirectory(file).length) throw new Error('damaged');
   directory = file;
+  ui.filter.value = (new URLSearchParams(location.search).get('find') ?? '').slice(0, 80);
   renderProjects();
   const asked = new URLSearchParams(location.search).get('link');
   if (asked) {

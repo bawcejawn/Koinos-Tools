@@ -22,7 +22,7 @@ function showTipAddress(address) {
   code.className = 'addr';
   code.textContent = address;
   const label = document.createElement('p');
-  label.textContent = 'Koinos address for tips (KOIN or any Koinos token):';
+  label.textContent = 'Koinos address for tips (KOIN or any Koinos token)';
   const row = document.createElement('p');
   row.className = 'tip-row';
   row.append(code, ' ', copyButton(address, 'Copy address', 'copy'));
@@ -30,7 +30,7 @@ function showTipAddress(address) {
   const tip = document.createElement('a');
   tip.className = 'button';
   tip.href = `./tip-jar/?to=${encodeURIComponent(address)}&title=${encodeURIComponent('Support Koinos Tools')}&amounts=5,25,100`;
-  tip.textContent = '🫙 Send a tip';
+  tip.textContent = 'Send a tip';
   const tipRow = document.createElement('p');
   tipRow.className = 'actions';
   tipRow.append(tip);

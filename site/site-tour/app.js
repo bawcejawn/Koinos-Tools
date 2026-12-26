@@ -39,7 +39,7 @@ function tryLinks(stop) {
 function stopBody(stop, n) {
   const box = el('article', 'tour-stop');
   box.dataset.stop = stop.id;
-  box.append(el('p', 'tour-count', `Stop ${n + 1} of ${STOPS.length}`));
+  if (n !== null) box.append(el('p', 'tour-count', `Stop ${n + 1} of ${STOPS.length}`)); // the list; one at a time, the line above says it
   box.append(el('h3', null, `${stop.icon} ${stop.title}`));
   box.append(el('p', 'tour-says', stop.says));
   if (stop.pic) {
@@ -60,7 +60,7 @@ function stopBody(stop, n) {
 function show(n, { focus = false } = {}) {
   at = Math.min(Math.max(n, 0), STOPS.length - 1);
   const stop = STOPS[at];
-  ui.card.replaceChildren(stopBody(stop, at));
+  ui.card.replaceChildren(stopBody(stop, null));
   ui.connect.hidden = stop.action !== 'connect';
   if (!ui.connect.hidden) ui.card.firstChild.append(ui.connect);
   ui.progress.textContent = `Stop ${at + 1} of ${STOPS.length}`;

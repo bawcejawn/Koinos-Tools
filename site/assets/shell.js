@@ -401,7 +401,7 @@ function topBar(tool) {
   const browser = toolBrowser({ start: own, hover: true, idPrefix: 'menu' });
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
   const menu = make('details', { class: 'site-menu mega' },
-    make('summary', {}, make('span', { 'aria-hidden': 'true', text: '🧭 ' }), 'All tools'),
+    make('summary', { text: 'All tools' }),
     make('div', { class: 'site-menu-panel mega-panel' }, start, browser));
   const toggle = make('button', { type: 'button', class: 'site-menu-toggle', 'aria-expanded': 'false', 'aria-label': 'Menu' }, '☰ Menu');
   const bar = make('nav', { class: 'site-bar', 'aria-label': 'Site' },
@@ -466,18 +466,25 @@ function toolFirst(main, tool, header) {
     side.push(...steps);
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
-  const about = make('details', { class: 'about-box', open: true },
+  const about = make('details', { class: 'about-box' },
     make('summary', { text: 'How it works' }));
-  about.append(...side);
-  const aside = make('aside', { class: 'tool-side', id: 'how-it-works', 'aria-label': 'How it works' }, about);
+  about.append(...side, ...[header?.querySelector('.facts')].filter(Boolean));
+  // The other things there are to read (technical details, code) join it as one list of closed lines.
+  const reading = [...main.querySelectorAll(':scope > details')].filter((d) => /^(Technical details|More details|For developers)/.test(d.querySelector('summary')?.textContent.trim() ?? ''));
+  const aside = make('aside', { class: 'tool-side', id: 'how-it-works', 'aria-label': 'About this tool' }, about);
   const code = tool.category === 'developer' ? null : codeFold(main);
+  for (const d of reading) d.remove(); // so they do not end up in the tool below
   const work = make('div', { class: 'tool-main' });
   work.append(...[...main.childNodes]);
   networkLast(work);
   // What an action costs in Mana, and that no key is ever asked for, stay right under the tool, never in a fold.
   const upfront = side.filter((n) => n.matches('p.mana-line, p.notice.safe'));
   const guide = tool.category === 'developer' && !work.querySelector('input, select, textarea, iframe, .kit-demo, button:not(.copy)');
-  main.append(...(guide ? [aside, work] : [work, ...upfront, aside]), ...[code].filter(Boolean));
+  // Open when the words are the page: nothing to press on it, or a command to copy in the steps.
+  about.open = guide || Boolean(about.querySelector('.code'));
+  if (guide) work.append(...reading);
+  else aside.append(...reading, ...[code].filter(Boolean));
+  main.append(...(guide ? [aside, work] : [work, ...upfront, aside]));
   main.classList.add('with-side');
   if (!guide) header?.querySelector('.tagline')?.append(' ', howLink(aside));
 }
@@ -499,7 +506,7 @@ function codeFold(main) {
   if (!h) return null;
   const parts = [];
   for (let n = h.nextElementSibling; n && !n.matches('h2, section, details, script'); n = n.nextElementSibling) parts.push(n);
-  const fold = make('details', { class: 'code-fold' }, make('summary', { text: 'For developers: use this in your own code' }));
+  const fold = make('details', { class: 'code-fold' }, make('summary', { text: 'Code example' }));
   fold.append(...parts);
   h.remove();
   return fold;
@@ -528,7 +535,7 @@ function sampleUntilResult(main) {
 }
 
 function moreTools(tool) {
-  const more = moreLikeThis(tool);
+  const more = moreLikeThis(tool, 3);
   if (!more.length) return null;
   const g = GROUPS.find((x) => x.id === tool.category);
   return make('section', { class: 'more-tools', 'aria-label': 'More tools like this' },

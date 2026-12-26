@@ -18,8 +18,17 @@ more out of 10 in each of five marks.
 
 ## What every page gets by itself (`site/assets/shell.js`, `style.css`)
 
-The tool comes first at full width. What it is / Why it matters / How to use it follow it as "How it works". "Advanced: network" moves
-below the button, the code example folds on pages that are not for developers, and each group has its own colour.
+The tool comes first at full width. What it is / Why it matters / How to use it follow it as "How it works", closed, in one list with
+the technical details and the code example. "Advanced: network" moves
+below the button, the code example folds on pages that are not for developers, and each group has its own colour, behind its icon only.
+
+The look comes from the tokens at the top of `style.css`: two corners (`--r` controls, `--r-card` boxes), sizes `--fs-xs` to
+`--fs-2xl` and `1rem`, weights 400 / 600 / 700, one page width (`--page`). A new page adds none of its own.
+
+- **One filled button in sight:** the thing to do now. Connect, Copy, Next and side actions are outlined.
+- **One box deep:** the tool's card. Inside it, use space, a heading or a line, not another box.
+- **No gradients, glows or shadows** except on what floats (menus) and inside a game's own picture.
+- **Say it once:** no pill, badge or line that repeats the heading, the button or the safety line. Colour means good, warn or bad.
 
 ## What each page still has to do
 

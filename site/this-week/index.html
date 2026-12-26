@@ -89,7 +89,7 @@ const week = summarizeWeek(await res.json(), Date.now());
 console.log(week.tx, 'transactions,', week.wallets, 'active wallets');</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Each time the site is updated, a job on the owner's computer reads the irreversible mainnet blocks since its last run (transactions, paying wallets, calls per contract, system changes), the Koinos Fund contract's proposals, and names for the busiest contracts (our checked lists first, then the name service and token symbols), and publishes <code>data/week.json</code>.</li>

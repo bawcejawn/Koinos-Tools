@@ -630,7 +630,7 @@ test('website around every tool: top bar, crumbs, the tool before How it works, 
     await page.waitForSelector('body.shell-ready');
     assert.equal(await page.locator('nav.site-bar').count(), 1);
     assert.match(await page.locator('nav.crumbs').innerText(), /Home\s*›\s*Wallet\s*›\s*Portfolio/);
-    assert.equal(await page.locator('aside.tool-side details.about-box[open] div.intro').count(), 1);
+    assert.equal(await page.locator('aside.tool-side details.about-box:not([open]) div.intro').count(), 1, 'How it works waits, closed');
     assert.equal(await page.locator('aside.tool-side ol.steps').count(), 1);
     assert.equal(await page.locator('#site-wallet details.wallet-bar').count(), 1, 'wallet button sits in the top bar');
     assert.ok(await page.locator('section.more-tools a.more-card').count() >= 3);
@@ -644,6 +644,7 @@ test('website around every tool: top bar, crumbs, the tool before How it works, 
     assert.ok(await top('.tool-main') < await top('aside.tool-side'), 'the tool before How it works');
     assert.ok(await top('p.notice.safe') < await top('aside.tool-side'), 'the safety line stays out of the strip');
     await page.click('.how-link');
+    assert.equal(await page.locator('details.about-box[open]').count(), 1);
     await page.waitForFunction(() => { const r = document.querySelector('#how-it-works').getBoundingClientRect(); return r.top >= 40 && r.top < innerHeight; });
     // code for developers is one folded line outside the developer pages, and stays whole on them
     assert.equal(await page.locator('details.code-fold:not([open]) pre').count() > 0, true);
@@ -712,14 +713,14 @@ test('top bar search: plain words, the keyboard ("/", arrows, Enter, Escape), an
   }
 });
 
-test('table of contents: parts and numbered sections, filter, links from the top bar, menus and the hub', async () => {
+test('table of contents: parts and sections, filter, links from the top bar, menus and the hub', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.goto(`${base}contents/`);
     await page.waitForSelector('.toc-part');
-    assert.match(await page.locator('.toc-part h2').first().innerText(), /^1\. .*Wallet/);
-    assert.ok(await page.locator('.toc-section h3', { hasText: '1.3 Stay safe' }).count() === 1);
-    assert.ok(await page.locator('.toc-section h3', { hasText: '1.2 Mana' }).count() === 1, 'Mana has its own section (Carl, 2026-12-20)');
+    assert.match(await page.locator('.toc-part h2').first().innerText(), /^Wallet/);
+    assert.ok(await page.locator('.toc-section h3', { hasText: 'Stay safe' }).count() === 1);
+    assert.ok(await page.locator('.toc-section h3', { hasText: /^Mana/ }).count() === 1, 'Mana has its own section (Carl, 2026-12-20)');
     assert.match(await page.textContent('#contents-count'), /^\d+ tools in \d+ parts\.$/);
     await page.fill('#contents-filter', 'airdrop');
     assert.match(await page.textContent('#contents-count'), /^[1-9]\d* of \d+ tools match\.$/);

@@ -11,6 +11,7 @@ import {
 } from '../lib/tools/top-tokens/src/top-tokens.js';
 import { plainError } from '../assets/errors.js';
 import { afpSwap } from '../assets/viewer.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const phone = matchMedia('(max-width: 960px)');
 const NODES = ['https://api.koinos.io', 'https://api.koinosblocks.com'];
@@ -127,6 +128,7 @@ function moverItem(row) {
 }
 
 function draw() {
+  keepInAddress({ q: ui.search.value, sort: state.key === 'depth' ? '' : state.key, dir: state.dir === 'desc' ? '' : state.dir });
   for (const b of ui.board.querySelectorAll('button[data-sort]')) {
     const on = b.dataset.sort === state.key;
     b.closest('th').setAttribute('aria-sort', on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none');

@@ -63,7 +63,8 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
-How a page should feel, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`.
+How a page should feel, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`. Filters, tabs and
+sorting stay in the address (`site/assets/url-state.js`, `keepInAddress`), so a refresh or a shared link shows the same view.
 Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
 a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
 (`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words
@@ -100,8 +101,8 @@ it, the open group's tools as cards with icon, name and tagline under their sect
 contents and Pocket Signer: every page two clicks from anywhere, Carl 2026-12-09),
 a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
 (`contents/?group=<id>`: that group's sections as cards); Home shows the guide banners, "What do you want to do?" tiles,
-the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How in a "How it works" strip under it
-(one press from the tagline; code for developers folded at the end; "Advanced: network" below the button; same on
+the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How, the quick facts, "Technical details and sources" and "Code example"
+as one list of closed lines under it ("How it works" is one press from the tagline; it is open when its steps hold a command to copy or the page has nothing to press; "Advanced: network" below the button; same on
 phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
 (`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted

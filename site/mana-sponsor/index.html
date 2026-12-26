@@ -57,7 +57,7 @@
       <li>Read the <strong>Check before you sign</strong> box, then press <strong>Sign</strong> and approve in your wallet.</li>
       <li>Apps then send with the station as payer (code example below).</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> buying a plan or running a station uses a little of your own Mana (under 1 KOIN's worth). Sending with a station uses the station's Mana. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> buying a plan or running a station uses a little of your own Mana (under 1 KOIN's worth). Sending with a station uses the station's Mana. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
 
     <section class="app-card steps-app" id="ms-app" aria-label="The tool">
@@ -405,7 +405,7 @@ const receipt = await tx.send();
 if (receipt.reverted) throw new Error('The call failed (the station still paid its Mana).');</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Before the chain lets a station pay, it asks the station's contract. It says yes only for a wallet on its list, with contract calls only (no token transfers unless allowed, never the station itself), within the wallet's Mana for today (UTC days), the station's daily caps and the Mana it keeps.</li>

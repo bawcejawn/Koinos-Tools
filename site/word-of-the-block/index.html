@@ -91,7 +91,7 @@ const found = await findDayBlock(createReader({ network: 'mainnet' }), dayOf(Dat
 if (found.ready) console.log(found.seed.height, await answerFor(found.seed.id));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The word for a UTC day is picked by the id of the last block made the day before: the first 4 bytes of

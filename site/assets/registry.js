@@ -173,7 +173,7 @@ export function toolTotals(registry) {
 }
 export function totalsText({ live, coming, later = 0 }) {
   const parts = [coming > 0 ? `${coming} coming next` : '', later > 0 ? `${later} saved for later` : ''].filter(Boolean);
-  return parts.length ? `🧰 ${live} tools live, ${parts.join(', ')}` : `🧰 ${live} tools live`;
+  return parts.length ? `${live} tools live, ${parts.join(', ')}` : `${live} tools live`;
 }
 
 // ---- Roadmap rendering (kept for the README checks and tests; the page was removed 2026-12-12) ----

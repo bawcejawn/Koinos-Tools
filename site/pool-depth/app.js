@@ -9,6 +9,7 @@ import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js'
 import { plainError } from '../assets/errors.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const NODES = {
@@ -193,6 +194,7 @@ function render(data) {
   lastShown = data;
   const { pools: all, drops, checkedAt, changes: ch, source, onMainnet, problems = [], unread = 0 } = data;
   const pools = all;
+  keepInAddress({ find: ui.filter?.value, sort: ui.order?.value === 'koin' ? '' : ui.order?.value });
   const shown = arrangePools(all, { filter: ui.filter?.value ?? '', order: ui.order?.value ?? 'koin' });
   const biggest = Math.max(1, ...all.map((p) => p.koin));
   const byId = Object.fromEntries(pools.map((p) => [p.id, p]));
@@ -231,6 +233,9 @@ if (new URLSearchParams(location.search).get('network') === 'local') {
   ui.network.value = 'local';
   ui.network.closest('details')?.setAttribute('open', ''); // never hide a non-mainnet choice under Advanced
 }
+const view = new URLSearchParams(location.search);
+if (ui.filter) ui.filter.value = (view.get('find') ?? '').slice(0, 80);
+if (ui.order && [...ui.order.options].some((o) => o.value === view.get('sort'))) ui.order.value = view.get('sort');
 ui.filter?.addEventListener('input', () => { if (lastShown) render(lastShown); });
 ui.order?.addEventListener('change', () => { if (lastShown) render(lastShown); });
 showRows();

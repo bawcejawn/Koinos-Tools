@@ -97,7 +97,7 @@ const file = await (await fetch('https://koinos-tools.pages.dev/bug-bounty/bount
 for (const b of listBounties(file)) console.log(b.project, fundingStatus(b, await readFunding(reader, b)).text);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Bounties are in <code>site/bug-bounty/bounties.json</code> (<code>koinos-bug-bounties/1</code>), added by hand

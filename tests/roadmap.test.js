@@ -225,7 +225,7 @@ test('the build order says which tool an upgrade becomes part of, and shows park
 
 test('an item with its own site (Pocket Signer) is never counted or shown as coming soon on the hub', async () => {
   const { toolTotals, totalsText } = await import('../site/assets/registry.js');
-  assert.equal(totalsText(toolTotals(registry)), `🧰 ${registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length} tools live`);
+  assert.equal(totalsText(toolTotals(registry)), `${registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length} tools live`);
   const ps = registry.tools.find((t) => t.id === 'pocket-signer');
   assert.equal(ps.site, 'https://pocket-signer.pages.dev/');
   assert.match(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'http://x.example/' })] }).join(), /site must be/);

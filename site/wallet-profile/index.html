@@ -133,7 +133,7 @@ const p = await readProfile(reader, '1...your address');
 console.log(p.koin, p.vhp, p.mana, p.owned.map((o) => `${o.template.name} ${o.contract}`));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>KOIN, VHP and Mana are read from the node; other tokens and their prices come from the Portfolio tool, pool shares from Liquidity positions, @names from the Nicknames contract.</li>
