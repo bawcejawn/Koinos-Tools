@@ -160,7 +160,7 @@ input, select, textarea { font: inherit; padding: .4rem .55rem; border-radius: v
 button.secondary { background: transparent; color: var(--accent); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .hint { color: var(--muted); font-size: var(--fs-sm); }
-:is(button, a, input, select, code, strong) + .hint { margin-left: .5rem; }
+:is(button, a, input, select, code, strong) + span.hint { margin-left: .5rem; }
 .notes { color: var(--muted); font-size: var(--fs-sm); }
 #table code { word-break: break-all; }
 #table td:first-child, #table th:first-child { width: 2rem; }
