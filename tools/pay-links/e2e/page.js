@@ -324,7 +324,7 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await page.selectOption('#network', 'mainnet', { force: true });
     await page.waitForFunction(() => document.getElementById('paid-status').classList.contains('bad'), null, { timeout: 60_000 });
     await page.selectOption('#network', 'local', { force: true });
-    await page.waitForFunction(() => /^✅ Paid: 2\.5 \S+ arrived \(in block/.test(document.getElementById('paid-status').textContent), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /^✅ Paid: 2\.5 \S+ arrived \(in block.*Keep this page open/.test(document.getElementById('paid-status').textContent), null, { timeout: 60_000 });
     assert.equal(await page.isDisabled('#pay-now'), true, 'this tab still knows what it sent');
     assert.equal(count.sends, 1);
     assert.deepEqual(problems.filter((x) => !/ERR_FAILED|api\.koinos\.io/.test(x)), []);
@@ -343,7 +343,18 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     await page.waitForSelector('#never-arrived');
     assert.match(await page.textContent('#paid-status'), /in block 5, but the node does not list it yet.*more than an hour ago/);
     assert.equal(await page.isDisabled('#pay-now'), true);
-    await page.click('#never-arrived');
+    // A payment the chain does hold is never dropped, whatever the history says.
+    const paidOne = await findPayment(url, await readRequestLink(new URL(link).searchParams), 250_000_000n);
+    const real = JSON.stringify([{ txId: paidOne.payments[0].txId, at: Date.now() - 2 * 3600_000, blockNumber: 5, arrived: null }]);
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [sentKey('local', req), real]);
+    const phantom = page.locator('#never-arrived');
+    await page.reload();
+    await phantom.click();
+    await page.waitForFunction(() => /The chain holds this payment, in block \d+/.test(document.getElementById('pay-status').textContent));
+    assert.equal(await page.isDisabled('#pay-now'), true);
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [sentKey('local', req), old]);
+    await page.reload();
+    await phantom.click();
     await connected(page);
     await page.reload();
     await connected(page);

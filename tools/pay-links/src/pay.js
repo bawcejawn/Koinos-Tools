@@ -264,6 +264,29 @@ export async function blockReceipt(provider, blockId, id) {
   return (Array.isArray(receipts) ? receipts : []).find((r) => r?.id === id) ?? null;
 }
 
+/**
+ * The number of the block on the main chain that holds transaction `id` and did not refuse it, or null when none does.
+ * Throws when the node cannot say: that is never the same as "it did not land".
+ */
+export async function blockHolding(provider, id) {
+  const found = await provider.call('transaction_store.get_transactions_by_id', { transaction_ids: [id] });
+  if (!found || typeof found !== 'object') throw new Error('The node did not say whether the payment is on the chain.');
+  const blocks = (found.transactions ?? []).filter((t) => t?.transaction?.id === id).flatMap((t) => t.containing_blocks ?? []);
+  if (!blocks.length) return null;
+  const head = await provider.call('chain.get_head_info', {});
+  for (const blockId of blocks) {
+    const byId = await provider.call('block_store.get_blocks_by_id', { block_ids: [blockId], return_block: false, return_receipt: true });
+    const item = byId?.block_items?.[0];
+    if (!item?.block_height || !item.receipt) throw new Error('The node did not show the block of the payment.');
+    const at = await provider.call('block_store.get_blocks_by_height', { head_block_id: head.head_topology.id, ancestor_start_height: item.block_height, num_blocks: 1, return_block: false, return_receipt: false });
+    const main = at?.block_items?.[0]?.block_id;
+    if (!main) throw new Error('The node did not show the block of the payment.');
+    const receipt = (item.receipt.transaction_receipts ?? []).find((r) => r?.id === id);
+    if (main === blockId && !receipt?.reverted) return Number(item.block_height);
+  }
+  return null;
+}
+
 /** What the token's transfer events in a receipt say arrived from the payer at the payee (raw units). */
 export function arrivedInReceipt(receipt, { token, from, to, raw }) {
   if (!receipt || receipt.reverted) return 0n;

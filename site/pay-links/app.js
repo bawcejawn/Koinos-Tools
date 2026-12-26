@@ -11,7 +11,7 @@ import {
   readRequestLink, readRequestToken, requestLink, typedAmount,
 } from '../lib/tools/pay-links/src/request.js';
 import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
-import { NETWORKS, describeError, payRequest, recallSent, sentKey, updateSent, withMyPayments } from '../lib/tools/pay-links/src/pay.js';
+import { NETWORKS, blockHolding, describeError, payRequest, recallSent, sentKey, updateSent, withMyPayments } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addTimes } from '../lib/tools/wallet-history/src/history.js';
@@ -192,6 +192,7 @@ async function openRequest(req) {
     if (late()) return;
     Object.assign(state, { token, payee });
     showRequest(req);
+    say('paid-status', 'Checking the address…');
     await showPayeeChecks(url, chainId, req, late);
     if (late()) return;
     state.checked = true;
@@ -223,8 +224,11 @@ async function showPayeeChecks(url, chainId, req, late) {
     else add('warning', 'This link asks for a token other than KOIN. Check it on the token report card first.');
   }
   try {
-    const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
-    const report = await checkAddress(req.to, { url, chainId, book: await readBookNow(), knowledge: makeKnowledge({ chainId, files, notes }) });
+    const check = async () => {
+      const { files, notes } = await loadSiteFiles(new URL('../', location.href).href);
+      return checkAddress(req.to, { url, chainId, book: await readBookNow(), knowledge: makeKnowledge({ chainId, files, notes }) });
+    };
+    const report = await withTimeout(check(), 20_000, 'too slow');
     for (const f of report.findings.filter((x) => x.level !== 'info')) add(f.level, f.text);
   } catch {
     add('warning', 'Could not run the safety check on this address.');
@@ -259,12 +263,31 @@ function offerPayAgain(seen) {
   const stale = state.sent.filter((m) => Date.now() - m.at > STALE_MS && !seen.payments.some((p) => p.txId === m.txId));
   if (!stale.length) return;
   const again = el('button', { type: 'button', id: 'never-arrived', text: 'I asked the receiver: it did not arrive' });
-  again.addEventListener('click', () => {
+  again.addEventListener('click', async () => {
     if (state.busy) return;
-    keepSent({ drop: stale.map((m) => m.txId) });
-    checkAgain();
+    const { opened } = state;
+    again.disabled = true;
+    const note = (text) => { if (opened === state.opened) say('pay-status', text, 'warn'); };
+    try {
+      const provider = new TimeoutProvider([net().rpc]);
+      const gone = [];
+      for (const { txId } of stale) {
+        const block = await blockHolding(provider, txId);
+        if (block) return note(`The chain holds this payment, in block ${block}. Ask the receiver to look again. If you still have to pay, ask them for a new link.`);
+        gone.push(txId);
+      }
+      if (opened !== state.opened || state.busy) return undefined;
+      note('The chain does not hold that payment. Looking again…');
+      keepSent({ drop: gone });
+      return await checkAgain();
+    } catch {
+      return note('The node could not say whether the payment is on the chain. Nothing changed: try again in a minute.');
+    } finally {
+      again.disabled = false;
+    }
   });
-  $('paid-status').append(' It was sent more than an hour ago and the receiver\'s history does not list it. ', again);
+  const where = seen.complete ? 'the receiver\'s history does not list it' : `it is not in the newest ${seen.searched} entries of the receiver's history`;
+  $('paid-status').append(` It was sent more than an hour ago and ${where}. If it did not arrive, close other tabs of this page, then press: `, again);
 }
 
 async function refreshPaid() {
@@ -294,7 +317,6 @@ async function refreshPaid() {
     say('paid-status', waiting.blockNumber
       ? `Your payment is in block ${waiting.blockNumber}, but the node does not list it yet. Do not pay again: press Check again in a minute.`
       : 'Your payment is not listed yet. It may still arrive, so Pay stays off for 10 minutes after you sent it. Press Check again in a minute.', 'warn');
-    if (!isKept(waiting.txId)) $('paid-status').append(' Keep this page open until then: your browser does not let it remember the payment.');
   } else if (r.status === 'paid') {
     say('paid-status', `✅ Paid: ${formatAmount(r.paid, t.decimals)} ${t.symbol} arrived (${counted ? `${counted.blockNumber ? `in block ${counted.blockNumber}` : 'in its block'}; the history list catches up in a minute` : `first from ${r.payments[0].from}`}).`, 'ok');
   } else if (r.status === 'part') {
@@ -302,6 +324,7 @@ async function refreshPaid() {
   } else {
     say('paid-status', r.complete ? 'Not paid yet.' : `Not paid in the newest ${r.searched} entries of the receiver's history. Older entries were not checked.`, r.complete ? '' : 'warn');
   }
+  if ((waiting ?? counted) && !isKept((waiting ?? counted).txId)) $('paid-status').append(' Keep this page open until the history lists it: your browser does not let it remember the payment.');
   offerPayAgain(seen);
   drawReceipt(seen);
   $('unchecked-row').hidden = r.complete || r.status === 'paid' || Boolean(waiting);

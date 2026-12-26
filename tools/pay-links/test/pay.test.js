@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KOIN } from '../src/request.js';
-import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallSent, sentKey, updateSent, withMyPayments } from '../src/pay.js';
+import { HOLD_MS, arrivedInReceipt, blockHolding, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallSent, sentKey, updateSent, withMyPayments } from '../src/pay.js';
 import { checkRequest, MAINNET_CHAIN_ID } from '../src/request.js';
 import { payEntry } from './helpers.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
@@ -168,4 +168,21 @@ test('updateSent: two tabs never lose or bring back each other\'s payments', () 
   const other = { ...req, id: 'other' };
   updateSent(storage, 'mainnet', other, { mine: [{ txId: tx('cc'), at: 91 * 24 * 3600_000 }] }, 91 * 24 * 3600_000);
   assert.deepEqual([...kept.keys()].sort(), ['koinos-tools.address-book.v1', sentKey('mainnet', other)].sort());
+});
+
+test('blockHolding: only a block on the main chain that kept the payment counts; an unclear node is an error, never "it did not land"', async () => {
+  const id = tx('ee');
+  const node = ({ containing = ['0xb1'], main = '0xb1', reverted = false, item = true } = {}) => ({
+    call: async (method) => ({
+      'transaction_store.get_transactions_by_id': containing === null ? null : containing.length ? { transactions: [{ transaction: { id }, containing_blocks: containing }] } : {},
+      'chain.get_head_info': { head_topology: { id: '0xhead' } },
+      'block_store.get_blocks_by_id': item ? { block_items: [{ block_id: '0xb1', block_height: '7', receipt: { transaction_receipts: [{ id, reverted }] } }] } : {},
+      'block_store.get_blocks_by_height': main ? { block_items: [{ block_id: main, block_height: '7' }] } : {},
+    })[method],
+  });
+  assert.equal(await blockHolding(node(), id), 7);
+  assert.equal(await blockHolding(node({ containing: [] }), id), null, 'never in a block');
+  assert.equal(await blockHolding(node({ main: '0xother' }), id), null, 'its block was replaced');
+  assert.equal(await blockHolding(node({ reverted: true }), id), null, 'the block refused it');
+  for (const bad of [{ containing: null }, { item: false }, { main: null }]) await assert.rejects(blockHolding(node(bad), id), /did not/);
 });
