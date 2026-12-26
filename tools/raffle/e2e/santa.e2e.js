@@ -31,7 +31,7 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     'block_store.get_blocks_by_height': (p) => ({
       block_items: Array.from({ length: Number(p.num_blocks) }, (_, i) => {
         const h = Number(p.ancestor_start_height) + i;
-        return { block_id: idAt(h), block_height: String(h), block: { header: { timestamp: '1765000000000' } } };
+        return { block_id: idAt(h), block_height: String(h), block: { header: { timestamp: String(1765000000000 + (h - 1000) * 3000) } } };
       }),
     }),
   };
@@ -96,7 +96,8 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
       got.push({ from, to });
       assert.ok(await page.locator('#santa-organizer').isHidden());
       assert.match(await page.textContent('#santa-person-status'), new RegExp(`fingerprint ${stored.fingerprint} and start block 1060`));
-      assert.equal(node.calls.length, 0, 'a person link reads no node');
+      await page.waitForFunction(() => /Block 1060 was made on .*2025.* \(your time\)\. .*posted later than that, ask for a new draw/.test(document.querySelector('#santa-person-status').textContent));
+      assert.deepEqual(node.calls.map((c) => c.method), ['chain.get_head_info', 'block_store.get_blocks_by_height'], 'it only looks up the blocks');
       assert.deepEqual(seen.errors, []);
       await page.close();
     }
@@ -105,12 +106,24 @@ test('secret santa on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     for (const p of got) assert.notEqual(p.from, p.to);
   });
 
+  await t.test('a person link: blocks that are not final yet are called out; a silent node takes nothing away', async () => {
+    for (const [block, words] of [[() => ({ ...answers['chain.get_head_info'](), last_irreversible_block: '1050' }), /Careful: the blocks from 1060 are not final yet/], [() => { throw new Error('busy'); }, /could not look up when block 1060 was made: reload/]]) {
+      const page = await context.newPage();
+      await pretendNode(page, { site, answers: { ...answers, 'chain.get_head_info': block } });
+      await page.goto(links[0]);
+      await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('#santa-person-status').textContent), words.source);
+      assert.ok((await page.textContent('#santa-to')).length > 0);
+      await page.close();
+    }
+  });
+
   await t.test('the check link shows every match again from the blocks; a damaged link says so', async () => {
     const page = await context.newPage();
     const seen = watchPage(page);
     await pretendNode(page, { site, answers });
     await page.goto(check);
     await page.waitForFunction(() => /Every match, worked out again from blocks 1060 to 1064/.test(document.querySelector('#santa-check-status').textContent));
+    assert.match(await page.textContent('#santa-check-status'), /Block 1060 was made on .* \(your time\)/);
     const rows = await page.$$eval('#santa-pairs tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent)));
     const expected = await drawSanta({ names: NAMES, secret: stored.secret, blockIds });
     assert.deepEqual(rows, expected.pairs.map((p) => [p.from, '→', p.to]));

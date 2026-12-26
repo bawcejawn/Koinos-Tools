@@ -93,7 +93,7 @@ async function checkNetwork(provider, network) {
  * through `provider` (a koilib Provider; nodeUrl is the same node, for plain reads). raw = the amount in
  * the token's raw units (readRequestToken). Returns { transactionId, blockNumber, sent (raw, what this payment sent), arrived (raw, or null when
  * the node could not say), status, paid, rcUsed, confirmedBy }. Once the block kept the payment it never throws.
- * onSending(id) is called just before the signed payment is handed over.
+ * onSending(id) is called just before the signed payment is handed over; when it throws, nothing is sent.
  */
 export async function payRequest({ provider, nodeUrl, signer, payer, request, raw, due: shownDue, allowUnchecked = false, network, waitMs = 90_000, onStep = () => {}, onSending = () => {}, readOptions = {}, confirmTries = 5, confirmPauseMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (!provider || !signer || !nodeUrl) throw new TypeError('provider, nodeUrl and signer are required');
@@ -163,7 +163,7 @@ const statusOf = (paid, raw) => (paid >= BigInt(raw) ? 'paid' : paid > 0n ? 'par
 export const HOLD_MS = 10 * 60_000;
 
 /**
- * What a look at the history (findPayment's answer) means when this page sent payments itself: a node's history can be
+ * What a look at the history (findPayment's answer) means when this browser sent payments itself: a node's history can be
  * minutes behind its blocks, and the same money must not be asked for twice. sent = [{ txId, at (ms), blockNumber (when
  * its block kept it), arrived (raw, or null) }]. Returns { result (with my payments counted in), sent (without those
  * that clearly never landed), counted (one that counts though it is not listed, or null), waiting (one nobody can say
@@ -192,31 +192,65 @@ export function withMyPayments(found, raw, sent, now = Date.now()) {
   return { result: extra ? { ...found, paid, status: statusOf(paid, raw) } : found, sent: keep, counted, waiting };
 }
 
+const SENT_KEY = 'koinos-tools:paid:';
 // One request on one network: a link with the same number but another receiver or token is another request.
-const sentKey = (network, { id, to, token }) => `koinos-tools:paid:${network}:${id}:${to}:${token}`;
+export const sentKey = (network, { id, to, token }) => `${SENT_KEY}${network}:${id}:${to}:${token}`;
 
-/** Remembers in this tab what this page sent for a request (only public facts: transaction, time, block, amount). */
-export function rememberSent(storage, network, request, sent) {
-  try {
-    const key = sentKey(network, request);
-    if (sent.length) storage().setItem(key, JSON.stringify(sent.map((m) => ({ ...m, arrived: m.arrived ? String(m.arrived) : null }))));
-    else storage().removeItem(key);
-  } catch { /* storage is off or full: it is still remembered until a reload */ }
-}
+const SENT_KEPT_MS = 90 * 24 * 3600_000; // long after any node's history has caught up
 
-/** What rememberSent kept; [] when there is nothing, or nothing that makes sense. */
+/** What this browser kept about payments sent for a request; [] when there is nothing, or nothing that makes sense. */
 export function recallSent(storage, network, request, now = Date.now()) {
   try {
-    return JSON.parse(storage().getItem(sentKey(network, request)))
-      .filter((m) => /^0x1220[0-9a-f]{64}$/.test(m?.txId) && Number.isFinite(m.at))
-      .map((m) => ({
-        txId: m.txId,
-        at: Math.min(m.at, now),
-        blockNumber: Number.isSafeInteger(m.blockNumber) && m.blockNumber > 0 ? m.blockNumber : undefined,
-        arrived: /^[1-9]\d{0,19}$/.test(m.arrived) ? BigInt(m.arrived) : null,
-      }));
+    return parseSent(storage().getItem(sentKey(network, request)), now);
   } catch {
     return [];
+  }
+}
+
+const parseSent = (text, now) => JSON.parse(text)
+  .filter((m) => /^0x1220[0-9a-f]{64}$/.test(m?.txId) && Number.isFinite(m.at))
+  .map((m) => ({
+    txId: m.txId,
+    at: Math.min(m.at, now),
+    blockNumber: Number.isSafeInteger(m.blockNumber) && m.blockNumber > 0 ? m.blockNumber : undefined,
+    arrived: /^[1-9]\d{0,19}$/.test(m.arrived) ? BigInt(m.arrived) : null,
+  }));
+
+/**
+ * Brings the payments sent for a request up to date, for every tab of this browser, and returns them all. Only public
+ * facts are kept: transaction, time, block, amount. What other tabs kept is read again first and never lost:
+ *   mine = the payments this tab sent (added when missing: storage may be off or full);
+ *   seen = what a look at the history learned (only updates what is known, so a payment another tab dropped stays gone);
+ *   gone = ids that never landed (kept all the same once any tab saw their block).
+ */
+export function updateSent(storage, network, request, { mine = [], seen = [], gone = [] } = {}, now = Date.now()) {
+  const all = new Map(recallSent(storage, network, request, now).map((m) => [m.txId, m]));
+  const learn = (m) => {
+    const old = all.get(m.txId);
+    all.set(m.txId, { txId: m.txId, at: old?.at ?? m.at, blockNumber: m.blockNumber ?? old?.blockNumber, arrived: m.arrived ?? old?.arrived ?? null });
+  };
+  mine.forEach(learn);
+  seen.filter((m) => all.has(m.txId)).forEach(learn);
+  for (const id of gone) if (!all.get(id)?.blockNumber && !all.get(id)?.arrived) all.delete(id);
+  const sent = [...all.values()];
+  try {
+    const store = storage();
+    const key = sentKey(network, request);
+    if (sent.length) store.setItem(key, JSON.stringify(sent.map((m) => ({ ...m, arrived: m.arrived ? String(m.arrived) : null }))));
+    else store.removeItem(key);
+    dropOldSent(store, key, now);
+  } catch { /* storage is off or full: this tab still remembers its own until a reload */ }
+  return sent;
+}
+
+function dropOldSent(store, current, now) {
+  const keys = Array.from({ length: store.length }, (_, i) => store.key(i)).filter((k) => k?.startsWith(SENT_KEY) && k !== current);
+  for (const key of keys) {
+    let newest = 0;
+    try {
+      newest = Math.max(0, ...parseSent(store.getItem(key), now).map((m) => m.at));
+    } catch { /* junk: dropped */ }
+    if (now - newest > SENT_KEPT_MS) store.removeItem(key);
   }
 }
 

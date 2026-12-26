@@ -50,6 +50,15 @@ const height = (value, what) => {
   return Number(text);
 };
 
+/**
+ * When the start block was made, in the reader's own time like their chat shows, so a message posted too late stands
+ * out: whoever locks names after the block exists can try many locks and keep the one they like.
+ */
+export function postedBefore(start, time, locale) {
+  const when = new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  return `Block ${start} was made on ${when} (your time). Look at the time of the organizer's message: if it was posted later than that, ask for a new draw.`;
+}
+
 // The chain id a node says it is on (to refuse an unofficial node that claims to be mainnet).
 export async function readChainId(url, opts) {
   const r = await rpc(url, 'chain.get_chain_id', {}, opts);

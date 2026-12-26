@@ -22,8 +22,8 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
   });
   const site = `http://127.0.0.1:${server.address().port}/pay-links/`;
 
-  async function open(query, signer) {
-    const context = await browser.newContext();
+  async function open(query, signer, context = null) { // a context given: another tab of the same browser
+    context ??= await browser.newContext();
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await context.newPage();
     const problems = [];
@@ -231,6 +231,57 @@ export async function pageTests(t, { url, KOIN, sam, jo }) {
     assert.equal(sends, 1);
     assert.deepEqual(problems, []);
     await context.close();
+  });
+
+  await t.test('two tabs of one browser: a payment from one stops the other, before and after its wallet opens, also while the node\'s history is behind', async () => {
+    const reply = (route, id, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id, ...body }) });
+    const count = { sends: 0, behind: false };
+    const watch = (page) => page.route(`${PAGE_NODE}/**`, async (route) => {
+      const { id, method, params } = JSON.parse(route.request().postData());
+      if (method === 'chain.submit_transaction' && params.broadcast !== false) Object.assign(count, { sends: count.sends + 1, behind: true });
+      if (count.behind && method === 'account_history.get_account_history') return reply(route, id, { result: {} });
+      return route.fallback();
+    });
+    // A wallet that waits at the real signature until it is told to go on.
+    let letGo;
+    const held = new Promise((r) => { letGo = r; });
+    let asked = 0;
+    const slow = { getAddress: () => jo.getAddress(), signTransaction: async (tx) => { asked += 1; if (asked === 2) await held; return jo.signTransaction(tx); } };
+    const again = new URL(link);
+    again.searchParams.set('id', newRequestId());
+    const one = await open(again.search, jo);
+    const tabs = [one, await open(again.search, slow, one.context), await open(again.search, jo, one.context)];
+    for (const { page } of tabs) {
+      await watch(page);
+      await page.waitForFunction(() => /Not paid yet/.test(document.getElementById('paid-status').textContent));
+      if (await page.isEnabled('#pay-now')) continue; // connected from memory
+      await page.click('#connect');
+      await page.waitForFunction(() => !document.getElementById('pay-now').disabled);
+    }
+    const [first, second, third] = tabs.map((x) => x.page);
+    await second.click('#pay-now');
+    while (asked < 2) await new Promise((r) => { setTimeout(r, 50); });
+    assert.equal(await second.isDisabled('#network'), true, 'the network stays put while a payment is under way');
+    await first.click('#pay-now');
+    const paid = () => /^✅ Paid: 2\.5 \S+ arrived \(in block \d+/.test(document.getElementById('paid-status').textContent);
+    await first.waitForFunction(paid, null, { timeout: 90_000 });
+    await third.waitForFunction(paid, null, { timeout: 30_000 }); // by itself
+    assert.equal(await third.isDisabled('#pay-now'), true);
+    letGo();
+    await second.waitForFunction(() => /just sent from another tab, so this one stopped\. Nothing was sent from here/.test(document.getElementById('pay-status').textContent), null, { timeout: 30_000 });
+    assert.equal(await second.isDisabled('#pay-now'), true);
+    assert.equal(await second.isDisabled('#network'), false);
+    await second.click('#check');
+    await second.waitForFunction(paid, null, { timeout: 30_000 });
+    assert.equal(count.sends, 1);
+    // Another network: nothing read or kept for this one is carried over.
+    await third.route('https://api.koinos.io/**', (route) => route.abort());
+    await third.selectOption('#network', 'mainnet', { force: true });
+    await third.waitForFunction(() => document.getElementById('paid-status').classList.contains('bad'), null, { timeout: 60_000 });
+    assert.equal(await third.isDisabled('#pay-now'), true);
+    assert.equal(await third.isHidden('#receipt-box'), true);
+    for (const x of tabs.slice(0, 2)) assert.deepEqual(x.problems, []);
+    await one.context.close();
   });
 
   await t.test('a damaged link pays nothing and says why', async () => {

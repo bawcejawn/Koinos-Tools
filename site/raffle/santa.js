@@ -3,7 +3,7 @@
 // (localStorage) and in the links the organizer copies. Everything shown is set with textContent.
 
 import { DECIDING_BLOCKS } from '../lib/tools/raffle/src/draw.js';
-import { NETWORKS, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { BLOCK_MS, NETWORKS, postedBefore, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 import {
   checkLink, drawSanta, lockMessage, lockSanta, newSecret, personLink, readNames, readSantaHash, santaStart,
 } from '../lib/tools/raffle/src/santa.js';
@@ -51,7 +51,7 @@ async function blocksOrWait(start, status) {
     say(status, `Not yet: the ${DECIDING_BLOCKS} blocks from block ${start} must be final first. About ${min} minute${min === 1 ? '' : 's'} to go: press the button again then.`);
     return null;
   }
-  return r.blocks.map((b) => b.id);
+  return r.blocks;
 }
 
 // ---------- organizer ----------
@@ -76,7 +76,7 @@ $('santa-lock').addEventListener('click', async () => {
     if (!save(s)) throw new Error('Nothing was locked: this browser will not save anything for this page, so the draw could not be finished later. Open the page in a normal window (not a private one), or free some space, then press Lock again.');
     $('santa-links-box').hidden = true;
     $('santa-after').hidden = true;
-    say('santa-lock-status', `Locked ${names.length} names. Post the message below in your group chat now, before block ${s.start}.`, 'ok');
+    say('santa-lock-status', `Locked ${names.length} names. Post the message below in your group chat now, before block ${s.start} (about ${new Date(head.time + (s.start - head.height) * BLOCK_MS).toLocaleTimeString()}). Too late? Press Lock again and post the new message.`, 'ok');
     showLock(s);
   } catch (e) {
     say('santa-lock-status', plain(e), 'bad');
@@ -92,8 +92,9 @@ $('santa-draw').addEventListener('click', async () => {
   button.disabled = true;
   try {
     say('santa-draw-status', 'Reading the deciding blocks…');
-    const blockIds = await blocksOrWait(s.start, 'santa-draw-status');
-    if (!blockIds) return;
+    const blocks = await blocksOrWait(s.start, 'santa-draw-status');
+    if (!blocks) return;
+    const blockIds = blocks.map((b) => b.id);
     const { pairs } = await drawSanta({ names: s.names, secret: s.secret, fingerprint: s.fingerprint, blockIds });
     save({ ...s, drawn: true }); // only a reminder: the links below work either way
     const list = $('santa-links');
@@ -125,8 +126,9 @@ async function openCheck(c) {
   $('santa-check').hidden = false;
   say('santa-check-status', 'Reading the deciding blocks…');
   try {
-    const blockIds = await blocksOrWait(c.start, 'santa-check-status');
-    if (!blockIds) return;
+    const blocks = await blocksOrWait(c.start, 'santa-check-status');
+    if (!blocks) return;
+    const blockIds = blocks.map((b) => b.id);
     const { fingerprint, pairs } = await drawSanta({ names: c.names, secret: c.secret, blockIds });
     const body = $('santa-pairs');
     body.replaceChildren();
@@ -139,9 +141,22 @@ async function openCheck(c) {
       }
       body.append(tr);
     }
-    say('santa-check-status', `Every match, worked out again from blocks ${c.start} to ${c.start + DECIDING_BLOCKS - 1}. The fingerprint is ${fingerprint}: it must be the one the organizer posted before block ${c.start}.`, 'ok');
+    say('santa-check-status', `Every match, worked out again from blocks ${c.start} to ${c.start + DECIDING_BLOCKS - 1}. The fingerprint is ${fingerprint}: it must be the one the organizer posted. ${postedBefore(c.start, blocks[0].time)}`, 'ok');
   } catch (e) {
     say('santa-check-status', plain(e), 'bad');
+  }
+}
+
+// The person's page says by itself when the start block was made: nobody knows that from a block number.
+async function showWhenMade({ start }, text) {
+  const add = (more, kind = '') => say('santa-person-status', `${text} ${more}`, kind);
+  add('Looking up when that block was made…');
+  try {
+    const r = await readDecidingBlocks(node(), start);
+    if (r.ready) add(postedBefore(start, r.blocks[0].time));
+    else add(`Careful: the blocks from ${start} are not final yet, so this draw could not have been made from them. Ask the organizer.`, 'bad');
+  } catch {
+    add(`We could not look up when block ${start} was made: reload this page to try again.`);
   }
 }
 
@@ -156,7 +171,7 @@ if (link?.kind === 'person') {
   $('santa-person').hidden = false;
   $('santa-you').textContent = link.from;
   $('santa-to').textContent = link.to;
-  say('santa-person-status', `Fair draw: it came from Koinos blocks ${link.start} to ${link.start + DECIDING_BLOCKS - 1}, which did not exist when the names were locked. Check that the organizer posted fingerprint ${link.fingerprint} and start block ${link.start} before then.`);
+  showWhenMade(link, `This draw comes from Koinos blocks ${link.start} to ${link.start + DECIDING_BLOCKS - 1}. It is fair when the organizer posted fingerprint ${link.fingerprint} and start block ${link.start} before that block was made.`);
   $('santa-organizer').hidden = true;
   $('santa').scrollIntoView?.({ block: 'start' });
 } else if (link?.kind === 'check') {
@@ -168,6 +183,6 @@ if (link?.kind === 'person') {
   if (s) {
     $('santa-names').value = s.names.join('\n');
     showLock(s);
-    say('santa-lock-status', `Your last Secret Santa: ${s.names.length} names, start block ${s.start}.${s.drawn ? ' Press "Make everyone\'s links" to see the links again.' : ''}`);
+    say('santa-lock-status', `Your last Secret Santa: ${s.names.length} names, start block ${s.start}.${s.drawn ? ' Press "Make everyone\'s links" to see the links again.' : ' Not posted yet? Press Lock again, so you post it before its block is made.'}`);
   }
 }

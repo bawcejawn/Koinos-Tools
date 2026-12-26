@@ -11,8 +11,9 @@
 //    left, plus as long as the new rewards last at the running rate. So a run near the end of a payout never pays
 //    a burst to whoever stakes just before it. The pool must use the even schedule,
 //    pay its rewards in this token, and have this splitter as its admin (the pool's admin hands it over with
-//    set_pool_admin after the splitter is set up). Until then, and in the last minute of a running payout, a run
-//    is refused and the tokens simply wait.
+//    set_pool_admin after the splitter is set up). Until then a run is refused and the tokens simply wait. The same
+//    in the last minute of a running payout while the share is too small to keep its rate for a minute (the token
+//    lock's shortest payout): more tax or, while somebody stakes, a minute's wait lets it through.
 //  - To change the split, the token's owner sets up a new splitter and points the tax at it (set_tax_to): public.
 //
 // Proof of a clean start (as the token lock): initialize refuses unless storage is empty and all three
@@ -164,7 +165,6 @@ export class TaxSplitter {
     let duration = part.duration_ms;
     if (p.period_end_ms > from) {
       const left = p.period_end_ms - from;
-      System.require(left >= MIN_REWARD_MS, "the staking pool's payout ends within a minute: run again in a minute");
       if (left < duration) {
         // d = left + amount / rate keeps (amount * SCALE + rate * left) / d >= rate, which the token lock requires.
         const rate = new u128(p.rate_lo, p.rate_hi);
@@ -174,6 +174,8 @@ export class TaxSplitter {
           duration = extra >= room ? duration : left + extra.toU64();
         }
       }
+      // Never by the time left alone: while nobody stakes, a payout's end keeps moving, so its last minute can last for good.
+      System.require(duration >= MIN_REWARD_MS, "the staking pool's payout is in its last minute and this share is too small to go on at its rate: run again in a minute, or with more tax");
     }
     this.approve(token, part.to, amount);
     const f = new tax_splitter.fund_pool_args();

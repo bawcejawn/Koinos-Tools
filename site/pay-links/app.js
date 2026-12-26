@@ -1,7 +1,8 @@
 // Pay me links page. Making a link reads the chain only. Paying builds ONE token transfer here, has the
 // payer's own Kondor wallet sign it, checks what was signed, and sends it. This file never sees a private
 // key. Everything from a link, the chain, the address book or the person is shown with textContent only.
-// The address book (koinos-tools.address-book.v1) is read and written in ONE place: bookStorage().
+// What it keeps in this browser (the address book, and which payments were sent, so every tab knows) goes through ONE
+// place: browserStorage().
 
 import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
@@ -10,7 +11,7 @@ import {
   readRequestLink, readRequestToken, requestLink, typedAmount,
 } from '../lib/tools/pay-links/src/request.js';
 import { receiptFor, receiptText } from '../lib/tools/pay-links/src/receipt.js';
-import { NETWORKS, describeError, payRequest, recallSent, rememberSent, withMyPayments } from '../lib/tools/pay-links/src/pay.js';
+import { NETWORKS, describeError, payRequest, recallSent, sentKey, updateSent, withMyPayments } from '../lib/tools/pay-links/src/pay.js';
 import { checkAddress, loadBook, makeKnowledge, resolveInput, saveEntry, storeBook } from '../lib/tools/address-book/src/address-book.js';
 import { loadSiteFiles } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addTimes } from '../lib/tools/wallet-history/src/history.js';
@@ -24,7 +25,9 @@ import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const EXPLORER_TX = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, sent: [] }; // sent: the payments this page sent (withMyPayments)
+const state = { connected: null, busy: false, request: null, token: null, payee: null, paid: null, sent: [], mine: [], look: 0 };
+// sent: the payments this browser sent for the request (withMyPayments); mine: those this tab sent; look: the newest look at
+// the chain (an older one that answers late is dropped).
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -46,9 +49,9 @@ function say(id, text, kind = '') {
 const net = () => NETWORKS[$('network').value] ?? NETWORKS.mainnet;
 const params = new URLSearchParams(location.search);
 
-// ---- the address book: the only place this page touches localStorage ----
+// ---- the only place this page touches localStorage ----
 
-function bookStorage() {
+function browserStorage() {
   try {
     return window.localStorage;
   } catch {
@@ -57,7 +60,7 @@ function bookStorage() {
 }
 
 async function readBookNow() {
-  const storage = bookStorage();
+  const storage = browserStorage();
   return storage ? (await loadBook(storage)).book : { entries: [] };
 }
 
@@ -159,9 +162,18 @@ function drawQr(text) {
 
 // ---- pay a link ----
 
+const nextLook = () => { state.look += 1; return state.look; };
+
 async function openRequest(req) {
-  state.request = req;
-  state.sent = recallSent(() => window.sessionStorage, $('network').value, req); // paid from this tab before a reload
+  const look = nextLook();
+  Object.assign(state, { request: req, token: null, payee: null, paid: null, mine: [] });
+  state.sent = recallSent(browserStorage, $('network').value, req); // paid from this browser before
+  $('request').replaceChildren();
+  $('payee-checks').replaceChildren();
+  $('receipt-box').hidden = true;
+  $('unchecked-row').hidden = true;
+  $('unchecked-ok').checked = false;
+  updatePayButton();
   $('make').hidden = true;
   $('pay').hidden = false;
   const { rpc: url } = net();
@@ -170,13 +182,15 @@ async function openRequest(req) {
     const chainId = await readChainId(url);
     if ($('network').value === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if ($('network').value !== 'mainnet' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a test chain.');
-    state.token = await readRequestToken(url, req);
-    state.payee = await checkPayee(url, req, { chainId });
+    const token = await readRequestToken(url, req);
+    const payee = await checkPayee(url, req, { chainId });
+    if (look !== state.look) return; // another network was picked meanwhile
+    Object.assign(state, { token, payee });
     showRequest(req);
-    await showPayeeChecks(url, chainId, req);
-    await refreshPaid();
+    await showPayeeChecks(url, chainId, req, look);
+    if (look === state.look) await refreshPaid();
   } catch (error) {
-    say('paid-status', plainError(error, 'Could not read this request: '), 'bad');
+    if (look === state.look) say('paid-status', plainError(error, 'Could not read this request: '), 'bad');
   }
 }
 
@@ -192,10 +206,10 @@ function showRequest(req) {
   );
 }
 
-async function showPayeeChecks(url, chainId, req) {
+async function showPayeeChecks(url, chainId, req, look) {
   const box = $('payee-checks');
   box.replaceChildren();
-  const add = (level, text) => box.append(el('li', { class: `finding level-${level}`, text }));
+  const add = (level, text) => { if (look === state.look) box.append(el('li', { class: `finding level-${level}`, text })); };
   if (state.payee.nameMoved) add('danger', `@${req.name} now points to ${state.payee.nameNow ?? 'nobody'}, not to the address in this link. The payment goes to the address in the link (${req.to}). Ask the person if that is still right.`);
   if (req.token !== KOIN && isMainnetChainId(chainId)) {
     if (state.token.fakeKoin) add('danger', `This token calls itself ${state.token.symbol}, but it is NOT the real KOIN. Do not pay unless you know why.`);
@@ -210,27 +224,41 @@ async function showPayeeChecks(url, chainId, req) {
   }
 }
 
-// The payments this page sent for this request (withMyPayments), kept for this tab so a reload does not forget them.
-function keepSent(sent) {
-  state.sent = sent;
-  rememberSent(() => window.sessionStorage, $('network').value, state.request, sent);
+// The payments sent for this request (withMyPayments), kept in this browser: a reload or another tab must not ask for the
+// same money again. mine = one this tab sent (again with its block once that is known); gone = ids that never landed.
+function keepSent({ mine = null, seen = [], gone = [] }) {
+  if (mine) state.mine = [...state.mine.filter((m) => m.txId !== mine.txId), mine];
+  state.mine = state.mine.filter((m) => !gone.includes(m.txId));
+  state.sent = updateSent(browserStorage, $('network').value, state.request, { mine: state.mine, seen, gone });
 }
-const othersSent = (txId) => state.sent.filter((m) => m.txId !== txId);
+
+// Stops when another tab of this browser sent a payment for this request that the box above does not count yet.
+function stopIfPaidElsewhere() {
+  const known = state.sent.map((m) => m.txId);
+  if (recallSent(browserStorage, $('network').value, state.request).every((m) => known.includes(m.txId))) return;
+  const error = new Error('A payment for this request was just sent from another tab, so this one stopped. Nothing was sent from here. Press Check again before you pay.');
+  error.paidElsewhere = true;
+  throw error;
+}
 
 async function refreshPaid() {
+  const look = nextLook();
   const req = state.request;
   const { rpc: url } = net();
   say('paid-status', 'Looking for the payment…');
-  const seen = await findPayment(url, req, state.token.raw);
+  const seen = await findPayment(url, req, state.token.raw).catch((e) => { if (look === state.look) throw e; });
+  if (look !== state.look) return;
   // When each payment arrived, for the receipt. A node that cannot say leaves the date out.
   if (seen.status === 'paid') {
     const found = seen.payments.map((p) => ({ kind: 'tx', id: p.txId }));
     await addTimes(url, found);
+    if (look !== state.look) return;
     seen.payments.forEach((p, i) => { p.time = found[i].time ?? null; });
   }
-  // A payment this page just sent counts before the history lists it, so nobody is asked for the same money twice.
+  // A payment sent from here or another tab counts before the history lists it, so nobody is asked for the same money twice.
+  keepSent({});
   const { result: r, sent, counted, waiting } = withMyPayments(seen, state.token.raw, state.sent);
-  keepSent(sent);
+  keepSent({ seen: sent, gone: state.sent.filter((m) => !sent.some((k) => k.txId === m.txId)).map((m) => m.txId) });
   state.paid = waiting ? null : r;
   const t = state.token;
   if (waiting) {
@@ -363,6 +391,7 @@ $('pay-now').addEventListener('click', async () => {
   if (state.busy || $('pay-now').disabled) return;
   state.busy = true;
   $('pay-now').disabled = true;
+  $('network').disabled = true; // the payment, and what is kept about it, belong to the network it started on
   let step = 'start';
   let sending = null; // the payment's id, once it is handed to the node
   const t = state.token;
@@ -376,19 +405,20 @@ $('pay-now').addEventListener('click', async () => {
     confirm: 'Looking for your payment on the chain…',
   };
   try {
+    stopIfPaidElsewhere();
     const { rpc: url, network } = net();
     const r = await payRequest({
       provider: new TimeoutProvider([url]), nodeUrl: url, signer: kondorSigner(state.connected, state.request.token),
       payer: state.connected, request: state.request, raw: t.raw, due: t.raw - state.paid.paid, allowUnchecked: $('unchecked-ok').checked, network,
       onStep: (s) => { step = s; say('pay-status', steps[s] ?? s); },
-      onSending: (txId) => { sending = txId; keepSent([...othersSent(txId), { txId, at: Date.now() }]); },
+      onSending: (txId) => { stopIfPaidElsewhere(); sending = txId; keepSent({ mine: { txId, at: Date.now() } }); },
     });
     const box = $('pay-status');
     box.className = 'result ok';
     box.replaceChildren(`Paid ${formatAmount(r.sent, t.decimals)} ${t.symbol} (block ${r.blockNumber}). `);
     if (network === 'mainnet') box.append(el('a', { href: EXPLORER_TX(r.transactionId), target: '_blank', rel: 'noopener noreferrer', text: 'See it on KoinosScan' }));
     else box.append(`Transaction ${r.transactionId}.`);
-    keepSent([...othersSent(sending), { txId: sending, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived }]);
+    keepSent({ mine: { txId: sending, at: Date.now(), blockNumber: r.blockNumber, arrived: r.arrived } });
     try {
       await refreshPaid();
     } catch {
@@ -396,11 +426,12 @@ $('pay-now').addEventListener('click', async () => {
       say('paid-status', 'Your payment is in its block, but the node did not answer the last look. Press Check again in a minute.', 'warn');
     }
   } catch (e) {
-    if (e?.unconfirmed || step === 'confirm') state.paid = null; // it may have gone out: Pay stays off until Check again has looked
-    else if (sending) keepSent(othersSent(sending)); // the chain said no: nothing was paid
-    say('pay-status', describeError(e, step), 'bad');
+    if (e?.unconfirmed || e?.paidElsewhere || step === 'confirm') state.paid = null; // it may have gone out: Pay stays off until Check again has looked
+    else if (sending) keepSent({ gone: [sending] }); // the chain said no: nothing was paid
+    say('pay-status', e?.paidElsewhere ? e.message : describeError(e, step), 'bad');
   } finally {
     state.busy = false;
+    $('network').disabled = false;
     updatePayButton();
   }
 });
@@ -411,10 +442,16 @@ $('print-receipt').addEventListener('click', () => {
   window.print();
 });
 window.addEventListener('afterprint', () => $('receipt').classList.remove('printing'));
-$('check').addEventListener('click', () => refreshPaid().catch((e) => say('paid-status', plainError(e), 'bad')));
+// Without the token's details (the node did not answer the first time) the whole request is read again.
+const checkAgain = () => (state.token ? refreshPaid() : openRequest(state.request)).catch((e) => say('paid-status', plainError(e), 'bad'));
+$('check').addEventListener('click', () => { if (state.request) checkAgain(); });
+// Another tab of this browser paid this request, or learned what became of a payment: look again.
+window.addEventListener('storage', (e) => {
+  if (state.request && state.token && !state.busy && e.key === sentKey($('network').value, state.request)) checkAgain();
+});
 
 $('save-payee').addEventListener('click', async () => {
-  const storage = bookStorage();
+  const storage = browserStorage();
   if (!storage || !state.request) return;
   try {
     const { book } = await loadBook(storage);
@@ -443,7 +480,10 @@ function showWhere() {
   $('where').className = `where ${main ? 'good' : 'unsure'}`;
   $('where').textContent = main ? 'Payments on Koinos mainnet, paid in your own Kondor wallet.' : 'Practice on the local test chain on this computer. Nothing here is real money.';
 }
-$('network').addEventListener('change', showWhere);
+$('network').addEventListener('change', () => {
+  showWhere();
+  if (state.request) openRequest(state.request); // what was read and what is kept belong to the network picked before
+});
 showWhere();
 fillContacts();
 readRequestLink(params)
