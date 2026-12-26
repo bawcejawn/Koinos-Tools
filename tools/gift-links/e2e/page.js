@@ -221,10 +221,16 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('request', (r) => { const u = new URL(r.url()); if (u.hostname !== '127.0.0.1' && u.protocol !== 'data:') problems.push(`left this computer: ${r.url()}`); });
+    const landed = async () => {
+      for (const until = Date.now() + 60_000; await balance(newcomer) === 0n && Date.now() < until;) await new Promise((done) => { setTimeout(done, 500); });
+    };
+    let answerLost = false;
     await page.route(`${PAGE_NODE}/**`, async (route) => {
-      const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
       const sent = JSON.parse(route.request().postData());
-      if (lost && sent.method === 'chain.submit_transaction' && sent.params.broadcast !== false) return route.abort(); // the chain has it
+      // the worst moment: the page has read the gift (not claimed yet), then the claim's block comes, then it asks if the key was used
+      if (answerLost && sent.method === 'chain.get_account_nonce') await landed();
+      const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
+      if (lost && sent.method === 'chain.submit_transaction' && sent.params.broadcast !== false) { answerLost = true; return route.abort(); } // the chain has it
       return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
     });
     // no Kondor at all on this computer
@@ -239,12 +245,8 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     if (lost) {
       await status(page, 'open-status', /^It was sent \(transaction 0x\w+\), but the result is not confirmed.*Reload this page/);
       assert.doesNotMatch(await page.textContent('#open-status'), /Nothing was sent/);
-      // Pressed again once the claim is in a block: the page reads the gift again and shows it is claimed. A busy computer
-      // makes that block late, and a press before it changes nothing, so wait for the chain, not for a number of seconds.
-      for (const until = Date.now() + 60_000; await balance(newcomer) === 0n && Date.now() < until;) await new Promise((done) => { setTimeout(done, 500); });
-      await page.waitForFunction(() => !/Reading the gift/.test(document.getElementById('gift-box').textContent));
-      if (!await page.isDisabled('#claim')) await page.click('#claim');
-      await page.waitForFunction((to) => document.getElementById('gift-box').textContent.includes(`went to ${to}`), newcomer);
+      // no second press: the page read the gift again by itself, and never says a claim that worked did not go through
+      await page.waitForFunction((to) => document.getElementById('gift-box').textContent.includes(`went to ${to}`), newcomer, { timeout: 90_000 });
       assert.equal(await page.isDisabled('#claim'), true);
       assert.doesNotMatch(await page.textContent('#claim-how'), /did not go through/);
     } else await status(page, 'open-status', /Claimed!/);

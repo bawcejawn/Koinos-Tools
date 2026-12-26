@@ -12,7 +12,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   DEPLOYMENTS, GIFTS_ABI, TEMPLATE_CODE, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
-  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
+  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGift, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET, LIMITS as PAY_LIMITS, cleanNote, formatAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
@@ -384,12 +384,17 @@ async function openLink(link) {
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: link.contract });
     // during an announced upgrade to unknown code the gift can still be claimed: claim it now (audit 2026-12-19)
     if (!c.ok && !c.exitOk) throw new Error(c.reason);
-    const gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
+    let gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
     if (!gift) throw new Error('No gift was found for this link on this network. If it was just made, wait a minute and reload.');
-    state.gift = gift;
     state.meta = await readTokenMeta(url, p, gift.token).catch(() => null);
-    const words = describeGift(gift, state.meta, await chainNow(p));
+    let words = describeGift(gift, state.meta, await chainNow(p));
     state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
+    // a claim may land in a block between those two reads: look at the gift again before saying its free claim failed
+    if (words.free && !state.free.ok) {
+      gift = await readGift({ provider: p, contract: link.contract, id: gift.id }).catch(() => gift);
+      words = describeGift(gift, state.meta, await chainNow(p));
+    }
+    state.gift = gift;
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
     state.risky = risky;
     box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
