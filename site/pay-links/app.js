@@ -277,7 +277,7 @@ function offerPayAgain(seen) {
         gone.push(txId);
       }
       if (opened !== state.opened || state.busy) return undefined;
-      note('The chain does not hold that payment. Looking again…');
+      note('The chain does not hold that payment, so it is no longer counted.');
       keepSent({ drop: gone });
       return await checkAgain();
     } catch {
