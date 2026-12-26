@@ -97,7 +97,7 @@ test('build a viewer: every file, the roadmap switched to live, script, docs and
   assert.match(r.read('docs/research/kit-check.md'), new RegExp(`^## Item ${item.number}: Kit check$`, 'm'));
   assert.doesNotMatch(r.read('tests/tool-pages.test.js'), /kit-check/, 'a viewer is not an app page');
   const page = r.read('site/kit-check/index.html');
-  assert.ok(page.includes('<span class="tool-icon" aria-hidden="true"></span><h1>Kit check</h1>'));
+  assert.ok(page.includes('<span class="tool-icon" aria-hidden="true">🧪</span><h1>Kit check</h1>'));
   assert.ok(page.includes('<p class="tagline">A tool made by the kit test.</p>'));
   assert.ok(page.includes(TODO_MARK), 'the parts only a person can write are marked');
   assert.match(r.read('site/book/chapters.js'), new RegExp(`id: '${BOOK_CHAPTER.wallet}',[\\s\\S]*?tools: \\['kit-check'\\],\\n      \\},\\n    \\],`));
