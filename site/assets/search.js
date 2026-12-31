@@ -100,6 +100,7 @@ export const WORDS = Object.freeze({
   'vortex-exploit': 'hack bridge stolen exploit what happened vortex attack',
   'wallet-profile': 'look up a wallet address lookup who is this wallet explorer account search address',
   'dao-wallet': 'dao wallet a shared that pays out what holders vote for',
+  'chain-pop': 'chain pop game one tap dots bubbles chain reaction challenge dare a friend beat my score fun',
 });
 
 // Little words that say nothing about which tool ("koinos" is in every one).
