@@ -25,6 +25,9 @@ function el(tag, props = {}, ...children) {
 }
 const outLink = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener noreferrer' });
 
+// A project with a warning (hacked, paused): its address is there to compare with, not to press.
+const siteOf = (p, s) => (p.warning ? el('span', { text: `${parseSite(s).host}${parseSite(s).path}` }) : outLink(s, `${parseSite(s).host}${parseSite(s).path}`));
+
 let directory = null;
 
 function say(text, kind = '') {
@@ -38,7 +41,7 @@ function showVerdict(level, text, project = null) {
   // replaceChildren() writes a null as the text "null" (seen live 2026-12-16), so leave it out.
   ui.verdict.replaceChildren(...[
     el('p', {}, el('span', { class: `pill ${pill}`, text: label }), ' ', el('strong', { text })),
-    project ? el('p', { class: 'hint' }, el('span', { text: `${owns(project.name)} real sites: ` }), ...project.sites.flatMap((s, i) => [i ? ', ' : '', outLink(s, parseSite(s).host + parseSite(s).path)])) : null,
+    project ? el('p', { class: 'hint' }, el('span', { text: `${owns(project.name)} real sites: ` }), ...project.sites.flatMap((s, i) => [i ? ', ' : '', siteOf(project, s)])) : null,
   ].filter(Boolean));
   ui.verdict.hidden = false;
 }
@@ -63,7 +66,7 @@ function check() {
     if (report) return showVerdict('reported', `${reportLine(report)} Do not send to it or approve it.`);
     const found = projectOfContract(text, directory);
     return found
-      ? showVerdict('official', `This is ${found.contract.name}, a contract of ${found.project.name}.`, found.project)
+      ? showVerdict(found.project.warning ? 'warning' : 'official', `This is ${found.contract.name}, a contract of ${found.project.name}.${found.project.warning ? ` About ${found.project.name}: ${found.project.warning}` : ''}`, found.project)
       : showVerdict('unknown', 'This contract is not on our list. Check it with the contract safety check before you use it.');
   }
   const r = checkLink(text, directory, reports);
@@ -78,7 +81,8 @@ function renderProjects() {
     el('p', { class: 'project-kind', text: KIND_WORDS[p.kind] ?? p.kind }),
     el('h3', { text: p.name }),
     el('p', { class: 'hint', text: p.about }),
-    el('ul', { class: 'project-sites' }, ...p.sites.map((s) => el('li', {}, outLink(s, `${parseSite(s).host}${parseSite(s).path}`)))),
+    p.warning ? el('p', { class: 'result warn project-warning', text: `Careful: ${p.warning}` }) : null,
+    el('ul', { class: 'project-sites' }, ...p.sites.map((s) => el('li', {}, siteOf(p, s)))),
     p.contracts.length ? el('details', {}, el('summary', { text: `${p.contracts.length} contract${p.contracts.length === 1 ? '' : 's'}` }),
       el('ul', {}, ...p.contracts.map((c) => el('li', {}, el('span', { text: `${c.name}: ` }), el('a', { class: 'addr', href: `../contract-safety/?address=${encodeURIComponent(c.address)}`, text: c.address }))))) : null)));
   if (!list.length) ui.projects.replaceChildren(el('p', { class: 'hint', text: 'No project matches. Anything not on the list is unknown, not necessarily fake.' }));

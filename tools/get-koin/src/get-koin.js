@@ -8,12 +8,13 @@ import { addressBytes } from '../../kit/src/chain-read.js';
 export const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 /** The first KOIN contract from the chain's launch, replaced by the one above: never send it or take it as KOIN. */
 export const OLD_KOIN = '15DJN4a8SgrbGhhGksSBASiSYjGnMU8dGL';
-/** KOIN on Ethereum, bridged 1:1 by Vortex (from site/token-list/mainnet.json). */
+/** vKOIN: KOIN on Ethereum, made by the Vortex bridge, hacked 2026-12-10 (from site/token-list/mainnet.json). */
 export const VKOIN_ETH = '0xa50ad3a559A10f384a5bB2e27516f63E0B937b1A';
-export const CHECKED = '2026-12-09';
+export const CHECKED = '2026-12-31';
 
 /**
  * The ways in, by what a person has now. Each step is plain words; `link` is where to do it.
+ * `stop` marks a way in that is not safe now: shown first, as a warning.
  * Links to other sites open in a new tab; check them on Official links first.
  */
 export const ROUTES = Object.freeze([
@@ -29,7 +30,8 @@ export const ROUTES = Object.freeze([
   {
     id: 'exchange', icon: '🏦', title: 'I buy on an exchange',
     steps: [
-      { text: 'Find an exchange that lists KOIN and lets you withdraw it on the Koinos network. Listings change: check the exchange\'s own page. (MEXC has listed KOIN/USDT since December 2022.)' },
+      { text: 'First check that an exchange really trades KOIN today and lets you withdraw it on the Koinos network. When we looked, CoinGecko showed no exchange trading it.', link: 'https://www.coingecko.com/en/coins/koinos', label: 'KOIN on CoinGecko' },
+      { text: 'MEXC has listed KOIN since 2022, but we could not confirm it still trades there. From January 9, 2027 US banks and exchanges may not send money or coins to or from MEXC.' },
       { text: 'Buy KOIN there, then choose Withdraw. The network must say Koinos (KOIN), never ERC-20 or anything else.' },
       { text: 'Paste your own Koinos address. Send a small amount first and wait until it arrives.' },
       { text: 'See it arrive in your wallet history, then send the rest.', link: '../wallet-history/', label: 'Wallet history' },
@@ -37,11 +39,14 @@ export const ROUTES = Object.freeze([
   },
   {
     id: 'ethereum', icon: '🌉', title: 'I have coins on Ethereum',
+    // Checked 2026-12-31: the bridge's Koinos contract was paused on 2026-12-12 (block 41,859,054) and not switched on
+    // since; koinos.io/get-koin says not to use Vortex v1 or buy vKOIN. Put a route back only when both have changed.
+    stop: 'There is no safe way to move coins from Ethereum to Koinos right now.',
     steps: [
-      { text: `On Ethereum, vKOIN is KOIN that crossed over: its only real address is ${VKOIN_ETH}. ETH and USDT can cross too.` },
-      { text: 'Open the Vortex bridge (check the address on Official links first) and connect your Ethereum wallet.', link: '../official-links/', label: 'Check the bridge link' },
-      { text: 'Bridge to your Koinos address. vKOIN arrives as KOIN; ETH and USDT arrive as vETH and vUSDT.' },
-      { text: 'Swap vETH or vUSDT for KOIN on A Few Pools.', link: 'https://afewpools.com/swap.html?from=vUSDT&to=KOIN', label: 'Swap on A Few Pools' },
+      { text: 'The Vortex bridge was hacked on December 10, 2026: 4.9 million KOIN left it. It has been paused since December 12. Do not use it, even if its site opens.', link: '../vortex-exploit/', label: 'See what happened' },
+      { text: 'Do not buy vKOIN (KOIN on Ethereum, Base or Solana). The hack made huge amounts of it out of nothing. The Koinos website gives the same warning.', link: 'https://koinos.io/get-koin', label: 'Read it on koinos.io' },
+      { text: 'Already have vKOIN? The bridge cannot turn it back into KOIN while it is paused. Anyone who offers to "recover" it for you is a scammer.' },
+      { text: 'A way in that works today: someone you know who has KOIN sends you some, straight on Koinos.', link: '../pay-links/', label: 'Make a Pay me link' },
     ],
   },
   {
@@ -82,7 +87,7 @@ export async function checkAddress(text, sameNames = null) {
   if (!t) return { kind: 'empty', says: 'Paste an address first.' };
   if (/^0x[0-9a-fA-F]{40}$/.test(t)) {
     if (t.toLowerCase() === VKOIN_ETH.toLowerCase()) {
-      return { kind: 'vkoin-eth', says: 'This is vKOIN on Ethereum, the real bridged KOIN. Send it only on Ethereum, or bridge it to Koinos first.' };
+      return { kind: 'vkoin-eth', says: 'This is vKOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused, so vKOIN cannot be turned into KOIN now.' };
     }
     return { kind: 'ethereum', says: 'This is an Ethereum address, not a Koinos one. Never send KOIN on the Koinos network to it.' };
   }

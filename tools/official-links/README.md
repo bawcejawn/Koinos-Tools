@@ -19,3 +19,6 @@ To add a project: add it to `data/projects.json` only after checking the site on
 
 - `npm test`: the rules (`test/official-links.test.js`) and the page's safety checks (`test/site.test.js`).
 - `npm run test:official-links` (Playwright's Chromium): the page in a real browser, reading only its own file.
+
+A project may carry a `warning` (up to 300 characters, starting with what to do): its site is real but not safe to use now,
+for example a bridge that was hacked and paused. Such a site is never shown as a plain "real site".
