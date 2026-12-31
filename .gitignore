@@ -56,3 +56,4 @@ site/weekly-challenge/data/
 tools/mana-sponsor/contract/build/
 tools/token-launch/splitter-contract/build/
 tools/token-launch/splitter-contract/node_modules/
+tools/game-apps/out/
