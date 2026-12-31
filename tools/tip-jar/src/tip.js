@@ -93,7 +93,7 @@ export function buttonText(jar, symbol = 'KOIN') {
  * site and can't reach the page it sits on. Everything in it is escaped.
  */
 export function buttonSnippet(jar, { base = SITE_URL, symbol = 'KOIN' } = {}) {
-  const style = 'display:inline-block;padding:10px 18px;border-radius:999px;background:#1f8a4c;color:#fff;font:600 16px system-ui,sans-serif;text-decoration:none';
+  const style = 'display:inline-block;padding:10px 18px;border-radius:999px;background:#1b7a43;color:#fff;font:600 16px system-ui,sans-serif;text-decoration:none';
   return `<a href="${escapeHtml(jarLink(jar, base))}" target="_blank" rel="noopener noreferrer" style="${style}">🫙 ${escapeHtml(buttonText(jar, symbol))}</a>`;
 }
 

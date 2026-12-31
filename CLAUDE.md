@@ -63,14 +63,15 @@ sentences each, numbered steps under "How to use it". Details for developers go 
 `<details>` block. Every command shown on a page has its own Copy button. `tests/tool-pages.test.js`
 checks every page listed in `site/tools.json`.
 
-How a page should feel, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`.
+How a page should feel, its colours, the five marks every tool must score 9 in, and the ready-made pieces: `docs/page-design.md`. Filters, tabs and
+sorting stay in the address (`site/assets/url-state.js`, `keepInAddress`), so a refresh or a shared link shows the same view.
 Carl wants pages visual and short, not walls of text (2026-12-05). Every tool page uses the same layout:
-a header with the tool's `icon` and `tagline` from `site/tools.json` and 2 to 4 quick facts
+a header with the tool's drawing (`site/assets/signs.js`) and its `tagline` from `site/tools.json` and 2 to 4 quick facts
 (`ul.facts`); What it is and Why it matters as two cards (`div.intro`), Why ending with a plain-words
 `p.example` ("Example: you ..."); How to use it as `ol.steps` (2 to 7 short steps); then the tool
 itself, then a "Code example" with a Copy button where the tool has a code API. Choices most people
-never change, like the network on read-only pages, go in `details.advanced`. The hub opens with
-"What do you want to do?" tiles; tools not live yet are folded under "Coming soon". Pages that are an
+never change, like the network on read-only pages, go in `details.advanced`. Home is "Find a tool" (one search box, then
+twelve coloured category tiles with their number of tools), spotlight tools and project spots; tools not live yet show in the search and the contents. Pages that are an
 app (escrow, airdrop, templates, raffle, cross-chain) put the tool in one `section.app-card` with a plain
 `.where` line (which network, and what to do when a contract is not on mainnet yet), then one
 `section.step-card` per step (escrow: the wallet on top, then tabs). Pages with two or more step cards load
@@ -94,23 +95,21 @@ Disconnect (Carl, 2026-12-06): only the public addresses, in localStorage. The h
 rate-limit bursts with no CORS header, so a browser read sees only "Failed to fetch": retry those with
 growing waits, and show a failed read as "did not load, scan again", never as a finding.
 `tests/wallet-bar.test.js` checks it. `wallet.js` also loads `site/assets/shell.js`, the website around every tool (Carl, 2026-12-06: "more like a
-website with the tool"): a slim top bar with ONE "All tools" menu (the tool browser, `toolBrowser` in shell.js, Carl 2026-12-20: "when i click all
-tools, i cant find anything": "Most used" (`POPULAR`) then one tab per group down the side, a mouse resting on a tab opens
-it, the open group's tools as cards with icon, name and tagline under their section headings; plus the guides, Table of
-contents and Pocket Signer: every page two clicks from anywhere, Carl 2026-12-09),
-a search box and the wallet button; "Home › Group › Tool" crumbs, where the group links to its own page
-(`contents/?group=<id>`: that group's sections as cards); Home shows the guide banners, "What do you want to do?" tiles,
-the Mana Station spot, then "Every tool": the same tool browser, always open, with a search box and a Coming soon tab; the tool first, with What / Why / How in a "How it works" strip under it
-(one press from the tagline; code for developers folded at the end; "Advanced: network" below the button; same on
-phones; the HTML keeps its order); "More like this" cards and a footer with every group. It reads the tool
+website with the tool"): a slim top bar in the page's colour with ONE "All tools" menu (`toolBrowser`
+in shell.js: the twelve categories down the side, the open one's tools beside them; every page two clicks from anywhere, Carl 2026-12-09),
+a search box and the wallet button; "Home › Category › Tool" crumbs, where the category links to its own page
+(`contents/?group=<id>`: a spotlight tool, its sections as cards, one project); Home shows the picture book and the tour, "Find a tool", Spotlight, Fresh on Koinos, Friends (A Few Pools, Knode Games)
+and Support (Carl, 2026-12-26: "all the tools just listed out like that is too much"); the tool first, with What / Why / How, the quick facts, "Technical details and sources" and "Code example"
+as one list of closed lines under it ("How it works" is one press from the tagline; it is open when its steps hold a command to copy or the page has nothing to press; "Advanced: network" below the button; same on
+phones; the HTML keeps its order); "More like this" cards, one project spot and a footer with every category. It reads the tool
 list from `site/assets/site-map.js`: **run `node scripts/site-map.js` whenever `site/tools.json` changes**
-(`tests/shell.test.js` fails until you do). Each group is split into sections in `site/assets/topics.js` (Carl, 2026-12-06: "sorted
-better"): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"), and give it a line of plain words people
+(`tests/shell.test.js` fails until you do); it also puts the look on every page (`scripts/site-look.js`: `look.css`, the category's colour, Home's counts).
+The twelve categories and their sections are in `site/assets/topics.js` (the six groups of tools.json are only for the README): when a tool goes live, add its id to the section it fits (otherwise it lands under "More"), draw its sign in `site/assets/signs.js`, and give it a line of plain words people
 would type in `WORDS` of `site/assets/search.js` (the search box, Home and the table of contents; `tests/search.test.js`). The
-sections drive the top-bar menus, the hub and the table of contents page (`site/contents/`). Tools that do one job together are one page with
+sections drive the menu, Home and the table of contents page (`site/contents/`). Tools that do one job together are one page with
 tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; every tab keeps its own page and address
-(old links still work), the shell draws the tab strip on each of them, and the menus, the hub, the footer and "More like
-this" show one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
+(old links still work), the shell draws the tab strip on each of them, and "More like
+this" shows one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
@@ -192,7 +191,7 @@ Every new tool starts from the kit, so it follows the rules above from its first
    `site/<id>/app.js`, `tools/<id>/` (README, `src/`, unit test, page safety test, browser e2e with a pretend node),
    `docs/research/<id>.md`, a book page, the npm script, the command line below and `TOOL_SOURCES`, adds app
    pages to `ACTION_PAGES`, puts the tool in a menu section of `site/assets/topics.js` (`--topic <section id>`, default the
-   group's first), runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
+   first of its group's category), runs `scripts/site-map.js` when it exists, and switches the item to `live`. `--dry-run`
    lists the changes; `--chapter <id>` picks the book chapter. It never overwrites a file and refuses `upgrade` items
    (build those inside the tool they upgrade).
 3. Fill in every `TODO(new-tool)`: `tests/new-tool-todos.test.js` lists them and fails until none is left. Check what

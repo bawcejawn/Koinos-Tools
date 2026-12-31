@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Portfolio · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,13 +20,14 @@
   <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/stack-table.css">
   <link rel="stylesheet" href="goal.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="see">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">💼</span><h1>Portfolio</h1></div>
@@ -108,7 +109,7 @@
     </section>
 
     <details id="goal" class="goal-card">
-      <summary>🎯 Saving up? Set a goal and watch the bar fill</summary>
+      <summary>Saving up? Set a goal and watch the bar fill</summary>
       <p class="hint">A name and a number, kept in this browser only. It is not sent anywhere.</p>
       <div class="form">
         <label for="goal-name">Goal</label>
@@ -145,7 +146,7 @@ const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_C
 console.log(p.totals.usd, p.rows.map((r) =&gt; r.symbol));</pre></div>
 
     <details>
-      <summary>More details: how prices are worked out, what already exists, code</summary>
+      <summary>More details: how prices are worked out</summary>
       <h3>How it works</h3>
       <ul>
         <li><strong>Which tokens:</strong> KOIN, VHP, vUSDT, vUSDC and vETH, every token in the newest 1,000

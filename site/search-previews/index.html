@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Found in search, nice when shared · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,12 +20,13 @@
   <meta name="description" content="A sitemap, a clear title and description for every page, preview pictures when a link is shared, and RSS feeds for New on Koinos and This week, all made by the build.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="build">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🔎</span><h1>Found in search, nice when shared</h1></div>
@@ -96,7 +97,7 @@
 npm run search-previews -- --check</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The command in the code example writes Open Graph tags (title, description, picture) into every page, between two marked comments, and <code>site/sitemap.xml</code>. A test fails when they are out of date.</li>

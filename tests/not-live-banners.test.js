@@ -6,11 +6,10 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(p, 'utf8');
 
-test('home "pay someone" goes to a tool that works, and says escrow is not on mainnet', () => {
+test('home "pay someone" goes to a tool that works, and escrow to A Few Pools', () => {
   const home = read('site/index.html');
-  assert.match(home, /href="\.\/pay-links\/"/);
+  assert.match(home, /href="contents\/\?group=pay"/);
   assert.doesNotMatch(home, /href="\.\/escrow\/"/);
-  assert.match(home, /not on mainnet yet/);
   assert.match(home, /afewpools\.com\/escrow\.html/);
 });
 

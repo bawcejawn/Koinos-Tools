@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Fair game helpers · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="A small library for commit-and-reveal moves and fair random picks from a future block, so games cannot be rigged.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/dev.css">
   <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
@@ -27,7 +28,7 @@
   <script type="module" src="game-night.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="build">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🎲</span><h1>Fair game helpers</h1></div>
@@ -64,9 +65,9 @@
     <section class="viewer-app dev-app" aria-label="The tool">
     <h2>What do you need to be fair?</h2>
     <div class="dev-picks" role="group" aria-label="Pick one">
-      <button type="button" class="path-tile" data-show="game-night" aria-pressed="true"><span class="path-icon" aria-hidden="true">🎲</span><strong>Game night</strong><span>A coin, dice, teams or whose turn</span></button>
-      <button type="button" class="path-tile" data-show="secret-moves" aria-pressed="false"><span class="path-icon" aria-hidden="true">🤫</span><strong>A secret move</strong><span>Everyone picks, nobody can change it</span></button>
-      <button type="button" class="path-tile" data-show="fair-dice" aria-pressed="false"><span class="path-icon" aria-hidden="true">🧱</span><strong>Dice from a block you pick</strong><span>For your own game or code</span></button>
+      <button type="button" class="path-tile" data-show="game-night" aria-pressed="true"><span class="path-icon" data-sign="fair-game-helpers" aria-hidden="true"></span><strong>Game night</strong><span>A coin, dice, teams or whose turn</span></button>
+      <button type="button" class="path-tile" data-show="secret-moves" aria-pressed="false"><span class="path-icon" data-sign="token-lock" aria-hidden="true"></span><strong>A secret move</strong><span>Everyone picks, nobody can change it</span></button>
+      <button type="button" class="path-tile" data-show="fair-dice" aria-pressed="false"><span class="path-icon" data-sign="chain-memory" aria-hidden="true"></span><strong>Dice from a block you pick</strong><span>For your own game or code</span></button>
     </div>
     <section id="game-night" class="fair-box night" aria-label="Game night">
       <h3>Game night: coin, dice, teams, whose turn</h3>
@@ -177,7 +178,7 @@ console.log(await checkMove(fingerprint, 'rock', code)); // true: the move was n
 console.log(await rollDice('0x1220...block id', { sides: 6, count: 2, label: 'my-game round 1' }));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Secret move fingerprint: SHA-256 of <code>koinos-fair-move v1</code>, the 64-character code and the move, one per line. The code is a game value, not a wallet key.</li>

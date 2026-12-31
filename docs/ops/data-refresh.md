@@ -70,7 +70,7 @@ Compared with the runner's `publish.mjs` (changed 2026-12-22 with Carl's yes) an
 
 | Page | File | What people see meanwhile |
 |---|---|---|
-| Sponsor spots | `site/sponsor-spots/spots.json` | Nothing to refresh while bookings are closed (no price set) |
+| Sponsor spots | `site/sponsor-spots/spots.json` | Bookings are open (10 KOIN a week, 2026-12-26). Run it by hand after approving a booking (so its pay link shows) and again once it is paid (so it joins the queue); each run comes in by pull request |
 | Known contracts, KoinDX pairs, token list, ABI registry, price feed pools | `mainnet.json`, `koindx-pairs.json`, `registry.json` | The checked files of 2026-12-05 to 2026-12-16, dated on the page. The weekly rechecks in the table above have no runner job: run them by hand |
 
 The runner starts each step without npm, so it only accepts scripts of the form `node <file> ...` in `package.json` and

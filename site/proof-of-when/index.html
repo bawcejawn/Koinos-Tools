@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Proof of when · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Drop in a file (a song, a design, a contract): only its fingerprint goes on Koinos, the file never leaves your computer, and you get a link that proves you had it by that date. Signed in your own wallet (Kondor or Pocket Signer) for a few cents of Mana and 0.00000001 KOIN; anyone can check the link.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -31,7 +32,7 @@
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="see">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">⏱️</span><h1>Proof of when</h1></div>
@@ -62,7 +63,7 @@
       <li>Keep the proof link it gives you, and keep the file exactly as it is.</li>
       <li>To check a proof: open its link and drop the file in. Changing even one letter of the file breaks the match.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> a stamp uses a little Mana, which comes from the KOIN you hold and refills by itself,
+    <p class="mana-line"><strong>Mana:</strong> a stamp uses a little Mana, which comes from the KOIN you hold and refills by itself,
       plus 0.00000001 KOIN (the smallest amount there is). About 1 KOIN in your wallet is plenty. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.</p>
 
@@ -132,7 +133,7 @@
     </section>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The fingerprint is SHA-256, made by your browser (Web Crypto). The file is never read by anything else and never sent.</li>

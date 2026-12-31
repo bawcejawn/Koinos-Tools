@@ -62,7 +62,7 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     const days = await page.$$eval('#feed .new-day h3', (els) => els.map((e) => e.textContent));
     assert.ok(days.length >= 2 && ['Today', 'Yesterday'].includes(days[0]), days.join());
     assert.equal(await page.getAttribute('[data-hours="168"]', 'aria-pressed'), 'true');
-    assert.equal(await page.getAttribute('header .facts a', 'href'), 'feed.xml', 'the RSS feed is one tap away at the top');
+    assert.equal(await page.getAttribute('.new-tools a.feed-link', 'href'), 'feed.xml', 'the RSS feed is beside the filters');
     assert.match(await page.textContent('#status'), /3 shown · up to block 41,700,000/);
     assert.equal(node.calls.length, 0);
     assert.deepEqual(seen.errors, []);

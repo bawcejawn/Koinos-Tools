@@ -89,7 +89,7 @@ test('contract finder page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results li');
     await page.fill('#q', '<img src=x onerror=alert(1)>');
     assert.match(await page.textContent('#count'), /Nothing matches/);
-    assert.equal(await page.locator('img').count(), 0);
+    assert.equal(await page.locator('img[src="x"]').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
   });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Sponsor spots · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,12 +20,13 @@
   <meta name="description" content="A &quot;Featured project&quot; spot on Home and on token pages, always labelled Sponsored. A project books weeks with a Pay me link; a check run by hand sees the payment on chain and shows the banner for the weeks paid. Paid up front, so every spot earns; no ad networks. Paying never changes a grade, warning or verified mark. Empty weeks show A Few Pools and Knode Games.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="news">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📣</span><h1>Sponsor spots</h1></div>
@@ -44,7 +45,7 @@
         <p>Koinos Tools is free for everyone. Sponsor spots help pay for it without selling anyone's data, and paying
           never changes a grade, a warning or a verified mark.</p>
         <p class="example"><strong>Example:</strong> you run a Koinos game. You book 2 weeks; after it is approved you pay
-          with the Pay me link, and your game shows on the token pages from the next Monday.</p>
+          with the Pay me link, and your game shows on the token pages from the Monday after.</p>
       </section>
     </div>
 
@@ -52,7 +53,7 @@
     <ol class="steps">
       <li>Press <strong>Book a spot</strong> and fill in the short form on GitHub (name, one line, link, weeks).</li>
       <li>We read it. Once approved, it shows below under <strong>Waiting for payment</strong> with its own Pay me link.</li>
-      <li>Pay with that link. Your spot starts the Monday after it is paid in full, or when the one before ends.</li>
+      <li>Pay with that link. Once we see it paid in full, your spot starts on a Monday at least two days later, or when the one before ends. You always get your full weeks.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It reads only this site's own files;
       paying happens on the Pay me links page, in your own wallet.</p>
@@ -91,13 +92,13 @@ const file = await (await fetch('https://koinos-tools.pages.dev/sponsor-spots/sp
 console.log(spotAt(checkSpots(file), Date.now()));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Each approved booking has a booking id made from its issue number (<code>Sponsor</code> + base58). Its Pay me
           link sends KOIN to the tip address with the memo <code>pay:&lt;booking id&gt;</code>.</li>
         <li>When the spots are refreshed (run by hand, then published by pull request), a script reads the approved issues and the tip address's history on the public
-          nodes (read only), counts what arrived for each booking the way Pay me links does, and writes
+          nodes (read only), keeps each booking's words, weeks and price as they were approved, counts what arrived for it the way Pay me links does, and writes
           <code>spots.json</code>. Pages only read that file.</li>
       </ul>
       <h3>What already exists</h3>

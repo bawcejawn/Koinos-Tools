@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>DAO voting · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Token holders vote yes or no on proposals. Votes count locked tokens, so nobody can vote twice. Rules are fixed forever. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -30,7 +31,7 @@
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="group">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏛️</span><h1>DAO voting</h1></div>
@@ -60,7 +61,7 @@
       <li><strong>A day after it ends:</strong> press <strong>Take tokens back</strong>. Your vote still counts.</li>
       <li><strong>Something to decide?</strong> Pick <strong>Ask a question</strong>.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for a vote or a proposal in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> You will need about 2 KOIN in your wallet for a vote or a proposal. Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. A vote only records what holders decided: it does not move any money by itself.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
@@ -75,9 +76,9 @@
     </figure>
     <nav class="paths jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false"><span class="path-icon" aria-hidden="true">🗳️</span><strong>Vote</strong><span>Your community has a question open</span></button>
-      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">🙋</span><strong>Ask a question</strong><span>Let the holders decide something</span></button>
-      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏛️</span><strong>Set up voting</strong><span>For a token your community holds</span></button>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false"><span class="path-icon" data-sign="community-polls" aria-hidden="true"></span><strong>Vote</strong><span>Your community has a question open</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false"><span class="path-icon" data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask a question</strong><span>Let the holders decide something</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false"><span class="path-icon" data-sign="dao-voting" aria-hidden="true"></span><strong>Set up voting</strong><span>For a token your community holds</span></button>
     </nav>
     <section class="step-card" data-wizard-needs="rules" data-wizard-needs-say="Open your community first: type its number and press Open, or press Show the list.">
     <h3>1. Your community and wallet</h3>

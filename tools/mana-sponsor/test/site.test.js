@@ -95,7 +95,7 @@ test('the set-up panel says what Koinos Tools gets: 50 KOIN once and 10% of sale
 });
 
 test('owner tab: use this station in your app (prompt + code with Copy) and the would-pay check', () => {
-  assert.match(page, /<summary><span aria-hidden="true">🔌<\/span> Use this station in your app<\/summary>/);
+  assert.match(page, /<summary>Use this station in your app<\/summary>/);
   assert.match(page, /data-copy="app-prompt">Copy<\/button><pre id="app-prompt"><\/pre>/);
   assert.match(page, /data-copy="app-snippet">Copy<\/button><pre id="app-snippet"><\/pre>/);
   for (const id of ['pc-wallet', 'pc-target', 'pc-contract', 'pc-method', 'pc-mana', 'pc-check', 'pc-result']) assert.match(page, new RegExp(`id="${id}"`));

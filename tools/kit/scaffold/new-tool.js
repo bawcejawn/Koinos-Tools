@@ -7,7 +7,7 @@
 //       builds a planned roadmap item: its page, code, tests, browser test (npm run full-check runs it), research note and
 //       book page, and switches it to live (Carl's rule: live in the pull request that builds it).
 //
-// --topic <section id> picks the menu section in site/assets/topics.js (default: the group's first one).
+// --topic <section id> picks the menu section in site/assets/topics.js (default: the first one of its group's category).
 // --type viewer (default): a read-only page: an address box, a Check button and a report (stats, what
 // it means, next steps). --type app: a page where people act: one app card with step cards (the shared
 // step guide), a Connect Kondor step and a "Check before you sign" box; signing is left for the tool.
@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, KINDS, validateRegistry } from '../../../site/assets/registry.js';
+import { FALLBACK } from '../../../site/assets/topics.js';
 import * as T from './templates.js';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -248,23 +249,23 @@ export function buildTool(files, args, { today = new Date().toISOString().slice(
       files.write('site/assets/search.js', `${search.slice(0, at)}\n  '${tool.id}': '${words}',${search.slice(at)}`);
     }
   }
-  // The site's menus and contents page: the tool goes in a section of its group (site/assets/topics.js).
+  // Home, the menus and the contents page: the tool goes in a section of one of the twelve categories (site/assets/topics.js),
+  // the first of its group's own category unless --topic names another section of any category.
   let topic = null;
   if (files.exists('site/assets/topics.js')) {
     const topics = files.read('site/assets/topics.js');
-    const start = topics.indexOf(`\n  ${tool.category}: [\n`);
-    const end = start < 0 ? -1 : topics.indexOf('\n  ],', start);
-    if (start < 0 || end < 0) throw new KitError(`site/assets/topics.js has no sections for the group "${tool.category}"`);
+    const start = topics.indexOf('export const TOPICS = {');
+    const end = start < 0 ? -1 : topics.indexOf('\n};', start);
+    if (end < 0) throw new KitError('site/assets/topics.js has no TOPICS list');
     const block = topics.slice(start, end);
-    // A label is in single quotes, or double quotes when it has an apostrophe ("What's happening on Koinos").
+    // A label is in single quotes, or double quotes when it has an apostrophe.
     const sections = [...block.matchAll(/\{ id: '([a-z-]+)', label: (?:'[^']*'|"[^"]*"), ids: \[[^\]]*\] \}/g)];
-    if (!sections.length) throw new KitError(`site/assets/topics.js: no sections found for "${tool.category}"`);
-    topic = args.topic ?? sections[0][1];
-    const hit = sections.find((m) => m[1] === topic);
-    if (!hit) throw new KitError(`--topic must be one of the "${tool.category}" sections: ${sections.map((m) => m[1]).join(', ')}`);
-    const line = hit[0];
-    const added = line.replace(/\[([^\]]*)\]/, (_, ids) => `[${ids.trim() ? `${ids}, ` : ''}'${id}']`);
-    files.write('site/assets/topics.js', topics.slice(0, start) + block.replace(line, added) + topics.slice(end));
+    const home = block.indexOf(`\n  ${FALLBACK[tool.category]}: [\n`);
+    const hit = args.topic ? sections.find((m) => m[1] === args.topic) : sections.find((m) => home >= 0 && m.index > home);
+    if (!hit) throw new KitError(`--topic must be a section of site/assets/topics.js: ${sections.map((m) => m[1]).join(', ')}`);
+    topic = hit[1];
+    const added = hit[0].replace(/\[([^\]]*)\]/, (_, ids) => `[${ids.trim() ? `${ids}, ` : ''}'${id}']`);
+    files.write('site/assets/topics.js', topics.slice(0, start) + block.slice(0, hit.index) + added + block.slice(hit.index + hit[0].length) + topics.slice(end));
   }
 
   // The picture book: a page in the chapter for its group.
@@ -306,7 +307,7 @@ export function main(argv, { log = console.log } = {}) {
 Changed or made:
   ${out.files.join('\n  ')}
 Next:
-  1. Fill every ${T.TODO_MARK} (npm test lists them).
+  1. Fill every ${T.TODO_MARK} (npm test lists them), and draw its sign in site/assets/signs.js (until then it wears its category's).
   2. npm test, then npm run test:${out.tool.id}
   3. Check the page: npm run serve, then open http://localhost:8080/${out.tool.id}/`);
   return out;

@@ -18,8 +18,41 @@ more out of 10 in each of five marks.
 
 ## What every page gets by itself (`site/assets/shell.js`, `style.css`)
 
-The tool comes first at full width. What it is / Why it matters / How to use it follow it as "How it works". "Advanced: network" moves
-below the button, the code example folds on pages that are not for developers, and each group has its own colour.
+The tool comes first at full width. What it is / Why it matters / How to use it follow it as "How it works", closed, in one list with
+the technical details and the code example. "Advanced: network" moves
+below the button, the code example folds on pages that are not for developers, and and it gets its category's colour, its drawing and one project spot at the end.
+
+The sizes come from the tokens at the top of `style.css`: two corners (`--r` controls, `--r-card` boxes), sizes `--fs-xs` to
+`--fs-2xl` and `1rem`, weights 400 / 600 / 700, one page width (`--page`). A new page adds none of its own.
+
+- **One filled button in sight:** the thing to do now. Connect, Copy, Next and side actions are outlined.
+- **One box deep:** the tool's card. Inside it, use space, a heading or a line, not another box.
+- **No blended gradients, glows or shadows** except on what floats (menus) and inside a game's own picture. The two flat shades of a
+  solid colour (below) are the only "light" on the site.
+- **Say it once:** no pill, badge or line that repeats the heading, the button or the safety line. On an answer, green, amber and red mean good, careful and bad.
+
+## The colours (`site/assets/look.css`, Carl 2026-12-26)
+
+Carl wants each tool to have "their own character their own flow but also have similarities that keep the platform unique and in unison",
+with "color differences and different shading". So:
+
+- **Twelve categories, twelve colours.** `site/assets/topics.js` puts every live tool in one category; `scripts/site-map.js` writes that
+  category on the page (`<body data-cat="mana">`) and the number of tools on Home's tiles. `look.css` holds each colour once: `--cat`
+  and its shaded side `--cat-d`, `--cat-on` for words on it, `--accent` for links, `--soft` for pale boxes. Never write a colour into a page.
+- **One light, from the left.** Every solid colour has a darker right side with a straight slanted edge: `background: var(--shade)`.
+- **A drawing, not an emoji.** `site/assets/signs.js` has one for every tool and category: thin lines and one yellow part, on a
+  24 x 24 grid. A page asks for one with `<span data-sign="token-lock"></span>`. Draw one for a new tool.
+- **Tabs are folders** on the coloured header; the open one joins the page.
+- **The answer is a solid panel.** `p.answer-big` first inside `.answer.good`, `.unsure` or `.danger`; the details sit under it in the
+  pale box. The `.sample` beside an empty form wears the same panel, so people see what they will get.
+- **One touch of its own.** What people come to the page for gets a shape nothing else has: the grade as large as on a school report,
+  the Mana answer in a tank as full as the wallet, the price on a wall. One per page, made of the shared colours, and it must say something.
+- **Projects have a place.** Home, each category and each tool page show one of Carl's projects (`site/assets/spots.js`): the picture
+  book, the tour, Mana Station, A Few Pools, Knode Games. One per page, never on top of the tool.
+- The picture book and Pocket Signer have looks of their own and never load `look.css`.
+
+`tests/look.test.js` measures every pair of colours (4.5 to 1 or better, light and dark), `tests/site-look.test.js` and
+`tests/topics.test.js` keep the pages, counts and categories in step.
 
 ## What each page still has to do
 

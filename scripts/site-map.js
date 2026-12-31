@@ -30,4 +30,8 @@ export function siteMapSource(registry) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(SITE_MAP_FILE, siteMapSource(JSON.parse(readFileSync(new URL('site/tools.json', root), 'utf8'))));
   console.log(`Wrote ${SITE_MAP_FILE}`);
+  // The look of every page follows the list: its category's colour, and the number of tools on Home's tiles. Read afresh.
+  const { writeLook } = await import('./site-look.js');
+  const { TOOLS } = await import(`../site/assets/site-map.js?at=${Date.now()}`);
+  console.log(`The look: ${writeLook(TOOLS).length} pages written.`);
 }

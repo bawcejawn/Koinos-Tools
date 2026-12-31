@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Boss raid · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="A giant community monster with a million health points. Each wallet hits it once a day, the damage comes from the block, and the last hitter gets a badge.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/play.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -31,7 +32,7 @@
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="games">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🐉</span><h1>Boss raid</h1></div>
@@ -63,7 +64,7 @@
         <strong>aim</strong>, then the <strong>hit</strong> within about 2 minutes.</li>
       <li>Come back tomorrow (days change at midnight UTC) for your next hit.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each hit uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. A hit needs about 1 KOIN of Mana free (most raids ask for that as a limit; far less is used). <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> Each hit uses a little Mana. A hit needs about 1 KOIN of Mana free (most raids ask for that as a limit; far less is used). Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You sign in your own wallet, after reading what it will do.
       A hit moves no tokens and wins nothing of value: it is a game.</p>
 
@@ -147,7 +148,7 @@ console.log(raid.boss.left, 'health left');
 console.log(await rollDamage('0x1220...aim' + '1220...hit', '1...wallet', 20431, raid.settings.maxHit));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>One sealed contract per raid (template <code>koinos-tools-boss-raid/3</code>): nobody can change its code, and it

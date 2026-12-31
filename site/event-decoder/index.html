@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Event decoder · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Decodes any contract's events with ABIs built into the site (never ABIs from the chain in the browser), for apps and alerts.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/dev.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -28,7 +29,7 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="build">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🧩</span><h1>Event decoder</h1></div>
@@ -62,8 +63,8 @@
     <section class="viewer-app dev-app" aria-label="Event decoder">
       <h2>What just happened on Koinos?</h2>
       <div class="dev-picks" role="group" aria-label="Something to look at">
-        <button type="button" class="path-tile" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK" data-only="transfer"><span class="path-icon" aria-hidden="true">🪙</span><strong>Latest KOIN payments</strong><span>Who sent what to whom</span></button>
-        <button type="button" class="path-tile" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR"><span class="path-icon" aria-hidden="true">🔄</span><strong>Latest on A Few Pools</strong><span>Swaps and liquidity in its pools</span></button>
+        <button type="button" class="path-tile" data-demo="19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK" data-only="transfer"><span class="path-icon" data-sign="koin-usd-price" aria-hidden="true"></span><strong>Latest KOIN payments</strong><span>Who sent what to whom</span></button>
+        <button type="button" class="path-tile" data-demo="17JXKTCKbhAemkUnU7414frEXBj2X6DebR"><span class="path-icon" data-sign="swap-quote" aria-hidden="true"></span><strong>Latest on A Few Pools</strong><span>Swaps and liquidity in its pools</span></button>
       </div>
       <div class="form">
         <label for="query">Or look at one thing: a contract address, transaction id or block number</label>
@@ -110,7 +111,7 @@ const { items } = await readContractEvents(reader, '19GYjDBVXU7keLbYvMLazsGQn3GT
 for (const e of filterEvents(await decodeEvents(ctx, items), 'transfer')) console.log(e.text, e.args);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>A contract: its own history (<code>account_history</code>), newest first, 50 entries a press, keeping only

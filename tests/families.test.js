@@ -1,10 +1,10 @@
 // Fix 20 (Carl, 2026-12-08): tools that do one job together are one page with tabs. Every tab is a live tool in
-// one family only, the menus and the hub show one entry per family, and a search for any tab still finds it.
+// one family only, its pages share one tab strip, and a search for any tab still finds it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FAMILIES, familyOf, oneEntryPerFamily, rootOf, tabsOf } from '../site/assets/families.js';
-import { browserSearch, browserTabs } from '../site/assets/shell.js';
+import { browserSearch } from '../site/assets/shell.js';
 import { TOOLS } from '../site/assets/site-map.js';
 
 const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
@@ -45,13 +45,7 @@ test('the tab strip of a family page marks the page it is on', () => {
   assert.deepEqual(tabsOf('wallet-scanner', live), []);
 });
 
-test('the tool browser shows one card per family, and a search for a tab or the family name finds it', () => {
-  const cards = browserTabs().filter((g) => g.id !== 'popular').flatMap((g) => g.sections.flatMap((sec) => sec.tools.map((t) => t.id)));
-  for (const f of FAMILIES) {
-    const [root, ...rest] = f.tabs.map(([id]) => id);
-    assert.equal(cards.filter((id) => id === root).length, 1, `${root} card`);
-    for (const id of rest) assert.ok(!cards.includes(id), `${id} has its own card`);
-  }
+test('a search for a tab or the family name finds it', () => {
   const ids = (q) => browserSearch(q).map((t) => t.id);
   assert.ok(ids('tip jar').includes('tip-jar'));
   assert.ok(ids('check a token').includes('token-report-card'));

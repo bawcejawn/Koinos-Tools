@@ -10,6 +10,7 @@ import {
 } from '../lib/tools/wallet-proof/src/proof.js';
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
 import { kondorAccounts, usingPocket } from '../assets/wallet.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -51,8 +52,7 @@ function show(view) {
   $('tab-prove').setAttribute('aria-selected', String(view === 'prove'));
   $('tab-ask').setAttribute('aria-selected', String(view === 'ask'));
 }
-$('tab-prove').addEventListener('click', () => show('prove'));
-$('tab-ask').addEventListener('click', () => show('ask'));
+for (const view of ['prove', 'ask']) $(`tab-${view}`).addEventListener('click', () => { show(view); keepInAddress({ tab: view === 'ask' ? 'ask' : '' }); });
 
 // ---- prove ----
 
@@ -227,7 +227,7 @@ try {
     $('asked').replaceChildren(el('p', { text: `${asked.asker ? `"${asked.asker}"` : 'Someone'} asked you to prove ${asked.wallet ? `that ${asked.wallet} is yours` : 'a wallet is yours'}. Their name and code are filled in below, and go in the proof. Only sign if ${asked.asker ? 'they' : 'the person'} asked you directly.` }));
     show('prove');
   } else {
-    show('prove');
+    show(params.get('tab') === 'ask' ? 'ask' : 'prove');
   }
 } catch (e) {
   show('check');

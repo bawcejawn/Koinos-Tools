@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>KoinCity stakes viewer · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Paste any Koinos address and see its leftover stakes, rewards and token locks in the old KoinCity contracts, read from the chain, and claim them in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/live.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -29,7 +30,7 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="see">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏙️</span><h1>KoinCity stakes viewer</h1></div>
@@ -56,7 +57,7 @@
       <li>Click <strong>Claim</strong>, <strong>Take out</strong> or <strong>Unlock</strong> on a card, check what it does, then accept in Kondor.</li>
       <li>Red notes mean a reward token is a copy of a real one. To swap what you claimed, use A Few Pools.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN for each claim, take out or unlock in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> You will need about 2 KOIN in your wallet for each claim, take out or unlock. Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a key or a seed phrase. You sign in your own Kondor wallet, and only for your own stakes.</p>
 
     <section class="viewer-app" aria-label="The tool">
@@ -134,7 +135,7 @@ for (const s of v.stakes) console.log(s.words.title, s.words.lines, s.words.flag
 for (const l of v.locks) console.log(l.words.title, l.words.state);</pre></div>
 
     <details>
-      <summary>More details: how it reads, what already exists, code</summary>
+      <summary>More details: how it reads</summary>
       <h3>How it works</h3>
       <ul>
         <li><strong>Stakes:</strong> KoinCity's staking contract (<code>1JpcbhG3PtPyDS8yumjoBC4EPHnN9tQVwQ</code>) lists every

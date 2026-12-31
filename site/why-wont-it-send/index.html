@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Why won't it send? · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,12 +20,13 @@
   <meta name="description" content="One page that checks the usual reasons a send fails: Kondor missing or locked, wrong network, KOIN held back by used Mana, not enough Mana.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="reasons.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="mana">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🧯</span><h1>Why won't it send?</h1></div>
@@ -78,9 +79,9 @@
 
       <h3>It is almost always one of these three</h3>
       <ul class="reasons">
-        <li><span class="reason-pic" aria-hidden="true">⏳</span><strong>One is still on its way</strong><span>Wait about a minute. Do not send again yet.</span></li>
-        <li><span class="reason-pic" aria-hidden="true">🪫</span><strong>Not enough Mana</strong><span>Mana is the free fuel your KOIN makes. It refills by itself.</span></li>
-        <li><span class="reason-pic" aria-hidden="true">🔒</span><strong>The wallet is locked or hidden</strong><span>Open Kondor, type your password there, and look for its window.</span></li>
+        <li><span class="reason-pic" data-sign="proof-of-when" aria-hidden="true"></span><strong>One is still on its way</strong><span>Wait about a minute. Do not send again yet.</span></li>
+        <li><span class="reason-pic" data-sign="mana-calculator" aria-hidden="true"></span><strong>Not enough Mana</strong><span>Mana is the free fuel your KOIN makes. It refills by itself.</span></li>
+        <li><span class="reason-pic" data-sign="token-lock" aria-hidden="true"></span><strong>The wallet is locked or hidden</strong><span>Open Kondor, type your password there, and look for its window.</span></li>
       </ul>
       <p class="hint">The check above looks at the first two. The third one only you can see.</p>
 
@@ -107,7 +108,7 @@ console.log(verdict, title); // 'ok' | 'waiting' | 'blocked'
 for (const f of findings) console.log(f.level, f.title);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Reads (read only): the KOIN balance, Mana now (<code>chain.get_account_rc</code>), Mana held for waiting sends

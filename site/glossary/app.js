@@ -2,6 +2,7 @@
 // Everything is shown with textContent, never as HTML.
 
 import { TOPICS, findWords, linkWords, wordById } from '../lib/tools/glossary/src/glossary.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { q: $('q'), topics: $('topics'), status: $('status'), words: $('words'), az: $('az') };
@@ -29,6 +30,7 @@ function card(w) {
 }
 
 function show() {
+  keepInAddress({ q: ui.q.value, topic });
   const found = findWords(ui.q.value, { topic });
   ui.words.replaceChildren(...found.map(card));
   for (const b of ui.topics.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.topic === (topic ?? '')));
@@ -62,6 +64,7 @@ for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
 
 const params = new URLSearchParams(location.search);
 if (params.get('q')) ui.q.value = params.get('q').slice(0, 40);
+if (Object.hasOwn(TOPICS, params.get('topic') ?? '')) topic = params.get('topic');
 show();
 
 // glossary/#mana: open on that word, and light it up.

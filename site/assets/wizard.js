@@ -14,6 +14,8 @@
 // first." Next stays put and says it while one of those is empty or hidden. The step buttons still go anywhere.
 // Text only: headings are read with textContent and written back with textContent.
 
+import { keepInAddress } from './url-state.js';
+
 const app = document.querySelector('section.steps-app');
 const cards = app ? [...app.querySelectorAll(':scope > section.step-card')] : [];
 const params = new URLSearchParams(location.search);
@@ -98,7 +100,7 @@ export function startWizard() {
     if (jobs.length) nav.hidden = !job;
     drawRoute();
   }
-  for (const job of jobs) job.button.addEventListener('click', () => { pickJob(job); show(job.steps[0], true); });
+  for (const job of jobs) job.button.addEventListener('click', () => { pickJob(job); show(job.steps[0], true); keepInAddress({ job: job.name }); });
 
   let current = 0;
   function show(i, moved) {
@@ -153,6 +155,9 @@ export function startWizard() {
   pickJob(null);
   if (jobs.length && first < 0) cards.forEach((card) => { card.hidden = true; }); // the choices come first
   else show(Math.max(first, 0), false);
+  // ?job=vote: the job picked before a refresh, from its first step (what was typed is gone, so not half way).
+  const again = first < 0 && jobs.find((j) => j.name === params.get('job'));
+  if (again) { pickJob(again); show(again.steps[0], false); }
   openTarget();
   return { show, get current() { return current; }, titles };
 }

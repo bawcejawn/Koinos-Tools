@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Name lookup and @names · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Look up a Koinos @name or address, get a warning when a name looks like another one, and create your own free @name, signed in your own wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/live.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
@@ -30,7 +31,7 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="pay">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏷️</span><h1>Name lookup and @names</h1></div>
@@ -56,12 +57,12 @@
       <li><strong>Your own name:</strong> pick <strong>Get my own @name</strong>, install <a href="https://chromewebstore.google.com/detail/kondor/ghipkefkpgkladckmlmdnadmcchefhjl">Kondor</a>, press <strong>Connect Kondor</strong>, type a name and press <strong>Check name</strong>.</li>
       <li>Press <strong>Create</strong>. Kondor opens twice: a free test run, then the real one (it says <code>mint</code>). Accept both.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (making an @name is one action) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> You will need about 2 KOIN in your wallet (making an @name is one action). Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. Looking up only reads public data. Creating a name is signed in your own Kondor wallet, and you see it there before anything is sent.</p>
     <nav class="paths jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-name="find" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔎</span><strong>Find who has a name</strong><span>See the wallet behind an @name, or the names of a wallet</span></button>
-      <button type="button" class="path-tile" data-name="mine" aria-pressed="false"><span class="path-icon" aria-hidden="true">🏷️</span><strong>Get my own @name</strong><span>So people can pay @you, not a long address</span></button>
+      <button type="button" class="path-tile" data-name="find" aria-pressed="true"><span class="path-icon" data-sign="contract-finder" aria-hidden="true"></span><strong>Find who has a name</strong><span>See the wallet behind an @name, or the names of a wallet</span></button>
+      <button type="button" class="path-tile" data-name="mine" aria-pressed="false"><span class="path-icon" data-sign="names" aria-hidden="true"></span><strong>Get my own @name</strong><span>So people can pay @you, not a long address</span></button>
     </nav>
 
     <div data-job="find">

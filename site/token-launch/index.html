@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Launch a token · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Launch your own Koinos token in a few minutes, from open, checked code: a fixed supply, optional taxes that can only go down, and launch limits, all shown to buyers. Signed in your own Kondor wallet.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <!-- long first: koilib then does exact 64-bit math (token supplies up to 2^64 - 1). -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -31,7 +32,7 @@
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="token">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🚀</span><h1>Launch a token</h1></div>
@@ -63,10 +64,10 @@
     <section class="app-card steps-app" aria-label="The tool">
     <nav class="paths jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-name="launch" data-steps="1 2 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">🚀</span><strong>Launch a token</strong><span>Name it, pick how many, done</span></button>
-      <button type="button" class="path-tile" data-name="manage" data-steps="3" aria-pressed="false"><span class="path-icon" aria-hidden="true">⚙️</span><strong>Manage a token</strong><span>Read it, lower a tax, mark a pool</span></button>
-      <button type="button" class="path-tile" data-name="pool" data-steps="3 4" aria-pressed="false"><span class="path-icon" aria-hidden="true">💧</span><strong>Let people trade it</strong><span>Add it to a pool</span></button>
-      <button type="button" class="path-tile" data-name="split" data-steps="5" aria-pressed="false"><span class="path-icon" aria-hidden="true">🔀</span><strong>Split the tax</strong><span>Share it out by fixed rules</span></button>
+      <button type="button" class="path-tile" data-name="launch" data-steps="1 2 4" aria-pressed="false"><span class="path-icon" data-sign="token-launch" aria-hidden="true"></span><strong>Launch a token</strong><span>Name it, pick how many, done</span></button>
+      <button type="button" class="path-tile" data-name="manage" data-steps="3" aria-pressed="false"><span class="path-icon" data-sign="predeploy-check" aria-hidden="true"></span><strong>Manage a token</strong><span>Read it, lower a tax, mark a pool</span></button>
+      <button type="button" class="path-tile" data-name="pool" data-steps="3 4" aria-pressed="false"><span class="path-icon" data-sign="liquidity-positions" aria-hidden="true"></span><strong>Let people trade it</strong><span>Add it to a pool</span></button>
+      <button type="button" class="path-tile" data-name="split" data-steps="5" aria-pressed="false"><span class="path-icon" data-sign="split-bill" aria-hidden="true"></span><strong>Split the tax</strong><span>Share it out by fixed rules</span></button>
     </nav>
     <p id="where" data-job="launch manage pool" class="where good">✅ <strong>Works on Koinos mainnet.</strong> You approve every step in your own wallet.</p>
     <div data-job="launch manage pool">

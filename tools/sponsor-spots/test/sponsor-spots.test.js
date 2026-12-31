@@ -1,18 +1,20 @@
 // Sponsor spots: bookings from issues, payments from history, the queue, the spot shown, the file checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { base58Decode, bytesToBase64url } from '../../upgrade-transparency/src/upgrades.js';
 import { encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { addr } from '../../wallet-scanner/test/fake-node.js';
 import { KOIN, TRANSFER_ENTRY, memoFor } from '../../pay-links/src/request.js';
 import {
   APPROVED_LABEL, FORMAT, HOUSE, PRICE_PER_WEEK_KOIN, WEEK, bookingId, bookingPayments, buildSpots, checkLink, checkSpots, plainLine, soundsOfficial,
-  checkWaiting, nextMonday, readBooking, schedule, spotAt,
+  checkWaiting, koinText, nextMonday, openBookings, readBooking, schedule, spotAt,
 } from '../src/sponsor-spots.js';
 
 const JAR = '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB';
 const PAYER = addr('sponsor-payer');
 const K = 100_000_000n;
+const DAY = 86_400_000;
 const MON = Date.UTC(2026, 11, 7); // a Monday
 const body = ({ project = 'Koin Kart', line = 'A racing game on Koinos.', link = 'https://koinkart.example.org/', weeks = '2' } = {}) =>
   `### Project name\n\n${project}\n\n### One line about it\n\n${line}\n\n### Link\n\n${link}\n\n### How many weeks?\n\n${weeks}\n\n### The rules\n\n- [X] ok`;
@@ -64,22 +66,66 @@ test('payments: KOIN to the tip address with the booking memo, in transactions t
 });
 
 test('the queue: paid in full, in order of payment, from the next Monday or when the one before ends', () => {
-  const a = readBooking(issue(7)); // 2 weeks
-  const c = readBooking(issue(9, { weeks: '1', project: 'Second' }));
-  const d = readBooking(issue(10, { weeks: '1', project: 'Short' }));
+  const open = openBookings([readBooking(issue(7)), readBooking(issue(9, { weeks: '1', project: 'Second' })), readBooking(issue(10, { weeks: '1', project: 'Short' }))], { pricePerWeekKoin: 5, now: MON });
+  const [a, c, d] = open;
+  assert.deepEqual(open.map((b) => b.needed), [10n * K, 5n * K, 5n * K].map(String));
   const payments = {
-    [a.id]: [{ arrived: 10n * K, time: MON + 2 * 86_400_000 }], // Wednesday: paid in full at 5 KOIN a week
-    [c.id]: [{ arrived: 2n * K, time: MON + 86_400_000 }, { arrived: 3n * K, time: MON + 3 * 86_400_000 }], // full on Thursday
+    [a.id]: [{ arrived: 10n * K, time: MON + 2 * DAY }], // Wednesday: paid in full at 5 KOIN a week
+    [c.id]: [{ arrived: 2n * K, time: MON + DAY }, { arrived: 3n * K, time: MON + 3 * DAY }], // full on Thursday
     [d.id]: [{ arrived: 4n * K, time: MON }], // not enough
   };
-  const { spots, waiting } = schedule([a, c, d], payments, { pricePerWeekKoin: 5 });
+  const { spots, waiting } = schedule(open, payments, { now: MON + 4 * DAY });
   assert.deepEqual(spots.map((s) => [s.issue, s.start, s.end]), [[7, MON + WEEK, MON + 3 * WEEK], [9, MON + 3 * WEEK, MON + 4 * WEEK]]);
-  assert.deepEqual(waiting, [{ issue: 10, id: d.id, project: 'Short', weeks: 1, paid: (4n * K).toString(), needed: (5n * K).toString() }]);
-  // Bookings stay closed while no price is set.
-  assert.equal(PRICE_PER_WEEK_KOIN, null);
-  assert.deepEqual(schedule([a], payments).spots, []);
-  assert.equal(nextMonday(MON), MON + WEEK, 'a payment on Monday starts the Monday after');
+  assert.deepEqual(waiting.map((w) => [w.issue, w.paid, w.needed]), [[10, String(4n * K), String(5n * K)]]);
+  assert.equal(nextMonday(MON), MON + WEEK, 'a run on Monday starts the Monday after');
   assert.equal(nextMonday(MON - 1), MON);
+});
+
+test('the price: 10 KOIN a week, set in one place, and the published file and page say the same', () => {
+  assert.equal(PRICE_PER_WEEK_KOIN, 10);
+  const file = JSON.parse(readFileSync(new URL('../../../site/sponsor-spots/spots.json', import.meta.url), 'utf8'));
+  assert.equal(file.pricePerWeekKoin, PRICE_PER_WEEK_KOIN);
+  checkSpots(file);
+  checkWaiting(file);
+  assert.equal(openBookings([readBooking(issue(7))])[0].needed, String(20n * K), '2 weeks');
+  assert.deepEqual(openBookings([readBooking(issue(7))], { pricePerWeekKoin: null }), [], 'closed without a price');
+  assert.deepEqual([koinText(20n * K), koinText(1_050_000_000n), koinText(1n)], ['20', '10.5', '0.00000001']);
+});
+
+const reader = (...items) => ({ page: async () => ({ items, next: null }), times: async (x) => x });
+
+test('a booking keeps the words and the price it was approved with', async () => {
+  const first = await buildSpots({ issues: [issue(7)], payee: JAR, now: MON, read: reader(), pricePerWeekKoin: 5 });
+  assert.equal(first.waiting[0].needed, String(10n * K));
+  const edited = issue(7, { project: 'Free Money', link: 'https://scam.example.org/', weeks: '8' });
+  const read = reader(pay(1, MON + 1000, 10n * K, memoFor(bookingId(7))));
+  const next = await buildSpots({ issues: [edited], payee: JAR, previous: first, now: MON + DAY, read, pricePerWeekKoin: 50 });
+  assert.deepEqual(next.spots, [{ issue: 7, project: 'Koin Kart', line: 'A racing game on Koinos.', link: 'https://koinkart.example.org/', start: MON + WEEK, end: MON + 3 * WEEK }]);
+  assert.match(next.problems[0].problem, /edited after it was approved/);
+});
+
+test('a late run never starts a spot in the past, and a queued spot never moves or comes back', async () => {
+  const paidLongAgo = pay(1, MON - 60 * DAY, 10n * K, memoFor(bookingId(7))); // paid before anyone approved it
+  const first = await buildSpots({ issues: [issue(7)], payee: JAR, now: MON + DAY, read: reader(paidLongAgo), pricePerWeekKoin: 5 });
+  assert.deepEqual(first.spots.map((s) => [s.start, s.end]), [[MON + WEEK, MON + 3 * WEEK]]);
+  // A second booking, paid even earlier on the chain, goes after it.
+  const earlier = pay(2, MON - 90 * DAY, 10n * K, memoFor(bookingId(9)));
+  const second = await buildSpots({ issues: [issue(7), issue(9)], payee: JAR, previous: first, now: MON + 2 * DAY, read: reader(paidLongAgo, earlier), pricePerWeekKoin: 5 });
+  assert.deepEqual(second.spots.map((s) => [s.issue, s.start]), [[7, MON + WEEK], [9, MON + 3 * WEEK]]);
+  // Long after both ended, with the payments out of reach and the issues still open: gone, and never waiting again.
+  const later = await buildSpots({ issues: [issue(7), issue(9)], payee: JAR, previous: second, now: MON + 400 * DAY, read: reader(), pricePerWeekKoin: 5 });
+  assert.deepEqual([later.spots, later.waiting, later.done], [[], [], [7, 9]]);
+});
+
+test('a booking that is no longer approved is dropped, unless something was paid for it', async () => {
+  const first = await buildSpots({ issues: [issue(7), issue(9)], payee: JAR, now: MON, read: reader(pay(1, MON, 3n * K, memoFor(bookingId(9)))), pricePerWeekKoin: 5 });
+  const next = await buildSpots({ issues: [{ ...issue(7), state: 'closed' }], payee: JAR, previous: first, now: MON + DAY, read: reader(pay(1, MON, 3n * K, memoFor(bookingId(9)))), pricePerWeekKoin: 5 });
+  assert.deepEqual(next.waiting.map((w) => [w.issue, w.paid]), [[9, String(3n * K)]]);
+});
+
+test('history longer than one run reads is an error, never "not paid"', async () => {
+  const read = { page: async () => ({ items: [pay(1, MON, K, 'x')], next: 5 }), times: async (x) => x };
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: JAR, now: MON, maxPages: 3, read }), /more history/);
 });
 
 test('the spot shown: the paid one, else our own projects on token pages and nothing on Home', () => {
@@ -100,9 +146,9 @@ test('buildSpots: only approved issues, reads history only with a price, and its
     page: async () => { reads += 1; return { items: [pay(1, MON + 1000, 10n * K, memoFor(bookingId(7)))], next: null }; },
     times: async (items) => items,
   };
-  const closed = await buildSpots({ issues, payee: JAR, now: MON, read });
+  const closed = await buildSpots({ issues, payee: JAR, now: MON, read, pricePerWeekKoin: null });
   assert.equal(reads, 0, 'no price: nothing is read');
-  assert.deepEqual(closed.waiting.map((w) => w.issue), [7]);
+  assert.deepEqual(closed.waiting, []);
   assert.deepEqual(closed.problems.map((p) => p.issue), [10]);
   const open = await buildSpots({ issues, payee: JAR, now: MON + 1, read, pricePerWeekKoin: 5 });
   assert.equal(open.format, FORMAT);
@@ -119,8 +165,9 @@ test('the page checks refuse a damaged file', () => {
   assert.throws(() => checkSpots({ ...ok, format: 'x' }), /damaged/);
   assert.throws(() => checkSpots({ ...ok, spots: [{ ...ok.spots[0], link: 'javascript:alert(1)' }] }), /damaged/);
   assert.throws(() => checkSpots({ ...ok, spots: [{ ...ok.spots[0], end: 0 }] }), /damaged/);
-  assert.throws(() => checkWaiting({ waiting: [{ issue: 7, id: 'SponsorXXXXX', project: 'A', weeks: 1 }] }), /damaged/);
-  assert.equal(checkWaiting({ waiting: [{ issue: 7, id: bookingId(7), project: 'A', weeks: 1, paid: '5', needed: null }] })[0].paid, 5n);
+  const w = { issue: 7, id: bookingId(7), project: 'A', line: 'B', link: 'https://a.example.org/', weeks: 1, approvedAt: 1, paid: '5', needed: '9' };
+  assert.equal(checkWaiting({ waiting: [w] })[0].paid, 5n);
+  for (const bad of [{ id: 'SponsorXXXXX' }, { needed: null }, { needed: '5' }, { link: 'http://a.com' }, { weeks: 9 }]) assert.throws(() => checkWaiting({ waiting: [{ ...w, ...bad }] }), /damaged/);
 });
 
 test('review fix: a payment listed twice (two nodes, overlapping pages) counts once', () => {
@@ -144,4 +191,64 @@ test('AB-145: sponsor text loses hidden characters, cannot start with "@", and l
   for (const t of ['Kоinos Tооls', 'Koinos Tools'.replace('o', 'ο'), 'Officiаl', 'Verífied', 'Vеrified']) assert.equal(soundsOfficial(t), true, t);
   assert.equal(soundsOfficial('A Few Pools'), false);
   assert.match(readBooking(issue(9, { project: '@koinkart' })).problem, /cannot start with "@"/);
+});
+
+test('review fix: a paid booking survives its issue being closed; without the label it is stopped and never queued', async () => {
+  const paid = reader(pay(1, MON + 1000, 10n * K, memoFor(bookingId(7))));
+  const run = (issues, previous, now, read) => buildSpots({ issues, payee: JAR, previous, now, read, pricePerWeekKoin: 5 });
+  const first = await run([issue(7)], null, MON, reader());
+  const closed = await run([{ ...issue(7), state: 'closed' }], first, MON + DAY, paid);
+  assert.deepEqual(closed.spots.map((s) => s.issue), [7]);
+  for (const issues of [[], [issue(7, {}, ['sponsor-request'])]]) {
+    const stopped = await run(issues, first, MON + DAY, paid);
+    assert.deepEqual([stopped.spots, stopped.waiting.map((w) => [w.issue, w.stopped])], [[], [[7, true]]]);
+    assert.match(stopped.problems[0].problem, /10 KOIN was paid/);
+    assert.equal(checkWaiting(stopped)[0].stopped, true);
+    // The label comes back: it goes on as before.
+    const again = await run([issue(7)], stopped, MON + 2 * DAY, paid);
+    assert.deepEqual([again.spots.map((s) => s.issue), again.waiting], [[7], []]);
+  }
+  const dropped = await run([{ ...issue(7), state: 'closed' }], first, MON + DAY, reader());
+  assert.deepEqual(dropped.waiting, []);
+  assert.match(dropped.problems[0].problem, /Dropped/);
+});
+
+test('review fix: a payment without a time, or a history shorter than before, is an error, never "not paid"', async () => {
+  const p = pay(1, MON + 1000, 6n * K, memoFor(bookingId(7)));
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: JAR, now: MON, read: reader({ ...p, time: null }), pricePerWeekKoin: 5 }), /did not load/);
+  const first = await buildSpots({ issues: [issue(7)], payee: JAR, now: MON, read: reader(p), pricePerWeekKoin: 5 });
+  assert.equal(first.waiting[0].paid, String(6n * K));
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: JAR, previous: first, now: MON + DAY, read: reader(), pricePerWeekKoin: 5 }), /incomplete history/);
+  await assert.rejects(() => buildSpots({ issues: [issue(7)], payee: PAYER, previous: first, now: MON + DAY, read: reader(p), pricePerWeekKoin: 5 }), /tip address changed/);
+});
+
+test('review fix: hidden text or a question answered twice is a problem, never another link', () => {
+  const extra = '\n### Link\n\nhttps://scam.example.org/\n';
+  assert.match(readBooking({ ...issue(7), body: `${body()}\n<!--${extra}-->` }).problem, /hidden text/);
+  assert.match(readBooking({ ...issue(7), body: body() + extra }).problem, /twice/);
+});
+
+test('review fix: two days to publish before a spot starts, and paying too much is listed', async () => {
+  const read = reader(pay(1, MON, 11n * K, memoFor(bookingId(7))));
+  const at = async (now) => (await buildSpots({ issues: [issue(7)], payee: JAR, now, read, pricePerWeekKoin: 5 }));
+  assert.equal((await at(MON + 6 * DAY + 22 * 3_600_000)).spots[0].start, MON + 2 * WEEK, 'a run on Sunday night waits a week');
+  const friday = await at(MON + 4 * DAY);
+  assert.equal(friday.spots[0].start, MON + WEEK);
+  assert.match(friday.problems[0].problem, /1 KOIN too much/);
+});
+
+test('review fix: a missing file stops the run, so bookings are never forgotten', async () => {
+  const { main } = await import('../src/cli.js');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'sponsor-'));
+  try {
+    writeFileSync(join(dir, 'issues.json'), '[]');
+    const run = (...more) => main(['--issues', join(dir, 'issues.json'), ...more], { last: join(dir, 'none.json'), read: reader(), log() {} });
+    await assert.rejects(() => run(), /is missing/);
+    assert.deepEqual((await run('--first-run')).spots, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

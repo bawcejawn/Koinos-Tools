@@ -7,7 +7,7 @@
 .new-head .grade-name > * { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 /* This week: tables of a few short columns stay one line per row. */
 @media (max-width: 700px) {
-  main table.fit { display: table; width: 100%; white-space: normal; overflow: visible; background: none; font-size: .92rem; }
+  main table.fit { display: table; width: 100%; white-space: normal; overflow: visible; background: none; font-size: var(--fs-sm); }
   main table.fit th, main table.fit td { padding: .45rem .3rem; min-width: 0; white-space: normal; }
   main table.fit td:nth-child(2) { overflow-wrap: break-word; }
   main table.fit td:not(:nth-child(2)) { white-space: nowrap; }
@@ -23,7 +23,7 @@
   .board-card table.ticker td.change { white-space: nowrap; }
 }
 @media (max-width: 380px) {
-  main table.fit { font-size: .82rem; }
+  main table.fit { font-size: var(--fs-xs); }
   main table.fit th, main table.fit td { padding: .45rem .2rem; }
-  main table.fit .button { padding: .3rem .45rem; font-size: .82rem; }
+  main table.fit .button { padding: .3rem .45rem; font-size: var(--fs-xs); }
 }

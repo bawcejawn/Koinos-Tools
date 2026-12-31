@@ -2,6 +2,7 @@
 // the chain, signs or sends anything. Everything from the list is shown as text (textContent), never as HTML.
 
 import { LETTERS, ago, gradeCounts, holdersUnread, pickTokens, validateGrades } from '../lib/tools/token-grades/src/token-grades.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const PAGE = 60; // tokens shown at once; "Show more" adds the next
@@ -28,7 +29,10 @@ function el(tag, props = {}, ...kids) {
 }
 
 const params = new URLSearchParams(location.search);
-for (const l of (params.get('grade') ?? '').toUpperCase().split(',')) if (LETTERS.includes(l)) state.letters.add(l);
+for (const l of (params.get('grade') ?? '').split(',')) {
+  if (l === 'waiting') state.letters.add(l);
+  else if (LETTERS.includes(l.toUpperCase())) state.letters.add(l.toUpperCase());
+}
 ui.find.value = (params.get('q') ?? '').slice(0, 60);
 if (params.get('pool') === '1') ui.pool.checked = true;
 if (['grade', 'name', 'new'].includes(params.get('sort'))) ui.sort.value = params.get('sort');
@@ -89,7 +93,7 @@ function row(t) {
   const reasons = (t.worst ?? []).filter((w) => !(unread && w.level === 'unknown' && /^Holders:/.test(w.title))); // the mark says it
   const why = reasons.length
     ? el('ul', { class: 'grade-why' }, ...reasons.map((w) => el('li', { class: `pill why-${w.level}`, text: w.title })))
-    : el('p', { class: 'hint', text: t.letter ? (unread ? 'No other warning signs found.' : 'No warning signs found.') : 'Waiting for its first grade. The full report card checks it now.' });
+    : el('p', { class: 'hint', text: t.letter ? (unread ? 'No other warning signs found.' : 'No warning signs found.') : 'Not graded yet' });
   const when = t.letter ? `Checked ${ago(t.checkedAt, state.now)}` : (t.failedAt ? `Could not be read ${ago(t.failedAt, state.now)}: tried again soon` : '');
   const buttons = el('div', { class: 'grade-actions' },
     el('a', { class: 'button secondary', href: reportLink(t), text: 'Full report card' }),
@@ -100,6 +104,7 @@ function row(t) {
 }
 
 function draw() {
+  keepInAddress({ grade: [...state.letters].join(','), q: ui.find.value, pool: ui.pool.checked, sort: ui.sort.value === 'grade' ? '' : ui.sort.value });
   drawWall();
   const picked = pickTokens(state.tokens, { letters: state.letters, query: ui.find.value, pool: ui.pool.checked, sort: ui.sort.value });
   ui.list.replaceChildren(...picked.slice(0, state.shown).map(row));
