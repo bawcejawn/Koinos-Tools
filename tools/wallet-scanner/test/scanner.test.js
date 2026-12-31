@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, groupFindings, buildKnowledge, checkFiles, describeSpender,
-  encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, reachableNode, readActivity, rpc, scanWallet, verdict,
+  encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, lookUpContract, ENTRY, reachableNode, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
+import { base58Encode, base64ToBytes, decodeFields } from '../../upgrade-transparency/src/upgrades.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
 import { addr, approveEvent, fakeNode, hex, history, sentTx, transferEvent } from './fake-node.js';
 
@@ -737,12 +738,63 @@ test('new code in a system contract is said, not a to-do; in any other contract 
   const report = (state) => ({
     owner: W, network: 'mainnet', self: null, tokens: [], allowanceRows: [], failed: [], skipped: 0,
     activity: { available: true, complete: true, called: new Map([[KOIN, 1]]) },
-    contracts: new Map([[KOIN, { address: KOIN, name: 'KOIN token', isContract: true, byAddress: true, rule: {}, state, changedSinceVerified: true, changedSinceChecked: true }]]),
+    contracts: new Map([[KOIN, { address: KOIN, name: 'KOIN token', isContract: true, byAddress: true, rule: {}, state, ...(state.system ? { newSystemCode: true } : { changedSinceVerified: true, changedSinceChecked: true }) }]]),
   });
   const voted = buildFindings(report({ system: true }));
   assert.deepEqual([voted.length, voted[0].level, groupFindings(voted).act.length], [1, 'info', 0]);
   assert.match(voted[0].detail, /We have not read this version yet/);
   assert.equal(groupFindings(buildFindings(report({ system: false }))).act.length, 1);
+});
+
+test('lookUpContract: a system contract is never "changed with no notice": new or unread code is said apart', async () => {
+  const chain = quietChain();
+  const look = async (hash, system, known) => {
+    chain.contracts[KOIN] = { codeSha256: hash, system, flags: {} };
+    const knowledge = { names: new Map(), watch: new Map([[KOIN, { address: KOIN, known }]]), verifiedAt: new Map(), verifiedCode: new Map(), audit: null, tokenList: null };
+    const c = await lookUpContract(URL_, KOIN, knowledge, { fetchFn: fakeNode(chain) });
+    return [c.newSystemCode, c.changedSinceChecked];
+  };
+  const read = { codeSha256: hex('a') };
+  assert.deepEqual(await look(hex('a'), true, read), [false, false], 'code we read');
+  assert.deepEqual(await look(hex('b'), true, read), [true, false], 'voted in since');
+  assert.deepEqual(await look(hex('a'), true, { ...read, codeRead: false }), [true, false], 'on the list, but not read yet');
+  assert.deepEqual(await look(hex('b'), false, read), [false, true], 'any other contract: a warning, as before');
+});
+
+test('one lost or garbled answer about a spender never hides the others, nor what is known about the token (review M1)', async () => {
+  const chain = quietChain();
+  const [A, B] = [addr('spender a'), addr('spender b')];
+  const OWNED = addr('fake koin');
+  chain.contracts[OWNED] = oneKey('fake');
+  chain.tokens[OWNED] = { symbol: 'KOIN', decimals: 8, balances: { [W]: 5_00000000 }, noAllowances: true, allowances: { [W]: [[A, UNLIMITED], [B, 7]] } };
+  chain.history[W] = history(W, [sentTx(W, { calls: [OWNED], events: [approveEvent(OWNED, W, A, UNLIMITED), approveEvent(OWNED, W, B, 7)] })]);
+  const node = fakeNode(chain);
+  const scanWith = (reply) => scanWallet({ url: URL_, owner: W, files, fetchFn: async (url, init) => {
+    const { params } = JSON.parse(init.body);
+    if (params?.contract_id === OWNED && params.entry_point === ENTRY.allowance && base58Encode(decodeFields(base64ToBytes(params.args))[2][0]) === B) return reply();
+    return node(url, init);
+  } });
+  const answer = (bytes) => () => ({ ok: true, status: 200, json: async () => ({ result: { result: Buffer.from(bytes).toString('base64url') } }) });
+  for (const [what, reply, kind] of [['HTTP 500', () => ({ ok: false, status: 500, json: async () => ({}) }), 'retry'], ['wrong type', answer([0x0a, 0x00]), 'failed'], ['cut off', answer([0x08]), 'failed'], ['no number', answer([0x10, 0x01]), 'failed']]) {
+    const r = await scanWith(reply);
+    assert.deepEqual(r.allowanceRows.map((x) => [x.spender, x.value]), [[A, UNLIMITED]], what);
+    assert.ok(r.findings.some((f) => f.level === 'danger' && /reads like KOIN|known copy/.test(f.title)), `${what}: the fake token is still red`);
+    assert.ok(r.findings.some((f) => f.kind === kind && (f.address === OWNED || f.addresses?.includes(OWNED))), what);
+    assert.equal(healthScore(r.findings).complete, false, what);
+  }
+});
+
+test('an empty list that does not say whose it is proves nothing: the past spenders are asked (review M5)', async () => {
+  const chain = quietChain();
+  chain.contracts[XYZ] = oneKey('xyz');
+  chain.tokens[XYZ] = { symbol: 'UP', decimals: 8, allowances: { [W]: [[UNKNOWN, 7]] } };
+  chain.history[W] = history(W, [sentTx(W, { calls: [XYZ], events: [approveEvent(XYZ, W, UNKNOWN, 7)] })]);
+  const node = fakeNode(chain);
+  const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: async (url, init) => {
+    const { params } = JSON.parse(init.body);
+    return params?.contract_id === XYZ && params.entry_point === ENTRY.getAllowances ? { ok: true, status: 200, json: async () => ({ result: {} }) } : node(url, init);
+  } });
+  assert.deepEqual(r.allowanceRows.map((x) => [x.spender, x.value]), [[UNKNOWN, 7n]]);
 });
 
 test('groupFindings: only red and amber are to do; gaps are apart; nothing is dropped', () => {
@@ -764,5 +816,18 @@ test('a known app whose code changed is something to look at, even for a small a
     assert.equal(findings[0].level, 'warning', flag);
     assert.match(findings[0].detail, /Its code changed/);
     assert.equal(healthScore(findings).fixed, false);
+  }
+});
+
+test('the system contracts whose new code we have not read are said to be unread, not "all the same" (review M4)', async () => {
+  const unread = files.watchlist.contracts.filter((c) => c.known?.codeRead === false);
+  assert.deepEqual(unread.map((c) => c.name).sort(), ['Governance', 'KOIN claim', 'Koinos Fund', 'Proof of Burn (block production)'].sort());
+  for (const c of unread) {
+    const chain = quietChain();
+    chain.contracts[c.address] = { codeSha256: c.known.codeSha256, system: true, flags: c.known.flags };
+    chain.history[W] = history(W, [sentTx(W, { calls: [c.address] })]);
+    const line = (await quietScan(chain)).findings.find((f) => f.address === c.address);
+    assert.deepEqual([line?.kind, line?.level], ['system-upgrade', 'info'], c.name);
+    assert.match(line.detail, /We have not read this version yet/);
   }
 });

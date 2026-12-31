@@ -286,6 +286,13 @@ test('safety pages never say "all clear" about what they could not check', { tim
     assert.equal(await gap.getAttribute('#health', 'class'), 'health-card is-mid');
     assert.match(await gap.textContent('#status'), /Scan not finished/);
     assert.equal(await gap.locator('#status .ok').count(), 0);
+    // Not even with a high score: one small thing to look at (90) and one token that could not be checked.
+    const both = oldToken();
+    both.contracts[APP] = { codeSha256: hex('app'), system: false, flags: {} };
+    both.tokens[KOIN].allowances = { [W]: [[APP, 5]] };
+    const high = await open(tt, `wallet-scanner/?address=${W}`, both);
+    assert.match(await scan(high), /90/);
+    assert.equal(await high.getAttribute('#health', 'class'), 'health-card is-mid');
   });
 
   await t.test('a token that cannot list approvals is asked about each app: found, named and cancellable, or a true 0', async (tt) => {

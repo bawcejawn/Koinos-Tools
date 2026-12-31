@@ -53,7 +53,7 @@ export function guardsIn(texts = []) {
 // wasm by hand, each with the error message or missing function that proves it:
 //   mint: 'once'   its mint works only while the supply is 0, so once coins exist nobody can make more;
 //   mint: 'claims' its mint always fails: coins are made only when a wallet claims one of its fixed airdrops;
-//   mint: 'chain' its mint answers only a call from the chain itself (kernel mode), like KOIN's block rewards;
+//   mint: 'chain' its mint answers only Koinos system code (kernel mode), like KOIN's: block rewards, and the KOIN claim;
 //   info: 'once'   its name and details can be set only once;
 //   taxes: 'none'  its transfer moves the full amount: no fee or tax;
 //   upgrade: 'never' nobody can replace its code (checked by hand, see NO_AUTHORIZE).
@@ -81,7 +81,7 @@ export function powersOf({ methods = [], isToken = false, switches = {}, upgrade
     if (p.id === 'burn' && kind === 'pair') power.words = 'Pool shares are burned when people take their liquidity out.';
     if (p.id === 'mint' && facts.mint === 'once') Object.assign(power, { level: 'note', words: 'Made its coins once, at launch: its code refuses to mint again once any coins exist.' });
     if (p.id === 'mint' && facts.mint === 'claims') Object.assign(power, { level: 'note', words: 'Nobody can mint at will: its mint always fails, and coins are made only when a wallet claims one of its fixed airdrops.' });
-    if (p.id === 'mint' && facts.mint === 'chain') Object.assign(power, { level: 'note', words: 'No person can make coins: its mint refuses everyone but the chain itself, which makes them as rewards for new blocks.' });
+    if (p.id === 'mint' && facts.mint === 'chain') Object.assign(power, { level: 'note', words: 'No person can make coins directly: its mint answers only Koinos system code, such as block rewards and the KOIN claim.' });
     if (p.id === 'metadata' && facts.info === 'once') power.words = 'Its name and details can be set only once, and then never changed.';
     out.push(power);
   }

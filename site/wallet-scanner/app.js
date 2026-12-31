@@ -180,7 +180,7 @@ function showExample(kind) {
 function paintHealth(report, choice) {
   const h = healthScore(report.findings);
   const v = report.verdict;
-  ui.health.className = `health-card ${!h.complete && !h.todos.length ? 'is-mid' : h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
+  ui.health.className = `health-card ${!h.complete && h.score >= 50 ? 'is-mid' : h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
   // A number would look final when nothing bad was found but part of the scan is missing.
   ui.healthValue.textContent = h.complete || h.todos.length ? String(h.score) : '?';
   ui.healthLabel.textContent = h.label;

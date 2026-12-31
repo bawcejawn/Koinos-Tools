@@ -229,7 +229,7 @@ export function codeReason(contract, launch) {
   if (contract.verified && contract.byAddress === false) {
     return { id: 'code', level: 'info', title: `Code: a copy of checked code (${contract.verified.name})`, detail: `It runs the same code as ${contract.verified.name}, but this address is not one we know. The code being checked does not make this token the original, and says nothing about who runs it.` };
   }
-  if (contract.verified) return { id: 'code', level: 'good', title: `Code: source verified (${contract.verified.name})`, detail: 'Its source code was rebuilt and matches what runs on chain.' };
+  if (contract.verified) return { id: 'code', level: 'good', title: `Code: source verified${contract.verified.edited ? ', with a small change' : ''} (${contract.verified.name})`, detail: contract.verified.edited ? 'It was rebuilt from public source plus a small change, shown on the source verification page, and matches what runs on chain.' : 'Its source code was rebuilt and matches what runs on chain.' };
   const family = contract.audit;
   if (family?.confidence === 'known' && family.namedBy !== 'address' && family.source?.length) {
     return { id: 'code', level: 'info', title: `Code: known code (${family.name})`, detail: `Its code fingerprint matches ${family.source[0].where ? `a published build (${family.source[0].where})` : 'a known code'}${family.members > 1 ? `, the same code as ${family.members - 1} other contract${family.members === 2 ? '' : 's'}` : ''}. Known is not the same as safe: read its powers below.` };

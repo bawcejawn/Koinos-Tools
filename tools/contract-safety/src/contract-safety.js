@@ -107,7 +107,7 @@ export function verdictLine(result) {
   if (result.level === 'watch') return 'Careful: its code has functions that wallets and apps do not show.';
   const change = result.questions.find((q) => q.id === 'change')?.answer;
   if (result.supplyUnproven) return 'Its code can\'t make more coins at will, but we can\'t confirm how this token was set up: don\'t treat its supply as certain.';
-  if (result.system && result.chainOnly) return 'This is part of Koinos itself. Nobody can make its coins at will (the chain makes them as block rewards), pause it or block wallets. Only a governance vote can change its code.';
+  if (result.system && result.chainOnly) return 'This is part of Koinos itself. No person can make its coins directly (only Koinos system code can, such as block rewards and the KOIN claim), pause it or block wallets. Only a governance vote can change its code.';
   if (change === 'never' && result.claimsOnly) return 'Nobody can make coins at will (only claims of its fixed airdrops make them), pause it, block wallets or replace its code.';
   if (change === 'never') return 'No way to make more coins, pause it or block wallets was found in its code, and nobody can replace its code.';
   return 'No way to make more coins, pause it or block wallets was found in its code. Its code can still be changed: see below.';

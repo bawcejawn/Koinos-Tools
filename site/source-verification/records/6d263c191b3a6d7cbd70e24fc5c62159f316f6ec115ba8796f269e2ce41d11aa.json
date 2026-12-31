@@ -25,5 +25,10 @@
     ],
     "output": "contracts/fund/build/release/contract.wasm"
   },
-  "deployments": []
+  "deployments": [
+    {
+      "network": "mainnet",
+      "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9"
+    }
+  ]
 }

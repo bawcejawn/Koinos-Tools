@@ -104,7 +104,7 @@ test('KOIN as it runs since December 2026: read, nobody mints at will, no "Caref
   assert.equal(shaOf(KOIN).slice(0, 8), '7b10301a');
   assert.equal(r.level, 'ok');
   assert.equal(answer(r, 'mint').answer, 'normal');
-  assert.match(verdictLine(r), /part of Koinos itself\. Nobody can make its coins at will/);
+  assert.match(verdictLine(r), /part of Koinos itself\. No person can make its coins directly \(only Koinos system code can, such as block rewards and the KOIN claim\)/);
   // The same code at another address is a copy: its coins are not proven, and it never reads as Koinos itself.
   const copy = checkContract({ address: EGG, live: live(shaOf(KOIN)), audit });
   assert.equal(copy.supplyUnproven, true);

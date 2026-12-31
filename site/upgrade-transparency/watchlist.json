@@ -44,6 +44,7 @@
       "systemName": "governance",
       "known": {
         "codeSha256": "191ab72fb343e6f427c710506311bbda880932524bef893b88a370c3e094f0ec",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
@@ -59,6 +60,7 @@
       "group": "system",
       "known": {
         "codeSha256": "8167665f0be002d7a5f546d31b6b781e2f1875316e6d39e18326f591e6ec8100",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
@@ -108,6 +110,7 @@
       "systemName": "claim",
       "known": {
         "codeSha256": "63e55ade5359ac55d8603e8efe592980bd224e72ad5fcfeb8c900eede457e69a",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
@@ -123,6 +126,7 @@
       "group": "system",
       "known": {
         "codeSha256": "a5ce3ab26cf3685485980cc4d2fdec5ffcd207988d44b1609336468cebabd07d",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,

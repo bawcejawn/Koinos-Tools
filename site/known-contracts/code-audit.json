@@ -16762,7 +16762,7 @@
     {
      "id": "mint",
      "level": "note",
-     "words": "No person can make coins: its mint refuses everyone but the chain itself, which makes them as rewards for new blocks.",
+     "words": "No person can make coins directly: its mint answers only Koinos system code, such as block rewards and the KOIN claim.",
      "functions": [
       "mint"
      ]
@@ -16792,7 +16792,7 @@
     "governance"
    ],
    "level": "note",
-   "summary": "The KOIN token itself, part of Koinos. New KOIN is made only by the chain, as rewards for new blocks.",
+   "summary": "The KOIN token itself, part of Koinos. No person can make new KOIN directly: its mint answers only Koinos system code, such as block rewards and the KOIN claim.",
    "facts": {
     "mint": "chain"
    },

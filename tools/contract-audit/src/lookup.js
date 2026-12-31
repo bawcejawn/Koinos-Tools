@@ -18,7 +18,7 @@ const FACT_VALUES = Object.freeze({ mint: ['once', 'claims', 'chain'], info: ['o
 export const mintsOnce = (f) => f?.facts?.mint === 'once';
 /** Its mint always fails: coins come only from claims of its fixed airdrops (read by hand). */
 export const mintsByClaims = (f) => f?.facts?.mint === 'claims';
-/** Its mint answers only the chain itself (block rewards), never a person (read by hand). */
+/** Its mint answers only Koinos system code (block rewards, the KOIN claim), never a person directly (read by hand). */
 export const mintsByChain = (f) => f?.facts?.mint === 'chain';
 /** Our read of the whole chain covers this address on this code, so its set-up is known. */
 export const setUpSeen = (f, address) => Boolean(address && f?.upgraded === 0 && (f.addresses ?? []).includes(address));

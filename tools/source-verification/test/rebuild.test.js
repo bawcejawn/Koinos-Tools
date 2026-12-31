@@ -244,9 +244,24 @@ test('source.edits: the change is made before the build, exactly once, and only 
   const good = await build([{ file: 'contract/index.ts', find: 'a = 1;', replace: 'a = $&3;' }]);
   assert.equal(good.match, true);
   assert.equal(good.seen, 'a = $&3;\nb = 2;\nb = 2;\n', 'put in as plain text, no special signs');
-  await assert.rejects(build([{ file: 'contract/index.ts', find: 'b = 2;', replace: 'b = 3;' }]), /2 times, not once/);
+  await assert.rejects(build([{ file: 'contract/index.ts', find: 'b = 2;', replace: 'b = 3;' }]), /more than once, not once/);
   await assert.rejects(build([{ file: 'contract/index.ts', find: 'c = 2;', replace: 'b = 3;' }]), /0 times, not once/);
   await assert.rejects(build([{ file: 'contract/none.ts', find: 'c', replace: 'd' }]), /not in the source/);
+  // A change is only ever found in the text as published, never in another change.
+  await assert.rejects(build([{ file: 'contract/index.ts', find: 'a = 1;', replace: 'zz' }, { file: 'contract/index.ts', find: 'zz', replace: 'y' }]), /0 times, not once/);
+  await assert.rejects(build([{ file: 'contract/index.ts', find: 'a = 1;', replace: 'x' }, { file: 'contract/index.ts', find: '= 1;\nb', replace: 'y' }]), /touch the same text/);
+  const two = await build([{ file: 'contract/index.ts', find: '1;\nb', replace: '10;\nc' }, { file: 'contract/index.ts', find: 'a ', replace: 'aaa ' }]);
+  assert.equal(two.seen, 'aaa = 10;\nc = 2;\nb = 2;\n');
+});
+
+test('applyEdits: overlapping copies are "more than once", and a file that is not text is refused untouched', (t) => {
+  const src = tempDir(t, 'sv-src-');
+  writeFileSync(join(src, 'x.ts'), 'aaa');
+  assert.throws(() => applyEdits({ source: { edits: [{ file: 'x.ts', find: 'aa', replace: 'b' }] } }, src), /more than once/);
+  const bytes = Buffer.from([0x61, 0xff, 0x62]);
+  writeFileSync(join(src, 'y.ts'), bytes);
+  assert.throws(() => applyEdits({ source: { edits: [{ file: 'y.ts', find: 'a', replace: 'b' }] } }, src), /not a plain text file/);
+  assert.deepEqual(readFileSync(join(src, 'y.ts')), bytes);
 });
 
 test('applyEdits refuses a file that is a link out of the source folder', (t) => {

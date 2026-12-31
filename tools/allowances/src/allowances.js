@@ -16,6 +16,7 @@ import { Contract, Serializer, Transaction, utils } from 'koilib';
 import { NodeError, TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError } from '../../koilib-fixes/src/index.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { sendAndWait } from '../../kit/src/send-and-wait.js';
+import { base64urlToBytes, readFields } from '../../kit/src/chain-read.js';
 import { tokenText } from '../../kit/src/text.js'; // no hidden or right-to-left characters next to a Cancel button
 
 // A uint64 allowance of 2^64 - 1 means "no limit": the spender can take everything.
@@ -125,15 +126,18 @@ function tokenContract(provider, address, signer) {
 // which marks errors that the node itself sent back.
 class ChainAnswer extends Error {}
 
+function isNoAnswer(error) {
+  const name = error?.name;
+  return typeof error !== 'object' || error === null || error instanceof NodeError || name === 'NodeError' ||
+    name === 'SubmitUnknownError' || name === 'TypeError' || name === 'AbortError' || name === 'TimeoutError';
+}
+
 function markNodeAnswers(provider) {
   const wrap = async (fn) => {
     try {
       return await fn();
     } catch (error) {
-      const name = error?.name;
-      const noAnswer = error instanceof NodeError || name === 'NodeError' || name === 'SubmitUnknownError' ||
-        name === 'TypeError' || name === 'AbortError' || name === 'TimeoutError';
-      if (noAnswer || typeof error !== 'object' || error === null) throw error;
+      if (isNoAnswer(error)) throw error;
       const marked = new ChainAnswer(String(error.message ?? error));
       marked.cause = error;
       throw marked;
@@ -195,7 +199,8 @@ export async function assertExact64() {
 
 /**
  * Lists every allowance `owner` has given on one token, with get_allowances (KCS-4), page by page.
- * Returns { supported, allowances: [{ spender, value (BigInt) }], complete }.
+ * Returns { supported, allowances: [{ spender, value (BigInt) }], complete, named }. named is false when the answer
+ * did not say whose list it is (KCS-4 says it must): an empty one then proves nothing.
  * supported is false when the token has no get_allowances (it then has no allowances to cancel,
  * or keeps them in a way this tool cannot read). Allowances already set to 0 are left out.
  */
@@ -204,18 +209,21 @@ export async function listAllowances(provider, token, owner, { pageSize = LIMITS
   await assertExact64();
   const contract = tokenContract(markNodeAnswers(provider), token);
   const seen = new Map();
+  let named = true;
   let start = '';
   for (let page = 0; page < maxPages; page++) {
     let result;
     try {
       ({ result } = await contract.functions.getAllowances({ owner, start, limit: pageSize, descending: false }));
     } catch (error) {
-      if (!(error instanceof ChainAnswer)) throw error;
-      return { supported: false, allowances: [], complete: true, reason: error.message.slice(0, 200) };
+      if (isNoAnswer(error)) throw error;
+      // It refused, or its answer can't be read as a list.
+      return { supported: false, allowances: [], complete: true, reason: String(error.message).slice(0, 200) };
     }
     if (result?.owner && result.owner !== owner) {
       return { supported: false, allowances: [], complete: true, reason: 'the token answered for a different owner' };
     }
+    if (!result?.owner) named = false;
     const list = Array.isArray(result?.allowances) ? result.allowances : [];
     let added = 0;
     for (const entry of list) {
@@ -232,11 +240,11 @@ export async function listAllowances(provider, token, owner, { pageSize = LIMITS
     }
     // A short page is the last one. A page with nothing new means the contract repeats itself.
     if (list.length < pageSize || added === 0) {
-      return { supported: true, allowances: toList(seen), complete: true };
+      return { supported: true, allowances: toList(seen), complete: true, named };
     }
     start = list[list.length - 1].spender;
   }
-  return { supported: true, allowances: toList(seen), complete: false };
+  return { supported: true, allowances: toList(seen), complete: false, named };
 }
 
 function toList(map) {
@@ -352,28 +360,50 @@ async function noteApproval(event, owner, tokens, approvals) {
 
 /**
  * For a token that can't list its allowances: asks it about each of these spenders, one by one, with
- * allowance(owner, spender) (KCS-4). Returns { answered, allowances: [{ spender, value }] }, zeros left out.
- * answered is false when the token itself refused one of the questions. A node that does not answer throws.
+ * allowance(owner, spender) (KCS-4). Returns { answered, allowances: [{ spender, value }], unanswered }, zeros left out.
+ * answered: false when the token refused a question, or said something that is not a number.
+ * unanswered: the node's error when it did not answer for some spender (null when it always did). What was read before
+ * and after is still returned, so one lost read never hides a spending right that was found.
  */
 export async function askAllowances(provider, token, owner, spenders, { waits = [] } = {}) {
   assertAddress(owner, 'owner');
   await assertExact64();
-  const contract = tokenContract(markNodeAnswers(provider), token);
+  const node = markNodeAnswers(provider);
+  const contract = tokenContract(node, token);
   const allowances = [];
   let answered = true;
+  let unanswered = null;
+  let lost = 0;
   for (const spender of spenders) {
-    let result;
+    if (lost >= 2) break; // the node is gone: do not make the person wait for every one that is left
+    const { operation } = await contract.functions.allowance({ owner, spender }, { onlyOperation: true });
     try {
-      ({ result } = await retried(() => contract.functions.allowance({ owner, spender }), waits));
+      const { result } = await retried(() => node.readContract(operation.call_contract), waits);
+      const value = numberIn(result);
+      if (value === null) answered = false;
+      else if (value > 0n) allowances.push({ spender, value });
     } catch (error) {
-      if (!(error instanceof ChainAnswer)) throw error;
-      answered = false;
-      continue;
+      if (error instanceof ChainAnswer) answered = false;
+      else {
+        lost += 1;
+        unanswered ??= error;
+      }
     }
-    const value = BigInt(result?.value ?? '0');
-    if (value > 0n) allowances.push({ spender, value });
   }
-  return { answered, allowances };
+  return { answered, allowances, unanswered };
+}
+
+// The uint64 in a token's answer. No bytes is 0 (how protobuf writes it); anything that is not a number is null, never 0.
+function numberIn(result) {
+  try {
+    const bytes = base64urlToBytes(result ?? '');
+    if (!bytes.length) return 0n;
+    const values = readFields(bytes)[1];
+    const value = values?.[values.length - 1];
+    return typeof value === 'bigint' && value <= UNLIMITED ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -410,26 +440,24 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
     try {
       const allowances = await retried(() => listAllowances(provider, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages }), max.retryWaitsMs);
       const info = await retried(() => readTokenInfo(provider, address), max.retryWaitsMs);
-      if (!allowances.supported) {
-        // A well-known token (KOIN, VHP) always has get_allowances: if it says no, the node failed.
-        if (knownTokens.includes(address)) result.failed.push({ address, message: `the node could not list allowances (${allowances.reason})` });
-        else {
-          const past = approvals.get(address);
-          const spenders = [...(past?.spenders ?? [])];
-          const ask = askEach && spenders.length > 0;
-          const asked = ask ? await askAllowances(provider, address, owner, spenders.slice(0, max.askedSpenders), { waits: max.retryWaitsMs }) : null;
-          for (const { spender, value } of asked?.allowances ?? []) result.rows.push({ token: info, spender, value, unlimited: value === UNLIMITED });
-          // Checked only when every approval in the history could be read and the token answered for each spender.
-          if (asked?.answered && !past.unread && spenders.length <= max.askedSpenders) result.checked.push({ ...info, asked: true });
-          else result.unsupported.push(info);
-        }
-        continue;
-      }
-      result.checked.push(info);
-      if (!allowances.complete) result.incomplete.push(address);
-      for (const { spender, value } of allowances.allowances) {
+      const past = approvals.get(address);
+      // A token that can't list, or that gave a list without saying whose: ask it about everyone approved in the past.
+      const listed = new Set(allowances.allowances.map((a) => a.spender));
+      const spenders = askEach && !(allowances.supported && allowances.named) ? [...(past?.spenders ?? [])].filter((x) => !listed.has(x)) : [];
+      const wellKnown = !allowances.supported && knownTokens.includes(address);
+      const asked = spenders.length && !wellKnown ? await askAllowances(provider, address, owner, spenders.slice(0, max.askedSpenders), { waits: max.retryWaitsMs }) : null;
+      for (const { spender, value } of [...allowances.allowances, ...(asked?.allowances ?? [])]) {
         result.rows.push({ token: info, spender, value, unlimited: value === UNLIMITED });
       }
+      if (!allowances.complete) result.incomplete.push(address);
+      if (asked?.unanswered) result.failed.push({ address, message: plain(asked.unanswered) });
+      // Every past spender was read from the history, and the token answered for each.
+      const askedAll = Boolean(asked?.answered) && !past.unread && spenders.length <= max.askedSpenders;
+      // A well-known token (KOIN, VHP) always has get_allowances: if it says no, the node failed.
+      if (wellKnown) result.failed.push({ address, message: `the node could not list allowances (${allowances.reason})` });
+      else if (asked?.unanswered) continue; // said above: trying again may help
+      else if (askedAll || (allowances.supported && !asked)) result.checked.push(asked ? { ...info, asked: true } : info);
+      else result.unsupported.push(info);
     } catch (error) {
       result.failed.push({ address, message: plain(error) });
     }

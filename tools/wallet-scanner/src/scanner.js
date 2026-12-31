@@ -256,33 +256,40 @@ export async function readTokenInfo(url, token, options) {
 
 /**
  * Every allowance `owner` has given on one token (KCS-4 get_allowances), page by page.
- * Returns { supported, allowances: [{ spender, value }], complete, reason? }. supported is false
+ * Returns { supported, allowances: [{ spender, value }], complete, named, reason? }. named is false when the answer did
+ * not say whose list it is (KCS-4 says it must): an empty one then proves nothing. supported is false
  * when the token has no get_allowances (the node answered with an error). Zero allowances are left out.
  */
 export async function listAllowances(url, token, owner, { pageSize = LIMITS.allowancePage, maxPages = LIMITS.allowancePages, ...options } = {}) {
   const ownerBytes = await addressBytes(owner);
   const seen = new Map();
+  let named = true;
   let start = null;
   for (let page = 0; page < maxPages; page += 1) {
     const fields = [[1, ownerBytes]];
     if (start) fields.push([2, start]);
     fields.push([3, pageSize], [4, false]);
-    let answer;
-    try {
-      answer = decodeFields(await readContract(url, token, ENTRY.getAllowances, encodeMessage(fields), options));
-    } catch (error) {
-      if (error instanceof NodeSaid) return { supported: false, allowances: [], complete: true, reason: error.message };
+    const raw = await readContract(url, token, ENTRY.getAllowances, encodeMessage(fields), options).catch((error) => {
+      if (error instanceof NodeSaid) return error;
       throw error;
+    });
+    if (raw instanceof NodeSaid) return { supported: false, allowances: [], complete: true, reason: raw.message };
+    let answer;
+    let entries;
+    try {
+      answer = decodeFields(raw);
+      entries = (answer[2] ?? []).map((entry) => (entry instanceof Uint8Array ? decodeFields(entry) : null));
+    } catch {
+      return { supported: false, allowances: [], complete: true, reason: 'the token sent an answer that is not a list' };
     }
     if (answer[1]?.[0] && !sameBytes(answer[1][0], ownerBytes)) {
       return { supported: false, allowances: [], complete: true, reason: 'the token answered for a different owner' };
     }
-    const list = answer[2] ?? [];
+    if (!answer[1]?.[0]) named = false;
     let added = 0;
     let lastSpender = null;
-    for (const entry of list) {
-      if (!(entry instanceof Uint8Array)) continue;
-      const f = decodeFields(entry);
+    for (const f of entries) {
+      if (!f) continue;
       lastSpender = f[1]?.[0] ?? lastSpender;
       const spender = await addressFrom(f[1]?.[0]);
       const value = f[2]?.[f[2].length - 1] ?? 0n;
@@ -291,31 +298,51 @@ export async function listAllowances(url, token, owner, { pageSize = LIMITS.allo
       added += 1;
     }
     // A short page is the last. A page with nothing new means the contract repeats itself.
-    if (list.length < pageSize || added === 0 || !lastSpender) {
-      return { supported: true, allowances: nonZero(seen), complete: true };
+    if (entries.length < pageSize || added === 0 || !lastSpender) {
+      return { supported: true, allowances: nonZero(seen), complete: true, named };
     }
     start = lastSpender;
   }
-  return { supported: true, allowances: nonZero(seen), complete: false };
+  return { supported: true, allowances: nonZero(seen), complete: false, named };
 }
 
 /**
  * For a token that can't list its allowances: asks it about each of these spenders with allowance(owner, spender).
- * Returns { answered, allowances }, zeros left out. answered is false when the token itself refused a question.
- * A node that does not answer throws.
+ * Returns { answered, allowances, unanswered }, zeros left out. answered is false when the token refused a question or
+ * said something that is not a number. unanswered is the error when the node did not answer for some spender (or null):
+ * what was read is still returned, so one lost read never hides a spending right that was found.
  */
 export async function askAllowances(url, token, owner, spenders, options) {
   const ownerBytes = await addressBytes(owner);
-  const values = await mapLimit(spenders, LIMITS.concurrency, async (spender) => {
+  const allowances = [];
+  let answered = true;
+  let unanswered = null;
+  let lost = 0;
+  await mapLimit(spenders, LIMITS.concurrency, async (spender) => {
+    if (lost >= 2) return; // the node is gone: do not make the person wait for every one that is left
     const args = encodeMessage([[1, ownerBytes], [2, await addressBytes(spender)]]);
+    let bytes;
     try {
-      return uint64Field(await readContract(url, token, ENTRY.allowance, args, options), 1);
+      bytes = await readContract(url, token, ENTRY.allowance, args, options);
     } catch (error) {
-      if (error instanceof NodeSaid) return null;
-      throw error;
+      if (error instanceof NodeSaid) answered = false;
+      else {
+        lost += 1;
+        unanswered ??= error;
+      }
+      return;
     }
+    let value = null;
+    try {
+      // No bytes is 0 (how protobuf writes it). Bytes without a number in field 1 are not an answer.
+      if (!bytes.length || decodeFields(bytes)[1]) value = uint64Field(bytes, 1);
+    } catch {
+      // not a message at all
+    }
+    if (typeof value !== 'bigint' || value > UNLIMITED) answered = false;
+    else if (value > 0n) allowances.push({ spender, value });
   });
-  return { answered: !values.includes(null), allowances: spenders.map((spender, i) => ({ spender, value: values[i] })).filter((a) => a.value) };
+  return { answered, allowances, unanswered };
 }
 
 const nonZero = (map) => [...map].filter(([, v]) => v > 0n).map(([spender, value]) => ({ spender, value }));
@@ -523,7 +550,9 @@ export function buildKnowledge({ chainId, tokenList = null, sourceIndex = null, 
 /**
  * Everything we can say about one contract address.
  * Returns { address, isContract, state, rule, name, verified (record|null), changedSinceVerified,
- *           watch (entry|null), changedSinceChecked, error? }.
+ *           watch (entry|null), changedSinceChecked, newSystemCode, error? }.
+ * newSystemCode: a system contract whose code nobody here has read yet. Block producers voted on it, so it is not
+ * "changed with no notice": both changedSince... are false for a system contract.
  */
 export async function lookUpContract(url, address, knowledge, options) {
   const out = { address, name: knowledge.names.get(address) ?? null, watch: knowledge.watch.get(address) ?? null };
@@ -552,6 +581,12 @@ export async function lookUpContract(url, address, knowledge, options) {
   out.changedSinceVerified = Boolean(before && out.isContract && before.codeSha256 !== out.state.codeSha256);
   const known = out.watch?.known;
   out.changedSinceChecked = Boolean(known?.codeSha256 && out.isContract && known.codeSha256 !== out.state.codeSha256 && !out.watch.updatesOften);
+  out.newSystemCode = false;
+  if (out.state.system) {
+    out.newSystemCode = out.changedSinceVerified || out.changedSinceChecked || (known?.codeRead === false && known.codeSha256 === out.state.codeSha256);
+    out.changedSinceVerified = false;
+    out.changedSinceChecked = false;
+  }
   return out;
 }
 
@@ -617,7 +652,7 @@ export function buildFindings(report) {
       level: self.state.system ? 'ok' : 'info',
       kind: 'self-contract',
       title: `This address is a contract${name ? ` (${name})` : ''}, not a plain wallet.`,
-      detail: `${self.rule.text}${self.verified ? ' Its source code is verified.' : ' Its source code is not verified here.'}${auditNote(self.audit)}`,
+      detail: `${self.rule.text}${self.verified ? (self.verified.edited ? ' Its code was rebuilt from public source plus a small change shown on the source verification page.' : ' Its source code is verified.') : ' Its source code is not verified here.'}${auditNote(self.audit)}`,
       address: owner,
       action: { text: 'See who controls it', tool: 'contract-safety', params: { address: owner } },
     });
@@ -658,7 +693,7 @@ export function buildFindings(report) {
     } else if (isKnown(c)) {
       const name = contractLabel(c) ?? 'A system contract';
       const changed = c.changedSinceVerified || c.changedSinceChecked;
-      f.push({ ...base, level: row.unlimited || changed ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${changed ? ' Its code changed since it was last checked, and nobody has checked the new code here.' : ''}` });
+      f.push({ ...base, level: row.unlimited || changed ? 'warning' : 'info', title: `${name} may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.unlimited ? 'An unlimited allowance stays after you are done with the app. Cancel it when you no longer use it.' : 'A known app. Cancel it when you no longer use it.'}${upgradeNote(c)}${changed ? ' Its code changed since it was last checked, and nobody has checked the new code here.' : ''}${c.newSystemCode ? ' Block producers voted in new code for it, and we have not read that code yet.' : ''}` });
     } else {
       f.push({ ...base, level: row.unlimited ? 'danger' : 'warning', title: `An unknown contract may spend your ${tokenLabel(row.token)} (${amount}).`, detail: `${row.spender}: ${notReviewed(c)}${upgradeNote(c)}${auditNote(c.audit)} If you do not use it any more, cancel the allowance.` });
     }
@@ -731,7 +766,7 @@ export function buildFindings(report) {
     } else if (!isKnown(c) && sameCode(c.audit, address)) {
       const r = sameCode(c.audit, address);
       if (!spenders.has(address) && !tokenAddresses.has(address)) f.push({ ...base, kind: 'same-code', level: 'warning', title: `You used ${contractLabel(c) ?? 'a contract'} that runs the same code as a reported scam.`, detail: `${address}: ${sameCodeLine(r)}`, action: reportAction(r) });
-    } else if (c.state?.system && (c.changedSinceVerified || c.changedSinceChecked)) {
+    } else if (c.newSystemCode) {
       // Nobody can slip new code into a system contract: block producers vote on it. True, but nothing to act on.
       f.push({ ...base, kind: 'system-upgrade', level: 'info', title: `${contractLabel(c) ?? 'A system contract'} got new code since we last read it.`, detail: 'It is still the real one, at the same address. New code for a system contract comes only through a vote of the block producers. We have not read this version yet.', action: { text: 'See its upgrades', tool: 'upgrade-transparency', params: { address } } });
     } else if (c.changedSinceVerified) {
@@ -813,7 +848,7 @@ export function describeSpender(address, c, knowledge) {
   if (!c.isContract) return { level: 'danger', who: 'A plain wallet, not an app', note: 'The person who holds it can take this at any time. Cancel it unless you meant to give it.' };
   const changed = c.changedSinceVerified || c.changedSinceChecked;
   if (isKnown(c) && isCopy(c)) return { level: 'warning', who: `Same code as ${contractLabel(c)}`, note: `But this address is on none of our lists: anyone can upload a copy.${upgradeNote(c)} Cancel it if you do not use it.` };
-  if (isKnown(c)) return { level: changed ? 'warning' : 'info', who: contractLabel(c) ?? 'A system contract', note: `A known app. Cancel it when you stop using it.${changed ? ' Its code changed since it was last checked.' : ''}${upgradeNote(c)}` };
+  if (isKnown(c)) return { level: changed ? 'warning' : 'info', who: contractLabel(c) ?? 'A system contract', note: `A known app. Cancel it when you stop using it.${changed ? ' Its code changed since it was last checked.' : ''}${c.newSystemCode ? ' Block producers voted in new code for it, and we have not read that code yet.' : ''}${upgradeNote(c)}` };
   return { level: 'warning', who: contractLabel(c) ?? 'An unknown contract', note: `${notReviewed(c)}${upgradeNote(c)} Cancel it if you do not use it.` };
 }
 
@@ -956,18 +991,27 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
     }
     try {
       t.balance = await readBalance(url, address, owner, opts);
-      t.allowances = await listAllowances(url, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages, ...opts });
-      if (!t.allowances.complete) failed.push({ what: `every allowance on ${t.symbol}`, message: 'It has more spenders than this page reads.', address });
-      if (!t.allowances.supported && activity.approved.has(address)) {
-        // It can't list them, but it may answer about one spender at a time: ask about everyone this wallet approved.
-        const { spenders, unread } = activity.approvals.get(address);
-        const asked = await askAllowances(url, address, owner, [...spenders].slice(0, max.askedSpenders), opts);
-        t.allowances = { ...t.allowances, allowances: asked.allowances };
-        if (!asked.answered || unread || spenders.size > max.askedSpenders) failed.push({ what: `every approval you gave on ${t.symbol || address}`, message: 'You approved an app on this token before, and the token does not say who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.', address });
-      } else if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
     } catch (error) {
       t.error = String(error?.message ?? error).slice(0, 200);
       failed.push({ what: `${t.symbol || 'token'} (${address})`, message: t.error, address, retry: !(error instanceof NodeSaid) });
+    }
+    // Who may spend it is a question of its own: when it fails, what was read about the token above still counts.
+    try {
+      t.allowances = await listAllowances(url, address, owner, { pageSize: max.allowancePage, maxPages: max.allowancePages, ...opts });
+      if (!t.allowances.complete) failed.push({ what: `every allowance on ${t.symbol}`, message: 'It has more spenders than this page reads.', address });
+      if (!(t.allowances.supported && t.allowances.named) && activity.approved.has(address)) {
+        // It can't list them (or did not say whose list it gave), but it may answer about one spender at a time: ask
+        // about everyone this wallet approved.
+        const { spenders, unread } = activity.approvals.get(address);
+        const listed = new Set(t.allowances.allowances.map((a) => a.spender));
+        const ask = [...spenders].filter((x) => !listed.has(x));
+        const asked = await askAllowances(url, address, owner, ask.slice(0, max.askedSpenders), opts);
+        t.allowances = { ...t.allowances, allowances: [...t.allowances.allowances, ...asked.allowances] };
+        if (asked.unanswered) failed.push({ what: `every approval you gave on ${t.symbol || address}`, message: String(asked.unanswered?.message ?? asked.unanswered).slice(0, 200), address, retry: true });
+        if (!asked.answered || unread || ask.length > max.askedSpenders) failed.push({ what: `every approval you gave on ${t.symbol || address}`, message: 'You approved an app on this token before, and the token does not say who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.', address });
+      } else if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
+    } catch (error) {
+      failed.push({ what: `allowances on ${t.symbol || 'token'} (${address})`, message: String(error?.message ?? error).slice(0, 200), address, retry: !(error instanceof NodeSaid) });
     }
     if (knowledge.tokenList) t.check = checkToken(knowledge.tokenList, { address, symbol: said });
     t.audit = familyOf(knowledge.audit, { address });

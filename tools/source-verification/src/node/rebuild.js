@@ -135,14 +135,30 @@ export function readOutput(record, srcDir) {
 // Each text must be in its file exactly once, so a change can never land somewhere else.
 export function applyEdits(record, srcDir) {
   const root = realpathSync(srcDir);
+  const files = new Map(); // every change is found in the text as it was published, never in another change
   for (const { file, find, replace } of record.source.edits ?? []) {
     const target = resolve(root, file);
     if (!existsSync(target)) throw new Error(`The change is for ${file}, which is not in the source.`);
     const rel = relative(root, realpathSync(target));
     if (!rel || rel.startsWith('..') || isAbsolute(rel) || !lstatSync(target).isFile()) throw new Error(`${file} is not a plain file inside the source folder. Refused.`);
-    const parts = readFileSync(target, 'utf8').split(find);
-    if (parts.length !== 2) throw new Error(`The text to change is in ${file} ${parts.length - 1} times, not once. Stopped.`);
-    writeFileSync(target, parts.join(replace));
+    const key = realpathSync(target);
+    if (!files.has(key)) {
+      const bytes = readFileSync(target);
+      const text = bytes.toString('utf8');
+      if (!Buffer.from(text, 'utf8').equals(bytes)) throw new Error(`${file} is not a plain text file. Stopped.`);
+      files.set(key, { text, changes: [] });
+    }
+    const { text, changes } = files.get(key);
+    const at = text.indexOf(find);
+    const again = at < 0 ? -1 : text.indexOf(find, at + 1); // from the next letter on, so overlapping copies count too
+    if (at < 0 || again >= 0) throw new Error(`The text to change is in ${file} ${at < 0 ? '0 times' : 'more than once'}, not once. Stopped.`);
+    if (changes.some((c) => at < c.at + c.find.length && c.at < at + find.length)) throw new Error(`Two changes touch the same text in ${file}. Stopped.`);
+    changes.push({ at, find, replace });
+  }
+  for (const [path, { text, changes }] of files) {
+    let out = text;
+    for (const c of changes.sort((x, y) => y.at - x.at)) out = out.slice(0, c.at) + c.replace + out.slice(c.at + c.find.length);
+    writeFileSync(path, out);
   }
 }
 

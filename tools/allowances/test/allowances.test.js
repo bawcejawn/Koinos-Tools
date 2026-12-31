@@ -316,6 +316,36 @@ test('checkWallet askEach: anything not fully answered stays a gap, never "nothi
   assert.deepEqual([cut.rows.length, coverageGaps(cut).unreadable.length], [1, 1]);
 });
 
+test('checkWallet askEach: one lost or garbled answer never hides the spending rights that were read (review M2, L3)', async () => {
+  const [owner, token, s1, s2, s3] = Array.from({ length: 5 }, newAddress);
+  const events = await Promise.all([s1, s2, s3].map((s) => approveEvent(token, owner, s)));
+  const run = async (reply) => {
+    const node = fakeNode({ tokens: { [token]: { symbol: 'UP', noAllowances: true, allowances: { [owner]: { [s1]: UNLIMITED, [s2]: 9, [s3]: '9007199254740993' } } } }, history: { [owner]: [events] } });
+    const real = node.readContract;
+    node.readContract = async (op) => (ENTRY[op.entry_point] === 'allowance' && (await serializer.deserialize(op.args, 'token.allowance_args')).spender === s2 ? reply() : real(op));
+    const r = await checkWallet(node, owner, { askEach: true, limits: { retryWaitsMs: [] } });
+    assert.deepEqual(r.rows.map((x) => [x.spender, x.value]).sort(), [[s1, UNLIMITED], [s3, 9007199254740993n]].sort(), 'the others can be cancelled, exact to the last digit');
+    assert.equal(coverageGaps(r).any, true);
+    assert.equal(r.checked.length, 0, 'not counted as checked');
+    return coverageGaps(r);
+  };
+  assert.equal((await run(() => { throw new NodeError('no answer', { kind: 'network' }); })).retry, true);
+  for (const bytes of [[0x0a, 0x00], [0x08], [0x0a, 0x01, 0x35], [0x10, 0x01]]) {
+    const gaps = await run(() => ({ result: utils.encodeBase64url(Uint8Array.from(bytes)) }));
+    assert.deepEqual([gaps.retry, gaps.unreadable.length], [false, 1], `${bytes}: the token's own answer, so trying again would not help`);
+  }
+});
+
+test('checkWallet askEach: an empty list that does not say whose it is proves nothing (review M5)', async () => {
+  const [owner, token, s1] = Array.from({ length: 3 }, newAddress);
+  const node = fakeNode({ tokens: { [token]: { symbol: 'UP', allowances: { [owner]: { [s1]: 7 } } } }, history: { [owner]: [[await approveEvent(token, owner, s1)]] } });
+  const real = node.readContract;
+  node.readContract = async (op) => (ENTRY[op.entry_point] === 'getAllowances' ? { result: '' } : real(op));
+  const r = await checkWallet(node, owner, { askEach: true });
+  assert.deepEqual(r.rows.map((x) => [x.spender, x.value]), [[s1, 7n]]);
+  assert.equal(r.checked[0].asked, true);
+});
+
 test('checkWallet: a dead node shows as failed tokens, and history trouble does not stop the check', async () => {
   const owner = newAddress();
   const token = newAddress();
