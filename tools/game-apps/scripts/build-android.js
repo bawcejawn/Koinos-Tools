@@ -16,16 +16,17 @@ const SITE = new URL('../../../site/', import.meta.url);
 const ANDROID = '/usr/lib/android-sdk/platforms/android-23/android.jar';
 export const SHELL = { number: 1, version: '1.0' }; // raise both when android/ changes
 const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '' }; // nothing here needs the internet
+const OLDEST = 97; // the first Chrome (2022) that has everything the five games use
 const run = (cmd, ...args) => execFileSync(cmd, args, { env, stdio: ['ignore', 'pipe', 'inherit'] });
 const xml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function buildApk(game, out, { tryout = false, site = SITE } = {}) {
+export function buildApk(game, out, { tryout = false, site = SITE, oldest = OLDEST } = {}) {
   const work = join(out, `work-${game.id}`);
   rmSync(work, { recursive: true, force: true });
   const put = (path, text) => { mkdirSync(dirname(join(work, path)), { recursive: true }); writeFileSync(join(work, path), text); };
   const words = { ...SHELL, id: game.id, host: new URL(HOME).host, pack: tryout ? `${game.pack}.tryout` : game.pack };
   put('AndroidManifest.xml', readFileSync(join(HERE, 'android/AndroidManifest.xml'), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, k) => xml(String(words[k]))).replace(/<!--[\s\S]*?-->\n/, ''));
-  put('res/values/values.xml', `<resources><string name="name">${xml(game.name)}</string><string name="home">${HOME}</string><color name="back">${game.back}</color>
+  put('res/values/values.xml', `<resources><string name="name">${xml(game.name)}</string><string name="home">${HOME}</string><string name="oldest">${oldest}</string><color name="back">${game.back}</color>
     <style name="Game" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/back</item><item name="android:statusBarColor">@color/back</item><item name="android:navigationBarColor">@color/back</item>${light(game.back) ? '<item name="android:windowLightStatusBar">true</item>' : ''}</style></resources>`);
   put('res/mipmap-anydpi-v26/icon.xml', '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@mipmap/back"/><foreground android:drawable="@mipmap/front"/></adaptive-icon>');
   for (const n of ['front', 'back']) { mkdirSync(join(work, 'res/mipmap-xxxhdpi'), { recursive: true }); cpSync(join(HERE, `android/icons/${game.id}/${n}.png`), join(work, `res/mipmap-xxxhdpi/${n}.png`)); }

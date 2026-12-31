@@ -1,12 +1,13 @@
 // The list of files a game needs, with a fingerprint of each. The build writes one list per game to site/lib/game-apps/<id>.json, so
 // an installed game can see that a new version was published, fetch the whole of it, check it, and use it.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { GAMES } from './games.js';
 
 const FOUND = {
   '.html': [/<(?:link|script|img)\b[^>]*?\b(?:href|src)="([^"]+)"/g],
-  '.js': [/\bfrom\s*'([^']+)'/g, /\bimport\s*\(?\s*'([^']+)'/g],
+  '.js': [/\bfrom\s*['"]([^'"]+)['"]/g, /\bimport\s*\(?\s*['"]([^'"]+)['"]/g],
   '.css': [/url\(\s*["']?([^"')]+)["']?\s*\)/g],
 };
 export const KINDS = /\.(html|js|css|svg|png|webp|woff2|webmanifest)$/;
@@ -44,4 +45,18 @@ export function listOf(site, id, lib = new URL('lib/', site)) {
   for (const f of filesOf(site, id, lib)) files[f] = createHash('sha256').update(readFileSync(placed(site, lib)(f))).digest('hex');
   const version = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16);
   return { game: id, version, files };
+}
+
+/**
+ * Writes every game's list to lib/game-apps/. Run by the build, and again as the very last thing of a publish, because publishing
+ * still changes the pages (scripts/page-speed.js) and a list that doesn't match the published files would stop every update.
+ */
+export function writeLists(site, lib = new URL('lib/', site)) {
+  const wrote = [];
+  for (const { id } of GAMES.filter((g) => existsSync(new URL(`${g.id}/play/index.html`, site)))) {
+    mkdirSync(new URL('game-apps/', lib), { recursive: true });
+    writeFileSync(new URL(`game-apps/${id}.json`, lib), JSON.stringify(listOf(site, id, lib)));
+    wrote.push(`game-apps/${id}.json`);
+  }
+  return wrote;
 }

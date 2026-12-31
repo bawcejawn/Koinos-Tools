@@ -14,7 +14,7 @@ An iPhone can't install a downloaded app file. Only the App Store can (99 dollar
 ## How a new version gets onto phones
 
 1. A change to a game is merged and Carl's PC runner publishes the site, as always. `npm run build:site` writes
-   `site/lib/game-apps/<id>.json`: every file the game loads, with its fingerprint.
+   `site/lib/game-apps/<id>.json` (and writes it again as the last step of a publish): every file the game loads, with its fingerprint.
 2. When an installed game is opened it plays its own copy at once and looks at that list. If it changed, it fetches the new files,
    checks every fingerprint, and only then switches. Nobody has touched the game yet: it starts again right away as the new
    version, keeping a friend's dare. Somebody is playing: next time.

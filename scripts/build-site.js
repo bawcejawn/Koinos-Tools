@@ -11,8 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { factsFromRepo, writeFacts } from '../tools/chain-memory/src/ai-facts.js';
-import { listOf } from '../tools/game-apps/src/files.js';
-import { GAMES } from '../tools/game-apps/src/games.js';
+import { writeLists } from '../tools/game-apps/src/files.js';
 import { build as buildStarterApp } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -225,12 +224,7 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
   writeFileSync(join(out, 'version.json'), `${JSON.stringify({ commit: siteCommit(root) })}\n`);
   copied.push('version.json');
   // What each game needs to run as a phone app, with fingerprints: installed games take a new version from this list.
-  const site = pathToFileURL(join(root, 'site', '/'));
-  for (const { id } of GAMES.filter((g) => existsSync(new URL(`${g.id}/play/index.html`, site)))) {
-    mkdirSync(join(out, 'game-apps'), { recursive: true });
-    writeFileSync(join(out, 'game-apps', `${id}.json`), JSON.stringify(listOf(site, id, pathToFileURL(join(out, '/')))));
-    copied.push(`game-apps/${id}.json`);
-  }
+  copied.push(...writeLists(pathToFileURL(join(root, 'site', '/')), pathToFileURL(join(out, '/'))));
   return copied;
 }
 

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -15,10 +16,13 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * One game, full screen. The page is the same one as on the site and has the same address, but every file comes from this phone
@@ -50,10 +54,27 @@ public class GameActivity extends Activity {
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     s.setTextZoom(100); // the games size their own words
+    if (tooOld(s.getUserAgentString())) return;
     web.addJavascriptInterface(new Shell(), "GameShell");
     web.setWebViewClient(new Client());
     setContentView(web);
     web.loadUrl(address(getIntent()));
+  }
+
+  /** The page view is a part of Android that updates from the Play Store. A very old one can't run the games: say so, not a blank screen. */
+  private boolean tooOld(String agent) {
+    Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(agent);
+    int oldest = Integer.parseInt(getString(getResources().getIdentifier("oldest", "string", getPackageName())));
+    if (!m.find() || Integer.parseInt(m.group(1)) >= oldest) return false;
+    TextView words = new TextView(this);
+    words.setText("This phone needs one update first.\n\nOpen the Play Store, search for \"Android System WebView\" and tap Update. Do the same for Chrome. Then open the game again.");
+    words.setTextSize(20);
+    words.setTextColor(0xFF221433);
+    words.setBackgroundColor(0xFFFFFFFF);
+    words.setGravity(Gravity.CENTER);
+    words.setPadding(60, 60, 60, 60);
+    setContentView(words);
+    return true;
   }
 
   /** The game, with the dare from the link that opened the app if there is one. */
@@ -67,7 +88,7 @@ public class GameActivity extends Activity {
     super.onNewIntent(intent);
     setIntent(intent);
     String to = address(intent);
-    if (!to.equals(play)) web.loadUrl(to); // the games listen for a new dare
+    if (!to.equals(play) && web.getUrl() != null) web.loadUrl(to); // the games listen for a new dare
   }
 
   @Override protected void onPause() { web.onPause(); super.onPause(); }

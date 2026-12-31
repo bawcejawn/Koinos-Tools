@@ -40,10 +40,11 @@ test('the file list follows every link, notices a change, and refuses what an ap
     put('assets/a.css', '@font-face { src: url("fonts/f.woff2") }');
     put('assets/fonts/f.woff2', 'f');
     put('g/play/app.js', "import { x } from './b.js';");
-    put('g/play/b.js', 'export const x = 1;');
+    put('g/play/b.js', 'import { y } from "./c.js"; export const x = 1;');
+    put('g/play/c.js', 'export const y = 1;');
     const list = listOf(site, 'g');
-    assert.deepEqual(Object.keys(list.files), ['assets/a.css', 'assets/fonts/f.woff2', 'g/play/app.js', 'g/play/b.js', 'g/play/index.html']);
-    put('g/play/b.js', 'export const x = 2;');
+    assert.deepEqual(Object.keys(list.files), ['assets/a.css', 'assets/fonts/f.woff2', 'g/play/app.js', 'g/play/b.js', 'g/play/c.js', 'g/play/index.html']);
+    put('g/play/c.js', 'export const y = 2;');
     assert.notEqual(listOf(site, 'g').version, list.version);
     for (const bad of ["import 'https://example.com/x.js';", "import './none.js';", "import '../../../out.js';"]) {
       put('g/play/b.js', bad);
@@ -95,4 +96,12 @@ test('the Android app: asks for nothing but internet and vibration, shows only t
 
 test('app scripts: words as text only, this site only', () => {
   for (const f of ['game-app.js', 'game-get.js', 'game-sw.js']) assert.doesNotMatch(read(`site/assets/${f}`), /innerHTML|outerHTML|insertAdjacent|https?:\/\/|localStorage/, f);
+});
+
+test('the lists are written again after the last step that changes pages, or no installed game would ever update', () => {
+  const build = read('tools/search-previews/scripts/build.js');
+  const at = build.indexOf('writeLists(');
+  assert.ok(at > build.indexOf('${speedUpSite(SITE)}'), 'after the pages are made faster');
+  const steps = JSON.parse(read('scripts/publish-steps.json')).site;
+  assert.deepEqual(steps.at(-1), ['search-previews', 'feeds'], 'and that is the last step of a publish');
 });
