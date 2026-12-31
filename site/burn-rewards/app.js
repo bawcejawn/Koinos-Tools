@@ -8,6 +8,7 @@ import { DAY_MS, PPM, checkBlocks, compoundedPpm, estimate, formatPpm, fundFromB
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 let data = null; // what readNetwork read
@@ -17,17 +18,6 @@ let asks = 0; // only the newest ask may fill the answer
 let asked = false; // an answer was asked for while the chain was still being read
 let failWords = ''; // and why, in plain words
 let nodeUrl = DEFAULT_NODES[0];
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 const koin = (v, digits = 2) => `${formatAmount(v, { digits })} KOIN`;
 const vhp = (v, digits = 2) => `${formatAmount(v, { digits })} VHP`;

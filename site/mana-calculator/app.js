@@ -7,6 +7,7 @@ import { ADDRESS, DEFAULT_NODES, readAccount } from '../lib/tools/mana-calculato
 import { KINDS, keepKnownCosts, validateCostsFile } from '../lib/tools/mana-calculator/src/costs.js';
 import { measure } from '../lib/tools/mana-calculator/src/measure.js';
 import { plainError } from '../assets/errors.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const OLD_COSTS_MS = 2 * 86_400_000;
@@ -18,17 +19,6 @@ let costsInfo = null; // { checkedAt, headHeight, live }
 let custom = null; // rc
 let current = null; // gauge of the shown account, or null
 let currentLabel = '';
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 const mana = (rc, digits = 4) => `${formatAmount(rc, { digits })} Mana`;
 const whenText = (ms) => {

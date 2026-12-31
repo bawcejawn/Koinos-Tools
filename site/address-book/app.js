@@ -15,6 +15,7 @@ import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { keepInAddress } from '../assets/url-state.js';
+import { el } from '../assets/dom.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet', backup: 'https://api.koinosblocks.com' },
@@ -31,17 +32,6 @@ const ui = {
   bookStatus: $('book-status'), refresh: $('refresh'), exportBook: $('export'), importButton: $('import-button'), importFile: $('import'),
   entries: $('entries'), bookHint: $('book-hint'), bookProblem: $('book-problem'), bookCount: $('book-count'), keep: $('keep'),
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 const say = (where, text, kind = '') => where.replaceChildren(el('span', { class: kind, text }));
 

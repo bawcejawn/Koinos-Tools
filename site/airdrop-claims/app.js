@@ -21,23 +21,13 @@ import { describeError } from '../lib/tools/escrow/src/escrow.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const MAX_PER_TX = 10; // claims in one "Claim all" transaction
 
 const state = { node: null, claimsId: null, busy: false, tokens: new Map(), claims: [], address: null, campaign: null, files: null };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(text, kind = '') {
   $('status').className = `result ${kind}`.trim();

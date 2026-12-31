@@ -20,6 +20,7 @@ import {
   makerDeadlineFrom, newSecret, planActions, sameTerms, secretFromTakerLock, secretMayBePublic, takerDeadline, timeLeft,
 } from '../lib/tools/cross-chain-swap/src/swap.js';
 import { evmAccounts, kondorAccounts, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
+import { el } from '../assets/dom.js';
 
 const { TEMPLATE_SHA256, bothFinal, chainNow, deployKoinosHtlc, finalityProblem, koinosFinalNow, findKoinosLock, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
@@ -68,17 +69,6 @@ function say(id, text, kind = '') {
   const box = $(id);
   box.className = `result${kind ? ` ${kind}` : ''}`;
   box.textContent = text;
-}
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') node.className = v;
-    else if (k === 'text') node.textContent = v;
-    else node.setAttribute(k, v);
-  }
-  for (const c of children) if (c !== null && c !== undefined) node.append(c);
-  return node;
 }
 
 const BUSY_IDS = ['connect-kondor', 'connect-evm', 'make', 'open', 'koinos-wallet', 'deploy'];

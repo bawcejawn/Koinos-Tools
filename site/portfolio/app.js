@@ -10,11 +10,9 @@ import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { afpSwap, report } from '../assets/viewer.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
+import { NODES, nodeUrl } from '../assets/node-choice.js';
 
-const NODES = {
-  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
-  local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
-};
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 
 const $ = (id) => document.getElementById(id);
@@ -160,31 +158,8 @@ try {
   savedGoal = null;
 }
 
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
-
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));
-}
-
-function nodeUrl(choice) {
-  if (choice !== 'custom') return NODES[choice].url;
-  let url;
-  try {
-    url = new URL(ui.customUrl.value.trim());
-  } catch {
-    throw new Error('The node address must be a full web address, like https://api.example.com');
-  }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
-  return url.href;
 }
 
 ui.network.addEventListener('change', () => {
@@ -200,7 +175,7 @@ async function show() {
   const choice = ui.network.value;
   try {
     input = await checkInput(ui.owners.value, ui.tokens.value);
-    url = nodeUrl(choice);
+    url = nodeUrl(choice, ui.customUrl.value);
   } catch (error) {
     say(error.message, 'bad');
     return;

@@ -11,23 +11,13 @@ import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { addContractPicker } from '../assets/token-picker.js';
+import { el } from '../assets/dom.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const options = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const TX_EXPLORER = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
 
 // Only https:// links ever become clickable, and they say where they go.
 function link(url, text, { showHost = false } = {}) {
@@ -155,7 +145,6 @@ function ruleBadge(rule) {
   const b = RULE_BADGE[rule.level];
   return el('span', { class: b.cls, title: rule.text, text: b.text });
 }
-
 
 const GROUPS = [
   { key: 'app', title: 'Apps', hint: 'Contracts behind Koinos apps and games.' },

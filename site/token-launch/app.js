@@ -8,23 +8,13 @@ import { AFP_POOL, afpLaunchLink, liquidityChecks, lockTable } from '../lib/tool
 import { ALL_OPTIONS_ON_MAINNET, PAUSED_NOTE, TEMPLATE_SHA256, describeLaunchToken, estimateLaunchMana, formatAmount, percentToBps, readLaunchToken, taxPreview } from '../lib/tools/token-launch/src/settings.js';
 import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { el } from '../assets/dom.js';
 
 // Optional options: a tick shows its fields.
 const OPTIONS = { 'opt-team': 'row-team', 'opt-mint': 'row-mint', 'opt-limits': 'row-limits', 'opt-start': 'row-start', 'opt-about': 'row-about' };
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, reviewed: null, token: null, actionReviewed: null, markReviewed: null };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

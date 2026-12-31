@@ -43,8 +43,10 @@ test('links: A Few Pools first and the big button, KoinDX second, never KoinCity
 });
 
 test('nodes: mainnet is the official node, local is the kit', () => {
-  assert.match(app, /url: 'https:\/\/api\.koinos\.io'/);
-  assert.match(app, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
+  const nodes = read('site/assets/node-choice.js'); // the shared node choice
+  assert.match(app, /import \{[^}]*\bnodeUrl\b[^}]*\} from '\.\.\/assets\/node-choice\.js'/);
+  assert.match(nodes, /url: 'https:\/\/api\.koinos\.io'/);
+  assert.match(nodes, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
   assert.match(page, /id="venues-row" hidden/);
 });
 

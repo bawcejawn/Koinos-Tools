@@ -9,6 +9,7 @@ import { indexReports, reportLine, validateReports } from '../lib/tools/report-s
 import { plainText, tokenText } from '../lib/tools/kit/src/text.js';
 import { copyButton } from '../assets/copy.js';
 import { AFP_TOKENS, actions, afpSwap } from '../assets/viewer.js';
+import { el } from '../assets/dom.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -31,17 +32,6 @@ const TIER_TEXT = {
   'known-code': 'Known code, not reviewed: found on chain, and it runs exactly a token code that was checked before. Who made it was not checked.',
   unreviewed: 'Found on chain, not reviewed: only its symbol, name and decimals were read. Its code and its maker were not checked.',
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 // Only https:// links ever become clickable.
 function link(url, text) {

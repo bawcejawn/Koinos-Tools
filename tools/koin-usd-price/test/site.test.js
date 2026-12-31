@@ -41,8 +41,10 @@ test('links: A Few Pools first with a Swap on A Few Pools button, KoinDX second;
 });
 
 test('nodes: mainnet is the official node and reads on open; test chains need pasted contracts and a click', () => {
-  assert.match(app, /url: 'https:\/\/api\.koinos\.io'/);
-  assert.match(app, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
+  const nodes = read('site/assets/node-choice.js'); // the shared node choice
+  assert.match(app, /import \{[^}]*\bnodeUrl\b[^}]*\} from '\.\.\/assets\/node-choice\.js'/);
+  assert.match(nodes, /url: 'https:\/\/api\.koinos\.io'/);
+  assert.match(nodes, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
   assert.match(page, /id="pools-row" hidden/);
   assert.match(app, /poolsRow\.hidden = ui\.network\.value === 'mainnet'/);
   assert.match(app, /if \(ui\.network\.value === 'mainnet'\) show\(\);\s*$/);

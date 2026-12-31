@@ -10,12 +10,10 @@ import { plainError } from '../assets/errors.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { keepInAddress } from '../assets/url-state.js';
+import { el } from '../assets/dom.js';
+import { NODES, nodeUrl } from '../assets/node-choice.js';
 
 const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
-const NODES = {
-  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
-  local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
-};
 const OLD_CHECK_MS = 3 * 3600_000; // an older published check is only shown until the live read is in
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const SWAP = (token) => `https://afewpools.com/swap.html?from=${encodeURIComponent(KOIN)}&to=${encodeURIComponent(token)}&ref=tools`;
@@ -29,17 +27,6 @@ const ui = {
 };
 let lastShown = null; // the newest render's data, so sorting and filtering redraw without reading again
 
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
-
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));
 }
@@ -50,18 +37,6 @@ function ago(ms) {
   if (s < 90 * 60) return `${Math.round(s / 60)} min ago`;
   if (s < 48 * 3600) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} days ago`;
-}
-
-function nodeUrl(choice) {
-  if (choice !== 'custom') return NODES[choice].url;
-  let url;
-  try {
-    url = new URL(ui.customUrl.value.trim());
-  } catch {
-    throw new Error('The node address must be a full web address, like https://api.example.com');
-  }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
-  return url.href;
 }
 
 async function addressList(text, what) {
@@ -120,7 +95,7 @@ async function checkNow() {
   let url;
   let setup;
   try {
-    url = nodeUrl(choice);
+    url = nodeUrl(choice, ui.customUrl.value);
     if (choice !== 'mainnet') setup = await testSetup();
   } catch (error) {
     say(error.message, 'bad');

@@ -9,6 +9,7 @@ import { copyButton } from '../assets/copy.js';
 import { actions, keepNodes } from '../assets/viewer.js';
 import { headline } from './headline.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
 
 const NODES = {
   mainnet: 'https://api.koinos.io',
@@ -26,17 +27,6 @@ const ui = {
   status: $('status'), results: $('results'), verdict: $('verdict'), operations: $('operations'), findings: $('findings'),
   headerRows: $('header-rows'), resultBox: $('result-box'), receipt: $('receipt'), events: $('events'), examples: $('examples'),
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));

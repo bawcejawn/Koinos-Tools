@@ -48,8 +48,10 @@ test('links: only this project on the page; explorer links are fixed, encoded, a
 });
 
 test('nodes: mainnet is the official node, local is the kit on this computer', () => {
-  assert.match(app, /url: 'https:\/\/api\.koinos\.io'/);
-  assert.match(app, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
+  const nodes = read('site/assets/node-choice.js'); // the shared node choice
+  assert.match(app, /import \{[^}]*\bnodeUrl\b[^}]*\} from '\.\.\/assets\/node-choice\.js'/);
+  assert.match(nodes, /url: 'https:\/\/api\.koinos\.io'/);
+  assert.match(nodes, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
 });
 
 test('the site build copies the library and everything it imports', () => {

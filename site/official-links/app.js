@@ -6,6 +6,7 @@ import { reportLine } from '../lib/tools/report-scam/src/report-scam.js';
 import { showMessage } from './message.js';
 import { REPORTS_MISSING, reports } from './reports.js';
 import { keepInAddress } from '../assets/url-state.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { link: $('link'), check: $('check'), status: $('status'), verdict: $('verdict'), filter: $('filter'), projects: $('projects') };
@@ -13,16 +14,6 @@ const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const KIND_WORDS = { chain: 'Koinos', wallet: 'Wallet', trade: 'Trade', games: 'Games', bridge: 'Bridge', staking: 'Staking', nft: 'NFTs', explorer: 'Explorer', tools: 'Tools', token: 'Token' };
 const LEVEL = { official: ['Real site', 'pill-ok', 'good'], danger: ['Fake', 'pill-danger', 'bad'], reported: ['Reported scam', 'pill-danger', 'bad'], warning: ['Be careful', 'pill-warning', 'warn'], unknown: ['Not on our list', '', 'info'] };
 
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 const outLink = (href, text) => el('a', { href, text, target: '_blank', rel: 'noopener noreferrer' });
 
 let directory = null;

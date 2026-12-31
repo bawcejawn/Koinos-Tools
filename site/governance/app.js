@@ -9,6 +9,7 @@ import { validateCodeChecks, verifiedFromIndex } from '../lib/tools/governance/s
 import { noteFor, validateNotes } from '../lib/tools/governance/src/notes.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError } from '../assets/errors.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
@@ -16,17 +17,6 @@ const ORDER = { active: 0, approved: 1, pending: 2 };
 const VOTE_BLOCKS = 1000;
 
 let busy = false;
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
 
 const addressLink = (address) => el('a', { href: EXPLORER(address), target: '_blank', rel: 'noopener noreferrer', class: 'addr', text: address });
 const when = (step) => `block ${step.height.toLocaleString('en-US')}, ${step.done ? 'done' : `about ${new Date(step.time).toLocaleString()}`}`;

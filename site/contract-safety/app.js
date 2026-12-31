@@ -9,6 +9,7 @@ import { buildKnowledge, checkFiles, loadSiteFiles } from '../lib/tools/wallet-s
 import { ENTRY_POINTS, MAINNET_CHAIN_ID, decodeField1 } from '../lib/tools/token-list/src/token-list.js';
 import { plainError } from '../assets/errors.js';
 import { addTokenPicker } from '../assets/token-picker.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -19,17 +20,6 @@ const PILL = {
   yes: ['Yes', 'pill-danger'], normal: ['Yes, normal', 'pill-ok'], once: ['No, made once', 'pill-ok'], never: ['No, sealed', 'pill-ok'], no: ['Not found', 'pill-ok'], unknown: ['Unknown', ''],
   key: ['Yes, by its key', 'pill-warning'], contract: ['Its own rules', 'pill-warning'], governance: ['Only by vote', 'pill-ok'],
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 const params = new URLSearchParams(location.search);
 if (params.get('network') === 'local') {
