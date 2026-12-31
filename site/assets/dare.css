@@ -4,31 +4,32 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { --field: #4a1750; --pop: #c9302a; --card: #fff7e6; --ink: #35103a; --quiet: #eadcc4; color-scheme: light; background: var(--field); color: #fff;
-  font: 500 1.0625rem/1.4 Rubik, system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+body { --r: 18px; --r-card: 28px; --fs-lg: 1.4rem; --fs-xl: 1.9rem; --fs-2xl: 2.2rem; /* rounder and larger than the tool pages: it is a game */
+  --field: #4a1750; --pop: #c9302a; --card: #fff7e6; --ink: #35103a; --quiet: #eadcc4; color-scheme: light; background: var(--field); color: #fff;
+  font: 400 1.0625rem/1.4 Rubik, system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-.dare-score { position: fixed; left: 18px; top: 17px; margin: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.2; pointer-events: none; }
+.dare-score { position: fixed; left: 18px; top: 17px; margin: 0; font-size: var(--fs-lg); font-weight: 700; line-height: 1.2; pointer-events: none; }
 .dare-mute { position: fixed; right: 10px; top: 8px; width: 46px; height: 46px; padding: 11px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .25); color: #fff; cursor: pointer; }
 .dare-mute svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .dare-hint { position: fixed; left: 16px; right: 16px; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none; text-shadow: 0 3px 0 rgb(0 0 0 / .4); }
 .dare-hint h1 { margin: 0; font-size: clamp(2.5rem, 13vw, 4rem); font-weight: 700; line-height: 1; }
-.dare-hint p { margin: .6rem auto 0; max-width: 15em; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.dare-hint p { margin: .6rem auto 0; max-width: 15em; font-size: var(--fs-lg); font-weight: 700; line-height: 1.2; }
 .dare-over { position: fixed; inset: 0; display: flex; padding: 16px; overflow: auto; background: rgb(0 0 0 / .2); }
-.dare-card { margin: auto; width: min(100%, 350px); padding: 20px; border-radius: 28px; background: var(--card); color: var(--ink); text-align: center; box-shadow: 0 10px 0 rgb(0 0 0 / .25); animation: dare-in .35s cubic-bezier(.2, 1.6, .4, 1); }
+.dare-card { margin: auto; width: min(100%, 350px); padding: 20px; border-radius: var(--r-card); background: var(--card); color: var(--ink); text-align: center; box-shadow: 0 10px 0 rgb(0 0 0 / .25); animation: dare-in .35s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes dare-in { from { transform: scale(.7); } }
-.dare-card h2 { margin: 0; font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+.dare-card h2 { margin: 0; font-size: var(--fs-xl); font-weight: 700; line-height: 1.1; }
 .dare-number { margin: .1em 0 0; color: var(--pop); font-size: 5.2rem; font-weight: 700; line-height: 1; }
-.dare-number.is-words { font-size: 2.2rem; line-height: 1.1; }
+.dare-number.is-words { font-size: var(--fs-2xl); line-height: 1.1; }
 .dare-under { margin: 0 0 14px; }
 .dare-rows { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
-.dare-rows li { position: relative; display: flex; justify-content: space-between; padding: 3px 12px; border-radius: 14px; background: var(--quiet); overflow: hidden; }
-.dare-rows i { position: absolute; inset: 0 auto 0 0; border-radius: 14px; background: #ffc928; }
+.dare-rows li { position: relative; display: flex; justify-content: space-between; padding: 3px 12px; border-radius: 999px; background: var(--quiet); overflow: hidden; }
+.dare-rows i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: #ffc928; }
 .dare-rows span, .dare-rows b { position: relative; font-weight: 700; }
-.dare-button { display: block; width: 100%; min-height: 52px; margin-top: 9px; border: 0; border-radius: 18px; background: var(--quiet); color: var(--ink); font: 700 1.25rem/1.2 Rubik, system-ui, sans-serif; cursor: pointer; }
+.dare-button { display: block; width: 100%; min-height: 52px; margin-top: 9px; border: 0; border-radius: var(--r); background: var(--quiet); color: var(--ink); font: 700 1.25rem/1.2 Rubik, system-ui, sans-serif; cursor: pointer; }
 .dare-button.is-main { background: var(--pop); color: #fff; }
 .dare-button:active { transform: translateY(2px); }
 .dare-button:focus-visible, .dare-mute:focus-visible, .dare-more:focus-visible { outline: 4px solid #1c8f88; outline-offset: 2px; }
 .dare-status { margin: 8px 0 0; min-height: 1.4em; }
-.dare-words { width: 100%; height: 92px; margin-top: 9px; padding: 8px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font: 500 1rem/1.35 Rubik, system-ui, sans-serif; resize: none; user-select: text; -webkit-user-select: text; }
+.dare-words { width: 100%; height: 92px; margin-top: 9px; padding: 8px; border: 2px solid var(--ink); border-radius: var(--r); background: #fff; color: var(--ink); font: 400 1rem/1.35 Rubik, system-ui, sans-serif; resize: none; user-select: text; -webkit-user-select: text; }
 .dare-more { display: inline-block; padding: 10px; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .dare-card { animation: none; } }

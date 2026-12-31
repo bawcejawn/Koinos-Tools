@@ -182,9 +182,9 @@ const speaker = (on) => {
 };
 
 /** Sends the words: the phone's own share sheet, or a copy, or the words in a box to copy by hand. Says what happened. */
-async function send(text, box, status) {
+async function send(text, box, status, sent = 'Sent? Now wait for their score.') {
   if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ text }); status.textContent = 'Sent? Now wait for their score.'; return; } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.share({ text }); status.textContent = sent; return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
   try {
     await navigator.clipboard.writeText(text);
@@ -206,7 +206,7 @@ async function send(text, box, status) {
  *     title, score?, under?,                  big words, the big number (or a few words), a line under it
  *     rows?: [{ label, text, part? }],        small lines; with `part` (0 to 1) a line is also a bar
  *     picture?: Element,                      something of the game's own
- *     dare: { label?, text, link },           the words to send; the link goes after them
+ *     dare: { label?, text, link, sent? },    the words to send, the link after them; sent = the line once it is shared
  *     buttons: [{ label, press, main? }] }    `main` makes it the filled button instead of the dare
  */
 export function stage() {
@@ -247,7 +247,7 @@ export function stage() {
       const box = el('textarea', { id: 'dare-words', className: 'dare-words', readOnly: true, hidden: true });
       box.setAttribute('aria-label', 'Message to send');
       const others = card.buttons ?? [];
-      const dare = button(card.dare.label ?? 'Dare a friend', () => send(`${card.dare.text} ${card.dare.link}`, box, status), !others.some((b) => b.main));
+      const dare = button(card.dare.label ?? 'Dare a friend', () => send(`${card.dare.text} ${card.dare.link}`, box, status, card.dare.sent), !others.some((b) => b.main));
       dare.id = 'dare-send';
       const presses = others.map((b) => button(b.label, b.press, b.main));
       const rows = (card.rows ?? []).map((r) => {

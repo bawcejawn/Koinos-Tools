@@ -51,7 +51,7 @@ test('every full-screen game: found from its tool page, no wallet, no node, a pr
   for (const id of games) {
     const page = read(`${id}/play/index.html`);
     const app = read(`${id}/play/app.js`);
-    assert.match(page, /default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"/, id);
+    assert.match(page, /default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"/, id);
     assert.match(page, /assets\/dare\.css/, id);
     assert.match(page, /<noscript>/, id);
     assert.doesNotMatch(page, /wallet|koinos(?!-tools\.pages\.dev)|crypto/i, `${id}: no crypto words on the way in`);
