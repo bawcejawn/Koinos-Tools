@@ -66,7 +66,7 @@ test('gem-minute', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     await page.click('#dare-send');
     await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
     const words = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(words, /^I made an? [A-Z][a-z ]+ and got [\d,]+ on Gem Minute in 60 seconds\. Same gems, your turn:/);
+    assert.match(words, /^I made an? [A-Z][a-z ]+ and got [\d,]+ on Gem Minute in 60 seconds\.\n(💎|⬜){5} [A-Z][a-z ]+\nSame gems, your turn:\n/u);
     const link = new URL(words.match(/https?:\S+$/)[0]);
     assert.equal(link.pathname, '/gem-minute/play/');
     const [board, sent, pace] = readDare(link.hash);

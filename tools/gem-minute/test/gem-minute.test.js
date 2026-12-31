@@ -191,7 +191,7 @@ test('the pace: noted every five seconds, fits a link, and comes back the same',
 });
 
 test('every score has a name, and all but the last a next one', () => {
-  assert.deepEqual(E.rankOf(0), { name: 'Pebble finder', from: 0, next: E.RANKS[1] });
+  assert.deepEqual(E.rankOf(0), { place: 0, name: 'Pebble finder', from: 0, next: E.RANKS[1] });
   E.RANKS.forEach(([from, name], i) => {
     assert.equal(E.rankOf(from).name, name);
     if (i) assert.equal(E.rankOf(from - 5).name, E.RANKS[i - 1][1]);
@@ -205,11 +205,4 @@ test('a place outside the tray lands inside it; nonsense is no drop', () => {
   assert.equal(E.drop(g, -500), true);
   assert.equal(g.drops[0][1], E.radius(g.gems.at(-1).kind));
   assert.equal(E.drop(g, 100), false, 'the next gem is not ready yet');
-});
-
-test("today's gems change at midnight UTC and make a valid board name", () => {
-  const noon = Date.parse('2026-12-31T12:00:00Z');
-  assert.equal(E.boardOfDay(noon), E.boardOfDay(noon + 11 * 3_600_000));
-  assert.notEqual(E.boardOfDay(noon), E.boardOfDay(noon + 12 * 3_600_000));
-  assert.match(E.boardOfDay(noon), /^[a-z0-9]{5}$/);
 });

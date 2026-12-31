@@ -42,9 +42,6 @@ const DRAG = 0.995;
 const STRONG = 1.1; // how hard the magnet pulls
 const PULLED = 3; // the biggest gems it moves: the big ones stay up to you
 
-/** Today's gems, the same for everyone (they change at midnight UTC). */
-export const boardOfDay = (ms) => `d${Math.floor(ms / 86_400_000).toString(36).padStart(4, '0').slice(-4)}`;
-
 export const radius = (kind) => (kind === STAR ? STAR_R : GEMS[kind].r);
 
 /** The order the gems come in. Every tenth one is a star. */
@@ -273,7 +270,7 @@ export const RANKS = Object.freeze([[0, 'Pebble finder'], [3000, 'Polisher'], [5
 export function rankOf(score) {
   let i = 0;
   while (i + 1 < RANKS.length && score >= RANKS[i + 1][0]) i += 1;
-  return { name: RANKS[i][1], from: RANKS[i][0], next: RANKS[i + 1] ?? null };
+  return { place: i, name: RANKS[i][1], from: RANKS[i][0], next: RANKS[i + 1] ?? null };
 }
 
 /** Plays a list of [tick, x] drops from the start: how a score can be checked. */

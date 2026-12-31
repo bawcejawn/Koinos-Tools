@@ -1,6 +1,6 @@
 // Gem Minute, full screen. The rules are in tools/gem-minute/src/gem-minute.js; the frame, sounds and dare link in
 // assets/dare.js. No wallet, nothing read from or sent to anywhere; every word is shown as text.
-import { best, boom, calm, cheer, dareLink, fit, keepBest, loop, newBoard, note, readDare, readScoreDare, rng, sounds, stage, verdict } from '../../assets/dare.js';
+import { best, boardOfDay, boom, buzz, calm, cheer, dareLink, fit, keepBest, loop, newBoard, note, readDare, readScoreDare, rng, sounds, squares, stage, verdict } from '../../assets/dare.js';
 import * as E from '../../lib/tools/gem-minute/src/gem-minute.js';
 import { colour, drawGem, sprites } from './gems.js';
 
@@ -92,7 +92,7 @@ function drum(hz, volume, seconds, type = 'sine', end = .4) {
 
 function happened(ev) {
   if (ev.type === 'magnet') {
-    say('Magnet!', E.W / 2, 290, 62, '#ffd84a'); flash = .6; shake = 10; boom(.35);
+    say('Magnet!', E.W / 2, 290, 62, '#ffd84a'); flash = .6; shake = 10; boom(.35); buzz(40);
     [2, 4, 6, 8, 10].forEach((n, i) => note(n, { late: i * .05, volume: .13 }));
   } else if (ev.type === 'join' || ev.type === 'burst') {
     const top = ev.type === 'burst';
@@ -110,10 +110,10 @@ function happened(ev) {
     if (ev.chain > 1) say(`Chain ×${ev.chain}`, E.W / 2, 170, 34 + Math.min(6, ev.chain) * 5, '#ffd84a');
     if (ev.kind >= 6 && !calm()) slow = 26; // a moment to enjoy it
     if (top) { say('Diamond burst!', E.W / 2, 230, 44); confetti(80); } else if (ev.kind === 7) { say('Diamond!', E.W / 2, 230, 50); confetti(60); }
-    try { if (ev.kind > 3) navigator.vibrate?.(12 + ev.kind * 3); } catch { /* not allowed */ }
+    if (ev.kind > 3) buzz(12 + ev.kind * 3);
   } else if (ev.type === 'spill') {
     for (const o of ev.gems) burst(o.x, o.y, colour(o.kind), 8, 5);
-    shake = 18; boom(.4); note(0, { volume: .15, seconds: .5, type: 'sawtooth' });
+    shake = 18; boom(.4); buzz(60); note(0, { volume: .15, seconds: .5, type: 'sawtooth' });
     say('Too full!', E.W / 2, 200, 46);
     if (ev.cost) say(`−${show(ev.cost)}`, E.W / 2, 245, 30, '#ff9d8f');
   } else if (ev.type === 'end') {
@@ -284,7 +284,7 @@ function finish() {
     under: isBest ? undefined : `Your best is ${show(best(GAME))}`,
     picture: trophy(),
     rows: [{ label: rank.name, text: rank.next ? `${show(rank.next[0] - score)} to ${rank.next[1]}` : 'Top rank!', part: rank.next ? (score - rank.from) / (rank.next[0] - rank.from) : 1 }, { label: 'Biggest gem', text: E.GEMS[g.biggest].name }, { label: 'Longest chain', text: `×${Math.max(1, g.bestChain)}` }],
-    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I made ${/^[AE]/.test(E.GEMS[g.biggest].name) ? 'an' : 'a'} ${E.GEMS[g.biggest].name} and got ${show(score)} on Gem Minute in 60 seconds. Same gems, your turn:`, link: dareLink(board, score, E.paceText(g)) },
+    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I made ${/^[AE]/.test(E.GEMS[g.biggest].name) ? 'an' : 'a'} ${E.GEMS[g.biggest].name} and got ${show(score)} on Gem Minute in 60 seconds.\n${squares(rank.place / 5, '💎')} ${rank.name}\nSame gems, your turn:\n`, link: dareLink(board, score, E.paceText(g)) },
     buttons: [{ label: lost ? 'Try again' : 'Same gems again', press: () => start(board, dare), main: Boolean(lost) }, { label: 'New gems', press: () => start(newBoard()) }],
   });
 }
@@ -301,7 +301,7 @@ function readFriend(hash) {
 function open() {
   const friend = readFriend(location.hash);
   if (friend) start(friend.board, friend);
-  else start(E.boardOfDay(Date.now()));
+  else start(boardOfDay());
 }
 addEventListener('hashchange', open);
 open();

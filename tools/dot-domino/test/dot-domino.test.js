@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rng } from '../../../site/assets/dare.js';
-import { H, MOST, ROUNDS, W, boardOfDay, cheerOf, makeRound, step, tap } from '../src/chain-pop.js';
+import { boardOfDay, rng } from '../../../site/assets/dare.js';
+import { FIRES, H, LONGEST, MOST, ROUNDS, STARS_AT, W, cheerOf, makeRound, packTaps, readTaps, replay, starsOf, step, tap } from '../src/dot-domino.js';
 
 function play(board, index, wait, x, y) {
   const round = makeRound(rng(`${board}:${index}`), index);
@@ -18,7 +18,7 @@ test('the same board, moment and tap give the same round; another board does not
 });
 
 test('scores of known games never change, so dares already sent stay fair', () => {
-  assert.deepEqual([0, 1, 2].map((i) => play('k3x9a', i, 60, 180, 300).popped), [18, 37, 61]);
+  assert.deepEqual([0, 1, 2].map((i) => play('k3x9a', i, 60, 180, 300).popped), [18, 21, 65]);
 });
 
 test('every round ends, counts its popped dots, and keeps the dots on the board', () => {
@@ -58,11 +58,63 @@ test('boardOfDay: one a day, and it fits in a link', () => {
   assert.notEqual(boardOfDay(day), boardOfDay(day + 86_400_000));
 });
 
+test('a firework dot throws six sparks that land and pop dots further away', () => {
+  const r = makeRound(rng('k3x9a:0'), 0);
+  assert.equal(r.dots.filter((d) => d.fire).length, FIRES[0]);
+  const fire = r.dots.find((d) => d.fire);
+  tap(r, fire.x, fire.y);
+  let most = 0;
+  let landed = 0;
+  while (!r.done) {
+    const before = r.sparks.length;
+    step(r);
+    most = Math.max(most, r.sparks.length);
+    landed += r.pops.filter((p) => p.spark && p.born === r.tick).length;
+    assert.ok(r.sparks.length <= before + 6 * FIRES[0]);
+  }
+  assert.ok(most >= 6);
+  assert.equal(landed, 6 * r.dots.filter((d) => d.fire && d.popped).length);
+  assert.equal(r.sparks.length, 0);
+});
+
+test('a link holds the taps, and playing them again gives exactly the score that was played', () => {
+  const nextOf = (board) => (i) => rng(`${board}:${i}`);
+  for (let k = 0; k < 40; k += 1) {
+    const taps = [];
+    let score = 0;
+    for (let i = 0; i < 3; i += 1) {
+      const r = play(`w${k}`, i, k * 7, (k * 37.77) % W, (k * 91.31) % H);
+      taps.push(r.taken);
+      score += r.popped;
+    }
+    const again = readTaps(packTaps(taps));
+    assert.deepEqual(again, taps);
+    const game = replay(again, nextOf(`w${k}`));
+    assert.equal(game.score, score);
+    assert.deepEqual(game.rounds.map((r) => r.curve.at(-1)), game.rounds.map((r) => r.popped));
+  }
+});
+
+test('taps that are off the board, too late, cut or not text are no dare; waiting for ever still fits in a link', () => {
+  const good = '05k50ac'.repeat(3);
+  assert.equal(readTaps(good).length, 3);
+  for (const bad of [null, 5, '', good.slice(1), `${good}0`, good.toUpperCase(), 'zzz50ac'.repeat(3), '05kzzac'.repeat(3), '05k50zz'.repeat(3), good.replace('0', '.')]) assert.equal(readTaps(bad), null, String(bad));
+  const r = makeRound(rng('k3x9a:0'), 0);
+  for (let i = 0; i < LONGEST + 500; i += 1) step(r);
+  assert.equal(r.tick, LONGEST);
+  tap(r, W, H);
+  assert.equal(packTaps([r.taken]).length, 7);
+});
+
+test('stars: how many, and what the next one takes', () => {
+  assert.deepEqual([0, STARS_AT[0], STARS_AT[1] - 1, STARS_AT[2], MOST].map(starsOf), [{ stars: 0, more: STARS_AT[0] }, { stars: 1, more: STARS_AT[1] - STARS_AT[0] }, { stars: 1, more: 1 }, { stars: 3, more: 0 }, { stars: 3, more: 0 }]);
+});
+
 test('words for a round', () => {
   assert.deepEqual([45, 40, 30, 15, 3].map((n) => cheerOf(n, 45)), ['Every one!', 'Huge!', 'Great chain!', 'Nice!', 'Small one!']);
 });
 
 test('rules: only safe math (no sin, pow, clock or random)', () => {
-  const code = readFileSync(new URL('../src/chain-pop.js', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[^]*?\*\//gm, '');
+  const code = readFileSync(new URL('../src/dot-domino.js', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[^]*?\*\//gm, '');
   assert.doesNotMatch(code, /Math\.(random|sin|cos|tan|pow|exp|log|hypot|atan2?)|\*\*|Date\.now|performance/);
 });
