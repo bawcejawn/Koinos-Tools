@@ -9,11 +9,11 @@
       ],
       "title": "Upgrade of the Koinos Fund contracts",
       "written": "2026-12-05",
-      "text": "Both proposals install new code on the five system contracts behind the Koinos Fund: KOIN, Proof of Burn, Governance, KOIN claim and the Fund itself. The Koinos Fund is already running: part of the new KOIN from every block goes to it, KOIN and VHP holders vote on projects, and each month it pays the projects with the most votes (on 2026-12-05 it held about 466,000 KOIN, with 8 active projects and its next payment on 2026-12-31). We rebuilt all five from the newest public Koinos source. That source rebuilds exactly to the KOIN and Fund code running today, but to none of the new code. The new code has extra checks the public source lacks (for example \"claim must be called directly by a transaction operation\" and \"vote weight exceeds limit\"), so it looks like fixes that are not published yet. Until the proposer publishes the source, nobody can read what the new code does. The two proposals make the same changes: if either passes, the upgrade happens.",
+      "text": "This upgrade is done: on 2026-12-31 mainnet runs the new code on all five system contracts behind the Koinos Fund: KOIN, Proof of Burn, Governance, KOIN claim and the Fund itself. We compared the new KOIN with the old one: one small change. When the Governance contract has too little Mana, its use is let through instead of refused. Sending, minting, burning and allowances are the same, byte for byte. The other four have extra checks the newest public source lacks (for example \"claim must be called directly by a transaction operation\" and \"vote weight exceeds limit\"), so they look like fixes that are not published yet. We have not read what those four do, and until their source is published nobody can check them easily. The two proposals made the same changes.",
       "sources": [
         {
           "url": "https://koinos-tools.pages.dev/source-verification/",
-          "label": "Our rebuild of the code running today (source verification)"
+          "label": "Our rebuild of KOIN, old and new (source verification)"
         },
         {
           "url": "https://github.com/koinos/koinos-contracts-as/tree/4fc33bbe0520a77a89619da1e9e6efe98e7c423c/contracts/fund",

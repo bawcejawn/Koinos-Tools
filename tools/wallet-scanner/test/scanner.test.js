@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, buildKnowledge, checkFiles, describeSpender,
+  KNOWN_APPS, LEVELS, NodeSaid, argsBase64, MAINNET_BASE_TOKENS, MAINNET_CHAIN_ID, READ_METHODS, UNLIMITED, buildFindings, groupFindings, buildKnowledge, checkFiles, describeSpender,
   encodeMessage, formatAmount, healthScore, listAllowances, loadSiteFiles, reachableNode, readActivity, rpc, scanWallet, verdict,
 } from '../src/scanner.js';
 import { MAINNET } from '../../swap-quote/src/venues.js';
@@ -153,7 +153,7 @@ test('a node without wallet history: KOIN and VHP are still checked, and the pag
   chain.history = null;
   const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: fakeNode(chain) });
   assert.deepEqual(r.tokens.map((t) => t.address), MAINNET_BASE_TOKENS);
-  assert.ok(r.findings.some((x) => x.kind === 'coverage' && x.level === 'warning' && /no wallet history/.test(x.title)));
+  assert.ok(r.findings.some((x) => x.kind === 'coverage' && x.partial && /no wallet history/.test(x.title)));
   assert.equal(healthScore(r.findings).fixed, false);
   assert.match(healthScore(r.findings).note, /not final/);
   // The allowances on KOIN and VHP are still found.
@@ -699,18 +699,57 @@ test('a list that did not load, or is damaged, is never "all clear"', async () =
 });
 
 test('an approval on a token that cannot list its allowances is said, never "all clear"', async () => {
-  for (const token of [{ symbol: 'OLD', decimals: 8, noAllowances: true }, null]) { // null: it does not answer like a token
+  for (const token of [{ symbol: 'OLD', decimals: 8, noAllowances: true, noAllowance: true }, null]) { // null: it does not answer like a token
     const chain = quietChain();
     chain.contracts[XYZ] = oneKey('xyz');
     if (token) chain.tokens[XYZ] = token;
     chain.history[W] = history(W, [sentTx(W, { calls: [XYZ], events: [approveEvent(XYZ, W, UNKNOWN, UNLIMITED)] })]);
     const r = await quietScan(chain);
     const line = r.findings.find((f) => f.kind === 'failed' && f.address === XYZ);
-    assert.equal(line?.level, 'warning');
-    assert.match(line.title, /allowances you gave/);
+    assert.equal(line?.level, 'info', 'a gap in the scan, not something wrong with the wallet');
+    assert.match(line.title, /(allowances|approval) you gave/);
+    assert.deepEqual(groupFindings(r.findings).act, []);
+    assert.ok(groupFindings(r.findings).unfinished.includes(line));
     assert.equal(healthScore(r.findings).fixed, false);
-    assert.equal(r.verdict.level, 'warning');
+    assert.equal(r.verdict.level, 'incomplete');
   }
+});
+
+test('a token that cannot list its allowances is asked about each past spender: what is left is found, and nothing left is checked', async () => {
+  const chain = quietChain();
+  chain.contracts[XYZ] = oneKey('xyz');
+  chain.tokens[XYZ] = { symbol: 'UP', decimals: 8, noAllowances: true, allowances: { [W]: [[UNKNOWN, UNLIMITED]] } };
+  chain.history[W] = history(W, [sentTx(W, { calls: [XYZ], events: [approveEvent(XYZ, W, UNKNOWN, UNLIMITED)] })]);
+  const r = await quietScan(chain);
+  assert.equal(r.findings.find((f) => f.kind === 'allowance' && f.address === UNKNOWN)?.level, 'danger');
+  assert.equal(r.findings.filter((f) => f.kind === 'failed').length, 0);
+  chain.tokens[XYZ].allowances = {};
+  const none = await quietScan(chain);
+  assert.equal(none.findings.filter((f) => f.kind === 'failed' || f.kind === 'allowance').length, 0);
+  // An approval in the history that can't be read may hide a spender: still a gap.
+  chain.history[W][0].trx.receipt.events.push({ source: XYZ, name: 'token.approve_event', data: '', impacted: [W] });
+  const gap = await quietScan(chain);
+  assert.equal(gap.verdict.level, 'incomplete');
+  assert.equal(healthScore(gap.findings).fixed, false);
+});
+
+test('new code in a system contract is said, not a to-do; in any other contract it is something to look at', () => {
+  const report = (state) => ({
+    owner: W, network: 'mainnet', self: null, tokens: [], allowanceRows: [], failed: [], skipped: 0,
+    activity: { available: true, complete: true, called: new Map([[KOIN, 1]]) },
+    contracts: new Map([[KOIN, { address: KOIN, name: 'KOIN token', isContract: true, byAddress: true, rule: {}, state, changedSinceVerified: true, changedSinceChecked: true }]]),
+  });
+  const voted = buildFindings(report({ system: true }));
+  assert.deepEqual([voted.length, voted[0].level, groupFindings(voted).act.length], [1, 'info', 0]);
+  assert.match(voted[0].detail, /We have not read this version yet/);
+  assert.equal(groupFindings(buildFindings(report({ system: false }))).act.length, 1);
+});
+
+test('groupFindings: only red and amber are to do; gaps are apart; nothing is dropped', () => {
+  const f = [{ level: 'danger', kind: 'allowance' }, { level: 'warning', kind: 'contract' }, { level: 'info', kind: 'retry' }, { level: 'info', kind: 'failed', partial: true }, { level: 'info', kind: 'token' }, { level: 'ok', kind: 'tokens-verified' }];
+  const g = groupFindings(f);
+  assert.deepEqual([g.act.length, g.unfinished.length, g.rest.length], [2, 2, 2]);
+  assert.match(verdict(f.filter((x) => x.kind !== 'retry' && x.level !== 'danger')).text, /1 thing to look at\. Not everything could be checked/);
 });
 
 test('a known app whose code changed is something to look at, even for a small allowance', () => {

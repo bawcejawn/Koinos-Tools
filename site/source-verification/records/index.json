@@ -31,11 +31,17 @@
     },
     {
       "codeSha256": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
-      "name": "Koinos Fund",
+      "name": "Koinos Fund (until December 2026)",
+      "deployments": []
+    },
+    {
+      "codeSha256": "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45",
+      "name": "KOIN system token",
+      "edited": true,
       "deployments": [
         {
           "network": "mainnet",
-          "address": "1A5BmMqV5jN5zBrdkhQumAfDZBzXLPBeN9"
+          "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
         }
       ]
     },
@@ -50,13 +56,8 @@
     },
     {
       "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
-      "name": "KOIN system token",
-      "deployments": [
-        {
-          "network": "mainnet",
-          "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
-        }
-      ]
+      "name": "KOIN system token (until December 2026)",
+      "deployments": []
     }
   ]
 }

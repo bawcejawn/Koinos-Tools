@@ -263,7 +263,7 @@ test('safety pages never say "all clear" about what they could not check', { tim
   const oldToken = () => {
     const chain = quiet();
     chain.contracts[OLD] = { codeSha256: hex('old'), system: false, flags: {} };
-    chain.tokens[OLD] = { symbol: 'OLD', decimals: 8, noAllowances: true };
+    chain.tokens[OLD] = { symbol: 'OLD', decimals: 8, noAllowances: true, noAllowance: true };
     chain.history[W] = history(W, [sentTx(W, { calls: [OLD], events: [approveEvent(OLD, W, APP, UNLIMITED)] })]);
     return chain;
   };
@@ -276,7 +276,32 @@ test('safety pages never say "all clear" about what they could not check', { tim
     await page.click('#scan');
     assert.equal(await page.isVisible('#health'), false, 'the old answer is gone');
     assert.doesNotMatch(await scan(await open(tt, `wallet-scanner/?address=${W}`, quiet(), { noReports: true })), /All clear/);
-    assert.doesNotMatch(await scan(await open(tt, `wallet-scanner/?address=${W}`, oldToken())), /All clear/);
+    const gap = await open(tt, `wallet-scanner/?address=${W}`, oldToken());
+    assert.doesNotMatch(await scan(gap), /All clear/);
+    // The gap has a part of its own: nothing is listed as a thing to do, and nothing says the wallet is fine.
+    assert.equal(await gap.isVisible('#todo-title'), false);
+    assert.ok(await gap.isVisible('#todo-none'));
+    assert.match(await gap.textContent('#missing'), /Not checked.*OLD/s);
+  });
+
+  await t.test('a token that cannot list approvals is asked about each app: found, named and cancellable, or a true 0', async (tt) => {
+    const chain = oldToken();
+    chain.tokens[OLD] = { symbol: 'OLD', decimals: 8, noAllowances: true, allowances: { [W]: [[APP, UNLIMITED]] } };
+    const scanned = await open(tt, `wallet-scanner/?address=${W}`, chain);
+    await scan(scanned);
+    assert.match(await scanned.textContent('#findings'), /may spend your OLD \(no limit\)/);
+    assert.equal(await scanned.isVisible('#missing'), false);
+    const page = await open(tt, `allowances/?address=${W}`, chain);
+    const found = await check(page);
+    assert.match(found.text, /One app or wallet can spend from this wallet, with no limit/);
+    assert.match(found.notes, /OLD can't list approvals, so we asked/);
+    assert.match(await page.textContent('#rows'), /Unlimited/);
+    assert.equal(await page.isVisible('#zero'), false);
+    chain.tokens[OLD].allowances = {};
+    const none = await open(tt, `allowances/?address=${W}`, chain);
+    assert.match((await check(none)).text, /Nothing to do/);
+    assert.match(await none.textContent('#zero'), /0 is the normal, good answer/);
+    assert.ok(await none.isVisible('#sites'));
   });
 
   await t.test('allowances: a cut-short history, no history, and a token that cannot answer are amber', async (tt) => {
@@ -287,7 +312,7 @@ test('safety pages never say "all clear" about what they could not check', { tim
     assert.equal(await page.isVisible('#report'), false, 'the old answer is gone');
     const long = quiet();
     long.history[W] = history(W, Array.from({ length: 2100 }, () => sentTx(W, { calls: [KOIN] })));
-    for (const [chain, note] of [[long, /Only the newest/], [{ ...quiet(), history: null }, /no account history/], [oldToken(), /You approved an app on OLD before/]]) {
+    for (const [chain, note] of [[long, /Only the newest/], [{ ...quiet(), history: null }, /no account history/], [oldToken(), /Not checked: you approved an app on OLD before/]]) {
       const r = await check(await open(tt, `allowances/?address=${W}`, chain));
       assert.match(r.text, /not everything could be checked/);
       assert.doesNotMatch(r.text, /Nothing to do|again in a minute/);

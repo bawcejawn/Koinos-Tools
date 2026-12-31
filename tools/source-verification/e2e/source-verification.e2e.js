@@ -236,6 +236,26 @@ test('source verification on a local chain', { timeout: 25 * 60_000 }, async (t)
     assert.deepEqual(hrefs, [`https://github.com/example/tiny-contract/tree/${commit}/contract`]);
     assert.match(await page.textContent('#details pre'), /node --version\nnode build\.js/);
 
+    // A record that is the public source PLUS a change: the page shows the change, as text, and never says "public source" alone.
+    const changed = await browser.newPage();
+    changed.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    const edited = { ...record, source: { ...record.source, edits: [{ file: 'contract/index.ts', find: 'old line', replace: '<img src=x onerror="window.hacked=1">' }] } };
+    await changed.route(`**/source-verification/records/${record.codeSha256}.json`, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(edited) }));
+    await changed.route('**/source-verification/records/index.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(buildIndex([edited])) }));
+    await changed.goto(`${base}/source-verification/`);
+    await changed.waitForFunction(() => /public source plus a small change/.test(document.querySelector('#verified-list').textContent));
+    await changed.$$eval('details.advanced', (folds) => folds.forEach((f) => { f.open = true; }));
+    await changed.selectOption('#network', 'custom');
+    await changed.fill('#custom-url', chain.rpcUrl);
+    await changed.fill('#address', second.getId());
+    await changed.click('#check');
+    await changed.waitForSelector('#edits', { timeout: 30_000 });
+    assert.match(await changed.textContent('#plainly'), /with one small change, shown below.*has not published that change/);
+    assert.match(await changed.textContent('#edits'), /In contract\/index\.ts, this:.*old line.*<img src=x/s);
+    assert.equal(await changed.locator('#details img').count(), 0);
+    assert.equal(await changed.evaluate(() => window.hacked), undefined);
+    await changed.close();
+
     // A .wasm file: same code, then different code.
     const files = mkdtempSync(join(tmpdir(), 'sv-files-'));
     tt.after(() => rmSync(files, { recursive: true, force: true }));

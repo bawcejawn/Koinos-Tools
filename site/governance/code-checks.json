@@ -13,7 +13,7 @@
       "workdir": "contracts/koin",
       "rebuilt": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
       "extraMessages": [],
-      "note": "Same messages as the public source, but 59 bytes larger: the code differs in ways the public source does not explain."
+      "note": "We read the difference on 2026-12-31: one small change. When the Governance contract has too little Mana, its use is let through. The source verification record shows the exact lines."
     },
     "8167665f0be002d7a5f546d31b6b781e2f1875316e6d39e18326f591e6ec8100": {
       "codeName": "pob3",

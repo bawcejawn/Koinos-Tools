@@ -32,8 +32,10 @@ sets it back to 0 with `approve(owner, spender, 0)`.
 3. **Typed tokens:** any token address the person adds.
 4. For each token, `listAllowances` asks the token contract itself for its full list with
    `get_allowances` (KCS-4), page by page, so even allowances the history missed are found.
-   Allowances already at 0 are left out. Tokens without `get_allowances` are reported as
-   "cannot list allowances".
+   Allowances already at 0 are left out.
+5. **Tokens that can't list:** with `askEach: true`, a token that refuses `get_allowances` is asked about every
+   spender the wallet's history shows, one by one, with `allowance(owner, spender)`. It counts as checked only when
+   it answered for all of them. Otherwise it stays in `unsupported`, and `coverageGaps` reports it.
 
 No server or indexer is needed: the chain answers everything.
 
@@ -59,10 +61,11 @@ const done = await revokeAllowances({
 
 | Export | What it does |
 |---|---|
-| `checkWallet(provider, owner, { knownTokens, extraTokens, onProgress, limits })` | Everything for one wallet: finds tokens, reads allowances. Returns `{ rows, checked, unsupported, failed, incomplete, history, skipped }`, riskiest (unlimited) first. |
+| `checkWallet(provider, owner, { knownTokens, extraTokens, askEach, onProgress, limits })` | Everything for one wallet: finds tokens, reads allowances. Returns `{ rows, checked, unsupported, failed, incomplete, history, skipped }`, riskiest (unlimited) first. |
 | `coverageGaps(result)` | What a `checkWallet` answer could not see: `{ any, retry, unreadable }`. When `any` is true, never say "nothing to do". `unreadable` holds tokens this wallet approved that cannot list their allowances. |
 | `checkAccountAllowances(provider, address, { network, extraTokens, untilTransaction })` | In `src/sealed.js`, next to `checkSetupAccount` and `assertNoAllowances`. Lists, for showing, the allowances an address of a sealed contract (multisig, token lock) gave: every allowance that address gave (KOIN and VHP on mainnet, tokens its history shows an approve for, `extraTokens`). With `untilTransaction` (the proven set-up transaction id) only the history up to it is read, oldest first, so later activity can not make the check incomplete. Returns `{ rows, complete, failed, unreadable }`; `complete` is false when any part could not be checked. |
 | `findApprovedTokens(provider, owner, { pageSize, maxEntries })` | Tokens the owner approved, from account history. `{ tokens, scanned, complete, available }`. |
+| `askAllowances(provider, token, owner, spenders, { waits })` | Asks a token that can't list about each spender with `allowance`. `{ answered, allowances: [{ spender, value }] }`; `answered` is false when the token refused a question, and a node that does not answer throws. |
 | `listAllowances(provider, token, owner, { pageSize, maxPages })` | One token's allowances from `get_allowances`. `{ supported, allowances: [{ spender, value }], complete }`. |
 | `readTokenInfo(provider, token)` | `{ address, name, symbol, decimals }`; odd values come back as `null`. |
 | `revokeAllowances({ provider, signer, owner, items, network, onStep })` | Cancels up to 10 allowances in one transaction (details below). |

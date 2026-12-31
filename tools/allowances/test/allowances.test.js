@@ -278,6 +278,44 @@ test('checkWallet: combines known, typed and discovered tokens, riskiest first',
   assert.equal(steps.filter((s) => s === 'token').length, 5);
 });
 
+test('checkWallet askEach: a token that cannot list is asked about each past spender, and what it says can be cancelled', async () => {
+  const [owner, token, s1, s2, s3] = Array.from({ length: 5 }, newAddress);
+  const history = { [owner]: [[await approveEvent(token, owner, s1)], [await approveEvent(token, owner, s2), await approveEvent(token, s3, owner)]] };
+  const tokens = { [token]: { symbol: 'UP', noAllowances: true, allowances: { [owner]: { [s1]: UNLIMITED, [s2]: 0 } } } };
+  const node = fakeNode({ tokens, history });
+  const r = await checkWallet(node, owner, { askEach: true });
+  assert.deepEqual(r.rows.map((x) => [x.token.symbol, x.spender, x.unlimited]), [['UP', s1, true]]);
+  assert.equal(r.checked[0].asked, true);
+  assert.equal(coverageGaps(r).any, false);
+  assert.equal(node.calls.filter((c) => c[2] === 'allowance').length, 2, 'an approval given TO this wallet is not asked about');
+  // The checks for sealed contracts do not use it: such a token is still refused there.
+  assert.equal(coverageGaps(await checkWallet(fakeNode({ tokens, history }), owner)).unreadable.length, 1);
+  assert.equal((await checkAccountAllowances(fakeNode({ tokens, history }), owner)).complete, false);
+});
+
+test('checkWallet askEach: anything not fully answered stays a gap, never "nothing to do"', async () => {
+  const [owner, token, s1, s2] = Array.from({ length: 4 }, newAddress);
+  const event = await approveEvent(token, owner, s1);
+  const make = (events, over = {}) => fakeNode({ tokens: { [token]: { symbol: 'UP', noAllowances: true, allowances: { [owner]: { [s1]: 0 } }, ...over } }, history: { [owner]: [events] } });
+  // An approval in the history that can't be read: a spender may be missing.
+  const unread = await checkWallet(make([event, { ...event, data: '!!' }]), owner, { askEach: true });
+  assert.equal(coverageGaps(unread).unreadable.length, 1);
+  // The token refuses the question.
+  const refuses = make([event]);
+  const read = refuses.readContract;
+  refuses.readContract = async (op) => { if (ENTRY[op.entry_point] === 'allowance') throw new Error('unknown entry point'); return read(op); };
+  assert.equal(coverageGaps(await checkWallet(refuses, owner, { askEach: true })).unreadable.length, 1);
+  // The node does not answer it: a failed check, to try again.
+  const silent = make([event]);
+  silent.readContract = async (op) => { if (ENTRY[op.entry_point] === 'allowance') throw new NodeError('timeout', { kind: 'timeout' }); return read.call(silent, op); };
+  const lost = await checkWallet(silent, owner, { askEach: true, limits: { retryWaitsMs: [] } });
+  assert.deepEqual([lost.failed.length, coverageGaps(lost).retry], [1, true]);
+  // More spenders than are asked: what was found is shown, and the token stays a gap.
+  const many = make([event, await approveEvent(token, owner, s2)], { allowances: { [owner]: { [s1]: 7, [s2]: 7 } } });
+  const cut = await checkWallet(many, owner, { askEach: true, limits: { askedSpenders: 1 } });
+  assert.deepEqual([cut.rows.length, coverageGaps(cut).unreadable.length], [1, 1]);
+});
+
 test('checkWallet: a dead node shows as failed tokens, and history trouble does not stop the check', async () => {
   const owner = newAddress();
   const token = newAddress();

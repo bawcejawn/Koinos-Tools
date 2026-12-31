@@ -12,7 +12,7 @@
 // Git fetches exactly the commit named, and the commit is checked after the download.
 
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { assertRecord, MAX_WASM_BYTES, sha256Hex } from '../verify.js';
 
@@ -131,6 +131,21 @@ export function readOutput(record, srcDir) {
   return new Uint8Array(readFileSync(real));
 }
 
+// Makes the record's own small changes to the downloaded source (source.edits), before anything is built.
+// Each text must be in its file exactly once, so a change can never land somewhere else.
+export function applyEdits(record, srcDir) {
+  const root = realpathSync(srcDir);
+  for (const { file, find, replace } of record.source.edits ?? []) {
+    const target = resolve(root, file);
+    if (!existsSync(target)) throw new Error(`The change is for ${file}, which is not in the source.`);
+    const rel = relative(root, realpathSync(target));
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || !lstatSync(target).isFile()) throw new Error(`${file} is not a plain file inside the source folder. Refused.`);
+    const parts = readFileSync(target, 'utf8').split(find);
+    if (parts.length !== 2) throw new Error(`The text to change is in ${file} ${parts.length - 1} times, not once. Stopped.`);
+    writeFileSync(target, parts.join(replace));
+  }
+}
+
 // Rebuilds a record. Returns { match, expected, actual, bytes }.
 // workDir: an empty folder for the source (it is not deleted here).
 export async function rebuild(record, { workDir, repoUrl, runImpl = run, docker = 'docker', log = () => {} } = {}) {
@@ -139,6 +154,8 @@ export async function rebuild(record, { workDir, repoUrl, runImpl = run, docker 
   const srcDir = resolve(workDir, 'src');
   log(`Downloading ${record.source.repo} at commit ${record.source.commit}...`);
   await fetchSource(record, srcDir, { repoUrl, runImpl });
+  if (record.source.edits) log(`Making the ${record.source.edits.length} change(s) written in the record...`);
+  applyEdits(record, srcDir);
   // A .wasm committed in the source at the output path must not count as built: remove it first.
   rmSync(resolve(srcDir, record.build.output), { force: true });
   for (const step of record.build.install) {

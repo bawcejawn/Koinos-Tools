@@ -37,6 +37,7 @@ How it is made:
 ```sh
 npm run contract-audit -- build --code <folder fetch-code.js wrote>
 npm run contract-audit -- add --wasm <built.wasm> --abi <abi.json>   # a contract newer than chain memory
+npm run contract-audit -- add --wasm <built.wasm> --abi <abi.json> --at <block>   # new code for a contract it holds
 npm run contract-audit -- check
 ```
 
@@ -49,6 +50,8 @@ console.log(describeFamily(familyOf(index, { address: '1KD9Es7LBBjA1FY3ViCgQJ7e6
 `add` is for a contract put on mainnet after the last whole-chain read, whose code we can build ourselves: the
 built wasm's fingerprint must have a source verification record with its mainnet address, and the watch list must
 hold that address with the same fingerprint. It is kept in `data/later.json` until chain memory reaches it.
+For an upgrade of a contract chain memory already holds, `--at` gives the block the new code was read at: the address
+moves from its old code to the new one, and stays there until chain memory has read past that block.
 
 Used by: the upgrades page ("Sealed": `neverUpgrades`), the wallet safety scanner (what held tokens' and unknown spenders' code can do), the token report card
 ("Powers" line, known code), contract diff ("What it is" per version), the known contracts page (any mainnet

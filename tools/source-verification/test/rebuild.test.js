@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { dockerArgs, readOutput, rebuild, run, safeCaFile } from '../src/node/rebuild.js';
+import { applyEdits, dockerArgs, readOutput, rebuild, run, safeCaFile } from '../src/node/rebuild.js';
 import { goodRecord } from './helpers.js';
 
 const WASM = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
@@ -226,4 +226,34 @@ test('readOutput: refuses links that point outside the source, folders and huge 
     return;
   }
   assert.throws(() => readOutput(record('build/link.wasm'), src), /outside the source folder/);
+});
+
+test('source.edits: the change is made before the build, exactly once, and only inside the source', async (t) => {
+  const { dir, commit } = sourceRepo(t, { 'contract/index.ts': 'a = 1;\nb = 2;\nb = 2;\n' });
+  const build = (edits) => {
+    let seen = null;
+    const { runImpl } = fakeRunner((src) => {
+      seen = readFileSync(join(src, 'contract/index.ts'), 'utf8');
+      mkdirSync(join(src, 'contract/build'), { recursive: true });
+      writeFileSync(join(src, 'contract/build/out.wasm'), WASM);
+    });
+    const record = recordFor(commit);
+    record.source.edits = edits;
+    return rebuild(record, { workDir: tempDir(t, 'sv-work-'), repoUrl: pathToFileURL(dir).href, runImpl }).then((r) => ({ ...r, seen }));
+  };
+  const good = await build([{ file: 'contract/index.ts', find: 'a = 1;', replace: 'a = $&3;' }]);
+  assert.equal(good.match, true);
+  assert.equal(good.seen, 'a = $&3;\nb = 2;\nb = 2;\n', 'put in as plain text, no special signs');
+  await assert.rejects(build([{ file: 'contract/index.ts', find: 'b = 2;', replace: 'b = 3;' }]), /2 times, not once/);
+  await assert.rejects(build([{ file: 'contract/index.ts', find: 'c = 2;', replace: 'b = 3;' }]), /0 times, not once/);
+  await assert.rejects(build([{ file: 'contract/none.ts', find: 'c', replace: 'd' }]), /not in the source/);
+});
+
+test('applyEdits refuses a file that is a link out of the source folder', (t) => {
+  const outside = tempDir(t, 'sv-out-');
+  writeFileSync(join(outside, 'x.ts'), 'secret');
+  const src = tempDir(t, 'sv-src-');
+  try { symlinkSync(join(outside, 'x.ts'), join(src, 'x.ts')); } catch { return; } // Windows without the right
+  assert.throws(() => applyEdits({ source: { edits: [{ file: 'x.ts', find: 'secret', replace: 'y' }] } }, src), /Refused/);
+  assert.equal(readFileSync(join(outside, 'x.ts'), 'utf8'), 'secret');
 });

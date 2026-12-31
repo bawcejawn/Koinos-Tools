@@ -18,6 +18,10 @@ import { abis, addr, call, hex, node, registry, tx } from '../tools/tx-explainer
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const files = Object.fromEntries(Object.entries(SITE_FILES).map(([key, path]) => [key, json(`site/${path}`)]));
 const index = json('tools/chain-memory/data/mainnet/contract-index.json');
+// Contracts upgraded since our last read of the whole chain run what a person read on chain later (watch list, code audit).
+const now = new Map([...files.watchlist.contracts.filter((c) => c.group === 'system').map((c) => [c.address, c.known.codeSha256]),
+  ...files.codeAudit.families.filter((f) => f.seenAt).flatMap((f) => f.addresses.map((a) => [a, f.codeSha256]))]);
+const systems = new Set(files.watchlist.contracts.filter((c) => c.known?.system).map((c) => c.address));
 const families = new Map(files.codeAudit.families.map((f) => [f.codeSha256, f]));
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 const BUN = '1AzD8atS6Y7kg9BNpfvzMiZ2gpRigi6Anc';
@@ -29,7 +33,7 @@ const memory = new Map();
 function put(address, codeSha256, token, flags) {
   const f = families.get(codeSha256);
   const s = f?.switches ?? {};
-  chain.contracts[address] = { codeSha256, system: f?.kind === 'system', flags: flags ?? { call: s.authorizesCallContract, transaction: s.authorizesTransactionApplication, upload: s.authorizesUploadContract } };
+  chain.contracts[address] = { codeSha256, system: f?.kind === 'system' || systems.has(address), flags: flags ?? { call: s.authorizesCallContract, transaction: s.authorizesTransactionApplication, upload: s.authorizesUploadContract } };
   if (token) chain.tokens[address] = { ...token, balances: {}, allowances: {} };
   return address;
 }
@@ -40,7 +44,7 @@ for (const c of index.contracts) {
   const listed = files.tokenList.tokens.some((t) => t.address === c.address) || files.tokenList.lookalikes.some((l) => l.address === c.address);
   if (n >= 2 && !listed) continue;
   perFamily.set(c.codeSha256, n + 1);
-  put(c.address, c.codeSha256, c.token);
+  put(c.address, now.get(c.address) ?? c.codeSha256, c.token);
   memory.set(c.address, { codeSha256: c.codeSha256, uploads: c.uploads });
   subjects.add(c.address);
 }
@@ -111,6 +115,17 @@ test('a reported scam is a danger on every page, whatever it is; cancelling its 
     assert.equal(r.mood, 'bad');
     if (r.held) for (const level of [r.held.level, r.use.verdict.level]) assert.equal(level, 'danger');
   }
+});
+
+test('KOIN runs the code of the December 2026 vote, and every page knows it: no warning anywhere', () => {
+  const r = answers.get(KOIN);
+  assert.equal(chain.contracts[KOIN].codeSha256.slice(0, 8), '7b10301a');
+  assert.equal(r.contract.changedSinceVerified, false);
+  assert.equal(r.contract.changedSinceChecked, false);
+  assert.equal(r.contract.verified?.edited, true, 'and the record says it is not the public source alone');
+  assert.equal(r.safety.level, 'ok');
+  for (const level of [r.use.verdict.level, r.book.verdict.level, r.held.level]) assert.ok(['ok', 'info'].includes(level), level);
+  for (const f of [...r.use.findings, ...r.book.findings]) assert.doesNotMatch(f.text, /different code|changed its code/);
 });
 
 test('"cancel" on a reported token still warns: it runs that token\'s code', async () => {

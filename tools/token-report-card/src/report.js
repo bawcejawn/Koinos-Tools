@@ -29,7 +29,7 @@ import { MAINNET as LP_MAINNET, readAfpPool } from '../../liquidity-positions/sr
 import { readKoindxPair, readKoindxReserves, rpc as quoteRpc } from '../../swap-quote/src/chain.js';
 import { MAINNET as QUOTE_MAINNET } from '../../swap-quote/src/venues.js';
 import { addressBytes, mapLimit } from '../../upgrade-transparency/src/upgrades.js';
-import { describeFamily, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, setUpSeen } from '../../contract-audit/src/lookup.js';
+import { describeFamily, mintsByChain, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, setUpSeen } from '../../contract-audit/src/lookup.js';
 import { pairsWith, SITE_PATH as PAIRS_PATH, validatePairs } from '../../known-contracts/src/koindx-pairs.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { plainText } from '../../kit/src/text.js'; // the warnings repeat the token's own symbol
@@ -273,6 +273,8 @@ export function powersReason(contract, launch, { auditLoaded = true, info = null
       return { id: 'powers', level: 'good', title: 'Powers: no more coins can ever be made', detail: 'Its code made all its coins once, at launch, and refuses to mint again ("the token supply is already minted"). No pause or block found.' };
     }
   }
+  // KOIN's own code at some other address (KOIN itself is a system contract, answered above): only the chain could mint there.
+  if (mintsByChain(family)) return { id: 'powers', level: 'warn', noTop: true, title: 'Powers: its supply can\'t be fully confirmed', detail: 'It is a copy of a Koinos system token\'s code. We have not seen how it was set up, so don\'t treat its supply as certain.' };
   if (mintsByClaims(family) && !(family.hidden ?? []).length && !(family.powers ?? []).some((p) => p.level === 'watch')) {
     return { id: 'powers', level: 'info', title: 'Powers: more coins only through its airdrops', detail: 'Its supply grows when wallets claim its fixed airdrops, and in no other way: its mint always fails. No pause or block found.' };
   }

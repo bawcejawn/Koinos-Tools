@@ -252,6 +252,109 @@
     "info": "once",
     "upgrade": "never"
    }
+  },
+  {
+   "codeSha256": "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45",
+   "members": 1,
+   "addresses": [
+    "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
+   ],
+   "tokens": 1,
+   "symbols": [
+    "KOIN"
+   ],
+   "upgraded": 1,
+   "name": "KOIN system token",
+   "kind": "system",
+   "confidence": "known",
+   "namedBy": "code",
+   "project": "Koinos",
+   "source": [
+    {
+     "name": "Koinos Tools source verification",
+     "url": "https://koinos-tools.pages.dev/source-verification/?sha=7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45"
+    }
+   ],
+   "codeRead": true,
+   "size": 65250,
+   "abi": "abis/7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45.json",
+   "methods": [
+    "allowance",
+    "approve",
+    "authorize",
+    "balance_of",
+    "burn",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "mint",
+    "name",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "uses": [],
+   "abiMethods": [
+    "allowance",
+    "approve",
+    "balance_of",
+    "burn",
+    "decimals",
+    "get_allowances",
+    "get_info",
+    "mint",
+    "name",
+    "symbol",
+    "total_supply",
+    "transfer"
+   ],
+   "hidden": [],
+   "unanswered": [],
+   "unnamed": 3,
+   "switches": {
+    "authorizesCallContract": true,
+    "authorizesTransactionApplication": true,
+    "authorizesUploadContract": true
+   },
+   "powers": [
+    {
+     "id": "mint",
+     "level": "note",
+     "words": "No person can make coins: its mint refuses everyone but the chain itself, which makes them as rewards for new blocks.",
+     "functions": [
+      "mint"
+     ]
+    },
+    {
+     "id": "burn",
+     "level": "note",
+     "words": "Coins can be burned (destroyed).",
+     "functions": [
+      "burn"
+     ]
+    },
+    {
+     "id": "system-upgrade",
+     "level": "note",
+     "words": "A Koinos system contract: only a governance vote of the block producers can replace its code.",
+     "functions": []
+    },
+    {
+     "id": "upgraded",
+     "level": "note",
+     "words": "Its code was replaced at least once.",
+     "functions": []
+    }
+   ],
+   "guards": [
+    "governance"
+   ],
+   "level": "note",
+   "summary": "The KOIN token itself, part of Koinos. New KOIN is made only by the chain, as rewards for new blocks.",
+   "facts": {
+    "mint": "chain"
+   },
+   "seenAt": 42388499
   }
  ]
 }
