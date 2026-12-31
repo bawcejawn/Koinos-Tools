@@ -440,3 +440,34 @@ test('station notices: announced code with its date, and a check that did not fi
   for (const upgradeLevel of ['upgradeable', 'sealed']) assert.deepEqual(stationNotices({ upgradeLevel, upgrade, allowanceWarning: '' }), []);
   assert.deepEqual(stationNotices(null), []);
 });
+
+test('paused Vortex bridge tokens: warned on the price card, the owner to-do and the price review, never suggested', async () => {
+  const { pausedBridgeNote, pausedBridgeToken, priceCard: card, ownerTodo: todo, ownerReview: review } = await import('../src/mana-sponsor.js');
+  const { MAINNET_TOKENS: T, DEFAULT_PRICES: P } = await import('../src/sponsor.js');
+  assert.deepEqual(pausedBridgeToken(T.vUSDT), { symbol: 'vUSDT', real: 'USDT' });
+  assert.equal(pausedBridgeToken(T.vUSDC).real, 'USDC');
+  assert.equal(pausedBridgeToken('17t977jJZ7DYKPQsjqtStbpvmde1DditXW'), null);
+  assert.equal(pausedBridgeNote('1AnyOtherToken'), '');
+  assert.match(pausedBridgeNote(T.vUSDT), /Vortex bridge.*paused since December 12, 2026.*USDT/);
+  const row = { token: T.vUSDT, active: true, price1d: 3_000_000n, price7d: 20_000_000n, price30d: 75_000_000n, bigPer1000: 0n, bigMinMana: 0n, maxPerPurchase: 0n };
+  assert.ok(card(row, { symbol: 'vUSDT', decimals: 8 }).notes.some((n) => /⚠️ vUSDT comes from the Vortex bridge/.test(n)));
+  assert.ok(!card({ ...row, token: '1Other' }, { symbol: 'UP', decimals: 8 }).notes.some((n) => /Vortex/.test(n)));
+  const rules = { keepMana: 0n };
+  const prices = todo({ rc: 0n, rules, prices: [row] }).find((t) => t.job === 'prices');
+  assert.equal(prices.done, false);
+  assert.match(prices.text, /on sale in vUSDT, a token of the paused Vortex bridge.*Not on sale/);
+  assert.equal(todo({ rc: 0n, rules, prices: [{ ...row, active: false }] }).find((t) => t.job === 'prices').done, false);
+  assert.equal(todo({ rc: 0n, rules, prices: [{ ...row, token: '1Other' }] }).find((t) => t.job === 'prices').done, true);
+  const a = { token: T.vUSDC, ...P, max_per_purchase: 0n, active: true };
+  assert.match(review('set_price', a, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Warning: vUSDC comes from the Vortex bridge.*untick On sale/);
+  assert.doesNotMatch(review('set_price', { ...a, active: false }, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Warning/);
+});
+
+test('the page never fills in or suggests vUSDT or vUSDC', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../../../site/mana-sponsor/app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../../site/mana-sponsor/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /value = MAINNET_TOKENS\.vUSD/);
+  assert.doesNotMatch(app + html, /for example[^.]*vUSD/);
+  assert.match(app, /pausedBridgeNote\(token\)/);
+});

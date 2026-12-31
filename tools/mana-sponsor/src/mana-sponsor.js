@@ -2,7 +2,18 @@
 // sign" box. Pure functions (no DOM, no network), tested in Node and used by site/mana-sponsor/app.js.
 
 import { formatAmount } from '../../token-launch/src/settings.js';
-import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, manaText, openWeek, planPrice, priceFor, senderStatus, UPGRADE_CODES } from './sponsor.js';
+import { ADDRESS, DAY_MS, FEE_BPS, FEE_TO, HOUR_MS, limitToday, MAINNET_TOKENS, manaText, openWeek, planPrice, priceFor, senderStatus, UPGRADE_CODES } from './sponsor.js';
+
+// vUSDT and vUSDC come from the Vortex bridge, hacked on 2026-12-10 and paused on Koinos since 2026-12-12: they can't
+// be turned back into USDT or USDC now, so the page never suggests them and warns an owner who takes them.
+const PAUSED_BRIDGE = Object.freeze({ [MAINNET_TOKENS.vUSDT]: { symbol: 'vUSDT', real: 'USDT' }, [MAINNET_TOKENS.vUSDC]: { symbol: 'vUSDC', real: 'USDC' } });
+/** { symbol, real } when the token is one of the paused Vortex bridge's (mainnet), else null. */
+export const pausedBridgeToken = (address) => PAUSED_BRIDGE[String(address ?? '').trim()] ?? null;
+/** The plain-words warning for a paused bridge token, or '' for any other token. */
+export function pausedBridgeNote(address) {
+  const b = pausedBridgeToken(address);
+  return b ? `${b.symbol} comes from the Vortex bridge, which was hacked and has been paused since December 12, 2026: it can't be turned back into ${b.real} now, so it may be worth nothing.` : '';
+}
 
 const when = (ms) => `${new Date(Number(ms)).toISOString().replace('T', ' ').slice(0, 16)} UTC`;
 /** The same moment on the reader's own clock: "Fri, Dec 25, 4:30 PM your time". */
@@ -98,6 +109,7 @@ export function priceCard(p, token) {
   const notes = [];
   if (p.bigPer1000 > 0n) notes.push(`Big upload: ${money(p.bigPer1000, token)} per 1,000 Mana (at least ${mana(p.bigMinMana)})`);
   if (p.maxPerPurchase > 0n) notes.push(`At most ${money(p.maxPerPurchase, token)} a purchase`);
+  if (pausedBridgeToken(p.token)) notes.push(`⚠️ ${pausedBridgeNote(p.token)}`);
   return { title: `Pay with ${token?.symbol || p.token}`, active: p.active, tiles, notes };
 }
 
@@ -208,12 +220,15 @@ export function ownerTodo({ rc = 0n, rules, prices = [], open } = {}) {
   const keep = rules?.keepMana ?? 0n;
   const spare = rc > keep ? rc - keep : 0n;
   const selling = prices.filter(isSelling).length;
+  const paused = prices.filter((p) => isSelling(p) && pausedBridgeToken(p.token)).map((p) => pausedBridgeToken(p.token).symbol);
   const apps = open?.targets?.length ?? 0;
   return [
     spare > 0n
       ? { done: true, job: 'koin', text: `${manaShort(spare)} ready to give away (it keeps ${manaShort(keep)}). More KOIN in the station = more Mana a day.` }
       : { done: false, job: 'koin', text: `Put KOIN in the station: it has ${mana(rc)} and keeps ${mana(keep)}, so it can pay for nothing yet. 1 KOIN gives up to 1 Mana.` },
-    selling
+    paused.length
+      ? { done: false, job: 'prices', text: `Your plans are on sale in ${paused.join(' and ')}, a token of the paused Vortex bridge: it can't be turned back into dollars now. Set those prices to Not on sale, and sell in another token.` }
+      : selling
       ? { done: true, job: 'prices', text: `Selling plans in ${selling === 1 ? 'one token' : `${selling} tokens`}.` }
       : { done: false, job: 'prices', text: 'Set prices to sell plans (Prices, below). Until then nobody can buy one.' },
     open?.on
@@ -341,6 +356,7 @@ export function ownerReview(kind, a, { station, token } = {}) {
       lines.push(`Prices in ${token?.symbol || a.token}, per 1,000 Mana a day: 1 day ${money(a.price_1d, token)}, 7 days ${money(a.price_7d, token)}, 30 days ${money(a.price_30d, token)}.`);
       lines.push(`Big upload: ${money(a.big_per_1000, token)} per 1,000 Mana, at least ${mana(a.big_min_mana)}. Most per purchase: ${a.max_per_purchase > 0n ? money(a.max_per_purchase, token) : 'no limit'}.`);
       lines.push(a.active === false ? 'Not on sale.' : 'On sale. Counts only for new purchases.');
+      if (a.active !== false && pausedBridgeToken(a.token)) lines.push(`Warning: ${pausedBridgeNote(a.token)} Pick another token, or untick On sale.`);
       break;
     case 'set_rules': {
       const r = a.rules;
