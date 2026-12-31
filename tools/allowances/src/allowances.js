@@ -200,7 +200,8 @@ export async function assertExact64() {
 /**
  * Lists every allowance `owner` has given on one token, with get_allowances (KCS-4), page by page.
  * Returns { supported, allowances: [{ spender, value (BigInt) }], complete, named }. named is false when the answer
- * did not say whose list it is (KCS-4 says it must): an empty one then proves nothing.
+ * did not say whose list it is (KCS-4 says it must; KOIN and VHP do, read 2026-12-31): an empty one then proves
+ * nothing. garbled: true when the answer could not be read as a list: never the same as "has no allowances".
  * supported is false when the token has no get_allowances (it then has no allowances to cancel,
  * or keeps them in a way this tool cannot read). Allowances already set to 0 are left out.
  */
@@ -217,8 +218,8 @@ export async function listAllowances(provider, token, owner, { pageSize = LIMITS
       ({ result } = await contract.functions.getAllowances({ owner, start, limit: pageSize, descending: false }));
     } catch (error) {
       if (isNoAnswer(error)) throw error;
-      // It refused, or its answer can't be read as a list.
-      return { supported: false, allowances: [], complete: true, reason: String(error.message).slice(0, 200) };
+      // It refused (it has no such list), or it said something that is not a list (garbled: that is no answer at all).
+      return { supported: false, allowances: [], complete: true, reason: String(error.message).slice(0, 200), ...(!(error instanceof ChainAnswer) && { garbled: true }) };
     }
     if (result?.owner && result.owner !== owner) {
       return { supported: false, allowances: [], complete: true, reason: 'the token answered for a different owner' };
@@ -445,6 +446,7 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
       const listed = new Set(allowances.allowances.map((a) => a.spender));
       const spenders = askEach && !(allowances.supported && allowances.named) ? [...(past?.spenders ?? [])].filter((x) => !listed.has(x)) : [];
       const wellKnown = !allowances.supported && knownTokens.includes(address);
+      const unsure = allowances.garbled || (allowances.supported && !allowances.named);
       const asked = spenders.length && !wellKnown ? await askAllowances(provider, address, owner, spenders.slice(0, max.askedSpenders), { waits: max.retryWaitsMs }) : null;
       for (const { spender, value } of [...allowances.allowances, ...(asked?.allowances ?? [])]) {
         result.rows.push({ token: info, spender, value, unlimited: value === UNLIMITED });
@@ -456,7 +458,8 @@ export async function checkWallet(provider, owner, { knownTokens = [], extraToke
       // A well-known token (KOIN, VHP) always has get_allowances: if it says no, the node failed.
       if (wellKnown) result.failed.push({ address, message: `the node could not list allowances (${allowances.reason})` });
       else if (asked?.unanswered) continue; // said above: trying again may help
-      else if (askedAll || (allowances.supported && !asked)) result.checked.push(asked ? { ...info, asked: true } : info);
+      else if (askedAll || (allowances.supported && !unsure)) result.checked.push(asked ? { ...info, asked: true } : info);
+      else if (unsure && !past) result.failed.push({ address, message: 'the token did not give a clear answer about who may spend it' });
       else result.unsupported.push(info);
     } catch (error) {
       result.failed.push({ address, message: plain(error) });

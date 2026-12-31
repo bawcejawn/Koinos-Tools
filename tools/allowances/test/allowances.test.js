@@ -8,7 +8,7 @@ import {
   MAINNET_CHAIN_ID, MAX_REVOKES_IN_ONE_GO, MAX_REVOKES_PER_TX, UNLIMITED, assertNetwork, buildRevokeOperations, checkWallet, coverageGaps, describeError,
   findApprovedTokens, formatAmount, isAddress, listAllowances, readTokenInfo, revokeAllowances, revokeBatches, revokeInBatches, verifyTransaction,
 } from '../src/allowances.js';
-import { checkAccountAllowances } from '../src/sealed.js';
+import { checkAccountAllowances, assertNoAllowances, checkSetupAccount } from '../src/sealed.js';
 
 // Everything here runs against a fake node in memory. Keys are random, made at run time.
 const newAddress = () => new Signer({ privateKey: randomBytes(32) }).getAddress();
@@ -684,4 +684,34 @@ test('allowance page (review): each batch starts its step afresh, and a batch th
   assert.match(app, /const maybeSent = Boolean\(error\?\.unconfirmed\) \|\| step === 'confirm';/);
   assert.match(app, /pick\.disabled = state\.busy \|\| !canRevoke\(\);/);
   assert.match(app, /button\.disabled = state\.busy \|\| !canRevoke\(\);/);
+});
+
+test('a garbled or nameless list is never "no allowances": not on the page, not before a set-up (review N1, N2, N5)', async () => {
+  const [owner, token, s1] = Array.from({ length: 3 }, newAddress);
+  const event = await approveEvent(token, owner, s1);
+  const make = (reply, events = []) => {
+    const node = fakeNode({ tokens: { [token]: { symbol: 'UP' } }, history: { [owner]: events } });
+    const real = node.readContract;
+    node.readContract = async (op) => {
+      if (ENTRY[op.entry_point] === 'getAllowances') return { result: utils.encodeBase64url(Uint8Array.from(reply)) };
+      if (ENTRY[op.entry_point] === 'allowance') throw new Error('unknown entry point');
+      return real(op);
+    };
+    return node;
+  };
+  const deps = { readNonce: async () => 0 };
+  for (const [what, reply] of [['cut off', [0x12, 0x05, 0x01]], ['no owner', []]]) {
+    const typed = await checkWallet(make(reply), owner, { extraTokens: [token], askEach: true });
+    assert.deepEqual([typed.checked.length, coverageGaps(typed).any], [0, true], what);
+    // An approval in the history that can't be read: nobody to ask about, so still a gap.
+    const unread = await checkWallet(make(reply, [[{ ...event, data: '!!' }]]), owner, { askEach: true });
+    assert.deepEqual([unread.checked.length, coverageGaps(unread).any], [0, true], what);
+    await assert.rejects(checkSetupAccount(make(reply), owner, { tokens: [token], deps }), /Could not check every allowance/, what);
+    await assert.rejects(assertNoAllowances(make(reply), owner, [token]), /Could not read the allowances/, what);
+  }
+  // A clear, empty answer passes all of them.
+  const clear = () => fakeNode({ tokens: { [token]: { symbol: 'UP' } }, history: { [owner]: [] } });
+  assert.equal(coverageGaps(await checkWallet(clear(), owner, { extraTokens: [token], askEach: true })).any, false);
+  await checkSetupAccount(clear(), owner, { tokens: [token], deps });
+  await assertNoAllowances(clear(), owner, [token]);
 });

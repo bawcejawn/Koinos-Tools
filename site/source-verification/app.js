@@ -134,7 +134,7 @@ function showResult(result) {
     say(el.verdict, 'Not verified: this contract\'s code has changed since it was verified.', 'bad');
     for (const e of result.earlier) row(list, 'Verified before as', e.name);
     el.details.append(list);
-    el.details.append(node('p', 'Its owner uploaded new code. Nobody has published the source for the new code yet.'));
+    el.details.append(node('p', result.system ? 'Block producers voted in new code for it. We have not found public source that makes this code.' : 'Its owner uploaded new code. Nobody has published the source for the new code yet.'));
   } else {
     say(el.verdict, 'Not verified: there is no public source on file for this code.', 'bad');
     el.details.append(node('p', 'That does not mean it is bad, only that nobody can check what it does. If it is your contract, see "Get your contract verified" below.'));

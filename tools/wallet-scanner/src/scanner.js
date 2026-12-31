@@ -257,7 +257,8 @@ export async function readTokenInfo(url, token, options) {
 /**
  * Every allowance `owner` has given on one token (KCS-4 get_allowances), page by page.
  * Returns { supported, allowances: [{ spender, value }], complete, named, reason? }. named is false when the answer did
- * not say whose list it is (KCS-4 says it must): an empty one then proves nothing. supported is false
+ * not say whose list it is (KCS-4 says it must): an empty one then proves nothing. garbled: true when the answer could
+ * not be read as a list. supported is false
  * when the token has no get_allowances (the node answered with an error). Zero allowances are left out.
  */
 export async function listAllowances(url, token, owner, { pageSize = LIMITS.allowancePage, maxPages = LIMITS.allowancePages, ...options } = {}) {
@@ -280,7 +281,7 @@ export async function listAllowances(url, token, owner, { pageSize = LIMITS.allo
       answer = decodeFields(raw);
       entries = (answer[2] ?? []).map((entry) => (entry instanceof Uint8Array ? decodeFields(entry) : null));
     } catch {
-      return { supported: false, allowances: [], complete: true, reason: 'the token sent an answer that is not a list' };
+      return { supported: false, allowances: [], complete: true, garbled: true, reason: 'the token sent an answer that is not a list' };
     }
     if (answer[1]?.[0] && !sameBytes(answer[1][0], ownerBytes)) {
       return { supported: false, allowances: [], complete: true, reason: 'the token answered for a different owner' };
@@ -1009,7 +1010,9 @@ export async function scanWallet({ url, owner, network = 'mainnet', files = {}, 
         t.allowances = { ...t.allowances, allowances: [...t.allowances.allowances, ...asked.allowances] };
         if (asked.unanswered) failed.push({ what: `every approval you gave on ${t.symbol || address}`, message: String(asked.unanswered?.message ?? asked.unanswered).slice(0, 200), address, retry: true });
         if (!asked.answered || unread || ask.length > max.askedSpenders) failed.push({ what: `every approval you gave on ${t.symbol || address}`, message: 'You approved an app on this token before, and the token does not say who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.', address });
-      } else if (!t.allowances.supported && base.includes(address)) failed.push({ what: `allowances on ${t.symbol}`, message: t.allowances.reason, address });
+      } else if (t.allowances.garbled || (base.includes(address) && !(t.allowances.supported && t.allowances.named))) {
+        failed.push({ what: `allowances on ${t.symbol || address}`, message: t.allowances.reason ?? 'the token did not say whose list it gave', address });
+      }
     } catch (error) {
       failed.push({ what: `allowances on ${t.symbol || 'token'} (${address})`, message: String(error?.message ?? error).slice(0, 200), address, retry: !(error instanceof NodeSaid) });
     }

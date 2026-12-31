@@ -716,6 +716,7 @@ export function verdictOf(findings, count, alreadySigned) {
   const what = `${count} operation${count === 1 ? '' : 's'}`;
   if (worst === 'danger') return { level: 'danger', text: `${alreadySigned ? 'Danger' : 'Do not sign this until you understand it'}: ${n} serious warning${n === 1 ? '' : 's'} (${what}).` };
   if (worst === 'warning') return { level: 'warning', text: `Read the warning${n === 1 ? '' : 's'} first: ${n} thing${n === 1 ? '' : 's'} to check (${what}).` };
+  if (findings.some((x) => x.text === VOTED_CODE)) return { level: 'ok', text: `Nothing worrying found (${what}), but it runs new Koinos code we have not read yet. Still check the amounts and addresses below.` };
   return { level: 'ok', text: `Nothing worrying found (${what}). Still check the amounts and addresses below.` };
 }
 

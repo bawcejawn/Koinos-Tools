@@ -831,3 +831,19 @@ test('the system contracts whose new code we have not read are said to be unread
     assert.match(line.detail, /We have not read this version yet/);
   }
 });
+
+test('a list that can not be read is a gap, even on a token this wallet only received (review N1)', async () => {
+  for (const [token, reply] of [[XYZ, [0x12, 0x05, 0x01]], [KOIN, [0x12, 0x05, 0x01]], [KOIN, []]]) {
+    const chain = quietChain();
+    chain.contracts[XYZ] = oneKey('xyz');
+    chain.tokens[XYZ] = { symbol: 'UP', decimals: 8, balances: { [W]: 5 } };
+    chain.history[W] = history(W, [sentTx(PLAIN, { calls: [XYZ], events: [transferEvent(XYZ, PLAIN, W)] })]);
+    const node = fakeNode(chain);
+    const r = await scanWallet({ url: URL_, owner: W, files, fetchFn: async (url, init) => {
+      const { params } = JSON.parse(init.body);
+      return params?.contract_id === token && params.entry_point === ENTRY.getAllowances ? { ok: true, status: 200, json: async () => ({ result: { result: Buffer.from(reply).toString('base64url') } }) } : node(url, init);
+    } });
+    assert.equal(healthScore(r.findings).complete, false, token);
+    assert.ok(r.findings.some((f) => f.kind === 'failed' && f.address === token), token);
+  }
+});
