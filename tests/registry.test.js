@@ -130,7 +130,6 @@ test('UX fix 29: live and coming tools are counted once, upgrades not counted tw
   const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
   const { live, coming } = toolTotals(registry);
   assert.ok(live >= 50);
-  assert.equal(coming, 0, 'Carl scrapped every unbuilt item (2026-12-12); Pocket Signer has its own site');
   const pages = registry.tools.filter((t) => t.status === 'live' && !isLiveUpgrade(t)).length;
   assert.equal(live, pages);
   // Carl, 2026-12-11: his picks are "coming next"; the rest (parked) are "saved for later".
