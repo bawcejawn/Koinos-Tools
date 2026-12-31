@@ -13,7 +13,7 @@ square roots, so the same gems and drops score the same on every phone. That mak
 
 **How it was tuned.** Simple robot players played many boards. The first rules paid for speed: dropping anywhere, fast, beat careful play.
 So a chain now counts only gems that were joined a moment ago, a full tray costs points and two seconds, and points grow more slowly
-than the gems. At the same speed (one drop in two thirds of a second) a robot that looks ahead scores about 1.5 times a robot that drops
+than the gems. At the same speed (one drop in two thirds of a second) a robot that looks ahead scores about 1.2 to 1.5 times a robot that drops
 anywhere. Everybody still sees big gems, so a first game feels good.
 
 **The magnet.** Carl asked for the next level (2026-12-31): more fun, nothing more to learn. Joins fill a meter by themselves, and a full
