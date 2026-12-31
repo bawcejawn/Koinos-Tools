@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { TimeoutProvider } from '../../../koilib-fixes/src/index.js';
 import { assertNetwork, parseNodeUrl } from '../../../allowances/src/allowances.js';
 import {
-  assertRecord, buildIndex, checkContract, looksLikeWasm, sha256Hex, sourceLinks,
+  assertRecord, buildIndex, checkContract, hasEdits, looksLikeWasm, sha256Hex, sourceLinks,
 } from '../verify.js';
 import { rebuild } from './rebuild.js';
 
@@ -94,7 +94,7 @@ export async function main(argv, { print = console.log, dir = RECORDS_DIR } = {}
         print(`Code fingerprint: ${result.codeSha256}`);
         if (result.status === 'verified') {
           const links = sourceLinks(result.record);
-          print(`VERIFIED: ${result.record.name}, built from ${links.commit}`);
+          print(`VERIFIED: ${result.record.name}, built from ${links.commit}${hasEdits(result.record) ? ', plus the small change written in its record (not published by the project)' : ''}`);
         } else if (result.status === 'changed') {
           print('NOT VERIFIED: this contract was verified before, but its code has changed since.');
         } else {

@@ -200,7 +200,13 @@ test('a watched contract whose code changed is flagged in the explanation', asyn
   const chain = { contracts: { [KOIN]: { codeSha256: hex('changed'), system: true, flags: {} } }, tokens: {} };
   const t = tx(A, [await call('koin', KOIN, 'transfer', { from: A, to: B, value: '1' })]);
   const r = await explainTransaction({ transaction: t }, online(chain));
-  assert.ok(r.findings.some((f) => f.level === 'warning' && /changed its code since it was last checked/.test(f.text)));
+  // KOIN is a system contract: only a vote can give it new code. Said, but not as "changed with no notice".
+  assert.ok(r.findings.some((f) => f.level === 'info' && /Block producers voted in new code/.test(f.text)));
+  assert.ok(!r.findings.some((f) => /with no notice/.test(f.text)));
+  assert.match(r.verdict.text, /but it runs new Koinos code we have not read yet/);
+  chain.contracts[KOIN].system = false;
+  const other = await explainTransaction({ transaction: t }, online(chain));
+  assert.ok(other.findings.some((f) => f.level === 'warning' && /changed its code since it was last checked/.test(f.text)));
 });
 
 test('loadAbiRegistry reads the registry and its files, and refuses a damaged one', async () => {

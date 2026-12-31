@@ -262,14 +262,15 @@ test('one wallet connection for the whole site', { timeout: 5 * 60_000 }, async 
   await t.test('wallet scanner: a busy node gives one calm "scan again" line, not orange findings', async () => {
     busy = 'busy';
     const { page } = await open(`wallet-scanner/?address=${a1}`); // a link with an address scans by itself
-    await page.waitForSelector('#findings li', { timeout: 120_000 });
-    const text = await page.innerText('#findings');
+    await page.waitForSelector('#missing-findings li', { timeout: 120_000 });
+    const text = await page.innerText('#missing');
     assert.match(text, /Not loaded/);
     assert.match(text, /2 checks did not load: the node did not answer/);
     assert.match(text, /not a problem with the wallet/);
     assert.doesNotMatch(text, /Look at this|Failed to fetch|Could not check token/);
     assert.match(await page.innerText('#verdict'), /did not finish\. Click Scan again/);
-    assert.equal(await page.locator('#findings button.scan-again').count(), 1);
+    assert.equal(await page.locator('#findings li').count(), 0, 'nothing to fix was found, and it is not said to be all clear');
+    assert.equal(await page.locator('#missing button.scan-again').count(), 1);
     await page.close();
   });
 });

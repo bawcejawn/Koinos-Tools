@@ -56,7 +56,7 @@ test('the published builds are checked the same way', async () => {
 });
 
 test('a check that could not be made gives no credit, and is not called a failed one', async () => {
-  for (const change of [(s) => { s.tokens[UP].noAllowances = true; }, (s) => { s.brokenBlocks = true; }]) {
+  for (const change of [(s) => { s.tokens[UP].noAllowances = true; }, (s) => { s.tokens[UP].namelessAllowances = true; }, (s) => { s.brokenBlocks = true; }]) {
     const state = await mainnetState();
     change(state);
     const real = fakeFetch(state);

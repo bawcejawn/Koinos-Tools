@@ -28,8 +28,8 @@ test('the shipped code checks are valid, and every "running today" claim has a r
   assert.equal(checks.standard, CODE_CHECKS_STANDARD);
   const index = read('site/source-verification/records/index.json');
   const verified = verifiedFromIndex(index);
-  // KOIN and the Fund: the public source rebuilds to the code mainnet runs today (CI rebuilds these
-  // records in Docker), so "builds different code" is proven by a rebuild anyone can repeat.
+  // KOIN and the Fund: the public source rebuilds to the code mainnet ran before the vote of December 2026,
+  // so "builds different code" is proven by a rebuild anyone can repeat.
   const watch = read('site/upgrade-transparency/watchlist.json');
   for (const [address, codeName] of [[KOIN, 'koin2'], [FUND, 'fund3']]) {
     const [, c] = Object.entries(checks.checks).find(([, x]) => x.codeName === codeName);
@@ -37,10 +37,11 @@ test('the shipped code checks are valid, and every "running today" claim has a r
     const record = read(`site/source-verification/records/${c.rebuilt}.json`);
     assert.equal(record.source.commit, checks.source.commit);
     assert.equal(record.build.workdir, c.workdir);
-    assert.deepEqual(record.deployments, [{ network: 'mainnet', address }]);
-    assert.equal(watch.contracts.find((w) => w.address === address).known.codeSha256, c.rebuilt, 'and it is the code mainnet runs today');
+    assert.match(record.name, /until December 2026/);
+    assert.equal(checks.checks[watch.contracts.find((w) => w.address === address).known.codeSha256].codeName, codeName, 'mainnet runs the voted code now');
   }
-  // None of the proposal codes is listed as verified.
+  // None of the proposal codes counts as public source: KOIN's has a record, but with a change nobody published.
+  assert.equal(index.records.find((r) => r.name === 'KOIN system token').edited, true);
   for (const s of Object.keys(checks.checks)) assert.equal(verified[s], undefined);
   const sources = loadSources();
   assert.equal(Object.keys(sources.checks.checks).length, 5);
@@ -75,7 +76,7 @@ test('plain words: verified, not in public source, not checked', () => {
   assert.equal(sourceStatus(sha('e'), sources), null);
   assert.equal(sourceStatus('junk', sources), null);
   const lines = sourceLines(sourceStatus(sha('b'), sources), { verified });
-  assert.match(lines[0], /^NOT found in public source\. The newest public source \(koinos\/koinos-contracts-as at aaaaaaa, contracts\/koin\) builds different code \(cccccccccccc…, which is the KOIN system token code running today\)\./);
+  assert.match(lines[0], /^NOT found in public source\. The newest public source \(koinos\/koinos-contracts-as at aaaaaaa, contracts\/koin\) builds different code \(cccccccccccc…, which is the code of KOIN system token\)\./);
   assert.match(lines[1], /checks that source does not: "claim must be called directly"/);
   assert.match(sourceLines(sourceStatus(sha('d'), sources))[0], /Matches public source/);
   assert.deepEqual(sourceLines(null), ['Not checked against public source yet.']);

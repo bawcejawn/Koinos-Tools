@@ -46,10 +46,11 @@ export function sourceStatus(sha, { verified = {}, checks = null } = {}) {
   return c ? { status: 'not-in-public-source', source: checks.source, ...c } : null;
 }
 
-// fingerprint -> name, from a source verification records index (only well-formed entries).
+// fingerprint -> name, from a source verification records index (only well-formed entries, and
+// only code from public source alone: an edited record is the source plus a change the project never published).
 export function verifiedFromIndex(index) {
   const out = {};
-  for (const r of index?.records ?? []) if (SHA.test(r?.codeSha256 ?? '') && typeof r.name === 'string') out[r.codeSha256] = r.name.slice(0, 80);
+  for (const r of index?.records ?? []) if (SHA.test(r?.codeSha256 ?? '') && typeof r.name === 'string' && r.edited !== true) out[r.codeSha256] = r.name.slice(0, 80);
   return out;
 }
 
@@ -60,7 +61,7 @@ export function sourceLines(status, { verified = {}, names = {} } = {}) {
   const commit = status.source.commit.slice(0, 7);
   const repo = status.source.repo.replace('https://github.com/', '');
   const today = verified[status.rebuilt];
-  const lines = [`NOT found in public source. The newest public source (${repo} at ${commit}, ${status.workdir}) builds different code (${status.rebuilt.slice(0, 12)}…${today ? `, which is the ${today} code running today` : ''}).`];
+  const lines = [`NOT found in public source. The newest public source (${repo} at ${commit}, ${status.workdir}) builds different code (${status.rebuilt.slice(0, 12)}…${today ? `, which is the code of ${today}` : ''}).`];
   if (status.extraMessages.length) lines.push(`The saved code has checks that source does not: ${status.extraMessages.map((m) => `"${m}"`).join(', ')}.`);
   if (status.note) lines.push(status.note);
   return lines;

@@ -1,0 +1,41 @@
+{
+  "standard": "koinos-source-verification/1",
+  "codeSha256": "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45",
+  "name": "KOIN system token",
+  "description": "The KOIN token on mainnet since December 2026: the public Koinos source plus one small change. When the Governance contract has too little Mana, its use is let through instead of refused. Sending, minting, burning and allowances did not change.",
+  "license": "MIT",
+  "source": {
+    "repo": "https://github.com/koinos/koinos-contracts-as",
+    "commit": "4fc33bbe0520a77a89619da1e9e6efe98e7c423c",
+    "edits": [
+      {
+        "file": "contracts/koin/assembly/Koin.ts",
+        "find": "    if (balanceObj.mana < args.value) {\n      // TODO: Improve log message?\n",
+        "replace": "    if (balanceObj.mana < args.value) {\n      if (Arrays.equal(args.account, System.getContractAddress(\"governance\")))\n        return new system_calls.consume_account_rc_result(true);\n\n      // TODO: Improve log message?\n"
+      }
+    ]
+  },
+  "build": {
+    "image": "node:20.18.1-bookworm@sha256:968ca0550acc7589a8b1324401ec6e39ace53b2c82d2aed3a278e9ff491c2b1c",
+    "workdir": "contracts/koin",
+    "install": [
+      [
+        "yarn",
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts"
+      ]
+    ],
+    "command": [
+      "yarn",
+      "build:release"
+    ],
+    "output": "contracts/koin/build/release/contract.wasm"
+  },
+  "deployments": [
+    {
+      "network": "mainnet",
+      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
+    }
+  ]
+}

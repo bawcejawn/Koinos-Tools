@@ -517,8 +517,9 @@ export function validateWatchlist(list) {
         errors.push(`${where}: known must be an object, or null before the first check`);
         return;
       }
-      onlyKeys(k, ['codeSha256', 'system', 'flags', 'checked'], `${where}.known`, errors);
+      onlyKeys(k, ['codeSha256', 'codeRead', 'system', 'flags', 'checked'], `${where}.known`, errors);
       if (!SHA256_HEX.test(String(k.codeSha256))) errors.push(`${where}: known.codeSha256 must be 64 lowercase hex characters`);
+      if (k.codeRead !== undefined && k.codeRead !== false) errors.push(`${where}: known.codeRead is only written as false (nobody here has read this code yet)`);
       if (typeof k.system !== 'boolean') errors.push(`${where}: known.system must be true or false`);
       checkFlags(k.flags, `${where}.known`, errors);
       if (!DATE.test(String(k.checked))) errors.push(`${where}: known.checked must be a date`);

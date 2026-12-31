@@ -106,7 +106,7 @@ export async function assertNoAllowances(provider, contract, tokens, { network =
         + 'sealed. That spender could take what people put in. Don\'t use this contract. Nothing was sent.');
     }
     const unreadable = !a.supported && (mustList.includes(token) || await d.answersAllowance(provider, token));
-    if (!a.complete || unreadable) {
+    if (!a.complete || unreadable || a.garbled || a.named === false) { // an answer that is unclear is not "none"
       throw new Error(`Could not read the allowances of this contract on ${token}, so it may have given one. Try another node; `
         + 'if it keeps failing, don\'t use this token here. Nothing was sent.');
     }

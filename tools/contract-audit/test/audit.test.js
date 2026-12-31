@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit, laterFamily, loadLater, loadNotes, repowerFamily, stillLater } from '../src/audit.js';
+import { abiEntryPoints, abiMethods, auditFamily, ABI_DIR, SITE_FILE, buildAudit, laterFamily, loadLater, loadNotes, repowerFamily, stillLater, withLater } from '../src/audit.js';
 import { describeFamily, familyOf, indexAudit, mintsByClaims, mintsOnce, neverUpgrades, noTaxes, validateAudit } from '../src/lookup.js';
 import { FACTS, NO_AUTHORIZE, POWERS, levelOf, powersOf } from '../src/powers.js';
 import { buildName, loadLists, namesFromLists } from '../src/names.js';
@@ -82,7 +82,7 @@ test('published build names skip generic file names', () => {
 test('names come from our own lists first: notes, verified source, templates, then lists by address', () => {
   const names = namesFromLists({ index: memory.index, lists: loadLists(), notes: new Map(), builds: [] });
   const koin = memory.index.contracts.find((c) => c.address === '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK').codeSha256;
-  assert.equal(names.get(koin).name, 'KOIN system token');
+  assert.equal(names.get(koin).name, 'KOIN system token (until December 2026)');
   assert.equal(names.get(koin).kind, 'system', 'the watch list fills in the kind the source record left out');
   const kc = read('site/token-list/mainnet.json').codeTemplates.find((t) => t.name === 'KoinCity token template');
   assert.equal(names.get(kc.codeSha256).name, 'KoinCity token template');
@@ -95,9 +95,12 @@ test('the saved code audit is valid, and covers every contract in chain memory e
   const index = indexAudit(audit);
   // Contracts newer than the last whole-chain read are added by hand from code we built (data/later.json).
   const later = stillLater(loadLater(), memory.index);
-  assert.equal(index.byAddress.size, memory.index.contracts.length + later.reduce((n, f) => n + f.members, 0));
-  for (const c of memory.index.contracts) assert.equal(index.byAddress.get(c.address).codeSha256, c.codeSha256, c.address);
-  assert.equal(audit.families.length, new Set(memory.index.contracts.map((c) => c.codeSha256)).size + later.length);
+  // One upgraded since (seenAt) has left the family of its old code.
+  const moved = new Map(later.flatMap((f) => f.addresses.map((a) => [a, f.codeSha256])));
+  const still = memory.index.contracts.filter((c) => !moved.has(c.address));
+  assert.equal(index.byAddress.size, still.length + moved.size);
+  for (const c of memory.index.contracts) assert.equal(index.byAddress.get(c.address).codeSha256, moved.get(c.address) ?? c.codeSha256, c.address);
+  assert.equal(audit.families.length, new Set(still.map((c) => c.codeSha256)).size + later.length);
   for (const f of later) assert.deepEqual(index.bySha.get(f.codeSha256)?.addresses, f.addresses, f.name);
   for (const f of audit.families) {
     if (f.abi) assert.ok(existsSync(join(ABI_DIR, '..', f.abi)), f.abi);
@@ -300,6 +303,25 @@ test('a later family leaves once chain memory holds its code or its address', ()
   assert.equal(stillLater(later, { contracts: [] }).length, later.length);
   assert.deepEqual(stillLater([a, b], { contracts: [{ address: 'x', codeSha256: a.codeSha256 }] }), [b]);
   assert.deepEqual(stillLater([a, b], { contracts: [{ address: b.addresses[0], codeSha256: 'other' }] }), [a]);
+});
+
+test('an upgrade read after the last whole-chain read moves the address to its new code, until memory catches up', async () => {
+  const up = { codeSha256: 'b'.repeat(64), addresses: ['x'], members: 1, seenAt: 100 };
+  const old = { codeSha256: 'a'.repeat(64), addresses: ['x', 'y'], members: 2 };
+  const known = (scannedTo) => ({ scannedTo, contracts: [{ address: 'x', codeSha256: old.codeSha256 }] });
+  assert.deepEqual(stillLater([up], known(99)), [up]);
+  assert.deepEqual(stillLater([up], known(100)), [], 'memory has read that block: its own record wins');
+  assert.deepEqual(withLater([old], [up]).map((f) => [f.codeSha256[0], f.addresses, f.members]), [['a', ['y'], 1], ['b', ['x'], 1]]);
+  assert.deepEqual(withLater([{ ...old, addresses: ['x'], members: 1 }], [up]), [up], 'code nobody runs any more leaves');
+  // add asks for the block, so an upgrade is never mixed up with an old read.
+  const wasm = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+  const sha = createHash('sha256').update(wasm).digest('hex');
+  const args = { wasm, abi: '{}', tokenList: { tokens: [] }, note: null, memory: known(99),
+    sourceIndex: { records: [{ codeSha256: sha, deployments: [{ network: 'mainnet', address: 'x' }] }] },
+    watchlist: { contracts: [{ address: 'x', known: { codeSha256: sha, flags: {} } }] } };
+  await assert.rejects(laterFamily(args), /--at <block>/);
+  await assert.rejects(laterFamily({ ...args, seenAt: 99 }), /--at <block>/);
+  assert.equal((await laterFamily({ ...args, seenAt: 100 })).seenAt, 100);
 });
 
 test('add refuses code without a source record, and an address the watch list does not hold with that code', async () => {

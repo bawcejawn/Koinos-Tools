@@ -99,8 +99,20 @@ test('KOIN: a system contract, changed only by a governance vote', () => {
   assert.match(changeAnswer({ system: true }).words, /governance vote/);
 });
 
+test('KOIN as it runs since December 2026: read, nobody mints at will, no "Careful"', () => {
+  const r = checkContract({ address: KOIN, live: live(shaOf(KOIN), {}, true), audit });
+  assert.equal(shaOf(KOIN).slice(0, 8), '7b10301a');
+  assert.equal(r.level, 'ok');
+  assert.equal(answer(r, 'mint').answer, 'normal');
+  assert.match(verdictLine(r), /part of Koinos itself\. No person can make its coins directly \(only Koinos system code can, such as block rewards and the KOIN claim\)/);
+  // The same code at another address is a copy: its coins are not proven, and it never reads as Koinos itself.
+  const copy = checkContract({ address: EGG, live: live(shaOf(KOIN)), audit });
+  assert.equal(copy.supplyUnproven, true);
+  assert.match(verdictLine(copy), /can't confirm how this token was set up/);
+});
+
 test('KOIN with new code our audit has not read: says it is part of Koinos, not "send only what you can lose"', () => {
-  // Live 2026-12-16: real KOIN runs code eb38ea47 (replaced by a governance vote), newer than our audit.
+  // Live 2026-12-16: real KOIN ran code eb38ea47 (replaced by a governance vote), newer than our audit.
   const r = checkContract({ address: KOIN, live: live('e'.repeat(64), {}, true), audit });
   assert.equal(r.level, 'unknown');
   assert.equal(r.system, true);

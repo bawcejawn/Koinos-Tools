@@ -20,7 +20,7 @@ const str = (s) => encodeMessage([[1, new TextEncoder().encode(s)]]);
 // chain = {
 //   chainId, history: { [address]: [entries newest first] } | null (no history service),
 //   contracts: { [address]: { codeSha256, system, flags: { call, transaction, upload } } },
-//   tokens: { [address]: { symbol, name, decimals, balances: { owner: n }, allowances: { owner: [[spender, value]] }, noAllowances } },
+//   tokens: { [address]: { symbol, name, decimals, balances: { owner: n }, allowances: { owner: [[spender, value]] }, noAllowances, noAllowance } },
 //   fail: { [method]: 'http' | 'error' | 'cors' }, calls: [] (filled in)
 //   ('cors' = what a browser sees when a busy node answers without CORS headers: fetch throws a TypeError)
 // }
@@ -57,6 +57,11 @@ export function fakeNode(chain) {
         case ENTRY.balanceOf: {
           const owner = base58Encode(args[1][0]);
           return reply(encodeMessage([[1, BigInt(t.balances?.[owner] ?? 0)]]));
+        }
+        case ENTRY.allowance: {
+          if (t.noAllowance) return nodeError('unknown entry point');
+          const [owner, spender] = [1, 2].map((n) => base58Encode(args[n][0]));
+          return reply(encodeMessage([[1, BigInt((t.allowances?.[owner] ?? []).find(([s]) => s === spender)?.[1] ?? 0)]]));
         }
         case ENTRY.getAllowances: {
           if (t.noAllowances) return nodeError('unknown entry point');

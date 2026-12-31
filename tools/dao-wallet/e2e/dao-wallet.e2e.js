@@ -516,8 +516,12 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
         const reply = (x) => route.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ jsonrpc: '2.0', id: body.id, ...x }) });
         if (body.method === 'chain.read_contract' && body.params?.contract_id === POB) return reply({ result: { result: 'CiECTS8aSU3J-SOugDn-dPTix8HL8iSWho1tdiI4KVyMybc=' } });
         const r = await (await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-        // mainnet-only tokens (KOIN, VHP and the verified list) are not on the local chain: they answer "nothing there"
-        if (r.error && body.method === 'chain.read_contract' && body.params?.contract_id !== W) return reply({ result: {} });
+        // mainnet-only tokens (KOIN, VHP and the verified list) are not on the local chain: they answer "nothing there".
+        // An empty allowance list names its owner, as the real ones do: field 1, the first 27 bytes of what was asked.
+        if (r.error && body.method === 'chain.read_contract' && body.params?.contract_id !== W) {
+          const lists = Number(body.params.entry_point) === 0x8fa16456; // get_allowances
+          return reply({ result: lists ? { result: Buffer.from(body.params.args, 'base64url').subarray(0, 27).toString('base64url') } : {} });
+        }
         return reply(r.error ? { error: r.error } : { result: r.result });
       });
       for (const link of [`wallet=${W}`, `wallet=${W}&proposal=1`]) {

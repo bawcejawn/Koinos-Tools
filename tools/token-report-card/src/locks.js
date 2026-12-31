@@ -50,7 +50,7 @@ export async function checkLockHolder(url, { address, token, balance, state, cod
     if (!proof.ok) return bad(Boolean(proof.unread));
     const given = await listAllowances(url, token, address, options);
     if (given.allowances.length) return bad();
-    if (!given.supported || !given.complete) return bad(true);
+    if (!given.supported || !given.complete || !given.named) return bad(true);
 
     const tokenBytes = await addressBytes(token);
     const held = num(decodeFields(await reader.readContract(address, LOCK_ENTRY.held, encodeMessage([[1, tokenBytes]]))), 1);
