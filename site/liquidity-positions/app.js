@@ -130,11 +130,14 @@ function render(v, choice, onMainnet) {
   let says = 'This wallet has no pool shares. Adding tokens to a pool gets you a share of its swap fees.';
   let mood = 'info';
   if (n) {
-    says = behind
-      ? `${behind === n ? (n === 1 ? 'Your pool share is' : 'All your pool shares are') : `${behind} of your ${n} pool shares ${behind === 1 ? 'is' : 'are'}`} worth less than if you had just held the two tokens (prices moved apart). You can keep ${behind === 1 ? 'it' : 'them'} for the share of swap fees, or take ${behind === 1 ? 'it' : 'them'} out.`
-      : ahead ? 'Your pool shares are worth more than just holding the tokens would be: your share of swap fees is paying off.'
-        : 'Your pool shares are listed below. Some could not be compared with just holding (their history is too old or missing).';
-    mood = behind ? 'warn' : ahead ? 'good' : 'info';
+    const many = n > 1;
+    const compared = ahead + behind;
+    says = !compared
+      ? `${many ? 'These are your pool shares' : 'This is your pool share'}. ${many ? 'They' : 'It'} could not be compared with just holding the tokens (the history is too old or missing).`
+      : `This compares ${many ? 'each pool share' : 'your pool share'} with just holding its two tokens. ${!behind
+        ? `${many ? `${ahead === n ? 'All of them are' : `${ahead} of ${n} ${ahead === 1 ? 'is' : 'are'}`}` : 'It is'} ahead: your share of swap fees is paying off.`
+        : `${many ? `${behind === n ? 'All of them are' : `${behind} of ${n} ${behind === 1 ? 'is' : 'are'}`}` : 'It is'} worth less than holding right now, which happens when the two prices move apart. You can keep ${behind === 1 ? 'it' : 'them'} for the share of swap fees, or take ${behind === 1 ? 'it' : 'them'} out.`}`;
+    mood = !behind && ahead ? 'good' : 'info';
   }
   report(ui.summary, {
     items, says, mood,

@@ -157,7 +157,7 @@ test('big holder moves page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(`${base}?token=${T}`);
     await page.waitForSelector('#result:not([hidden])');
     assert.equal(await page.textContent('#rows tr td:nth-child(2)'), 'Into a pool: most likely a sell');
-    assert.match(await page.textContent('#summary'), /Big holders sell more than they buy/);
+    assert.match(await page.textContent('#summary'), /When big holders sell more than they buy, the price can go down/);
     await page.close();
   });
 

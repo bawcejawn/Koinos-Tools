@@ -24,12 +24,12 @@
 .look-qr > span:first-child { flex: none; width: 74px; height: 74px; border: 2px dashed var(--border); border-radius: var(--r); display: grid; place-items: center; font-size: var(--fs-xl); }
 .look-qr > span:last-child { color: var(--muted); font-size: var(--fs-sm); }
 /* A gift, the way the friend sees it. */
-.look-gift { border-radius: var(--r-card); padding: 1.2rem 1rem; margin: .8rem 0 0; text-align: center; color: #fff; background: linear-gradient(140deg, #6d3fd1, #b83280); }
+.look-gift { border-radius: var(--r-card); padding: 1.2rem 1rem; margin: .8rem 0 0; text-align: center; color: #fff; background: linear-gradient(140deg, #5f4a9e, #8f4a78); }
 .look-gift .gift-icon { font-size: 2.6rem; line-height: 1; }
 .look-gift .sample-big { margin: .4rem 0 0; }
 .look-gift .gift-note { font-size: 1rem; margin: .5rem 0 0; }
 /* The hub on a phone's home screen. */
-.look-phone { width: 210px; max-width: 100%; margin: .8rem auto 0; padding: 1.5rem .9rem 1.2rem; border: 9px solid #23202e; border-radius: 34px; background: linear-gradient(165deg, #7b5be0, #2b7de0); color: #fff; }
+.look-phone { width: 210px; max-width: 100%; margin: .8rem auto 0; padding: 1.5rem .9rem 1.2rem; border: 9px solid #23202e; border-radius: 34px; background: linear-gradient(165deg, #6a4fc0, #2567b4); color: #fff; }
 .look-phone p { text-align: center; font-size: var(--fs-xl); font-weight: 700; margin: 0 0 1rem; }
 .look-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem .5rem; }
 .look-apps span { display: block; text-align: center; font-size: var(--fs-xs); }

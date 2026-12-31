@@ -330,7 +330,7 @@ export async function readPortfolio({ url, owners, files = {}, notes = [], notSp
     prices = await readPrices(call, holdings.map((h) => h.address), { afp: { url, options } });
     for (const p of prices.problems) out.notes.push(`A price could not be read: ${p}`);
     if (!prices.koinUsd) out.notes.push('The KOIN price in dollars could not be read, so dollar values are left out.');
-    else if (prices.koinUsd.thin) out.notes.push('The KOIN price in dollars comes from little money in the pools: treat it as rough.');
+    else if (prices.koinUsd.thin) out.notes.push(THIN_PRICE_NOTE);
   } else {
     out.notes.push('This is not Koinos mainnet, so there are no prices: balances only.');
   }
@@ -373,6 +373,17 @@ export const withCommas = (text) => String(text).replace(/^\d+/, (whole) => BigI
 /** A dollar value for a big tile: no cents from $1,000, so it fits one line on a phone. */
 export const formatUsdShort = (n) => (n >= 1000 ? `$${Math.round(n).toLocaleString('en-US')}` : formatUsd(n));
 
+export const THIN_PRICE_NOTE = 'The KOIN price in dollars comes from little money in the pools: treat it as rough.';
+
+/** A KOIN amount for a big number tile, with no unit: 100.05, 123,733. Tiny amounts keep their digits. */
+export function formatKoinShort(raw) {
+  const v = BigInt(raw ?? 0n);
+  if (v < E8) return formatKoin(v).replace(' KOIN', '');
+  const digits = v >= 1000n * E8 ? 0 : 2;
+  const unit = 10n ** BigInt(8 - digits);
+  return withCommas(formatAmount((v + unit / 2n) / unit, digits));
+}
+
 // KOIN raw units -> short text (at most 4 decimals, more for tiny amounts).
 export function formatKoin(raw) {
   if (raw === null || raw === undefined) return '–';
@@ -380,4 +391,20 @@ export function formatKoin(raw) {
   if (v > 0n && v < E8 / 10000n) return `${formatAmount(v, 8)} KOIN`;
   const rounded = (v + 5000n) / 10000n; // to 4 decimals
   return withCommas(`${formatAmount(rounded, 4)} KOIN`);
+}
+
+/**
+ * What the result means, in one or two helpful sentences: what the number is, then where most of it sits.
+ * It explains and never warns (Carl, 2026-12-31); a fake or risky token has its own Careful line on the page.
+ */
+export function portfolioSays({ onMainnet, wallets = 1, tokens = 0, koin = 0n, top = null }) {
+  const where = wallets === 1 ? 'this wallet' : `these ${wallets} wallets`;
+  if (!tokens) return `There are no tokens in ${where} right now.`;
+  if (!onMainnet) return `These are the tokens in ${where} now. This network has no prices, so there is no value to show.`;
+  if (koin <= 0n) return `These are the tokens in ${where} now. None of them has a pool price yet, so there is no value to show.`;
+  const what = `This is the estimated value of all the tokens in ${where}, at today's pool prices.`;
+  if (!top || tokens === 1) return what;
+  const tenths = Number((top.koinValue * 1000n) / koin);
+  if (tenths < 500) return `${what} It is spread over several tokens.`;
+  return `${what} Most of it (${tenths / 10}%) is ${top.symbol ?? 'one token'}.`;
 }

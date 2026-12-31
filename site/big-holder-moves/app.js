@@ -70,7 +70,7 @@ function draw() {
       { value: nice(String(t.buy)), label: 'Out of a pool (buys)', tone: t.buy ? 'good' : undefined },
     ],
     says: big.length
-      ? `${t.sell || t.buy ? `Big holders sold ${percent(sold)} of ${coins} into pools and bought ${percent(bought)}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'Big holders sell more than they buy: watch the price.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
+      ? `${t.sell || t.buy ? `Big holders sold ${percent(sold)} of ${coins} into pools and bought ${percent(bought)}.` : `Big holders moved ${coins.slice(4)} ${big.length === 1 ? 'once' : `${big.length} times`}, ${state.unread ? 'and none into a pool this page could check' : 'but sold none into a pool'}.`} ${rush ? 'When big holders sell more than they buy, the price can go down.' : state.unread ? '' : 'No big rush to sell.'} ${state.unread} A big move here is at least ${min * 100}% of all ${info.symbol ?? 'the coins'}.`
       : `No move of ${min * 100}% or more of all the coins in ${state.read.done ? 'its whole history. Try a smaller size.' : 'what was read. Try a smaller size, or read further back.'}`,
     mood: rush || state.unread ? 'warn' : 'info',
     next: [],

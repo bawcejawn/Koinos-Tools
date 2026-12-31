@@ -116,7 +116,7 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.fill('#custom-url', url);
       await page.click('#show');
       await page.waitForFunction(() => /Done:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
-      assert.match(await page.textContent('#total'), /These 2 wallets hold \d+ tokens\. No prices on this network\./);
+      assert.match(await page.textContent('#total'), /These are the tokens in these 2 wallets now\. This network has no prices/);
       const rows = await page.textContent('#rows');
       assert.match(rows, /TKN/);
       assert.match(rows, /57/);
@@ -152,12 +152,14 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.click('#show');
       await page.waitForFunction(() => /Done:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
       const total = await page.textContent('#total');
-      assert.match(total, /This wallet holds about [\d,.]+ KOIN at today's pool prices\./);
-      assert.match(total, /Selling it all now, one token at a time in its deepest pool, would pay about/);
+      assert.match(total, /What this means: This is the estimated value of all the tokens in this wallet, at today's pool prices\. Most of it \([\d.]+%\) is vETH\./);
+      assert.match(total, /[\d,.]+KOIN, estimated value[\d,.]+ KOINif you sold it all now/);
       assert.match(total, /The value is in KOIN, with no dollar value for now\. .*paused since December 12\./);
       assert.doesNotMatch((await page.innerText('#results')).replace('worth $1.', ''), /\$|dollar value could not be read/, 'no dollar number, column or "try again" line');
-      assert.match(total, /1 token is not in the total/);
-      assert.match(total, /KOIN\s*if you sold it all now/, 'the big difference is said beside the first number, in KOIN');
+      assert.doesNotMatch(total, /drops|\p{Extended_Pictographic}/u, 'helpful, not a scare; no emojis');
+      assert.match(await page.textContent('#total .careful'), /^Careful: 1 token is flagged in red below\. Do not buy more of it, and never approve it\.$/);
+      assert.match(total, /Selling pays less than the estimate/);
+      assert.match(total, /1 token is left out of the estimate/);
       const rows = await page.textContent('#rows');
       assert.match(rows, /vETH/);
       assert.match(rows, /74\.3% less than the pool price/);

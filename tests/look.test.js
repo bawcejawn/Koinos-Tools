@@ -48,3 +48,19 @@ test('the font is ours, with its licence next to it, and nothing is loaded from 
   assert.doesNotMatch(css, /https?:|@import/);
   assert.deepEqual(readdirSync(new URL('../site/assets/fonts/', import.meta.url)).sort(), ['OFL.txt', 'rubik.woff2']);
 });
+
+test('calm and readable (Carl, 2026-12-31): no glaring category colour, no small text under 14 pixels', () => {
+  // How strong a colour is (OKLCH chroma): the first look went up to 0.20, which Carl found too bright.
+  const strength = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const [l, m, s] = [0.41222 * r + 0.53633 * g + 0.05145 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.28172 * g + 0.62998 * b].map(Math.cbrt);
+    return Math.hypot(1.978 * l - 2.42859 * m + 0.45059 * s, 0.0259 * l + 0.78277 * m - 0.80868 * s);
+  };
+  for (const g of GROUPS) {
+    const [day] = lines(g.id);
+    for (const c of ['--cat', '--cat-d']) assert.ok(strength(day[c]) < 0.18, `${g.id} ${c} ${day[c]}: ${strength(day[c]).toFixed(3)}`);
+  }
+  assert.ok(strength(lines('pay')[0]['--cat']) < 0.15, 'Pay and get paid, the one he named');
+  const size = (name) => Number(css.match(new RegExp(`--fs-${name}: ([.\\d]+)rem`))[1]) * 16;
+  assert.ok(size('xs') >= 14 && size('sm') >= 15);
+});

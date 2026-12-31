@@ -2,7 +2,7 @@
 // chain (symbols, names) is shown with textContent, never as HTML.
 
 import { labelCells } from '../assets/stack-table.js';
-import { checkInput, formatAmount, formatKoin, formatUsdShort, withCommas, formatUsd, formatUsdPrice, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
+import { checkInput, formatAmount, formatKoin, formatKoinShort, formatUsdShort, withCommas, formatUsd, formatUsdPrice, portfolioSays, THIN_PRICE_NOTE, readPortfolio, revalue, MAINNET_CHAIN_ID, LIMITS } from '../lib/tools/portfolio/src/portfolio.js';
 import { NOT_SPAM_KEY, readNotSpam, splitSpam, writeNotSpam } from '../lib/tools/portfolio/src/spam.js';
 import { GOAL_STORAGE_KEY, formatGoalAmount, goalProgress, parseGoal } from '../lib/tools/portfolio/src/goals.js';
 import { loadSiteFiles, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
@@ -244,7 +244,7 @@ function drawRows(p, onMainnet) {
   // Spam token filter (item 141): junk airdrops are hidden unless "Show hidden" is ticked.
   const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) });
   ui.spamLine.hidden = !hidden.length;
-  ui.spamCount.textContent = `🧹 ${hidden.length} junk token${hidden.length === 1 ? '' : 's'} hidden: likely spam sent to this wallet.`;
+  ui.spamCount.textContent = `${hidden.length} junk token${hidden.length === 1 ? '' : 's'} hidden: likely spam sent to this wallet.`;
   for (const r of ui.showSpam.checked ? [...shown, ...hidden] : shown) {
     // An address that does not answer like a token is listed plainly, not as "?" (UX fix 17).
     const label = r.symbol ?? (r.error ? 'Not a token, ignored' : 'No symbol');
@@ -290,54 +290,50 @@ function render(p, choice) {
   exampleHeld = null;
   paintGoal();
   const onMainnet = isMainnetChainId(p.chainId);
-  const wallets = p.owners.length === 1 ? 'This wallet holds' : `These ${p.owners.length} wallets hold`;
-  const lines = [];
-  if (onMainnet) {
-    lines.push(el('p', {}, el('strong', { text: p.totals.usd === null
-      ? `${wallets} about ${formatKoin(p.totals.koin)} at today's pool prices.${p.noDollars ? '' : ' The dollar value could not be read right now.'}`
-      : `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
-    if (p.totals.sellKoin < p.totals.koin) {
-      lines.push(el('p', { text: `Selling it all now, one token at a time in its deepest pool, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
-    }
-    if (p.koinUsd) lines.push(el('p', { class: 'hint', text: `1 KOIN ≈ ${formatUsdPrice(p.koinUsd.price)}, from the A Few Pools and KoinDX dollar pools${p.koinUsd.thin ? ' (little money in them: rough)' : ''}.` }));
-  } else {
-    const read = p.rows.filter((r) => !r.error).length;
-    lines.push(el('p', {}, el('strong', { text: `${wallets} ${read} token${read === 1 ? '' : 's'}. No prices on this network.` })));
-  }
-  if (p.noDollars) lines.push(el('p', { class: 'hint', text: p.noDollars }));
-  lines.push(el('p', { class: 'hint', text: 'Coins inside pools, staking or other contracts are not in this total.' }));
-  if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
+  const one = p.owners.length === 1;
   ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;
-  // Big numbers, what they mean, and what to do next (Carl, 2026-12-06).
   const tokens = p.rows.filter((r) => !r.error && r.total > 0n);
   const risky = p.rows.filter((r) => r.notes.some((n) => n.level === 'danger')).length;
   const top = onMainnet ? [...p.rows].filter((r) => r.counted).sort((a, b) => (b.koinValue > a.koinValue ? 1 : b.koinValue < a.koinValue ? -1 : 0))[0] : null;
-  const share = top && p.totals.koin > 0n ? Number((top.koinValue * 1000n) / p.totals.koin) / 10 : null;
+  const inUsd = (koin) => formatUsdShort((Number(koin) / 1e8) * p.koinUsd.price);
+  // The numbers, each said once (Carl, 2026-12-31): the value, the same in KOIN, what selling pays when that is less.
   const items = [];
-  if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsdShort(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
-  // Much less if it were all sold now: said beside the first number, not only further down.
-  if (onMainnet && (p.noDollars || (p.koinUsd && p.totals.usd !== null)) && p.totals.koin > 0n && p.totals.sellKoin * 5n < p.totals.koin * 4n) {
-    items.push({ value: p.noDollars ? formatKoin(p.totals.sellKoin) : formatUsdShort((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price), label: 'if you sold it all now', tone: 'warn' });
+  if (onMainnet) {
+    if (p.totals.usd !== null) items.push({ value: formatUsdShort(p.totals.usd), label: 'estimated value', tone: 'good' });
+    items.push({ value: formatKoinShort(p.totals.koin), label: p.totals.usd === null ? 'KOIN, estimated value' : 'KOIN, the same value', tone: p.totals.usd === null ? 'good' : 'info' });
+  }
+  const sellsForLess = onMainnet && p.totals.koin > 0n && p.totals.sellKoin * 100n < p.totals.koin * 99n;
+  if (sellsForLess) {
+    const toUsd = p.koinUsd && p.totals.usd !== null;
+    items.push({ value: toUsd ? inUsd(p.totals.sellKoin) : `${formatKoinShort(p.totals.sellKoin)} KOIN`, label: 'if you sold it all now', tone: p.totals.sellKoin * 5n < p.totals.koin * 4n ? 'warn' : 'info' });
   }
   items.push({ value: tokens.length, label: `token${tokens.length === 1 ? '' : 's'} held`, tone: 'info' });
   if (risky) items.push({ value: risky, label: `token${risky === 1 ? ' looks' : 's look'} fake or risky`, tone: 'bad' });
-  let says = tokens.length ? `These are the tokens this wallet holds now${onMainnet ? ', valued at today\'s pool prices' : ''}.` : 'This wallet holds no tokens right now.';
-  if (top && share !== null && share >= 50) says = `${share}% of the value is in ${top.symbol ?? 'one token'}. If that price drops, the whole wallet drops with it.`;
-  if (risky) says += ` ${risky} token${risky === 1 ? ' is' : 's are'} flagged in red below: do not buy more of ${risky === 1 ? 'it' : 'them'}, and never approve ${risky === 1 ? 'it' : 'them'}.`;
+
   const box = el('div');
   report(box, {
-    items, says, mood: risky ? 'bad' : 'info',
+    items,
+    says: portfolioSays({ onMainnet, wallets: p.owners.length, tokens: tokens.length, koin: p.totals.koin, top }),
+    careful: risky ? `${risky} token${risky === 1 ? ' is' : 's are'} flagged in red below. Do not buy more of ${risky === 1 ? 'it' : 'them'}, and never approve ${risky === 1 ? 'it' : 'them'}.` : '',
     next: [
       { label: 'Swap on A Few Pools', href: afpSwap(top?.symbol && top.symbol !== 'KOIN' ? top.symbol : 'KOIN', top?.symbol === 'KOIN' || !top ? 'VHP' : 'KOIN'), primary: true },
-      p.owners.length === 1 ? { label: '🛡️ Safety scan this wallet', href: `../wallet-scanner/?address=${encodeURIComponent(p.owners[0])}` } : null,
-      p.owners.length === 1 ? { label: '🏊 See pool shares', href: `../liquidity-positions/?address=${encodeURIComponent(p.owners[0])}` } : null,
+      one ? { label: 'Safety scan this wallet', href: `../wallet-scanner/?address=${encodeURIComponent(p.owners[0])}` } : null,
+      one ? { label: 'See pool shares', href: `../liquidity-positions/?address=${encodeURIComponent(p.owners[0])}` } : null,
     ],
   });
+  // How the estimate is made, under the buttons, in the same size as the rest of the page.
+  const facts = [];
+  if (onMainnet && p.koinUsd) facts.push(`1 KOIN is about ${formatUsdPrice(p.koinUsd.price)} in the A Few Pools and KoinDX dollar pools.${p.koinUsd.thin ? ' There is little money in them, so treat dollar values as rough.' : ''}`);
+  if (onMainnet && p.totals.usd === null) facts.push(p.noDollars ?? 'The dollar value could not be read right now, so the value is in KOIN.');
+  if (sellsForLess) facts.push('Selling pays less than the estimate, because a big sale lowers the price in a small pool. It counts one token at a time, each in its deepest pool.');
+  facts.push(`Coins inside pools, staking or other contracts are not ${onMainnet ? 'in this estimate' : 'counted here'}.`);
+  if (onMainnet && p.totals.uncounted) facts.push(`${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} left out of the estimate. The table says why.`);
+  const lines = [el('ul', { class: 'report-facts' }, ...facts.map((text) => el('li', { text })))];
   ui.total.replaceChildren(box, ...lines);
 
   drawRows(p, onMainnet);
 
-  ui.notes.replaceChildren(...p.notes.map((n) => el('li', { text: n })));
+  ui.notes.replaceChildren(...p.notes.filter((n) => n !== THIN_PRICE_NOTE).map((n) => el('li', { text: n })));
   ui.notes.append(el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}. Up to ${LIMITS.tokens} tokens and ${LIMITS.owners} wallets.` }));
 
   const link = new URL(location.href);
