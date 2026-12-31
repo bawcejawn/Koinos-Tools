@@ -1,0 +1,9 @@
+/* Merge Rush: a jeweller's tray on a sunny table. The table turns red for the last ten seconds. */
+body { --field: #ffc21f; --card: #fff; --ink: #2a1533; --quiet: #ffe9ae; }
+.dare-score { top: 14px; color: var(--ink); white-space: pre-line; font-size: 1rem; font-variant-numeric: tabular-nums; }
+/* The score, and under it the friend's score to beat. */
+.dare-score::first-line { font-size: 1.4rem; }
+.is-hot .dare-score { color: #fff; }
+.dare-mute { background: #2a1533; }
+.dare-hint { top: 44%; }
+.rush-trophy { position: static; width: 84px; height: 84px; margin: 4px auto 10px; }

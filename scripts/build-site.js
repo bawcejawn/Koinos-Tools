@@ -132,6 +132,7 @@ export const TOOL_SOURCES = [
   'tools/wallet-profile/src',
   'tools/dao-wallet/src',
   'tools/chain-pop/src',
+  'tools/merge-rush/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

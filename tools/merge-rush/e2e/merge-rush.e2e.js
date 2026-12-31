@@ -1,0 +1,126 @@
+// Merge Rush in a real browser (Chromium), reading nothing but this site.
+// Not part of "npm test". Run it with:  npm run test:merge-rush  (needs Playwright's Chromium).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { watchPage } from '../../kit/testing/pretend-node.js';
+import { dareHash, readScoreDare } from '../../../site/assets/dare.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const PHONE = { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true };
+const CARD = '#dare-over:not([hidden])';
+const number = async (page) => Number((await page.textContent('#dare-number')).replace(/\D/g, ''));
+
+test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  const site = `http://127.0.0.1:${server.address().port}`;
+
+  /** Opens the game. `fast`: its clock runs six times as fast, so a minute takes ten seconds. */
+  async function open(options, hash = '', { fast = true } = {}) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    const seen = watchPage(page);
+    const outside = [];
+    await page.route('**/*', (route) => { if (route.request().url().startsWith(site)) return route.continue(); outside.push(route.request().url()); return route.abort(); });
+    if (fast) await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => real((ms) => f(ms * 6)); });
+    await page.goto(`${site}/merge-rush/play/${hash}`);
+    await page.waitForSelector('#dare-hint:not([hidden])');
+    return { page, context, clean: () => { assert.deepEqual(seen.errors, []); assert.deepEqual(seen.dialogs, []); assert.deepEqual(outside, []); } };
+  }
+  /** Taps all over the tray until the card comes. */
+  async function playOn(page, tap) {
+    const { width, height } = page.viewportSize();
+    for (let i = 0; !(await page.locator(CARD).count()); i += 1) {
+      assert.ok(i < 400, 'the game ends');
+      await tap(width * (0.1 + ((i * 37) % 80) / 100), height * 0.5);
+      await page.waitForTimeout(70);
+    }
+  }
+
+  // Each part has a browser window of its own, so they run side by side.
+  const parts = [];
+  parts.push(t.test('a phone: a whole game by touch, then dare a friend, who gets the same gems and sends it back', async () => {
+    const { page, context, clean } = await open({ ...PHONE, permissions: ['clipboard-read', 'clipboard-write'] });
+    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    // Nothing runs before the first drop.
+    await page.waitForTimeout(500);
+    assert.equal(await page.textContent('#dare-score'), '0');
+    await playOn(page, (x, y) => page.touchscreen.tap(x, y));
+    const score = await number(page);
+    assert.ok(score > 500, String(score));
+    assert.equal(await page.textContent('#dare-result'), 'Your best yet!');
+    assert.match(await page.textContent('.dare-rows'), /Biggest gem.*Joins.*Longest chain/);
+    await page.evaluate(() => { navigator.share = undefined; });
+    await page.click('#dare-send');
+    await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
+    const words = await page.evaluate(() => navigator.clipboard.readText());
+    const link = new URL(words.match(/https?:\S+$/)[0]);
+    assert.equal(link.pathname, '/merge-rush/play/');
+    assert.equal(readScoreDare(link.hash, 999_999).score, score);
+    clean();
+    await context.close();
+
+    const friend = await open(PHONE, dareHash(readScoreDare(link.hash, 999_999).board, 5).replace(/^/, '#'));
+    assert.match(await friend.page.textContent('#dare-hint'), /Beat 5.*same gems/);
+    await playOn(friend.page, (x, y) => friend.page.touchscreen.tap(x, y));
+    assert.equal(await friend.page.textContent('#dare-result'), 'You beat 5!');
+    assert.equal(await friend.page.textContent('.dare-button.is-main'), 'Send it back');
+    await friend.page.getByText('Same gems again').click();
+    assert.match(await friend.page.textContent('#dare-hint'), /Beat 5/);
+    await friend.page.waitForSelector(CARD, { state: 'detached' });
+    friend.clean();
+    await friend.context.close();
+  }));
+
+  parts.push(t.test('small screen, less motion, losing: Try again is the filled button, and all of it can be reached', async () => {
+    const { page, context, clean } = await open({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' }, `#${dareHash('k3x9a', 400000)}`);
+    await playOn(page, (x, y) => page.mouse.click(x, y));
+    const score = await number(page);
+    assert.equal(await page.textContent('#dare-result'), `${(400005 - score).toLocaleString('en-US')} more to win`);
+    assert.equal(await page.textContent('.dare-button.is-main'), 'Try again');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByText('New gems').click();
+    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    clean();
+    await context.close();
+  }));
+
+  parts.push(t.test('keyboard: arrows aim, Space drops, the clock starts, sound off is remembered', async () => {
+    const { page, context, clean } = await open({ viewport: { width: 1200, height: 800 } }, '#not-a-dare');
+    assert.match(await page.textContent('#dare-hint'), /Merge Rush/, 'a broken link is a normal game');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(100);
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.press('Space');
+    await page.waitForSelector('#dare-hint', { state: 'hidden' });
+    await page.click('#dare-mute');
+    await page.focus('#board');
+    for (let i = 0; !(await page.locator(CARD).count()); i += 1) {
+      assert.ok(i < 400, 'the game ends');
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(70);
+    }
+    await page.reload();
+    assert.match(await page.getAttribute('#dare-mute', 'aria-label'), /Sound is off/);
+    clean();
+    await context.close();
+  }));
+
+  parts.push(t.test('the tool page opens the game', async () => {
+    const page = await browser.newPage();
+    const seen = watchPage(page);
+    await page.goto(`${site}/merge-rush/`);
+    await page.click('#play');
+    await page.waitForURL('**/merge-rush/play/');
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  }));
+  await Promise.all(parts);
+});

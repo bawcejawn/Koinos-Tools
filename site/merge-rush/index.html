@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Merge Rush · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Merge Rush · Koinos Tools">
+  <meta property="og:description" content="Drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/merge-rush/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
+  <link rel="stylesheet" href="../assets/play.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body data-cat="games">
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">💎</span><h1>Merge Rush</h1></div>
+    <p class="tagline">Drop gems, join pairs, beat a friend in 60 seconds.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>60 seconds</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Drop gems into a tray for 60 seconds. Two that match join into a bigger one, and one join can set off the next.
+          Bigger gems and longer chains score more.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It is a game you can send to anyone. Your friend taps the link and is playing, with the same gems in the same
+          order, so only skill makes the difference.</p>
+        <p class="example"><strong>Example:</strong> you score 9,200, press <strong>Dare a friend</strong>, and send the link to
+          your brother. He gets 9,650 and sends it back.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Play</strong>.</li>
+      <li>Slide to aim and let go to drop a gem on one that matches. A star joins with any gem.</li>
+      <li>Hurry at the end: the last 10 seconds count double.</li>
+      <li>Press <strong>Dare a friend</strong> to send them the same gems and your score.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
+      Your best score stays in this browser.</p>
+
+    <section class="play-stage" aria-label="Play Merge Rush">
+      <p><img class="game-shot" src="share.png" width="1200" height="630" alt="Merge Rush: a tray of bright gems joining into bigger ones"></p>
+      <p class="actions"><a class="button play-big" id="play" href="play/">Play</a></p>
+      <p>Everyone gets the same gems today. New ones come at midnight UTC.</p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Play a game again in your own code (Node.js 22 or a browser). The same gems and drops always give the same score.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { rng } from './site/assets/dare.js';
+import { replay } from './tools/merge-rush/src/merge-rush.js';
+
+// Each drop is [the moment in 1/60 seconds, the place from 0 to 360].
+const game = replay('k3x9a', [[0, 90], [60, 210], [120, 300]], rng);
+console.log(game.score, game.joins);</pre></div>
+
+    <details>
+      <summary>Technical details and sources</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The game moves in fixed steps, 60 a second, and uses only math that every browser does the same way. So the same
+          gems and the same drops give the same score on every phone.</li>
+        <li>A dare link holds the name of the board and your score after the #, which browsers never send to a server. The
+          score is only what the link says, so it is for fun, not for prizes.</li>
+        <li>Eight gems, small to large. Two Diamonds burst for 1,000 points. A join by a gem that was itself joined less than a
+          second ago makes a chain, and the points are multiplied by its length, up to 9.</li>
+        <li>Gems resting above the dashed line spill: the small ones crack, it costs up to 500 points, and you wait two seconds.</li>
+        <li>Nothing is counted, read from a node, signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Games where matching things fall and join are a well-known kind. The code, rules, drawings and sounds here are our own.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/merge-rush">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>
