@@ -259,3 +259,6 @@
 .hunt-clue.is-shut > :not(h3) { display: none; }
 .hunt .hunt-where a.button { margin: 0; }
 .quiz-start .play-beat { margin: 0 2.6rem .8rem; }
+
+/* The picture and Play button on the tool pages of the games you send to a friend (docs/dare-games.md) */
+.game-shot { display: block; width: 100%; height: auto; border-radius: var(--r-card); }

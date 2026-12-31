@@ -751,5 +751,13 @@ export const TOOLS = [
   "icon": "🏦",
   "tagline": "Your group's shared money: it pays only what members vote for",
   "category": "create"
+ },
+ {
+  "id": "chain-pop",
+  "page": "chain-pop",
+  "name": "Chain Pop",
+  "icon": "🎆",
+  "tagline": "One tap. How big a chain can you start?",
+  "category": "play"
  }
 ];
