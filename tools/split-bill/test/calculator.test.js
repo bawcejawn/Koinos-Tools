@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { koinPriceLine, sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
+import { koinPriceLine, typedPrice, sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
 
 const cents = (text) => BigInt(text.replace(/[,.]/g, ''));
 const sum = (r) => r.shares.reduce((a, s) => a + cents(s.amount), 0n);
@@ -77,5 +77,12 @@ test('dollar shares become KOIN at the price, never one for one', () => {
 test('the KOIN price line warns when little money sets the price', () => {
   const split = { total: '110.00' };
   assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461), /^\$110\.00 is about 7115\.13 KOIN at \$0\.0155 per KOIN, right now\. .*press Split it\.$/);
-  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461, true), /Check this price first: little money is in the pools/);
+  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461, { thin: true }), /Check this price first: little money is in the pools/);
+});
+
+test('a KOIN price people agree on: read exactly, never guessed', () => {
+  for (const [text, n] of [['0.015', 0.015], [' $0.015 ', 0.015], ['.02', 0.02], ['2', 2]]) assert.equal(typedPrice(text), n, text);
+  for (const bad of ['', '0', '0.0', '-1', '1e3', 'abc', null, undefined, '1.2.3', 'Infinity']) assert.throws(() => typedPrice(bad), /how many dollars 1 KOIN counts for/, String(bad));
+  assert.throws(() => typedPrice('0,015'), /dot in the KOIN price, not a comma/);
+  assert.match(koinPriceLine({ total: '110.00' }, { total: '7333.34' }, 0.015, { typed: true }), /^\$110\.00 is about 7333\.34 KOIN at \$0\.015 per KOIN, the price you typed\. The shares/);
 });

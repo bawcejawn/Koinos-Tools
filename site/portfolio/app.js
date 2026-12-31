@@ -63,7 +63,7 @@ function heldForGoal() {
   if (!lastPortfolio || !savedGoal) return null;
   if (!isMainnetChainId(lastPortfolio.chainId)) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
   if (savedGoal.unit === 'usd') {
-    if (lastPortfolio.totals.usd === null) return { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
+    if (lastPortfolio.totals.usd === null) return { problem: lastPortfolio.noDollars ? `${lastPortfolio.noDollars} Count this goal in KOIN for now.` : 'The dollar total did not load, so this goal cannot be measured yet.' };
     return { held: lastPortfolio.totals.usd };
   }
   return { held: Number(lastPortfolio.totals.koin) / 1e8 };
@@ -237,6 +237,8 @@ const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 
 function drawRows(p, onMainnet) {
   ui.rows.replaceChildren();
+  $('usd-head').hidden = Boolean(p.noDollars); // no column of dashes
+  const cols = p.noDollars ? '3' : '4';
   // Spam token filter (item 141): junk airdrops are hidden unless "Show hidden" is ticked.
   const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) });
   ui.spamLine.hidden = !hidden.length;
@@ -264,14 +266,14 @@ function drawRows(p, onMainnet) {
       });
       tokenCell.append(el('br'), el('span', { class: 'pill pill-warning', text: 'Junk' }), ' ', keep);
     }
-    const tr = el('tr', { class: r.spam.length && hidden.includes(r) ? 'is-spam' : '' }, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
+    const tr = el('tr', { class: r.spam.length && hidden.includes(r) ? 'is-spam' : '' }, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), p.noDollars ? null : el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
     ui.rows.append(tr);
     for (const n of [...r.notes, ...(hidden.includes(r) ? r.spam.map((x) => ({ level: 'warning', text: `Hidden as junk: ${x.text}` })) : [])]) {
-      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: cols }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
     }
   }
-  if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'Only junk tokens here: tick Show hidden to see them.' })));
-  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+  if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: cols, text: 'Only junk tokens here: tick Show hidden to see them.' })));
+  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: cols, text: 'No tokens found.' })));
   labelCells(ui.rows);
 }
 
@@ -290,7 +292,7 @@ function render(p, choice) {
   const lines = [];
   if (onMainnet) {
     lines.push(el('p', {}, el('strong', { text: p.totals.usd === null
-      ? `${wallets} about ${formatKoin(p.totals.koin)} at today's pool prices. The dollar value could not be read right now.`
+      ? `${wallets} about ${formatKoin(p.totals.koin)} at today's pool prices.${p.noDollars ? '' : ' The dollar value could not be read right now.'}`
       : `${wallets} about ${formatUsd(p.totals.usd)} (${formatKoin(p.totals.koin)}) at today's pool prices.` })));
     if (p.totals.sellKoin < p.totals.koin) {
       lines.push(el('p', { text: `Selling it all now, one token at a time in its deepest pool, would pay about ${formatKoin(p.totals.sellKoin)}${p.koinUsd ? ` (${formatUsd((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price)})` : ''}.` }));
@@ -300,6 +302,7 @@ function render(p, choice) {
     const read = p.rows.filter((r) => !r.error).length;
     lines.push(el('p', {}, el('strong', { text: `${wallets} ${read} token${read === 1 ? '' : 's'}. No prices on this network.` })));
   }
+  if (p.noDollars) lines.push(el('p', { class: 'hint', text: p.noDollars }));
   lines.push(el('p', { class: 'hint', text: 'Coins inside pools, staking or other contracts are not in this total.' }));
   if (p.totals.uncounted) lines.push(el('p', { class: 'hint', text: `${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} not in the total (see the notes in the table).` }));
   ui.total.className = `answer ${p.rows.some((r) => r.notes.some((n) => n.level === 'danger')) ? 'danger' : 'good'}`;

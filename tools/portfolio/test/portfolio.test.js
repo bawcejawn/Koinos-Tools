@@ -234,7 +234,7 @@ test('the whole portfolio on mainnet: balances from the node, prices from the re
   const chain = chainWith();
   const fetchFn = mainnetNode(chain);
   const steps = [];
-  const p = await readPortfolio({ url: 'http://node', chainId: MAINNET_CHAIN_ID, owners: [ME, TWO], files: { tokenList }, fetchFn, onProgress: (s) => steps.push(s.step) });
+  const p = await readPortfolio({ url: 'http://node', chainId: MAINNET_CHAIN_ID, owners: [ME, TWO], files: { tokenList }, fetchFn, dollarsOk: true, onProgress: (s) => steps.push(s.step) });
   assert.deepEqual(steps, ['history', 'balances', 'prices']);
   const koin = p.rows.find((r) => r.symbol === 'KOIN');
   assert.equal(koin.total, 15n * E8);

@@ -42,12 +42,18 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     return { page, errors };
   }
 
-  await t.test('mainnet: the price shows by itself, A Few Pools first, the drained pool left out', async () => {
+  await t.test('mainnet: it says there is no dollar price and why, then what the pools pay; the drained pool left out', async () => {
     const node = fixtureFetch();
     const { page, errors } = await open('', node);
     await page.waitForSelector('#results:not([hidden])');
-    assert.match(await page.textContent('#summary'), /^1 KOIN is worth\$0\.01546From 3 pools, with \$1,267 counted\.$/);
-    assert.equal(await page.getAttribute('#summary', 'class'), 'price-now good');
+    const said = await page.textContent('#summary');
+    assert.match(said, /^No dollar price right nowIn the pools, 1 KOIN trades for about 0\.01546 vUSDT or vUSDC\./);
+    assert.match(said, /can't be turned back into USDT or USDC right now.*paused since December 12\. See what happened\.$/);
+    assert.doesNotMatch(await page.textContent('#results') + said.replace('worth $1.', ''), /\$\d/, 'no dollar number anywhere');
+    assert.equal(await page.getAttribute('#summary a', 'href'), '../vortex-exploit/');
+    assert.equal(await page.getAttribute('#summary', 'class'), 'price-now unsure');
+    assert.equal(await page.textContent('label[for="usd-amount"]'), 'vUSDT or vUSDC');
+    assert.match(await page.textContent('#notes'), /3 pools counted, with about 1,267 in all/);
     // the two boxes work out either side at this price; words that are not a number clear the other box
     assert.equal(await page.inputValue('#usd-amount'), '15.46');
     await page.fill('#usd-amount', '1.546');
@@ -83,7 +89,7 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     });
     await second.goto(base);
     await second.waitForSelector('#results:not([hidden])');
-    assert.match(await second.textContent('#summary'), /1 KOIN is worth\$0\.01546/);
+    assert.match(await second.textContent('#summary'), /about 0\.01546 vUSDT or vUSDC/);
     assert.ok(used > 0);
     assert.deepEqual(bad, []);
     await second.close();
@@ -121,7 +127,8 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     const cards = page.locator('#sources .card');
     assert.equal(await cards.count(), 2);
     assert.match(await cards.nth(0).textContent(), /A Few Pools style pool 1/);
-    assert.match(await page.textContent('#summary'), /1 KOIN is worth\$0\.01/);
+    assert.match(await page.textContent('#summary'), /1 KOIN is worth\$0\.01/, 'play money on a test chain counts as dollars');
+    assert.equal(await page.textContent('label[for="usd-amount"]'), 'US dollars');
     assert.match(await page.textContent('#notes'), /Local test chain/);
     assert.deepEqual(errors, []);
     await page.close();

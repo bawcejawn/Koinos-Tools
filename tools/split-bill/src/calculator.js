@@ -86,8 +86,21 @@ export function sharesInKoin(split, price) {
   return { total: plain(total), shares };
 }
 
-/** What the page says after dollars were changed into KOIN. thin: so little money in the pools that one swap moves the price. */
-export function koinPriceLine(split, koin, price, thin = false) {
+/** The dollars for 1 KOIN that people agreed on, from text ("0.015" or "$0.015"). Throws in plain words. */
+export function typedPrice(text) {
+  const t = String(text ?? '').trim().replace(/^\$\s*/, '');
+  // "0,015" is 0.015 in much of the world and could be read as 15: never guessed.
+  if (t.includes(',')) throw new Error('Use a dot in the KOIN price, not a comma, like 0.05.');
+  const n = /^(\d{1,6}(\.\d{1,10})?|\.\d{1,10})$/.test(t) ? Number(t) : 0;
+  if (!(n > 0)) throw new Error('Type how many dollars 1 KOIN counts for, like 0.05. Agree on it with the people paying.');
+  return n;
+}
+
+/**
+ * What the page says after dollars were changed into KOIN. thin: so little money in the pools that one swap moves the
+ * price. typed: the price is the one the person typed, not one we read.
+ */
+export function koinPriceLine(split, koin, price, { thin = false, typed = false } = {}) {
   const check = thin ? ' Check this price first: little money is in the pools right now, so one swap can move it.' : '';
-  return `$${split.total} is about ${koin.total} KOIN at $${Number(price.toPrecision(3))} per KOIN, right now. The shares are filled in below: add who gets paid back, then press Split it.${check}`;
+  return `$${split.total} is about ${koin.total} KOIN at $${Number(price.toPrecision(3))} per KOIN, ${typed ? 'the price you typed' : 'right now'}. The shares are filled in below: add who gets paid back, then press Split it.${check}`;
 }

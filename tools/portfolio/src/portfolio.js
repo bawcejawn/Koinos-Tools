@@ -29,6 +29,7 @@ import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { readAfpPool } from '../../pool-depth/src/depth.js';
 import { AFP_POOL_CONTRACT } from '../../twap-price/src/sources.js';
 import { readKoinUsd } from '../../koin-usd-price/src/price.js';
+import { DOLLARS_OK, NO_DOLLARS_WHY } from '../../koin-usd-price/src/dollars.js';
 import { spamReasons } from './spam.js';
 
 export { MAINNET_CHAIN_ID, formatAmount };
@@ -47,7 +48,7 @@ export const VHP = '12Y5vW6gk8GceH53YfRkRre2Rrcsgw7Naq';
 export const MAINNET = Object.freeze({
   // Checked for every wallet, even when its history shows nothing.
   baseTokens: Object.freeze(SWAP_MAINNET.tokens.map((t) => t.address)),
-  // Bridged 1:1 to US dollar coins (the token list's notes): worth one dollar each.
+  // Made to stand for US dollar coins: worth one dollar each while their bridge works (koin-usd-price/src/dollars.js).
   dollarTokens: Object.freeze(SWAP_MAINNET.tokens.filter((t) => /^vUSD[TC]$/.test(t.symbol)).map((t) => t.address)),
   koindx: SWAP_MAINNET.koindx,
   nodes: SWAP_MAINNET.nodes,
@@ -229,6 +230,7 @@ export function valueHoldings(holdings, prices = null, { reports = new Map(), no
   let uncounted = 0;
   let usdMissing = false; // a counted token with no dollar value: a dollar total would be too low
   const koinUsd = prices?.koinUsd?.price ?? null;
+  const dollarTokens = prices && prices.dollars !== false ? MAINNET.dollarTokens : []; // false: they may not be worth $1
   for (const h of holdings) {
     const row = { ...h, koinValue: null, sellKoin: null, impactPct: null, usd: null, counted: false, notes: [] };
     if (h.error) {
@@ -274,10 +276,10 @@ export function valueHoldings(holdings, prices = null, { reports = new Map(), no
       }
       if (koin < THIN_KOIN) row.notes.push({ level: 'warning', text: `Its ${venueName(pool)} pool holds only ${formatAmount(koin, 8)} KOIN: one small trade can move this price a lot.` });
       if (!verified && row.sellKoin < row.koinValue) row.koinValue = row.sellKoin;
-    } else if (!(prices && MAINNET.dollarTokens.includes(h.address))) {
+    } else if (!dollarTokens.includes(h.address)) {
       row.notes.push({ level: 'info', text: prices ? 'No pool with KOIN on A Few Pools or KoinDX, so no price.' : 'No prices on this network.' });
     }
-    if (prices && MAINNET.dollarTokens.includes(h.address) && h.decimals !== null) {
+    if (dollarTokens.includes(h.address) && h.decimals !== null) {
       row.usd = Number(h.total) / 10 ** h.decimals;
     } else if (row.koinValue !== null && koinUsd !== null) {
       row.usd = (Number(row.koinValue) / 1e8) * koinUsd;
@@ -306,9 +308,10 @@ export function valueHoldings(holdings, prices = null, { reports = new Map(), no
 /**
  * The whole portfolio. files = { tokenList, sourceIndex, watchlist } (loadSiteFiles of the wallet
  * scanner). Prices are read only on Koinos mainnet. Returns
- * { chainId, owners, rows, totals, koinUsd, coverage, notes }.
+ * { chainId, owners, rows, totals, koinUsd, noDollars, coverage, notes }. noDollars: why there is no dollar value (then
+ * koinUsd, totals.usd and every row's usd are null), or null when there is one.
  */
-export async function readPortfolio({ url, owners, files = {}, notes = [], notSpam = new Set(), extraTokens = [], chainId, onProgress = () => {}, fetchFn = globalThis.fetch, timeoutMs = 15_000 }) {
+export async function readPortfolio({ url, owners, files = {}, notes = [], notSpam = new Set(), extraTokens = [], chainId, dollarsOk = DOLLARS_OK, onProgress = () => {}, fetchFn = globalThis.fetch, timeoutMs = 15_000 }) {
   if (!Array.isArray(owners) || !owners.length || owners.length > LIMITS.owners) throw new Error(`Give 1 to ${LIMITS.owners} wallets.`);
   for (const o of owners) await addressBytes(o);
   const options = { fetchFn, timeoutMs };
@@ -331,12 +334,17 @@ export async function readPortfolio({ url, owners, files = {}, notes = [], notSp
   } else {
     out.notes.push('This is not Koinos mainnet, so there are no prices: balances only.');
   }
+  const noDollars = prices && !dollarsOk ? `The value is in KOIN, with no dollar value for now. ${NO_DOLLARS_WHY}` : null;
+  if (noDollars) {
+    prices = { ...prices, koinUsd: null, dollars: false };
+    out.notes = out.notes.filter((n) => !n.startsWith('The KOIN price in dollars')); // nothing here rests on that price
+  }
   if (found.capped) out.notes.push(`Only the first ${LIMITS.tokens} tokens were checked.`);
   for (const c of found.coverage) {
     if (!c.available) out.notes.push(`This node keeps no wallet history, so only well-known and typed-in tokens were checked for ${c.owner}.`);
     else if (!c.complete) out.notes.push(`Only the newest ${c.scanned} history entries of ${c.owner} were read to find its tokens. Type in any token that is missing.`);
   }
-  return revalue({ ...out, holdings, prices, koinUsd: prices?.koinUsd ?? null, reports: knowledge.reports }, notSpam);
+  return revalue({ ...out, holdings, prices, koinUsd: prices?.koinUsd ?? null, noDollars, reports: knowledge.reports }, notSpam);
 }
 
 /** The same portfolio with its rows and totals worked out again (after "Not junk"): nothing is read from the node. */

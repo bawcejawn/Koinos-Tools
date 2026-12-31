@@ -126,7 +126,7 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       assert.deepEqual(problems, []);
     });
 
-    await tt.test('mainnet (answered by real mainnet pool data): dollar values, warnings, copies left out', async () => {
+    await tt.test('mainnet (answered by real mainnet pool data): values in KOIN and why no dollars, warnings, copies left out', async () => {
       const W = addr('portfolio-page-wallet');
       const fake = tokenListMainnet().lookalikes[0];
       const fakeChain = {
@@ -152,9 +152,10 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       await page.click('#show');
       await page.waitForFunction(() => /Done:/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
       const total = await page.textContent('#total');
-      assert.match(total, /This wallet holds about \$[\d,]+\.\d\d \([\d,.]+ KOIN\) at today's pool prices\./);
+      assert.match(total, /This wallet holds about [\d,.]+ KOIN at today's pool prices\./);
       assert.match(total, /Selling it all now, one token at a time in its deepest pool, would pay about/);
-      assert.match(total, /1 KOIN ≈ \$0\.015\d, from the A Few Pools and KoinDX dollar pools \(little money in them: rough\)/);
+      assert.match(total, /The value is in KOIN, with no dollar value for now\. .*paused since December 12\./);
+      assert.doesNotMatch((await page.innerText('#results')).replace('worth $1.', ''), /\$|dollar value could not be read/, 'no dollar number, column or "try again" line');
       assert.match(total, /1 token is not in the total/);
       const rows = await page.textContent('#rows');
       assert.match(rows, /vETH/);

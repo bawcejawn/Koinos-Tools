@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { fixtureFetch } from '../../koin-usd-price/test/fixtures.js';
 import { makeAnswer } from '../../token-report-card/test/fake-node.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
 import { payEntry } from '../../pay-links/test/helpers.js';
@@ -114,22 +113,24 @@ test('split the bill page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#calc-people', 'Sam\nLee');
     await page.waitForSelector('#calc-result:not([hidden])');
     assert.equal(state.calls.length, before, 'the calculator reads nothing from a node');
-    // Dollars are changed at the KOIN price ($0.01546 from real pool answers), never copied one for one.
-    const pools = fixtureFetch();
-    const priced = async (route) => {
-      const answer = await pools.fetchFn('https://api.koinos.io', { body: route.request().postData() });
-      return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(await answer.json()) });
-    };
-    await page.route('https://api.koinos.io/**', priced);
+    // Dollars are changed at the price the people agree on, while no pool gives a sure one; never copied one for one.
+    assert.ok(await page.isVisible('#calc-price'));
+    assert.match(await page.textContent('#calc-price-why'), /can't be turned back into USDT or USDC.*paused since December 12/);
+    await page.click('#calc-koin');
+    await page.waitForSelector('#calc-koin-status.bad');
+    assert.match(await page.textContent('#calc-koin-status'), /Type how many dollars 1 KOIN counts for/);
+    assert.equal(await page.inputValue('#total'), '', 'nothing is filled in without a price');
+    await page.fill('#calc-price', '0.01546');
     await page.click('#calc-koin');
     await page.waitForSelector('#calc-koin-status.ok');
     const koin = Number(await page.inputValue('#total'));
     assert.ok(koin > 7000 && koin < 7250, `110 dollars is about 7,115 KOIN, got ${koin}`);
-    assert.match(await page.textContent('#koin-note'), /^\$110\.00 is about [\d.]+ KOIN at \$0\.0155 per KOIN/);
+    assert.match(await page.textContent('#koin-note'), /^\$110\.00 is about [\d.]+ KOIN at \$0\.0155 per KOIN, the price you typed/);
     await page.fill('#total', '7000');
     assert.ok(await page.isHidden('#koin-note'), 'the price line goes when the amounts are changed by hand');
-    await page.unroute('https://api.koinos.io/**', priced);
+    assert.equal(state.calls.length, before, 'no price is read from a node');
     await page.selectOption('#calc-money', 'koin');
+    assert.ok(await page.isHidden('#calc-price'), 'KOIN already needs no price');
     await page.click('#calc-koin');
     await page.waitForFunction(() => document.querySelector('#total').value === '110.00');
     assert.equal(await page.inputValue('#people'), 'Sam: 55.00\nLee: 55.00');
