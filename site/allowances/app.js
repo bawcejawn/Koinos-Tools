@@ -417,7 +417,7 @@ async function revoke(indexes) {
     else say(`Cancelled ${allowances(cancelled)} in block ${last.blockNumber}. Transaction ${last.transactionId}.`, 'ok');
   } catch (error) {
     // A batch that failed while waiting for its block may still land: never say it was not sent.
-    const maybeSent = step === 'wait' || step === 'confirm';
+    const maybeSent = Boolean(error?.unconfirmed) || step === 'confirm';
     const earlier = cancelled ? ` ${cancelled} were already cancelled in earlier batches.` : '';
     const done = where.of > 1
       ? `${earlier}${maybeSent ? ` Batch ${where.batch} was sent but not confirmed; later batches were not sent. Click Check allowances again.` : cancelled ? ' The rest were not sent.' : ''}`

@@ -13,7 +13,7 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Transaction, utils } from 'koilib';
-import { TEST_COPY_NOTE, WALLET_SAID_NO, blockReceipt, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
+import { TEST_COPY_NOTE, WALLET_SAID_NO, saidNoIn, estimateMana, explainError, getMana } from '../../koilib-fixes/src/index.js';
 
 export { TEST_COPY_NOTE };
 import { readContractState, readTokenInfo } from '../../wallet-scanner/src/scanner.js';
@@ -23,6 +23,9 @@ import { UPGRADEABLE_ESCROW_ABI } from './upgradeable-abi.js';
 import { isTestKey } from '../../cross-chain-swap/src/chains.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
+import { LOOK_FIRST, sendAndWait } from '../../kit/src/send-and-wait.js';
+
+export { sendAndWait };
 
 export const TEMPLATE = 'koinos-tools-escrow/2';
 export const TEMPLATE_V1 = 'koinos-tools-escrow/1';
@@ -847,54 +850,6 @@ export async function signedAsBuilt(tx, target, expect = {}) {
   return { ...tx, operations: clone(target.operations) };
 }
 
-const LOOK_FIRST = 'Look it up in a minute before trying again.';
-const RECEIPT_TRIES = 4; // the node that answers may be a block behind the one that saw the block
-const RECEIPT_MS = 20_000; // and never longer than this in all: a swap claim may need to be sent again soon
-
-// Sent, but nobody could say whether it worked: never "Done", and never "Nothing was sent".
-function unconfirmed(id, retryNote, cause) {
-  const error = new Error(`It was sent (transaction ${id}), but the result is not confirmed. ${retryNote}`, { cause });
-  error.unconfirmed = true;
-  return error;
-}
-
-// The chain ran it and refused it: nothing moved, but it was sent and its Mana is spent.
-function failedOnChain(logs) {
-  const list = Array.isArray(logs) ? logs.map(String) : [];
-  const error = new Error(`It failed on chain, so nothing changed (the Mana it used is still spent): ${list.join('; ') || 'no reason given'}`);
-  error.revertedInBlock = true;
-  error.logs = list;
-  return error;
-}
-
-function within(ms, promise) {
-  let timer;
-  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('The node did not answer in time.')), Math.max(ms, 0)); });
-  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
-}
-
-/**
- * Waits for the block and reads the block's own receipt. koilib's wait() only says which block holds the transaction:
- * the block can still have reverted it, so nothing moved. Returns the block number only when the block kept it. Throws
- * an error with `revertedInBlock` (nothing changed in that block) or `unconfirmed` (it may have worked).
- */
-async function waitUntilLanded({ transaction, provider, waitMs, retryNote }) {
-  const { id } = transaction.transaction;
-  let blockNumber;
-  try { ({ blockNumber } = await transaction.wait('byBlock', waitMs)); } catch (e) { throw unconfirmed(id, retryNote, e); }
-  let cause;
-  const end = Date.now() + RECEIPT_MS;
-  for (let i = 0; i < RECEIPT_TRIES && Date.now() < end; i++) {
-    if (i > 0) await new Promise((done) => { setTimeout(done, 1000); });
-    let r;
-    try { r = await within(end - Date.now(), blockReceipt(provider, id, blockNumber)); } catch (e) { cause = e; continue; }
-    if (!r.found) continue;
-    if (!r.reverted) return blockNumber;
-    throw failedOnChain(r.logs);
-  }
-  throw unconfirmed(id, retryNote, cause);
-}
-
 // Builds, dry-runs, signs, checks, sends, waits, and checks the block kept it. Returns { transactionId, blockNumber, rcUsed }.
 // rcLimit (optional): a fixed Mana limit instead of the signed dry run. Use it when the transaction carries
 // something the node must not see before it is really sent (the dry run hands the node a signed copy).
@@ -935,16 +890,7 @@ export async function signAndSend({ provider, signer, chainId, network, payer, o
   const wantId = rcChanged ? (await Transaction.prepareTransaction({ header: { chain_id: header.chain_id, rc_limit: signedRc, nonce: header.nonce, payer: header.payer, ...(header.payee ? { payee: header.payee } : {}) }, operations: clone(operations) })).id : id;
   if (transaction.transaction.id !== wantId) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
   if (beforeSend) await beforeSend();
-  onStep('send');
-  let receipt;
-  try { receipt = await transaction.send({ broadcast: true }); } catch (e) {
-    // the node went silent while it was handed over: it may have gone through
-    if (e?.name === 'SubmitUnknownError') throw unconfirmed(transaction.transaction.id, retryNote, e);
-    throw e;
-  }
-  if (receipt?.reverted) throw failedOnChain(receipt.logs);
-  onStep('wait');
-  const blockNumber = await waitUntilLanded({ transaction, provider, waitMs, retryNote });
+  const { receipt, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote });
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? estimate.rcUsed) };
 }
 

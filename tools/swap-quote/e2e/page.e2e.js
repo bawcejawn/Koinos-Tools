@@ -133,7 +133,7 @@ test('swap and quote page in a browser', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal((await page.$$('#venues tr')).length, 10, '4 A Few Pools pools, 5 KoinDX pairs, 1 market');
     assert.match(await page.textContent('#venues tr:first-child'), /^A Few Pools/);
     assert.match(await page.textContent('#others'), /on A Few Pools/);
-    assert.match(await page.getAttribute('#facts a.button', 'href'), /^https:\/\/afewpools\.com\/swap\.html\?/);
+    assert.match(await page.getAttribute('#swap-now a.button', 'href'), /^https:\/\/afewpools\.com\/swap\.html\?/);
     assert.deepEqual(validateQuote(JSON.parse(await page.textContent('#json'))), []);
     assert.deepEqual(errors, []);
     await page.close();

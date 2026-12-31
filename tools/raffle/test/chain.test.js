@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { READ_METHODS, readDecidingBlocks, readHead, rpc } from '../src/chain.js';
+import { READ_METHODS, postedBefore, readDecidingBlocks, readHead, rpc } from '../src/chain.js';
 import { parseArgs, run } from '../src/cli.js';
 
 const id = (h) => `0x1220${h.toString(16).padStart(64, '0')}`;
@@ -87,4 +87,10 @@ test('the raffle page never picks a node named in a link by itself, and refuses 
   const link = app.slice(app.indexOf("const rpcParam = params.get('rpc');"));
   assert.doesNotMatch(link, /\$\('network'\)\.value = 'custom'/);
   assert.match(app, /if \(net\.key === 'custom' && isMainnetChainId\(await readChainId\(net\.rpc\)\)\) \{[^\n]*\n\s*throw new Error/);
+});
+
+test('postedBefore: says when the start block was made, to the second, and what a later message means', () => {
+  const text = postedBefore(1060, Date.UTC(2025, 11, 6, 12, 0, 7), 'en-US');
+  assert.match(text, /^Block 1060 was made on Dec [567], 2025, \d+:\d\d:07\s(AM|PM) \(your time\)\. /);
+  assert.match(text, /if it was posted later than that, ask for a new draw\.$/);
 });

@@ -459,6 +459,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     // Alice's first RWD all went into the first pool, so the decaying pool pays a fresh max-supply token.
     const RW2 = await launchMax('RW2');
     const BON = await launchMax('BON');
+    const RW3 = await launchMax('RW3');
     await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: RW2, title: 'max decay', schedule: 1, decay_steps: 8, bonus_token: BON })]);
     const D = (await listPools(provider, LOCKER)).find((p) => p.title === 'max decay').id;
     const stakeD = async (s, who, amount) => raw(s, [...await depositOps(s, BIG, who, amount), await op(s, 'stake', { id: String(D), staker: who, amount: String(amount) })]);
@@ -486,6 +487,30 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(dp.totalStaked, 0n);
     assert.equal(dp.bonusPaid + dp.bonusReserve, U64_MAX);
     assert.equal(await balance(LOCKER, BON), dp.bonusReserve);
+    assert.equal(await held(BIG), 0n);
+
+    // Exactly 2^63 staked in all (perStaked in the contract): main and bonus rewards are shared fairly there too.
+    await raw(alice, [await op(alice, 'create_pool', { admin: ALICE, stake_token: BIG, reward_token: TKN, title: 'two to the 63', bonus_token: RW3 })]);
+    const E = (await listPools(provider, LOCKER)).find((p) => p.title === 'two to the 63').id;
+    const stakeE = async (s, who, amount) => raw(s, [...await depositOps(s, BIG, who, amount), await op(s, 'stake', { id: String(E), staker: who, amount: String(amount) })]);
+    await stakeE(bob, BOB, HALF - 10n);
+    await stakeE(carol, CAROL, 10n);
+    assert.equal((await readPool(provider, LOCKER, E)).totalStaked, HALF);
+    const FUND = 1000n * E8;
+    await raw(alice, [...await depositOps(alice, TKN, ALICE, FUND), await op(alice, 'fund_pool', { id: String(E), amount: String(FUND), duration_ms: '60000' })]);
+    await raw(alice, [...await depositOps(alice, RW3, ALICE, FUND), await op(alice, 'fund_bonus', { id: String(E), amount: String(FUND), duration_ms: '60000' })]);
+    const ep = await readPool(provider, LOCKER, E);
+    await sleep(Math.max(0, Number(ep.bonusPeriodEndMs) - Date.now()) + 2_000);
+    await chain.advanceBlocks(1);
+    const eb = await readStake(provider, LOCKER, E, BOB);
+    const ec = await readStake(provider, LOCKER, E, CAROL);
+    assert.deepEqual([ec.earned, ec.bonusEarned], [0n, 0n], 'ten units beside 2^63 earn nothing');
+    for (const earned of [eb.earned, eb.bonusEarned]) assert.ok(earned <= FUND && FUND - earned <= 20n, `all of it, never more: ${earned}`);
+    await raw(bob, [await op(bob, 'claim_rewards', { id: String(E), staker: BOB })]);
+    await raw(bob, [await op(bob, 'claim_bonus', { id: String(E), staker: BOB })]);
+    await raw(bob, [await op(bob, 'unstake', { id: String(E), staker: BOB, amount: String(HALF - 10n) })]);
+    await raw(carol, [await op(carol, 'unstake', { id: String(E), staker: CAROL, amount: '10' })]);
+    assert.equal(await balance(BOB, BIG), HALF);
     assert.equal(await held(BIG), 0n);
   });
 
@@ -798,6 +823,7 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.goto(`${base}token-lock/?steps=all&network=local&rpc=${encodeURIComponent(nodeUrl)}&lock=${LOCKER}`);
     assert.equal(await page.locator('.tool-side h2').first().textContent(), 'What it is');
     await statusIs('lock-status', /Test locks/, 30_000);
+    assert.equal(await page.locator('#lock-sample').count(), 0, 'the example leaves once a real lock is open');
     await page.waitForSelector('#locks-list li', { timeout: 30_000 });
     assert.match(await page.textContent('#locks-list'), /Team tokens/);
     await page.fill('#find-token', TKN);
@@ -810,7 +836,6 @@ test('token lock on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.click('#connect');
     await page.waitForFunction(() => document.querySelectorAll('#setup-account option').length >= 3);
     await page.selectOption('#wallet', ALICE);
-    await page.locator('summary', { hasText: 'Set up a new token lock' }).click();
     await page.selectOption('#setup-account', PAGE_LOCKER);
     assert.equal(await page.inputValue('#setup-payer'), ALICE, 'the main wallet is picked to pay the Mana');
     await page.waitForFunction(() => /Needs about [\d.]+ Mana\. This wallet has [\d.,]+: enough/.test(document.getElementById('setup-cost').textContent), null, { timeout: 30_000 });

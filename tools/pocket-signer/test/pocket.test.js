@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Serializer, Signer, utils } from 'koilib';
-import { KOIN_MAINNET, MAINNET_CHAIN_ID, MAX_RC, SaidHere, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw, wifToBytes } from '../src/pocket.js';
+import { KOIN_MAINNET, MAINNET_CHAIN_ID, MAX_RC, SaidHere, UNCONFIRMED, findKey, idleTimer, networkOf, newKey, openKey, prepareSend, toRaw, wifToBytes } from '../src/pocket.js';
 import { readProofMessage, signerOf } from '../../wallet-proof/src/proof.js';
 
 const TEST_CHAIN = 'EiAAKqFi-puoXnuJTdn7qBGGJa8yd-dcS2P0ciODe4wupQ=='; // any id that is not mainnet's
@@ -304,4 +304,37 @@ test('a send the block reverted is an error, never "Sent"; a node that cannot sh
   assert.equal((await u.send()).blockChecked, false);
   const none = await (await prepareSend({ provider: fakeNode(), session: s, token: KOIN_MAINNET, to, raw: 5n })).send();
   assert.equal(none.blockChecked, false);
+});
+
+test('once the send reached the node, only the chain\'s own refusal means it did not go out', async () => {
+  const s = newKey();
+  const to = newKey().address;
+  const sendTo = async (node) => {
+    const p = await prepareSend({ provider: node, session: s, token: KOIN_MAINNET, to, raw: 5n });
+    return { p, e: await p.send({ waitMs: 50 }).then(() => null, (x) => x) };
+  };
+  const failing = (message) => ({ ...fakeNode(), sendTransaction: async () => { throw new Error(message); } });
+  for (const words of ['request timed out', 'Failed to fetch', 'Security check failed: paste your key again', JSON.stringify({ error: 'context deadline exceeded', code: -32603 })]) {
+    const { p, e } = await sendTo(failing(words));
+    assert.ok(e instanceof SaidHere, words);
+    assert.equal(e.message, UNCONFIRMED, 'our own words, never the node\'s');
+    assert.equal(e.wentOut && e.unconfirmed, true);
+    assert.equal(e.transactionId, p.transaction.id);
+    await assert.rejects(p.send(), /already went out/, 'the same send cannot go twice');
+  }
+  // The node took it, but it was never seen in a block.
+  const taken = fakeNode();
+  const slow = { ...taken, sendTransaction: async (...args) => {
+    const r = await taken.sendTransaction(...args);
+    return { ...r, transaction: { ...r.transaction, wait: async () => { throw new Error('Transaction not mined after 50 ms'); } } };
+  } };
+  assert.equal((await sendTo(slow)).e?.unconfirmed, true);
+  assert.equal(taken.sent.length, 1);
+  // The chain said no: nothing is on its way.
+  const { e } = await sendTo(failing(JSON.stringify({ error: 'insufficient pending account resources', code: 104 })));
+  assert.equal(e.refused, true);
+  assert.equal(e.wentOut, undefined);
+  // Our words must pass the page's plain() as they are: not read as a network failure, not cut short.
+  assert.doesNotMatch(UNCONFIRMED, /Failed to fetch|NetworkError|timed out|ECONN/i);
+  assert.ok(UNCONFIRMED.length < 300);
 });

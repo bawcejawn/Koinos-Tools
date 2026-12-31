@@ -17,14 +17,14 @@
 // block is checked for a revert.
 
 import { Contract, Serializer, Signer, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoBlockKey, checkAccountAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import { formatAmount, parseAmount } from '../../token-launch/src/settings.js';
 import {
   checkHeader, checkNetwork, checkSetupProof, checkedSigner, describeError, MAINNET_CHAIN_ID, NETWORKS, refuser, sha256Hex, signAndSend,
 } from '../../token-lock/src/lock.js';
-import { MAX_DECIMALS, safeSymbol } from '../../escrow/src/escrow.js';
+import { MAX_DECIMALS, safeSymbol, sendAndWait } from '../../escrow/src/escrow.js';
 import { sendSetup, verifySetup } from '../../token-lock/src/setup-send.js';
 import { ENTRY, MULTISIG_ABI } from './abi.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
@@ -564,12 +564,7 @@ export async function runProposal({ provider, nodeUrl, wallet, id, network, toke
   const expectTokens = [...new Set(p.calls.filter((c) => c.entry_point === TRANSFER_ENTRY).map((c) => c.contract_id))];
   const before = new Map();
   for (const tk of expectTokens) before.set(tk, await readBalance(provider, tk, wallet).catch(() => null));
-  onStep('send');
-  const receipt = await tx.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The multisig refused to run it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
-  const { blockNumber } = await tx.wait('byBlock', waitMs);
-  await assertNotRevertedInBlock(provider, tx.transaction.id, blockNumber);
+  const { receipt, blockNumber } = await sendAndWait({ transaction: tx, provider, waitMs, onStep });
   onStep('confirm');
   const stuck = [];
   for (const tk of missingTransfers(expectTokens, receipt)) {

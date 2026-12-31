@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Tip jar · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,13 +20,14 @@
   <meta name="description" content="A one-line KOIN tip button for any website, stream page or README. Visitors pick an amount and tip in their own wallet, after a preview.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/live.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="supporters.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="pay">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🫙</span><h1>Tip jar</h1></div>
@@ -53,7 +54,7 @@
       <li>Copy the one line and paste it into your website (or the Markdown line into a README).</li>
       <li>Visitors tap the button, pick an amount and tip in their own wallet.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action here uses a little Mana. It comes from the KOIN you hold (1 KOIN gives up to 1 Mana) and refills by itself in about 5 days, so nothing is paid away. You will need about 2 KOIN (one tip uses about 1 Mana) in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> You will need about 2 KOIN in your wallet (one tip uses about 1 Mana). Holding KOIN is enough, none is spent: 1 KOIN gives up to 1 Mana, and it refills in about 5 days. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. The button is a plain link: no script runs on your site. Tips are paid on the <a href="../pay-links/">Pay me links</a> page, after a preview, in the visitor's own wallet.</p>
 
     <section class="app-card">
@@ -131,7 +132,7 @@
     </section>
 
     <section id="wall" class="supporters-wall" aria-labelledby="wall-title">
-      <h2 id="wall-title">💛 Supporters wall</h2>
+      <h2 id="wall-title">Supporters wall</h2>
       <p>Koinos Tools is free. Everyone who tips it 1 KOIN or more gets their @name (or address) here for 30 days,
         read straight from the chain. No sign-up; amounts are never shown.</p>
       <p id="wall-status" class="result" role="status" aria-live="polite">Loading the wall…</p>
@@ -148,7 +149,7 @@ console.log(buttonSnippet(jar));   // one line of HTML for your site
 console.log(markdownSnippet(jar)); // for a README</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The button is a plain link to this page with your address, title and amounts. No script, so it works on any site and can't touch it.</li>

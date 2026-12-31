@@ -23,7 +23,7 @@ const T = {
 const LIST = {
   standard: GRADES_STANDARD, chainId: 'EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==', scannedTo: 41649700, generatedAt: NOW,
   tokens: [
-    { address: T.good, symbol: 'GOOD', name: 'Good token', firstHeight: 300, letter: 'A', score: 95, worst: [{ level: 'info', title: 'Small note' }], pool: 'afp', checkedAt: NOW - 2 * 3_600_000 },
+    { address: T.good, symbol: 'GOOD', name: 'Good token', firstHeight: 300, letter: 'A', score: 95, worst: [{ level: 'unknown', title: 'Holders: could not be read' }], pool: 'afp', checkedAt: NOW - 2 * 3_600_000 },
     { address: T.risky, symbol: 'RISK', name: 'Risky token', firstHeight: 200, letter: 'D', score: 45, worst: [{ level: 'bad', title: 'One wallet holds 92%' }, { level: 'warn', title: 'The owner can mint more' }], pool: 'koindx', checkedAt: NOW - 600_000 },
     { address: T.scam, symbol: 'USDT', name: 'Tether', firstHeight: 100, letter: 'F', score: 30, worst: [{ level: 'bad', title: 'Look-alike of vUSDT' }], pool: 'afp', checkedAt: NOW - 600_000 },
     { address: T.waiting, symbol: 'WAIT', name: 'Not graded yet', firstHeight: 400 },
@@ -62,6 +62,8 @@ test('token-grades page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(await page.locator('#ungraded').isHidden(), 'only shown while no token has a grade');
     assert.deepEqual(await symbols(page), ['GOOD', '<img src=x onerror=1>', 'RISK', 'USDT', 'WAIT']);
     assert.match(await page.textContent('#status'), /5 tokens · 4 graded so far/);
+    assert.match(await page.textContent('#unread'), /The one A token was graded without a full look at who holds/);
+    assert.deepEqual(await page.$$eval('.grade-row', (els) => els.filter((e) => /Holders not checked/.test(e.textContent)).map((e) => e.dataset.address)), [T.good]);
     assert.equal(await page.$$eval('#spread span', (els) => els.length), 5);
     assert.equal(node.calls.length, 0, 'the page never reads the chain');
     assert.deepEqual(seen.errors, []);
@@ -84,7 +86,7 @@ test('token-grades page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await row(T.good).locator('a', { hasText: 'Swap' }).getAttribute('rel'), 'noopener noreferrer');
     assert.equal(await row(T.scam).locator('a', { hasText: 'Swap' }).count(), 0, 'no buy button on an F');
     assert.equal(await row(T.waiting).locator('a', { hasText: 'Swap' }).count(), 0);
-    assert.match(await row(T.waiting).textContent(), /Waiting for its first grade/);
+    assert.match(await row(T.waiting).textContent(), /Not graded yet/);
     // Text from the list stays text.
     assert.equal(await page.locator('#tokens img, #tokens script, #tokens b').count(), 0);
     assert.match(await row(T.sneaky).textContent(), /<script>alert\(1\)<\/script>/);

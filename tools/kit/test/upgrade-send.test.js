@@ -157,5 +157,5 @@ test('the Upgrades box shows those words as they are, and "Done" only after the 
   const panel = readFileSync(new URL('../../../site/assets/upgrade-panel.js', import.meta.url), 'utf8');
   assert.match(panel, /const wasSent = e\?\.revertedInBlock \|\| e\?\.unconfirmed;/);
   assert.match(panel, /wasSent \? e\.message : plainError\(e\)/);
-  assert.ok(panel.indexOf('await sendUpgradeAction(') < panel.indexOf('`Done (block'));
+  assert.ok(panel.indexOf('await sendUpgradeAction(') < panel.indexOf('`Done for '));
 });

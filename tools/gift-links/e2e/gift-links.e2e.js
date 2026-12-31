@@ -554,6 +554,46 @@ test('gift links on a local chain', { timeout: 40 * 60_000 }, async (t) => {
     assert.equal(await balance(FRZ, to), 3n * E8);
   });
 
+  await t.test('a node that loses its answer: pressing claim again pays the gift out once and costs nobody anything', async () => {
+    // the node takes every send, but the page only sees a timeout
+    const deaf = Object.create(provider);
+    deaf.sendTransaction = async (tx, broadcast = true) => { const r = await provider.sendTransaction(tx, broadcast); if (broadcast) throw new Error('request timed out'); return r; };
+    const notConfirmed = (e) => e.unconfirmed === true && /^It was sent \(transaction 0x/.test(e.message);
+    for (const wait of [0, 8000]) { // pressed again at once, and after the first claim's block
+      const { k, gift } = await giftWith({ token: TKN, amount: '3' });
+      const [to, other] = [newGiftKey().address, newGiftKey().address];
+      const held = await balance(KOIN, G);
+      const heldTkn = await balance(TKN, G);
+      const [aliceKoin, aliceTkn] = [await balance(KOIN, A), await balance(TKN, A)];
+      await assert.rejects(claimGiftFree({ ...base, provider: deaf, link: linkOf(k), to }), notConfirmed);
+      await new Promise((r) => setTimeout(r, wait));
+      for (const again of [to, other]) {
+        const second = await claimGiftFree({ ...base, link: linkOf(k), to: again }).then(() => 'ok', (e) => String(e.message));
+        t.diagnostic(`second press after ${wait} ms, ${again === to ? 'same' : 'another'} wallet: ${second}`);
+        assert.notEqual(second, 'ok');
+      }
+      await new Promise((r) => setTimeout(r, 8000));
+      const g = await readGift({ provider, contract: G, id: gift.id });
+      assert.equal(g.state, 'claimed');
+      assert.equal(g.claimedBy, to, 'the wallet of the first press');
+      assert.equal(await balance(TKN, to), 3n * E8);
+      assert.equal(await balance(TKN, other), 0n);
+      assert.equal(heldTkn - await balance(TKN, G), 3n * E8, 'only this gift left the contract');
+      assert.equal(await balance(KOIN, G), held, 'only the KOIN the giver added for Mana stays, as always');
+      assert.deepEqual([await balance(KOIN, A), await balance(TKN, A)], [aliceKoin, aliceTkn], 'the giver lost nothing');
+    }
+    // the same with the claimer's own wallet
+    const { k, gift } = await giftWith({ token: TKN, amount: '2' });
+    const before = await balance(TKN, B);
+    await assert.rejects(claimGift({ ...base, provider: deaf, signer: bob, link: linkOf(k), to: B }), notConfirmed);
+    const second = await claimGift({ ...base, signer: bob, link: linkOf(k), to: B }).then(() => 'ok', (e) => String(e.message));
+    t.diagnostic(`second press with a wallet: ${second}`);
+    assert.notEqual(second, 'ok');
+    await new Promise((r) => setTimeout(r, 8000));
+    assert.equal((await readGift({ provider, contract: G, id: gift.id })).state, 'claimed');
+    assert.equal(await balance(TKN, B) - before, 2n * E8);
+  });
+
   await t.test('a claim to an address with a typo, and more KOIN for Mana than one claim can use, are refused', async () => {
     const { k, gift } = await giftWith({ token: TKN, amount: '1' });
     // change one byte of a real address: still 25 bytes, but the checksum no longer matches

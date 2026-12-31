@@ -3,6 +3,7 @@
 
 import { search, withHelpers } from '../lib/tools/code-cookbook/src/code-cookbook.js';
 import { copyButton } from '../assets/copy.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, text) => {
@@ -42,6 +43,7 @@ function render() {
 }
 
 function filter() {
+  keepInAddress({ q: $('find').value });
   const shown = new Set(search(data.recipes, $('find').value).map((r) => r.id));
   for (const [id, card] of cards) card.hidden = !shown.has(id);
   for (const s of $('recipes').querySelectorAll('section')) s.hidden = !s.querySelector('article:not([hidden])');
@@ -62,6 +64,8 @@ async function start() {
   $('setup').textContent = data.setup;
   render();
   $('find').addEventListener('input', filter);
+  $('find').value = (new URLSearchParams(location.search).get('q') ?? '').slice(0, 80);
+  if ($('find').value) filter();
   for (const b of document.querySelectorAll('[data-recipe]')) {
     b.addEventListener('click', () => {
       $('find').value = '';

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Contract, Signer, Transaction } from 'koilib';
-import { LIMITS, POOL_TOTAL_MAX, buildAction, checkWalletRc, needsPoolTotal, signAndSend } from '../src/lock.js';
+import { LIMITS, POOL_TOTAL_MAX, buildAction, checkWalletRc, describeError, needsPoolTotal, signAndSend } from '../src/lock.js';
 import { TOKEN_LOCK_ABI } from '../src/abi.js';
 
 const addr = () => new Signer({ privateKey: crypto.getRandomValues(new Uint8Array(32)) }).getAddress();
@@ -74,7 +74,7 @@ test('signAndSend: a transaction the contract refused (reverted receipt) is repo
   const transaction = new Transaction({ signer, provider, options: { chainId: 'dGVzdA==', payer, rcLimit: '100000000', nonce: 'KAE=' } });
   await transaction.pushOperation({ call_contract: { contract_id: LOCKER, entry_point: 1, args: '' } });
   await transaction.prepare();
-  await assert.rejects(signAndSend(transaction, () => {}, () => {}, 1000), /The contract refused it \(the Mana it used is still spent\): nope/);
+  await assert.rejects(signAndSend(transaction, () => {}, () => {}, 1000), (e) => e.revertedInBlock === true && /^It failed on chain, so nothing changed \(the Mana it used is still spent\): nope$/.test(describeError(e, 'send')));
 });
 
 test('a pool of a token with a very large supply gets a limit in all, and keeps it', async () => {

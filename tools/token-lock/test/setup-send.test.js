@@ -71,7 +71,7 @@ function fixture() {
     getChainId: async () => TEST_CHAIN,
     getNextNonce: async (a) => { nonces.push(a); return 'KAE='; },
     getAccountRc: async (a) => (a === main.getAddress() ? '10000000000' : '0'),
-    call: async () => ({ block_items: [] }),
+    call: async () => ({ block_items: [{ receipt: { transaction_receipts: sent.map((t) => ({ id: t.id })) } }] }),
     sendTransaction: async (tx, broadcast) => {
       if (broadcast) sent.push(JSON.parse(JSON.stringify(tx)));
       return { transaction: { ...tx, wait: async () => ({ blockNumber: 5 }) }, receipt: { rc_used: '5000000000', id: tx.id } };

@@ -11,7 +11,7 @@ import {
 import { plainError } from '../assets/errors.js';
 import { isLocalNode } from '../lib/tools/kit/src/link-node.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
-import { clearSaidAt, payerPicker, sayAt, signSteps } from '../assets/setup-help.js';
+import { clearSaidAt, networkLine, payerPicker, sayAt, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
 
 const $ = (id) => document.getElementById(id);
@@ -202,6 +202,7 @@ async function openWallet() {
     if (!read.exists || !read.isMultisig || read.notSetUp || !read.sealed || !read.proven) throw new Error(read.reason);
     state.wallet = address;
     state.info = read.info;
+    $('ms-sample')?.remove(); // a real one from here on
     pickOwner();
     await showWallet();
   } catch (e) {
@@ -325,7 +326,7 @@ async function showProposals() {
   if (!state.wallet) return;
   try {
     const proposals = await listProposals(conn().provider, state.wallet);
-    if (!proposals.length) list.append(el('li', { class: 'finding', text: 'No proposals yet.' }));
+    if (!proposals.length) list.append(el('li', { class: 'finding', text: 'Nothing is waiting for you. A payment another owner asks for shows here.' }));
     for (const p of proposals) list.append(await proposalItem(p));
     $('older-row').hidden = BigInt(proposals.length) >= state.info.proposalCount;
   } catch (e) {
@@ -510,6 +511,10 @@ $('setup').addEventListener('click', async () => {
   }
 });
 
+nextNeeds('ms-address', (job) => (job === 'make' || state.wallet ? '' : 'Paste the shared wallet\'s address and press Open first. No shared wallet yet? Press Set one up.'));
+nextNeeds('proposals-list', () => (state.built ? '' : 'Pick a payment above first. If none is there, nothing is waiting for you.'));
+nextNeeds('send-review', () => (state.built ? '' : 'Fill in the boxes and press Review first.'));
+
 async function loadCode() {
   try {
     const res = await fetch('../lib/multisig/multisig.wasm');
@@ -535,6 +540,7 @@ if (isLocalNode(params.get('rpc'))) { // a stranger's node is never picked, so n
   $('custom-url').value = params.get('rpc').slice(0, 200);
 }
 $('custom-row').hidden = $('network').value !== 'custom';
+networkLine($('network'), $('where'));
 setBusy(false);
 loadCode();
 if (ADDRESS.test(params.get('wallet') ?? '')) {

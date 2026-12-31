@@ -10,6 +10,8 @@ It lives on its own site (its own web address), so no other page can read it. Th
   and password-locked backup files (PBKDF2 + AES-GCM). Only locked copies leave the KeySession (`lockWith`).
 - `src/pocket.js`: the key (KeySession: open, new key, backup text, sign a checked send, a page's checked
   transaction or a wallet proof, disconnect wipes it), the idle timer, `prepareSend`.
+  A send handed to the node whose answer is lost, or that no block shows in 90 seconds, is "sent, but not confirmed",
+  never "nothing was sent"; only the chain's own refusal means it did not go out (koilib-fixes `refusedByChain`).
 - `src/send-check.js`: the "Send tokens" checks (Carl, 2026-12-15). KOIN, VHP or any KCS-4 token: its symbol,
   decimals and your balance are read from BOTH public nodes, which must answer, be on the same network and agree
   (`readTokenTwice`; KOIN and VHP must say 8 decimals and their own symbol, a verified token its list decimals);

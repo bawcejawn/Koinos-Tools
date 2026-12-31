@@ -26,7 +26,7 @@ test('the page: pinned local scripts only, the import map hash matches, no key o
 test('the page shows data only as text, imports only this repo\'s code, and links only safely', () => {
   const app = read('site/names/app.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) if (!['../assets/wallet.js', '../assets/live.js'].includes(m[1])) assert.match(m[1], /^\.\.\/lib\/tools\/(names|koilib-fixes)\/src\//); // the shared wallet connection, and which job shows
+  for (const m of app.matchAll(/from '([^']+)'/g)) if (!['../assets/wallet.js', '../assets/live.js', '../assets/url-state.js'].includes(m[1])) assert.match(m[1], /^\.\.\/lib\/tools\/(names|koilib-fixes)\/src\//); // the shared wallet connection, which job shows, and keeping it in the address
   assert.match(app, /rel: 'noopener noreferrer'/);
   assert.match(app, /encodeURIComponent\(a\)/);
 });

@@ -8,9 +8,10 @@
 //  4. sent, then waited for in a block; the page shows the proof link, which anyone checks with checkProof.
 
 import { Transaction } from 'koilib';
-import { assertNotRevertedInBlock, estimateMana } from '../../koilib-fixes/src/index.js';
+import { estimateMana } from '../../koilib-fixes/src/index.js';
 import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 import { KOIN } from '../../pay-links/src/request.js';
 import { STAMP_RAW, STAMP_TO, memoFor } from './proof-of-when.js';
 
@@ -62,20 +63,12 @@ export async function sendStamp({ provider, signer, from, sha, network, koin = K
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error(`${REFUSE} (the wallet changed its id). Nothing was sent.`);
 
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`KOIN refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onStep('wait');
   let blockNumber;
   try {
-    ({ blockNumber } = await transaction.wait('byBlock', waitMs));
-    await assertNotRevertedInBlock(provider, id, blockNumber); // a stamp the block reverted proves nothing
+    ({ blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Open the proof link in a minute before you stamp again.' }));
   } catch (e) {
-    if (e?.revertedInBlock) throw e;
-    // It went out: stamping again would only pay twice. The page keeps the proof link and says to look first.
-    const error = new Error(`It was sent (transaction ${id}), but the node did not confirm it in time. Open the proof link in a minute before you stamp again.`);
-    error.sentId = id;
-    throw error;
+    if (e?.unconfirmed) e.sentId = id; // stamping again would only pay twice: the page keeps the proof link and says to look first
+    throw e;
   }
   return { transactionId: transaction.transaction.id, blockNumber };
 }

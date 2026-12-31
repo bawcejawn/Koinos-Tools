@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Address book and address safety check · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,13 +20,14 @@
   <meta name="description" content="Save Koinos addresses under your own names, and check any address or @name before you send to it. Kept in your browser. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/stack-table.css">
   <link rel="stylesheet" href="jobs.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="safe">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📇</span><h1>Address book and address safety check</h1></div>
@@ -58,9 +59,9 @@
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. Your book stays on this computer, in this browser.</p>
     <nav class="paths jobs" id="jobs" aria-label="What do you want to do?">
       <h2>What do you want to do?</h2>
-      <button type="button" class="path-tile" data-pane="check" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔎</span><strong>Check an address</strong><span>Before you send to it</span></button>
-      <button type="button" class="path-tile" data-pane="poisoning" aria-pressed="false"><span class="path-icon" aria-hidden="true">🎭</span><strong>Find fake look-alikes</strong><span>Hiding in my history</span></button>
-      <button type="button" class="path-tile" data-pane="book" aria-pressed="false"><span class="path-icon" aria-hidden="true">📇</span><strong>My saved addresses</strong><span id="book-count">Give people names</span></button>
+      <button type="button" class="path-tile" data-pane="check" aria-pressed="true"><span class="path-icon" data-sign="contract-finder" aria-hidden="true"></span><strong>Check an address</strong><span>Before you send to it</span></button>
+      <button type="button" class="path-tile" data-pane="poisoning" aria-pressed="false"><span class="path-icon" data-sign="spot-the-fake" aria-hidden="true"></span><strong>Find fake look-alikes</strong><span>Hiding in my history</span></button>
+      <button type="button" class="path-tile" data-pane="book" aria-pressed="false"><span class="path-icon" data-sign="address-book" aria-hidden="true"></span><strong>My saved addresses</strong><span id="book-count">Give people names</span></button>
     </nav>
     <p id="book-problem" class="result" role="alert" hidden></p>
 
@@ -75,6 +76,7 @@
           </div>
           <p class="hint">Paste it here before you send. A send cannot be undone.</p>
         </div>
+        <p id="status" class="result" role="status" aria-live="polite"></p>
         <figure class="sample" data-until="result" aria-label="An example answer, not a real address">
           <figcaption class="sample-tag">Example, not your address</figcaption>
           <p class="sample-big bad">🛑 Stop. A look-alike.</p>
@@ -82,12 +84,11 @@
           <ul><li><strong>Mom</strong><span>1Mom7…<mark>Kd4x</mark>…9aQz</span></li><li><strong>This one</strong><span>1Mom7…<mark>vT2p</mark>…9aQz</span></li></ul>
         </figure>
       </div>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
 
       <section id="result" hidden>
         <div id="verdict" class="answer"></div>
         <ul id="findings" class="findings"></ul>
-        <p class="actions"><button id="keep" type="button" class="secondary" hidden>📇 Save it under a name</button></p>
+        <p class="actions"><button id="keep" type="button" class="secondary" hidden>Save it under a name</button></p>
         <div id="deal" class="deal-card">
           <h3>Before a deal</h3>
           <dl id="deal-list"></dl>

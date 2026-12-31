@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, networkNumbers, PPM, YEAR_MS } from '../src/rewards.js';
+import { readFileSync } from 'node:fs';
+import { checkBlocks, compoundedPpm, estimate, formatPpm, fundFromBlocks, longTime, networkNumbers, PPM, YEAR_MS } from '../src/rewards.js';
 import { DEFAULT_STATE, pobMint } from './fake-node.js';
 
 const KOIN = 100_000_000n;
@@ -129,4 +130,26 @@ test('formatting helpers', () => {
   assert.equal(formatPpm(501000n, 1), '50.1%');
   // The contract's 39221 ppm, compounded every block, is the 4% a year its comment promises.
   assert.equal(formatPpm(compoundedPpm(39221n, 10_512_000n)), '4.00%');
+});
+
+test('a long time reads the way people say it', () => {
+  const day = 86_400_000;
+  assert.equal(longTime(70 * day), '70 days');
+  assert.equal(longTime(134.7 * day), '4 and a half months');
+  assert.equal(longTime(180 * day), '6 months');
+  assert.equal(longTime(729 * day), '2 years');
+  assert.equal(longTime(920 * day), '2 and a half years');
+});
+
+test('the example shown when no node answers is what the math gave for mainnet on December 5, 2026', () => {
+  const coin = 100_000_000n;
+  const net = networkNumbers({
+    koinSupply: 63_000_000n * coin, vhpSupply: 23_000_000n * coin, fund: true, producers: [{ vhp: 11_900_000n * coin }],
+    params: { inflationRate: 39_221n, burnPercent: 501_000n, blockIntervalMs: 3000n },
+  });
+  const e = estimate(net, { burn: 10_000n * coin });
+  const html = readFileSync(new URL('../../../site/burn-rewards/index.html', import.meta.url), 'utf8');
+  assert.match(html, new RegExp(`About ${(Number(e.rewardPerDay) / 1e8).toFixed(1)} KOIN a day</p>`));
+  assert.match(html, new RegExp(`about ${Math.round(Number(e.rewardFirstYear) / 1e8)} KOIN in a year`));
+  assert.match(html, new RegExp(`after about ${longTime(e.msToHalfBack)}<`));
 });

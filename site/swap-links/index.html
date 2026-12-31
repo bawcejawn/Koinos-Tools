@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src https://afewpools.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src https://afewpools.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Swap links and swap box · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,11 +20,12 @@
   <meta name="description" content="Make a link that opens a ready-made swap on A Few Pools, or copy the A Few Pools swap box for your own site. Links only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="price">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🔗</span><h1>Swap links and swap box</h1></div>
@@ -55,6 +56,24 @@
 
     <h2>What should people swap?</h2>
     <div class="form">
+      <label for="from">They pay</label>
+      <select id="from"></select>
+      <label for="to">They get</label>
+      <select id="to"></select>
+      <label for="amount">Amount they pay (optional)</label>
+      <input id="amount" type="text" inputmode="decimal" placeholder="10" autocomplete="off" spellcheck="false">
+    </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+
+    <section id="results">
+      <h3>Your link</h3>
+      <p id="link-says" class="answer-big"></p>
+      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
+      <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
+      <p class="hint">Or show it as a QR code: a phone camera opens the same swap.</p>
+      <canvas id="swap-qr" class="qr" width="240" height="240" aria-label="QR code of your swap link"></canvas>
+      <p><a id="swap-qr-download" class="button secondary" download="swap-link-qr.png" href="#">Save the QR code</a></p>
+
       <details class="advanced">
         <summary>Advanced: network and look</summary>
         <p class="hint">A Few Pools runs on Koinos mainnet, so these links always open mainnet. Nothing here reads a chain, so there is no test chain to pick. To try swaps on a test chain, use the <a href="../swap-quote/">swap quote</a> page.</p>
@@ -64,22 +83,6 @@
           <option value="light">Light</option>
         </select>
       </details>
-      <label for="from">You pay</label>
-      <select id="from"></select>
-      <label for="to">You get</label>
-      <select id="to"></select>
-      <label for="amount">Amount you pay (optional)</label>
-      <input id="amount" type="text" inputmode="decimal" placeholder="10" autocomplete="off" spellcheck="false">
-    </div>
-    <p id="status" class="result" role="status" aria-live="polite"></p>
-
-    <section id="results">
-      <h3>Your link</h3>
-      <div class="code"><button type="button" class="copy" data-copy="link">Copy</button><pre id="link"></pre></div>
-      <p class="actions"><a id="open" class="button" href="https://afewpools.com/swap.html?ref=tools" target="_blank" rel="noopener noreferrer">Swap on A Few Pools</a></p>
-      <p class="hint">Or show it as a QR code: a phone camera opens the same swap.</p>
-      <canvas id="swap-qr" class="qr" width="240" height="240" aria-label="QR code of your swap link"></canvas>
-      <p><a id="swap-qr-download" class="button secondary" download="swap-link-qr.png" href="#">Save the QR code</a></p>
 
       <details id="for-site">
       <summary>Have a website? Put a swap box on it</summary>
@@ -101,7 +104,7 @@ console.log(swapLink({ from: 'KOIN', to: 'UP', amount: '10' }));
 console.log(embedSnippet({ from: 'KOIN', to: 'vUSDT', theme: 'light' }));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists, code</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The link is A Few Pools' own swap page with the tokens and amount filled in. Tokens are written as their addresses, so a look-alike symbol can never sneak in.</li>

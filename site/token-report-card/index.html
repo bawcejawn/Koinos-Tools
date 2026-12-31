@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Token report card · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,12 +20,13 @@
   <meta name="description" content="Paste any Koinos token and get one grade, A to F, with plain reasons: real or a copy, code, who can change it, taxes, holders, locks and pools. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/sponsor-spot.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="check">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">📋</span><h1>Token report card</h1></div>
@@ -56,7 +57,6 @@
     <p class="notice safe">Read only. This page never asks for a wallet, a key or a seed phrase, and sends nothing. A grade is not advice.</p>
 
     <section class="app-card">
-      <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
       <h2>Is this token safe to buy?</h2>
       <div class="try-it">
       <div class="form">
@@ -84,7 +84,9 @@
           <button id="grade" type="button">Grade it</button>
         </div>
         <datalist id="known-tokens"></datalist>
+        <p id="where" class="where good">Grades tokens on <strong>Koinos mainnet</strong>, from the public chain and this site's open lists.</p>
       </div>
+    <p id="status" class="result" role="status" aria-live="polite"></p>
     <figure class="sample" data-until="results" aria-label="An example grade, not a real token">
       <figcaption class="sample-tag">Example, not a real token</figcaption>
       <p class="sample-big">Grade C: some risks</p>
@@ -92,7 +94,6 @@
       <ul><li><strong>✅ Its code is public</strong><span>good</span></li><li><strong>⚠️ One wallet holds 40%</strong><span>careful</span></li><li><strong>⛔ The owner can make more</strong><span>bad</span></li></ul>
     </figure>
       </div>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
 
       <section id="results" hidden>
         <div id="head" class="report-head answer"></div>
@@ -103,6 +104,10 @@
         </p>
         <h2>Why this grade</h2>
         <ul id="reasons" class="findings"></ul>
+        <details id="good-fold" hidden>
+          <summary id="good-count"></summary>
+          <ul id="good-reasons" class="findings"></ul>
+        </details>
         <section id="improve" class="improve" hidden>
           <h2>How this token's team can raise its grade</h2>
           <p id="improve-promise" class="hint"></p>
@@ -140,7 +145,7 @@ console.log(card.grade.letter, card.grade.words);
 for (const r of card.reasons) console.log(r.level, r.title);</pre></div>
 
     <details>
-      <summary>More details: how the grade is made, what already exists</summary>
+      <summary>More details: how the grade is made</summary>
       <h3>How the grade is made</h3>
       <p>Every token starts at 100. Each reason takes points off: red 30, amber 10, grey (like not being on a list) 2, green nothing.
         A token with a checked scam report is always F, and one running the same rare code as a reported scam is never above D.

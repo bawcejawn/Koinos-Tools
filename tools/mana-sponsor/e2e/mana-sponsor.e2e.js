@@ -25,6 +25,7 @@ import {
   DEFAULT_PRICES, FEE_TO, MANA, SETUP_FEE, MANA_SPONSOR_ABI, feeOf, readFee, TEMPLATE, TEMPLATE_SHA256, buildBuyBigUpload, buildBuyPlan, buildOwnerOperation, checkRules,
   listSenders, priceFor, quoteBigUpload, quotePlan, readOpen, readOpenWallet, readSender, readStation, readTicket, sendStationOperations, setupStation, buildSetupOperations,
   sponsoredOptions, wouldPay, readPairs, checkPairs, PAIR_TEMPLATES,
+  ENTRY,
 } from '../src/sponsor.js';
 import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { VAULT_ABI } from './contracts/vault/abi.js';
@@ -1099,7 +1100,9 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(await page.isVisible('#panel-get'), 'everyone else lands on Get Mana');
     await statusIs('me', /not on the station/);
     await statusIs('me', /Open play: 0 Mana used of 3 Mana today/);
-    // The ways to get Mana here, price cards, and the total as the person types.
+    // The answer first, then the ways to get Mana here, price cards, and the total as the person types.
+    await statusIs('offer', /^Any wallet can use 3 Mana a day free here/);
+    assert.ok(await page.isVisible('#offer'));
     assert.match(await page.textContent('#ways'), /Free play[\s\S]*A free spot[\s\S]*Buy a plan/);
     assert.ok(await page.isHidden('#prices-empty'));
     await page.fill('#plan-mana', '5');
@@ -1122,12 +1125,13 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.equal(plan.manaPerDay, 5n * MANA);
     assert.ok(await tokenOf(OWNER) > ownerBefore);
     await statusIs('me', /Plan: 5 Mana a day/);
+    await statusIs('offer', /^Your wallet has 5 Mana a day here/);
 
     // A new station, set up from the page with the new account.
     await page.selectOption('#wallet', OWNER);
     await page.click('.path-tile[data-path="new"]');
     assert.equal(await page.getAttribute('.path-tile[data-path="new"]', 'aria-pressed'), 'true');
-    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run'));
+    assert.ok(await page.isVisible('#panel-new') && await page.isHidden('#panel-run') && await page.isHidden('#offer') && await page.isHidden('#station-card'));
     await page.waitForFunction(() => !document.getElementById('setup').disabled);
     await page.selectOption('#setup-account', newStation.getAddress());
     await page.fill('#setup-owner', OWNER);
@@ -1135,6 +1139,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await statusIs('setup-status', /Done: your station is at/);
     // The new station sells nothing yet: the page says so, Buy is off, and its owner gets a to-do list.
     await statusIs('look-status', /Station read/);
+    assert.ok(await page.isVisible('#station-card'), 'the new station shows above');
     await statusIs('prices-empty-text', /not selling plans yet/);
     assert.equal(await page.isDisabled('#plan-quote'), true);
     assert.match(await page.textContent('#ways'), /not set prices/);
@@ -1143,6 +1148,40 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     assert.ok(made.proven && made.sealed);
     assert.equal(made.info.owner, OWNER);
 
+    // A price asked at one station and answered after another was opened never fills the box (review of PR 338): the
+    // box would name the wrong shares, with Sign on.
+    await page.selectOption('#wallet', shopper.getAddress());
+    await page.fill('#station', STATION);
+    await page.click('#look');
+    await statusIs('look-status', /Station read/);
+    await page.click('.path-tile[data-path="get"]');
+    let release;
+    const held = new Promise((done) => { release = done; });
+    let asked = false;
+    const holdQuote = async (route) => {
+      if (route.request().postData()?.includes(`"entry_point":${ENTRY.quote_plan}`)) { asked = true; await held; }
+      return route.fallback();
+    };
+    await page.route('**/*', holdQuote);
+    await page.fill('#plan-mana', '5');
+    await page.click('#plan-quote');
+    for (let i = 0; i < 50 && !asked; i++) await new Promise((r) => { setTimeout(r, 100); });
+    assert.ok(asked, 'the price was asked');
+    await page.fill('#station', newStation.getAddress());
+    await page.click('#look');
+    await statusIs('look-status', /Station read/);
+    release();
+    await new Promise((r) => { setTimeout(r, 1500); });
+    assert.ok(await page.isHidden('#review-box'), 'the last station\'s price is dropped');
+    assert.equal(await page.isDisabled('#sign'), true);
+    await page.unroute('**/*', holdQuote);
+    // Not an address: the last station is gone from the page, and nothing says one is opening.
+    await page.fill('#station', 'nope');
+    await page.click('#look');
+    await statusIs('look-status', /starts with 1/);
+    assert.match(await page.textContent('#station-empty'), /No station open yet/);
+    assert.ok(await page.isHidden('#offer') && await page.isHidden('#station-card'));
+
     // A flagged station (an old permission): nobody can use it; its owner can open it to Withdraw, and nothing else.
     assert.ok(FLAGGED, 'the flagged station was made above');
     await page.selectOption('#wallet', shopper.getAddress());
@@ -1150,7 +1189,7 @@ test('Mana sponsor on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await page.click('#look');
     await statusIs('look-status', /permission to move its/);
     await page.selectOption('#wallet', OWNER);
-    await statusIs('station-facts', /You own it: this page lets you do one thing, Withdraw/);
+    await statusIs('station-notices', /You own it: this page lets you do one thing, Withdraw/);
     await page.click('.path-tile[data-path="run"]');
     const openJob = (id) => page.evaluate((i) => { document.getElementById(i).closest('details').open = true; }, id);
     await openJob('g-address');

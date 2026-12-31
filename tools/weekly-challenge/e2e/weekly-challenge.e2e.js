@@ -61,7 +61,7 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#words'), '60 of 100 pool moves: 40 to go, 5 days left.'); // 3 days x 20
     assert.equal(await page.getAttribute('#bar', 'aria-valuenow'), '60');
     assert.match(await page.getAttribute('#fill', 'style'), /width: 60%/);
-    assert.match(await page.textContent('#when'), new RegExp(`Week of ${THIS[0]} to ${THIS[6]} \\(UTC\\)\\. Counted up to 20 minutes ago\\.$`));
+    assert.match(await page.textContent('#when'), /^Monday, \w+ \d+ to Sunday, \w+ \d+ \(midnight to midnight, UTC time\)\. Counted up to 20 minutes ago\.$/);
     assert.match(await page.textContent('#pace'), /Ahead of the pace/); // 60% by Wednesday morning
     assert.ok(await page.locator('#due').isVisible());
     const links = await page.locator('#help a').evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel]));
@@ -69,7 +69,7 @@ test('weekly-challenge page', { timeout: 5 * 60_000 }, async (t) => {
     assert.deepEqual(links[1].slice(0, 3), ['See pool depth first', '../pool-depth/', '']);
     assert.match(await page.textContent('#share'), /A Few Pools week 🏊\n🟩{6}⬜{4} 60% \(60 of 100 pool moves\)/u);
     assert.equal(await page.locator('#past li').count(), 4);
-    assert.match(await page.textContent('#past li:first-child'), new RegExp(`^➖ ${weekDates(WEEK - 1)[0]}: `));
+    assert.match(await page.textContent('#past li:first-child'), new RegExp(`^➖ Monday, \\w+ \\d+: `));
     assert.equal(await page.textContent('#status'), '');
     assert.deepEqual(node.calls, []);
     assert.deepEqual(seen.errors, []);

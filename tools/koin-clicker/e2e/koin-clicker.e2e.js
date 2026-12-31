@@ -34,8 +34,9 @@ test('koin-clicker page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#start');
     assert.ok(await page.locator('#coin').isDisabled(), 'no taps during 3, 2, 1');
     await page.clock.runFor(2200);
-    // 25 quick taps at the start: 20 score, then the bar is empty
-    for (let i = 0; i < 25; i += 1) await page.locator('#coin').dispatchEvent('pointerdown');
+    // 25 quick taps at the start: 20 score, then the bar is empty. All in one go: the page's clock runs on between
+    // separate calls, so on a busy computer the bar would refill before the last tap.
+    await page.locator('#coin').evaluate((coin) => { for (let i = 0; i < 25; i += 1) coin.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
     assert.match(await page.textContent('#status'), /Out of Mana/);
     assert.match(await page.textContent('#points'), /^\d+$/);
     // wait for the first gold moment and tap it

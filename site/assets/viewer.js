@@ -87,8 +87,8 @@ export function report(box, { items = [], says = '', mood = 'info', next = [] } 
   if (!box) return box;
   box.classList.add('report');
   box.replaceChildren(
+    says ? meaning(says, mood) : '', // the answer in words first, then the numbers behind it
     items.length ? stats(items) : '',
-    says ? meaning(says, mood) : '',
     next.length ? actions(next) : '');
   return box;
 }

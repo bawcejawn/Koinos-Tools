@@ -44,8 +44,7 @@ test('every example is labelled, holds nothing to press, and leaves for an eleme
       const fig = m[0];
       assert.match(fig, /<figcaption class="sample-tag">(Example|How it looks)/, `${id}: says it is an example`);
       assert.doesNotMatch(fig, /<(a|button|input|select|textarea)\b/, `${id}: nothing to press in a picture`);
-      const until = /data-until="([^"]+)"/.exec(fig)?.[1];
-      if (until) assert.match(html, new RegExp(`id="${until}"[^>]*hidden`), `${id}: #${until} starts hidden`);
+      for (const until of /data-until="([^"]+)"/.exec(fig)?.[1].split(' ') ?? []) assert.match(html, new RegExp(`id="${until}"[^>]*hidden`), `${id}: #${until} starts hidden`);
     }
   }
 });
@@ -65,4 +64,12 @@ test('guided tour: every picture it names is there, with words for people who ca
   const files = readdirSync(new URL('site/site-tour/pics/', root)).sort();
   assert.deepEqual(files, STOPS.filter((s) => s.pic).map((s) => `${s.id}.webp`).sort());
   for (const f of files) assert.ok(readFileSync(new URL(`site/site-tour/pics/${f}`, root)).length < 40_000, `${f} is small`);
+});
+
+test('what a check says ("could not reach a node", "a typo") comes before the example, so on a phone it is by the button', () => {
+  const wrong = pages.filter((p) => {
+    const sample = p.html.search(/<figure class="sample" data-until/);
+    return sample > -1 && p.html.includes('class="try-it"') && p.html.indexOf('id="status"') > sample;
+  });
+  assert.deepEqual(wrong.map((p) => p.id), [], 'put <p id="status"> just before the <figure class="sample">, inside .try-it');
 });

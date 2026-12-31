@@ -161,16 +161,25 @@ function render(card, choice) {
     el('div', { class: 'who' },
       el('p', {}, el('strong', { text: name })),
       el('p', { text: g.words }),
-      el('p', { class: 'hint', text: `Score ${g.score} of 100 · ${card.token}` })),
+      el('p', { class: 'hint', text: card.reasons.some((r) => r.id === 'code' && r.fail) ? card.token : `Score ${g.score} of 100 · ${card.token}` })),
   );
 
-  ui.reasons.replaceChildren(...card.reasons.map((r) => {
+  // What can go wrong comes first, worst on top; what is fine is one press away.
+  const order = { bad: 0, warn: 1, info: 2 };
+  const goods = card.reasons.filter((r) => r.level === 'good');
+  const rest = card.reasons.filter((r) => r.level !== 'good').sort((a, b) => (order[a.level] ?? 1) - (order[b.level] ?? 1));
+  const line = (r) => {
     const li = el('li', { class: `finding level-${r.level}` },
       el('strong', { text: `${LEVEL_WORDS[r.level] ?? ''}: ${r.title}` }),
       r.detail ? el('p', { text: r.detail }) : null);
     if (r.action === 'token-holders') li.append(holdersActions(card, choice));
     return li;
-  }));
+  };
+  ui.reasons.replaceChildren(...rest.map(line));
+  if (!rest.length) ui.reasons.append(el('li', { class: 'finding level-good' }, el('strong', { text: 'No risk found in anything we checked.' })));
+  $('good-reasons').replaceChildren(...goods.map(line));
+  $('good-count').textContent = `${goods.length} thing${goods.length === 1 ? ' looks' : 's look'} good`;
+  $('good-fold').hidden = !goods.length;
 
   // Fair ways up (Carl, 2026-12-09): real changes anyone can check, never a paid boost. Links to this site stay on it.
   const tips = card.improve ?? [];

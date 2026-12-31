@@ -573,7 +573,8 @@ export async function sendOwnerAction({ provider, nodeUrl, signer, token, action
 // Plain words for an error. step is the last onStep() value.
 export function describeError(error, step) {
   const message = String(error?.message ?? error);
-  if (error?.name === 'SubmitUnknownError') return message;
+  // it was sent: these say so themselves, and must never become "Nothing was sent"
+  if (error?.name === 'SubmitUnknownError' || error?.revertedInBlock || error?.unconfirmed) return message;
   if (message.startsWith(REFUSE)) return `Stopped for your safety: ${message}`;
   if (error?.name === 'ManaError' || /out_of_mana|not enough mana/i.test(message)) {
     return 'The paying account does not have enough Mana. Mana comes from the KOIN an account holds and refills by itself: add KOIN to it in Kondor, or wait a while, and try again. Nothing was sent.';

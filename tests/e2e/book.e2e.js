@@ -548,7 +548,7 @@ test('the hub has a way into the book', async () => {
   const { context, page } = await open(390, 844);
   try {
     await page.goto(base);
-    await page.click('a.book-banner');
+    await page.click('a.s-book');
     await page.waitForSelector('.spread');
     assert.match(page.url(), /\/book\/$/);
   } finally {

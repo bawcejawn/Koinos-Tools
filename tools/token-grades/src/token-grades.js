@@ -122,6 +122,9 @@ export function validateGrades(file) {
 
 // ---- what the page does with the list (pure) ----
 
+/** True when a graded token's holders were not (fully) read: its grade says nothing about who could sell. */
+export const holdersUnread = (t) => Boolean(t.letter) && (t.worst ?? []).some((w) => w.level === 'unknown' && /^Holders:/.test(w.title));
+
 /** How many tokens have each grade, plus how many wait for their first grade. */
 export function gradeCounts(tokens) {
   const counts = Object.fromEntries([...LETTERS, 'waiting'].map((k) => [k, 0]));

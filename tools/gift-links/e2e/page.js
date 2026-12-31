@@ -33,6 +33,8 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const signed = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
+    // named in the log, so a failure from another lane's Docker dropping the page's files is known for what it is (full-check.js)
+    page.on('requestfailed', (r) => { if (/NETWORK_CHANGED/.test(r.failure()?.errorText)) t.diagnostic(`${r.failure().errorText}: ${r.url()}`); });
     page.on('dialog', (d) => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
     page.on('request', (r) => {
       const u = new URL(r.url());
@@ -126,6 +128,35 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
   });
 
   let link;
+  await t.test('the node takes a gift and loses its answer: the page says it was sent, and no Send button is left to give twice', async () => {
+    const { page, problems, context } = await open('?network=local', alice);
+    let sends = 0;
+    await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const sent = JSON.parse(route.request().postData());
+      if (sent.method !== 'chain.submit_transaction' || sent.params.broadcast === false) return route.fallback();
+      sends += 1;
+      await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() }); // the chain has it
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: sent.id, error: { code: -32603, message: 'rpc failed, context deadline exceeded' } }) });
+    });
+    await page.click('#connect');
+    await status(page, 'send-status', /Connected/);
+    await page.fill('#send-to', bob.getAddress());
+    await page.fill('#send-amount', '1.5');
+    await page.selectOption('#send-token-pick', 'other');
+    await page.fill('#send-token', KOIN);
+    await page.click('#send-check');
+    await page.waitForSelector('#send-preview:not([hidden])');
+    const before = await balance(bob.getAddress());
+    await page.click('#send-now');
+    await status(page, 'send-status', /^It was sent \(transaction 0x1220[0-9a-f]+\), but the result is not confirmed\. Look in your wallet history/);
+    assert.equal(await page.isVisible('#send-now'), false, 'one more press cannot give twice');
+    for (let i = 0; i < 30 && await balance(bob.getAddress()) === before; i += 1) await new Promise((r) => { setTimeout(r, 1000); });
+    assert.equal(await balance(bob.getAddress()) - before, 150000000n, 'it did arrive, once');
+    assert.equal(sends, 1);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   await t.test('Alice makes a gift: the link shows before Kondor signs, and the gift is listed under My gifts', async () => {
     const { page, problems, signed, context } = await open(`?network=local&contract=${G}`, alice);
     assert.match(await page.textContent('#where'), /local test chain/);
@@ -177,7 +208,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await context.close();
   });
 
-  await t.test('someone with NO wallet app and NO KOIN claims a free gift by pasting an address', async () => {
+  for (const lost of [false, true]) await t.test(`someone with NO wallet app and NO KOIN claims a free gift by pasting an address${lost ? ', and the node loses its answer' : ''}`, async () => {
     const maker = await open(`?network=local&contract=${G}`, alice);
     await maker.page.click('#connect');
     await status(maker.page, 'make-status', /Connected/);
@@ -190,8 +221,16 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('request', (r) => { const u = new URL(r.url()); if (u.hostname !== '127.0.0.1' && u.protocol !== 'data:') problems.push(`left this computer: ${r.url()}`); });
+    const landed = async () => {
+      for (const until = Date.now() + 60_000; await balance(newcomer) === 0n && Date.now() < until;) await new Promise((done) => { setTimeout(done, 500); });
+    };
+    let answerLost = false;
     await page.route(`${PAGE_NODE}/**`, async (route) => {
+      const sent = JSON.parse(route.request().postData());
+      // the worst moment: the page has read the gift (not claimed yet), then the claim's block comes, then it asks if the key was used
+      if (answerLost && sent.method === 'chain.get_account_nonce') await landed();
       const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
+      if (lost && sent.method === 'chain.submit_transaction' && sent.params.broadcast !== false) { answerLost = true; return route.abort(); } // the chain has it
       return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
     });
     // no Kondor at all on this computer
@@ -203,7 +242,14 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     await page.fill('#claim-to', newcomer);
     await page.waitForFunction(() => !document.getElementById('claim').disabled);
     await page.click('#claim');
-    await status(page, 'open-status', /Claimed!/);
+    if (lost) {
+      await status(page, 'open-status', /^It was sent \(transaction 0x\w+\), but the result is not confirmed.*Reload this page/);
+      assert.doesNotMatch(await page.textContent('#open-status'), /Nothing was sent/);
+      // no second press: the page read the gift again by itself, and never says a claim that worked did not go through
+      await page.waitForFunction((to) => document.getElementById('gift-box').textContent.includes(`went to ${to}`), newcomer, { timeout: 90_000 });
+      assert.equal(await page.isDisabled('#claim'), true);
+      assert.doesNotMatch(await page.textContent('#claim-how'), /did not go through/);
+    } else await status(page, 'open-status', /Claimed!/);
     assert.equal(await balance(newcomer), 300000000n, 'the 3 KOIN arrived; the newcomer paid nothing');
     const gift = await readGift({ provider, contract: G, id: (await findGiftByKey({ provider, contract: G, address: readGiftLink(new URL(free).hash).address })).id });
     assert.equal(gift.manaUsed, true);

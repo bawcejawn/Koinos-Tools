@@ -2,7 +2,8 @@
 // signs or sends anything. Everything from the list is shown as text (textContent), never as HTML.
 
 import { ageWords, isOld } from '../lib/tools/kit/src/age.js';
-import { FLAGS, byDay, foldUpgrades, countKinds, pickItems, validateNewList } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
+import { FLAGS, byDay, foldUpgrades, countKinds, pickItems, validateNewList, warningsOf } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { counts: $('counts'), status: $('status'), feed: $('feed'), warnings: $('warnings'), old: $('old') };
@@ -31,7 +32,7 @@ if (params.get('warnings') === '1') ui.warnings.checked = true;
 
 function card(x) {
   const again = x.more ? ` · ${x.more + 1} uploads that day` : '';
-  const flags = x.flags.map((f) => el('li', { class: 'pill why-warn', text: FLAGS[f] }));
+  const flags = warningsOf(x).map((f) => el('li', { class: 'pill why-warn', text: FLAGS[f] }));
   if (x.grade === 'D' || x.grade === 'F') flags.unshift(el('li', { class: 'pill why-bad', text: `Graded ${x.grade} on its report card` }));
   const maker = x.maker
     ? el('p', { class: 'hint' }, 'Made by ', el('a', { href: `../chain-memory/?address=${encodeURIComponent(x.maker)}`, text: short(x.maker) }),
@@ -50,16 +51,19 @@ function card(x) {
       x.grade ? el('span', { class: `grade-badge grade-${x.grade}`, text: x.grade, title: `Grade ${x.grade}` }) : null),
     flags.length ? el('ul', { class: 'grade-why' }, ...flags) : null,
     maker,
+    x.also ? el('details', { class: 'new-also' }, el('summary', { text: `${x.also.length} more with the very same code, made by the same wallet that day` }),
+      el('ul', {}, ...x.also.map((a) => el('li', {}, el('a', { href: `../chain-memory/?address=${encodeURIComponent(a)}` }, el('code', { text: a })))))) : null,
     links);
 }
 
 function draw() {
+  keepInAddress({ kind: state.kind === 'all' ? '' : state.kind, hours: state.hours === 168 ? '' : state.hours, warnings: ui.warnings.checked });
   for (const b of document.querySelectorAll('[data-hours]')) b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === state.hours));
   for (const b of document.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(b.dataset.kind === state.kind));
-  const inRange = pickItems(state.file, { hours: state.hours });
-  const c = countKinds(inRange);
+  // The tiles count what the list below shows, one per card.
+  const c = countKinds(foldUpgrades(pickItems(state.file, { hours: state.hours, warnings: ui.warnings.checked })));
   ui.counts.replaceChildren(...[
-    [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
+    [c.token, 'new tokens', 'info'], [c.contract, 'new contracts', 'info'], [c.upgrade, 'upgrades', 'info'], ...(c.pool ? [[c.pool, c.pool === 1 ? 'new pool share' : 'new pool shares', 'info']] : []), [c.warnings, 'with warning signs', c.warnings ? 'warn' : 'good'],
   ].map(([n, label, tone]) => el('div', { class: `stat stat-${tone}` }, el('span', { class: 'stat-value', text: n.toLocaleString('en-US') }), el('span', { class: 'stat-label', text: label }))));
   const items = pickItems(state.file, { kind: state.kind, hours: state.hours, warnings: ui.warnings.checked });
   const groups = byDay(foldUpgrades(items), Date.now());
@@ -69,7 +73,7 @@ function draw() {
   ui.old.hidden = !isOld(state.file.asOf);
   ui.old.textContent = `This list is from ${ageWords(state.file.asOf)}, so anything newer is missing. "Last day", "week" and "month" count back from ${new Date(state.file.asOf).toLocaleDateString()}.`;
   ui.status.textContent = items.length
-    ? `${items.length} shown · up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`
+    ? `${foldUpgrades(items).length} shown · up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`
     : `Nothing ${ui.warnings.checked ? 'risky ' : ''}new here in this time. Try a longer time or "Everything". Up to block ${state.file.scannedTo.toLocaleString('en-US')} (${asOf}).`;
   ui.status.className = 'result';
 }

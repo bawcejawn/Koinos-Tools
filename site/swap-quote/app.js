@@ -7,6 +7,7 @@ import {
 } from '../lib/tools/swap-quote/src/index.js';
 import { isNetworkError, plainError } from '../assets/errors.js';
 import { afpUrl } from '../assets/viewer.js';
+import { keepInAddress } from '../assets/url-state.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -50,7 +51,7 @@ function setMode(mode) {
   state.shown++;
   say('');
   if (mode === 'demo') {
-    el.note.textContent = 'Practice: made-up pools and an order book, so you can see how routing works. These are not real prices.';
+    el.note.textContent = 'Practice: made-up pools and an order book, so you can see how routing works. These are not real prices. Press Real prices when you want to swap.';
     fillTokens(DEMO_TOKENS, 1); // KOIN to USDT
     showMarket(demoVenues(), Object.fromEntries(DEMO_TOKENS.map((t) => [t.address, t])), 'Made-up numbers for the demo.');
   } else {
@@ -123,6 +124,9 @@ async function quote() {
     if (problems.length) throw new Error(`the quote failed its own check: ${problems[0]}`);
     const number = ++state.shown;
     render(best, q, venues, tokens, includeEstimates);
+    // Next to the answer, never only in the folded list: a pool that did not answer may have paid more.
+    $('unread').hidden = !live?.problems.length;
+    $('unread').textContent = live?.problems.length ? `Could not read: ${live.problems.join('; ')}. One of these may pay more, so try again in a minute.` : '';
     say(state.mode === 'live' ? 'Done. Prices change all the time: a real wallet gets a fresh quote right before you swap.' : 'Done (demo numbers).', 'ok');
     if (live) checkAgainstKoindx(best, live, number).catch(() => {});
   } catch (e) {
@@ -138,6 +142,7 @@ async function quote() {
 function render(best, q, venues, tokens, includeEstimates) {
   const out = tokens[best.tokenOut];
   const inn = tokens[best.tokenIn];
+  el.headline.classList.add('answer-big');
   el.headline.replaceChildren(text('strong', `You get about ${formatAmount(best.amountOut, out.decimals)} ${out.symbol}`),
     document.createTextNode(` for ${formatAmount(best.amountIn, inn.decimals, inn.decimals)} ${inn.symbol}.`));
   el.facts.replaceChildren(
@@ -167,6 +172,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     tr.append(text('td', row.label), text('td', row.out === null ? 'cannot fill it' : `${formatAmount(row.out, out.decimals)} ${out.symbol}`));
     return tr;
   }));
+  document.getElementById('swap-now').replaceChildren();
   if (state.mode === 'live') {
     // A Few Pools first: the same swap, filled in, on A Few Pools (a link; nothing is sent from here).
     const link = document.createElement('a');
@@ -175,9 +181,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     link.target = '_blank';
     link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals, inn.decimals).replace(/,/g, '') });
     link.textContent = '🏊 Swap on A Few Pools';
-    const li = document.createElement('li');
-    li.append(link);
-    el.facts.append(li);
+    document.getElementById('swap-now').append(link);
   }
   el.json.textContent = JSON.stringify(q, null, 2);
   el.answer.hidden = false;
@@ -202,8 +206,9 @@ async function checkAgainstKoindx(best, live, number) {
   el.facts.append(li);
 }
 
-el.demo.addEventListener('click', () => setMode('demo'));
-el.live.addEventListener('click', () => setMode('live'));
+for (const [tab, mode] of [[el.demo, 'demo'], [el.live, 'live']]) {
+  tab.addEventListener('click', () => { setMode(mode); keepInAddress({ mode: mode === 'demo' ? 'demo' : '' }); });
+}
 el.go.addEventListener('click', quote);
 // Upgrade pass: swap what you give and what you get, and quote again if a quote is showing.
 $('flip').addEventListener('click', () => {

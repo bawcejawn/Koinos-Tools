@@ -353,6 +353,7 @@ const upgrades = mountUpgradePanel($('upgrade-panel'), {
   signerFor: (a) => signerFor(a, basketAddress(pickNetwork())),
 });
 $('upgrade-panel').closest('details').addEventListener('toggle', (e) => { if (e.target.open) upgrades.refresh(); });
+for (const id of ['network', 'basket']) $(id).addEventListener('change', () => upgrades.refresh());
 
 $('egg-save').addEventListener('click', async () => {
   say('owner-status', 'Checking…');

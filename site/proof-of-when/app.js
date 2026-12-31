@@ -76,7 +76,8 @@ async function fileSha(file) {
   return fingerprint(await file.arrayBuffer());
 }
 
-const words = (e) => explainError(e)?.message ?? String(e?.message ?? e);
+// A stamp the block refused was sent and used Mana: its own words say so.
+const words = (e) => (e?.revertedInBlock ? e.message : explainError(e)?.message ?? String(e?.message ?? e));
 
 // ---- stamp ----
 

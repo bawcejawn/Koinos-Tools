@@ -306,6 +306,42 @@ test('tax splitter on a local chain', { timeout: 30 * 60_000 }, async (t) => {
     await assert.rejects(tryInit([{ kind: 2, to: LOCKER, pool_id: '2', duration_ms: String(DAY), bps: 10000 }]), /rewards in this token/);
   });
 
+  await t.test('everyone leaves the pool in the last minute of a payout: runs go on, they never wait for a new staker', async () => {
+    // A pool of its own: one minute of rewards, a staker for some seconds, then nobody (the payout's end keeps moving).
+    await raw(owner, [await lockOp(owner, 'create_pool', { admin: OWNER, stake_token: TOKEN, reward_token: TOKEN, title: 'left alone' })]);
+    const id = '3';
+    const key = await chain.newAccount({ koin: '0', token: '0' });
+    key.provider = provider;
+    const ONLY = key.getAddress();
+    await setupSplitter({
+      provider, nodeUrl, signer: key, payerSigner: owner, bytecode, network: 'test',
+      form: { name: 'only staking', token: TOKEN, parts: [{ kind: 'stake', to: LOCKER, poolId: id, days: '1', percent: '100' }] },
+    });
+    await raw(owner, [await tokenOp(owner, 'set_tax_exempt', { address: ONLY, enabled: true })]);
+    const stake = String(100n * E8);
+    await raw(trader, [await tokenOp(trader, 'approve', { owner: TRADER, spender: LOCKER, value: stake }), await lockOp(trader, 'stake', { id, staker: TRADER, amount: stake })]);
+    await raw(owner, [await tokenOp(owner, 'approve', { owner: OWNER, spender: LOCKER, value: String(60n * E8) }), await lockOp(owner, 'fund_pool', { id, amount: String(60n * E8), duration_ms: '60000' })]);
+    await chain.advanceBlocks(1);
+    await raw(trader, [await lockOp(trader, 'unstake', { id, staker: TRADER, amount: stake })]);
+    await raw(owner, [await lockOp(owner, 'set_pool_admin', { id, admin: ONLY })]);
+    await chain.skipTime(DAY);
+    const before = await readPool(provider, LOCKER, 3n);
+    const left = before.periodEndMs - await headMs();
+    assert.ok(before.totalStaked === 0n && left > 0n && left < 60_000n, `a day later its last minute is still left (${left} ms)`);
+    const pay = async (value) => raw(owner, [await tokenOp(owner, 'transfer', { from: OWNER, to: ONLY, value: String(value) })]);
+    const run = async () => raw(stranger, [await op(ONLY, TAX_SPLITTER_ABI, stranger, 'run', {})]);
+    await pay(1n);
+    await assert.rejects(run(), /too small to go on at its rate/);
+    assert.equal(await balance(ONLY), 1n, 'too little for a minute at the pool\'s rate: it waits');
+    await pay(600n * E8 - 1n);
+    await run();
+    const pool = await readPool(provider, LOCKER, 3n);
+    assert.equal(await balance(ONLY), 0n);
+    assert.equal(pool.rewardsFunded, 660n * E8);
+    assert.ok(pool.rate >= before.rate && pool.rate * 100n <= before.rate * 101n, `the same rate, no burst (${before.rate} -> ${pool.rate})`);
+    assert.ok(pool.periodEndMs - await headMs() > 9n * 60_000n, 'about ten minutes more');
+  });
+
   await t.test('the page in a real browser: set up a splitter (paid by the main wallet), then open one and run it', async () => {
     buildSite();
     const server = createSiteServer(SITE);

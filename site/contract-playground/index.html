@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Contract playground · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="A simple form for any contract with a checked ABI on this site (the ABI registry, never one from the chain in the browser), to call its read functions without writing code.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/dev.css">
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -28,7 +29,7 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="build">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🧪</span><h1>Contract playground</h1></div>
@@ -65,9 +66,9 @@
     <section class="viewer-app dev-app" aria-label="Contract playground">
       <h2>What do you want to ask a contract?</h2>
       <div class="dev-picks" role="group" aria-label="Ready questions">
-        <button type="button" class="path-tile" data-question="koin-supply"><span class="path-icon" aria-hidden="true">🪙</span><strong>How much KOIN exists?</strong><span>Asks the KOIN contract</span></button>
-        <button type="button" class="path-tile" data-question="vhp-supply"><span class="path-icon" aria-hidden="true">🔥</span><strong>How much VHP exists?</strong><span>What people got for burning KOIN</span></button>
-        <button type="button" class="path-tile" data-question="fund-koin"><span class="path-icon" aria-hidden="true">🏦</span><strong>What is in the Koinos Fund?</strong><span>The KOIN it holds now</span></button>
+        <button type="button" class="path-tile" data-question="koin-supply"><span class="path-icon" data-sign="koin-usd-price" aria-hidden="true"></span><strong>How much KOIN exists?</strong><span>Asks the KOIN contract</span></button>
+        <button type="button" class="path-tile" data-question="vhp-supply"><span class="path-icon" data-sign="burn-rewards" aria-hidden="true"></span><strong>How much VHP exists?</strong><span>What people got for burning KOIN</span></button>
+        <button type="button" class="path-tile" data-question="fund-koin"><span class="path-icon" data-sign="dao-voting" aria-hidden="true"></span><strong>What is in the Koinos Fund?</strong><span>The KOIN it holds now</span></button>
       </div>
       <p id="big-answer" class="dev-answer good dev-big" role="status" aria-live="polite" hidden></p>
       <h2>Or ask your own</h2>
@@ -115,7 +116,7 @@ const { result } = await contract.functions.total_supply({});
 console.log(result);</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>The list holds every contract in this site's checked <a href="../abi-registry/">ABI registry</a>, plus every token

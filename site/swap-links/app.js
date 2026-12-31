@@ -49,6 +49,8 @@ function update() {
   const options = { from: ui.from.value, to: ui.to.value, amount: ui.amount.value, theme: ui.theme.value };
   try {
     const href = swapLink(options);
+    const symbol = (address) => TOKENS.find((t) => t.address === address)?.symbol ?? '?';
+    $('link-says').textContent = `Opens a swap of ${ui.amount.value.trim() ? `${ui.amount.value.trim()} ` : ''}${symbol(ui.from.value)} for ${symbol(ui.to.value)}`;
     ui.link.textContent = href;
     ui.open.href = href;
     ui.qrDownload.href = drawQr(ui.qr, href);
@@ -59,7 +61,7 @@ function update() {
     ui.status.replaceChildren();
     ui.preview.disabled = false;
   } catch (error) {
-    ui.link.textContent = '';
+    ui.link.textContent = $('link-says').textContent = '';
     ui.embed.textContent = '';
     ui.linkHtml.textContent = '';
     ui.qr.hidden = true;

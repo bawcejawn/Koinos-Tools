@@ -66,7 +66,9 @@ test('plain words: rules and a proposal at each stage', () => {
   assert.match(before.lines.join(' '), /Yes 6 TKN \(75% of yes \+ no\), no 2 TKN, abstain 0 TKN; 2 voters/);
   assert.match(before.lines[0], /"Fund <b>it<\/b>\?"/, 'non-plain characters are replaced; the page escapes HTML');
   assert.match(describeProposal(p, settings, meta, NOW + 4_000_000).status, /open for/);
-  assert.equal(describeProposal({ ...p, result: 'passed' }, settings, meta, NOW + 100_000_000).status, 'Passed.');
+  assert.equal(describeProposal({ ...p, result: 'passed' }, settings, meta, NOW + 90_000_000 + 86_400_000).status, 'Passed.');
+  assert.match(describeProposal({ ...p, result: 'passed' }, settings, meta, p.end + 1000).status, /^Passed\. Locked tokens come back from /);
+  assert.match(describeProposal({ ...p, firstEnd: p.end - 3_600_000 }, settings, meta, p.end - 1000).status, /Voting got longer: a late vote changed the result/);
   assert.match(describeProposal({ ...p, result: 'turnout too low' }, settings, meta, NOW + 100_000_000).status, /not enough tokens/);
 });
 
@@ -108,7 +110,11 @@ test('before the wallet opens: the right DAO and proposal, open voting, a choice
   assert.throws(() => checkDaoAction({ ...base, action: 'vote', choice: 'yes', add: 5n, expect: { title: 'Other' } }), /not the one you were shown/);
   assert.throws(() => checkDaoAction({ ...base, action: 'propose', expect: { token: KOIN } }), /DAO is not the one/);
   assert.throws(() => checkDaoAction({ ...base, action: 'withdraw' }), /no tokens locked/);
-  assert.equal(checkDaoAction({ ...base, action: 'withdraw', ballot: { locked: 1n }, now: NOW + 5000 }), 0);
+  assert.equal(checkDaoAction({ ...base, action: 'withdraw', ballot: { locked: 1n }, now: NOW + 1000 + 24 * 3600 * 1000 }), 0);
+  assert.throws(() => checkDaoAction({ ...base, action: 'withdraw', ballot: { locked: 1n }, now: NOW + 5000 }), /24 hours after voting ends/);
+  assert.throws(() => checkDaoAction({ ...base, action: 'withdraw', ballot: { locked: 1n } }), /last hour of a vote/);
+  const long = normalizeProposal({ id: '1', title: 'T', start: String(NOW - 1000), end: String(NOW + 2 * 3600 * 1000) });
+  assert.equal(checkDaoAction({ ...base, proposal: long, action: 'withdraw', ballot: { locked: 1n } }), 0);
   assert.throws(() => checkDaoAction({ ...base, action: 'vote', proposal: normalizeProposal({}) , choice: 'yes', add: 1n }), /No proposal/);
   assert.throws(() => checkDaoAction({ ...base, action: 'nope' }), /Unknown/);
   // the DAO and the amount the person was shown

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Big holder moves · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,11 +20,13 @@
   <meta name="description" content="Shows when the biggest holders of a token move or sell, with a command to check it yourself.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
+  <link rel="stylesheet" href="../assets/stack-table.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="check">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🐋</span><h1>Big holder moves</h1></div>
@@ -36,7 +38,7 @@
       <section class="what">
         <h2>What it is</h2>
         <p>Pick a token and see its biggest recent moves: who sent how much, to whom, and whether it went into a swap
-          pool (most likely a sell) or came out of one (a buy).</p>
+          pool (most likely a sell) or came out of one (a buy). Or check every known token at once.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -52,6 +54,7 @@
       <li>Pick a token: its big moves show by themselves. Or paste an address.</li>
       <li>Pick how big a move counts (default: half a percent of all the coins), then press <strong>Show big moves</strong>.</li>
       <li>Read each move: red means into a pool (a sell), green out of one (a buy).</li>
+      <li>Not sure where to look? <strong>Check every known token</strong> shows whose big holders are selling (about a minute).</li>
       <li>Press <strong>Read further back</strong> for older moves.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. It only reads public data from the chain.</p>
@@ -71,9 +74,10 @@
           <option value="0.01">1% of all the coins</option>
           <option value="0.05">5% of all the coins</option>
         </select>
-        <button id="check" type="button">Show big moves</button>
+        <div class="row"><button id="check" type="button">Show big moves</button> <button id="check-all" type="button" class="secondary">Check every known token</button></div>
       </div>
-    <figure class="sample" data-until="result" aria-label="An example answer with made-up numbers">
+    <p id="status" class="result" role="status" aria-live="polite"></p>
+    <figure class="sample" data-until="result all" aria-label="An example answer with made-up numbers">
       <figcaption class="sample-tag">Example, not a real token</figcaption>
       <p class="sample-big">2 big sells this week</p>
       <p>More coins went into pools than came out: watch the price.</p>
@@ -88,10 +92,16 @@
           <option value="local">Local test chain (this computer)</option>
         </select>
       </details>
-      <p id="status" class="result" role="status" aria-live="polite"></p>
+      <div id="all" hidden>
+        <div id="all-says" class="answer"></div>
+        <table class="table stack">
+          <thead><tr><th>Token</th><th>Sold</th><th>Bought</th><th>Last big move</th><th></th></tr></thead>
+          <tbody id="all-rows"></tbody>
+        </table>
+      </div>
       <div id="result" hidden>
         <div id="summary"></div>
-        <table class="table">
+        <table class="table stack">
           <thead><tr><th>When</th><th>What</th><th>Amount</th><th>From → to</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
@@ -115,7 +125,7 @@ for (const m of bigMoves(state.moves, supply, 0.01)) console.log(kindOf(m, pools
     <div class="code"><button type="button" class="copy" data-copy="cli">Copy</button><pre id="cli">npm run big-holder-moves -- 1DdERbxQte8XCwLQT8KVDyq1NJo5EGhpdg --min 1</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>It reads the token's own history (<code>account_history</code>), newest first, 2,000 entries a press, and

@@ -1,7 +1,7 @@
 // Verified token list page. Everything from the list or the chain is shown as text (textContent),
 // never as HTML, and only https:// links from the list are used. Reading the chain is read only.
 
-import { KOINOS_ADDRESS, checkToken, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
+import { KOINOS_ADDRESS, checkToken, nearMiss, search, readTokenInfo, tierOf, validateList } from '../lib/tools/token-list/src/token-list.js';
 import { sameNameGroup, validateSameNames } from '../lib/tools/token-list/src/same-names.js';
 import { logoMap } from '../lib/tools/token-list/src/logo-list.js';
 import { describeLaunchToken, readLaunchToken } from '../lib/tools/token-launch/src/settings.js';
@@ -163,6 +163,11 @@ async function check(list, text) {
   }
   if (!KOINOS_ADDRESS.test(query)) {
     const same = sameNameLine(list, query);
+    const near = nearMiss(list, query);
+    if (near) {
+      return show('unsure', el('p', {}, el('strong', { text: `No verified token has that symbol. Did you mean ${near.symbol}?` }), ' A name that is almost the same is a trick copies use.'),
+        verifiedLine(near), nextSteps({ real: near, address: near.address }), ...(same ? [same] : []));
+    }
     if (same) return show('unsure', 'No verified token has that symbol or name.', same);
     return show('unsure', 'No verified token has that symbol or name.', 'That does not make it fake: most tokens are simply not on this list. Check its address with its own project before you trade.');
   }

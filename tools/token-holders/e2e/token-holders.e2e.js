@@ -148,6 +148,11 @@ test('token holders on a local chain', { timeout: 25 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /Done/.test(document.querySelector('#status')?.textContent ?? ''));
     const rows = page.locator('#holders tr[data-address]');
     assert.equal(await rows.count(), full.holderCount);
+    if (full.holderCount > 10) {
+      assert.equal(await page.locator('#holders tr[data-address]:visible').count(), 10, 'the ten largest first');
+      await page.click('#all-holders');
+    }
+    assert.equal(await page.locator('#holders tr[data-address]:visible').count(), full.holderCount);
     assert.equal(await page.getAttribute('#holders tr:first-child', 'data-address'), full.holders[0].address);
     assert.match(await page.textContent('#coverage'), /whole history was read/);
     assert.match(await page.textContent('#stats'), new RegExp(`${full.holderCount}`));

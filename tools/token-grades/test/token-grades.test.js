@@ -277,6 +277,17 @@ test('a card that never finishes is cut at the budget, logged with its node and 
   assert.ok(lines.some((l) => /^Time is up for this run: \d+ token\(s\) wait/.test(l)), lines.join('\n'));
 });
 
+test('a token is not started, or marked as failed, with only a moment of the budget left', async () => {
+  const lines = [];
+  let asked = 0;
+  const results = await gradeBatch(emptyGrades(tokensFromMemory(index), stamp), {
+    max: 5, now: () => 1000, deadline: 1001, nodes: ['https://api.koinos.io'], fetchFn: never, log: (l) => lines.push(l), card: async () => { asked += 1; return card('A', 99); },
+  });
+  assert.equal(asked, 0);
+  assert.equal(results.size, 0);
+  assert.match(lines[0], /^Time is up for this run: \d+ token\(s\) wait/);
+});
+
 test('a node that never answers is given up per request, logged, and the next node grades the token', async () => {
   const file = emptyGrades(tokensFromMemory(index), stamp);
   const lines = [];
@@ -324,4 +335,14 @@ test('the command ends within --budget plus a little and still writes grades.jso
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('holdersUnread: a grade given without a full look at the holders', async () => {
+  const { holdersUnread } = await import('../src/token-grades.js');
+  const t = (level, title) => ({ letter: 'A', worst: [{ level, title }] });
+  assert.equal(holdersUnread(t('unknown', 'Holders: could not be read')), true);
+  assert.equal(holdersUnread(t('unknown', 'Holders: a long history (1,000 of 17,334,901 entries read)')), true);
+  assert.equal(holdersUnread(t('info', 'Holders: only 3 holders')), false);
+  assert.equal(holdersUnread(t('unknown', 'Pools: could not be read')), false);
+  assert.equal(holdersUnread({ address: 'x' }), false, 'no grade yet');
 });

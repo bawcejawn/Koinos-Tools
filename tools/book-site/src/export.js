@@ -31,6 +31,8 @@ export const SHARED = [
   ['assets/pocket-link.js', 'assets/pocket-link.js'],
   ['assets/site-map.js', 'assets/site-map.js'],
   ['assets/topics.js', 'assets/topics.js'],
+  ['assets/signs.js', 'assets/signs.js'], // the drawings the shell and the wallet button use
+  ['assets/spots.js', 'assets/spots.js'],
   ['assets/families.js', 'assets/families.js'],
   ['assets/ref-links.js', 'assets/ref-links.js'],
   ['assets/search.js', 'assets/search.js'], // shell.js's search box; not drawn on the book's pages

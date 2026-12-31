@@ -108,7 +108,7 @@
     "test:layout": "node --test --test-concurrency=1 tests/e2e/layout.e2e.js tests/e2e/book.e2e.js",
     "test:airdrop": "node --test tools/airdrop/e2e/airdrop.e2e.js",
     "build:token-contract": "npm ci --prefix tools/token-launch/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/contract",
-    "test:token-launch": "npm run build:token-contract && npm run build:escrow-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/token-launch.e2e.js",
+    "test:token-launch": "npm run build:token-contract && npm run build:escrow-contract && npm run build:test --prefix tools/token-launch/contract && node --test --test-concurrency=1 tools/token-launch/e2e/token-launch.e2e.js tools/token-launch/e2e/reentry.e2e.js tools/token-launch/e2e/reentry-nested.e2e.js tools/token-launch/e2e/reentry-lists.e2e.js tools/token-launch/e2e/planted.e2e.js tools/token-launch/e2e/proof-encoding.e2e.js",
     "build:tax-splitter-contract": "npm ci --prefix tools/token-launch/splitter-contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/token-launch/splitter-contract",
     "test:tax-splitter": "npm run build:tax-splitter-contract && npm run build:token-contract && npm run build:token-lock-contract && npm run build:test --prefix tools/token-launch/contract && node --test tools/token-launch/e2e/tax-splitter.e2e.js",
     "test:ember-rehearsal": "npm run build:tax-splitter-contract && npm run build:token-contract && npm run build:token-lock-contract && node --test tools/token-launch/e2e/ember-rehearsal.e2e.js",
@@ -204,6 +204,7 @@
     "test:contract-playground": "node --test tools/contract-playground/e2e/contract-playground.e2e.js",
     "test:invoice-tracker": "node --test tools/invoice-tracker/e2e/invoice-tracker.e2e.js",
     "build:mana-sponsor-contract": "npm ci --prefix tools/mana-sponsor/contract --ignore-scripts --no-audit --no-fund && npm run build --prefix tools/mana-sponsor/contract",
+    "test:mana-sponsor-page": "npm run build:mana-sponsor-contract && node --test --test-concurrency=1 tools/mana-sponsor/e2e/page-races.e2e.js tests/e2e/upgrade-box.e2e.js",
     "test:mana-sponsor": "npm run build:mana-sponsor-contract && node --test tools/mana-sponsor/e2e/mana-sponsor.e2e.js",
     "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js",
     "test:dao-wallet": "npm run build:dao-wallet-contract && node --test tools/dao-wallet/e2e/dao-wallet.e2e.js"

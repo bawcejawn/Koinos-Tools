@@ -205,9 +205,9 @@ including the contracts they need on mainnet. The build order is empty.
 The same list drives the website and its [table of contents](https://koinos-tools.pages.dev/contents/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is
 listed here as soon as it is planned, and switches to live in the pull request that builds it.
-Status is planned, building (a pull request is open) or live. The website shows the tools in six groups (Wallet,
-Make your own, Developer, Network, Trading, Play) so the list stays easy to scan as it grows. "Make your own" holds the
-no-coding templates: launch a token and the contract templates.
+Status is planned, building (a pull request is open) or live. The Group column has six values (Wallet,
+Make your own, Developer, Network, Trading, Play). "Make your own" holds the no-coding templates: launch a token and the
+contract templates. The website sorts the same tools by what you want to do, in twelve coloured categories (`site/assets/topics.js`).
 
 Orders 11 to 18 were added on 2026-12-05. What each one can reuse from A Few Pools, Knode Games and
 the wider Koinos community is in [docs/research/new-tools-sources.md](docs/research/new-tools-sources.md).

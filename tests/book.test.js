@@ -324,7 +324,7 @@ test('the old-address warning is folded into one line, with its full safety text
   const html = readFileSync(new URL('site/book/index.html', root), 'utf8');
   const box = html.match(/<details class="moved" id="moved">([\s\S]*?)<\/details>/);
   assert.ok(box, 'the notice is a <details>, closed when the page opens');
-  assert.match(box[1], /<summary>Used this book before December 10\?<\/summary>/);
+  assert.match(box[1], /<summary>⚠️ Used this book before December 10\? Never open its old address again<\/summary>/);
   for (const words of ['sams-koinos-book.github.io', 'A guest wallet made there does not show up here', 'no longer ours, so never open it again', 'move its coins to a new wallet now']) {
     assert.ok(box[1].includes(words), words);
   }

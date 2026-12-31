@@ -373,3 +373,17 @@ test('KoinDX tile never shows "?": plain words for no reading, one reading, a la
   const page = (await import('node:fs')).readFileSync(new URL('../../../site/this-week/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /value: [^\n]*'\?'/, 'no "?" tile values on the page');
 });
+
+test('a KoinDX pair is verified by what its contract holds, never by the names KoinDX shows', async () => {
+  const { verifiedPair } = await import('../src/this-week.js');
+  const UP = '17t977jJZ7DYKPQsjqtStbpvmde1DditXW';
+  const FAKE = '1AdzuXSpC6K9qtXdCBgD5NUpDNwHjMgrc9';
+  const verified = new Map([[KOIN, 'KOIN'], [UP, 'UP']]);
+  const row = (over = {}) => ({ id: A, name: 'KOIN/UP', t0: '', t1: UP, ...over });
+  assert.deepEqual(verifiedPair(row(), verified, { [A]: [UP, KOIN] }), ['KOIN', 'UP'], 'KOIN first, although KoinDX gave it no address');
+  assert.equal(verifiedPair(row(), verified, { [A]: [KOIN, FAKE] }), null, 'the contract holds another token than KoinDX says');
+  assert.equal(verifiedPair(row(), verified, {}), null, 'a pair we do not know, with no address for KOIN');
+  assert.deepEqual(verifiedPair(row({ t0: KOIN }), verified, {}), ['KOIN', 'UP'], 'a new pair with both addresses');
+  assert.equal(verifiedPair(row({ t0: UP, t1: UP }), verified, null), null);
+  assert.equal(verifiedPair(row(), null, { [A]: [UP, KOIN] }), null, 'no token list: no button');
+});

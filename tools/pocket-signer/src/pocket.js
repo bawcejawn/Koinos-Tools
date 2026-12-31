@@ -20,6 +20,7 @@ import { buildPayOperation, verifyPayTransaction } from '../../pay-links/src/pay
 import { proofMessage, signProof } from '../../wallet-proof/src/proof.js';
 import { checkRequestedTransaction } from './link.js';
 import { blockReceipt } from '../../koilib-fixes/src/receipt.js';
+import { refusedByChain } from '../../koilib-fixes/src/refused.js';
 import { isMainnetChainId, sameChainId } from '../../kit/src/chain-id.js';
 import { isAddressTypo, isKoinosAddress } from '../../kit/src/address.js';
 
@@ -45,6 +46,8 @@ export const KOIN_MAINNET = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
 export const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 /** The most Mana one send may use: 10 KOIN worth, far more than a token send needs. */
 export const MAX_RC = 1_000_000_000n;
+/** What a person reads when a send went out and nobody can say yet whether it landed. */
+export const UNCONFIRMED = 'It was sent, but we could not confirm it. It may still go through. Look at your wallet history before you send again, or you could pay twice.';
 // After this long with no tap or key press, the page disconnects by itself.
 export const IDLE_MS = 5 * 60_000;
 
@@ -356,7 +359,12 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
     network,
     rcLimit: BigInt(header.rc_limit),
     note: String(args.memo ?? ''),
-    /** Signs and sends. Call only after the person pressed Sign in the box that showed `transaction`. */
+    /**
+     * Signs and sends. Call only after the person pressed Sign in the box that showed `transaction`. Once the signed
+     * transaction is handed to the node, an error carries `wentOut` (it was sent: it failed, or, with `unconfirmed`,
+     * it may still land) or `refused` (the chain itself said it did not take it). An error with neither mark was
+     * thrown before anything left this page.
+     */
     async send({ waitMs = 90_000 } = {}) {
       if (sent) throw new SaidHere('This send already went out. Start a new one.');
       sent = true;
@@ -369,11 +377,23 @@ export async function prepareSend({ provider, session, token, to, raw, memo = ''
       }
       await here(verifyPayTransaction(transaction.transaction, target, { ...expect, header }));
       if (transaction.transaction.id !== id) throw new SaidHere('The transaction changed after it was shown. Nothing was sent.');
-      const receipt = await transaction.send({ broadcast: true });
       // A send that went out is marked, so the page never says "Nothing was sent" after it.
-      const wentOut = (text) => Object.assign(new SaidHere(text), { wentOut: true, transactionId: id });
+      const wentOut = (text, more) => Object.assign(new SaidHere(text), { wentOut: true, transactionId: id, ...more });
+      const unconfirmed = (cause) => wentOut(UNCONFIRMED, { unconfirmed: true, cause });
+      let receipt;
+      try {
+        receipt = await transaction.send({ broadcast: true });
+      } catch (e) {
+        if (!refusedByChain(e)) throw unconfirmed(e); // the answer got lost: it may well be on its way
+        throw Object.assign(new Error(String(e?.message ?? e), { cause: e }), { refused: true });
+      }
       if (receipt?.reverted) throw wentOut(`The node says the token refused it, and the Mana it used is still spent. Check your balance or history before sending again. The node said: ${(receipt.logs ?? []).join('; ').replace(/[^\x20-\x7e]/g, ' ').slice(0, 120)}`);
-      const done = await transaction.wait('byBlock', waitMs);
+      let done;
+      try {
+        done = await transaction.wait('byBlock', waitMs);
+      } catch (e) {
+        throw unconfirmed(e); // the node took it, but no block was seen with it in time
+      }
       // The node's first check above is not the block's: a block can still revert it (out of Mana, a balance that
       // moved). Read the block's own receipt; only a receipt that says "reverted" is a failure. A node that cannot
       // show it leaves blockChecked false, and the page says to look at the history instead of "Sent".

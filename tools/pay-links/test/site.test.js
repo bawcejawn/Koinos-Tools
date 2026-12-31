@@ -31,7 +31,11 @@ test('no key or seed fields; the payment is signed only in the wallet', () => {
 
 test('the address book is read and written in one place, under its own key; never the guest wallet', () => {
   assert.equal([...code(app).matchAll(/localStorage/g)].length, 1);
-  assert.doesNotMatch(code(app), /sessionStorage|guest/i);
+  // The same storage also keeps the payments sent from this browser, through pay.js, under its own key.
+  assert.match(code(app), /updateSent\(browserStorage,/);
+  assert.match(code(app), /recallSent\(browserStorage,/);
+  assert.doesNotMatch(code(app), /sessionStorage/);
+  assert.doesNotMatch(code(app), /guest/i);
   assert.match(app, /from '\.\.\/lib\/tools\/address-book\/src\/address-book\.js'/);
 });
 

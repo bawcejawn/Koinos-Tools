@@ -2,9 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { siteMapSource } from '../scripts/site-map.js';
+import { MENU_NAMES, siteMapSource } from '../scripts/site-map.js';
 import { TOOLS } from '../site/assets/site-map.js';
-import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, POPULAR, browserSearch, browserTabs, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
+import { GROUPS, GUIDES, NEXT_STEPS, OWN_SITES, browserSearch, currentTool, menuOf, moreLikeThis, myProfileShortcut, searchKind, searchShortcut, searchTools } from '../site/assets/shell.js';
+import { categoryOf } from '../site/assets/topics.js';
+import { SPOTS } from '../site/assets/spots.js';
 import { pickedGroup } from '../site/assets/contents.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -17,11 +19,7 @@ test('site-map.js is in step with tools.json (run: node scripts/site-map.js)', (
 test('site map holds every live tool with a page, and only those', () => {
   const live = registry.tools.filter((t) => t.status === 'live' && t.page && t.kind !== 'upgrade').map((t) => t.id); // an upgrade lives on its tool's page
   assert.deepEqual(TOOLS.map((t) => t.id), live);
-  for (const t of TOOLS) assert.ok(GROUPS.some((g) => g.id === t.category), `${t.id}: group ${t.category} has a menu`);
-});
-
-test('every group in tools.json has a menu', () => {
-  for (const c of new Set(registry.tools.map((t) => t.category))) assert.ok(GROUPS.some((g) => g.id === c), c);
+  for (const t of TOOLS) assert.ok(GROUPS.some((g) => g.id === categoryOf(t)), `${t.id} has a category`);
 });
 
 test('currentTool finds the page from its folder, with or without index.html', () => {
@@ -32,11 +30,11 @@ test('currentTool finds the page from its folder, with or without index.html', (
   assert.equal(currentTool('/'), null);
 });
 
-test('moreLikeThis: next steps first, then the same group, never the tool itself, at most n', () => {
-  const t = TOOLS.find((x) => !NEXT_STEPS[x.id] && TOOLS.filter((y) => y.category === x.category).length > 3);
+test('moreLikeThis: next steps first, then the same category, never the tool itself, at most n', () => {
+  const t = TOOLS.find((x) => !NEXT_STEPS[x.id] && TOOLS.filter((y) => categoryOf(y) === categoryOf(x)).length > 4);
   const more = moreLikeThis(t, 3);
   assert.equal(more.length, 3);
-  for (const m of more) { assert.equal(m.category, t.category); assert.notEqual(m.id, t.id); }
+  for (const m of more) { assert.equal(categoryOf(m), categoryOf(t)); assert.notEqual(m.id, t.id); }
   assert.deepEqual(moreLikeThis(null), []);
 });
 
@@ -82,9 +80,12 @@ test('UX fix 19: More like this starts with the logical next step, and every nex
   assert.ok(!moreLikeThis(tokenList, 6, live).some((t) => ['token-list', 'token-report-card', 'token-grades'].includes(t.id)));
 });
 
-test('UX fix 18: the home page has paths for checking a token, prices, the network and community', () => {
+test('UX fix 18: the home page has a way in to every category, with its number of tools', () => {
   const hub = read('site/index.html');
-  for (const page of ['./token-report-card/', './koin-usd-price/', './health-board/', './community-polls/']) assert.ok(hub.includes(`href="${page}"`), page);
+  for (const g of GROUPS) {
+    const n = TOOLS.filter((t) => categoryOf(t) === g.id).length;
+    assert.match(hub, new RegExp(`<a href="contents/\\?group=${g.id}" data-cat="${g.id}"><strong>${g.label}</strong>.*<span class="n">${n} tools?</span>`), g.id);
+  }
 });
 
 test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons and the menu', () => {
@@ -96,11 +97,11 @@ test('UX fixes 22-25: phone rules for tabs, addresses, wide tables, Copy buttons
   assert.match(shell, /for \(const d of bar\.querySelectorAll\('details\.site-menu'\)\) d\.open = open;/);
 });
 
-test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks (a family lists its other tabs)', () => {
+test('Carl 2026-12-09: one All tools menu reaches every live page in two clicks (each tool once, under its category)', () => {
   const menu = menuOf();
-  const reached = new Set(menu.flatMap((g) => g.sections.flatMap((s) => s.tools.flatMap((t) => [t.page, ...t.tabs.map((x) => x.page)]))));
+  const reached = new Set(menu.flatMap((g) => g.sections.flatMap((s) => s.tools.map((t) => t.page))));
   for (const t of TOOLS) assert.ok(reached.has(t.page), `${t.id} is in the All tools menu`);
-  for (const g of menu) assert.equal(g.count, TOOLS.filter((t) => t.category === g.id).length, g.id);
+  for (const g of menu) assert.equal(g.count, TOOLS.filter((t) => categoryOf(t) === g.id).length, g.id);
   const shell = read('site/assets/shell.js');
   assert.doesNotMatch(shell, /for \(const g of GROUPS\) \{\s*const tools = .*\s*.*make\('details'/, 'no menu per group in the top bar');
 });
@@ -110,10 +111,9 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.deepEqual(GUIDES.map((g) => g.id), ['book', 'site-tour']);
   assert.ok(TOOLS.some((t) => t.id === 'site-tour'), 'the tour is live');
   const home = read('site/index.html');
-  const banners = home.slice(home.indexOf('class="hero-banners guides"'), home.indexOf('</header>'));
-  assert.match(banners, /class="book-banner" href="\.\/book\/"/);
-  assert.match(banners, /class="book-banner tour-banner" href="\.\/site-tour\/"/);
-  assert.ok(home.indexOf('tour-banner') < home.indexOf('What do you want to do?'), 'the guides sit above the task tiles');
+  const banners = home.slice(home.indexOf('class="guides"'), home.indexOf('<main>'));
+  assert.match(banners, /class="spot s-book" href="\.\/book\/"/);
+  assert.match(banners, /class="spot s-site-tour" href="\.\/site-tour\/"/);
   // Pocket Signer is still one click away from Home, but as a plain line, like any other wallet (Carl, 2026-12-09).
   assert.doesNotMatch(home, /pocket-banner/);
   assert.match(home, /class="pocket-link" href="https:\/\/pocket-signer\.pages\.dev\/" target="_blank" rel="noopener"/);
@@ -125,20 +125,12 @@ test('the guides come first: the book and the tour together at the top of Home, 
   assert.match(read('site/assets/contents.js'), /OWN_SITES\.map/);
 });
 
-test('Home has a task tile for every group with games: Play a game opens the Play group', () => {
-  const home = read('site/index.html');
-  const tiles = home.slice(home.indexOf('What do you want to do?'), home.indexOf('</section>', home.indexOf('What do you want to do?')));
-  assert.match(tiles, /<a class="task" href="contents\/\?group=play">[^\n]*Play a game/);
-  const tools = JSON.parse(read('site/tools.json')).tools;
-  assert.ok(tools.some((t) => t.category === 'play' && t.status === 'live'), 'the Play group has live games');
-});
-
 test('Home keeps A Few Pools and Knode Games up front, and a weekly reason to come back', () => {
   const home = read('site/index.html');
-  assert.match(home, /class="friend-card afp" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);
-  assert.match(home, /class="friend-card kg" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
+  assert.match(home, /class="spot s-a-few-pools" href="https:\/\/afewpools\.com\/\?ref=tools" target="_blank" rel="noopener"/);
+  assert.match(home, /class="spot s-knode-games" href="https:\/\/knodegames\.com\/" target="_blank" rel="noopener"/);
   for (const id of ['this-week', 'new-on-koinos', 'token-grades']) {
-    assert.match(home, new RegExp(`class="fresh-card" href="\\./${id}/"`));
+    assert.match(home, new RegExp(`class="spot s-${id}" href="\\./${id}/"`));
     assert.ok(TOOLS.some((t) => t.id === id), `${id} is live`);
   }
 });
@@ -152,7 +144,11 @@ test('keyboard: a skip link to the tool that never touches the address (a gift l
 });
 
 test('a group page is the contents with ?group=<id>; anything else shows the whole table', () => {
-  assert.equal(pickedGroup('?group=wallet')?.id, 'wallet');
+  assert.equal(pickedGroup('?group=mana')?.label, 'Mana');
+  // links made before the twelve categories (2026-12-26) still open, on the categories that group became
+  assert.deepEqual(pickedGroup('?group=trading').many.map((g) => g.id), ['check', 'price']);
+  assert.equal(pickedGroup('?group=play').id, 'games');
+  assert.equal(pickedGroup('?group=constructor'), null);
   assert.equal(pickedGroup('?group=nope'), null);
   assert.equal(pickedGroup(''), null);
   for (const g of GROUPS) assert.ok(g.blurb, `${g.id} has a one-line blurb for its page`);
@@ -173,40 +169,42 @@ test('search box: an address opens its profile card; a transaction id and an @na
   for (const q of ['swap', 'mana calculator', '1short', '0x1234', '@', 'I0lO1abcdefghijklmnopqrstuvwxyz']) assert.equal(searchShortcut(q), null, q);
 });
 
-test('Carl 2026-12-20: the tool browser (All tools and Home) opens on "Most used", then a tab per group, every page in it', () => {
-  const tabs = browserTabs();
-  assert.equal(tabs[0].id, 'popular');
-  assert.deepEqual(tabs.slice(1).map((g) => g.id), menuOf().map((g) => g.id));
-  for (const id of POPULAR) assert.ok(TOOLS.some((t) => t.id === id), `${id} in Most used is a live tool`);
-  assert.equal(tabs[0].sections[0].tools.length, new Set(POPULAR).size, 'no tool twice in Most used');
-  const reached = new Set(tabs.flatMap((g) => g.sections.flatMap((s) => s.tools.flatMap((t) => [t.page, ...t.tabs.map((x) => x.page)]))));
-  for (const t of TOOLS) assert.ok(reached.has(t.page), `${t.id} is in the tool browser`);
-  // search: every word must match; the group and section names count; extra words (Home: the summary) count too
+test('Home search: every word must match; category and section names and the summary count too', () => {
   assert.ok(browserSearch('mana station').some((t) => t.id === 'mana-sponsor'));
   assert.ok(browserSearch('stay safe').some((t) => t.id === 'wallet-scanner'));
   assert.deepEqual(browserSearch('qqqq nothing'), []);
   assert.deepEqual(browserSearch('   '), []);
   assert.ok(browserSearch('zebra', TOOLS, new Map([['portfolio', 'zebra']])).some((t) => t.id === 'portfolio'));
-  const shell = read('site/assets/shell.js');
-  assert.doesNotMatch(shell, /innerHTML|insertAdjacentHTML/, 'text only');
-  assert.match(shell, /toolBrowser\(\{ start: own, hover: true, idPrefix: 'menu' \}\)/, 'the All tools menu is the tool browser');
 });
 
-test('Carl 2026-12-20: Mana Station is easy to find: Most used, its own Mana section in Wallet, and a spot on Home', () => {
-  assert.ok(POPULAR.includes('mana-sponsor'));
-  const wallet = browserTabs().find((g) => g.id === 'wallet');
-  const mana = wallet.sections.find((sec) => sec.id === 'mana');
-  assert.equal(mana.tools[0].id, 'mana-sponsor', 'first in the Mana section');
-  assert.equal(wallet.sections[1].id, 'mana', 'right after See your wallet');
+test('Mana Station is easy to find (Carl, 2026-12-20): first in the Mana category, and a spotlight on Home', () => {
+  assert.equal(menuOf().find((g) => g.id === 'mana').sections[0].tools[0].id, 'mana-sponsor');
+  assert.match(read('site/index.html'), /<a class="spot s-mana-sponsor" href="\.\/mana-sponsor\/">/);
+});
+
+test('Home and the category pages say the same about a project: title, line, button and link', () => {
   const home = read('site/index.html');
-  assert.match(home, /<a class="spotlight mana-spot" href="\.\/mana-sponsor\/">/);
-  assert.ok(home.indexOf('mana-spot') < home.indexOf('id="tool-browser"'), 'above the tool list');
+  for (const [id, s] of Object.entries(SPOTS)) {
+    const at = home.indexOf(`class="spot s-${id}"`);
+    if (at < 0) continue;
+    const card = home.slice(at, home.indexOf('</a>', at));
+    for (const words of [s.title, s.text, s.go]) assert.ok(card.includes(words), `${id}: ${words}`);
+  }
+  for (const id of Object.keys(SPOTS)) assert.ok(read(`site/assets/spots/${id}.svg`).startsWith('<svg'), id);
 });
 
-test('every place that counts tools counts the same ones: the Home headline, the menu tabs and the table of contents groups (T1)', async () => {
+test('every place that counts tools counts the same ones: the Home headline, the menu and the category tiles (T1)', async () => {
   const { toolTotals } = await import('../site/assets/registry.js');
   const registry = JSON.parse(readFileSync(new URL('../site/tools.json', import.meta.url), 'utf8'));
   const { live } = toolTotals(registry);
   assert.equal(TOOLS.length, live, 'site-map.js lists every live tool once');
   assert.equal(menuOf().reduce((sum, g) => sum + g.count, 0), live, 'the groups add up to the headline');
+});
+
+test('menus call a tool what its own page calls it, never by a standard\'s name', () => {
+  for (const [id, name] of Object.entries(MENU_NAMES)) {
+    assert.equal(TOOLS.find((t) => t.id === id)?.name, name, id);
+    const h1 = readFileSync(new URL(`../site/${id}/index.html`, import.meta.url), 'utf8').match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1];
+    assert.ok(h1.includes(name), `${id}: ${h1}`);
+  }
 });

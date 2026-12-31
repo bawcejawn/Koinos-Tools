@@ -865,6 +865,7 @@ test('airdrop claims on a local chain', { timeout: 30 * 60_000 }, async (t) => {
 
     // 1. The airdrop page, "Let people claim them".
     await page.goto(`${base}/airdrop/?steps=all`);
+    await page.click('details.advanced:has(#network) > summary');
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', chain.rpcUrl);
     await page.click('#connect');

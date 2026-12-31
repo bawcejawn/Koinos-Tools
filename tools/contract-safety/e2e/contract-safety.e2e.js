@@ -15,6 +15,7 @@ import { base58Decode, bytesField, bytesToBase64url, base64urlToBytes, concatByt
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const audit = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
 const KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
+const NAMES = '19WxDJ9Kcvx4VqQFkpwVmwVEy1hMuwXtQE'; // Koinos's own name service
 const EGG = '1AFMFjbSzpnK58xbwt6cyAnhLF77qm5FeC'; // sealed: minted once at launch
 const VUSDT = '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh'; // its bridge can mint
 const POOL = '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis';
@@ -52,13 +53,14 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
   const base = `${site}/contract-safety/`;
   const codes = {
     [KOIN]: { value: metadata(sha(KOIN), { system: true }) },
+    [NAMES]: { value: metadata(sha(NAMES), { system: true }) },
     [EGG]: { value: metadata(sha(EGG), { upload: true }) },
     [VUSDT]: { value: metadata(sha(VUSDT)) },
     [POOL]: { value: metadata(sha(POOL)) },
     [WALLET]: {},
   };
 
-  await t.test('the examples: a token that can mint, a sealed token, a pool that can pause, KOIN changed only by a vote', async () => {
+  await t.test('the examples: a token that can mint, a sealed token, a pool that can pause, a part of Koinos changed only by a vote', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
     const n = await pretendNode(page, { site, answers: node(codes) });
@@ -82,7 +84,10 @@ test('contract-safety page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForFunction(() => /pause it/.test(document.querySelector('#verdict').textContent));
     assert.match(await page.textContent('.safety-q.key'), /Yes, by its key/);
 
-    await page.click(`[data-demo="${KOIN}"]`);
+    // Every example answers: none may be a code our audit has not read (real KOIN is one, 2026-12-22).
+    const demos = await page.$$eval('[data-demo]', (all) => all.map((b) => b.dataset.demo));
+    for (const address of demos) assert.ok(audit.families.find((f) => f.addresses.includes(address))?.codeRead, `${address}: the audit has read this example`);
+    await page.click(`[data-demo="${NAMES}"]`);
     await page.waitForFunction(() => /Only by vote/.test(document.querySelector('#answers').textContent));
     assert.match(await page.textContent('#next'), /chain memory/);
     for (const c of n.calls) assert.ok(['chain.invoke_system_call', 'chain.read_contract'].includes(c.method), c.method); // the code, and the name of one we have no name for

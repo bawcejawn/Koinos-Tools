@@ -61,6 +61,9 @@ test('the build is pinned and the rules promised are in the code', () => {
   // A send part must be a plain wallet; a staking part's pool is checked at set-up; a running payout is never sped up.
   assert.match(src, /isAddress\(p\.to\) && !isContract\(p\.to\)/);
   assert.match(src, /a staking part's pool must pay its rewards in this token/);
+  assert.doesNotMatch(src, /left >= MIN_REWARD_MS/, 'a payout in its last minute is no reason to wait: with nobody staking it never ends');
+  assert.match(src, /duration >= MIN_REWARD_MS/);
+  assert.ok(Object.keys(SPLITTER_CODE).some((k) => k.startsWith('d39acf27')), 'the build before is still known');
   assert.match(src, /duration = extra >= room \? duration : left \+ extra\.toU64\(\);/);
 });
 

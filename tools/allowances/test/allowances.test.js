@@ -425,8 +425,11 @@ function sendingNode(options) {
   Object.assign(node, {
     async getAccountRc() { return '100000000000'; },
     async getNextNonce() { return 'KAE='; },
+    async getHeadInfo() { return { head_topology: { id: '0xhead', height: '7' } }; },
+    // Its block keeps what was sent.
+    async call() { return { block_items: [{ receipt: { transaction_receipts: node.sent.map(({ id }) => ({ id, reverted: false })) } }] }; },
     async sendTransaction(tx, broadcast) {
-      node.sent.push({ broadcast, rcLimit: tx.header.rc_limit, chainId: tx.header.chain_id, signatures: tx.signatures.length });
+      node.sent.push({ id: tx.id, broadcast, rcLimit: tx.header.rc_limit, chainId: tx.header.chain_id, signatures: tx.signatures.length });
       return { receipt: { rc_used: '1400000', reverted: false }, transaction: { ...tx, wait: async () => ({ blockNumber: 7 }) } };
     },
   });
@@ -610,7 +613,7 @@ test('revokeInBatches (review): a problem in the page\'s own onDone never turns 
 test('allowance page (review): each batch starts its step afresh, and a batch that may have landed is never called "not sent"', () => {
   const app = readFileSync(new URL('../../../site/allowances/app.js', import.meta.url), 'utf8');
   assert.match(app, /onBatch: \(w\) => \{ where = w; step = 'start'; \}/);
-  assert.match(app, /const maybeSent = step === 'wait' \|\| step === 'confirm';/);
+  assert.match(app, /const maybeSent = Boolean\(error\?\.unconfirmed\) \|\| step === 'confirm';/);
   assert.match(app, /pick\.disabled = state\.busy \|\| !canRevoke\(\);/);
   assert.match(app, /button\.disabled = state\.busy \|\| !canRevoke\(\);/);
 });

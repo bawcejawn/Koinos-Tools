@@ -54,7 +54,7 @@ test('scripts: this site only; the build copies every library the page imports',
 
 test('every sortable column has a button the page knows', () => {
   const keys = [...page.matchAll(/data-sort="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ['symbol', 'price', 'usd', 'depth', 'week', 'pools']);
+  assert.deepEqual(keys, ['symbol', 'price', 'usd', 'week', 'depth', 'pools']);
   assert.match(app, /const SORT_KEYS = \['symbol', 'price', 'usd', 'depth', 'week', 'pools'\]/);
 });
 

@@ -92,7 +92,7 @@ function noticeCard(n, status) {
     facts.append(el('li', { text: `Not before ${when(Date.parse(n.notBefore))}${hours !== null && hours < RECOMMENDED_NOTICE_HOURS && n.kind === 'upgrade' ? ` (short notice: ${hours} hours)` : ''}` }));
   }
   if (n.contract) facts.append(el('li', {}, 'Contract ', el('span', { class: 'addr', title: n.contract, text: shortAddr(n.contract) }), ' ', copyButton(n.contract)));
-  if (n.to?.codeSha256) facts.append(el('li', {}, `Code ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256)));
+  if (n.to?.codeSha256) facts.append(el('li', {}, fingerprints(`New code ${shortSha(n.to.codeSha256)} `, verifiedNote(n.to.codeSha256))));
   if (n.to?.flags) {
     const rule = n.to.flags.upload ? 'its own code will decide who may upgrade it next' : 'one key will be able to upgrade it at any time';
     facts.append(el('li', { text: `After this, ${rule}.` }));
@@ -143,6 +143,14 @@ const RULE_BADGE = {
   'one-key': { text: 'Owner key', cls: 'badge badge-warn' },
   none: { text: 'No contract', cls: 'badge' },
 };
+// The answer to "Can someone change this contract?", in one line.
+const SHORT_ANSWER = {
+  sealed: 'No. Nobody can ever change it.',
+  system: 'Only by a vote of the block producers.',
+  'own-rules': 'Maybe. Its own code decides who can.',
+  'one-key': 'Yes. Whoever holds its key can.',
+};
+
 function ruleBadge(rule) {
   const b = RULE_BADGE[rule.level];
   return el('span', { class: b.cls, title: rule.text, text: b.text });
@@ -173,8 +181,16 @@ function watchedCard(c) {
 }
 
 // What changed, one line each, starting with a capital letter.
+// Each change in plain words; the code fingerprints stay, small, for whoever wants to compare them.
+const fingerprints = (...kids) => el('details', { class: 'prints' }, el('summary', { text: 'Code fingerprints' }), el('p', { class: 'hint' }, ...kids));
+function changeWords(ch) {
+  if (ch.startsWith('code changed')) return ['Its code was replaced. ', fingerprints(`Code changed: ${ch.slice('code changed: '.length)}`)];
+  const words = ch.replace(/^\w+ turned (on|off): /, 'New rule: ');
+  return [words[0].toUpperCase() + words.slice(1)];
+}
+
 function changeList(changes) {
-  return el('ul', { class: 'notes change-list' }, ...changes.map((ch) => el('li', { text: ch[0].toUpperCase() + ch.slice(1) })));
+  return el('ul', { class: 'notes change-list' }, ...changes.map((ch) => el('li', {}, ...changeWords(ch))));
 }
 
 async function fillWatchedCard(card, c) {
@@ -205,7 +221,7 @@ function summarize(results) {
   const n = (kind) => results.filter((r) => r === kind).length;
   const parts = [];
   if (n('changed')) parts.push(el('span', { class: 'bad', text: `⚠ ${n('changed')} changed since we last looked: see the ⚠ cards below.` }));
-  else if (n('unread') < results.length) parts.push(el('span', { class: 'ok', text: '✓ Nothing unexpected changed.' }));
+  else if (n('unread') < results.length) parts.push(el('span', { class: 'ok', text: n('unread') ? `✓ Nothing unexpected changed in the ${results.length - n('unread')} we could read.` : '✓ Nothing unexpected changed.' }));
   if (n('updated')) parts.push(` ${n('updated')} that update${n('updated') === 1 ? 's' : ''} often ${n('updated') === 1 ? 'has' : 'have'} a new version.`);
   if (n('unread')) parts.push(el('span', { class: 'warn', text: ` ${n('unread')} could not be read right now. Reload the page to try again.` }));
   $('watch-summary').replaceChildren(...parts);
@@ -253,6 +269,8 @@ async function showWatched(list) {
     return result;
   });
   summarize(results);
+  // No node answered: one line says so, and the cards that all say the same fold away.
+  if (results.length && results.every((r) => r === 'unread')) box.replaceChildren(el('details', {}, el('summary', { text: 'Show the list anyway' }), ...sections));
   // A changed contract is never left inside a folded group.
   all.forEach((c, i) => { if (results[i] === 'changed') cards.get(c).closest('details')?.setAttribute('open', ''); });
 }
@@ -261,6 +279,7 @@ async function showWatched(list) {
 
 function show(kind, ...parts) {
   $('answer').replaceChildren(el('div', { class: `answer ${kind}` }, ...parts.map((p) => (typeof p === 'string' ? el('p', { text: p }) : p))));
+  $('answer').hidden = false;
 }
 
 let checking = 0;
@@ -290,11 +309,10 @@ async function check(address) {
   const entry = watched.get(address);
   const parts = [];
   parts.push(el('p', { class: 'watch-head' }, el('strong', { text: entry ? entry.name : shortAddr(address) }), ruleBadge(rule)));
-  parts.push(el('p', {}, rule.text));
+  parts.push(el('p', { class: 'answer-big' }, el('strong', { text: SHORT_ANSWER[rule.level] ?? '' })), el('p', {}, rule.text));
   const code = el('p', {}, 'Code ', el('span', { class: 'addr', title: state.codeSha256, text: shortSha(state.codeSha256) }), ' ', copyButton(state.codeSha256));
   const v = verifiedNote(state.codeSha256);
   if (v) code.append(' · ', v);
-  parts.push(code);
   if (entry?.known) {
     const changes = compareStates(entry.known, state);
     const expected = entry.updatesOften && changes.every((ch) => ch.startsWith('code changed'));
@@ -304,7 +322,7 @@ async function check(address) {
   }
   const flags = el('ul', { class: 'notes' });
   for (const f of ['upload', 'call', 'transaction']) flags.append(el('li', { text: flagWords(f, state.flags[f]) }));
-  parts.push(el('details', {}, el('summary', { text: 'Permission details' }), flags));
+  parts.push(el('details', { class: 'dev-details' }, el('summary', { text: 'For developers: permissions and code fingerprint' }), flags, code));
   const uploads = el('div', {}, el('p', { class: 'hint', text: 'Looking for code uploads in its history…' }));
   parts.push(uploads);
   show(rule.level === 'one-key' ? 'unsure' : 'good', ...parts);

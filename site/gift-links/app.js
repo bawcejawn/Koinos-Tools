@@ -12,7 +12,7 @@ import { utils } from 'koilib';
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import {
   DEPLOYMENTS, GIFTS_ABI, TEMPLATE_CODE, MAINNET_CHAIN_ID, MAINNET_KOIN, NETWORKS, TEMPLATE_SHA256, UNVERIFIED_RISK, claimGift, claimGiftFree, createGift, deployGifts, giftsUploadKoin, describeError, describeGift,
-  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
+  findGiftByKey, freeClaimReady, giftLink, listGiverGifts, newGiftKey, readCreateForm, readGift, readGiftContract, readGiftLink, takeBackGift, unverifiedTokens, validAddress,
 } from '../lib/tools/gift-links/src/gifts.js';
 import { TOKEN_APPROVE_ABI, chainNow, readTokenMeta, sha256Hex } from '../lib/tools/escrow/src/escrow.js';
 import { KOIN as KOIN_MAINNET, LIMITS as PAY_LIMITS, cleanNote, formatAmount, readChainId, readRequestToken } from '../lib/tools/pay-links/src/request.js';
@@ -384,12 +384,17 @@ async function openLink(link) {
     const c = await readGiftContract({ nodeUrl: url, provider: p, address: link.contract });
     // during an announced upgrade to unknown code the gift can still be claimed: claim it now (audit 2026-12-19)
     if (!c.ok && !c.exitOk) throw new Error(c.reason);
-    const gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
+    let gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
     if (!gift) throw new Error('No gift was found for this link on this network. If it was just made, wait a minute and reload.');
-    state.gift = gift;
     state.meta = await readTokenMeta(url, p, gift.token).catch(() => null);
-    const words = describeGift(gift, state.meta, await chainNow(p));
+    let words = describeGift(gift, state.meta, await chainNow(p));
     state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
+    // a claim may land in a block between those two reads: look at the gift again before saying its free claim failed
+    if (words.free && !state.free.ok) {
+      gift = await readGift({ provider: p, contract: link.contract, id: gift.id }).catch(() => gift);
+      words = describeGift(gift, state.meta, await chainNow(p));
+    }
+    state.gift = gift;
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
     state.risky = risky;
     box.className = `where ${words.canClaim && !risky ? 'good' : 'unsure'}`;
@@ -442,8 +447,9 @@ $('claim').addEventListener('click', async () => {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
   } catch (e) {
     say('open-status', describeError(e, step), 'bad');
-    // a free try that failed is used up: offer Kondor from now on
-    if (state.gift && state.link) state.free = await freeClaimReady({ provider: provider(), contract: state.link.contract, gift: state.gift }).catch(() => ({ ok: false, reason: '' }));
+    // Read the gift again: a claim whose answer got lost may have worked, and a free try that failed is used up.
+    if (state.link) await openLink(state.link);
+    say('open-status', describeError(e, step), 'bad');
   } finally {
     state.busy = false;
     updateClaimButton();
@@ -627,7 +633,6 @@ $('send-now').addEventListener('click', async () => {
   state.busy = true;
   $('send-now').disabled = true;
   let step = 'start';
-  let sentId = null;
   const steps = {
     check: 'Checking the network…',
     estimate: 'Kondor opens for a free test run: the node tries a signed test copy and does not put it in a block. Accept it to measure the Mana…',
@@ -641,7 +646,6 @@ $('send-now').addEventListener('click', async () => {
     const r = await sendGift({
       provider: new TimeoutProvider([url]), signer: kondorSigner(g.from, g.token), from: g.from, to: g.to, token: g.token, raw: g.raw, note: g.note, network,
       onStep: (s) => { step = s; say('send-status', steps[s] ?? s); },
-      onSent: (id) => { sentId = id; },
     });
     const box = $('send-status');
     box.className = 'result ok';
@@ -656,13 +660,9 @@ $('send-now').addEventListener('click', async () => {
     $('send-note').value = '';
     lookAgain();
   } catch (e) {
-    if (sentId && !e?.revertedInBlock && (step === 'wait' || step === 'confirm')) {
-      // The node took it: do not send it again before looking.
-      hidePreview();
-      say('send-status', `It was most likely sent (transaction ${sentId}), but the node did not confirm it in time. Look in your wallet history before sending again.`, 'warn');
-    } else {
-      say('send-status', describeError(e, step), 'bad');
-    }
+    // It may have gone out, or did: no Send button here, so one more press can't give twice.
+    if (e?.unconfirmed || step === 'confirm') hidePreview();
+    say('send-status', describeError(e, step), e?.unconfirmed ? 'warn' : 'bad');
   } finally {
     state.busy = false;
     $('send-now').disabled = Boolean(sendState.gift?.danger && !$('send-danger-ok').checked);

@@ -18,12 +18,12 @@
 //   - a free dry run sizes the Mana; what the wallet signed is compared with what was built, then sent.
 
 import { Contract, Signer, Transaction, utils } from 'koilib';
-import { assertNotRevertedInBlock, getMana } from '../../koilib-fixes/src/index.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
 import { readContractState } from '../../wallet-scanner/src/scanner.js';
 import { assertNoAllowances, checkSetupAccount } from '../../allowances/src/sealed.js';
 import {
   ADDRESS, MAINNET_CHAIN_ID, TOKEN_APPROVE_ABI, UNVERIFIED_RISK, chainNow, checkNetwork, formatAmount, parseAmount, readTokenMeta,
-  sha256Hex, timeLeft, unverifiedTokens,
+  sendAndWait, sha256Hex, timeLeft, unverifiedTokens,
 } from '../../escrow/src/escrow.js';
 import { signAndSend } from '../../kit/src/landed.js';
 import { ENTRY, GIFTS_ABI } from './abi.js';
@@ -487,13 +487,22 @@ function freeTryGone(logs) {
   return error;
 }
 
-/** After a free claim's block: an error when the block reverted it (the gift is still there, but its one free try is gone). */
-export async function assertFreeClaimLanded(provider, transactionId, blockNumber) {
+// The page's own next step after a free claim nobody could confirm. The contract pays a gift out once, whoever asks.
+const CLAIM_RETRY_NOTE = 'Reload this page in a minute: it shows if the gift is claimed. Pressing Claim again is safe, a gift is only ever paid out once.';
+
+/**
+ * Sends a signed free claim and waits until its block kept it: { receipt, blockNumber }. Three endings: refused by the
+ * chain before any block (nothing was paid, the free try stays), failed in its block (the free try is used up), or sent
+ * and not confirmed.
+ */
+export async function sendFreeClaim({ transaction, provider, waitMs, onStep = () => {} }) {
   try {
-    await assertNotRevertedInBlock(provider, transactionId, blockNumber);
+    return await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: CLAIM_RETRY_NOTE, refused: freeTryGone });
   } catch (e) {
-    if (!e?.revertedInBlock) throw e;
-    throw freeTryGone(e.logs);
+    if (e?.unconfirmed || e?.revertedInBlock) throw e;
+    let why = String(e?.message ?? e);
+    try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
+    throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
   }
 }
 
@@ -539,21 +548,8 @@ export async function claimGiftFree({ provider, nodeUrl, link, to, network, expe
   onStep('sign');
   await transaction.sign();
   await checkedContract({ nodeUrl, provider, contract: link.contract, exit: true }); // again, right before it leaves
-  onStep('send');
-  let receipt;
-  try {
-    receipt = await transaction.send({ broadcast: true });
-  } catch (e) {
-    // the node refused it (it would revert): it never reached a block, so nothing was paid and the free try stays
-    let why = String(e?.message ?? e);
-    try { why = JSON.parse(why).error ?? why; } catch { /* plain text */ }
-    throw new Error(`The free claim was refused (${why}). Nothing was sent: try again later, or claim it from a wallet with KOIN (Kondor).`);
-  }
-  if (receipt?.reverted) throw freeTryGone(receipt.logs);
-  onStep('wait');
-  const { blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { receipt, blockNumber } = await sendFreeClaim({ transaction, provider, waitMs, onStep });
   onStep('confirm');
-  await assertFreeClaimLanded(provider, transaction.transaction.id, blockNumber);
   return { transactionId: transaction.transaction.id, blockNumber, rcUsed: BigInt(receipt?.rc_used ?? 0), gift: await readGift({ provider, contract: link.contract, id: gift.id }) };
 }
 

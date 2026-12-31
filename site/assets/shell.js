@@ -1,32 +1,28 @@
 // The website around every tool (Carl, 2026-12-06: "more like a website with the tool rather than the
 // tool itself... fast load, enjoyable, easy to navigate"). Loaded by site/assets/wallet.js, so every page
 // gets it with no change to its own HTML:
-//  - a top bar: the site name, a menu per group of tools, a search box, "Get the app" and the wallet button;
-//  - a hero band with "Home › Group › Tool" above the tool's name;
+//  - a top bar in the page's colour: the site name, the All tools menu, a search box, "Get the app" and the wallet button;
+//  - on the coloured header: "Home › Category › Tool" above the tool's name, and the tool's own drawing (signs.js);
 //  - the tool first, at full width: What it is, Why it matters and How to use it move into a "How it works" strip
 //    under it, so the tool itself is on the first screen; code for developers folds to one line at the end;
-//  - "More tools like this" cards and a footer with every group.
+//  - "More like this", one project to discover (spots.js), and a footer with every category.
 // The page's HTML keeps its order (What / Why / How first: tests/tool-pages.test.js); only the layout
 // changes. Plain DOM, text only, no network: the tool list comes from site-map.js (made from tools.json).
 
 import { TOOLS } from './site-map.js';
 import { appButton, startApp } from './install.js';
-import { sectionsOf } from './topics.js';
+import { GROUPS, categoryOf, sectionsOf } from './topics.js';
 import { familyOf, oneEntryPerFamily, rootOf, tabsOf } from './families.js';
+import { sign } from './signs.js';
+import { SPOTS } from './spots.js';
 import { startRefLinks } from './ref-links.js';
 import { rankTools } from './search.js';
 
 // The menus, the footer and "More like this" show one entry per family of tabs (site/assets/families.js).
 const LISTED = oneEntryPerFamily(TOOLS);
 
-export const GROUPS = [
-  { id: 'wallet', label: 'Wallet', icon: '👛', more: 'More for your wallet', blurb: 'See what a wallet holds, keep it safe, and pay or get paid.' },
-  { id: 'trading', label: 'Trade', icon: '📈', more: 'More for trading', blurb: 'Check a token before you buy, see prices, and find the deepest pools.' },
-  { id: 'play', label: 'Play', icon: '🎮', more: 'More games', blurb: 'Small daily games that teach Koinos.' },
-  { id: 'create', label: 'Make your own', icon: '🛠️', more: 'More things you can make', blurb: 'Launch and lock a token, make deals, shared wallets, polls and raffles.' },
-  { id: 'network', label: 'Network', icon: '🌐', more: 'More about the network', blurb: 'Airdrops, official links, and how healthy Koinos is right now.' },
-  { id: 'developer', label: 'Developers', icon: '💻', more: 'More developer tools', blurb: 'Build, test and check Koinos apps and contracts.' },
-];
+// The twelve categories and their tools live in topics.js.
+export { GROUPS };
 
 const ROOT = new URL('../', import.meta.url); // the site's root folder (site/)
 const href = (path) => new URL(path, ROOT).href;
@@ -87,7 +83,7 @@ export function moreLikeThis(tool, n = 6, tools = LISTED) {
   if (!tool) return [];
   const root = rootOf(tool.id);
   const next = (NEXT_STEPS[tool.id] ?? []).map((id) => tools.find((t) => t.id === rootOf(id))).filter(Boolean);
-  const group = tools.filter((t) => t.category === tool.category);
+  const group = tools.filter((t) => categoryOf(t) === categoryOf(tool) && rootOf(t.id) !== root); // its own tabs are above the page
   const out = [];
   for (const t of [...next, ...group]) if (t.id !== tool.id && t.id !== root && !out.includes(t)) out.push(t);
   return out.slice(0, n);
@@ -111,7 +107,7 @@ export function searchKind(query) {
 /** "My profile" for the connected wallet (its public address, remembered by wallet.js), or null. */
 export function myProfileShortcut(address) {
   if (!/^1[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(String(address ?? ''))) return null;
-  return { icon: '🪪', name: 'My profile', tagline: 'Your balance, pools, @names and contracts, with buttons to act', href: href(`wallet-profile/?address=${encodeURIComponent(address)}`) };
+  return { sign: 'wallet-profile', name: 'My profile', tagline: 'Your balance, pools, @names and contracts, with buttons to act', href: href(`wallet-profile/?address=${encodeURIComponent(address)}`) };
 }
 
 function rememberedKoinos() {
@@ -128,15 +124,15 @@ export function searchShortcut(query) {
   const s = searchKind(query);
   const short = (v) => `${v.slice(0, 6)}…${v.slice(-4)}`;
   // Carl, 2026-12-11: an address opens its profile card (balance, pools, @names, contracts, producer, safety check).
-  if (s.kind === 'address') return { icon: '🪪', name: `Profile of ${short(s.value)}`, tagline: 'Balance, pools, @names, contracts it runs, and a safety check', href: href(`wallet-profile/?address=${encodeURIComponent(s.value)}`) };
-  if (s.kind === 'tx') return { icon: '🧾', name: `Explain transaction ${short(s.value)}`, tagline: 'What it did, in plain words', href: href(`tx-explainer/?id=${encodeURIComponent(s.value)}`) };
-  if (s.kind === 'name') return { icon: '🏷️', name: `Look up @${s.value}`, tagline: 'Who owns this @name', href: href(`names/?q=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'address') return { sign: 'wallet-profile', name: `Profile of ${short(s.value)}`, tagline: 'Balance, pools, @names, contracts it runs, and a safety check', href: href(`wallet-profile/?address=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'tx') return { sign: 'tx-explainer', name: `Explain transaction ${short(s.value)}`, tagline: 'What it did, in plain words', href: href(`tx-explainer/?id=${encodeURIComponent(s.value)}`) };
+  if (s.kind === 'name') return { sign: 'names', name: `Look up @${s.value}`, tagline: 'Who owns this @name', href: href(`names/?q=${encodeURIComponent(s.value)}`) };
   return null;
 }
 
 function toolLink(t, cls) {
-  return make('a', { href: pageHref(t), class: cls },
-    make('span', { class: 'site-icon', 'aria-hidden': 'true', text: t.icon }),
+  return make('a', { href: pageHref(t), class: cls, 'data-cat': categoryOf(t) },
+    sign(t.id, categoryOf(t)),
     make('span', { class: 'site-link-text' }, make('strong', { text: t.name }), make('span', { text: t.tagline })));
 }
 
@@ -155,19 +151,19 @@ function searchBox() {
     list.replaceChildren(...found.map((t) => toolLink(t, 'site-menu-item')));
     if (shortcut) {
       list.append(make('a', { href: shortcut.href, class: 'site-menu-item site-search-shortcut' },
-        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: shortcut.icon }),
+        sign(shortcut.sign),
         make('span', { class: 'site-link-text' }, make('strong', { text: shortcut.name }), make('span', { text: shortcut.tagline }))));
     }
     if (input.value.trim() && !found.length && !shortcut) {
       list.append(make('p', { class: 'hint', text: 'No tool matches. Try fewer or other words.' }),
-        make('a', { class: 'site-menu-item', href: href('contents/') }, '📑 See every tool'));
+        make('a', { class: 'site-menu-item', href: href('contents/') }, 'See every tool'));
     }
     status.textContent = !input.value.trim() ? '' : shortcut ? shortcut.name : found.length ? `${found.length} ${found.length === 1 ? 'tool' : 'tools'} found. Press the down arrow to pick one.` : 'No tool matches.';
     // An empty box with a wallet connected offers "My profile".
     const mine = input.value.trim() ? null : myProfileShortcut(rememberedKoinos());
     if (mine) {
       list.append(make('a', { href: mine.href, class: 'site-menu-item site-search-shortcut' },
-        make('span', { class: 'site-icon', 'aria-hidden': 'true', text: mine.icon }),
+        sign(mine.sign),
         make('span', { class: 'site-link-text' }, make('strong', { text: mine.name }), make('span', { text: mine.tagline }))));
     }
     list.hidden = !input.value.trim() && !mine;
@@ -205,63 +201,31 @@ function searchBox() {
 // Pages that live on their own sites (Carl, 2026-12-09: "where is the Pocket wallet?"). Shown in the All tools menu,
 // the hub and the footer, so they are never more than one click away.
 export const OWN_SITES = Object.freeze([
-  { id: 'book', icon: '📖', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.pages.dev/' },
-  { id: 'pocket-signer', icon: '📱', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.pages.dev/' },
+  { id: 'book', sign: 'learn', name: 'Picture book', tagline: "Sam's Big Koinos Day: learn Koinos in pictures, step by step", href: 'https://sams-koinos-book.pages.dev/' },
+  { id: 'pocket-signer', sign: 'installable-app', name: 'Pocket Signer', tagline: 'A wallet for your phone: open your own key, send, then disconnect', href: 'https://pocket-signer.pages.dev/' },
 ]);
 
 // The two guides for newcomers, first in the All tools menu and the footer (Carl, 2026-12-09: "the book and the 4 minute guide should be
 // right at the top together and easiest to access"; Pocket Signer is "just like any other wallet", so it comes after them).
 export const GUIDES = Object.freeze([
-  { id: 'book', icon: '📖', name: 'Picture book', tagline: OWN_SITES.find((x) => x.id === 'book').tagline, href: OWN_SITES.find((x) => x.id === 'book').href, own: true },
-  { id: 'site-tour', icon: '🧭', name: 'Guided tour', tagline: 'A 4-minute tour of what you can do here', page: 'site-tour/' },
+  { id: 'book', name: 'Picture book', tagline: OWN_SITES.find((x) => x.id === 'book').tagline, href: OWN_SITES.find((x) => x.id === 'book').href, own: true },
+  { id: 'site-tour', name: 'Guided tour', tagline: 'A 4-minute tour of what you can do here', page: 'site-tour/' },
 ]);
 const guideHref = (g) => (g.own ? g.href : href(g.page));
 const guideAttrs = (g) => (g.own ? { target: '_blank', rel: 'noopener' } : {});
 
-/** Where a group's own page is: the table of contents, showing only that group (site/contents/?group=<id>). */
+/** Where a category's own page is: the table of contents, showing only that group (site/contents/?group=<id>). */
 export const groupHref = (id) => href(`contents/?group=${encodeURIComponent(id)}`);
 
 /**
- * The All tools menu as plain data: one column per group, its sections, and one entry per tool or family of tabs
- * (a family lists its other tabs under it, so every page is two clicks from anywhere: All tools, then the page).
+ * The All tools menu as plain data: the twelve categories, each with its sections and every tool in it, once. So every
+ * page is two clicks from anywhere (All tools, then the page), and the number on a category is what it lists.
  */
 export function menuOf(tools = TOOLS) {
-  const listed = oneEntryPerFamily(tools);
   return GROUPS.map((g) => {
-    const inGroup = listed.filter((t) => t.category === g.id);
-    if (!inGroup.length) return null;
-    return {
-      ...g,
-      count: tools.filter((t) => t.category === g.id).length, // pages, as the group's own page counts them
-      sections: sectionsOf(g.id, inGroup).map((sec) => ({
-        ...sec,
-        tools: sec.tools.map((t) => ({ ...t, tabs: tabsOf(t.id, tools).filter((x) => !x.current) })),
-      })),
-    };
+    const sections = sectionsOf(g.id, tools);
+    return sections.length ? { ...g, count: sections.reduce((n, s) => n + s.tools.length, 0), sections } : null;
   }).filter(Boolean);
-}
-
-// "Most used" (Carl, 2026-12-20: "when i click all tools, i cant find anything"): the tools most people come for,
-// first in the All tools menu and on Home, so a newcomer sees real tools before the long lists. Mana Station is
-// here on purpose (Carl: "get the mana sponsor in a better place"). tests/shell.test.js checks each one is live.
-export const POPULAR = Object.freeze(['portfolio', 'wallet-scanner', 'token-report-card', 'mana-sponsor', 'pay-links', 'koin-usd-price',
-  'swap-links', 'allowances', 'wallet-history', 'token-launch', 'airdrop', 'health-board']);
-
-/**
- * The tabs of the tool browser (the All tools menu and Home): "Most used" first, then one tab per group with its
- * sections. Each entry is a tool or a family of tabs, as menuOf lists them.
- */
-export function browserTabs(tools = TOOLS) {
-  const listed = oneEntryPerFamily(tools);
-  const seen = new Set();
-  const popular = POPULAR.map((id) => listed.find((t) => t.id === rootOf(id)))
-    .filter((t) => t && !seen.has(t.id) && seen.add(t.id))
-    .map((t) => ({ ...t, tabs: tabsOf(t.id, tools).filter((x) => !x.current) }));
-  return [
-    { id: 'popular', label: 'Most used', icon: '⭐', blurb: 'The tools most people come for. Start with one of these.', count: popular.length,
-      sections: [{ id: 'popular', label: 'Most used', tools: popular }] },
-    ...menuOf(tools),
-  ];
 }
 
 /**
@@ -272,7 +236,7 @@ export function browserSearch(query, tools = TOOLS, extra = new Map()) {
   const where = new Map();
   for (const g of menuOf(tools)) {
     for (const sec of g.sections) {
-      for (const t of sec.tools) for (const id of [t.id, ...t.tabs.map((x) => x.id)]) where.set(id, `${g.label} ${sec.label}`);
+      for (const t of sec.tools) where.set(t.id, `${g.label} ${sec.label}`);
     }
   }
   return rankTools(query, tools, (t) => {
@@ -285,49 +249,53 @@ const SOON_LABELS = Object.freeze({ planned: 'Coming soon', building: 'Being bui
 
 function browserCard(t, soonLabel) {
   const body = [
-    make('span', { class: 'tb-icon', 'aria-hidden': 'true', text: t.icon }),
+    make('span', { class: 'tb-icon', 'aria-hidden': 'true' }, sign(t.sign ?? t.id, t.sign ? null : categoryOf(t))),
     make('span', { class: 'tb-text' }, make('strong', { text: t.name }), make('span', { class: 'tb-tagline', text: t.tagline }),
       soonLabel ? make('span', { class: 'pill', text: soonLabel }) : null),
   ];
-  const card = make('article', { class: `tb-card${soonLabel ? ' soon' : ''}`, 'data-id': t.id },
+  const card = make('article', { class: `tb-card${soonLabel ? ' soon' : ''}`, 'data-id': t.id, 'data-cat': t.sign ? null : categoryOf(t) },
     soonLabel ? make('div', { class: 'tb-main' }, ...body) : make('a', { class: 'tb-main', href: t.href ?? pageHref(t) }, ...body));
-  if (t.tabs?.length) {
-    card.append(make('p', { class: 'tb-subtabs' }, make('span', { class: 'sr-only', text: 'Also: ' }),
-      ...t.tabs.map((x) => make('a', { href: href(`${x.page}/`), text: x.label }))));
-  }
   return card;
 }
 
 /**
- * The tool browser (Carl, 2026-12-20: "this UI and tools page needs a real overhaul"): group tabs down the side (a
- * row on phones), and the open group's tools as cards with their icon, name and one plain line. The All tools menu
- * shows it in the top bar; Home shows it with a search box and the tools still being built.
- *   start: the tab open first (a group id, or 'popular'); search: add a search box; soon: [{ id, name, icon,
- *   tagline, status }] for a "Coming soon" tab; hover: a mouse resting on a tab opens it (the menu); words: extra
- *   search words per tool id.
+ * The tools that fit a search, as cards, with a line that says how many (Home). An address, @name or transaction id
+ * gives its one page. soon: tools still being built [{ id, name, tagline, status }]; words: extra words per tool id.
  */
-export function toolBrowser({ start = 'popular', search = false, soon = [], hover = false, idPrefix = 'tb', words = new Map() } = {}) {
-  const tabs = browserTabs();
-  if (soon.length) {
-    tabs.push({ id: 'soon', label: 'Coming soon', icon: '⏳', blurb: 'Being built now, or planned next.', count: soon.length,
-      sections: [{ id: 'soon', label: 'Coming soon', tools: soon }] });
-  }
+export function searchPanel(query, { soon = [], words = new Map() } = {}) {
+  const q = query.trim();
+  const shortcut = searchShortcut(q);
+  if (shortcut) return { say: '', cards: [browserCard(shortcut)] };
+  const found = browserSearch(q, TOOLS, words);
+  const typed = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const soonFound = soon.filter((t) => typed.every((w) => `${t.name} ${t.tagline} ${words.get(t.id) ?? ''}`.toLowerCase().includes(w)));
+  const say = found.length + soonFound.length === 0 ? 'No tool matches. Try fewer or other words, or clear the search.'
+    : `${found.length} ${found.length === 1 ? 'tool matches' : 'tools match'}${soonFound.length ? `, plus ${soonFound.length} coming soon` : ''}.`;
+  return { say, cards: [...found.map((t) => browserCard(t)), ...soonFound.map((t) => browserCard(t, SOON_LABELS[t.status] ?? 'Coming soon'))] };
+}
+
+/**
+ * The tool browser in the All tools menu (Carl, 2026-12-26: "all the tools just listed out like that is too much"): the
+ * categories with their number of tools down the side (a row on phones), and only the open one's tools beside them.
+ *   start: the category open first; hover: a mouse resting on a category opens it.
+ */
+export function toolBrowser({ start = GROUPS[0].id, hover = false, idPrefix = 'tb' } = {}) {
+  const tabs = menuOf();
   const root = make('div', { class: 'tool-browser' });
-  const rail = make('div', { class: 'tb-tabs', role: 'tablist', 'aria-label': 'Groups of tools' });
+  const rail = make('div', { class: 'tb-tabs', role: 'tablist', 'aria-label': 'Categories' });
   const panels = make('div', { class: 'tb-panels' });
   const buttons = [];
   for (const g of tabs) {
     const id = `${idPrefix}-${g.id}`;
-    const button = make('button', { type: 'button', role: 'tab', class: 'tb-tab', id: `${id}-tab`, 'aria-controls': `${id}-panel`, 'data-tab': g.id },
-      make('span', { class: 'tb-tab-icon', 'aria-hidden': 'true', text: g.icon }), make('span', { class: 'tb-tab-label', text: g.label }),
-      make('span', { class: 'n', text: String(g.count) }));
-    const panel = make('div', { role: 'tabpanel', class: 'tb-panel', id: `${id}-panel`, 'aria-labelledby': `${id}-tab`, 'data-tab': g.id },
+    const button = make('button', { type: 'button', role: 'tab', class: 'tb-tab', id: `${id}-tab`, 'aria-controls': `${id}-panel`, 'data-tab': g.id, 'data-cat': g.id },
+      sign(g.id), make('span', { class: 'tb-tab-label', text: g.label }), make('span', { class: 'n', text: String(g.count) }));
+    const panel = make('div', { role: 'tabpanel', class: 'tb-panel', id: `${id}-panel`, 'aria-labelledby': `${id}-tab`, 'data-tab': g.id, 'data-cat': g.id },
       make('div', { class: 'tb-panel-head' },
-        make('p', { class: 'tb-blurb' }, make('strong', { text: g.label }), ' ', make('span', { text: g.blurb ?? '' })),
-        GROUPS.some((x) => x.id === g.id) ? make('a', { class: 'tb-group-link', href: groupHref(g.id), text: `Open the ${g.label} page →` }) : null),
+        make('p', { class: 'tb-blurb' }, make('strong', { text: g.label }), ' ', make('span', { text: g.blurb })),
+        make('a', { class: 'tb-group-link', href: groupHref(g.id), text: 'Open this category' })),
       ...g.sections.flatMap((sec) => [
         g.sections.length > 1 ? make('h3', { class: 'tb-head', text: sec.label }) : null,
-        make('div', { class: 'tb-grid' }, ...sec.tools.map((t) => browserCard(t, g.id === 'soon' ? (SOON_LABELS[t.status] ?? 'Coming soon') : null)))]));
+        make('div', { class: 'tb-grid' }, ...sec.tools.map((t) => browserCard(t)))]));
     buttons.push(button);
     rail.append(button);
     panels.append(panel);
@@ -353,60 +321,50 @@ export function toolBrowser({ start = 'popular', search = false, soon = [], hove
       next.focus();
     });
   }
-  show(tabs.some((g) => g.id === start) ? start : 'popular');
-  const results = make('div', { class: 'tb-results', hidden: true });
-  if (search) {
-    const input = make('input', { type: 'search', id: 'hub-search', class: 'tb-find', placeholder: `Search all ${TOOLS.length} tools, or paste an address…`,
-      'aria-label': 'Search every tool, or paste an address', autocomplete: 'off', spellcheck: 'false' });
-    const count = make('p', { class: 'tb-count', id: 'hub-count', role: 'status' });
-    const run = () => {
-      const q = input.value.trim();
-      root.classList.toggle('searching', q !== '');
-      results.hidden = q === '';
-      if (!q) { count.textContent = ''; results.replaceChildren(); return; }
-      const shortcut = searchShortcut(q);
-      const found = shortcut ? [] : browserSearch(q, TOOLS, words);
-      const typed = q.toLowerCase().split(/\s+/).filter(Boolean);
-      const soonFound = shortcut ? [] : soon.filter((t) => typed.every((w) => `${t.name} ${t.tagline} ${words.get(t.id) ?? ''}`.toLowerCase().includes(w)));
-      if (shortcut) count.textContent = '';
-      else if (found.length + soonFound.length === 0) count.textContent = 'No tool matches. Try fewer or other words, or clear the search.';
-      else count.textContent = `${found.length} ${found.length === 1 ? 'tool matches' : 'tools match'}${soonFound.length ? `, plus ${soonFound.length} coming soon` : ''}.`;
-      results.replaceChildren(make('div', { class: 'tb-grid' },
-        ...(shortcut ? [browserCard(shortcut)] : []),
-        ...found.map((t) => browserCard(t)),
-        ...soonFound.map((t) => browserCard(t, SOON_LABELS[t.status] ?? 'Coming soon'))));
-    };
-    input.addEventListener('input', run);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { input.value = ''; run(); }
-      if (e.key === 'Enter') { const first = results.querySelector('a'); if (first) location.href = first.href; }
-    });
-    root.append(make('div', { class: 'tb-search', role: 'search' }, input, count));
-    root.searchFor = (q) => { input.value = q; run(); };
-  }
-  root.append(results, make('div', { class: 'tb-wrap' }, rail, panels));
+  show(tabs.some((g) => g.id === start) ? start : tabs[0].id);
+  root.append(make('div', { class: 'tb-wrap' }, rail, panels));
   return root;
+}
+
+/** A project's spot (site/assets/spots.js): its drawing, one line and where it goes. */
+export function spot(id, heading = 'h3') {
+  const x = SPOTS[id];
+  return make('a', { class: `spot s-${id}`, href: x.own ? x.href : href(x.href), ...(x.own ? { target: '_blank', rel: 'noopener' } : {}) },
+    make('img', { src: href(`assets/spots/${id}.svg`), alt: '', width: 200, height: 150, loading: 'lazy' }),
+    make('div', {}, make(heading, { text: x.title }), make('p', { text: x.text }), make('span', { class: 'go', text: x.go })));
+}
+
+/** A tool shown large, in its category's colour: the spotlight. */
+export function spotlight(id, heading = 'h3') {
+  const t = TOOLS.find((x) => x.id === id);
+  return make('a', { class: 'spot star', href: pageHref(t), 'data-cat': categoryOf(t) }, sign(id, categoryOf(t)),
+    make('div', {}, make(heading, { text: t.name }), make('p', { text: t.tagline }), make('span', { class: 'go', text: 'Open' })));
+}
+
+/** The other categories as a row of buttons, each with its number of tools. */
+export function categoryChips(except) {
+  return make('ul', { class: 'cat-chips' }, ...menuOf().filter((g) => g.id !== except).map((g) => make('li', {},
+    make('a', { href: groupHref(g.id), 'data-cat': g.id }, g.label, ' ', make('span', { class: 'n', text: String(g.count) })))));
 }
 
 function topBar(tool) {
   const start = make('div', { class: 'mega-start' },
     make('span', { class: 'site-menu-head', text: 'Start here' }),
     ...GUIDES.map((g) => make('a', { class: 'site-menu-link guide', href: guideHref(g), title: g.tagline, ...guideAttrs(g) },
-      make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.name)),
-    make('a', { class: 'site-menu-link', href: href('contents/') }, make('span', { 'aria-hidden': 'true', text: '📑 ' }), 'Table of contents'),
-    ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline },
-      make('span', { 'aria-hidden': 'true', text: `${x.icon} ` }), x.name)));
-  // The menu opens on this page's own group (Home: "Most used"); a mouse resting on a group opens it.
-  const own = tool ? (TOOLS.find((t) => t.id === rootOf(tool.id))?.category ?? tool.category) : 'popular';
+      g.name)),
+    make('a', { class: 'site-menu-link', href: href('contents/') }, 'Table of contents'),
+    ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('a', { class: 'site-menu-link', href: x.href, target: '_blank', rel: 'noopener', title: x.tagline }, x.name)));
+  // The menu opens on this page's own category; a mouse resting on another opens it.
+  const own = tool ? categoryOf(tool) : undefined;
   const browser = toolBrowser({ start: own, hover: true, idPrefix: 'menu' });
   // One menu instead of one per group (Carl, 2026-12-09: "the menu bar at the top is looking crowded").
   const menu = make('details', { class: 'site-menu mega' },
-    make('summary', {}, make('span', { 'aria-hidden': 'true', text: '🧭 ' }), 'All tools'),
+    make('summary', { text: 'All tools' }),
     make('div', { class: 'site-menu-panel mega-panel' }, start, browser));
-  const toggle = make('button', { type: 'button', class: 'site-menu-toggle', 'aria-expanded': 'false', 'aria-label': 'Menu' }, '☰ Menu');
+  const toggle = make('button', { type: 'button', class: 'site-menu-toggle', 'aria-expanded': 'false', 'aria-label': 'All tools' }, 'All tools');
   const bar = make('nav', { class: 'site-bar', 'aria-label': 'Site' },
     make('div', { class: 'site-bar-inner' },
-      make('a', { class: 'site-brand', href: href('./') }, make('span', { 'aria-hidden': 'true', text: '🧰' }), ' Koinos Tools'),
+      make('a', { class: 'site-brand', href: href('./'), text: 'Koinos Tools' }),
       toggle,
       make('div', { class: 'site-bar-main' }, make('div', { class: 'site-menus' }, menu), searchBox()),
       appButton(href('installable-app/')),
@@ -430,12 +388,12 @@ function topBar(tool) {
 
 function breadcrumb(tool) {
   const family = familyOf(tool.id);
-  const category = family ? (TOOLS.find((t) => t.id === rootOf(tool.id))?.category ?? tool.category) : tool.category;
+  const category = categoryOf(tool);
   const g = GROUPS.find((x) => x.id === category);
   return make('nav', { class: 'crumbs', 'aria-label': 'You are here' },
     make('a', { href: href('./') }, 'Home'), ' › ',
     make('a', { href: groupHref(category) }, g?.label ?? 'Tools'), ' › ',
-    ...(family && family.name !== tool.name ? [make('span', { text: family.name }), ' › '] : []),
+    ...(family && family.name !== tool.name && family.name !== g?.label ? [make('span', { text: family.name }), ' › '] : []),
     make('span', { 'aria-current': 'page', text: tool.name }));
 }
 
@@ -466,18 +424,25 @@ function toolFirst(main, tool, header) {
     side.push(...steps);
   }
   for (const n of main.querySelectorAll(':scope > div.afp-cta')) if (!side.includes(n)) side.push(n);
-  const about = make('details', { class: 'about-box', open: true },
+  const about = make('details', { class: 'about-box' },
     make('summary', { text: 'How it works' }));
-  about.append(...side);
-  const aside = make('aside', { class: 'tool-side', id: 'how-it-works', 'aria-label': 'How it works' }, about);
+  about.append(...side, ...[header?.querySelector('.facts')].filter(Boolean));
+  // The other things there are to read (technical details, code) join it as one list of closed lines.
+  const reading = [...main.querySelectorAll(':scope > details')].filter((d) => /^(Technical details|More details|For developers)/.test(d.querySelector('summary')?.textContent.trim() ?? ''));
+  const aside = make('aside', { class: 'tool-side', id: 'how-it-works', 'aria-label': 'About this tool' }, about);
   const code = tool.category === 'developer' ? null : codeFold(main);
+  for (const d of reading) d.remove(); // so they do not end up in the tool below
   const work = make('div', { class: 'tool-main' });
   work.append(...[...main.childNodes]);
   networkLast(work);
   // What an action costs in Mana, and that no key is ever asked for, stay right under the tool, never in a fold.
   const upfront = side.filter((n) => n.matches('p.mana-line, p.notice.safe'));
   const guide = tool.category === 'developer' && !work.querySelector('input, select, textarea, iframe, .kit-demo, button:not(.copy)');
-  main.append(...(guide ? [aside, work] : [work, ...upfront, aside]), ...[code].filter(Boolean));
+  // Open when the words are the page: nothing to press on it, or a command to copy in the steps.
+  about.open = guide || Boolean(about.querySelector('.code'));
+  if (guide) work.append(...reading);
+  else aside.append(...reading, ...[code].filter(Boolean));
+  main.append(...(guide ? [aside, work] : [work, ...upfront, aside]));
   main.classList.add('with-side');
   if (!guide) header?.querySelector('.tagline')?.append(' ', howLink(aside));
 }
@@ -499,7 +464,7 @@ function codeFold(main) {
   if (!h) return null;
   const parts = [];
   for (let n = h.nextElementSibling; n && !n.matches('h2, section, details, script'); n = n.nextElementSibling) parts.push(n);
-  const fold = make('details', { class: 'code-fold' }, make('summary', { text: 'For developers: use this in your own code' }));
+  const fold = make('details', { class: 'code-fold' }, make('summary', { text: 'Code example' }));
   fold.append(...parts);
   h.remove();
   return fold;
@@ -519,44 +484,36 @@ function networkLast(work) {
 // An example answer beside the box (<... class="sample" data-until="results">) leaves once the page shows a real one.
 function sampleUntilResult(main) {
   for (const sample of main.querySelectorAll('.sample[data-until]')) {
-    const real = document.getElementById(sample.dataset.until);
-    if (!real) continue;
-    const check = () => { sample.hidden = !real.hidden; };
-    new MutationObserver(check).observe(real, { attributes: true, attributeFilter: ['hidden'] });
+    const real = sample.dataset.until.split(' ').map((id) => document.getElementById(id)).filter(Boolean); // one id, or several
+    if (!real.length) continue;
+    const check = () => { sample.hidden = real.some((box) => !box.hidden); };
+    for (const box of real) new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['hidden'] });
     check();
   }
 }
 
 function moreTools(tool) {
-  const more = moreLikeThis(tool);
+  const more = moreLikeThis(tool, 3);
   if (!more.length) return null;
-  const g = GROUPS.find((x) => x.id === tool.category);
+  const cat = GROUPS.find((x) => x.id === categoryOf(tool));
   return make('section', { class: 'more-tools', 'aria-label': 'More tools like this' },
-    make('h2', { text: g?.more ?? 'More tools' }),
+    make('h2', { text: 'More like this' }),
     make('div', { class: 'more-grid' }, ...more.map((t) => toolLink(t, 'more-card'))),
-    make('p', {}, make('a', { href: groupHref(tool.category), text: `See everything in ${g?.label ?? 'this group'} →` })));
+    make('p', {}, make('a', { href: groupHref(cat.id), text: `Everything in ${cat.label}` })),
+    // One project a page: a page with a sponsor spot already shows one.
+    SPOTS[cat.project] && cat.project !== tool.id && !document.querySelector('[data-sponsor-spot]') ? spot(cat.project) : null);
 }
 
 function siteFooter() {
-  // In the same order as the All tools menu (its sections first), so the footer's first 7 are each group's main tools.
-  const cols = GROUPS.map((g) => {
-    const tools = sectionsOf(g.id, LISTED).flatMap((sec) => sec.tools);
-    if (!tools.length) return null;
-    return make('div', { class: 'site-foot-col' },
-      make('h3', {}, make('span', { 'aria-hidden': 'true', text: `${g.icon} ` }), g.label),
-      make('ul', {}, ...tools.slice(0, 7).map((t) => make('li', {}, make('a', { href: pageHref(t), text: t.name })))),
-      tools.length > 7 ? make('a', { class: 'hint', href: groupHref(g.id), text: `All ${tools.length} →` }) : null);
-  });
-  cols.push(make('div', { class: 'site-foot-col' },
-    make('h3', { text: '🧰 Koinos Tools' }),
-    make('ul', {},
-      make('li', {}, make('a', { href: href('./'), text: 'Home' })),
-      ...GUIDES.map((g) => make('li', {}, make('a', { href: guideHref(g), text: g.name, ...guideAttrs(g) }))),
-      make('li', {}, make('a', { href: href('contents/'), text: 'Table of contents' })),
-      ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => make('li', {}, make('a', { href: x.href, text: x.name, target: '_blank', rel: 'noopener' }))),
-      make('li', {}, make('a', { href: 'https://github.com/bawcejawn/Koinos-Tools', text: 'Source code', target: '_blank', rel: 'noopener' }))),
-    make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' })));
-  return make('div', { class: 'site-foot' }, ...cols.filter(Boolean));
+  const link = (text, to, own) => make('li', {}, make('a', { href: to, text, ...(own ? { target: '_blank', rel: 'noopener' } : {}) }));
+  return make('nav', { class: 'site-foot', 'aria-label': 'Every category' }, categoryChips(),
+    make('ul', { class: 'foot-links' },
+      link('Home', href('./')),
+      ...GUIDES.map((g) => link(g.name, guideHref(g), g.own)),
+      link('Table of contents', href('contents/')),
+      ...OWN_SITES.filter((x) => x.id !== 'book').map((x) => link(x.name, x.href, true)),
+      link('Source code', 'https://github.com/bawcejawn/Koinos-Tools', true)),
+    make('p', { class: 'hint', text: 'Free, open source, never asks for your keys.' }));
 }
 
 // Keyboard and screen readers: the first Tab on a page jumps past the menu, to the tool itself.
@@ -604,11 +561,14 @@ export function startShell() {
   if (tool && header) {
     header.classList.add('page-hero');
     header.prepend(breadcrumb(tool));
+    header.querySelector('.title-row > .tool-icon')?.replaceChildren(sign(tool.id, categoryOf(tool)));
     const tabs = familyTabs(tool);
     if (tabs) header.append(tabs);
   }
-  if (tool) document.body.dataset.group = tool.category;
+  if (tool) document.body.dataset.cat = categoryOf(tool); // also in the HTML (scripts/site-look.js), so the colour is there first
   if (tool && main?.classList.contains('guide')) { toolFirst(main, tool, header); sampleUntilResult(main); }
+  // Drawings a page asks for by name: <span data-sign="token-lock"></span>.
+  for (const place of document.querySelectorAll('[data-sign]')) place.replaceChildren(sign(place.dataset.sign));
   if (main) document.body.prepend(skipLink(main));
   const footer = document.querySelector('body > footer');
   if (tool && main) main.after(...[moreTools(tool)].filter(Boolean));

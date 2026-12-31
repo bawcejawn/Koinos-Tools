@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createReader, bytesField, base58Decode, bytesToBase64url, concatBytes, uint64Field, decodeContractMetadata } from '../../kit/src/chain-read.js';
 import { indexAudit } from '../../contract-audit/src/lookup.js';
+import { listAlerts } from '../src/alerts.js';
 import { checkAddress, checkContract, changeAnswer, verdictLine, QUESTIONS } from '../src/contract-safety.js';
 
 const auditFile = JSON.parse(readFileSync(new URL('../../../site/known-contracts/code-audit.json', import.meta.url), 'utf8'));
@@ -36,6 +37,13 @@ function fakeFetch(answers, calls = []) {
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
   };
 }
+
+test('a name one letter off a verified token is said, as a warning', () => {
+  const tokenList = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  const result = { address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', kind: 'contract', codeSha256: 'ab'.repeat(32) };
+  assert.deepEqual(listAlerts(result, { tokenList }, { symbol: 'vUSOT' }).map((a) => [a.level, /almost vUSDT, but it is a different token/.test(a.text)]), [['warning', true]]);
+  assert.deepEqual(listAlerts(result, { tokenList }, { symbol: 'GOLD' }), []);
+});
 
 test('a token whose code can mint: a red Yes, and the code-change answer from the live switches', () => {
   const r = checkContract({ address: VUSDT, live: live(shaOf(VUSDT)), memory: { codeSha256: shaOf(VUSDT), uploads: 2 }, audit });

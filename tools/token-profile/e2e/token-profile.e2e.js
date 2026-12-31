@@ -108,6 +108,7 @@ test('token profile page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors, dialogs, asked } = await open(base);
     assert.ok(await page.isDisabled('#make-sign'));
     assert.equal(await page.textContent('#make-status'), '', 'an empty form is not an error');
+    await page.click('[data-job-for="make"]');
     await page.fill('#make-token', token);
     await page.fill('#make-name', 'My Bun');
     await page.fill('#make-about', 'Fresh <script>bread</script>.');
@@ -156,6 +157,7 @@ test('token profile page', { timeout: 5 * 60_000 }, async (t) => {
 
   await t.test('Kondor shares another account: refused before anything is signed', async () => {
     const { page, asked } = await open(base, { accounts: [listedKey.getAddress()] });
+    await page.click('[data-job-for="make"]');
     await page.fill('#make-token', token);
     await page.fill('#make-name', 'My Bun');
     await page.click('#make-sign');

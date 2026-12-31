@@ -20,6 +20,7 @@ import { MAINNET_CHAIN_ID, TRANSFER_ENTRY, cleanNote, paymentsInMany, readTransf
 import { readHistoryPage } from '../../wallet-history/src/history.js';
 import { validAddress } from './gifts.js';
 import { isMainnetChainId } from '../../kit/src/chain-id.js';
+import { sendAndWait } from '../../kit/src/send-and-wait.js';
 
 export const GIFT_MEMO = 'gift:';
 export const NOTE_MAX = 100; // characters of the note (public on the chain)
@@ -59,10 +60,9 @@ async function checkNetwork(provider, network) {
 
 /**
  * Sends a gift: `raw` units of `token` from `from` (the connected wallet; `signer` signs and pays the Mana)
- * to `to`, with the note in the memo. onSent(id) is called once the node took it. Returns { transactionId,
- * blockNumber, arrived (raw, from the block's receipt; null when the node could not give that receipt), rcUsed, memo }.
+ * to `to`, with the note in the memo. Returns { transactionId, blockNumber, arrived (raw, from the block's receipt; null when the node could not give that receipt), rcUsed, memo }.
  */
-export async function sendGift({ provider, signer, from, to, token, raw, note = '', network, waitMs = 90_000, onStep = () => {}, onSent = () => {} }) {
+export async function sendGift({ provider, signer, from, to, token, raw, note = '', network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !signer) throw new TypeError('provider and signer are required');
   if (signer.getAddress() !== from) throw new Error('The connected wallet is not the wallet that gives. Nothing was sent.');
   const target = checkGift({ token, from, to, raw, note });
@@ -95,20 +95,11 @@ export async function sendGift({ provider, signer, from, to, token, raw, note = 
   await verifyPayTransaction(transaction.transaction, target, { ...expect, header });
   if (transaction.transaction.id !== id) throw new Error('The transaction is not the gift that was built (the wallet changed its id). Nothing was sent.');
 
-  onStep('send');
-  const receipt = await transaction.send({ broadcast: true });
-  if (receipt?.reverted) throw new Error(`The token refused it (the Mana it used is still spent): ${(receipt.logs ?? []).join('; ')}`);
-  onSent(transaction.transaction.id);
-  onStep('wait');
-  const { blockId, blockNumber } = await transaction.wait('byBlock', waitMs);
+  const { receipt, blockId, blockNumber } = await sendAndWait({ transaction, provider, waitMs, onStep, retryNote: 'Look in your wallet history in a minute, before you send again: a second gift would be paid too.' });
   onStep('confirm');
-  // The receipt the block itself holds (not the one from sending, which the mempool made).
-  const inBlock = await blockReceipt(provider, blockId, transaction.transaction.id);
-  if (inBlock?.reverted) {
-    const error = new Error(`The block reverted the gift, so nothing was given (the Mana it used is still spent): ${(inBlock.logs ?? []).join('; ') || 'no reason given'}`);
-    error.revertedInBlock = true;
-    throw error;
-  }
+  // How much arrived, from the block's own receipt (not the one from sending, which the mempool made). The block kept
+  // the gift, so a node that dies now must never make it look lost.
+  const inBlock = await blockReceipt(provider, blockId, transaction.transaction.id).catch(() => null);
   return {
     transactionId: transaction.transaction.id,
     blockNumber,

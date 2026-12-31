@@ -150,7 +150,10 @@ export function describeItem(item, meta) {
   } else lines.push('One wallet, one vote.');
   lines.push(item.locked ? 'Its rule is fixed for good (people have voted).' : 'Nobody has voted yet, so the owner can still change its rule.');
   if (item.link) lines.push(`More: ${plain(item.link)}`);
-  return { title: `Question ${item.id}: ${plain(item.question, 120)}`, lines };
+  // The same count as two bars: what the page draws first.
+  const share = (v) => (total ? Number((v * 100n) / total) : 0);
+  const bars = [['👍 Up', item.up], ['👎 Down', item.down]].map(([side, v]) => ({ text: `${side} ${amount(v)} (${pct(v, total)})`, percent: share(v) }));
+  return { title: `Question ${item.id}: ${plain(item.question, 120)}`, bars, voted: `${item.voters} wallet${item.voters === 1 ? '' : 's'} voted.`, lines };
 }
 
 // ---------- forms ----------

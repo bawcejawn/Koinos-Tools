@@ -10,7 +10,11 @@
 // <nav class="paths jobs"> of <button class="path-tile" data-steps="1 3">: nothing else shows until one is picked, then
 // only that job's steps, counted "Step 1 of 2". An element with data-job="vote ask" shows only for those jobs
 // (each button's data-name). A link to a step or a vote picks the job that holds it.
+// A step that must be filled in first: data-wizard-needs="id id" on its card, with data-wizard-needs-say="Open a wallet
+// first." Next stays put and says it while one of those is empty or hidden. The step buttons still go anywhere.
 // Text only: headings are read with textContent and written back with textContent.
+
+import { keepInAddress } from './url-state.js';
 
 const app = document.querySelector('section.steps-app');
 const cards = app ? [...app.querySelectorAll(':scope > section.step-card')] : [];
@@ -55,10 +59,24 @@ export function startWizard() {
     card.append(row);
     return row;
   });
+  // Is what this step asks for there? If not, say so beside the button and go to the first empty box.
+  function ready(card, row) {
+    const missing = (card.dataset.wizardNeeds ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).find((el) => {
+      if (!el || el.closest('[data-job][hidden]')) return false; // a page's typo, or a part for another job, must not trap anyone
+      if (el.matches('input, select, textarea')) return !el.value.trim();
+      return el.hidden || !el.textContent.trim();
+    });
+    row.querySelector('.wizard-missing')?.remove();
+    if (!missing) return true;
+    row.append(make('p', { class: 'wizard-missing', role: 'alert' }, card.dataset.wizardNeedsSay || 'Fill in this step first.'));
+    if (missing.matches('input, select, textarea')) missing.focus();
+    return false;
+  }
   function drawRoute() {
     route.forEach((k, at) => { chipButtons[k].querySelector('.n').textContent = String(at + 1); });
     chipButtons.forEach((b, k) => { b.parentElement.hidden = !route.includes(k); });
     bar.max = route.length;
+    count.hidden = bar.hidden = chips.hidden = route.length < 2; // "Step 1 of 1" tells nobody anything
     rows.forEach((row, k) => {
       const at = route.indexOf(k);
       const buttons = [];
@@ -69,7 +87,7 @@ export function startWizard() {
       }
       if (at >= 0 && at < route.length - 1) {
         const next = make('button', { type: 'button', class: 'next' }, `Next: ${titles[route[at + 1]]} →`);
-        next.addEventListener('click', () => show(route[at + 1], true));
+        next.addEventListener('click', () => { if (ready(cards[k], row)) show(route[at + 1], true); });
         buttons.push(next);
       }
       row.replaceChildren(...buttons);
@@ -82,7 +100,7 @@ export function startWizard() {
     if (jobs.length) nav.hidden = !job;
     drawRoute();
   }
-  for (const job of jobs) job.button.addEventListener('click', () => { pickJob(job); show(job.steps[0], true); });
+  for (const job of jobs) job.button.addEventListener('click', () => { pickJob(job); show(job.steps[0], true); keepInAddress({ job: job.name }); });
 
   let current = 0;
   function show(i, moved) {
@@ -131,11 +149,15 @@ export function startWizard() {
   }
 
   const asked = Number.parseInt(params.get('step') ?? '', 10);
-  const linked = cards.findIndex((c) => (c.dataset.wizardParam ?? '').split(/\s+/).some((name) => name && params.has(name)));
+  // two parameters: the later step is the more specific one
+  const linked = cards.findLastIndex((c) => (c.dataset.wizardParam ?? '').split(/\s+/).some((name) => name && params.has(name)));
   const first = Number.isInteger(asked) && asked >= 1 ? asked - 1 : linked;
   pickJob(null);
   if (jobs.length && first < 0) cards.forEach((card) => { card.hidden = true; }); // the choices come first
   else show(Math.max(first, 0), false);
+  // ?job=vote: the job picked before a refresh, from its first step (what was typed is gone, so not half way).
+  const again = first < 0 && jobs.find((j) => j.name === params.get('job'));
+  if (again) { pickJob(again); show(again.steps[0], false); }
   openTarget();
   return { show, get current() { return current; }, titles };
 }

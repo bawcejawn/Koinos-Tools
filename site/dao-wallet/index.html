@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-AVX2gRJQGtKH3HeqtHLA/bOSHL2xzMBpOeHg27Bjj7M='; style-src 'self'; font-src 'self'; connect-src 'self' https://api.koinos.io https://api.koinosblocks.com http://127.0.0.1:* http://localhost:*; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>DAO wallet · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,6 +20,7 @@
   <meta name="description" content="Your group's own wallet that nobody holds a key to. Members vote on each payment; after a yes and a time to object, anyone presses Pay. Caps stop one bad vote from emptying it.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <!-- long first: koilib then does exact 64-bit math. -->
   <script src="../lib/long/index.js"></script>
   <script src="../lib/koilib/koinos.min.js"></script>
@@ -30,7 +31,7 @@
   <script type="module" src="../assets/wizard.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="group">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏦</span><h1>DAO wallet</h1></div>
@@ -57,29 +58,33 @@
       <li>Vote yes or no on a payment, or ask for one in step 4.</li>
       <li>When a payment says <strong>Ready to pay</strong>, anyone presses <strong>Pay</strong>.</li>
     </ol>
-    <p class="mana-line">⚡ <strong>Mana:</strong> each action uses a little Mana, which comes from the KOIN you hold and refills by itself. Keep about 2 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
+    <p class="mana-line"><strong>Mana:</strong> each action uses a little Mana, which comes from the KOIN you hold and refills by itself. Keep about 2 KOIN in your wallet. <a href="../mana-calculator/">Check my Mana</a></p>
     <p class="notice safe">This page never asks for a private key or seed phrase. You read every action in a Check before you sign box, then approve it in your own wallet.</p>
 
     <section class="app-card steps-app" aria-label="The tool">
     <p class="where"></p>
     <ol class="dw-flow" aria-label="How a payment works">
-      <li><span aria-hidden="true">💰</span><strong>Fill it</strong><span>Anyone sends tokens to it.</span></li>
-      <li><span aria-hidden="true">✋</span><strong>Ask</strong><span>A member asks for one payment.</span></li>
-      <li><span aria-hidden="true">🗳️</span><strong>Vote</strong><span>Members vote yes or no.</span></li>
-      <li><span aria-hidden="true">⏳</span><strong>Time to object</strong><span>A last chance to say no.</span></li>
-      <li><span aria-hidden="true">✅</span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
+      <li><span data-sign="tip-jar" aria-hidden="true"></span><strong>Fill it</strong><span>Anyone sends tokens to it.</span></li>
+      <li><span data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask</strong><span>A member asks for one payment.</span></li>
+      <li><span data-sign="community-polls" aria-hidden="true"></span><strong>Vote</strong><span>Members vote yes or no.</span></li>
+      <li><span data-sign="proof-of-when" aria-hidden="true"></span><strong>Time to object</strong><span>A last chance to say no.</span></li>
+      <li><span data-sign="pay-links" aria-hidden="true"></span><strong>Pay</strong><span>Anyone presses Pay.</span></li>
     </ol>
+    <nav class="paths jobs" aria-label="What do you want to do?">
+      <h2>What do you want to do?</h2>
+      <button type="button" class="path-tile" data-name="vote" data-steps="1 3" aria-pressed="false" id="job-vote"><span class="path-icon" data-sign="community-polls" aria-hidden="true"></span><strong>Vote or pay</strong><span>My group has a wallet and a payment to decide</span></button>
+      <button type="button" class="path-tile" data-name="ask" data-steps="1 4" aria-pressed="false" id="job-ask"><span class="path-icon" data-sign="trivia-daily" aria-hidden="true"></span><strong>Ask for a payment</strong><span>Let the members vote on paying someone</span></button>
+      <button type="button" class="path-tile" data-name="make" data-steps="1 2" aria-pressed="false" id="job-make"><span class="path-icon" data-sign="token" aria-hidden="true"></span><strong>Make one for my group</strong><span>Four questions and two signatures</span></button>
+    </nav>
     <section class="step-card">
-    <h3>1. Open your group's wallet</h3>
-    <div class="paths dw-paths" role="group" aria-label="What do you want to do?">
-      <a class="path-tile" href="#dao-wallet" id="path-open"><span class="path-icon" aria-hidden="true">🔗</span><strong>My group has one</strong><span>Paste its address below, or open the link someone shared.</span></a>
-      <a class="path-tile" href="?new=1" id="path-new"><span class="path-icon" aria-hidden="true">✨</span><strong>Make one for my group</strong><span>Four questions and two signatures.</span></a>
-    </div>
+    <h3>1. Your group's wallet and yours</h3>
     <div class="form">
+      <div data-job="vote ask">
       <label for="dao-wallet">DAO wallet address</label>
       <div class="row">
         <input id="dao-wallet" type="text" placeholder="1..." autocomplete="off" spellcheck="false" maxlength="40">
         <button type="button" id="open">Open</button>
+      </div>
       </div>
       <label for="wallet">Your wallet (to vote or ask)</label>
       <div class="row">
@@ -154,9 +159,10 @@
       <p id="setup-status" class="result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="step-card" data-wizard-param="proposal">
+    <section class="step-card" data-wizard-param="proposal wallet">
     <h3>3. Vote and pay</h3>
     <p id="vote-status" class="result" role="status" aria-live="polite"></p>
+    <div id="key-note"></div>
     <div id="proposals"><p class="hint">Open your group's wallet in step 1 to see what it is voting on.</p></div>
     <div class="row dw-find" id="find-row" hidden>
       <button type="button" id="recent" class="secondary">Newest</button>

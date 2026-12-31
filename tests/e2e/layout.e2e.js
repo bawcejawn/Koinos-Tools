@@ -95,16 +95,16 @@ test('phone: a long address in a heading or a message wraps instead of pushing t
   }
 });
 
-test('phone: Home shows "What do you want to do?" on the first screen, and a family\'s tabs all show', async () => {
+test('phone: Home shows the search box and the first categories on the first screen, and a family\'s tabs all show', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
   const page = await context.newPage();
   try {
     await page.goto(base);
-    const top = await page.evaluate(() => document.getElementById('start-title').getBoundingClientRect().top);
-    assert.ok(top < 844 - 60, `"What do you want to do?" starts at ${Math.round(top)}px, below the first screen`);
-    const second = await page.evaluate(() => document.querySelectorAll('a.task')[2].getBoundingClientRect().bottom);
-    assert.ok(second < 844, `two rows of buttons fit on the first screen (the second ends at ${Math.round(second)}px)`);
+    const search = await page.evaluate(() => document.getElementById('hub-search').getBoundingClientRect().bottom);
+    assert.ok(search < 844 - 60, `the search box ends at ${Math.round(search)}px, below the first screen`);
+    const tile = await page.evaluate(() => document.querySelector('.cats strong').getBoundingClientRect().bottom);
+    assert.ok(tile < 844 - 60, `the first categories show on the first screen (their names end at ${Math.round(tile)}px)`);
     await page.goto(`${base}koilib-fixes/`);
     const box = await page.evaluate(() => {
       const code = [...document.querySelectorAll('.code')].find((c) => c.offsetWidth && c.querySelector('button.copy'));
@@ -181,13 +181,13 @@ test('Copy buttons copy: the ones in the page and the ones a script makes', asyn
     });
     await page.click('#made');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '<img src=x>1AbC');
-    assert.equal(await page.locator('img').count(), 0);
+    assert.equal(await page.locator('img[src="x"]').count(), 0);
   } finally {
     await context.close();
   }
 });
 
-test('hub: the tool browser shows real tools at once, tabs switch groups, search finds tools and coming soon (Carl, 2026-12-20)', async () => {
+test('Home: twelve categories with their number of tools, spotlights, and a search that finds tools and coming soon (Carl, 2026-12-26)', async () => {
   const registry = JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8'));
   const live = registry.tools.filter((t) => t.status === 'live' && t.page && t.kind !== 'upgrade');
   const soon = registry.tools.filter((t) => (t.status === 'planned' || t.status === 'building') && typeof t.site !== 'string');
@@ -198,61 +198,50 @@ test('hub: the tool browser shows real tools at once, tabs switch groups, search
     await page.waitForSelector('#hub-search');
     assert.equal(await page.locator('a.pocket-link[href="https://pocket-signer.pages.dev/"]').count(), 1);
     // The guides sit together at the top of Home, and not in the top bar (Carl, 2026-12-09)
-    assert.equal(await page.locator('.hero-banners a.book-banner').count(), 2);
-    assert.equal(await page.locator('.site-guides, a.site-guide').count(), 0);
-    // Mana Station has its own spot above the tool list
-    assert.equal(await page.locator('a.mana-spot[href="./mana-sponsor/"]').isVisible(), true);
-    // "Most used" is open: real tool cards show with no click, Mana Station among them
-    const home = page.locator('#tool-browser');
-    assert.equal(await home.locator('.tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'popular');
-    const shown = await home.locator('.tb-panel:not([hidden]) .tb-card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
-    assert.ok(shown.length >= 8 && shown.includes('mana-sponsor'), shown.join());
-    // a tab opens its group: only that panel shows, and every one of its cards links to a live page
-    await home.locator('.tb-tab[data-tab="network"]').click();
-    assert.equal(await home.locator('.tb-panel:not([hidden])').count(), 1);
-    assert.equal(await home.locator('.tb-panel:not([hidden])').getAttribute('data-tab'), 'network');
-    for (const href of await home.locator('.tb-panel:not([hidden]) a.tb-main').evaluateAll((as) => as.map((a) => new URL(a.href).pathname))) {
-      assert.ok(live.some((t) => href.endsWith(`/${t.page}/`)), href);
+    assert.equal(await page.locator('.guides a.spot').count(), 2);
+    // Mana Station and the projects keep their own spots
+    for (const id of ['mana-sponsor', 'a-few-pools', 'knode-games']) assert.equal(await page.locator(`a.spot.s-${id}`).isVisible(), true, id);
+    // the categories cover every live tool, and each number is what its page lists
+    const tiles = await page.$$eval('.cats a', (as) => as.map((a) => ({ href: a.href, n: Number.parseInt(a.querySelector('.n').textContent, 10) })));
+    assert.equal(tiles.length, 12);
+    assert.equal(tiles.reduce((n, t) => n + t.n, 0), live.length);
+    const listed = new Set();
+    for (const { href, n } of tiles) {
+      const cat = await context.newPage();
+      await cat.goto(href);
+      await cat.waitForSelector('.toc-part');
+      const links = await cat.$$eval('.toc-list a', (as) => as.map((a) => new URL(a.href).pathname));
+      assert.equal(links.length, n, href);
+      for (const l of links) listed.add(l);
+      await cat.close();
     }
-    // arrow keys move between tabs
-    await home.locator('.tb-tab[data-tab="network"]').press('ArrowDown');
-    assert.equal(await home.locator('.tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'developer');
-    // every live page is somewhere in the browser (its card, or a tab of its family's card)
-    const all = await home.locator('.tb-panel a').evaluateAll((as) => as.map((a) => new URL(a.href).pathname));
-    for (const t of live) assert.ok(all.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is on Home`);
-    // search: matches replace the tabs; nothing found says so; clearing brings the tabs back
+    for (const t of live) assert.ok([...listed].some((l) => l.endsWith(`/${t.page}/`)), `${t.id} is in a category`);
+    // search: matches replace the tiles; nothing found says so; clearing brings the tiles back
+    const cards = page.locator('#hub-results .tb-card');
     await page.fill('#hub-search', 'mana');
-    assert.ok(await home.locator('.tb-results .tb-card[data-id="mana-sponsor"]').isVisible());
-    assert.ok(await home.locator('.tb-results .tb-card[data-id="mana-calculator"]').isVisible());
-    assert.equal(await home.locator('.tb-wrap').isVisible(), false);
+    assert.ok(await page.locator('#hub-results .tb-card[data-id="mana-sponsor"]').isVisible());
+    assert.ok(await page.locator('#hub-results .tb-card[data-id="mana-calculator"]').isVisible());
+    assert.equal(await page.locator('.cats').isVisible(), false);
     assert.match(await page.textContent('#hub-count'), /^\d+ tools? match/);
     await page.fill('#hub-search', 'qqqq-nothing');
     assert.match(await page.textContent('#hub-count'), /No tool matches/);
-    assert.equal(await home.locator('.tb-results .tb-card').count(), 0);
+    assert.equal(await cards.count(), 0);
     await page.fill('#hub-search', '');
-    assert.equal(await home.locator('.tb-wrap').isVisible(), true);
-    // tools not live yet: their own tab, and a search finds them, never as a link
+    assert.equal(await page.locator('.cats').isVisible(), true);
+    // tools not live yet: a search finds them, never as a link
     if (soon.length) {
-      await home.locator('.tb-tab[data-tab="soon"]').click();
-      assert.equal(await home.locator('.tb-panel:not([hidden]) .tb-card.soon').count(), soon.length);
-      assert.equal(await home.locator('.tb-panel:not([hidden]) .tb-card.soon a.tb-main').count(), 0);
       await page.fill('#hub-search', soon[0].name);
-      assert.ok(await home.locator(`.tb-results .tb-card.soon[data-id="${soon[0].id}"]`).isVisible(), 'a search finds a tool coming soon');
-      await page.fill('#hub-search', '');
+      const card = page.locator(`#hub-results .tb-card.soon[data-id="${soon[0].id}"]`);
+      await card.waitFor();
+      assert.equal(await card.locator('a.tb-main').count(), 0);
     }
     // an address goes to its profile
     await page.fill('#hub-search', '199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB');
-    assert.match(await home.locator('.tb-results a.tb-main').first().getAttribute('href'), /wallet-profile\/\?address=199cBBMx/);
-    // the "What do you want to do?" tiles each go to a live page or a group page
-    for (const href of await page.$$eval('a.task', (links) => links.map((a) => a.getAttribute('href')))) {
-      if (href.startsWith('contents/?group=')) assert.ok(registry.tools.some((t) => t.category === href.split('=')[1]), href);
-      else assert.ok(live.some((t) => href === `./${t.page}/`), href);
-    }
+    assert.match(await page.locator('#hub-results a.tb-main').first().getAttribute('href'), /wallet-profile\/\?address=199cBBMx/);
     // a search can come in the link
     await page.goto(`${base}?q=price`);
-    await page.waitForSelector('#hub-search');
+    await page.waitForSelector('#hub-results .tb-card');
     assert.equal(await page.inputValue('#hub-search'), 'price');
-    assert.ok((await home.locator('.tb-results .tb-card').count()) > 0);
   } finally {
     await context.close();
   }
@@ -353,14 +342,16 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
   const page = await context.newPage();
   const shown = () => page.$$eval('section.steps-app > section.step-card', (cards) => cards.map((c, i) => (c.hidden ? null : i)).filter((i) => i !== null));
   try {
-    for (const path of ['airdrop/', 'token-launch/', 'token-lock/', 'multisig/', 'raffle/', 'cross-chain-swap/']) {
+    for (const path of ['airdrop/', 'raffle/', 'cross-chain-swap/']) {
       await page.goto(`${base}${path}`);
       await page.waitForSelector('nav.wizard-nav');
       const total = await page.$$eval('section.steps-app > section.step-card', (c) => c.length);
       assert.deepEqual(await shown(), [0], `${path}: only the first step`);
       assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step 1 of ${total}: `), path);
       assert.equal(await page.$$eval('.wizard-chips button', (b) => b.length), total, path);
-      await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      if (path === 'raffle/') await page.fill('#entries', 'alice\nbob\ncarol'); // Next waits for a list
+      if (path === 'airdrop/') await page.click('.wizard-chips li:nth-child(2) button'); // Next waits for a checked token
+      else await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
       assert.deepEqual(await shown(), [1], `${path}: Next opens step 2`);
       assert.equal(await page.$eval('nav.wizard-nav progress', (p) => p.value), 2, path);
       assert.equal(await page.$eval('.wizard-chips li:nth-child(2) button', (b) => b.getAttribute('aria-current')), 'step', path);
@@ -377,8 +368,32 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.goto(`${base}token-lock/?step=3`);
     await page.waitForSelector('nav.wizard-nav');
     assert.deepEqual(await shown(), [2], '?step=3 opens step 3');
-    await page.goto(`${base}dao-voting/?proposal=1`);
+    // A step that asks for something keeps Next in place, and says what is missing, until it is there.
+    await page.goto(`${base}boss-raid/?step=1`);
     await page.waitForSelector('nav.wizard-nav');
+    await page.evaluate(() => {
+      const card = document.querySelector('section.step-card');
+      const box = Object.assign(document.createElement('input'), { id: 'needed', type: 'text' });
+      const panel = Object.assign(document.createElement('p'), { id: 'opened', hidden: true, textContent: 'Open' });
+      card.append(box, panel);
+      card.dataset.wizardNeeds = 'needed opened';
+      card.dataset.wizardNeedsSay = 'Open a lock first.';
+    });
+    const nextButton = 'section.step-card:not([hidden]) .wizard-buttons button.next';
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [0], 'an empty box keeps the step open');
+    assert.equal(await page.textContent('.wizard-missing'), 'Open a lock first.');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'needed');
+    await page.fill('#needed', '1abc');
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [0], 'a hidden result counts as missing');
+    assert.equal(await page.locator('.wizard-missing').count(), 1, 'said once');
+    await page.evaluate(() => { document.getElementById('opened').hidden = false; });
+    await page.click(nextButton);
+    assert.deepEqual(await shown(), [1]);
+    assert.equal(await page.locator('.wizard-missing').count(), 0);
+    await page.goto(`${base}dao-voting/?proposal=1`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [2], 'a link to a vote opens the votes step');
     assert.match(await page.textContent('.wizard-count'), /^Step 2 of 2: /, 'and picks the Vote job');
     // a page with jobs asks first, then shows only that job's steps
@@ -386,6 +401,19 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
     await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
     assert.deepEqual(await shown(), [], 'nothing until a job is picked');
     assert.equal(await page.isVisible('nav.wizard-nav'), false);
+    // not on mainnet yet: the example and one button, no form that cannot work
+    await page.waitForSelector('nav.jobs', { state: 'hidden' }); // app.js hides them a moment after wizard.js draws
+    assert.equal(await page.isVisible('section.app-card .sample'), true);
+    assert.match(await page.textContent('#practise-step'), /not open on Koinos mainnet yet.*Practise on a test chain/);
+    await page.click('#practise');
+    assert.equal(await page.inputValue('#network'), 'local');
+    assert.equal(await page.isVisible('#practise'), false);
+    // no test chain running: says that, with the way to start one
+    await page.click('nav.jobs [data-name="vote"]');
+    await page.fill('#dao-contract', '1DWpSxntZbLU9HvGDPkSqdKrVvNRoUwAis');
+    await page.click('#list-daos');
+    await page.waitForFunction(() => /^No test chain is answering on this computer\. Start one here, then try again\.$/.test([...document.querySelectorAll('.result.bad')].map((r) => r.textContent).join('')), null, { timeout: 60_000 });
+    assert.equal(await page.getAttribute('.result.bad a', 'href'), '../local-chain/');
     for (const [name, last, picksDao] of [['vote', 2, true], ['ask', 3, true], ['make', 1, false]]) {
       await page.click(`nav.jobs [data-name="${name}"]`);
       assert.equal(await page.getAttribute(`nav.jobs [data-name="${name}"]`, 'aria-pressed'), 'true');
@@ -396,17 +424,106 @@ test('step-by-step pages show one step at a time, with Back, Next, step buttons 
       assert.equal(await page.isVisible('#network'), true, 'which network is in sight while the contract is not on mainnet');
       assert.equal(await page.locator('.wizard-chips button:visible').count(), 2);
       await page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+      if (picksDao) { // no community open: Next says so instead of showing an empty step
+        assert.deepEqual(await shown(), [0], name);
+        assert.match(await page.textContent('.wizard-missing'), /Open your community first/);
+        await page.click('.wizard-chips li:not([hidden]):last-child button, .wizard-chips li:not([hidden]) ~ li:not([hidden]) button');
+      }
       assert.deepEqual(await shown(), [last], name);
     }
     await page.goto(`${base}dao-voting/?steps=all`);
     await page.waitForTimeout(200);
     assert.equal((await shown()).length, 4, '?steps=all shows every step');
+    // the other "make your own" pages: each job shows its own steps, and only what that job needs
+    const JOBS = {
+      'multisig/': { approve: [0, 1, 3], send: [0, 2, 3], make: [0, 4] },
+      'token-lock/': { lock: [0, 1, 4], find: [0, 2, 4], stake: [0, 3, 4], make: [0, 5] },
+      'token-launch/': { launch: [0, 1, 3], manage: [2], pool: [2, 3], split: [4] },
+      'airdrop-claims/': { claim: [0], give: [1] },
+      'community-polls/': { vote: [0, 1], ask: [0, 2], make: [0, 3] },
+    };
+    const ASKS = { 'multisig/': '#ms-address', 'token-lock/': '#locker', 'community-polls/': '#poll' };
+    for (const [path, list] of Object.entries(JOBS)) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+      assert.deepEqual(await shown(), [], `${path}: nothing until a job is picked`);
+      for (const [name, steps] of Object.entries(list)) {
+        await page.click(`nav.jobs [data-name="${name}"]`);
+        if (ASKS[path]) assert.equal(await page.isVisible(ASKS[path]), name !== 'make', `${path} ${name}: asks for an address only when it needs one`);
+        for (const [at, k] of steps.entries()) {
+          assert.deepEqual(await shown(), [k], `${path} ${name}`);
+          assert.match(await page.textContent('.wizard-count'), new RegExp(`^Step ${at + 1} of ${steps.length}: `));
+          // the step buttons go anywhere, also with nothing filled in (Next waits, below)
+          if (at < steps.length - 1) await page.click(`.wizard-chips li:nth-child(${steps[at + 1] + 1}) button`);
+        }
+      }
+      // "Set one up" beside the empty address box opens the set-up step, also a second time
+      for (let i = 0; i < 2 && ASKS[path]; i += 1) {
+        await page.click('nav.jobs button >> nth=0');
+        await page.click('[data-open-box="setup-box"]');
+        await page.waitForSelector('#setup-box:visible');
+        assert.equal(await page.getAttribute('nav.jobs [data-name="make"]', 'aria-pressed'), 'true', path);
+      }
+      // a test network says so on the top line and opens the folded choice
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
+      await page.goto(`${base}${path}?network=local&step=${path === 'token-launch/' ? 2 : 1}`);
+      await page.waitForFunction(() => /you are on a test chain/.test(document.getElementById('where').textContent));
+      assert.equal(await page.isVisible('#network'), true);
+      // your own node may be on mainnet: the line never calls it a test chain
+      await page.selectOption('#network', 'custom');
+      assert.match(await page.textContent('#where'), /Your own node.*sends nothing through it/);
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
+      await page.selectOption('#network', 'mainnet');
+      assert.match(await page.textContent('#where'), /Koinos mainnet/);
+      assert.doesNotMatch(await page.textContent('#where'), /you are on a test chain/);
+    }
+    // Next waits until the step has what the next one needs, and says what is missing; then it goes on
+    const next = () => page.click('section.step-card:not([hidden]) .wizard-buttons button.next');
+    const stops = async (k, says) => {
+      await next();
+      assert.deepEqual(await shown(), [k], `Next waits: ${says}`);
+      assert.match(await page.textContent('.step-card:not([hidden]) [data-said-at]'), says);
+    };
+    for (const [path, job, says] of [['multisig/', 'send', /press Open first/], ['token-lock/', 'lock', /press Open first/], ['community-polls/', 'vote', /press Open first/],
+      ['token-launch/', 'launch', /still needs filling in/], ['airdrop/', '', /press Check the token first/], ['raffle/', '', /Paste your entries first/]]) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+      if (job) await page.click(`nav.jobs [data-name="${job}"]`);
+      await stops(0, says);
+      await stops(0, says);
+      assert.equal(await page.locator('[data-said-at]').count(), 1, `${path}: said once`);
+    }
+    await page.fill('#entries', 'alice\nbob\ncarol');
+    await next();
+    assert.deepEqual(await shown(), [1], 'raffle: with entries, Next goes on');
+    await stops(1, /Press Lock the list first/);
+    await page.goto(`${base}token-launch/`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+    await page.click('nav.jobs [data-name="launch"]');
+    for (const [id, v] of [['name', 'Rye Token'], ['symbol', 'RYE'], ['supply', '1000']]) await page.fill(`#${id}`, v);
+    await next();
+    assert.deepEqual(await shown(), [1], 'launch: with a name, symbol and supply, Next goes on');
+    // a shared link never opens on the choices with its answer hidden
+    for (const [link, k] of [['airdrop-claims/?id=3', 0], ['airdrop-claims/?address=1BadAddress', 0], ['multisig/?wallet=1BadAddress', 0],
+      ['token-lock/?lock=1BadAddress', 0], ['community-polls/?poll=1BadAddress', 0], ['community-polls/?poll=1BadAddress&item=3', 1]]) {
+      await page.goto(`${base}${link}`);
+      await page.waitForSelector('nav.wizard-nav');
+      assert.deepEqual(await shown(), [k], link);
+    }
+    // Connect Kondor and the network are in sight in every job that signs with them
+    await page.goto(`${base}token-launch/`);
+    await page.waitForSelector('nav.wizard-nav', { state: 'attached' });
+    for (const [job, sees] of [['launch', true], ['manage', true], ['pool', true], ['split', false]]) {
+      await page.click(`nav.jobs [data-name="${job}"]`);
+      assert.equal(await page.isVisible('#connect'), sees, `${job}: Connect Kondor`);
+      assert.equal(await page.isVisible('#where'), sees, `${job}: the mainnet line`);
+    }
     await page.goto(`${base}token-launch/?token=1BadToken`);
     await page.waitForSelector('nav.wizard-nav');
-    assert.deepEqual(await shown(), [5], 'a link to a token opens Manage a token (after the More options step)');
+    assert.deepEqual(await shown(), [2], 'a link to a token opens Manage a token');
     // a result filled in after a click opens the step that holds it
     await page.goto(`${base}token-lock/`);
-    await page.waitForSelector('nav.wizard-nav');
+    await page.click('nav.jobs [data-name="lock"]');
     await page.click('.wizard-chips li:nth-child(2) button');
     await page.$eval('#review', (box) => { box.textContent = 'You are about to: lock 5 test tokens'; });
     await page.waitForFunction(() => !document.querySelector('#review').closest('section.step-card').hidden);
@@ -501,8 +618,8 @@ test('website around every tool: top bar, crumbs, the tool before How it works, 
     await page.goto(`${base}portfolio/`);
     await page.waitForSelector('body.shell-ready');
     assert.equal(await page.locator('nav.site-bar').count(), 1);
-    assert.match(await page.locator('nav.crumbs').innerText(), /Home\s*›\s*Wallet\s*›\s*Portfolio/);
-    assert.equal(await page.locator('aside.tool-side details.about-box[open] div.intro').count(), 1);
+    assert.match(await page.locator('nav.crumbs').innerText(), /Home\s*›\s*My wallet\s*›\s*Portfolio/);
+    assert.equal(await page.locator('aside.tool-side details.about-box:not([open]) div.intro').count(), 1, 'How it works waits, closed');
     assert.equal(await page.locator('aside.tool-side ol.steps').count(), 1);
     assert.equal(await page.locator('#site-wallet details.wallet-bar').count(), 1, 'wallet button sits in the top bar');
     assert.ok(await page.locator('section.more-tools a.more-card').count() >= 3);
@@ -516,6 +633,7 @@ test('website around every tool: top bar, crumbs, the tool before How it works, 
     assert.ok(await top('.tool-main') < await top('aside.tool-side'), 'the tool before How it works');
     assert.ok(await top('p.notice.safe') < await top('aside.tool-side'), 'the safety line stays out of the strip');
     await page.click('.how-link');
+    assert.equal(await page.locator('details.about-box[open]').count(), 1);
     await page.waitForFunction(() => { const r = document.querySelector('#how-it-works').getBoundingClientRect(); return r.top >= 40 && r.top < innerHeight; });
     // code for developers is one folded line outside the developer pages, and stays whole on them
     assert.equal(await page.locator('details.code-fold:not([open]) pre').count() > 0, true);
@@ -584,61 +702,67 @@ test('top bar search: plain words, the keyboard ("/", arrows, Enter, Escape), an
   }
 });
 
-test('table of contents: parts and numbered sections, filter, links from the top bar, menus and the hub', async () => {
+test('table of contents: parts and sections, filter, links from the top bar, menus and the hub', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.goto(`${base}contents/`);
     await page.waitForSelector('.toc-part');
-    assert.match(await page.locator('.toc-part h2').first().innerText(), /^1\. .*Wallet/);
-    assert.ok(await page.locator('.toc-section h3', { hasText: '1.3 Stay safe' }).count() === 1);
-    assert.ok(await page.locator('.toc-section h3', { hasText: '1.2 Mana' }).count() === 1, 'Mana has its own section (Carl, 2026-12-20)');
+    assert.match(await page.locator('.toc-part h2').first().innerText(), /^My wallet/);
+    for (const name of ['Stay safe', 'Mana']) assert.equal(await page.locator('.toc-part h2', { hasText: new RegExp(`^${name}`) }).count(), 1, `${name} has its own part`);
     assert.match(await page.textContent('#contents-count'), /^\d+ tools in \d+ parts\.$/);
     await page.fill('#contents-filter', 'airdrop');
     assert.match(await page.textContent('#contents-count'), /^[1-9]\d* of \d+ tools match\.$/);
     assert.equal(await page.locator('.toc-list a', { hasText: 'Portfolio' }).isVisible(), false);
-    assert.equal(await page.locator('#part-network').isVisible(), true, 'the part with the airdrop tools shows');
-    assert.equal(await page.locator('#part-developer').isVisible(), false, 'a part with no match hides');
+    assert.equal(await page.locator('#part-token').isVisible(), true, 'the part with the airdrop tools shows');
+    assert.equal(await page.locator('#part-build').isVisible(), false, 'a part with no match hides');
     await page.fill('#contents-filter', '');
     // the top bar's Contents link and a group menu's sections
     await page.goto(`${base}portfolio/`);
     await page.waitForSelector('body.shell-ready');
     assert.equal(await page.locator('.site-menu-link[href$="contents/"]').count(), 1);
     await page.click('.site-menu >> nth=0 >> summary');
-    // the All tools menu opens on this page's own group (Wallet), with its sections
-    assert.equal(await page.locator('.site-menu[open] .tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'wallet');
-    assert.ok(await page.locator('.site-menu[open] .tb-head', { hasText: 'Stay safe' }).isVisible());
-    assert.ok(await page.locator('.site-menu[open] .tb-panel:not([hidden]) .tb-card[data-id="mana-sponsor"]').isVisible(), 'Mana Station is in Wallet');
-    // a mouse resting on a group opens it
-    await page.locator('.site-menu[open] .tb-tab[data-tab="play"]').hover();
-    assert.equal(await page.locator('.site-menu[open] .tb-panel:not([hidden])').getAttribute('data-tab'), 'play');
-    // one All tools menu: every live tool (or its family's tabs) is in it, so every page is two clicks away
+    // the All tools menu opens on this page's own category, with its sections
+    assert.equal(await page.locator('.site-menu[open] .tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'see');
+    assert.ok(await page.locator('.site-menu[open] .tb-head', { hasText: 'See your wallet' }).isVisible());
+    // a mouse resting on a category opens it
+    await page.locator('.site-menu[open] .tb-tab[data-tab="games"]').hover();
+    assert.equal(await page.locator('.site-menu[open] .tb-panel:not([hidden])').getAttribute('data-tab'), 'games');
+    // one All tools menu: every live tool is in it, so every page is two clicks away
     const inMenu = await page.$$eval('.site-menu[open] a', (links) => links.map((a) => new URL(a.href).pathname));
     for (const t of JSON.parse(readFileSync(join(SITE, 'tools.json'), 'utf8')).tools.filter((x) => x.status === 'live' && x.page)) {
       assert.ok(inMenu.some((p) => p.endsWith(`/${t.page}/`)), `${t.id} is in the All tools menu`);
     }
     assert.equal(await page.locator('.site-menu[open] a[href="https://pocket-signer.pages.dev/"]').count(), 1);
-    await page.locator('.site-menu[open] .tb-tab[data-tab="wallet"]').click();
+    // the arrow keys move between categories
+    await page.locator('.site-menu[open] .tb-tab[data-tab="games"]').press('ArrowDown');
+    assert.equal(await page.locator('.site-menu[open] .tb-tab[aria-selected="true"]').getAttribute('data-tab'), 'learn');
+    await page.locator('.site-menu[open] .tb-tab[data-tab="see"]').click();
     await page.click('.site-menu[open] .tb-panel:not([hidden]) .tb-group-link');
-    await page.waitForURL(/contents\/\?group=wallet$/);
-    // a group's own page: only that group, its name as the title
+    await page.waitForURL(/contents\/\?group=see$/);
+    // a category's own page: only that category, its name as the title
     await page.waitForSelector('.toc-part');
-    assert.match(await page.textContent('h1'), /Wallet/);
+    assert.match(await page.textContent('h1'), /My wallet/);
     assert.equal(await page.locator('.toc-part:visible:not(#part-more)').count(), 1);
-    assert.equal(await page.locator('#part-wallet').isVisible(), true);
+    assert.equal(await page.locator('#part-see').isVisible(), true);
+    // a link made before the categories changed still shows its tools
+    await page.goto(`${base}contents/?group=trading`);
+    await page.waitForSelector('.toc-part');
+    assert.equal(await page.locator('#part-check:visible, #part-price:visible').count(), 2);
   } finally {
     await page.close();
   }
 });
 
-test('phones (UX fixes 22-25): the menu lists every tool at once, wide tables say swipe, Copy buttons fit a thumb', async () => {
+test('phones (UX fixes 22-25): the menu opens on this page\'s tools, wide tables say swipe, Copy buttons fit a thumb', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     await page.goto(`${base}portfolio/`);
     await page.waitForSelector('body.shell-ready');
     await page.click('.site-menu-toggle');
-    // every group is open: tool links show without a second tap
+    // the open category's tools show without a second tap, the first one on the first screen
     assert.equal(await page.locator('details.site-menu:not([open])').count(), 0);
-    assert.ok(await page.locator('.mega-panel a.tb-main:visible').count() >= 20);
+    assert.ok(await page.locator('.mega-panel a.tb-main:visible').count() >= 4);
+    assert.ok(await page.locator('.mega-panel a.tb-main:visible').first().evaluate((a) => a.getBoundingClientRect().top) < 844 - 60);
     await page.click('.site-menu-toggle');
     assert.equal(await page.locator('details.site-menu[open]').count(), 0);
     // the wallet tabs wrap instead of hiding tabs off the edge
@@ -688,7 +812,7 @@ test('small things on forms and the About panel: boxes keep their size, link but
   }
 });
 
-test('a jump inside a page stops below the top bar; the footer is one row of groups on a computer', async () => {
+test('a jump inside a page stops below the top bar; the footer lists every category', async () => {
   for (const [width, height] of [[390, 844], [1280, 900]]) {
     const context = await browser.newContext({ viewport: { width, height } });
     await context.route('**/*', (route) => (route.request().url().startsWith(base) ? route.continue() : route.abort('internetdisconnected')));
@@ -697,13 +821,12 @@ test('a jump inside a page stops below the top bar; the footer is one row of gro
       await page.goto(`${base}multisig/?steps=all`);
       await page.waitForSelector('.site-foot', { state: 'attached' });
       const { bar, top } = await page.evaluate(() => {
-        const fold = [...document.querySelectorAll('main details > summary')].find((s) => /Set up a new multisig/.test(s.textContent));
+        const fold = document.querySelector('#setup-box h3');
         fold.scrollIntoView({ block: 'start' });
         return { bar: document.querySelector('.site-bar').getBoundingClientRect().bottom, top: fold.getBoundingClientRect().top };
       });
       assert.ok(top >= bar, `at ${width}px the heading lands at ${Math.round(top)}px, under the bar that ends at ${Math.round(bar)}px`);
-      const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.site-foot-col')].map((c) => Math.round(c.getBoundingClientRect().top))).size);
-      if (width > 1100) assert.equal(rows, 1, 'all seven footer columns side by side');
+      assert.equal(await page.locator('footer .cat-chips a:visible').count(), 12);
     } finally {
       await context.close();
     }

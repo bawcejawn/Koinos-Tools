@@ -1,0 +1,301 @@
+/* The look of the site (Carl, 2026-12-26: "I like the color adds and shapes"; "similarities that keep the platform unique
+   and in unison"). Loaded after style.css on every page of Koinos Tools. The picture book and Pocket Signer have looks of
+   their own and never load it. How to use it: docs/page-design.md.
+   Two ideas run through all of it. Every category has a colour, set by data-cat on <body> or on a card
+   (site/assets/topics.js has the names). Light comes from the left, so every solid colour has a darker right side. */
+
+@font-face { font-family: Rubik; src: url("fonts/rubik.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+/* --cat and --cat-d: the colour and its shaded side. --cat-on: words on it. --cat-sun: the filled part of a drawing on it.
+   --accent, --soft, --line: the same colour for words, pale boxes and edges. tests/look.test.js checks each pair. */
+:root, [data-cat="see"] { --cat: #5b3cc4; --cat-d: #472ca6; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #5b3cc4; --soft: #eae6f7; --line: #cec4ed; }
+[data-cat="pay"] { --cat: #8a37b5; --cat-d: #6f2895; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #8a37b5; --soft: #f0e5f5; --line: #dcc3e9; }
+[data-cat="mana"] { --cat: #ff9466; --cat-d: #f57e4b; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #af3c0a; --soft: #ffe7dd; --line: #ffcab2; }
+[data-cat="safe"] { --cat: #1f68c9; --cat-d: #1854a6; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #1c5eb5; --soft: #e2ebf8; --line: #bcd2ef; }
+[data-cat="check"] { --cat: #157a4b; --cat-d: #0e6139; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #136e43; --soft: #e1eee8; --line: #b9d7c9; }
+[data-cat="price"] { --cat: #7fdcc8; --cat-d: #62c9b3; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #0c7463; --soft: #e3f7f3; --line: #bfeee4; }
+[data-cat="token"] { --cat: #c23271; --cat-d: #a0245a; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #af2e66; --soft: #f7e4ed; --line: #edc2d4; }
+[data-cat="group"] { --cat: #b23a34; --cat-d: #942b26; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #a93731; --soft: #f5e5e5; --line: #e8c4c2; }
+[data-cat="news"] { --cat: #0a5c9f; --cat-d: #074a82; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #0a5c9f; --soft: #dfeaf3; --line: #b6cee2; }
+[data-cat="games"] { --cat: #2b2760; --cat-d: #1c1945; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #2b2760; --soft: #e7e7f4; --line: #c9c7e5; }
+[data-cat="learn"] { --cat: #ffc83d; --cat-d: #f5b21c; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #8a5a00; --soft: #fff3d4; --line: #ffe49e; }
+[data-cat="build"] { --cat: #3b5366; --cat-d: #2b4051; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #3b5366; --soft: #e6e9eb; --line: #c4cbd1; }
+@media (prefers-color-scheme: dark) {
+  :root, [data-cat="see"] { --accent: #a594df; --soft: #261e45; --line: #3f2c81; }
+  [data-cat="pay"] { --accent: #bf91d6; --soft: #311d41; --line: #5b2978; }
+  [data-cat="mana"] { --accent: #ff9466; --soft: #362622; --line: #7a4c3a; }
+  [data-cat="safe"] { --accent: #84ace1; --soft: #172946; --line: #1b4784; }
+  [data-cat="check"] { --accent: #7eb69c; --soft: #152d28; --line: #155239; }
+  [data-cat="price"] { --accent: #7fdcc8; --soft: #1f3134; --line: #3f6a64; }
+  [data-cat="token"] { --accent: #dd8eb1; --soft: #3f1c31; --line: #7d264f; }
+  [data-cat="group"] { --accent: #d5938f; --soft: #3b1e23; --line: #732b2b; }
+  [data-cat="news"] { --accent: #78a5ca; --soft: #12263c; --line: #0e406b; }
+  [data-cat="games"] { --accent: #a9a6dc; --soft: #22203e; --line: #353170; }
+  [data-cat="learn"] { --accent: #ffc83d; --soft: #352c1e; --line: #7a6229; }
+  [data-cat="build"] { --accent: #9fb0be; --soft: #1e242f; --line: #2c3a49; }
+}
+:root { --bg: #ffffff; --card: #ffffff; --text: #1b1d3a; --muted: #565a78; --border: #d9dbe6; --quiet: #f3f4f9; --r: 10px; --r-card: 14px; --shade: linear-gradient(104deg, var(--cat) 64%, var(--cat-d) 64.1%); --edge: max(1.5rem, calc((100% - var(--page)) / 2 + 1.5rem)); }
+@media (prefers-color-scheme: dark) { :root { --bg: #15151d; --card: #1e1e29; --text: #f0f0f6; --muted: #b0b1c2; --border: #353647; --quiet: #1e1e29; } }
+/* --shade is worked out again wherever a category is set, so a card of another category gets its own colours. */
+[data-cat] { --shade: linear-gradient(104deg, var(--cat) 64%, var(--cat-d) 64.1%); }
+
+body { font-family: Rubik, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -.012em; text-wrap: balance; }
+.sign { display: block; width: 1.6rem; height: 1.6rem; flex: none; }
+.sign-line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sign-fill { fill: var(--sun, #ffc83d); }
+
+/* ---- The bar at the top wears the page's colour ---- */
+.site-bar { background: var(--cat); color: var(--cat-on); border: 0; backdrop-filter: none; }
+.site-brand { color: inherit; font-size: var(--fs-md); }
+.site-menu.mega > summary, .site-menu-toggle, .site-app-button, .site-wallet details.wallet-bar > summary { background: transparent; color: var(--cat-on); border: 1px solid transparent; }
+.site-menu.mega > summary:hover, .site-menu.mega[open] > summary, .site-menu-toggle:hover, .site-app-button:hover { background: var(--cat-d); color: var(--cat-on); border-color: transparent; }
+.site-menu.mega > summary, .site-menu-toggle { border-color: var(--cat-on); }
+.site-wallet details.wallet-bar > summary { background: #ffffff; color: #1b1d3a; }
+.site-wallet details.wallet-bar.connected > summary { color: #1b1d3a; }
+.wallet-icon .sign, .site-app-button .sign { width: 1.4rem; height: 1.4rem; }
+.wallet-icon { display: inline-block; vertical-align: middle; margin-right: .3rem; --sun: #ffc83d; }
+.site-app-button { display: inline-flex; align-items: center; gap: .3rem; }
+.site-bar :focus-visible { outline-color: var(--cat-on); }
+.site-bar :is(.mega-panel, .site-search-results, .site-app-panel, .wallet-panel) { color: var(--text); }
+.site-bar :is(.mega-panel, .site-search-results, .site-app-panel, .wallet-panel) :focus-visible { outline-color: var(--accent); }
+.site-search input { background: #ffffff; color: #1b1d3a; border-color: transparent; border-radius: var(--r); }
+.site-search input::placeholder { color: #565a78; opacity: 1; }
+.site-menu-item .sign, .tb-card .sign, .more-card .sign { color: var(--accent); --sun: var(--cat); }
+.site-menu-item .sign { margin-top: .1rem; }
+
+/* ---- The coloured header: where you are, the name, one line, a drawing, and the tabs of the same tool ---- */
+body > header:not(.site-bar) { max-width: none; margin: 0; padding: 1.4rem var(--edge) 1.8rem; background: var(--shade); color: var(--cat-on); --sun: var(--cat-sun); }
+body.shell > header.page-hero { max-width: none; padding: 1.2rem var(--edge) 0; }
+body > header:not(.site-bar)::after { content: ""; display: block; clear: both; height: 1.5rem; }
+body > header:not(.site-bar):has(> .family-tabs, > .wallet-tabs)::after { display: none; }
+body > header:not(.site-bar) :is(h1, p, .tagline, .lead, .crumbs, .crumbs a, .back, .how-link) { color: inherit; }
+body.shell > header.page-hero h1, .hero h1, body > header:not(.site-bar) > h1 { font-size: clamp(2.1rem, 5.4vw, 3.5rem); }
+body.shell > header.page-hero .tagline { color: inherit; font-size: var(--fs-md); max-width: 44ch; margin: .6rem 0 0; }
+.title-row { min-height: 5.6rem; flex-direction: row-reverse; justify-content: space-between; align-items: center; }
+body.shell > header.page-hero .title-row > .tool-icon, .title-row > .tool-icon { width: 7rem; height: 7rem; margin: -1.4rem 0 -2.6rem; background: none; border-radius: 0; font-size: 0; }
+.title-row > .tool-icon .sign { width: 100%; height: 100%; }
+.title-row > .tool-icon .sign-line { stroke-width: 1.4; }
+.crumbs { margin-bottom: 0; }
+.how-link { text-decoration: underline; text-underline-offset: 3px; }
+body > header:not(.site-bar) :focus-visible { outline-color: var(--cat-on); }
+
+/* Tabs of one tool: folders on the coloured header, the open one joined to the page below. */
+body > header .family-tabs, body > header nav.wallet-tabs { margin-top: 1.3rem; border: 0; gap: .25rem; background: none; }
+.family-tab, nav.wallet-tabs a { border: 0; border-radius: var(--r) var(--r) 0 0; }
+body > header .family-tab, body > header nav.wallet-tabs a { color: inherit; }
+body > header .family-tab:hover { background: var(--cat-d); color: inherit; }
+body > header .family-tab.current { background: var(--bg); color: var(--text); }
+main nav.wallet-tabs ul { border: 0; gap: .4rem; }
+main nav.wallet-tabs a { border-radius: var(--r); background: var(--soft); color: var(--text); }
+main nav.wallet-tabs a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+
+/* ---- The tool ---- */
+body.shell > main.guide.with-side { padding-top: 1.8rem; }
+main.with-side > .tool-main:not(:has(> .app-card, > .viewer-app, > .game-card, > .cards)), main.with-side > .tool-main > .app-card, main.with-side > .tool-main > .viewer-app { border: 0; background: none; padding: 0; }
+.tool-main .app-card { border: 0; background: none; padding: 0; }
+main.guide .tool-main > h2, .tool-main .app-card > h2, .tool-main .step-card > :is(h2, h3) { font-size: clamp(1.45rem, 3.4vw, 1.9rem); }
+input, select, textarea { border-color: var(--text); }
+main.with-side .tool-main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { border: 2px solid var(--text); padding: .65rem .85rem; }
+button, a.button { font-weight: 600; }
+main.with-side .tool-main :is(.form > button, .form > .row > button):not(.secondary, .copy, .chip) { padding: .7rem 1.5rem; }
+button:not(.secondary, .copy, .chip, .tb-tab, .site-menu-toggle, .how-link, .site-app-button):hover:not(:disabled), a.button:hover { filter: brightness(.9); }
+.sample, .swap-box, .legend, .progress-box, .up-next { border: 0; background: var(--soft); }
+.sample li { border-top-color: var(--line); }
+.notice { border-left: 0; background: var(--soft); }
+.where { border-left-width: 4px; }
+
+/* The answer in one big sentence: a solid panel in the page's colour; green, amber or red when it says good, careful or bad.
+   An example (.sample) wears the same panel, so it shows what the real answer will look like. */
+.answer-big { --p: var(--shade); --po: var(--cat-on); }
+.sample { --p: var(--cat); --po: var(--cat-on); }
+.good > .answer-big, .answer-big.good { --p: #157a4b; --po: #ffffff; }
+:is(.warn, .unsure, .maybe) > .answer-big, .answer-big:is(.warn, .unsure), .sample:has(> .sample-big.warn) { --p: #ffc83d; --po: #1b1d3a; }
+:is(.bad, .danger) > .answer-big, .answer-big:is(.bad, .danger), .sample:has(> .sample-big.bad) { --p: #c42a24; --po: #ffffff; }
+.answer-big { background: var(--p); color: var(--po); padding: 1.1rem 1.3rem; border-radius: var(--r-card); margin: 0 0 .9rem; font-size: clamp(1.35rem, 4.6vw, 1.75rem); text-wrap: balance; }
+.answer-big a { color: inherit; }
+.sample:has(> .sample-tag + .sample-big) { padding: 0; overflow: hidden; }
+.sample > .sample-tag:has(+ .sample-big), .sample > .sample-tag + .sample-big, .sample > .sample-big + p { margin: 0; padding: 0 1.3rem; background: var(--p); color: var(--po); }
+.sample > .sample-tag:has(+ .sample-big) { padding-top: 1rem; }
+.sample > .sample-tag + .sample-big { padding-block: .3rem .1rem; font-size: clamp(1.45rem, 5vw, 1.8rem); }
+.sample > .sample-tag + .sample-big + p, .sample > .sample-tag + .sample-big:not(:has(+ p)) { padding-bottom: 1.1rem; }
+.sample > .sample-tag + .sample-big ~ ul { margin: 0; padding: .5rem 1.3rem .7rem; }
+.sample > .sample-tag + .sample-big ~ ul li:first-child { border-top: 0; }
+/* Whatever else an example shows, under its coloured part: in line with the words above it. */
+.sample:has(> .sample-tag + .sample-big) > :not(.sample-tag, .sample-big, .sample-big + p, ul, .dw-votebar) { margin: .7rem 1.3rem; }
+figure.sample + :is(h2, h3), .try-it + :is(h2, h3), .tool-main > section + section { margin-top: 1.8rem; }
+.sample > .dw-votebar { border-radius: 0; }
+.check-inline { gap: .5rem; }
+/* Buttons that wrap to a second row keep a little air between the rows. */
+:where(p.actions) > :is(button, a.button) { margin-block: .25rem; }
+
+/* An answer box: its big sentence is the top of the box, the details sit under it. */
+.answer { background: var(--soft); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.answer:has(> .answer-big:first-child) { padding-top: 0; overflow: hidden; }
+.answer > .answer-big:first-child { margin: 0 -1.3rem .9rem; border-radius: 0; }
+
+/* One tool, one touch: what people come to a page for gets a shape of its own. */
+/* Token report card: the grade as large as on a school report. */
+.report-head.answer { --p: #157a4b; --po: #ffffff; background: var(--p); color: var(--po); padding: 1.2rem 1.5rem; gap: 1.5rem; }
+.report-head.unsure { --p: #ffc83d; --po: #1b1d3a; }
+.report-head.danger { --p: #c42a24; }
+.report-head :is(p, .hint) { color: inherit; }
+.report-head .who strong { font-size: var(--fs-xl); }
+.report-head .grade-letter { background: none; color: inherit; width: auto; height: auto; min-width: 5.5rem; font-size: clamp(6rem, 20vw, 9rem); line-height: .8; }
+/* KOIN price: the price on the wall. */
+.price-now { background: var(--shade); border-radius: var(--r-card); padding: 1.6rem 1rem 1.8rem; margin-bottom: 1.2rem; }
+.price-now :is(p, .hint, .price-big), .price-now.good .price-big, .price-now.unsure .price-big { color: var(--cat-on); }
+/* Mana calculator: a tank, filled as far as the wallet's Mana. */
+.answer > .answer-big.tank { --po: #1b1d3a; background: linear-gradient(0deg, #ff9466 var(--full), #ffd9c7 var(--full)); padding-block: 2.6rem 1.4rem; }
+
+/* Tiles that ask what you came to do, with a drawing each. */
+.path-tile .path-icon .sign, .reason-pic .sign { width: 2.6rem; height: 2.6rem; color: var(--accent); --sun: var(--cat); }
+.path-tile { background: var(--soft); border-color: transparent; }
+.path-tile:hover { border-color: var(--accent); }
+.path-tile[aria-current], .path-tile[aria-pressed="true"], .path-tile.on, .path-tile.current { background: var(--shade); color: var(--cat-on); border-color: transparent; }
+:is(.path-tile[aria-current], .path-tile[aria-pressed="true"], .path-tile.on, .path-tile.current) :is(span, strong, .sign, .path-text) { color: inherit; --sun: var(--cat-sun); }
+nav.wallet-tabs .sign, .play-today .sign { width: 1.5rem; height: 1.5rem; }
+nav.wallet-tabs a { display: inline-flex; align-items: center; gap: .4rem; }
+nav.wallet-tabs a:not([aria-current]) .sign, .play-today .sign { color: var(--accent); --sun: var(--cat); }
+
+/* A picked choice is solid, the same everywhere. */
+button.chip[aria-pressed="true"], .koin-way[aria-selected="true"], .ww-answer[aria-pressed="true"], .night-picks button[aria-pressed="true"] { background: var(--cat); color: var(--cat-on); border-color: transparent; }
+.koin-way[aria-selected="true"] * { color: inherit; }
+.try-it > .result:empty { margin: 0; min-height: 0; }
+@media (max-width: 859px) { .try-it { gap: .9rem; } }
+
+/* The other ways a page says its answer in one line. */
+.meaning, .safety-verdict { --p: var(--soft); --po: var(--text); background: var(--p); color: var(--po); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.meaning-good, .safety-verdict.good { --p: #157a4b; --po: #ffffff; }
+.meaning-warn, .safety-verdict.warn { --p: #ffc83d; --po: #1b1d3a; }
+.meaning-bad, .safety-verdict.bad { --p: #c42a24; --po: #ffffff; }
+.meaning a { color: inherit; }
+.safety-verdict { font-size: clamp(1.25rem, 4vw, 1.6rem); line-height: 1.25; text-wrap: balance; }
+.link-verdict { border: 0; background: var(--soft); border-radius: var(--r-card); padding: 1rem 1.3rem; }
+.link-verdict.good { background: var(--good-soft); }
+.link-verdict.bad { background: var(--bad-soft); }
+.link-verdict.warn { background: var(--warn-soft); }
+progress { accent-color: var(--accent); }
+
+/* ---- Under the tool: how it works, then more like it ---- */
+main.with-side > .tool-side { border: 0; background: var(--soft); border-radius: var(--r-card); padding: .3rem 1.4rem; margin-top: 2rem; }
+.tool-side > details + details { border-top-color: var(--line); }
+.tool-side > details > summary { font-size: var(--fs-md); }
+.tool-side :is(pre, .copy) { background: var(--card); }
+ol.steps > li, ol.clicks > li { padding: .3rem 0 .3rem 3.4rem; min-height: 2.5rem; }
+ol.steps > li::before, ol.clicks > li::before { width: 2.5rem; height: 2.5rem; border-radius: var(--r); font-size: var(--fs-md); background: var(--shade); color: var(--cat-on); }
+.more-tools { margin-top: 2.4rem; }
+.more-tools h2 { font-size: var(--fs-xl); }
+.more-card, .tb-card { background: var(--soft); border-color: transparent; }
+.more-card:hover, .tb-card:hover, .tb-card:focus-within { border-color: var(--accent); }
+.more-tools .spot { margin-top: .9rem; }
+
+/* ---- Project spots ---- */
+.sponsor-spot { border: 0; background: var(--quiet); }
+.sponsor-tag { border: 0; padding: 0; letter-spacing: 0; text-transform: none; }
+.spot { --s: #dfecfc; --sd: #c9def8; --so: #1b1d3a; display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 1.4rem; align-items: center; padding: 1.5rem; border-radius: var(--r-card); background: linear-gradient(104deg, var(--s) 60%, var(--sd) 60.1%); color: var(--so); text-decoration: none; }
+.spot > img { width: 100%; height: auto; display: block; }
+.spot > .sign { width: 5.6rem; height: 5.6rem; justify-self: center; --sun: var(--cat-sun); }
+.spot :is(h2, h3) { font-size: var(--fs-xl); margin: 0 0 .35rem; color: inherit; }
+.spot p { margin: 0; }
+.spot .go { display: inline-block; margin-top: .8rem; padding: .55rem 1rem; border-radius: var(--r); background: #ffffff; color: #1b1d3a; font-weight: 700; white-space: nowrap; }
+.spot:hover .go, .spot:focus-visible .go { text-decoration: underline; }
+.spot[data-cat] { --s: var(--cat); --sd: var(--cat-d); --so: var(--cat-on); }
+.s-book { --s: #ffc83d; --sd: #f5b21c; }
+.s-site-tour { --s: #86dccb; --sd: #68cab7; }
+.s-mana-sponsor { --s: #ff9466; --sd: #f57e4b; }
+.s-a-few-pools { --s: #0a5c9f; --sd: #074a82; --so: #ffffff; }
+.s-knode-games { --s: #2b2760; --sd: #1c1945; --so: #ffffff; }
+.s-new-on-koinos { --s: #dcf3e5; --sd: #c3e8d2; }
+.s-token-grades { --s: #e9e4fb; --sd: #d8cff6; }
+.spot-pair { display: grid; gap: .9rem; grid-template-columns: 1fr 1fr; }
+.spot-trio { display: grid; gap: .9rem; grid-template-columns: repeat(3, 1fr); }
+.spot-trio .spot { grid-template-columns: 1fr; align-content: start; }
+.spot-trio .spot > img { max-width: 150px; }
+.spot + .spot-pair, .spot-pair + .spot { margin-top: .9rem; }
+
+/* ---- Categories: Home, the All tools menu and each category's page ---- */
+.cats { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(4, 1fr); }
+.cats li { display: grid; }
+.cats a { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; gap: .25rem .5rem; min-height: 9.9rem; padding: 1.05rem; border-radius: var(--r-card); background: var(--shade); color: var(--cat-on); text-decoration: none; --sun: var(--cat-sun); }
+.cats a:hover { background: var(--cat-d); }
+.cats strong { grid-column: 1 / -1; font-size: var(--fs-lg); line-height: 1.12; letter-spacing: -.01em; }
+.cats .sub { grid-column: 1 / -1; line-height: 1.3; }
+.cats .n { align-self: end; font-weight: 700; }
+.cats .sign { width: 2.7rem; height: 2.7rem; align-self: end; }
+.cat-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.cat-chips a { display: flex; align-items: center; gap: .45rem; min-height: 46px; padding: 0 1rem; border-radius: var(--r); background: var(--cat); color: var(--cat-on); font-weight: 600; text-decoration: none; }
+.cat-chips a:hover { background: var(--cat-d); }
+.cat-chips .n { font-weight: 400; }
+
+/* The All tools menu: the categories down the side, the open one's tools beside them. */
+.tb-tab { color: var(--text); padding: .4rem .6rem; min-height: 42px; }
+.tb-tab .sign { width: 1.5rem; height: 1.5rem; color: var(--accent); --sun: var(--cat); }
+.tb-tab:hover { background: var(--soft); }
+.tb-tab[aria-selected="true"] { background: var(--cat); color: var(--cat-on); }
+.tb-tab[aria-selected="true"] .sign { color: inherit; --sun: var(--cat-sun); }
+.tb-tab .n { border: 0; }
+.tb-icon { background: none; }
+.tb-icon .sign { width: 2rem; height: 2rem; }
+.mega-panel .tool-browser { --tb-rail: 230px; }
+/* Phones: the menu opens over the page, so its search box needs its own edge, and the categories are two even columns. */
+@media (max-width: 900px) {
+  .site-bar.open .site-search input { border: 2px solid var(--text); }
+  .tool-browser .tb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+  .tool-browser .tb-tab { width: 100%; min-width: 0; margin: 0; padding: .45rem .6rem; border-radius: var(--r); gap: .4rem; line-height: 1.25; }
+  .tool-browser .tb-tab .n { padding: 0; }
+}
+
+/* The table of contents: a drawing beside each name. A category's own page shows its tools as cards. */
+.toc-list li { position: relative; padding: .3rem 0 .3rem 2.8rem; }
+.toc-list li .sign { position: absolute; left: 0; top: .35rem; width: 2rem; height: 2rem; color: var(--accent); --sun: var(--cat); }
+.toc-part > h2 { font-size: var(--fs-xl); }
+body.group-view .toc-list li { background: var(--soft); border-color: transparent; padding: .9rem 1rem .9rem 3.9rem; }
+body.group-view .toc-list li .sign { left: 1rem; top: 1rem; }
+body.group-view .toc-part:not(:has(~ .toc-part)) { border-bottom: 0; }
+.toc-spot, .toc-list + .spot { margin-bottom: 1.6rem; }
+.contents .chip { border-radius: var(--r); }
+
+/* ---- Home ---- */
+.hub > header.hero { padding-bottom: .6rem; }
+.hub main { padding-top: 0; }
+.hub main > section { margin-bottom: 3rem; }
+.hub main h2 { font-size: clamp(1.6rem, 3.6vw, 2.2rem); margin: 0 0 1rem; }
+.hub main .spot h2, .hub main .spot h3 { font-size: var(--fs-xl); margin: 0 0 .35rem; }
+.guides { display: grid; grid-template-columns: 1fr 1fr; }
+.guides .spot { border-radius: 0; padding: 1.7rem max(1.5rem, 3vw); }
+.hub .aside { margin: 1.4rem 0 2rem; }
+.hub .find { width: 100%; padding: .85rem 1rem; border: 2px solid var(--text); font-size: 1rem; }
+.hub .support { border: 0; background: var(--soft); padding: 1.5rem 1.6rem; }
+
+/* ---- The end of the page ---- */
+body.shell > footer { max-width: none; margin-top: 3rem; padding: 2rem var(--edge); background: var(--quiet); }
+.site-foot { border: 0; padding: 0 0 1.2rem; display: block; }
+.foot-links { list-style: none; margin: 1.2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; }
+.site-foot .foot-links a { color: var(--text); font-weight: 600; }
+
+@media (max-width: 960px) { .cats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 900px) {
+  .spot-trio { grid-template-columns: 1fr; }
+  .spot-trio .spot { grid-template-columns: 104px 1fr; align-items: center; padding: 1rem 1.1rem; }
+  .spot-pair { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .cats { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .cats a { min-height: 9.1rem; padding: .85rem; }
+  .cats strong { font-size: var(--fs-md); }
+  .cats .sub { font-size: var(--fs-sm); }
+  .cats .sign { width: 2.1rem; height: 2.1rem; }
+  body > header:not(.site-bar), body.shell > header.page-hero, body.shell > footer { padding-left: 1rem; padding-right: 1rem; }
+  body.shell > header.page-hero .title-row > .tool-icon, .title-row > .tool-icon { width: 5rem; height: 5rem; margin: 0; }
+  .title-row { min-height: 0; }
+  body.shell > main { padding-left: 1rem; padding-right: 1rem; }
+  main.with-side > .tool-side { padding: .2rem 1rem; }
+  .spot { grid-template-columns: 104px minmax(0, 1fr); gap: 1rem; padding: 1.2rem 1.1rem; }
+  .spot :is(h2, h3), .hub main .spot :is(h2, h3) { font-size: var(--fs-lg); }
+  .spot > .sign { width: 4rem; height: 4rem; }
+  .guides .spot { grid-template-columns: 1fr; align-content: start; padding: 1.1rem 1rem; }
+  .guides .spot > img { max-width: 120px; }
+  .guides .spot p { display: none; }
+}
+@media print { body > header:not(.site-bar), .spot, .cats a { background: none; color: #000; } }

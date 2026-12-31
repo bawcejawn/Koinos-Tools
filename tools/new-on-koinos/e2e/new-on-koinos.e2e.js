@@ -62,7 +62,7 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     const days = await page.$$eval('#feed .new-day h3', (els) => els.map((e) => e.textContent));
     assert.ok(days.length >= 2 && ['Today', 'Yesterday'].includes(days[0]), days.join());
     assert.equal(await page.getAttribute('[data-hours="168"]', 'aria-pressed'), 'true');
-    assert.equal(await page.getAttribute('header .facts a', 'href'), 'feed.xml', 'the RSS feed is one tap away at the top');
+    assert.equal(await page.getAttribute('.new-tools a.feed-link', 'href'), 'feed.xml', 'the RSS feed is beside the filters');
     assert.match(await page.textContent('#status'), /3 shown · up to block 41,700,000/);
     assert.equal(node.calls.length, 0);
     assert.deepEqual(seen.errors, []);
@@ -106,6 +106,24 @@ test('new-on-koinos page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#status'), /16 days ago/);
     assert.deepEqual(await shown(page), [A.plain]);
     assert.match(await page.textContent('#feed'), /2 uploads that day/);
+    assert.deepEqual(seen.errors, []);
+    await page.close();
+  });
+
+  await t.test('a maker with many contracts is no warning; the same code uploaded again that day is one card with the others listed', async () => {
+    const made = (address, over = {}) => ({ kind: 'contract', address, height: 41699500, time: NOW - 1000, title: 'Likely: Same code as a build in Justyoureverydaynormalguybob/koinos-pq', maker: MAKER, makerMade: 41, sameCode: 188, code: '0123456789abcdef', flags: ['busy-maker'], ...over });
+    const { page, seen } = await open('', { ...LIST, items: [made(A.plain), made(A.old), made(A.token, { code: 'fedcba9876543210', flags: ['new-code'] }), made(A.copy, { code: 'aaaaaaaaaaaaaaaa', flags: ['new-code'] })] });
+    assert.deepEqual(await shown(page), [A.plain, A.token, A.copy], 'two unknown programs with one title stay two cards, each with its warning');
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, `a long title makes the page too wide at ${width} px`);
+    }
+    const first = page.locator(`.new-card[data-address="${A.plain}"]`);
+    assert.equal(await first.locator('.why-warn').count(), 0, 'many contracts is a fact, not a warning');
+    assert.match(await first.textContent(), /has made 41 contracts/);
+    assert.match(await first.textContent(), /1 more with the very same code/);
+    assert.equal(await first.locator(`details a[href="../chain-memory/?address=${A.old}"]`).count(), 1);
+    assert.deepEqual(await stats(page), ['0new tokens', '3new contracts', '0upgrades', '2with warning signs']);
     assert.deepEqual(seen.errors, []);
     await page.close();
   });

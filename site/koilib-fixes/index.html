@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>koilib fixes · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
@@ -20,12 +20,13 @@
   <meta name="description" content="Koinos apps that never freeze on a slow node, and never fail with error 104 on the next transaction. Free add-ons for koilib.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/dev.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="build">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🩹</span><h1>koilib fixes</h1></div>
@@ -78,9 +79,9 @@ console.log(`Free Mana now: ${formatMana(available)}`);</pre></div>
     <section class="viewer-app dev-app" aria-label="The tool">
       <h2>What keeps going wrong in your app?</h2>
       <div class="dev-picks" role="group" aria-label="Pick a problem">
-        <button type="button" class="path-tile" data-problem="mana" aria-pressed="true"><span class="path-icon" aria-hidden="true">🔋</span><strong>The second send fails</strong><span>“insufficient pending account resources”, error 104</span></button>
-        <button type="button" class="path-tile" data-problem="freeze" aria-pressed="false"><span class="path-icon" aria-hidden="true">🧊</span><strong>The app freezes</strong><span>A spinner that never ends</span></button>
-        <button type="button" class="path-tile" data-problem="twice" aria-pressed="false"><span class="path-icon" aria-hidden="true">👯</span><strong>Something was sent twice</strong><span>After a node went down</span></button>
+        <button type="button" class="path-tile" data-problem="mana" aria-pressed="true"><span class="path-icon" data-sign="mana-calculator" aria-hidden="true"></span><strong>The second send fails</strong><span>“insufficient pending account resources”, error 104</span></button>
+        <button type="button" class="path-tile" data-problem="freeze" aria-pressed="false"><span class="path-icon" data-sign="proof-of-when" aria-hidden="true"></span><strong>The app freezes</strong><span>A spinner that never ends</span></button>
+        <button type="button" class="path-tile" data-problem="twice" aria-pressed="false"><span class="path-icon" data-sign="fast-tx-research" aria-hidden="true"></span><strong>Something was sent twice</strong><span>After a node went down</span></button>
       </div>
       <div class="versus" id="versus" aria-live="polite">
         <div class="versus-card bad"><h3>koilib today</h3><ol id="today-steps"></ol><p id="today-end" class="versus-end"></p></div>

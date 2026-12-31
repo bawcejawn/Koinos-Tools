@@ -92,6 +92,7 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await cards.nth(0).textContent(), /Warning.*copy of KOIN/);
     assert.match(await cards.nth(1).textContent(), /Staked: 5 VHP\..*Rewards waiting to claim: 2 KOIN\..*Verified/);
     assert.equal(await page.locator('#stakes b, #stakes img').count(), 0);
+    assert.ok(await page.isVisible('#vhp-word'), 'VHP is said in plain words');
     const locks = await page.textContent('#locks-out');
     assert.match(locks, /Team.*can be claimed now/);
     assert.doesNotMatch(locks, /Not mine/);

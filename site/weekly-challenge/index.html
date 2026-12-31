@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Weekly challenge · Koinos Tools</title>
   <!-- search-previews: made by npm run search-previews, do not edit -->
   <meta property="og:type" content="website">
@@ -20,12 +20,13 @@
   <meta name="description" content="One shared goal each week for the whole community, like 300 wallets sending something, with a progress bar counted from mainnet blocks.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
   <link rel="stylesheet" href="../assets/play.css">
   <script type="module" src="../assets/copy.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="../assets/wallet.js"></script>
 </head>
-<body>
+<body data-cat="games">
   <header>
     <a class="back" href="../">← All tools</a>
     <div class="title-row"><span class="tool-icon" aria-hidden="true">🏁</span><h1>Weekly challenge</h1></div>
@@ -62,10 +63,12 @@
         <p class="challenge-icon" id="icon" aria-hidden="true"></p>
         <h2 class="challenge-title" id="title"></h2>
         <p class="challenge-says" id="says"></p>
+        <p id="why">Koinos feels alive when many people use it. Do one small thing with your own wallet, and the bar moves for everyone.</p>
         <div id="count">
         <div class="challenge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="fill"></span><i id="runner" aria-hidden="true">🏃</i><i id="due" title="Where the bar should be by now" hidden></i></div>
         <p class="challenge-words" id="words"></p>
         <p class="challenge-pace" id="pace"></p>
+        <p class="hint" id="due-words" hidden>The black line is where the bar should be by now to finish on Sunday.</p>
         </div>
         <p id="no-count" class="challenge-words" hidden></p>
         <p class="actions"><button id="retry" type="button" class="secondary" hidden>Read the count again</button></p>
@@ -93,7 +96,7 @@ const [challenge, weekFile] = await Promise.all([get('weekly-challenge/data/chal
 console.log(said(progress({ challenge, weekFile })));</pre></div>
 
     <details>
-      <summary>More details: how it works, what already exists</summary>
+      <summary>Technical details and sources</summary>
       <h3>How it works</h3>
       <ul>
         <li>Goals take turns week by week (wallets, A Few Pools, transactions, @names, KoinDX, contracts). Weeks start

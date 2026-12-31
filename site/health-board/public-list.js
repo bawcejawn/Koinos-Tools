@@ -34,6 +34,11 @@ async function loadJson(path) {
   return res.json();
 }
 
+// The old public list address, and links to this part, open it.
+const openLinked = () => { if (location.hash === '#public-list') document.getElementById('public-list').open = true; };
+window.addEventListener('hashchange', openLinked);
+openLinked();
+
 async function loadList() {
   const list = await loadJson('nodes.json');
   const problems = validateNodeList(list);

@@ -14,7 +14,7 @@
 .goal-cheer {
   background: #e8f6ee;
   color: #145c32;
-  border-radius: 8px;
+  border-radius: var(--r);
   padding: .7rem .85rem;
   font-weight: 600;
 }
