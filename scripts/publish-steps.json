@@ -22,7 +22,8 @@
     "build:boss-raid-contract",
     "build:mana-sponsor-contract",
     "build:starter-app-contract",
-    "build:dao-wallet-contract"
+    "build:dao-wallet-contract",
+    "build:dig-game-contract"
   ],
   "site": [
     "build:site",

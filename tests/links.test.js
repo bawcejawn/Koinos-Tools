@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FILES as DIG_FILES } from '../tools/dig-game/src/server.js';
 import { LIBS as STARTER_LIBS } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -68,6 +69,8 @@ test('every relative link points to something that exists', () => {
       // The starter app's lib/ files are served from its node_modules (tools/starter-app/template/serve.js LIBS).
       const starterLib = target.replace(/^tools\/starter-app\/template\//, '');
       if (file.startsWith('tools/starter-app/template/') && Object.hasOwn(STARTER_LIBS, starterLib)) target = STARTER_LIBS[starterLib];
+      // The Big Dig's server serves its page's files under these names (tools/dig-game/src/server.js FILES).
+      if (file === 'tools/dig-game/app/index.html') target = Object.hasOwn(DIG_FILES, path) ? DIG_FILES[path][0] : `not served: ${path}`;
       if (target.startsWith('site/lib/') || GENERATED.has(target)) continue; // built by npm run build:site / pages.yml
       if (!existsSync(join(ROOT, target))) dead.push(`${file}: ${link}`);
     }

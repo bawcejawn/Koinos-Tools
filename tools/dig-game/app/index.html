@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Big Dig (test world)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="One underground world that everyone digs together. Press Start and look for test tokens.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<canvas id="c" aria-label="Side view of the digging world"></canvas>
+<div id="top" hidden>
+  <div class="plate"><small>Your test tokens</small><div class="num" id="wal">0</div></div>
+  <div class="plate" id="lodeBox"><small>Mother lode, someone finds it</small><div class="num" id="lode">0</div></div>
+</div>
+<div id="news" hidden aria-live="polite"><span id="newsT"></span></div>
+<div id="start">
+  <h1>The Big Dig</h1>
+  <p>One world, and everyone digs it. Go for the sparkles: they fill your bag faster.</p>
+  <button class="go" id="go">Start digging</button>
+  <small id="where">Test world: the tokens are test tokens with no value.</small>
+</div>
+<div id="dock" hidden>
+  <div id="bag">
+    <div id="bagline"><span id="bagT">Your bag</span><span id="clock"></span></div>
+    <div id="bar"><i id="fill"></i></div>
+    <div id="slots"></div>
+  </div>
+  <div id="keys">
+    <button id="kl" aria-label="Dig left">◀</button><button id="kd" aria-label="Dig down">▼</button><button id="kr" aria-label="Dig right">▶</button>
+    <button class="side" id="shop">Spend</button><button class="side" id="mine">Wallet</button>
+  </div>
+</div>
+<dialog id="store">
+  <h2>Spend your finds</h2>
+  <div>Whatever you spend is burned: gone for good, for everyone. Nothing here digs faster or finds more.</div>
+  <div id="goods"></div>
+  <p id="burnt" role="status"></p>
+  <div class="row"><button class="go" id="storeOk">Keep digging</button></div>
+</dialog>
+<dialog id="wallet">
+  <h2>Your wallet</h2>
+  <div>It was made in this browser when you pressed Start. Tokens can't be sold or sent, only found and spent here.</div>
+  <dl><dt>In your wallet</dt><dd id="inW">0</dd><dt>Found, not moved yet</dt><dd id="inG">0</dd><dt>Address</dt><dd id="addr"></dd></dl>
+  <p id="takeT" role="status"></p>
+  <div class="row"><button class="go" id="take">Move finds to my wallet</button><button id="snd" aria-pressed="false">Sound</button><button id="walOk">Keep digging</button></div>
+</dialog>
+<div id="big" hidden role="alert"><b id="bigN"></b><span id="bigT"></span><div><button id="bigOk">Back to digging</button></div></div>
+<script src="/long.js"></script>
+<script src="/koilib.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
