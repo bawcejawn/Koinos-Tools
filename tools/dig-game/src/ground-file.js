@@ -8,8 +8,7 @@ const SIZE = 8 + BITS; // column, row, holes
 
 export class GroundFile {
   constructor(path) {
-    this.fd = openSync(path, 'a+');
-    closeSync(this.fd);
+    closeSync(openSync(path, 'a')); // makes it when it is not there
     this.fd = openSync(path, 'r+');
     this.slots = new Map(); // area -> which record
     this.free = [];

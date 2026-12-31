@@ -4,7 +4,8 @@ import { closeSync, fstatSync, fsyncSync, ftruncateSync, openSync, readSync, wri
 
 export class History {
   constructor(path) {
-    this.fd = openSync(path, 'a+');
+    closeSync(openSync(path, 'a')); // makes it when it is not there
+    this.fd = openSync(path, 'r+'); // not 'a+': Windows can't cut a file opened for adding
     this.starts = [0];
     const { size } = fstatSync(this.fd);
     const part = Buffer.alloc(1 << 20);
@@ -22,7 +23,7 @@ export class History {
   add(entry) {
     if (entry.round.n !== this.length + 1) throw new Error(`list ${entry.round.n} came after list ${this.length}`);
     const line = Buffer.from(`${JSON.stringify(entry)}\n`);
-    if (writeSync(this.fd, line) !== line.length) { ftruncateSync(this.fd, this.starts[this.length]); throw new Error('the rounds file is full'); }
+    if (writeSync(this.fd, line, 0, line.length, this.starts[this.length]) !== line.length) { ftruncateSync(this.fd, this.starts[this.length]); throw new Error('the rounds file is full'); }
     fsyncSync(this.fd);
     this.starts.push(this.starts[this.length] + line.length);
   }
