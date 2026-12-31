@@ -15,7 +15,7 @@ import { World } from './world.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
-const FILES = { // the only files it serves
+export const FILES = { // the only files it serves
   '/': ['tools/dig-game/app/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['tools/dig-game/app/app.js', 'text/javascript'],
   '/look.css': ['tools/dig-game/app/look.css', 'text/css'],
