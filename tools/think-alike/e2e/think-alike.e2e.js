@@ -155,6 +155,16 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     }
   }),
 
+  t.test('on a phone, Send opens the phone’s own share sheet', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+    await context.addInitScript(() => { navigator.share = async ({ text }) => { window.shared = text; }; });
+    const { page, done } = await open(`${base}#${dareHash(...fieldsOf(GAME, PICKS, PICKS))}`, { context });
+    await page.tap('#dare-send');
+    await page.waitForFunction(() => document.getElementById('dare-status').textContent.startsWith('Sent?'));
+    assert.match(await page.evaluate(() => window.shared), /^We matched 9 of 10/);
+    done();
+  }),
+
   t.test('the tool page leads to the game', async () => {
     const { page, done } = await open(`${site}/think-alike/`);
     await page.click('#play');

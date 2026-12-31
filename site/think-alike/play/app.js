@@ -176,7 +176,7 @@ function finish() {
     score: card?.pic ?? '🐌',
     under: card?.line ?? 'Ten questions, no hurry at all.',
     picture: tiles('solo', mine.map((p, i) => picOf(i, p))),
-    dare: { label: 'Send it to a friend', text: inviteWords(), link: dareLink(...fieldsOf(code, mine)) },
+    dare: { label: 'Send it to a friend', text: inviteWords(), link: dareLink(...fieldsOf(code, mine)), sent: 'Sent? They answer with a link of their own.' },
     buttons: [{ label: 'Pass the phone', press: () => start(code, mine, true) }, { label: 'Ten new ones', press: fresh }],
   });
   chord(5);
@@ -193,7 +193,7 @@ function result(one, two, who) {
   // Each tile shows the pick of the person looking first.
   const [left, right] = who === 'second' ? [two, one] : [one, two];
   const picture = tiles('pair', same.map((_, i) => picOf(i, left[i]) + picOf(i, right[i])));
-  const send = { label: who === 'second' ? 'Show them' : 'Send the result', text: resultWords(same), link: dareLink(...fieldsOf(game, one, two)) };
+  const send = { label: who === 'second' ? 'Show them' : 'Send the result', text: resultWords(same), link: dareLink(...fieldsOf(game, one, two)), sent: 'Sent? Now they can see it too.' };
   frame.result({
     title: { first: 'Your friend played!', other: 'Do these two match?' }[who] ?? 'Do you two match?',
     score: 0,
