@@ -63,7 +63,9 @@ function heldForGoal() {
   if (!lastPortfolio || !savedGoal) return null;
   if (!isMainnetChainId(lastPortfolio.chainId)) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
   if (savedGoal.unit === 'usd') {
-    if (lastPortfolio.totals.usd === null) return { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
+    if (lastPortfolio.totals.usd === null) return lastPortfolio.noDollars
+      ? { problem: 'There is no dollar value for now, so this goal waits. Your goal is kept, or you can count it in KOIN.', calm: true }
+      : { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
     return { held: lastPortfolio.totals.usd };
   }
   return { held: Number(lastPortfolio.totals.koin) / 1e8 };
@@ -80,7 +82,7 @@ function paintGoal() {
   const fromPortfolio = heldForGoal();
   if (fromPortfolio?.problem && exampleHeld === null) {
     ui.goalWrap.hidden = true;
-    sayGoal(fromPortfolio.problem, 'bad');
+    sayGoal(fromPortfolio.problem, fromPortfolio.calm ? '' : 'bad');
     return;
   }
   if (fromPortfolio && !fromPortfolio.problem) {
@@ -237,6 +239,8 @@ const short = (a) => `${a.slice(0, 5)}…${a.slice(-4)}`;
 
 function drawRows(p, onMainnet) {
   ui.rows.replaceChildren();
+  $('usd-head').hidden = Boolean(p.noDollars); // no column of dashes
+  const cols = p.noDollars ? '3' : '4';
   // Spam token filter (item 141): junk airdrops are hidden unless "Show hidden" is ticked.
   const { shown, hidden } = splitSpam(p.rows, { reports: p.reports, notSpam: readNotSpam(localStorage.getItem(NOT_SPAM_KEY)) });
   ui.spamLine.hidden = !hidden.length;
@@ -264,14 +268,14 @@ function drawRows(p, onMainnet) {
       });
       tokenCell.append(el('br'), el('span', { class: 'pill pill-warning', text: 'Junk' }), ' ', keep);
     }
-    const tr = el('tr', { class: r.spam.length && hidden.includes(r) ? 'is-spam' : '' }, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
+    const tr = el('tr', { class: r.spam.length && hidden.includes(r) ? 'is-spam' : '' }, tokenCell, amount, el('td', { text: r.counted ? formatKoin(r.koinValue) : '–' }), p.noDollars ? null : el('td', { text: r.counted ? formatUsd(r.usd) : '–' }));
     ui.rows.append(tr);
     for (const n of [...r.notes, ...(hidden.includes(r) ? r.spam.map((x) => ({ level: 'warning', text: `Hidden as junk: ${x.text}` })) : [])]) {
-      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: '4' }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
+      ui.rows.append(el('tr', { class: `note level-${n.level}` }, el('td', { colspan: cols }, el('span', { class: `pill pill-${n.level}`, text: { danger: 'Warning', warning: 'Check this', info: 'Note' }[n.level] }), ' ', el('span', { text: `${label}: ${n.text}` }))));
     }
   }
-  if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'Only junk tokens here: tick Show hidden to see them.' })));
-  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: '4', text: 'No tokens found.' })));
+  if (!shown.length && hidden.length && !ui.showSpam.checked) ui.rows.append(el('tr', {}, el('td', { colspan: cols, text: 'Only junk tokens here: tick Show hidden to see them.' })));
+  if (!p.rows.length) ui.rows.append(el('tr', {}, el('td', { colspan: cols, text: 'No tokens found.' })));
   labelCells(ui.rows);
 }
 
@@ -320,7 +324,7 @@ function render(p, choice) {
   // How the estimate is made, under the buttons, in the same size as the rest of the page.
   const facts = [];
   if (onMainnet && p.koinUsd) facts.push(`1 KOIN is about ${formatUsdPrice(p.koinUsd.price)} in the A Few Pools and KoinDX dollar pools.${p.koinUsd.thin ? ' There is little money in them, so treat dollar values as rough.' : ''}`);
-  if (onMainnet && p.totals.usd === null) facts.push('The dollar value could not be read right now, so the value is in KOIN.');
+  if (onMainnet && p.totals.usd === null) facts.push(p.noDollars ?? 'The dollar value could not be read right now, so the value is in KOIN.');
   if (sellsForLess) facts.push('Selling pays less than the estimate, because a big sale lowers the price in a small pool. It counts one token at a time, each in its deepest pool.');
   facts.push(`Coins inside pools, staking or other contracts are not ${onMainnet ? 'in this estimate' : 'counted here'}.`);
   if (onMainnet && p.totals.uncounted) facts.push(`${p.totals.uncounted} token${p.totals.uncounted === 1 ? ' is' : 's are'} left out of the estimate. The table says why.`);

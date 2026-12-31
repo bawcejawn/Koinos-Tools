@@ -5,6 +5,7 @@
 import { PLAN_WORDS, summarizeWeek, validateWeek, verifiedPair, voteUrl } from '../lib/tools/this-week/src/this-week.js';
 import { countKinds, foldUpgrades, pickItems } from '../lib/tools/new-on-koinos/src/new-on-koinos.js';
 import { ageWords } from '../lib/tools/kit/src/age.js';
+import { DOLLARS_OK, NO_DOLLARS_WHY } from '../lib/tools/koin-usd-price/src/dollars.js';
 import { afpSwap, report } from '../assets/viewer.js';
 import { labelCells } from '../assets/stack-table.js';
 
@@ -83,7 +84,7 @@ function drawKoindx(k, verified, pairs, wait) {
   $('koindx').hidden = false;
   // Only a pair whose two tokens we know, held against a list that loaded, can be called "not on the list".
   const checked = (r) => Boolean(verified) && (Object.hasOwn(pairs ?? {}, r.id) || Boolean(r.t0 && r.t1));
-  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.`;
+  ui.koindxSum.textContent = `${usd(k.vol)} traded on KoinDX by its own count, ${day(k.from)} to ${day(k.to)}.${k.stale ? ' This is more than 3 days old.' : ''} Totals come from KoinDX's own pair list; swap buttons open A Few Pools, only for tokens on our verified list.${DOLLARS_OK ? '' : ` These dollar figures are KoinDX's, so treat them as a rough size. ${NO_DOLLARS_WHY}`}`;
   ui.koindx.replaceChildren(...(k.rows.length ? k.rows.slice(0, 5).map((r, i) => {
     const pair = verifiedPair(r, verified, pairs);
     const href = pair ? afpSwap(pair[0], pair[1]) : '';
@@ -139,7 +140,7 @@ async function load() {
       { value: num(w.tx), label: 'transactions' },
       { value: num(w.wallets), label: 'active wallets' },
       { value: w.fund ? String(w.fund.length) : 'Not read yet', label: 'open fund proposals' },
-      { value: w.koindx ? usd(w.koindx.vol) : (w.koindxWait ? w.koindxWait.short : 'Soon'), label: 'traded on KoinDX' },
+      { value: w.koindx ? usd(w.koindx.vol) : (w.koindxWait ? w.koindxWait.short : 'Soon'), label: DOLLARS_OK ? 'traded on KoinDX' : 'traded, by KoinDX\'s count' },
     ],
     says: [`${num(w.wallets)} wallet${w.wallets === 1 ? '' : 's'} sent ${num(w.tx)} transaction${w.tx === 1 ? '' : 's'}.`, w.peak ? `That is about ${num(w.perDay)} a day; the busiest day was ${dayOf(w.peak.day)}, with ${num(w.peak.tx)}.` : '', top ? `The busiest contract was ${top.label ? plainName(top.label) : short(top.id)}.` : '', next ? `"${next.title || 'Untitled'}" has the most Koinos Fund votes.` : ''].filter(Boolean).join(' '),
     mood: 'info',

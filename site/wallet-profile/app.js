@@ -6,7 +6,7 @@
 import { NETWORKS, createReader, formatUnits } from '../lib/tools/kit/src/chain-read.js';
 import { KOIN, VHP, profileActions, profileSentence, readProfile } from '../lib/tools/wallet-profile/src/wallet-profile.js';
 import { readHistoryPage } from '../lib/tools/wallet-history/src/history.js';
-import { readPortfolio, formatUsd } from '../lib/tools/portfolio/src/portfolio.js';
+import { readPortfolio, formatKoin, formatUsd } from '../lib/tools/portfolio/src/portfolio.js';
 import { splitSpam } from '../lib/tools/portfolio/src/spam.js';
 import { loadSiteFiles, reachableNode, readChainId } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { readPositions } from '../lib/tools/liquidity-positions/src/positions.js';
@@ -127,7 +127,8 @@ async function drawTokens(url, chainId, address) {
       ...(shown.length > rows.length ? [li(`and ${shown.length - rows.length} more`)] : []),
       ...(hidden.length ? [li(`🚫 ${hidden.length} junk or copied token${hidden.length === 1 ? '' : 's'} hidden: never trade or approve ${hidden.length === 1 ? 'it' : 'them'}.`)] : []));
     const usd = pf.totals?.usd;
-    $('tokens-status').textContent = typeof usd === 'number' && usd > 0 ? `Everything together: about ${formatUsd(usd)}.` : shown.length || hidden.length ? '' : 'No other tokens found.';
+    $('tokens-status').textContent = typeof usd === 'number' && usd > 0 ? `Everything together: about ${formatUsd(usd)}.`
+      : pf.noDollars && pf.totals.koin > 0n ? `Everything together: about ${formatKoin(pf.totals.koin)}. ${pf.noDollars}` : shown.length || hidden.length ? '' : 'No other tokens found.';
   } catch (e) {
     $('tokens-status').textContent = plainError(e, 'Other tokens did not load: ');
   }
@@ -137,7 +138,8 @@ function tokenLine(r) {
   const name = r.symbol ?? r.name ?? r.address ?? '?';
   const amount = typeof r.total === 'bigint' && Number.isInteger(r.decimals) ? nice(formatUnits(r.total, r.decimals)) : '';
   const usd = typeof r.usd === 'number' && r.usd > 0 ? ` (about ${formatUsd(r.usd)})` : '';
-  return `${name}: ${amount}${usd}`;
+  const koin = !usd && r.counted && r.koinValue > 0n ? ` (about ${formatKoin(r.koinValue)})` : '';
+  return `${name}: ${amount}${usd || koin}`;
 }
 
 async function drawPools(url, onMainnet, address) {

@@ -1,7 +1,7 @@
 # Portfolio
 
-Every token one or more Koinos wallets hold, added up, with what it is worth in KOIN and in US
-dollars, read from the chain itself. Read only: nothing here signs or sends anything, and no key is
+Every token one or more Koinos wallets hold, added up, with what it is worth in KOIN (and in
+US dollars when there is a sure price), read from the chain itself. Read only: nothing here signs or sends anything, and no key is
 used. Prices are a guide, not advice.
 
 - **Page:** https://koinos-tools.pages.dev/portfolio/ ([`site/portfolio/`](../../site/portfolio/))
@@ -13,7 +13,7 @@ used. Prices are a guide, not advice.
 | Which tokens | KOIN, VHP, vUSDT, vUSDC, vETH (mainnet), every token in the newest 1,000 history entries of each wallet (the [wallet scanner](../wallet-scanner/)'s `readActivity`), and any typed in | Says when history was cut short or the node keeps none |
 | Amounts | `balance_of` on each token, for each wallet, added up (up to 10 wallets, 60 tokens) | A token that cannot be read is named and left out of the total |
 | Value in KOIN | The token's KoinDX pool with KOIN, at its price now (the [swap and quote](../swap-quote/) reader) | Amber when selling all of it in that pool pays 5% or more less; amber when the pool holds under 10,000 KOIN |
-| Value in dollars | KOIN's price from the KOIN/vUSDT and KOIN/vUSDC pools, weighted by the money in each (the [fair price](../twap-price/) tool's weighted median); vUSDT and vUSDC count as $1 (bridged 1:1) | Says when the dollar pools hold little money |
+| Value in dollars | KOIN's price from the KOIN/vUSDT and KOIN/vUSDC pools, weighted by the money in each (the [fair price](../twap-price/) tool's weighted median); vUSDT and vUSDC count as $1. **Off now** while the bridge that made them is paused: [the dollar switch](../koin-usd-price/src/dollars.js) | `noDollars` says why there is no dollar value; else, says when the dollar pools hold little money |
 | Copies | Matched by address with the [verified token list](../token-list/) | Red, never counted |
 | Not verified | Counted | Grey: its price comes from a pool anyone can make |
 
