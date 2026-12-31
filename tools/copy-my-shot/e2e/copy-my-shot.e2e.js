@@ -69,7 +69,7 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#dare');
     await page.waitForSelector('#dare-status:has-text("Copied")');
     assert.equal(await page.textContent('#dare-number'), '2 bounces');
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `Off the left wall and roof, and in. Copy my shot: ${dare(GOOD)}`);
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `Off the left wall and roof, and in. You get five balls. Copy my shot: ${dare(GOOD)}`);
     await page.click('button:has-text("Make a trickier one")');
     assert.equal(await page.isVisible('#dare'), true, 'the good shot can still be sent');
     await page.click('#court');
@@ -100,6 +100,15 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.textContent('#sub'), 'You 2, friend 1');
     assert.equal(await page.isVisible('#today'), false);
     assert.equal(await page.isVisible('#balls'), false);
+    // what goes back to the friend says which ball copied theirs
+    let reply = null;
+    for (let x = -60; x <= 60 && !reply; x += 3) for (let y = 40; y <= 80 && !reply; y += 5) { const p = E.cleanPull(x, y); if (p && E.play(1, p).made) reply = p; }
+    await shoot(reply);
+    await page.waitForSelector('#dare:visible', { timeout: 20_000 });
+    await page.click('#dare');
+    const words = await page.inputValue('#dare-words');
+    assert.ok(words.startsWith('I copied yours on ball 2. '), words);
+    assert.ok(words.endsWith(dare(reply, 2, 1, 1)), words);
     await close();
   });
 
@@ -183,7 +192,7 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     assert.ok(d.x >= 0 && d.x + d.width <= c.x && c.x + c.width <= 320, 'both buttons fit side by side');
     await page.click('#dare');
     await page.waitForSelector('#dare-words:not([hidden])'); // no share sheet and no clipboard: the words to copy by hand
-    assert.equal(await page.inputValue('#dare-words'), `Off the left wall and roof, and in. Copy my shot: ${dare(GOOD)}`);
+    assert.equal(await page.inputValue('#dare-words'), `Off the left wall and roof, and in. You get five balls. Copy my shot: ${dare(GOOD)}`);
     await close();
   });
 

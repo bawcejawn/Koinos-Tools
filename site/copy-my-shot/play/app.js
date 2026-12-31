@@ -29,6 +29,7 @@ function whoosh(from, to, volume, seconds) {
 
 // ---- the game
 let court = 0, dare = null;                // dare: the shot to copy, with its route and path
+let copied = 0;                             // the ball that copied this friend's last shot, for the words I send back
 let me = 0, you = 0;                        // the match with this friend: my points and theirs
 let streak = 0, zoom = 1, crowd = 0, pops = [], shards = [], marks = []; // marks: where the finger was in the last moments
 let phase = 'aim';                          // watch, aim, fly, rest, over
@@ -77,7 +78,7 @@ function setUp(nextCourt) {
 }
 function accept(d, daily = false) {
   const s = E.play(d.court, d.pull);
-  dare = { ...d, daily, route: s.route, rim: s.rim, hits: s.hits }; court = d.court; made = null; tries = 0; old = []; friend = pathOf(d.court, d.pull);
+  dare = { ...d, daily, route: s.route, rim: s.rim, hits: s.hits }; court = d.court; made = null; tries = 0; copied = 0; old = []; friend = pathOf(d.court, d.pull);
   [me, you] = daily ? [0, 0] : [d.you, d.me]; // the sender's points are written first
   ui.close(); showBalls(); watch();
 }
@@ -138,7 +139,7 @@ function finish(won) {
   }
   // One dare, one point. Five more balls play for the same point again.
   const [mine, theirs] = won ? [dare.you + 1, dare.me] : [dare.you, dare.me + 1], over = Math.max(mine, theirs) >= E.WIN;
-  const on = () => { [me, you] = over ? [0, 0] : [mine, theirs]; setUp(court + 1); };
+  const on = () => { copied = won ? tries : 0; [me, you] = over ? [0, 0] : [mine, theirs]; setUp(court + 1); };
   ui.result({
     title: over ? (won ? 'You win the match!' : 'They win the match') : won ? 'You copied it!' : 'They got you',
     score: `You ${mine}, friend ${theirs}`,
@@ -169,7 +170,9 @@ function picture(shot) {
 }
 
 // ---- sending
-const message = (shot, text = `${E.words(shot.route, shot.rim)}. Copy my shot:`) => ({ text, link: dareLink(...E.shotFields(shot)), sent: 'Sent? Now see if they can copy it.' });
+const TAUNT = { Easy: 'You get five balls.', Hard: 'Five balls won’t be enough.', Brutal: 'Nobody copies this one.' };
+const taunt = (shot) => `${copied && me + you ? `I copied yours on ball ${copied}. ` : ''}${E.words(shot.route, shot.rim)}. ${TAUNT[shot.hard] ?? TAUNT.Easy} Copy my shot:`;
+const message = (shot, text = taunt(shot)) => ({ text, link: dareLink(...E.shotFields(shot)), sent: 'Sent? Now see if they can copy it.' });
 $('dare').onclick = () => {
   if (!made) return;
   const shot = made, n = shot.route.length;

@@ -19,8 +19,8 @@ await page.waitForFunction(() => document.querySelectorAll('#path .yes').length 
 await page.waitForTimeout(60);
 const game = (await page.locator('#c').screenshot()).toString('base64');
 const card = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-await card.setContent(`<style>body{margin:0;height:630px;overflow:hidden;background:#b5541a;color:#fff;font:700 96px/1 Rubik,Arial Black,Arial,sans-serif}
-div{padding:120px 0 0 60px;width:600px}p{font-size:46px;line-height:1.2;margin:28px 0 0;color:#ffd23f}img{position:absolute;right:0;top:-105px;width:590px}</style>
+await card.setContent(`<style>body{margin:0;height:630px;overflow:hidden;background:#b8324a;color:#fff;font:700 96px/1 Rubik,Arial Black,Arial,sans-serif}
+div{padding:120px 0 0 60px;width:600px}p{font-size:46px;line-height:1.2;margin:28px 0 0;color:#ffd23f}img{position:absolute;right:-6px;top:-105px;width:606px;clip-path:inset(0 0 0 14px)}</style>
 <div>Can you copy my shot?<p>Same bounces.<br>Five balls.</p></div><img src="data:image/png;base64,${game}">`);
 await card.waitForTimeout(300);
 await card.screenshot({ path: path('site/copy-my-shot/share.png') });
