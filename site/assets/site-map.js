@@ -759,5 +759,13 @@ export const TOOLS = [
   "icon": "🎆",
   "tagline": "One tap. How big a chain can you start?",
   "category": "play"
+ },
+ {
+  "id": "add-a-beat",
+  "page": "add-a-beat",
+  "name": "Add a Beat",
+  "icon": "🥁",
+  "tagline": "Tap a rhythm, pass it on, build a song together",
+  "category": "play"
  }
 ];

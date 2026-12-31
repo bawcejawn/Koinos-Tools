@@ -1,0 +1,16 @@
+# Add a Beat
+
+## Item 176: Add a Beat
+
+**Real-world use.** Something to make with friends who have never used Koinos: tap your part, pass the song on, and wait to
+hear what comes back.
+
+**What exists (checked 2026-12-31).** Loop makers and music toys are an old idea. We know of none in the Koinos community, and none
+that we copied from. All code, drawings, chords and sounds are our own.
+
+**How it is built.** A song is a mood, a made-up name and up to six layers. A layer is one instrument and which of its four pads
+play on 32 steps. The whole song fits in the link (`tools/add-a-beat/src/song.js`, at most 166 letters), so there is no server.
+Three rules make a beginner sound good: taps move to the beat, pads play notes of the chord sounding at that moment, and a layer
+keeps only its newest taps. The sounds (`synth.js`) are made from waves and noise with Web Audio; a test measures how loud each one
+is, because a computer can't tell whether it is pretty. It uses the parts all games to send share ([how](../dare-games.md)), with an
+audio clock of its own: with the sound off the song must go on in silence.

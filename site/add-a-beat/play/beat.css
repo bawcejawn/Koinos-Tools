@@ -1,0 +1,61 @@
+/* Add a Beat: a full-screen game on the shared frame (assets/dare.css). The record is drawn on the canvas; the pads and
+   buttons are real buttons. */
+body { --ink: #2a1252; --field: #b8432b; --deep: #8c2d1a; font-weight: 700; transition: background .5s; }
+body[data-mood="night"] { --field: #2b2470; --deep: #1c1650; }
+body[data-mood="bounce"] { --field: #0b625c; --deep: #074641; }
+body[data-mood="dream"] { --field: #7c3170; --deep: #5b1f52; }
+button { font: 700 1rem/1.2 Rubik, system-ui, sans-serif }
+#cheer { font-weight: 700; position: fixed; left: 0; right: 0; top: 58px; margin: 0; text-align: center; font-size: 34px; line-height: 1; pointer-events: none; opacity: 0; z-index: 2; text-shadow: 0 3px 0 #0005 }
+#cheer.go { animation: cheer .8s }
+@keyframes cheer { 0% { opacity: 0; transform: scale(.5) } 20% { opacity: 1; transform: scale(1.15) } 60% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-14px) } }
+main { position: fixed; inset: auto 0 0; height: 50%; padding: 0 14px 14px; display: grid; align-items: end; justify-items: center }
+section { width: min(100%, 440px); text-align: center }
+h1 { margin: 0; font-size: clamp(42px, 13vw, 62px); line-height: 1; text-shadow: 0 4px 0 #0004 }
+#lead { margin: 10px auto 16px; font-size: 19px; line-height: 1.3; max-width: 20em }
+.small { margin: 10px 0 0; font-size: 15px; opacity: .9 }
+button { cursor: pointer; border: 0; color: inherit }
+.big { display: block; width: 100%; min-height: 62px; border-radius: 20px; font-size: 26px; background: #ffc42e; color: #3a1a05; box-shadow: 0 6px 0 #a8720a }
+.big:active { transform: translateY(5px); box-shadow: 0 1px 0 #a8720a }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
+
+#play { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px }
+#turn { margin: 0; font-size: 21px; line-height: 1.15 }
+#time { height: 8px; border-radius: 4px; background: #0003; overflow: hidden }
+#bar { display: block; height: 100%; width: 0; background: #fff; border-radius: 4px }
+#pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0 }
+#pads button {
+  position: relative; border-radius: 24px; background: var(--c); color: #2a1030; font-size: 20px; padding: 0; min-height: 0;
+  box-shadow: inset 0 -8px 0 #0003; touch-action: none; display: grid; place-content: center; justify-items: center; gap: 2px; overflow: hidden;
+}
+#pads button.hit { animation: hit .22s }
+@keyframes hit { 0% { transform: scale(.9); filter: brightness(1.35) } 60% { transform: scale(1.04) } }
+#pads.invite button.beat { animation: beat .3s }
+@keyframes beat { 30% { transform: scale(1.05); filter: brightness(1.2) } }
+.face { width: 64px; height: 38px; display: block }
+.face .mouth { transform-origin: 32px 27px; transition: transform .16s }
+.hit .face .mouth { transform: scaleY(3.2); transition: none }
+#tools { display: flex; gap: 8px }
+#tools button { flex: 1 1 0; min-height: 44px; border-radius: 14px; background: rgb(0 0 0 / .25); padding: 4px 8px }
+#tools button:disabled { opacity: .5; cursor: default }
+
+/* The card sits at the bottom, so the record keeps dancing above it. Its small buttons share one row. */
+.dare-over { background: none; pointer-events: none }
+.dare-card { margin: auto auto 0; display: flex; flex-wrap: wrap; gap: 0 8px; width: min(100%, 440px); padding: 16px 16px 8px; pointer-events: auto }
+.dare-card > * { flex: 1 0 100% }
+.dare-card .dare-button:not(.is-main) { flex: 1 1 0; min-height: 46px; font-size: 1rem; padding: 4px }
+.dare-under { margin: 2px 0 4px }
+.dare-status { margin: 6px 0 0 }
+.dare-more { padding: 4px }
+
+@media (min-aspect-ratio: 1/1) {
+  main { inset: 0 0 0 50%; height: auto; align-items: center; padding: 60px 24px 20px }
+  #play { height: min(100%, 520px) }
+  .dare-over { left: 50% }
+  .dare-card { margin: auto }
+  #cheer { right: 50% }
+}
+@media (max-height: 640px) and (max-aspect-ratio: 1/1) {
+  #lead { font-size: 17px; margin: 6px auto 10px } .face { height: 28px } #pads button { font-size: 17px; border-radius: 18px }
+}
+@media (max-height: 460px) { main { padding-top: 12px } .face { display: none } }
+@media (prefers-reduced-motion: reduce) { #cheer.go, #pads button { animation: none !important } #cheer.go { opacity: 1 } }

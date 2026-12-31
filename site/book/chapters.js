@@ -844,6 +844,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['chain-pop'],
       },
+      {
+        id: 'add-a-beat',
+        text: 'Sam taps a drum. Boom, boom, clap! Then Sam sends the song to a friend, who adds a tune on top. Now it is their song.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['add-a-beat'],
+      },
     ],
   },
   {

@@ -6,8 +6,7 @@
   "buildOrder": [
     "think-alike",
     "copy-my-shot",
-    "merge-rush",
-    "add-a-beat"
+    "merge-rush"
   ],
   "tools": [
     {
@@ -2052,9 +2051,9 @@
       "tagline": "Tap a rhythm, pass it on, build a song together",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up.",
-      "page": null
+      "page": "add-a-beat"
     }
   ]
 }

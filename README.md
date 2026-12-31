@@ -198,7 +198,7 @@ already has, and link to it or build on it rather than copy it.
 | 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. | Play | tool | planned |
 | 165 | 174 | Copy My Shot: flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up. | Play | tool | planned |
 | 166 | 175 | Merge Rush: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. | Play | tool | planned |
-| 167 | 176 | Add a Beat: tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up. | Play | tool | planned |
+| 167 | 176 | Add a Beat: tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/add-a-beat/), [code](tools/add-a-beat/) | Play | tool | live |
 
 ### Build order
 
@@ -210,7 +210,6 @@ including the contracts they need on mainnet. The build order is empty.
 1. 💞 Think Alike (#173)
 2. 🏀 Copy My Shot (#174)
 3. 💎 Merge Rush (#175)
-4. 🥁 Add a Beat (#176)
 
 The same list drives the website and its [table of contents](https://koinos-tools.pages.dev/contents/): it lives in [`site/tools.json`](site/tools.json), and a test
 checks that this table and that file agree (order, number, group and status). Every planned item is

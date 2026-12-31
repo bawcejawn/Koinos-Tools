@@ -101,6 +101,7 @@ export const WORDS = Object.freeze({
   'wallet-profile': 'look up a wallet address lookup who is this wallet explorer account search address',
   'dao-wallet': 'dao wallet a shared that pays out what holders vote for',
   'chain-pop': 'chain pop game one tap dots bubbles chain reaction challenge dare a friend beat my score fun',
+  'add-a-beat': 'add a beat music game song maker drums bass tap rhythm beat maker loop with friends send a song fun',
 });
 
 // Little words that say nothing about which tool ("koinos" is in every one).
