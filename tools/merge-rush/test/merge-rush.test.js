@@ -41,9 +41,10 @@ test('the same board and drops give the same game; another board gives other gem
 });
 
 test('the score of a known game never changes, so dares already sent stay fair', () => {
-  const drops = Array.from({ length: 80 }, (_, i) => [i * 45, 20 + (i * 97) % 320]);
-  const g = E.replay('k3x9a', drops, rng);
-  assert.deepEqual([g.score, g.joins, g.bestChain, g.biggest], [9480,74,5,7]);
+  let i = 0;
+  const { g } = play('k3x9a', 45, () => 20 + (i++ * 97) % 320);
+  assert.equal(E.replay('k3x9a', g.drops, rng).score, g.score);
+  assert.deepEqual([g.score, g.joins, g.bestChain, g.biggest, g.pulls], [5565, 69, 3, 7, 2]);
 });
 
 test('only math that every browser does the same way', () => {
@@ -118,6 +119,77 @@ test('any drops at all: the game ends on time, gems stay in the tray, the score 
     for (const o of g.gems) assert.ok(o.x >= o.r - 0.5 && o.x <= E.W - o.r + 0.5 && o.y <= E.H - o.r + 0.5 && Number.isFinite(o.y));
     assert.ok(Number.isInteger(g.score) && g.score % 5 === 0 && g.score > 0 && g.score < E.MOST / 5);
   }
+});
+
+test('the rush meter: chains fill it faster, a full one turns the magnet on, a spill empties it', () => {
+  const one = tray([0, 100, 570], [0, 134, 570]);
+  run(one, 60);
+  assert.equal(one.meter, 1);
+  const two = tray([0, 100, 570], [0, 134, 570], [1, 80, 520]);
+  run(two, 90);
+  assert.equal(two.meter, 1 + 3);
+  two.meter = two.need;
+  assert.equal(E.step(two)[0].type, 'magnet');
+  assert.ok(E.pulling(two));
+  assert.deepEqual([two.meter, two.pulls], [0, 1]);
+  assert.ok(two.need > E.METER, 'the next one takes more');
+  run(two, E.PULL);
+  assert.equal(E.pulling(two), false);
+  const full = E.newGame('k3x9a', rng);
+  let most = 0;
+  while (!full.spills) { E.drop(full, 180); E.step(full); most = Math.max(most, full.meter); assert.ok(!full.done); }
+  assert.ok(most > 0);
+  assert.equal(full.meter, 0);
+});
+
+test('the magnet joins small gems from across the tray, leaves big ones, and never spills', () => {
+  const far = () => tray([1, 30, 560], [1, 330, 560]);
+  const off = far();
+  assert.deepEqual(run(off, E.PULL), []);
+  const on = far();
+  on.meter = on.need;
+  const seen = run(on, E.PULL);
+  assert.deepEqual(seen.map((e) => e.type), ['magnet', 'join']);
+  assert.equal(on.meter, 0, 'its own joins do not fill the meter');
+  const big = tray([5, 70, 520], [5, 290, 520]);
+  big.meter = big.need;
+  assert.deepEqual(run(big, E.PULL).map((e) => e.type), ['magnet']);
+  for (let k = 0; k < 8; k += 1) {
+    const g = E.newGame(`m${k}`, rng), next = rng(`n${k}`);
+    while (!g.done) {
+      E.drop(g, next() * E.W);
+      const pulled = E.pulling(g), list = E.step(g);
+      if (E.pulling(g)) {
+        assert.ok(!list.some((e) => e.type === 'spill'));
+        assert.ok(g.gems.every((o) => o.high === 0));
+        if (pulled) assert.ok(list.every((e) => !e.chain || e.chain <= 2));
+      }
+    }
+    assert.ok(g.pulls >= 1 && g.pulls <= 8, `${g.pulls} magnets`);
+  }
+});
+
+test('the pace: noted every five seconds, fits a link, and comes back the same', () => {
+  const { g } = play('k3x9a', 40, anywhere('a'));
+  assert.equal(g.pace.length, 12);
+  assert.equal(g.pace.at(-1) + g.bonus, g.score);
+  const text = E.paceText(g);
+  assert.match(text, /^[0-9a-z]{36}$/);
+  const pace = E.readPace(text);
+  assert.deepEqual(pace, g.pace);
+  assert.equal(E.friendAt(pace, 0), 0);
+  pace.forEach((n, i) => assert.equal(E.friendAt(pace, (i + 1) * 300), n));
+  assert.equal(E.friendAt([100, 200, ...Array(10).fill(200)], 450), 150, 'halfway between two notes');
+  for (const bad of [undefined, '', text.slice(1), `${text}0`, text.toUpperCase().replace(/^./, 'A'), `${text.slice(1)}-`]) assert.equal(E.readPace(bad), null);
+});
+
+test('every score has a name, and all but the last a next one', () => {
+  assert.deepEqual(E.rankOf(0), { name: 'Pebble finder', from: 0, next: E.RANKS[1] });
+  E.RANKS.forEach(([from, name], i) => {
+    assert.equal(E.rankOf(from).name, name);
+    if (i) assert.equal(E.rankOf(from - 5).name, E.RANKS[i - 1][1]);
+  });
+  assert.equal(E.rankOf(E.MOST).next, null);
 });
 
 test('a place outside the tray lands inside it; nonsense is no drop', () => {

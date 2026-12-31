@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { watchPage } from '../../kit/testing/pretend-node.js';
-import { dareHash, readScoreDare } from '../../../site/assets/dare.js';
+import { dareHash, readDare } from '../../../site/assets/dare.js';
+import { readPace } from '../src/merge-rush.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PHONE = { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true };
+const SLOW = Array.from({ length: 12 }, () => '001').join(''); // a friend who had 5 points all along
 const CARD = '#dare-over:not([hidden])';
 const number = async (page) => Number((await page.textContent('#dare-number')).replace(/\D/g, ''));
 
@@ -44,6 +46,9 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     }
   }
 
+  /** The score line, written down each time it changes. */
+  const follow = (page) => page.evaluate(() => { window.lines = []; new MutationObserver(() => window.lines.push(document.querySelector('#dare-score').innerText)).observe(document.querySelector('#dare-score'), { childList: true, characterData: true, subtree: true }); });
+
   // Each part has a browser window of its own, so they run side by side.
   const parts = [];
   parts.push(t.test('a phone: a whole game by touch, then dare a friend, who gets the same gems and sends it back', async () => {
@@ -56,20 +61,26 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     const score = await number(page);
     assert.ok(score > 500, String(score));
     assert.equal(await page.textContent('#dare-result'), 'Your best yet!');
-    assert.match(await page.textContent('.dare-rows'), /Biggest gem.*Joins.*Longest chain/);
+    assert.match(await page.textContent('.dare-rows'), / to .*Biggest gem.*Longest chain/, 'the next rank, the biggest gem and the longest chain');
     await page.evaluate(() => { navigator.share = undefined; });
     await page.click('#dare-send');
     await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
     const words = await page.evaluate(() => navigator.clipboard.readText());
     const link = new URL(words.match(/https?:\S+$/)[0]);
     assert.equal(link.pathname, '/merge-rush/play/');
-    assert.equal(readScoreDare(link.hash, 999_999).score, score);
+    const [board, sent, pace] = readDare(link.hash);
+    assert.equal(Number(sent), score);
+    const noted = readPace(pace);
+    assert.ok(noted.at(-1) > 0 && noted.at(-1) <= score, 'the link holds how the score grew');
     clean();
     await context.close();
 
-    const friend = await open(PHONE, dareHash(readScoreDare(link.hash, 999_999).board, 5).replace(/^/, '#'));
-    assert.match(await friend.page.textContent('#dare-hint'), /Beat 5.*same gems/);
+    const friend = await open(PHONE, `#${dareHash(board, 5, SLOW)}`);
+    assert.match(await friend.page.textContent('#dare-hint'), /Beat 5.*Same gems/);
+    assert.match(await friend.page.textContent('#dare-score'), /Friend 0/, 'their score runs along');
+    await follow(friend.page);
     await playOn(friend.page, (x, y) => friend.page.touchscreen.tap(x, y));
+    assert.ok((await friend.page.evaluate(() => window.lines)).some((l) => /Friend 5$/.test(l)), 'and climbs as theirs did');
     assert.equal(await friend.page.textContent('#dare-result'), 'You beat 5!');
     assert.equal(await friend.page.textContent('.dare-button.is-main'), 'Send it back');
     await friend.page.getByText('Same gems again').click();
@@ -77,6 +88,22 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     await friend.page.waitForSelector(CARD, { state: 'detached' });
     friend.clean();
     await friend.context.close();
+  }));
+
+  parts.push(t.test('links that are odd: a broken pace is a normal game, a board of its own colour each time', async () => {
+    const { page, context, clean } = await open(PHONE, `#${dareHash('k3x9a', 700, 'not-a-pace')}`);
+    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    const table = () => page.evaluate(() => document.body.style.getPropertyValue('--field'));
+    const seen = new Set();
+    for (const board of ['aaaaa', 'bbbbb', 'ccccc', 'ddddd', 'eeeee', 'fffff']) {
+      await page.evaluate((h) => { location.hash = h; }, dareHash(board, 700));
+      await page.waitForFunction(() => /Beat 700/.test(document.querySelector('#dare-hint').textContent));
+      await page.waitForTimeout(50);
+      seen.add(await table());
+    }
+    assert.ok(seen.size >= 2, 'the table changes with the board');
+    clean();
+    await context.close();
   }));
 
   parts.push(t.test('small screen, less motion, losing: Try again is the filled button, and all of it can be reached', async () => {

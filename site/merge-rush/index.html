@@ -37,12 +37,12 @@
       <section class="what">
         <h2>What it is</h2>
         <p>Drop gems into a tray for 60 seconds. Two that match join into a bigger one, and one join can set off the next.
-          Bigger gems and longer chains score more.</p>
+          Joins fill the rush meter, and a full meter turns on a magnet that pulls the small gems together.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
         <p>It is a game you can send to anyone. Your friend taps the link and is playing, with the same gems in the same
-          order, so only skill makes the difference.</p>
+          order, and your score runs next to theirs while they play.</p>
         <p class="example"><strong>Example:</strong> you score 9,200, press <strong>Dare a friend</strong>, and send the link to
           your brother. He gets 9,650 and sends it back.</p>
       </section>
@@ -52,6 +52,7 @@
     <ol class="steps">
       <li>Press <strong>Play</strong>.</li>
       <li>Slide to aim and let go to drop a gem on one that matches. A star joins with any gem.</li>
+      <li>Fill the bar at the top to turn on the magnet.</li>
       <li>Hurry at the end: the last 10 seconds count double.</li>
       <li>Press <strong>Dare a friend</strong> to send them the same gems and your score.</li>
     </ol>
@@ -79,11 +80,14 @@ console.log(game.score, game.joins);</pre></div>
       <ul>
         <li>The game moves in fixed steps, 60 a second, and uses only math that every browser does the same way. So the same
           gems and the same drops give the same score on every phone.</li>
-        <li>A dare link holds the name of the board and your score after the #, which browsers never send to a server. The
+        <li>A dare link holds the name of the board, your score and how it grew, after the #, which browsers never send to a server. The
           score is only what the link says, so it is for fun, not for prizes.</li>
         <li>Eight gems, small to large. Two Diamonds burst for 1,000 points. A join by a gem that was itself joined less than a
           second ago makes a chain, and the points are multiplied by its length, up to 9.</li>
-        <li>Gems resting above the dashed line spill: the small ones crack, it costs up to 500 points, and you wait two seconds.</li>
+        <li>Joins fill the rush meter, chains faster. When it is full, a magnet pulls matching small gems together for four
+          seconds. Chains it makes count double at most, so careful play still wins. Each magnet takes a little more than the last.</li>
+        <li>Gems resting above the dashed line spill: the small ones crack, it costs up to 500 points and the rush meter, and
+          you wait two seconds. Never while the magnet is on.</li>
         <li>Nothing is counted, read from a node, signed or sent.</li>
       </ul>
       <h3>What already exists</h3>

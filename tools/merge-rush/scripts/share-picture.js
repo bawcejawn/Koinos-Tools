@@ -12,9 +12,9 @@ const server = createSiteServer(path('site/'));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 420, height: 690 }, deviceScaleFactor: 2 });
-// Six times as fast, with a drop now and then, stopped before the last ten seconds.
+// A board with the yellow table, like the picture around it. Six times as fast, with a drop now and then, stopped before the last ten seconds.
 await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => real((ms) => f(ms * 6)); });
-await page.goto(`http://127.0.0.1:${server.address().port}/merge-rush/play/#${dareHash('k3x9a', 9200)}`);
+await page.goto(`http://127.0.0.1:${server.address().port}/merge-rush/play/#${dareHash('gem00', 9200)}`);
 await page.waitForTimeout(400);
 for (let i = 0; i < 52; i += 1) { await page.mouse.click(40 + ((i * 97) % 340), 400); await page.waitForTimeout(100); }
 const game = (await page.locator('#board').screenshot()).toString('base64');
