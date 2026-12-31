@@ -8,42 +8,44 @@
 
 /* --cat and --cat-d: the colour and its shaded side. --cat-on: words on it. --cat-sun: the filled part of a drawing on it.
    --accent, --soft, --line: the same colour for words, pale boxes and edges. tests/look.test.js checks each pair. */
-:root, [data-cat="see"] { --cat: #5b3cc4; --cat-d: #472ca6; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #5b3cc4; --soft: #eae6f7; --line: #cec4ed; }
-[data-cat="pay"] { --cat: #8a37b5; --cat-d: #6f2895; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #8a37b5; --soft: #f0e5f5; --line: #dcc3e9; }
-[data-cat="mana"] { --cat: #ff9466; --cat-d: #f57e4b; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #af3c0a; --soft: #ffe7dd; --line: #ffcab2; }
-[data-cat="safe"] { --cat: #1f68c9; --cat-d: #1854a6; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #1c5eb5; --soft: #e2ebf8; --line: #bcd2ef; }
-[data-cat="check"] { --cat: #157a4b; --cat-d: #0e6139; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #136e43; --soft: #e1eee8; --line: #b9d7c9; }
-[data-cat="price"] { --cat: #7fdcc8; --cat-d: #62c9b3; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #0c7463; --soft: #e3f7f3; --line: #bfeee4; }
-[data-cat="token"] { --cat: #c23271; --cat-d: #a0245a; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #af2e66; --soft: #f7e4ed; --line: #edc2d4; }
-[data-cat="group"] { --cat: #b23a34; --cat-d: #942b26; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #a93731; --soft: #f5e5e5; --line: #e8c4c2; }
-[data-cat="news"] { --cat: #0a5c9f; --cat-d: #074a82; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #0a5c9f; --soft: #dfeaf3; --line: #b6cee2; }
-[data-cat="games"] { --cat: #2b2760; --cat-d: #1c1945; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #2b2760; --soft: #e7e7f4; --line: #c9c7e5; }
-[data-cat="learn"] { --cat: #ffc83d; --cat-d: #f5b21c; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #8a5a00; --soft: #fff3d4; --line: #ffe49e; }
-[data-cat="build"] { --cat: #3b5366; --cat-d: #2b4051; --cat-on: #ffffff; --cat-sun: #ffc83d; --accent: #3b5366; --soft: #e6e9eb; --line: #c4cbd1; }
+:root, [data-cat="see"] { --cat: #5641af; --cat-d: #423193; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #5641af; --soft: #eae6f5; --line: #cdc5e8; }
+[data-cat="pay"] { --cat: #7b4799; --cat-d: #62367d; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #7b4799; --soft: #efe6f3; --line: #dac5e5; }
+[data-cat="mana"] { --cat: #f5a17e; --cat-d: #ea8d67; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #9c4627; --soft: #fce8df; --line: #f9ccb8; }
+[data-cat="safe"] { --cat: #2c66b6; --cat-d: #225295; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #275ba3; --soft: #e3ebf6; --line: #bfd2ea; }
+[data-cat="check"] { --cat: #29734c; --cat-d: #1e5b39; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #246743; --soft: #e2ede8; --line: #bcd6ca; }
+[data-cat="price"] { --cat: #96ddcd; --cat-d: #7ccab8; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #296d5f; --soft: #e5f6f3; --line: #c5ece4; }
+[data-cat="token"] { --cat: #aa486d; --cat-d: #8b3757; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #994162; --soft: #f5e5ed; --line: #e9c4d3; }
+[data-cat="group"] { --cat: #9f453d; --cat-d: #83352e; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #97413a; --soft: #f3e6e6; --line: #e4c6c4; }
+[data-cat="news"] { --cat: #1d5890; --cat-d: #164675; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #1d5890; --soft: #e0eaf1; --line: #b9cdde; }
+[data-cat="games"] { --cat: #282654; --cat-d: #19173b; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #282654; --soft: #e7e7f2; --line: #c9c8e1; }
+[data-cat="learn"] { --cat: #fbd06d; --cat-d: #f0bb5a; --cat-on: #1b1d3a; --cat-sun: #ffffff; --accent: #7f5922; --soft: #fdf3d9; --line: #fbe5aa; }
+[data-cat="build"] { --cat: #3b4e5e; --cat-d: #2a3c4a; --cat-on: #ffffff; --cat-sun: #fbd06d; --accent: #3b4e5e; --soft: #e6e9eb; --line: #c5cbd0; }
 @media (prefers-color-scheme: dark) {
-  :root, [data-cat="see"] { --accent: #a594df; --soft: #261e45; --line: #3f2c81; }
-  [data-cat="pay"] { --accent: #bf91d6; --soft: #311d41; --line: #5b2978; }
-  [data-cat="mana"] { --accent: #ff9466; --soft: #362622; --line: #7a4c3a; }
-  [data-cat="safe"] { --accent: #84ace1; --soft: #172946; --line: #1b4784; }
-  [data-cat="check"] { --accent: #7eb69c; --soft: #152d28; --line: #155239; }
-  [data-cat="price"] { --accent: #7fdcc8; --soft: #1f3134; --line: #3f6a64; }
-  [data-cat="token"] { --accent: #dd8eb1; --soft: #3f1c31; --line: #7d264f; }
-  [data-cat="group"] { --accent: #d5938f; --soft: #3b1e23; --line: #732b2b; }
-  [data-cat="news"] { --accent: #78a5ca; --soft: #12263c; --line: #0e406b; }
-  [data-cat="games"] { --accent: #a9a6dc; --soft: #22203e; --line: #353170; }
-  [data-cat="learn"] { --accent: #ffc83d; --soft: #352c1e; --line: #7a6229; }
-  [data-cat="build"] { --accent: #9fb0be; --soft: #1e242f; --line: #2c3a49; }
+  :root, [data-cat="see"] { --accent: #a496d6; --soft: #262040; --line: #3e3177; }
+  [data-cat="pay"] { --accent: #bb95cf; --soft: #301f3d; --line: #582f71; }
+  [data-cat="mana"] { --accent: #f59a74; --soft: #342723; --line: #764e3f; }
+  [data-cat="safe"] { --accent: #8aacd9; --soft: #1a2942; --line: #24487b; }
+  [data-cat="check"] { --accent: #85b49e; --soft: #192c28; --line: #21503b; }
+  [data-cat="price"] { --accent: #8dd9c8; --soft: #213133; --line: #456963; }
+  [data-cat="token"] { --accent: #d693b0; --soft: #3c1f30; --line: #772e4f; }
+  [data-cat="group"] { --accent: #cf9693; --soft: #382024; --line: #6d312f; }
+  [data-cat="news"] { --accent: #7fa4c4; --soft: #152639; --line: #194064; }
+  [data-cat="games"] { --accent: #a9a7d5; --soft: #22213a; --line: #353468; }
+  [data-cat="learn"] { --accent: #f8ca5f; --soft: #342c20; --line: #776335; }
+  [data-cat="build"] { --accent: #a1b0bc; --soft: #1f242d; --line: #2e3a47; }
 }
-:root { --bg: #ffffff; --card: #ffffff; --text: #1b1d3a; --muted: #565a78; --border: #d9dbe6; --quiet: #f3f4f9; --r: 10px; --r-card: 14px; --shade: linear-gradient(104deg, var(--cat) 64%, var(--cat-d) 64.1%); --edge: max(1.5rem, calc((100% - var(--page)) / 2 + 1.5rem)); }
+:root { --bg: #ffffff; --card: #ffffff; --text: #1b1d3a; --muted: #4a4e6b; --border: #d9dbe6; --quiet: #f3f4f9; --r: 10px; --r-card: 14px; --shade: linear-gradient(104deg, var(--cat) 64%, var(--cat-d) 64.1%); --edge: max(1.5rem, calc((100% - var(--page)) / 2 + 1.5rem)); --fs-xs: .875rem; --fs-sm: .95rem; }
 @media (prefers-color-scheme: dark) { :root { --bg: #15151d; --card: #1e1e29; --text: #f0f0f6; --muted: #b0b1c2; --border: #353647; --quiet: #1e1e29; } }
 /* --shade is worked out again wherever a category is set, so a card of another category gets its own colours. */
 [data-cat] { --shade: linear-gradient(104deg, var(--cat) 64%, var(--cat-d) 64.1%); }
 
 body { font-family: Rubik, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+small { font-size: max(.875rem, .85em); }
+::placeholder { color: var(--muted); opacity: 1; }
 h1, h2, h3 { line-height: 1.15; letter-spacing: -.012em; text-wrap: balance; }
 .sign { display: block; width: 1.6rem; height: 1.6rem; flex: none; }
 .sign-line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sign-fill { fill: var(--sun, #ffc83d); }
+.sign-fill { fill: var(--sun, #fbd06d); }
 
 /* ---- The bar at the top wears the page's colour ---- */
 .site-bar { background: var(--cat); color: var(--cat-on); border: 0; backdrop-filter: none; }
@@ -54,13 +56,13 @@ h1, h2, h3 { line-height: 1.15; letter-spacing: -.012em; text-wrap: balance; }
 .site-wallet details.wallet-bar > summary { background: #ffffff; color: #1b1d3a; }
 .site-wallet details.wallet-bar.connected > summary { color: #1b1d3a; }
 .wallet-icon .sign, .site-app-button .sign { width: 1.4rem; height: 1.4rem; }
-.wallet-icon { display: inline-block; vertical-align: middle; margin-right: .3rem; --sun: #ffc83d; }
+.wallet-icon { display: inline-block; vertical-align: middle; margin-right: .3rem; --sun: #fbd06d; }
 .site-app-button { display: inline-flex; align-items: center; gap: .3rem; }
 .site-bar :focus-visible { outline-color: var(--cat-on); }
 .site-bar :is(.mega-panel, .site-search-results, .site-app-panel, .wallet-panel) { color: var(--text); }
 .site-bar :is(.mega-panel, .site-search-results, .site-app-panel, .wallet-panel) :focus-visible { outline-color: var(--accent); }
 .site-search input { background: #ffffff; color: #1b1d3a; border-color: transparent; border-radius: var(--r); }
-.site-search input::placeholder { color: #565a78; opacity: 1; }
+.site-search input::placeholder { color: #4a4e6b; opacity: 1; }
 .site-menu-item .sign, .tb-card .sign, .more-card .sign { color: var(--accent); --sun: var(--cat); }
 .site-menu-item .sign { margin-top: .1rem; }
 
@@ -109,9 +111,9 @@ button:not(.secondary, .copy, .chip, .tb-tab, .site-menu-toggle, .how-link, .sit
    An example (.sample) wears the same panel, so it shows what the real answer will look like. */
 .answer-big { --p: var(--shade); --po: var(--cat-on); }
 .sample { --p: var(--cat); --po: var(--cat-on); }
-.good > .answer-big, .answer-big.good { --p: #157a4b; --po: #ffffff; }
-:is(.warn, .unsure, .maybe) > .answer-big, .answer-big:is(.warn, .unsure), .sample:has(> .sample-big.warn) { --p: #ffc83d; --po: #1b1d3a; }
-:is(.bad, .danger) > .answer-big, .answer-big:is(.bad, .danger), .sample:has(> .sample-big.bad) { --p: #c42a24; --po: #ffffff; }
+.good > .answer-big, .answer-big.good { --p: #29734c; --po: #ffffff; }
+:is(.warn, .unsure, .maybe) > .answer-big, .answer-big:is(.warn, .unsure), .sample:has(> .sample-big.warn) { --p: #fbd06d; --po: #1b1d3a; }
+:is(.bad, .danger) > .answer-big, .answer-big:is(.bad, .danger), .sample:has(> .sample-big.bad) { --p: #b23a31; --po: #ffffff; }
 .answer-big { background: var(--p); color: var(--po); padding: 1.1rem 1.3rem; border-radius: var(--r-card); margin: 0 0 .9rem; font-size: clamp(1.35rem, 4.6vw, 1.75rem); text-wrap: balance; }
 .answer-big a { color: inherit; }
 .sample:has(> .sample-tag + .sample-big) { padding: 0; overflow: hidden; }
@@ -136,9 +138,9 @@ figure.sample + :is(h2, h3), .try-it + :is(h2, h3), .tool-main > section + secti
 
 /* One tool, one touch: what people come to a page for gets a shape of its own. */
 /* Token report card: the grade as large as on a school report. */
-.report-head.answer { --p: #157a4b; --po: #ffffff; background: var(--p); color: var(--po); padding: 1.2rem 1.5rem; gap: 1.5rem; }
-.report-head.unsure { --p: #ffc83d; --po: #1b1d3a; }
-.report-head.danger { --p: #c42a24; }
+.report-head.answer { --p: #29734c; --po: #ffffff; background: var(--p); color: var(--po); padding: 1.2rem 1.5rem; gap: 1.5rem; }
+.report-head.unsure { --p: #fbd06d; --po: #1b1d3a; }
+.report-head.danger { --p: #b23a31; }
 .report-head :is(p, .hint) { color: inherit; }
 .report-head .who strong { font-size: var(--fs-xl); }
 .report-head .grade-letter { background: none; color: inherit; width: auto; height: auto; min-width: 5.5rem; font-size: clamp(6rem, 20vw, 9rem); line-height: .8; }
@@ -146,7 +148,7 @@ figure.sample + :is(h2, h3), .try-it + :is(h2, h3), .tool-main > section + secti
 .price-now { background: var(--shade); border-radius: var(--r-card); padding: 1.6rem 1rem 1.8rem; margin-bottom: 1.2rem; }
 .price-now :is(p, .hint, .price-big), .price-now.good .price-big, .price-now.unsure .price-big { color: var(--cat-on); }
 /* Mana calculator: a tank, filled as far as the wallet's Mana. */
-.answer > .answer-big.tank { --po: #1b1d3a; background: linear-gradient(0deg, #ff9466 var(--full), #ffd9c7 var(--full)); padding-block: 2.6rem 1.4rem; }
+.answer > .answer-big.tank { --po: #1b1d3a; background: linear-gradient(0deg, #f5a17e var(--full), #ffe0d1 var(--full)); padding-block: 2.6rem 1.4rem; }
 
 /* Tiles that ask what you came to do, with a drawing each. */
 .path-tile .path-icon .sign, .reason-pic .sign { width: 2.6rem; height: 2.6rem; color: var(--accent); --sun: var(--cat); }
@@ -166,10 +168,40 @@ button.chip[aria-pressed="true"], .koin-way[aria-selected="true"], .ww-answer[ar
 
 /* The other ways a page says its answer in one line. */
 .meaning, .safety-verdict { --p: var(--soft); --po: var(--text); background: var(--p); color: var(--po); border: 0; border-radius: var(--r-card); padding: 1rem 1.3rem; }
-.meaning-good, .safety-verdict.good { --p: #157a4b; --po: #ffffff; }
-.meaning-warn, .safety-verdict.warn { --p: #ffc83d; --po: #1b1d3a; }
-.meaning-bad, .safety-verdict.bad { --p: #c42a24; --po: #ffffff; }
+.meaning-good, .safety-verdict.good { --p: #29734c; --po: #ffffff; }
+.meaning-warn, .safety-verdict.warn { --p: #fbd06d; --po: #1b1d3a; }
+.meaning-bad, .safety-verdict.bad { --p: #b23a31; --po: #ffffff; }
 .meaning a { color: inherit; }
+/* A result (viewer.js report()): room between its parts and nothing smaller than the page's own text (Carl, 2026-12-31).
+   Inside a tinted answer box the words sit straight on the box, not in a second box of the same colour. */
+.report { gap: 1.2rem; }
+.report .stat-row { gap: .9rem; }
+.report .stat { padding: 1.1rem 1.3rem; gap: .35rem; align-content: start; }
+.report .stat-value { font-size: clamp(1.6rem, 5vw, 2.1rem); }
+.report .stat-label { font-size: 1rem; }
+.report .next-actions { gap: .7rem; }
+.report .meaning { line-height: 1.5; text-wrap: pretty; }
+.report > .meaning:first-child { font-size: clamp(1.15rem, 3.4vw, 1.3rem); }
+.answer:is(.report, :has(> .report)) { padding: 1.5rem; }
+.answer.report:has(> .answer-big:first-child) { padding-top: 0; }
+.answer.report > .answer-big:first-child { margin: 0 -1.5rem; }
+:is(.answer.report, .answer > .report) > .meaning-info { padding: 0; background: none; }
+.answer.report > p { margin: 0; }
+.answer.report > .hint, .answer > .report ~ .hint { font-size: 1rem; }
+.answer p { margin: .5rem 0; }
+.answer p.hint { font-size: 1rem; }
+.answer > :is(.actions, .save-row):not(:last-child) { margin-block: 1rem; }
+.report-facts { margin: 1.4rem 0 0; padding: 0 0 0 1.2rem; display: grid; gap: .5rem; line-height: 1.5; text-wrap: pretty; }
+.answer .report-facts > li { margin: 0; }
+.answer:is(.report, :has(> .report)) ~ :is(table, .spam-line) { margin-top: 1.6rem; }
+.answer:has(> .report) ~ :is(.notes, p) { font-size: 1rem; }
+@media (max-width: 480px) {
+  .answer:is(.report, :has(> .report)) { padding: 1.2rem 1rem; }
+  .answer.report:has(> .answer-big:first-child) { padding-top: 0; }
+  .answer.report > .answer-big:first-child { margin: 0 -1rem; }
+  .report .stat { padding: .9rem 1rem; }
+  .report .stat-row > :last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1; }
+}
 .safety-verdict { font-size: clamp(1.25rem, 4vw, 1.6rem); line-height: 1.25; text-wrap: balance; }
 .link-verdict { border: 0; background: var(--soft); border-radius: var(--r-card); padding: 1rem 1.3rem; }
 .link-verdict.good { background: var(--good-soft); }
@@ -201,11 +233,11 @@ ol.steps > li::before, ol.clicks > li::before { width: 2.5rem; height: 2.5rem; b
 .spot .go { display: inline-block; margin-top: .8rem; padding: .55rem 1rem; border-radius: var(--r); background: #ffffff; color: #1b1d3a; font-weight: 700; white-space: nowrap; }
 .spot:hover .go, .spot:focus-visible .go { text-decoration: underline; }
 .spot[data-cat] { --s: var(--cat); --sd: var(--cat-d); --so: var(--cat-on); }
-.s-book { --s: #ffc83d; --sd: #f5b21c; }
-.s-site-tour { --s: #86dccb; --sd: #68cab7; }
-.s-mana-sponsor { --s: #ff9466; --sd: #f57e4b; }
-.s-a-few-pools { --s: #0a5c9f; --sd: #074a82; --so: #ffffff; }
-.s-knode-games { --s: #2b2760; --sd: #1c1945; --so: #ffffff; }
+.s-book { --s: #fbd06d; --sd: #f0bb5a; }
+.s-site-tour { --s: #99decf; --sd: #7fcbbb; }
+.s-mana-sponsor { --s: #f5a17e; --sd: #ea8d67; }
+.s-a-few-pools { --s: #1d5890; --sd: #164675; --so: #ffffff; }
+.s-knode-games { --s: #282654; --sd: #19173b; --so: #ffffff; }
 .s-new-on-koinos { --s: #dcf3e5; --sd: #c3e8d2; }
 .s-token-grades { --s: #e9e4fb; --sd: #d8cff6; }
 .spot-pair { display: grid; gap: .9rem; grid-template-columns: 1fr 1fr; }
@@ -297,5 +329,10 @@ body.shell > footer { max-width: none; margin-top: 3rem; padding: 2rem var(--edg
   .guides .spot { grid-template-columns: 1fr; align-content: start; padding: 1.1rem 1rem; }
   .guides .spot > img { max-width: 120px; }
   .guides .spot p { display: none; }
+}
+/* A very small phone, or a page zoomed in a lot: nothing sticks out at the side. */
+@media (max-width: 350px) {
+  .site-wallet details.wallet-bar > summary { padding-inline: .5rem; }
+  .spot .go { white-space: normal; }
 }
 @media print { body > header:not(.site-bar), .spot, .cats a { background: none; color: #000; } }

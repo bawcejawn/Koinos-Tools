@@ -11,7 +11,7 @@ import { bytesToBase64url, base58Decode } from '../../upgrade-transparency/src/u
 import { buildKnowledge, encodeMessage } from '../../wallet-scanner/src/scanner.js';
 import { skipWaits } from '../../../tests/helpers/skip-waits.js';
 import {
-  KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatUsdShort, withCommas, formatUsd, formatUsdPrice,
+  KOIN, LIMITS, MAINNET, MAINNET_CHAIN_ID, THIN_KOIN, VHP, checkInput, findTokens, formatKoin, formatKoinShort, portfolioSays, formatUsdShort, withCommas, formatUsd, formatUsdPrice,
   readHoldings, readPortfolio, readPrices, revalue, valueHoldings,
 } from '../src/portfolio.js';
 
@@ -265,4 +265,24 @@ test('when the token list did not load, an unknown token counts for what selling
   assert.ok(lost.koinValue < 2_500n * E8, 'less than the pool price');
   assert.equal(lost.koinValue, lost.sellKoin);
   assert.equal(lost.koinValue, row({ status: 'unknown' }).koinValue);
+});
+
+test('the result is explained in a helpful way, never as a scare', () => {
+  const top = (symbol, koinValue) => ({ symbol, koinValue });
+  const says = (o) => portfolioSays({ onMainnet: true, tokens: 2, koin: 1000n * E8, ...o });
+  assert.equal(says({ top: top('KOIN', 999n * E8) }), "This is the estimated value of all the tokens in this wallet, at today's pool prices. Most of it (99.9%) is KOIN.");
+  assert.match(says({ top: top(null, 600n * E8), wallets: 2 }), /these 2 wallets.*Most of it \(60%\) is one token\.$/);
+  assert.match(says({ top: top('KOIN', 400n * E8) }), /It is spread over several tokens\.$/);
+  assert.match(says({ tokens: 1, top: top('KOIN', 1000n * E8) }), /at today's pool prices\.$/);
+  assert.match(says({ koin: 0n }), /None of them has a pool price yet/);
+  assert.match(says({ tokens: 0 }), /no tokens in this wallet/);
+  assert.match(says({ onMainnet: false }), /no prices/);
+  for (const o of [{ top: top('KOIN', 999n * E8) }, { koin: 0n }, { tokens: 0 }]) assert.doesNotMatch(says(o), /drop|lose|careful|risk/i);
+});
+
+test('big number tiles: KOIN amounts are short enough to read', () => {
+  assert.equal(formatKoinShort(12373343330000n), '123,733');
+  assert.equal(formatKoinShort(10004990000n), '100.05');
+  assert.equal(formatKoinShort(280000n), '0.0028');
+  assert.equal(formatKoinShort(0n), '0');
 });

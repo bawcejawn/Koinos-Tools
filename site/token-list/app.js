@@ -102,8 +102,8 @@ function show(kind, ...lines) {
 function nextSteps({ real = null, address = null }) {
   const swap = real && real.symbol !== 'KOIN' && AFP_TOKENS.includes(real.symbol);
   const steps = [
-    swap ? { label: `🔁 Swap the real ${real.symbol} on A Few Pools`, href: afpSwap('KOIN', real.symbol), primary: true } : null,
-    address ? { label: `📋 ${real ? `${real.symbol} report card` : 'See its report card'}`, href: `../token-report-card/?token=${encodeURIComponent(address)}`, primary: !swap } : null,
+    swap ? { label: `Swap the real ${real.symbol} on A Few Pools`, href: afpSwap('KOIN', real.symbol), primary: true } : null,
+    address ? { label: `${real ? `${real.symbol} report card` : 'See its report card'}`, href: `../token-report-card/?token=${encodeURIComponent(address)}`, primary: !swap } : null,
   ].filter(Boolean);
   return steps.length ? actions(steps) : null;
 }
@@ -137,7 +137,7 @@ async function check(list, text) {
   const report = REPORTS?.get(query);
   if (report) {
     return show('danger', el('p', {}, el('strong', { class: 'bad', text: '✗ Do not buy, approve or send this.' })), reportLine(report),
-      actions([{ label: '📄 Read the report', href: `../report-scam/?q=${encodeURIComponent(query)}`, primary: true }]));
+      actions([{ label: 'Read the report', href: `../report-scam/?q=${encodeURIComponent(query)}`, primary: true }]));
   }
   const found = search(list, query);
   if (found.verified.length || found.lookalikes.length || found.listed.length) {

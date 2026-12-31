@@ -39,6 +39,8 @@ with "color differences and different shading". So:
 - **Twelve categories, twelve colours.** `site/assets/topics.js` puts every live tool in one category; `scripts/site-map.js` writes that
   category on the page (`<body data-cat="mana">`) and the number of tools on Home's tiles. `look.css` holds each colour once: `--cat`
   and its shaded side `--cat-d`, `--cat-on` for words on it, `--accent` for links, `--soft` for pale boxes. Never write a colour into a page.
+  **Calm, not bright** (Carl, 2026-12-31): the first colours were too bright, so each was toned back; the test keeps them there. No words
+  smaller than 14 pixels, and every page must fit from 320 to 1920 pixels wide.
 - **One light, from the left.** Every solid colour has a darker right side with a straight slanted edge: `background: var(--shade)`.
 - **A drawing, not an emoji.** `site/assets/signs.js` has one for every tool and category: thin lines and one yellow part, on a
   24 x 24 grid. A page asks for one with `<span data-sign="token-lock"></span>`. Draw one for a new tool.
@@ -63,7 +65,10 @@ with "color differences and different shading". So:
 4. **Show what you will get** beside an empty form: `<div class="try-it">` holds the form and a
    `<figure class="sample" data-until="results">` card. Label it as an example ("Example, not your wallet"). It leaves when the
    element with that id shows.
-5. **Answer first, in one big plain sentence** or number, coloured good / warn / bad. Tables, addresses and hashes go under it, folded.
+5. **Explain the result in a helpful way** (Carl, 2026-12-31): "This is the estimated value of all your tokens", never a scare like "if that
+   price drops, the whole wallet drops". A warning that matters (a fake token, a spending right) keeps a line of its own: `careful` in
+   `report()` of `site/assets/viewer.js`. Give results room: no text smaller than the page's own, and never say a number twice.
+   **Answer first, in one big plain sentence** or number, coloured good / warn / bad. Tables, addresses and hashes go under it, folded.
 6. **Different people, different jobs?** `<nav class="paths jobs">` tiles (`data-name`, `data-steps="1 3"`) with `wizard.js`: each
    person sees only their own steps. Parts for some jobs only carry `data-job="vote ask"`. See `site/dao-voting/`.
    A step that needs something first carries `data-wizard-needs="wallet result"` (ids) and `data-wizard-needs-say="Open a wallet
