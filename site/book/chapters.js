@@ -844,6 +844,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['chain-pop'],
       },
+      {
+        id: 'think-alike',
+        text: 'Pizza or sushi? Dog or cat? Sam picks fast. A friend picks too. How many did they pick the same? "We think alike!"',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['think-alike'],
+      },
     ],
   },
   {

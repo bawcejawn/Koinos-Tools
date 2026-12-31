@@ -759,5 +759,13 @@ export const TOOLS = [
   "icon": "🎆",
   "tagline": "One tap. How big a chain can you start?",
   "category": "play"
+ },
+ {
+  "id": "think-alike",
+  "page": "think-alike",
+  "name": "Think Alike",
+  "icon": "💞",
+  "tagline": "Pick fast, then see how alike you and a friend are",
+  "category": "play"
  }
 ];
