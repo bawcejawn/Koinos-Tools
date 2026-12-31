@@ -301,7 +301,7 @@ export const TOOLS = [
   "page": "koin-usd-price",
   "name": "KOIN price in US dollars",
   "icon": "💵",
-  "tagline": "A fair KOIN dollar price, and the pools behind it",
+  "tagline": "A fair KOIN price, and the pools behind it",
   "category": "trading"
  },
  {

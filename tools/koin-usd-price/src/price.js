@@ -1,8 +1,9 @@
-// KOIN price in US dollars: one fair number from the KOIN/stablecoin pools on A Few Pools and KoinDX,
+// KOIN price: one fair number from the KOIN/stablecoin pools on A Few Pools and KoinDX,
 // each pool counted by the money in it (a weighted median), skipping pools with too little money in them
 // (thin or drained) and pools far from the others. It says which pools fed the price, and why any were left out.
 //
-// vUSDT and vUSDC are bridged 1:1 to USDT and USDC, so a pool's price of KOIN in them is a dollar price.
+// The pools give KOIN's price in vUSDT and vUSDC (`price`). That is a dollar price only while those two can be turned
+// back into USDT and USDC: `dollars` is the same number then, and null when it can't be trusted (dollars.js says why).
 // Pools read (mainnet): A Few Pools KOIN/vUSDT and KOIN/vUSDC (its pool contract's get_pool), KoinDX
 // KOIN/vUSDT and KOIN/vUSDC (each pair's get_tokens and get_reserves). The rules (floor, 15% outlier, thin)
 // are the fair price tool's aggregate() (tools/twap-price/src/aggregate.js).
@@ -16,6 +17,7 @@ import { addressBytes, base58Encode, base64ToBytes, decodeFields, mapLimit } fro
 import { ENTRY, afpOrder } from '../../liquidity-positions/src/positions.js';
 import { aggregate, DEFAULTS } from '../../twap-price/src/aggregate.js';
 import { AFP_POOL_CONTRACT } from '../../twap-price/src/sources.js';
+import { DOLLARS_OK, inDollars } from './dollars.js';
 
 export { MAINNET_CHAIN_ID, readChainId, DEFAULTS };
 
@@ -85,16 +87,17 @@ export function testPools({ afp = null, stables = [], pairs = [] } = {}) {
 
 /**
  * Pool reserves -> the fair price. rows: [{ id, label, venue, koin, stable } | { id, label, venue, error }].
- * Returns { price (dollars per KOIN) | null, thin, weight (dollars counted), sources: [{ id, label, venue,
- * price, weight, used, why }] } in the order given.
+ * Returns { price (vUSDT or vUSDC per KOIN) | null, dollars (the same in US dollars, or null when the two coins
+ * can't be counted as $1: use this one to show dollars), thin, weight (coins counted, both sides of the pools),
+ * sources: [{ id, label, venue, price, weight, used, why }] } in the order given.
  */
-export function fairPrice(rows, options = {}) {
+export function fairPrice(rows, { dollarsOk = DOLLARS_OK, ...options } = {}) {
   const good = rows.filter((r) => !r.error && r.koin > 0n && r.stable > 0n);
   const agg = aggregate(good.map((r) => ({
     id: r.id,
     label: r.label,
     price: Number(r.stable) / Number(r.koin),
-    weight: (2 * Number(r.stable)) / 1e8, // both sides of the pool, in dollars
+    weight: (2 * Number(r.stable)) / 1e8, // both sides of the pool, in the stablecoin
   })), options);
   const sources = rows.map((r) => {
     const base = { id: r.id, label: r.label, venue: r.venue };
@@ -103,7 +106,7 @@ export function fairPrice(rows, options = {}) {
     if (!s) return { ...base, price: null, weight: 0, used: false, why: 'the pool is empty' };
     return { ...base, price: s.price, weight: s.weight, used: s.used, why: s.why };
   });
-  return { price: agg?.price ?? null, thin: agg ? agg.thin : true, weight: agg?.weight ?? 0, sources };
+  return { price: agg?.price ?? null, dollars: inDollars(agg?.price, dollarsOk), thin: agg ? agg.thin : true, weight: agg?.weight ?? 0, sources };
 }
 
 /** Reads each pool, then works out the fair price. */
@@ -126,13 +129,18 @@ export function formatUsd(n, digits = 4) {
 }
 export const formatDollars = (n) => (Number.isFinite(n) ? `$${Math.round(n).toLocaleString('en-US')}` : '–');
 
-/** One line per pool, in the order given (A Few Pools first). */
+/** A price in the pools' own coin, for when it is not a dollar price: "0.01546". */
+export const formatStable = (n, digits = 4) => (n > 0 && Number.isFinite(n) ? String(n >= 1 ? n.toFixed(2) : Number(n.toPrecision(digits))) : '–');
+export const formatCount = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '–');
+
+/** One line per pool, in the order given (A Few Pools first). In dollars only when the result is. */
 export function describeSources(result) {
+  const inUsd = result.dollars !== null;
   return result.sources.map((s) => ({
     label: s.label,
     used: s.used,
     text: s.price === null
       ? `Left out: ${s.why}.`
-      : `${formatUsd(s.price)} per KOIN, ${formatDollars(s.weight)} in the pool.${s.used ? ' Counted.' : ` Left out: ${s.why}.`}`,
+      : `${inUsd ? `${formatUsd(s.price)} per KOIN, ${formatDollars(s.weight)} in the pool` : `${formatStable(s.price)} per KOIN, about ${formatCount(s.weight)} in the pool`}.${s.used ? ' Counted.' : ` Left out: ${s.why}.`}`,
   }));
 }

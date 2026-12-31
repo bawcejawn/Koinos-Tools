@@ -246,7 +246,7 @@
       "kind": "tool",
       "category": "wallet",
       "status": "live",
-      "summary": "Everything one or more wallets hold, with its value in KOIN and US dollars read from the pools, and what selling would really pay. Look-alike tokens are never counted. Read only.",
+      "summary": "Everything one or more wallets hold, with its value in KOIN read from the pools (and in US dollars when there is a sure price), and what selling would really pay. Look-alike tokens are never counted. Read only.",
       "page": "portfolio"
     },
     {
@@ -482,7 +482,7 @@
       "number": 49,
       "name": "KOIN price in US dollars",
       "icon": "💵",
-      "tagline": "A fair KOIN dollar price, and the pools behind it",
+      "tagline": "A fair KOIN price, and the pools behind it",
       "kind": "tool",
       "category": "trading",
       "status": "live",
@@ -1033,7 +1033,7 @@
       "kind": "tool",
       "category": "trading",
       "status": "live",
-      "summary": "A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).",
+      "summary": "A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN (and in dollars when there is a sure price), KOIN in its pools, this week's change and biggest movers, every column sortable, with an A Few Pools button and a KoinFlow chart link (no charts of our own).",
       "page": "top-tokens"
     },
     {

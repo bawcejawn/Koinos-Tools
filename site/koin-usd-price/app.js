@@ -1,9 +1,10 @@
 // KOIN price in US dollars page. READ ONLY: no wallet, no key; nothing is signed or sent. Everything read
 // from the chain is shown with textContent, never as HTML.
 
-import { MAINNET, MAINNET_CHAIN_ID, describeSources, formatDollars, formatUsd, readChainId, readKoinUsd, testPools } from '../lib/tools/koin-usd-price/src/price.js';
+import { MAINNET, MAINNET_CHAIN_ID, describeSources, formatCount, formatDollars, formatStable, formatUsd, readChainId, readKoinUsd, testPools } from '../lib/tools/koin-usd-price/src/price.js';
 import { checkAddress } from '../lib/tools/liquidity-positions/src/positions.js';
 import { toKoin, toUsd } from '../lib/tools/koin-usd-price/src/convert.js';
+import { BRIDGE_STORY, DOLLARS_OK, NO_DOLLARS_WHY, STABLE_WORDS } from '../lib/tools/koin-usd-price/src/dollars.js';
 import { plainError } from '../assets/errors.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
@@ -94,13 +95,14 @@ async function show() {
     const chainId = await readChainId(url, nodeOptions);
     if (choice === 'mainnet' && !isMainnetChainId(chainId)) throw new Error('That node is not on Koinos mainnet.');
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
-    const r = await readKoinUsd({ url, ...setup, ...nodeOptions });
-    render(r, choice);
+    // A test chain's coins are play money, so there one counts as $1 whatever happens to the real ones.
+    const r = await readKoinUsd({ url, ...setup, ...nodeOptions, dollarsOk: DOLLARS_OK || !isMainnetChainId(chainId) });
+    render(r, choice, !DOLLARS_OK && isMainnetChainId(chainId));
     say(`Read ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     ui.results.hidden = true;
     ui.summary.className = 'price-now';
-    ui.summary.replaceChildren(el('p', { class: 'price-label', text: '1 KOIN is worth' }), el('p', { class: 'price-big', text: '?' }));
+    ui.summary.replaceChildren(el('p', { class: 'price-label', text: 'The price' }), el('p', { class: 'price-big', text: '?' }));
     say(plainError(error, 'Could not read the price: '), 'bad');
   } finally {
     busy = false;
@@ -119,26 +121,34 @@ function convert(from) {
 ui.koinAmount.addEventListener('input', () => convert('koin'));
 ui.usdAmount.addEventListener('input', () => convert('usd'));
 
-function render(r, choice) {
+// off: the pools answer in vUSDT and vUSDC, which can't be counted as dollars now (dollars.js).
+function render(r, choice, off) {
   const used = r.sources.filter((s) => s.used).length;
-  ui.summary.className = `price-now ${r.price === null ? 'danger' : r.thin ? 'unsure' : 'good'}`;
+  const noDollars = off && r.price !== null;
+  ui.summary.className = `price-now ${r.price === null ? 'danger' : r.thin || noDollars ? 'unsure' : 'good'}`;
   price = r.price;
   ui.koinAmount.closest('.convert').hidden = $('convert-note').hidden = price === null;
+  document.querySelector('label[for="usd-amount"]').textContent = noDollars ? STABLE_WORDS : 'US dollars';
   convert(lastTyped);
-  ui.summary.replaceChildren(...[
+  ui.summary.replaceChildren(...(noDollars ? [
+    el('p', { class: 'price-big', text: 'No dollar price right now' }),
+    el('p', {}, 'In the pools, 1 KOIN trades for about ', el('strong', { text: `${formatStable(r.price)} ${STABLE_WORDS}` }), '.'),
+    el('p', {}, `${NO_DOLLARS_WHY} `, el('a', { href: BRIDGE_STORY, text: 'See what happened' }), '.'),
+    r.thin ? el('p', { class: 'hint', text: 'Thin: little money is in these pools, so one small swap can move the price.' }) : null,
+  ] : [
     r.price === null ? null : el('p', { class: 'price-label', text: '1 KOIN is worth' }),
     el('p', { class: 'price-big', text: r.price === null ? 'No price right now' : formatUsd(r.price) }),
     el('p', { text: r.price === null
       ? 'No pool had enough money in it to give a fair price.'
       : `From ${used} pool${used === 1 ? '' : 's'}, with ${formatDollars(r.weight)} counted.` }),
     r.price !== null && r.thin ? el('p', { class: 'hint', text: 'Thin: little money is in these pools, so one small swap can move the price.' }) : null,
-  ].filter(Boolean));
+  ]).filter(Boolean));
   ui.sources.replaceChildren(...describeSources(r).map((s) => el('div', { class: 'card' },
     el('h3', { text: s.label }),
     el('p', { text: s.text }),
     el('p', {}, el('span', { class: `pill ${s.used ? 'pill-ok' : 'pill-warning'}`, text: s.used ? 'Counted' : 'Left out' })))));
   ui.notes.replaceChildren(
-    el('li', { text: 'vUSDT and vUSDC are bridged one to one to USDT and USDC.' }),
+    el('li', { text: off ? `Prices are in the pool's own coin, vUSDT or vUSDC. ${used} pool${used === 1 ? '' : 's'} counted, with about ${formatCount(r.weight)} in all.` : 'vUSDT and vUSDC are counted as one dollar each.' }),
     el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}.` }),
   );
   ui.results.hidden = false;

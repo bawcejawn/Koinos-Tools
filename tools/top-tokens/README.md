@@ -1,6 +1,6 @@
 # Top tokens this week
 
-A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN and dollars, KOIN in its pools,
+A ticker board of every token with a KOIN pool on A Few Pools or KoinDX: price in KOIN (and in dollars when there is a sure price), KOIN in its pools,
 this week's change and biggest movers, every column sortable.
 Page: https://koinos-tools.pages.dev/top-tokens/
 
@@ -8,7 +8,7 @@ Page: https://koinos-tools.pages.dev/top-tokens/
 
 - `src/top-tokens.js`: pure rules (no network): rows from the pools, snapshots, the week change, sorting, movers, wording.
 - The page reads every KOIN pool live from api.koinos.io (api.koinosblocks.com if that fails) with the pool depth
-  tool's reads, and the dollar price with the KOIN price tool's. It never signs or sends anything.
+  tool's reads, and the dollar price with the KOIN price tool's (left out while [its dollar switch](../koin-usd-price/src/dollars.js) is off). It never signs or sends anything.
 - `src/cli.js` (`npm run top-tokens`): adds one snapshot of prices to `site/top-tokens/snapshots.json` (read only).
   Run it by hand or from a job on your own computer, once a day or more. Never from GitHub Actions (CLAUDE.md rule 6).
 
