@@ -205,7 +205,7 @@ already has, and link to it or build on it rather than copy it.
 Numbers never move, so what gets built next is its own list: `buildOrder` in [`site/tools.json`](site/tools.json)
 (a test keeps this list the same). On 2026-12-12 Carl scrapped every item that was not built yet (shown as removed
 above; their numbers stay): the work now is making every tool that is left work fully,
-including the contracts they need on mainnet. The build order is empty.
+including the contracts they need on mainnet. On 2026-12-31 he picked these games to build next:
 
 1. 💞 Think Alike (#173)
 2. 💎 Merge Rush (#175)
