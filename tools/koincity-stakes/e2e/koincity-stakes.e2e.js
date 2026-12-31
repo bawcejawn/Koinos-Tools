@@ -83,6 +83,7 @@ test('KoinCity stakes page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(summary, /1\s*pool with tokens staked/);
     assert.match(summary, /1\s*lock ready to unlock/);
     assert.match(summary, /What this means/);
+    assert.match(await page.textContent('#summary .careful'), /^Careful: 1 pool pays in a copy of a real token/);
     assert.match(summary, /Checked 12 pools/);
     assert.match(summary, /1\s*pool pays in a copied token/);
     assert.match(await page.getAttribute('#summary a:has-text("A Few Pools")', 'href'), /afewpools\.com\/swap\.html\?.*ref=tools/);

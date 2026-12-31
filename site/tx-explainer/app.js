@@ -168,8 +168,8 @@ function render(r, sent = false) {
   const q = wallet ? `?address=${encodeURIComponent(wallet)}${ui.network.value === 'local' ? '&network=local' : ''}` : '';
   const showNext = sent && wallet && ['mainnet', 'local'].includes(ui.network.value);
   ui.verdict.append(...keepNodes(showNext ? actions([
-    { label: '✋ See what this wallet allows', href: `../allowances/${q}`, primary: r.verdict.level === 'danger' },
-    { label: '📜 See this wallet\'s history', href: `../wallet-history/${q}` },
+    { label: 'See what this wallet allows', href: `../allowances/${q}`, primary: r.verdict.level === 'danger' },
+    { label: 'See this wallet\'s history', href: `../wallet-history/${q}` },
   ]) : null));
 
   ui.operations.replaceChildren();

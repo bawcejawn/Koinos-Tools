@@ -159,16 +159,17 @@ function render(v, choice, onMainnet) {
     { value: claimable, label: `lock${claimable === 1 ? '' : 's'} ready to unlock`, tone: claimable ? 'good' : 'info' },
   ];
   if (copies) items.push({ value: copies, label: `pool${copies === 1 ? ' pays' : 's pay'} in a copied token`, tone: 'bad' });
+  let careful = '';
   let says = 'This wallet has nothing on KoinCity right now.';
   let mood = 'info';
   if (waitingText.length || claimable) {
     says = `You have ${[waitingText.length ? `${waitingText.join(' and ')} of rewards` : '', claimable ? `${claimable} unlocked lock${claimable === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} ready to take now.`;
     mood = 'good';
   } else if (stakedTotal) says = 'Your tokens are staked and working. No rewards are waiting yet: check back later.';
-  if (copies) { says += ` Careful: ${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token, so those rewards are likely worthless.`; mood = 'warn'; }
+  if (copies) { careful = `${copies} pool${copies === 1 ? ' pays' : 's pay'} in a copy of a real token, so those rewards are likely worthless.`; if (mood === 'good') mood = 'info'; }
   const firstReward = [...sums.values()][0]?.token.symbol;
   report(ui.summary, {
-    items, says, mood,
+    items, says, mood, careful,
     next: [
       firstReward ? { label: `Swap your ${firstReward} on A Few Pools`, href: afpSwap(firstReward, firstReward === 'KOIN' ? 'VHP' : 'KOIN'), primary: !waitingText.length } : null,
       { label: 'Check a token is real', href: '../token-list/' },
@@ -227,7 +228,7 @@ function cardActions(list) {
   if (!items.length) return null;
   const row = el('div', { class: 'next-actions card-actions' });
   if (!mine()) {
-    const b = el('button', { type: 'button', class: 'secondary', text: '👛 Connect this wallet in Kondor to claim' });
+    const b = el('button', { type: 'button', class: 'secondary', text: 'Connect this wallet in Kondor to claim' });
     b.addEventListener('click', () => document.querySelector('.wallet-row[data-chain="koinos"] button')?.click());
     row.append(b);
     return row;

@@ -60,6 +60,11 @@ describe('every page', { concurrency: 4 }, () => {
           }));
           assert.deepEqual(problems, []);
           assert.ok(overflow <= 1, `the page scrolls sideways by ${overflow}px`);
+          // The same page on a very small phone (or zoomed in a lot), and on a big screen.
+          const other = size === 'phone' ? 320 : 1920;
+          await page.setViewportSize({ width: other, height });
+          const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          assert.ok(wide <= 1, `at ${other} pixels wide the page scrolls sideways by ${wide}px`);
           // the three explaining headings stay in this order in the "How it works" strip; on a few
           // guides (local test chain) the steps are the tool itself, so they stay in the main part
           if (toolPages.has(path.replace(/\/$/, ''))) assert.deepEqual(headings, ['What it is', 'Why it matters', 'How to use it']);

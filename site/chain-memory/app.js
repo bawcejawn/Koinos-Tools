@@ -208,7 +208,7 @@ function overview() {
       { value: n(s.codeFamilies), label: families.size ? `different codes, ${n(named.known + named.likely)} of them named` : 'different codes', tone: 'info' },
       { value: n(s.otherTokens), label: `tokens, plus ${n(s.koindxPairs)} KoinDX pool shares`, tone: 'info' },
     ],
-    says: `Up to block ${n(s.scannedTo)}. ${copies}${skipped}`,
+    says: `This counts every contract ever uploaded to Koinos, up to block ${n(s.scannedTo)}. ${copies}${skipped}`,
   });
   timeline(index);
   listOr(ui.families, topFamilies(index, labels, 10, families).map((f) => el('li', {},

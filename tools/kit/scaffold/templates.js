@@ -236,7 +236,7 @@ async function check() {
         { value: nice(formatUnits(data.mana, 8)), label: 'Mana you can spend now', tone: data.mana > 0n ? 'good' : 'warn' },
         { value: nice(String(data.height)), label: 'Latest block' },
       ],
-      says: '${T}: one plain line on what these numbers mean for this person.',
+      says: '${T}: one plain, helpful line that explains the result (a warning goes in careful).',
       mood: 'info',
       next: [], // ${T}: next steps, e.g. { label: 'Swap on A Few Pools', href: afpSwap('KOIN', 'vUSDT') } from viewer.js
     });

@@ -102,8 +102,8 @@ function show() {
       { value: String(s.counts.reward), label: 'block rewards' },
       ...(s.counts['pool-in'] + s.counts['pool-out'] ? [{ value: String(s.counts['pool-in'] + s.counts['pool-out']), label: 'pool deposits and withdrawals' }] : []),
     ],
-    says: s.rows
-      ? `Moved: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.`
+    says: s.tokens.length
+      ? `These tokens moved in ${year}: ${s.tokens.slice(0, 4).map((t) => `${t.symbol} (in ${amount(t.in)}, out ${amount(t.out)})`).join(', ')}${s.tokens.length > 4 ? ` and ${s.tokens.length - 4} more tokens` : ''}.`
       : '',
     next: [],
   });
