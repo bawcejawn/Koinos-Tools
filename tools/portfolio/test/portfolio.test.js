@@ -27,7 +27,7 @@ const ODD = addr('odd-token');
 test('mainnet facts come from the swap and quote tool, and the dollar tokens are the bridged ones', () => {
   assert.deepEqual(MAINNET.dollarTokens, [VUSDT, VUSDC]);
   assert.ok(MAINNET.baseTokens.includes(KOIN) && MAINNET.baseTokens.includes(VHP) && MAINNET.baseTokens.includes(VETH));
-  for (const t of MAINNET.dollarTokens) assert.match(tokenList.tokens.find((x) => x.address === t).note, /Bridges 1:1 to USD[TC]/);
+  for (const t of MAINNET.dollarTokens) assert.match(tokenList.tokens.find((x) => x.address === t).note, /to stand for USD[TC] on Ethereum/);
 });
 
 test('prices: real KoinDX pools; KOIN in dollars from the two dollar pools, by the money in them', async () => {

@@ -53,7 +53,7 @@ export function buildDirectory({ projects, known = null, watchlist = null, token
       if (!t) throw new Error(`${p.id}: token ${symbol} is not on the verified token list`);
       add(t.address, `${t.name} (${t.symbol}) token`);
     }
-    out.push({ id: p.id, name: clean(p.name, 60), kind: p.kind, about: clean(p.about, 200), sites: p.sites.map((s) => addSite(p, s)), contracts, source: clean(p.source, 200) });
+    out.push({ id: p.id, name: clean(p.name, 60), kind: p.kind, about: clean(p.about, 200), sites: p.sites.map((s) => addSite(p, s)), contracts, source: clean(p.source, 200), ...(p.warning ? { warning: clean(p.warning, 300) } : {}) });
   }
   // Every other verified token with its own website.
   const claimed = new Set(out.flatMap((p) => p.contracts.map((c) => c.address)));
@@ -83,6 +83,7 @@ export function validateDirectory(file) {
     ids.add(p?.id);
     if (!KINDS.includes(p?.kind)) problems.push(`${p?.id}: bad kind`);
     if (!Array.isArray(p?.sites) || !p.sites.length) problems.push(`${p?.id}: no sites`);
+    if (p?.warning !== undefined && (typeof p.warning !== 'string' || !p.warning || p.warning.length > 300)) problems.push(`${p?.id}: bad warning`);
     for (const s of p?.sites ?? []) { try { parseSite(s); } catch { problems.push(`${p.id}: bad site`); } }
     for (const c of p?.contracts ?? []) if (!ADDRESS.test(String(c?.address))) problems.push(`${p.id}: bad contract address`);
   }
@@ -194,6 +195,8 @@ function checkLinkOnly(input, directory) {
   for (const p of projects) {
     if (p.sites.some((s) => siteMatches(s, host, u.pathname))) {
       if (u.protocol !== 'https:') return { level: 'warning', text: `This is ${owns(p.name)} site, but the link is not secure (http). Use https://${host} instead.`, project: p, host };
+      // The real site of a project that is not safe to use now (hacked, paused): real, but never "official, go ahead".
+      if (p.warning) return { level: 'warning', text: `This is ${owns(p.name)} real site, but ${p.warning}`, project: p, host };
       return { level: 'official', text: `This is ${owns(p.name)} real site.`, project: p, host };
     }
   }

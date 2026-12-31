@@ -26,6 +26,8 @@ function pick(id, focus = false) {
   if (!route) return;
   for (const b of $('routes').querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.route === id));
   $('route-title').textContent = `${route.icon} ${route.title}`;
+  $('route-stop').textContent = route.stop ?? '';
+  $('route-stop').hidden = !route.stop;
   $('route-steps').replaceChildren(...route.steps.map((s) => {
     const li = document.createElement('li');
     const p = document.createElement('p');
@@ -73,7 +75,7 @@ $('traps').replaceChildren(...TRAPS.map((t) => {
 }));
 $('checked').textContent = CHECKED;
 
-const GOOD = new Set(['real-koin', 'vkoin-eth', 'koinos']);
+const GOOD = new Set(['real-koin', 'koinos']);
 async function check() {
   await loaded;
   const r = await checkAddress($('address').value, sameNames);

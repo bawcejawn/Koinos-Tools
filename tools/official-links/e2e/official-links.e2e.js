@@ -91,6 +91,11 @@ test('official-links page', { timeout: 3 * 60_000 }, async (t) => {
     await page.fill('#filter', 'vUSDC');
     assert.deepEqual(await page.locator('.project-card h3').allTextContents(), ['Vortex bridge']);
     assert.match(await page.getAttribute('.project-card details a', 'href'), /^\.\.\/contract-safety\/\?address=1/);
+    assert.match(await page.textContent('.project-card .project-warning'), /hacked on December 10, 2026/);
+    assert.equal(await page.locator('.project-card .project-sites a').count(), 0, 'a hacked site is not one press away');
+    await page.fill('#link', 'https://vortexbridge.io');
+    await page.click('#check');
+    assert.match(await page.textContent('#verdict'), /Be careful.*real site, but do not use it now/s);
     await page.fill('#filter', 'zzzz-nothing');
     assert.match(await page.textContent('#projects'), /No project matches/);
     await page.close();
