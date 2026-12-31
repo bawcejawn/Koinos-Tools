@@ -6,7 +6,7 @@
   "buildOrder": [
     "think-alike",
     "copy-my-shot",
-    "merge-rush"
+    "gem-minute"
   ],
   "tools": [
     {
@@ -1996,16 +1996,16 @@
       "page": "dao-wallet"
     },
     {
-      "id": "chain-pop",
+      "id": "dot-domino",
       "number": 172,
-      "name": "Chain Pop",
+      "name": "Dot Domino",
       "icon": "🎆",
       "tagline": "One tap. How big a chain can you start?",
       "kind": "tool",
       "category": "play",
       "status": "live",
       "summary": "A 30-second game: tap once and the pop spreads from dot to dot. Send a friend the same dots and dare them to beat your score. No wallet, no sign-up.",
-      "page": "chain-pop"
+      "page": "dot-domino"
     },
     {
       "id": "think-alike",
@@ -2032,9 +2032,9 @@
       "page": null
     },
     {
-      "id": "merge-rush",
+      "id": "gem-minute",
       "number": 175,
-      "name": "Merge Rush",
+      "name": "Gem Minute",
       "icon": "💎",
       "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
       "kind": "tool",

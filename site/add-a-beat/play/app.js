@@ -2,7 +2,7 @@
 // the link (song.js). The frame, sound button and link are the shared ones (assets/dare.js). Nothing is sent anywhere, and
 // everything is shown as text (textContent), never as HTML.
 
-import { calm as wantsCalm, dareHash, dareLink, readDare, soundOn, stage } from '../../assets/dare.js';
+import { buzz, calm as wantsCalm, dareHash, dareLink, readDare, soundOn, stage } from '../../assets/dare.js';
 import { INSTRUMENTS, MOODS, STEPS, addTap, choices, emptyLayer, isFull, moodOf, newSong, nextInstrument, readSong, snap,
   songName, stepSeconds, stepStart, timing, withLayer, writeSong } from '../../lib/tools/add-a-beat/src/song.js';
 import { makeBand } from '../../lib/tools/add-a-beat/src/synth.js';
@@ -174,7 +174,7 @@ function tap(pad, stamp) {
   band.play(mood(), mine.inst, pad, n, ac.currentTime, again && n < next ? 0.45 : 1);
   if (fever) band.sparkle(mood(), n, ac.currentTime);
   hit(mine.inst, pad, true);
-  try { navigator.vibrate?.(12); } catch { /* not on this phone */ }
+  buzz(12);
   good = timing(at) === 2 ? good + 1 : timing(at) === 1 ? good : 0;
   if (good >= FEVER && !fever) {
     fever = true;

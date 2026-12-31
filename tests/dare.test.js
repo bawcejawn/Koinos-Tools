@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dareHash, newBoard, readDare, readScoreDare, rng, verdict } from '../site/assets/dare.js';
+import { dareHash, dareLink, GAMES, newBoard, nextGame, readDare, readScoreDare, rng, squares, verdict } from '../site/assets/dare.js';
 
 const site = new URL('../site/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, site), 'utf8');
@@ -31,6 +31,30 @@ test('a dare link reads back as it was written; cut off, changed or made up, it 
   for (const bad of [[], [''], ['a b'], ['a.b'], ['x'.repeat(601)], [1, 2, 3, 4, 5, 6, 7]]) assert.throws(() => dareHash(...bad));
 });
 
+test('a phone app\'s copy names the public page, so its dare links open for everyone; anything odd is ignored', () => {
+  const before = [globalThis.document, globalThis.location];
+  const link = (dareHome) => {
+    globalThis.document = { documentElement: { dataset: { dareHome } } };
+    globalThis.location = { origin: 'http://localhost', pathname: '/play/' };
+    return dareLink('k3x9a', 5).split('#')[0];
+  };
+  try {
+    assert.equal(link('https://koinos-tools.pages.dev/dot-domino/play/'), 'https://koinos-tools.pages.dev/dot-domino/play/');
+    for (const odd of [undefined, '', 'javascript:alert(1)', 'http://a.example/', 'https://a.example/#x']) assert.equal(link(odd), 'http://localhost/play/');
+  } finally { [globalThis.document, globalThis.location] = before; }
+});
+
+test('the next game: every full-screen game is listed once, the last leads to the first, alone there is none', () => {
+  assert.deepEqual(GAMES.map((g) => g[0]).sort(), [...games].sort(), 'add your game to GAMES in site/assets/dare.js');
+  const three = [['a', 'A'], ['b', 'B'], ['c', 'C']];
+  assert.deepEqual(['a', 'c', 'other'].map((id) => nextGame(id, three)[0]), ['b', 'a', 'a']);
+  assert.equal(nextGame('a', [['a', 'A']]), null);
+});
+
+test('squares: five of them, whatever the part', () => {
+  assert.deepEqual([0, 0.5, 1, 7, -1, NaN].map((n) => squares(n, 'x').replaceAll('⬜', '.')), ['.....', 'xxx..', 'xxxxx', 'xxxxx', '.....', '.....']);
+});
+
 test('the words on the card: beaten, tied, not yet', () => {
   const dare = { board: 'k3x9a', score: 90 };
   assert.equal(verdict(91, dare), 'You beat 90!');
@@ -47,7 +71,7 @@ test('the shared parts load nothing, send nothing to a server and show text only
 });
 
 test('every full-screen game: found from its tool page, no wallet, no node, a preview of its own', () => {
-  assert.ok(games.includes('chain-pop'));
+  assert.ok(games.includes('dot-domino'));
   for (const id of games) {
     const page = read(`${id}/play/index.html`);
     const app = read(`${id}/play/app.js`);

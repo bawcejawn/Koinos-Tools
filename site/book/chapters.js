@@ -839,10 +839,10 @@ export const CHAPTERS = [
         tools: ['bug-bounty'],
       },
       {
-        id: 'chain-pop',
+        id: 'dot-domino',
         text: 'Sam taps one dot. Pop! It pops the next, and the next. "Beat my score!" says Sam, and sends the same dots to a friend.',
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
-        tools: ['chain-pop'],
+        tools: ['dot-domino'],
       },
       {
         id: 'add-a-beat',
