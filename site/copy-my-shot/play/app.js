@@ -121,7 +121,7 @@ function finish(won) {
 }
 
 // ---- sending
-const message = (shot) => ({ text: `${E.words(shot.route, shot.rim)}. Copy my shot:`, link: dareLink(...E.shotFields(shot)) });
+const message = (shot) => ({ text: `${E.words(shot.route, shot.rim)}. Copy my shot:`, link: dareLink(...E.shotFields(shot)), sent: 'Sent? Now see if they can copy it.' });
 $('dare').onclick = () => {
   if (!made) return;
   const shot = made, n = shot.route.length;
@@ -215,6 +215,7 @@ function pass() { // things that only look nice
 }
 
 // ---- drawing
+g.roundRect ??= function plain(x, y, w, h) { this.rect(x, y, w, h); }; // older phones get square corners
 function size() {
   const r = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight, low = h <= 620, top = low ? 78 : 104, foot = low ? 66 : 84;
   cv.width = w * r; cv.height = h * r;

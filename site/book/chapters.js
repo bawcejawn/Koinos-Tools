@@ -846,7 +846,7 @@ export const CHAPTERS = [
       },
       {
         id: 'copy-my-shot',
-        text: 'Sam shoots. Off the wall, off the roof, and into the hoop! "Copy my shot!" he says. His friend gets five tries.',
+        text: 'Sam throws. Off the wall, off the roof, and into the hoop! "Copy my shot!" he says. His friend gets five tries.',
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['copy-my-shot'],
       },
