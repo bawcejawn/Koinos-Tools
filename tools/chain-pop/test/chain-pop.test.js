@@ -51,7 +51,7 @@ test('it feels generous: a careless tap still pops plenty, and the last round is
   assert.ok(middle[0] > 0.35 && middle[2] > 0.8 && middle[2] > middle[0], middle.join(' '));
 });
 
-test('the board of the day: one a day, a good board name for a link', () => {
+test('boardOfDay: one a day, and it fits in a link', () => {
   const day = Date.parse('2026-12-31T00:00:00Z');
   assert.match(boardOfDay(day), /^d[a-z0-9]{4}$/);
   assert.equal(boardOfDay(day), boardOfDay(day + 86_399_999));
@@ -62,7 +62,7 @@ test('words for a round', () => {
   assert.deepEqual([45, 40, 30, 15, 3].map((n) => cheerOf(n, 45)), ['Every one!', 'Huge!', 'Great chain!', 'Nice!', 'Small one!']);
 });
 
-test('the rules use only math that every browser does the same way', () => {
+test('rules: only safe math (no sin, pow, clock or random)', () => {
   const code = readFileSync(new URL('../src/chain-pop.js', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[^]*?\*\//gm, '');
   assert.doesNotMatch(code, /Math\.(random|sin|cos|tan|pow|exp|log|hypot|atan2?)|\*\*|Date\.now|performance/);
 });
