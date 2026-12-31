@@ -58,7 +58,7 @@ test('the site build copies the library and everything it imports', () => {
   const imports = [...lib.matchAll(/from '\.\.\/\.\.\/([^/]+)\/src\/[^']+'/g)].map((m) => `tools/${m[1]}/src`);
   for (const dir of ['tools/koin-usd-price/src', ...imports]) assert.ok(TOOL_SOURCES.includes(dir), dir);
   for (const file of [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1])) {
-    assert.match(file, /^\.\.\/\.\.\/[a-z-]+\/src\/[a-z-]+\.js$/, file);
-    assert.doesNotMatch(read(`tools/${file.replace('../../', '')}`), /from '(koilib|kondor-js|node:)/, file);
+    assert.match(file, /^(\.\.\/\.\.\/[a-z-]+\/src|\.)\/[a-z-]+\.js$/, file);
+    assert.doesNotMatch(read(`tools/${file.replace('../../', '').replace('./', 'koin-usd-price/src/')}`), /from '(koilib|kondor-js|node:)/, file);
   }
 });

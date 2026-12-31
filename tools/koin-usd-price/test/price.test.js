@@ -5,7 +5,8 @@ import { fixtureFetch } from './fixtures.js';
 
 test('the real mainnet pools give one fair price, A Few Pools listed first, and say which pools fed it', async () => {
   const { fetchFn, calls } = fixtureFetch();
-  const r = await readKoinUsd({ url: 'https://api.koinos.io', fetchFn });
+  const r = await readKoinUsd({ url: 'https://api.koinos.io', fetchFn, dollarsOk: true });
+  assert.equal(r.dollars, r.price);
   assert.deepEqual(r.sources.map((s) => s.id), ['afp-koin-vusdt', 'afp-koin-vusdc', 'koindx-koin-vusdt', 'koindx-koin-vusdc']);
   assert.ok(r.price > 0.005 && r.price < 0.05, String(r.price));
   for (const s of r.sources) {
