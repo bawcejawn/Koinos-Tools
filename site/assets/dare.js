@@ -1,4 +1,4 @@
-// Shared by the games you send to a friend (Chain Pop and the ones after it): the dare link, a board that is the same
+// Shared by the games you send to a friend (Dot Domino and the ones after it): the dare link, a board that is the same
 // for both of you, the full-screen frame (score, sound button, hint, result card) and the sounds. How to use it:
 // docs/dare-games.md. Nothing is fetched or counted, no wallet is touched, and every word is shown as text.
 //
@@ -20,6 +20,9 @@ export function rng(text) {
 
 /** A name for a new board: five letters and digits. */
 export const newBoard = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(5, '0').slice(-5);
+
+/** Today's board, the same for everyone who opens a game without a dare (it changes at midnight UTC). */
+export const boardOfDay = (ms = Date.now()) => `d${Math.floor(ms / 86_400_000).toString(36).padStart(4, '0').slice(-4)}`;
 
 // ---------- the dare link ----------
 
@@ -50,8 +53,13 @@ export function readScoreDare(hash, max) {
   return { board: f[0], score: Number(f[1]) };
 }
 
+/** Where friends open this game. A phone app has no web address of its own, so its copy of the page names the public one in <html data-dare-home>. */
+const home = () => {
+  const named = document.documentElement.dataset.dareHome ?? '';
+  return /^https:\/\/[a-z0-9.-]+\/[a-z0-9/-]*$/.test(named) ? named : `${location.origin}${location.pathname}`;
+};
 /** The whole link to this game, with a dare in it. */
-export const dareLink = (...fields) => `${location.origin}${location.pathname}#${dareHash(...fields)}`;
+export const dareLink = (...fields) => `${home()}#${dareHash(...fields)}`;
 
 // ---------- this browser ----------
 
@@ -71,6 +79,8 @@ export function keepBest(game, score) {
   return true;
 }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A short shake of the phone, on phones that can. Off with the sound, and for people who ask for less motion. */
+export const buzz = (ms) => { if (soundOn() && !calm()) { try { navigator.vibrate?.(ms); } catch { /* fine without */ } } };
 
 // ---------- sound: made here, nothing loaded ----------
 // On from the first tap, because the sound is half of the fun and the tap is on a game somebody opened to play. The sound
@@ -163,6 +173,25 @@ export function fit(canvas, w, h) {
   return { view, at: (e) => ({ x: (e.clientX - view.x) / view.k, y: (e.clientY - view.y) / view.k }) };
 }
 
+// ---------- the next game ----------
+
+/** The games that are live, in order. Each game adds its own line in the pull request that builds it (tests/dare.test.js checks it). */
+export const GAMES = [
+  ['dot-domino', 'Dot Domino'],
+];
+/** The game after this one: [folder, name], or null when there is no other. */
+export function nextGame(id, games = GAMES) {
+  const at = games.findIndex((g) => g[0] === id);
+  const next = games[(at + 1) % games.length];
+  return next[0] === id ? null : next;
+}
+
+/** Five squares for a part from 0 to 1, for the words people send: they say how it went without opening the link. */
+export const squares = (part, full = '🟨') => {
+  const n = Math.max(0, Math.min(5, Math.round((Number(part) || 0) * 5)));
+  return full.repeat(n) + '⬜'.repeat(5 - n);
+};
+
 // ---------- the frame around the game ----------
 
 function el(tag, props = {}, ...kids) {
@@ -206,7 +235,7 @@ async function send(text, box, status, sent = 'Sent? Now wait for their score.')
  *     title, score?, under?,                  big words, the big number (or a few words), a line under it
  *     rows?: [{ label, text, part? }],        small lines; with `part` (0 to 1) a line is also a bar
  *     picture?: Element,                      something of the game's own
- *     dare: { label?, text, link, sent? },    the words to send, the link after them; sent = the line once it is shared
+ *     dare: { label?, text, link, sent? },    the words to send, the link after them (on its own line when they end in one); sent = the line once it is shared
  *     buttons: [{ label, press, main? }] }    `main` makes it the filled button instead of the dare
  */
 export function stage() {
@@ -247,7 +276,7 @@ export function stage() {
       const box = el('textarea', { id: 'dare-words', className: 'dare-words', readOnly: true, hidden: true });
       box.setAttribute('aria-label', 'Message to send');
       const others = card.buttons ?? [];
-      const dare = button(card.dare.label ?? 'Dare a friend', () => send(`${card.dare.text} ${card.dare.link}`, box, status, card.dare.sent), !others.some((b) => b.main));
+      const dare = button(card.dare.label ?? 'Dare a friend', () => send(`${card.dare.text}${card.dare.text.endsWith('\n') ? '' : ' '}${card.dare.link}`, box, status, card.dare.sent), !others.some((b) => b.main));
       dare.id = 'dare-send';
       const presses = others.map((b) => button(b.label, b.press, b.main));
       const rows = (card.rows ?? []).map((r) => {
@@ -262,7 +291,10 @@ export function stage() {
       if (card.under) inside.append(el('p', { className: 'dare-under', textContent: card.under }));
       if (card.picture) inside.append(card.picture);
       if (rows.length) inside.append(el('ul', { className: 'dare-rows' }, ...rows));
-      inside.append(...order, box, status, el('a', { className: 'dare-more', href: '../../contents/?group=games', textContent: 'More free games' }));
+      inside.append(...order, box, status);
+      const here = new URL(home());
+      const next = nextGame(here.pathname.split('/').at(-3));
+      if (next) inside.append(el('a', { className: 'dare-more', href: new URL(`../../${next[0]}/play/`, here).href, textContent: `Next game: ${next[1]}` }));
       inside.setAttribute('role', 'dialog');
       inside.setAttribute('aria-labelledby', 'dare-result');
       over.replaceChildren(inside);
