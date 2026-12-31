@@ -232,7 +232,7 @@ test('a gift its block kept is done, even when the node dies before it says how 
 test('after a send nobody could confirm, the pages leave no button that would send a second time', () => {
   const page = (id) => readFileSync(new URL(`../../../site/${id}/app.js`, import.meta.url), 'utf8');
   assert.match(page('gift-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) hidePreview\(\);/);
-  assert.match(page('pay-links'), /if \(e\?\.unconfirmed \|\| step === 'confirm'\) state\.paid = null;/);
+  assert.match(page('pay-links'), /if \(e\?\.unconfirmed \|\| e\?\.paidElsewhere \|\| step === 'confirm'\) state\.paid = null;/);
   // a stamp the block refused was sent and used Mana: never "raise the Mana limit"
   assert.match(page('proof-of-when'), /const words = \(e\) => \(e\?\.revertedInBlock \? e\.message :/);
   assert.match(page('names'), /if \(e\?\.unconfirmed\) state\.checked = null;/);

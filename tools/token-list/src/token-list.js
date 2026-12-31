@@ -312,6 +312,34 @@ export function validateList(list) {
   return errors;
 }
 
+// Letters a quick reader mixes up, compared after look() (which already folds 0/O, 1/I/l, $/S and the like).
+const MIXED_UP = new Set(['oq', 'do', 'dq', 'ij', 'uv', 'vy', 'cg', 'co', 'gq', 'mn', 'hn']);
+
+function oneSlipAway(a, b) {
+  if (a === b || Math.min(a.length, b.length) < 3) return false;
+  if (a.length === b.length) {
+    const off = [...b].map((_, i) => i).filter((i) => a[i] !== b[i]);
+    if (off.length === 1) return MIXED_UP.has([a[off[0]], b[off[0]]].sort().join('')); // KQIN, vUSOT
+    return off.length === 2 && off[1] === off[0] + 1 && a[off[0]] === b[off[1]] && a[off[1]] === b[off[0]]; // KION
+  }
+  if (a.length !== b.length + 1) return false; // a letter missing is not flagged: VHP is not a slip of pVHP
+  let i = 0;
+  while (i < b.length && a[i] === b[i]) i += 1;
+  return i > 0 && a[i] === a[i - 1] && a.slice(i + 1) === b.slice(i); // KOINN
+}
+
+/**
+ * The verified token a symbol is one small slip away from (KQIN, KOJN, vUSOT, KION, KOINN), or null. Weaker than a
+ * look-alike: an honest token can have such a name, so it is a warning to compare addresses, never a verdict.
+ */
+export function nearMiss(list, symbol) {
+  if (symbol === undefined || symbol === null || String(symbol).length > LONGEST_SYMBOL) return null;
+  const { key } = reading(symbol);
+  const verified = list.tokens.filter((t) => tierOf(t) === 'verified');
+  if (!key || verified.some((t) => look(t.symbol) === key)) return null;
+  return verified.find((t) => oneSlipAway(key, look(t.symbol))) ?? null;
+}
+
 // What a list says about one token. `token` is { address } and, if known (for example read from the
 // chain), { symbol }. Returns { status, token?, lookalike?, real?, warnings[] } where status is:
 //   'verified'        the address is a verified token: this is the real token of that name;
@@ -319,6 +347,7 @@ export function validateList(list) {
 //   'known-lookalike' the address is on the look-alike list: the list says it is NOT the real one;
 //   'lookalike'       not verified, and its symbol reads like a verified token's symbol;
 //   'unknown'         not on the list, and its symbol does not read like a verified one.
+// 'listed' and 'unknown' also carry `near`, a verified token, when the symbol is one small slip away from it (nearMiss).
 // Unknown is not the same as bad: most tokens are simply not on any list.
 export function checkToken(list, token) {
   const address = String(token?.address ?? '').trim();
@@ -345,6 +374,11 @@ export function checkToken(list, token) {
     const { key } = reading(shownSymbol);
     const real = verifiedTokens.find((t) => look(t.symbol) === key) ?? verifiedTokens.find((t) => readsLike(shownSymbol, t.symbol)) ?? sameName?.bridged ?? undefined;
     if (real) return { status: 'lookalike', real, token: entry, warnings, ...extra };
+    const near = nearMiss(list, shownSymbol);
+    if (near) {
+      extra.near = near;
+      warnings.push(`Its symbol "${shownSymbol}" is almost ${near.symbol}, but it is a different token. The real ${near.symbol} is at ${near.address}. Compare the address before you trust it.`);
+    }
   }
   if (entry) return { status: 'listed', token: entry, warnings, ...extra };
   return { status: 'unknown', warnings, ...extra };

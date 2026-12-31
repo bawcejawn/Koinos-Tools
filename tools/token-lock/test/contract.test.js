@@ -42,6 +42,12 @@ test('older builds stay recognized; the first build is still listed', () => {
   assert.notEqual(TEMPLATE_SHA256, 'ce22fdddf6fa4e9fff919ab156a143f73f8753e70bd0e4257134b84a415d4610');
 });
 
+test('rewards per staked unit go through the one helper that is right at every total', () => {
+  assert.match(src, /total == TWO_63/);
+  assert.equal([...src.matchAll(/perStaked\(/g)].length, 3, 'the helper, the main reward and the bonus');
+  assert.equal(TEMPLATE_CODE[Object.keys(TEMPLATE_CODE).find((k) => k.startsWith('6198abf0'))], TEMPLATE, 'the build before is still known');
+});
+
 test('the build is pinned: wasm.sha256 is the newest published template', () => {
   const sha = read('wasm.sha256').trim();
   assert.match(sha, /^[0-9a-f]{64}$/);

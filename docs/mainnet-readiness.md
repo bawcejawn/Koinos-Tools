@@ -24,9 +24,9 @@ current one here (each tool's `contract/wasm.sha256`; `tests/docs-match-code.tes
 | `tools/egg-hunt` (Egg hunt basket) | `3665d17f…` | no | Passed on 2026-12-22 for the site's own basket: Carl's upload, with his upgrade wallet. Baskets other people make are sealed, and wait for the next version |
 | `tools/mana-sponsor` (Mana Station) | `09cda1df…` (/5) | **live**: Carl's own station runs /3 (`d4533ced…`) since 2026-12-19; /5 not yet | /5 passed on 2026-12-22: Carl announces it, waits 2 days, then uploads it to his own station with his upgrade wallet. Every new station is sealed and gives Koinos Tools 10% of each sale |
 | `tools/dao-voting` (DAO voting) | `4e07820d…` | no | `/3` (late-vote rules) waits for its audit; `/2` (`d8555817…`) is dropped and never goes up. Carl's upload once he says yes to its permanent limits, **sealed** (it holds voters' locked tokens; Carl, 2026-12-16) |
-| `tools/token-lock` (Token lock and staking) | `6198abf0…` | each person uploads their own | Passed on 2026-12-22. Each person uploads their own from the page |
+| `tools/token-lock` (Token lock and staking) | `cb1c9937…` | each person uploads their own | Passed on 2026-12-26 (same rules; shares rewards rightly at every total staked, up to the largest). Each person uploads their own from the page |
 | `tools/cross-chain-swap` (Cross-chain swap) | `7dbb7614…` | no, mainnet switch off | A Few Pools owns it |
-| `tools/token-launch/splitter-contract` (Tax splitter) | `d39acf27…` | no, the page's mainnet switch is off | Passed on 2026-12-22. Waits for the new launch token version and Carl's own audit |
+| `tools/token-launch/splitter-contract` (Tax splitter) | `2ae6f273…` | no, the page's mainnet switch is off | Passed on 2026-12-26 (a pool everyone left no longer holds runs up). Waits for the new launch token version and Carl's own audit |
 | `tools/community-polls` (Community polls) | `dc52be2a…` | each community uploads its own | Passed on 2026-12-22 (version 2, sealed). Each community uploads its own from the page |
 | `tools/game-kit` and `tools/boss-raid` (Game kit, Boss raid) | version in the repo | no | The pages refuse mainnet until Carl decides |
 <!-- /current-builds -->

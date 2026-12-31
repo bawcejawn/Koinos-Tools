@@ -108,6 +108,8 @@ export function judgeToken(facts, files = {}) {
         add('lookalike', FAIL, `Its symbol reads like ${check.real.symbol}, but it is a different token.`, `The real ${check.real.symbol} is at ${check.real.address}.`, FIX_LINKS.tokenList);
       } else if (check.status === 'verified' && check.warnings.length) {
         add('lookalike', FAIL, 'It does not match its entry on the verified token list.', check.warnings.join(' '), FIX_LINKS.tokenList);
+      } else if (check.near) {
+        add('lookalike', WARN, `Its symbol is almost ${check.near.symbol}, but it is a different token.`, `The real ${check.near.symbol} is at ${check.near.address}. Make sure this is the token you mean.`, FIX_LINKS.tokenList);
       } else {
         add('lookalike', PASS, check.status === 'verified' ? 'It is the real token of that name (verified list).' : 'Its name does not copy a verified token.');
       }

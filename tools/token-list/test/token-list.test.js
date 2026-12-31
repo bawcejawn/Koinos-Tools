@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ENTRY_POINTS, MAINNET_CHAIN_ID, STANDARD, checkToken, compareWithChain, decodeField1, hasHiddenLetters,
+  ENTRY_POINTS, MAINNET_CHAIN_ID, STANDARD, checkToken, compareWithChain, decodeField1, hasHiddenLetters, nearMiss,
   look, readChainId, readTokenInfo, readsLike, sameLook, search, validateList,
 } from '../src/token-list.js';
 import { recheck } from '../src/recheck.js';
@@ -400,4 +400,21 @@ test('a token with a giant name cannot freeze the page, and is always warned abo
   const start = performance.now();
   assert.equal(search(list, 'Q'.repeat(100_000)).verified.length, 0);
   assert.ok(performance.now() - start < 1500);
+});
+
+test('near misses: one small slip from a verified name is a warning, never a verdict, and no token on chain today is flagged by mistake', () => {
+  const list = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  const said = (symbol) => checkToken(list, { address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', symbol });
+  for (const [symbol, real] of [['KQIN', 'KOIN'], ['KOJN', 'KOIN'], ['KDIN', 'KOIN'], ['KION', 'KOIN'], ['KOINN', 'KOIN'], ['KKOIN', 'KOIN'], ['vUSOT', 'vUSDT'], ['vUSQC', 'vUSDC'], ['uETH', 'vETH'], ['UHP', 'VHP']]) {
+    const r = said(symbol);
+    assert.deepEqual([r.status, r.near?.symbol], ['unknown', real], symbol);
+    assert.ok(r.warnings.some((w) => w.includes(`is almost ${real}, but it is a different token`) && w.includes(r.near.address)), symbol);
+  }
+  for (const symbol of ['ETH', 'USDT', 'KON', 'AIKOIN', 'KAS', 'BALL', 'KING', 'GOLD', '', '🪙', 'KQIN'.repeat(3000)]) assert.equal(said(symbol).near, undefined, symbol.slice(0, 20));
+  assert.equal(said('KOLN').status, 'lookalike', 'letters that look the same are still the stronger answer');
+  assert.equal(nearMiss(list, 'KOIN'), null);
+  assert.equal(nearMiss(list, undefined), null);
+  const index = JSON.parse(readFileSync(new URL('../../chain-memory/data/mainnet/contract-index.json', import.meta.url), 'utf8'));
+  const flagged = index.contracts.filter((c) => c.token && nearMiss(list, c.token.symbol)).map((c) => c.token.symbol);
+  assert.deepEqual(flagged, []);
 });

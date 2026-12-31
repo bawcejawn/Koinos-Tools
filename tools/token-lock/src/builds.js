@@ -13,6 +13,8 @@ export const TEMPLATE_CODE = Object.freeze({
   // that only loosen, a bonus reward token).
   '579fad318a0545acb008dd9bf1485a98df1372da0294eed9144b008e008900b6': TEMPLATE_V2,
   // Template /3 (audits AB-028, AB-030): the busy lock lasts one transaction, and deposits are taken by the
-  // contract itself (only what arrives counts, so the upload's spare KOIN can't be booked). The build to upload.
+  // contract itself (only what arrives counts, so the upload's spare KOIN can't be booked).
   '6198abf079cf50347e7df2d16a6867c1ae2a8f4a7dfda8ac80160aa8ab4b79ff': TEMPLATE,
+  // The same template: a pool with exactly 2^63 units staked in all shares its rewards rightly too. The build to upload.
+  'cb1c9937c6bca0dd333cf1bdb7a3ce0e6b336bab8ccdb45b1e36f0302268ba91': TEMPLATE,
 });

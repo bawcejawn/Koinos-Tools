@@ -50,6 +50,7 @@ const MAX_LIST: u32 = 50;
 // Rewards per staked unit are counted in 10^18ths. With total rewards ever added to a pool capped at
 // 2^64 - 1, every product below stays under 2^125 (see fund_pool).
 const SCALE: u128 = u128.from<u64>(1000000000000000000);
+const TWO_63: u64 = 1 << 63;
 
 const INFO_SPACE_ID = 0;
 const LOCKS_SPACE_ID = 1;
@@ -60,6 +61,13 @@ const STAKES_SPACE_ID = 5;
 const HELD_SPACE_ID = 6;
 const GUARD_SPACE_ID = 7;
 const START_TOLERANCE_MS: u64 = 10 * 60 * 1000; // a vesting start may be at most 10 minutes in the past
+
+// rate * ms / total for a pool's counters (rate * ms stays under 2^125, see SCALE). A total of exactly 2^63 is divided
+// by a shift, never by as-bignum: keep it so (the e2e test stakes that much).
+function perStaked(rate: u128, ms: u64, total: u64): u128 {
+  if (total == TWO_63) return (rate * u128.fromU64(ms)) >> 63;
+  return u128.muldiv(rate, u128.fromU64(ms), u128.fromU64(total));
+}
 
 function isAddress(a: Uint8Array): bool {
   return a.length == 25 && a[0] == 0;
@@ -510,7 +518,6 @@ export class TokenLock {
       p.last_update_ms = now;
       return;
     }
-    const total = u128.fromU64(p.total_staked);
     // Main rewards, segment by segment: a decaying rate halves at each step.
     const end = now < p.period_end_ms ? now : p.period_end_ms;
     let t0 = from;
@@ -519,7 +526,7 @@ export class TokenLock {
     while (t0 < end) {
       let segEnd = end;
       if (p.schedule == 1 && p.next_step_ms > t0 && p.next_step_ms < segEnd) segEnd = p.next_step_ms;
-      rpt = rpt + u128.muldiv(rate, u128.fromU64(segEnd - t0), total);
+      rpt = rpt + perStaked(rate, segEnd - t0, p.total_staked);
       t0 = segEnd;
       if (p.schedule == 1 && t0 == p.next_step_ms && t0 < p.period_end_ms) {
         rate = rate >> 1;
@@ -533,7 +540,7 @@ export class TokenLock {
     // Bonus rewards: always even.
     const bEnd = now < p.bonus_period_end_ms ? now : p.bonus_period_end_ms;
     if (bEnd > from) {
-      const b = hiLo(p.bonus_rpt_hi, p.bonus_rpt_lo) + u128.muldiv(hiLo(p.bonus_rate_hi, p.bonus_rate_lo), u128.fromU64(bEnd - from), total);
+      const b = hiLo(p.bonus_rpt_hi, p.bonus_rpt_lo) + perStaked(hiLo(p.bonus_rate_hi, p.bonus_rate_lo), bEnd - from, p.total_staked);
       p.bonus_rpt_hi = b.hi;
       p.bonus_rpt_lo = b.lo;
     }

@@ -3,7 +3,7 @@
 // (localStorage) and in the share link, after # (never sent to a server). Everything shown is set with textContent.
 
 import { DECIDING_BLOCKS } from '../lib/tools/raffle/src/draw.js';
-import { NETWORKS, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
+import { BLOCK_MS, NETWORKS, postedBefore, readDecidingBlocks, readHead } from '../lib/tools/raffle/src/chain.js';
 import {
   BYE, bracketLink, bracketStart, buildRounds, lockBracket, lockMessage, readBracketHash, readPlayers, seedPlayers, setWinner,
 } from '../lib/tools/raffle/src/bracket.js';
@@ -127,7 +127,7 @@ async function makeBracket() {
     state.seeds = seeds;
     buildRounds(seeds, state.winners); // a damaged link's ticks are refused here
     render();
-    say(`Seeded from blocks ${state.start} to ${state.start + DECIDING_BLOCKS - 1}. Fingerprint ${fingerprint}: it must match the one posted before block ${state.start}.`, 'ok');
+    say(`Seeded from blocks ${state.start} to ${state.start + DECIDING_BLOCKS - 1}. Fingerprint ${fingerprint}: it must match the one the organizer posted. ${postedBefore(state.start, r.blocks[0].time)}`, 'ok');
   } catch (e) {
     say(plain(e), 'bad');
   } finally {
@@ -149,7 +149,7 @@ $('bracket-lock').addEventListener('click', async () => {
     $('bracket-message').textContent = lockMessage({ fingerprint, start: state.start, count: players.length });
     $('bracket-lock-box').hidden = false;
     $('bracket-make').disabled = false;
-    say(`Locked ${players.length} players. Post the message below now, before block ${state.start}.${kept ? '' : ' This browser will not save it: keep this page open until the bracket is made.'}`, 'ok', 'bracket-lock-status');
+    say(`Locked ${players.length} players. Post the message below now, before block ${state.start} (about ${new Date(head.time + (state.start - head.height) * BLOCK_MS).toLocaleTimeString()}). Too late? Press Lock again and post the new message.${kept ? '' : ' This browser will not save it: keep this page open until the bracket is made.'}`, 'ok', 'bracket-lock-status');
     say('');
   } catch (e) {
     say(plain(e), 'bad', 'bracket-lock-status');

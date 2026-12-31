@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KOIN } from '../src/request.js';
-import { HOLD_MS, arrivedInReceipt, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallSent, rememberSent, withMyPayments } from '../src/pay.js';
+import { HOLD_MS, arrivedInReceipt, blockHolding, blockReceipt, buildPayOperation, payRequest, verifyPayTransaction, recallSent, sentKey, updateSent, withMyPayments } from '../src/pay.js';
 import { checkRequest, MAINNET_CHAIN_ID } from '../src/request.js';
 import { payEntry } from './helpers.js';
 import { addressFrom } from '../../token-report-card/test/fixtures.js';
@@ -117,23 +117,72 @@ test('withMyPayments: while the history is behind, a payment just sent is counte
   assert.equal(withMyPayments(some, raw, seen.sent, HOLD_MS * 99).result.paid, 1n * E8 + 1n, 'listed once, then an older answer: still counted');
 });
 
-test('rememberSent and recallSent: a reload keeps what was sent for this very request; blocked storage and junk give []', () => {
+function pretendStorage() {
   const kept = new Map();
-  const storage = () => ({ setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k) });
+  const store = { setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k), key: (i) => [...kept.keys()][i] ?? null, get length() { return kept.size; } };
+  return { kept, storage: () => store };
+}
+const tx = (byte) => `0x1220${byte.repeat(32)}`;
+
+test('updateSent and recallSent: every tab knows what was sent for this very request; blocked storage and junk give []', () => {
+  const { kept, storage } = pretendStorage();
   const req = { id: 'AbCdEfGh1234', to: SAM, token: KOIN };
-  const txId = `0x1220${'ab'.repeat(32)}`;
-  const sent = [{ txId, at: 5, blockNumber: 9, arrived: 4n * E8 }, { txId: `0x1220${'cd'.repeat(32)}`, at: 6, blockNumber: undefined, arrived: null }];
-  rememberSent(storage, 'mainnet', req, sent);
+  const sent = [{ txId: tx('ab'), at: 5, blockNumber: 9, arrived: 4n * E8 }, { txId: tx('cd'), at: 6, blockNumber: undefined, arrived: null }];
+  assert.deepEqual(updateSent(storage, 'mainnet', req, { mine: sent }), sent);
   assert.deepEqual(recallSent(storage, 'mainnet', req), sent);
   for (const [network, other] of [['local', req], ['mainnet', { ...req, to: MIA }], ['mainnet', { ...req, token: MIA }], ['mainnet', { ...req, id: 'x' }]]) {
     assert.deepEqual(recallSent(storage, network, other), [], 'another request');
   }
-  rememberSent(storage, 'mainnet', req, []);
-  assert.equal(kept.size, 0);
-  const off = () => { throw new Error('storage is blocked'); };
-  rememberSent(off, 'mainnet', req, sent);
-  assert.deepEqual(recallSent(off, 'mainnet', req), []);
+  for (const off of [() => { throw new Error('storage is blocked'); }, () => null]) {
+    assert.deepEqual(updateSent(off, 'mainnet', req, { mine: sent }), sent, 'this tab still knows its own');
+    assert.deepEqual(recallSent(off, 'mainnet', req), []);
+  }
   const recall = (text) => recallSent(() => ({ getItem: () => text }), 'mainnet', req, 100);
-  for (const junk of ['{', 'null', '{}', '[null]', '[{"txId":"<b>","at":5}]', `[{"txId":"${txId}"}]`]) assert.deepEqual(recall(junk), [], junk);
-  assert.deepEqual(recall(`[{"txId":"${txId}","at":9999,"blockNumber":"<b>","arrived":"-5"}]`), [{ txId, at: 100, blockNumber: undefined, arrived: null }]);
+  for (const junk of ['{', 'null', '{}', '[null]', '[{"txId":"<b>","at":5}]', `[{"txId":"${tx('ab')}"}]`]) assert.deepEqual(recall(junk), [], junk);
+  assert.deepEqual(recall(`[{"txId":"${tx('ab')}","at":9999,"blockNumber":"<b>","arrived":"-5"}]`), [{ txId: tx('ab'), at: 100, blockNumber: undefined, arrived: null }]);
+  updateSent(storage, 'mainnet', req, { gone: [tx('cd')] }, 7);
+  assert.deepEqual(recallSent(storage, 'mainnet', req).map((m) => m.txId), [tx('ab')]);
+  assert.equal(kept.size, 1);
+});
+
+test('updateSent: two tabs never lose or bring back each other\'s payments', () => {
+  const { kept, storage } = pretendStorage();
+  const req = { id: 'AbCdEfGh1234', to: SAM, token: KOIN };
+  const update = (changes, now) => updateSent(storage, 'mainnet', req, changes, now);
+  const a = { txId: tx('aa'), at: 10 };
+  const b = { txId: tx('bb'), at: 20 };
+  update({ mine: [a] }, 30);
+  const both = update({ mine: [b] }, 30);
+  assert.deepEqual(both.map((m) => m.txId), [a.txId, b.txId], 'a second tab adds to the first');
+  update({ gone: [a.txId] }, 30); // the first tab: the chain refused it
+  assert.deepEqual(update({ mine: [b], seen: both }, 30).map((m) => m.txId), [b.txId], 'the second tab does not bring it back');
+  update({ mine: [{ ...b, blockNumber: 7, arrived: 3n }] }, 30);
+  assert.deepEqual(update({ mine: [], seen: [b], gone: [b.txId] }, 30), [{ ...b, blockNumber: 7, arrived: 3n }], 'a tab that knows less changes nothing');
+  assert.deepEqual(updateSent(pretendStorage().storage, 'mainnet', req, { mine: [{ ...b, blockNumber: 7 }], drop: [b.txId] }, 30), [], 'the person says it never arrived');
+  const before = [...kept.values()].join();
+  update({ seen: recallSent(storage, 'mainnet', req) }, 40);
+  assert.equal([...kept.values()].join(), before, 'nothing new: the same text, so tabs do not wake each other for ever');
+  // Old ones go by themselves, with junk; other things in storage are not touched.
+  kept.set('koinos-tools:paid:mainnet:junk', '{');
+  kept.set('koinos-tools.address-book.v1', '{}');
+  const other = { ...req, id: 'other' };
+  updateSent(storage, 'mainnet', other, { mine: [{ txId: tx('cc'), at: 91 * 24 * 3600_000 }] }, 91 * 24 * 3600_000);
+  assert.deepEqual([...kept.keys()].sort(), ['koinos-tools.address-book.v1', sentKey('mainnet', other)].sort());
+});
+
+test('blockHolding: only a block on the main chain that kept the payment counts; an unclear node is an error, never "it did not land"', async () => {
+  const id = tx('ee');
+  const node = ({ containing = ['0xb1'], main = '0xb1', reverted = false, item = true } = {}) => ({
+    call: async (method) => ({
+      'transaction_store.get_transactions_by_id': containing === null ? null : containing.length ? { transactions: [{ transaction: { id }, containing_blocks: containing }] } : {},
+      'chain.get_head_info': { head_topology: { id: '0xhead' } },
+      'block_store.get_blocks_by_id': item ? { block_items: [{ block_id: '0xb1', block_height: '7', receipt: { transaction_receipts: [{ id, reverted }] } }] } : {},
+      'block_store.get_blocks_by_height': main ? { block_items: [{ block_id: main, block_height: '7' }] } : {},
+    })[method],
+  });
+  assert.equal(await blockHolding(node(), id), 7);
+  assert.equal(await blockHolding(node({ containing: [] }), id), null, 'never in a block');
+  assert.equal(await blockHolding(node({ main: '0xother' }), id), null, 'its block was replaced');
+  assert.equal(await blockHolding(node({ reverted: true }), id), null, 'the block refused it');
+  for (const bad of [{ containing: null }, { item: false }, { main: null }]) await assert.rejects(blockHolding(node(bad), id), /did not/);
 });

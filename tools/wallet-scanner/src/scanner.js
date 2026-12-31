@@ -656,7 +656,7 @@ export function buildFindings(report) {
       verifiedHeld.push(t.symbol);
     } else {
       const tier = check.status === 'listed' ? tierOf(check.token) : 'not listed';
-      f.push({ ...base, level: 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `Not bad by itself: most tokens are on no list. Trust its address, never its name.${check.warnings.length ? ` ${plainText(check.warnings.join(' '))}` : ''}` });
+      f.push({ ...base, level: check.near ? 'warning' : 'info', title: `You hold ${held}, a token nobody has reviewed${tier === 'not listed' ? ' (not on the token list)' : ''}.`, detail: `${check.near ? '' : 'Not bad by itself: most tokens are on no list. '}Trust its address, never its name.${check.warnings.length ? ` ${plainText(check.warnings.join(' '))}` : ''}` });
     }
   }
   // What the code of other tokens held can do (tools/contract-audit), when it gives someone power

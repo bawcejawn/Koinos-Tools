@@ -22,6 +22,8 @@ export const SPLITTER_TEMPLATE = 'koinos-tools-tax-splitter/1';
 // Every tax splitter build this repo published, by code fingerprint (SHA-256). The last one is the one to upload.
 export const SPLITTER_CODE = Object.freeze({
   'd39acf2790d9750507605a62b9dcf35e0f5bb2232ff5f7b5497f51f08eb855f9': SPLITTER_TEMPLATE,
+  // The same template: a staking part goes on in a payout's last minute, so a pool everyone left can't hold it up.
+  '2ae6f2738d6495ba124cdd86bd0d2edf78844d5195eec77ac4c63092578066f9': SPLITTER_TEMPLATE,
 });
 export const SPLITTER_SHA256 = Object.keys(SPLITTER_CODE).at(-1);
 export const KINDS = Object.freeze({ send: 1, stake: 2, burn: 3 });

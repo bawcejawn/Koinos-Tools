@@ -111,6 +111,13 @@ test('a look-alike name fails, and hidden letters fail on any chain', async () =
   assert.match(byId(h).lookalike.title, /hidden letters/);
 });
 
+test('a name one letter off a verified token is a warning, not a fail', async () => {
+  const t = addr('almost-koin');
+  const r = await audit({ contracts: { [t]: oneKey(TEMPLATE_SHA) }, tokens: { [t]: { symbol: 'KQIN', decimals: 8 } } }, t);
+  assert.equal(byId(r).lookalike.level, WARN);
+  assert.match(byId(r).lookalike.title, /almost KOIN, but it is a different token/);
+});
+
 test('fails closed: not a token, no contract, unreadable code, missing lists', async () => {
   const t = addr('x');
   const notToken = await audit({ contracts: { [t]: oneKey(TEMPLATE_SHA) }, tokens: {} }, t);

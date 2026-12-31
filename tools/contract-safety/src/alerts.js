@@ -24,6 +24,7 @@ export function listAlerts(result, knowledge, { symbol } = {}) {
       ? `This is not the real ${check.real.symbol}: it copies the name. The real ${check.real.symbol} is at ${check.real.address}.`
       : 'This is a known copy of a real token.' });
   }
+  if (check?.near) out.push({ level: 'warning', text: `Its symbol is almost ${check.near.symbol}, but it is a different token. The real ${check.near.symbol} is at ${check.near.address}.` });
   const template = templateOf(result.codeSha256);
   if (template && !result.system) out.push({ level: 'info', text: `It runs the ${template.name}. ${template.options.join(' ')}` });
   return out;

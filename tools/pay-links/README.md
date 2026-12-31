@@ -15,6 +15,8 @@ Page: https://koinos-tools.pages.dev/pay-links/
 - `src/pay.js` (koilib, built-in token ABI only): builds ONE transfer with the memo, sizes the Mana with a
   free dry run, checks every transaction the wallet hands back field by field, sends it, and confirms it
   in the payee's history. A request that is already paid is refused. This code never sees a key.
+  What was sent is kept in this browser (`updateSent`: transaction, time, block, amount), so a reload or another tab
+  never asks for the same money while a node's history is behind.
 - The page reuses the address book (pick a saved contact, check the payee for look-alike addresses,
   save a payee) and @names.
 

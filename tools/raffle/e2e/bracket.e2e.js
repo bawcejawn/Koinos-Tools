@@ -99,7 +99,7 @@ test('bracket maker on the raffle page', { timeout: 5 * 60_000 }, async (t) => {
     await page.goto(share);
     await page.waitForSelector('#bracket-champion:not([hidden])');
     assert.ok(await page.locator('#bracket-organizer').isHidden());
-    assert.match(await page.textContent('#bracket-status'), /Seeded from blocks 1060 to 1064/);
+    assert.match(await page.textContent('#bracket-status'), /Seeded from blocks 1060 to 1064.*Block 1060 was made on .* \(your time\)/);
     const firstRound = await page.$$eval('.bracket-round:nth-child(1) .bracket-match', (ms) => ms.map((m) => m.textContent));
     assert.equal(firstRound.length, 4);
     await page.goto(`${base}?bracket=1#bracket=not!a!link`);
