@@ -143,7 +143,8 @@ async function scan() {
     render(report, choice);
     // On a phone the answer is below the screen. One frame later: the example above it has left by then (shell.js).
     if (matchMedia('(max-width: 700px)').matches) requestAnimationFrame(() => ui.health.scrollIntoView({ block: 'start' }));
-    say(`Scan done: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, 'ok');
+    const whole = healthScore(report.findings).complete;
+    say(`${whole ? 'Scan done' : 'Scan not finished'}: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, whole ? 'ok' : 'warn');
   } catch (error) {
     say(plainError(error, 'The scan could not run: '), 'bad');
   } finally {
@@ -179,7 +180,7 @@ function showExample(kind) {
 function paintHealth(report, choice) {
   const h = healthScore(report.findings);
   const v = report.verdict;
-  ui.health.className = `health-card ${h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
+  ui.health.className = `health-card ${!h.complete && !h.todos.length ? 'is-mid' : h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
   // A number would look final when nothing bad was found but part of the scan is missing.
   ui.healthValue.textContent = h.complete || h.todos.length ? String(h.score) : '?';
   ui.healthLabel.textContent = h.label;

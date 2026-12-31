@@ -168,7 +168,7 @@ test('wallet safety scanner on a local chain', { timeout: 25 * 60_000 }, async (
     await page.selectOption('#network', 'custom');
     await page.fill('#custom-url', url);
     await page.click('#scan');
-    await page.waitForFunction(() => /Scan done/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /Scan done|Scan not finished/.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 60_000 });
     assert.match(await page.textContent('#verdict'), /to fix now/);
     const findings = await page.textContent('#findings');
     assert.match(findings, /unknown contract may spend your TKN/);
@@ -253,7 +253,7 @@ test('safety pages never say "all clear" about what they could not check', { tim
     return page;
   }
   const scan = async (page) => {
-    await page.waitForFunction(() => /Scan done|could not/i.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /Scan done|Scan not finished|could not/i.test(document.querySelector('#status').textContent), null, { timeout: 60_000 });
     return page.textContent('#health');
   };
   const check = async (page) => {
@@ -282,6 +282,10 @@ test('safety pages never say "all clear" about what they could not check', { tim
     assert.equal(await gap.isVisible('#todo-title'), false);
     assert.ok(await gap.isVisible('#todo-none'));
     assert.match(await gap.textContent('#missing'), /Not checked.*OLD/s);
+    // And nothing on it is green: not the edge of the card, not the line above it.
+    assert.equal(await gap.getAttribute('#health', 'class'), 'health-card is-mid');
+    assert.match(await gap.textContent('#status'), /Scan not finished/);
+    assert.equal(await gap.locator('#status .ok').count(), 0);
   });
 
   await t.test('a token that cannot list approvals is asked about each app: found, named and cancellable, or a true 0', async (tt) => {

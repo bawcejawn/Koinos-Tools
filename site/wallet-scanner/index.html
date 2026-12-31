@@ -54,15 +54,6 @@
       <li>You get a score from 0 to 100 and a list of what to do. <strong>Red</strong>: fix it now. <strong>Amber</strong>: take a look.</li>
       <li>Click the button on a line to fix it. Then scan again.</li>
     </ol>
-    <details>
-      <summary>What does it look for?</summary>
-      <ul>
-        <li><strong class="bad">Fix now:</strong> a plain wallet, a reported scam or an unknown contract may spend your tokens, or you hold a fake copy of a real token.</li>
-        <li><strong class="warn">Look at this:</strong> an app may spend without a limit, or a contract you used changed its code and nobody has checked the new code.</li>
-        <li><strong>Not checked:</strong> part of the scan did not load, or a token would not answer. This never counts as safe.</li>
-      </ul>
-      <p>It can't see whether someone else has your seed phrase. If tokens leave without you, open <a href="../got-hacked/">I think I got hacked</a>.</p>
-    </details>
     <p class="notice safe">This page never asks for a private key or seed phrase, and never sends anything. Anyone can scan any address: the data is public.</p>
 
     <section class="viewer-app" aria-label="The tool">
@@ -103,6 +94,15 @@
     </figure>
     </div>
     <p><button id="example-fix" type="button" class="secondary">See a whole example</button></p>
+    <details id="looks-for">
+      <summary>What does it look for?</summary>
+      <ul>
+        <li><strong class="bad">Fix now:</strong> a plain wallet, a reported scam or an unknown contract may spend your tokens, or you hold a fake copy of a real token.</li>
+        <li><strong class="warn">Look at this:</strong> an app may spend without a limit, or a contract you used changed its code and nobody has checked the new code.</li>
+        <li><strong>Not checked:</strong> part of the scan did not load, or a token would not answer. This never counts as safe.</li>
+      </ul>
+      <p>It can't see whether someone else has your seed phrase. If tokens leave without you, open <a href="../got-hacked/">I think I got hacked</a>.</p>
+    </details>
 
     <section id="results" hidden>
       <div id="health" class="health-card">
