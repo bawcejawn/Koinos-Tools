@@ -753,9 +753,9 @@ export const TOOLS = [
   "category": "create"
  },
  {
-  "id": "chain-pop",
-  "page": "chain-pop",
-  "name": "Chain Pop",
+  "id": "dot-domino",
+  "page": "dot-domino",
+  "name": "Dot Domino",
   "icon": "🎆",
   "tagline": "One tap. How big a chain can you start?",
   "category": "play"

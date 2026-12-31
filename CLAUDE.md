@@ -112,7 +112,7 @@ tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; ev
 this" shows one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
-Games you send to a friend (Chain Pop and its sisters, Carl 2026-12-31: "instant viral play") have two pages: the usual tool page, and the game
+Games you send to a friend (Dot Domino and its sisters, Carl 2026-12-31: "instant viral play") have two pages: the usual tool page, and the game
 alone at `site/<id>/play/`, full screen with no header, wallet or crypto words; dare links open that one. They share `site/assets/dare.js` and
 `dare.css`; the rules are in `docs/dare-games.md` (`tests/dare.test.js`). No play counter until Carl says yes.
 
@@ -448,7 +448,7 @@ npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pr
 npm run test:wallet-profile # Wallet profile: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
-npm run test:chain-pop # Chain Pop in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
+npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
 npm run test:copy-my-shot # Copy My Shot in a browser: a shot, a dare link both ways, points, today's shot, every court, keyboard, 320 pixels wide, nothing read from outside; the same path as in Node (needs Playwright's Chromium)
 ```
 

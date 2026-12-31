@@ -1,6 +1,6 @@
 // Copy My Shot: drawing, sound and the turns. Every rule about the ball is in copy-my-shot.js.
 import * as E from '../../lib/tools/copy-my-shot/src/copy-my-shot.js';
-import { calm as lessMotion, dareLink, loop, note, readDare, sounds, rng, stage, boom, cheer } from '../../assets/dare.js';
+import { calm as lessMotion, dareLink, loop, note, readDare, sounds, rng, stage, boom, boardOfDay, buzz, cheer } from '../../assets/dare.js';
 
 const $ = (id) => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
 const calm = lessMotion(), ui = stage();
@@ -15,7 +15,7 @@ const keep = (key, text) => { try { localStorage.setItem(key, text); } catch { /
 const STARS = 'koinos-tools.copy-my-shot.stars.v1', DAY = 'koinos-tools.copy-my-shot.day.v1';
 const kept = (key) => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
 const stars = E.COURTS.map((_, i) => Number(/^[0-3]*$/.test(kept(STARS)) ? kept(STARS)[i] ?? 0 : 0)); // one digit for each court
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => boardOfDay();
 
 /** A quick slide from one pitch to another: the launch, and a ball that drops dead. */
 function whoosh(from, to, volume, seconds) {
@@ -92,7 +92,7 @@ function myTurn() { toAim(); chips(dare.route); showBalls(); say(tries ? `Ball $
 function fly(p, as = 'fly') {
   phase = as; S = E.shoot(court, p); fate = E.play(court, p); fate.pull = p; tail = []; wrongAt = -1; wrongFor = 0; glad = 0; lastPop = 0;
   if (as === 'fly') { old = pathOf(court, p); }
-  whoosh(180, 520, 0.2, 0.18); try { if (as === 'fly') navigator.vibrate?.(12); } catch { /* no buzz */ }
+  whoosh(180, 520, 0.2, 0.18); if (as === 'fly') buzz(12);
 }
 
 function landed() {
@@ -132,7 +132,7 @@ function finish(won) {
     if (won) keep(DAY, today());
     ui.result({
       title: won ? 'You copied it!' : 'Today’s shot wins', score: won ? balls : 'So far', under: won ? 'A new one comes at midnight UTC' : 'You have all day to get it', picture: picture(dare),
-      dare: { label: 'Dare a friend with it', ...message({ court: dare.court, pull: dare.pull, route: dare.route, rim: dare.rim }, won ? `I copied today’s shot in ${tries === 1 ? 'one ball' : `${tries} balls`}. Your turn:` : 'I can’t copy this shot. Can you?') },
+      dare: { label: 'Dare a friend with it', ...message({ court: dare.court, pull: dare.pull, route: dare.route, rim: dare.rim }, won ? `Today’s shot, copied on ball ${tries}\n${'⬜'.repeat(tries - 1)}🟩\nYour turn:` : 'I can’t copy this shot. Can you?') },
       buttons: won ? [{ label: 'Set my own shot', press: () => setUp(court) }] : [again(), { label: 'Set my own shot', press: () => setUp(court) }],
     });
     return;
@@ -251,6 +251,7 @@ function burst(x, y, n, c, v) {
 }
 function party() {
   const good = !dare || phase === 'watch' || S.route === dare.route, [hx, hy] = E.COURTS[court].hoop, n = S.route.length;
+  if (phase === 'fly') buzz(good ? 40 : 15);
   net = 1; glad = good ? 1 : 0; crowd = good ? 1 : 0; shake = good ? 10 : 4;
   boom();
   if (!good) return;

@@ -1,9 +1,10 @@
-// Chain Pop, full screen. The rules are in tools/chain-pop/src/chain-pop.js; the frame, sounds and dare link in
+// Dot Domino, full screen. The rules are in tools/dot-domino/src/dot-domino.js; the frame, sounds and dare link in
 // assets/dare.js. No wallet, nothing read from or sent to anywhere; every word is shown as text.
-import { best, boom, calm, cheer, dareLink, fit, keepBest, loop, newBoard, note, readScoreDare, rng, stage, verdict } from '../../assets/dare.js';
-import { H, MOST, ROUNDS, W, boardOfDay, cheerOf, makeRound, sizeOf, step, tap } from '../../lib/tools/chain-pop/src/chain-pop.js';
+import { best, boardOfDay, boom, buzz, calm, cheer, dareLink, fit, keepBest, loop, newBoard, note, readDare, rng, squares, stage, verdict } from '../../assets/dare.js';
+import { H, ROUNDS, W, cheerOf, makeRound, packTaps, readTaps, replay, sizeOf, starsOf, step, tap } from '../../lib/tools/dot-domino/src/dot-domino.js';
 
-const GAME = 'chain-pop';
+const GAME = 'dot-domino';
+const NAME = 'Dot Domino';
 const PAUSE = 85; // ticks between rounds
 // One look today. A board could name another later: only the colours change, never the rules.
 const LOOK = {
@@ -19,7 +20,9 @@ const frame = stage();
 const { view, at } = fit(canvas, W, H);
 
 let board;
-let dare; // { score } to beat, or null
+let dare; // whom to beat, or null: { score, taps, rounds, own }, played again from the taps in the link
+let watch = false; // true while the friend's game plays by itself
+let taps;
 let scores;
 let round;
 let index;
@@ -30,26 +33,36 @@ let shake = 0;
 let swell = 0; // the big number swells as it climbs
 let aim = null; // the keyboard's aim
 let bits = [];
+let words = []; // small words that float up from a pop
+let beat = 0;
+let since = 0; // ticks since this round's tap, for the race with the friend
 
 const total = () => scores.reduce((a, b) => a + b, 0);
 const FIRST = 'Tap once where it\'s crowded';
 
 function startRound(i) {
   index = i;
+  since = 0;
+  words = [];
   round = makeRound(rng(`${board}:${i}`), i);
+  // A friend who waited long before tapping: skip most of the wait.
+  while (watch && round.tick < dare.taps[i].tick - 90) step(round);
   pause = 0;
   swell = 0;
   arrive = calm() ? 1 : 0;
   document.body.style.setProperty('--field', LOOK.field[i]);
   if (i) frame.say(`Round ${i + 1}`, 'One tap. Go!');
-  else if (dare) frame.say(`Beat ${dare.score}`, `Your friend's dots. ${FIRST}`);
-  else frame.say('Chain Pop', FIRST);
+  else if (watch) frame.say('Watch this', `${dare.score} popped`);
+  else if (dare) frame.say(`Beat ${dare.score}`, `${dare.own ? 'That was you' : 'Your friend\'s dots'}. ${FIRST}`);
+  else frame.say(NAME, FIRST);
 }
 
-function start(name, friend = null) {
+function start(name, friend = null, watching = false) {
   board = name;
   dare = friend;
+  watch = watching;
   scores = [];
+  taps = [];
   bits = [];
   playing = true;
   frame.close();
@@ -59,9 +72,11 @@ function start(name, friend = null) {
 
 function fire(x, y) {
   if (!playing || pause || !tap(round, x, y)) return;
+  taps.push(round.taken);
   aim = null;
   frame.hush();
   boom();
+  buzz(15);
   note(0, { volume: 0.2 });
   shake = 6;
 }
@@ -70,21 +85,21 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   canvas.focus({ preventScroll: true });
   const p = at(e);
-  fire(p.x, p.y);
+  if (!watch) fire(p.x, p.y);
 });
 const MOVES = { ArrowLeft: [-14, 0], ArrowRight: [14, 0], ArrowUp: [0, -14], ArrowDown: [0, 14] };
 canvas.addEventListener('keydown', (e) => {
   const move = MOVES[e.key];
   if (!move && e.key !== ' ' && e.key !== 'Enter') return;
   e.preventDefault();
-  if (e.repeat && !move) return;
+  if (watch || (e.repeat && !move)) return;
   aim ??= { x: W / 2, y: H / 2 };
   if (move) aim = { x: Math.min(W, Math.max(0, aim.x + move[0])), y: Math.min(H, Math.max(0, aim.y + move[1])) };
   else fire(aim.x, aim.y);
 });
 
 function burst(pop) {
-  const count = calm() ? 0 : pop.star ? 16 : 8;
+  const count = calm() ? 0 : pop.star || pop.fire ? 16 : 8;
   for (let i = 0; i < count; i += 1) {
     const angle = Math.random() * 2 * Math.PI;
     const speed = 1.5 + Math.random() * (pop.star ? 6 : 4);
@@ -98,25 +113,44 @@ function confetti(count) {
   }
 }
 
+/** What this game leaves for the next one to beat. */
+const mine = () => ({ ...replay(taps, (i) => rng(`${board}:${i}`)), taps, own: true });
+
 function finish() {
   playing = false;
+  if (watch) {
+    start(board, dare);
+    return;
+  }
   const score = total();
   const before = best(GAME);
   const isBest = keepBest(GAME, score) && before > 0;
   const won = dare && score > dare.score;
-  const again = { label: dare && !won ? 'Try again' : 'Same dots again', press: () => start(board, dare), main: Boolean(dare && !won) };
+  const friend = dare && !dare.own ? dare : null;
+  const { stars, more } = starsOf(score);
+  const next = more ? `${more} more for ${['a star', 'two stars', 'three stars'][stars]}` : 'All three stars!';
+  const row = document.createElement('p');
+  row.className = 'dare-number is-words';
+  row.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  row.setAttribute('role', 'img');
+  row.setAttribute('aria-label', `${stars} of 3 stars`);
+  const buttons = [{ label: friend && !won ? 'Try again' : 'Same dots again', press: () => start(board, friend ?? mine()), main: Boolean(friend && !won) }];
+  if (friend) buttons.push({ label: 'Watch their game', press: () => start(board, friend, true) });
+  buttons.push({ label: 'New dots', press: () => start(newBoard()) });
   frame.result({
     title: verdict(score, dare, isBest),
     score,
-    under: `of ${MOST}${before >= score ? `. Your best is ${before}` : ''}`,
-    rows: scores.map((s, i) => ({ label: `Round ${i + 1}`, text: `${s} of ${ROUNDS[i]}`, part: s / ROUNDS[i] })),
+    under: `${next}${before > score ? `. Your best is ${before}` : ''}`,
+    rows: scores.map((s, i) => ({ label: `Round ${i + 1}`, text: friend ? `You ${s}, friend ${friend.rounds[i].popped}` : `${s} of ${ROUNDS[i]}`, part: s / ROUNDS[i] })),
+    picture: row,
     dare: {
-      label: won ? 'Send it back' : 'Dare a friend',
-      text: `I popped ${score} on Chain Pop. Same dots, one tap each round. Your turn:`,
-      link: dareLink(board, score),
+      label: friend && won ? 'Send it back' : 'Dare a friend',
+      text: `${friend && won ? `I beat your ${friend.score} on ${NAME} with ${score}! Your turn.` : `I popped ${score} on ${NAME}. Same dots, one tap each round. Can you beat it?`}\n${scores.map((s, i) => `${squares(s / ROUNDS[i], ['🟪', '🟩', '🟥'][i])} ${s} of ${ROUNDS[i]}\n`).join('')}`,
+      link: dareLink(board, packTaps(taps)),
     },
-    buttons: [again, { label: 'New dots', press: () => start(newBoard()) }],
+    buttons,
   });
+  if (won || stars === 3) confetti(120);
 }
 
 function endOfRound() {
@@ -124,10 +158,13 @@ function endOfRound() {
   if (pause === 1) {
     scores.push(round.popped);
     const part = round.popped / ROUNDS[index];
-    frame.say(cheerOf(round.popped, ROUNDS[index]), `${round.popped} of ${ROUNDS[index]}`);
+    const lead = dare && !watch ? round.popped - dare.rounds[index].popped : 0;
+    const race = dare && !watch ? (lead > 0 ? `, ${lead} ahead` : lead < 0 ? `, ${-lead} behind` : ', a tie') : '';
+    frame.say(cheerOf(round.popped, ROUNDS[index]), `${round.popped} of ${ROUNDS[index]}${race}`);
     if (part > 0.6) {
       cheer();
-      confetti(part > 0.85 ? 90 : 40);
+      buzz(part === 1 ? [30, 40, 30, 40, 80] : 30);
+      confetti(part === 1 ? 200 : part > 0.85 ? 90 : 40);
     }
   }
   if (pause === PAUSE) {
@@ -136,13 +173,30 @@ function endOfRound() {
   }
 }
 
+/** The last pops are fading and nothing new has popped for a while: will they still catch one? Time slows down. */
+const tense = () => playing && round.tapped && !round.done && !round.sparks.length && round.popped > 5 && round.popped < ROUNDS[index] && round.pops.every((p) => round.tick - p.born > 58);
+
 function tick() {
+  beat += 1;
+  const slow = tense() && !calm();
   if (playing && round.done) endOfRound();
-  else if (playing) {
+  else if (playing && !(slow && beat % 2)) {
+    if (watch && !round.tapped && round.tick === dare.taps[index].tick) fire(dare.taps[index].x, dare.taps[index].y);
+    const before = round.popped;
     const fresh = step(round);
+    if (round.tapped) since += 1;
+    if (slow && fresh.length) {
+      words.push({ x: fresh[0].x, y: fresh[0].y, text: 'Saved!', life: 1 });
+      buzz(20);
+    }
+    const tens = Math.floor(round.popped / 10);
+    if (fresh.length && tens > Math.floor(before / 10)) words.push({ x: fresh[0].x, y: fresh[0].y, text: `${tens * 10}!`, life: 1 });
     fresh.forEach((pop, i) => {
       if (i < 4) note((round.popped - fresh.length + i) / 2, pop.star ? { volume: 0.2, seconds: 0.5, type: 'square', late: i * 0.02 } : { volume: 0.13, late: i * 0.02 });
-      if (pop.star) boom(0.3);
+      if (pop.star || pop.fire) {
+        boom(0.3);
+        buzz(10);
+      }
       shake = pop.star ? Math.min(14, shake + 7) : Math.min(9, shake + 1.2);
       burst(pop);
     });
@@ -158,6 +212,11 @@ function tick() {
     b.life -= 0.022;
   }
   bits = bits.filter((b) => b.life > 0);
+  for (const w of words) {
+    w.y -= 0.7;
+    w.life -= 0.018;
+  }
+  words = words.filter((w) => w.life > 0);
 }
 
 // ---------- drawing ----------
@@ -193,8 +252,19 @@ function face(d) {
     }
     g.fill();
   }
+  if (d.fire) { // six short rays, the ways its sparks will fly
+    g.strokeStyle = '#ffc928';
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const [x, y] = [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)];
+      g.moveTo(d.x + x * r, d.y + y * r);
+      g.lineTo(d.x + x * r * 1.6, d.y + y * r * 1.6);
+    }
+    g.stroke();
+  }
   disc(d.x, d.y + r * 0.18, r, 'rgb(0 0 0 / .2)');
-  disc(d.x, d.y, r, LOOK.dots[d.color]);
+  disc(d.x, d.y, r, d.fire ? '#ff5a4d' : LOOK.dots[d.color]);
   disc(d.x - r * 0.3, d.y - r * 0.45, r * 0.24, 'rgb(255 255 255 / .6)');
   for (const side of [-1, 1]) {
     disc(d.x + side * r * 0.36, d.y, r * (gasp ? 0.33 : 0.27), '#fff');
@@ -240,11 +310,44 @@ function draw() {
     g.fillText(String(round.popped), W / 2, H / 2);
   }
   round.pops.forEach(drawPop);
+  for (const p of round.sparks) {
+    g.strokeStyle = '#ffe9a8';
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(p.x - p.vx * 4, p.y - p.vy * 4);
+    g.lineTo(p.x, p.y);
+    g.stroke();
+  }
+  // Where the friend tapped, shown only once you have tapped yourself.
+  if (dare && !watch && round.tapped) {
+    const spot = dare.taps[index];
+    g.strokeStyle = '#fff';
+    g.lineWidth = 3;
+    g.setLineDash([6, 6]);
+    g.beginPath();
+    g.arc(spot.x, spot.y, 20, 0, 2 * Math.PI);
+    g.stroke();
+    g.setLineDash([]);
+  }
   for (const d of round.dots) if (!d.popped) face(d);
   for (const b of bits) {
     g.globalAlpha = Math.min(1, b.life);
     g.fillStyle = b.color;
     g.fillRect(b.x - b.size / 2, b.y - b.size / 2, b.size, b.size);
+  }
+  g.globalAlpha = 1;
+  g.textAlign = 'center';
+  for (const w of words) {
+    g.globalAlpha = Math.min(1, w.life * 2);
+    g.font = '700 30px Rubik, sans-serif';
+    g.lineWidth = 6;
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgb(0 0 0 / .45)';
+    const x = Math.min(W - 50, Math.max(50, w.x));
+    g.strokeText(w.text, x, w.y);
+    g.fillStyle = '#fff';
+    g.fillText(w.text, x, w.y);
   }
   g.globalAlpha = 1;
   if (aim) {
@@ -259,15 +362,24 @@ function draw() {
     g.stroke();
   }
   const sofar = total() + (pause || !playing ? 0 : round.popped);
-  frame.score(dare ? `${sofar} popped, beat ${dare.score}` : `${sofar} popped`);
+  if (watch) frame.score(`Your friend: ${sofar}`);
+  else if (dare && playing) {
+    // Their count at the same moment after the tap, so the race is live.
+    const done = pause ? index + 1 : index;
+    const { curve } = dare.rounds[index];
+    const theirs = dare.rounds.slice(0, done).reduce((a, b) => a + b.popped, 0) + (pause ? 0 : curve[Math.min(since, curve.length - 1)]);
+    frame.score(`You ${sofar} · ${dare.own ? 'Before' : 'Friend'} ${theirs}`);
+  } else frame.score(`${sofar} popped`);
 }
 
 // ---------- go ----------
 
 function open() {
-  const friend = readScoreDare(location.hash, MOST);
-  if (friend) start(friend.board, friend);
-  else start(boardOfDay(Date.now()));
+  // The link holds the friend's taps, not a score: the score comes from playing them again.
+  const f = readDare(location.hash);
+  const theirs = f?.length === 2 && /^[a-z0-9]{5}$/.test(f[0]) ? readTaps(f[1]) : null;
+  if (theirs) start(f[0], { ...replay(theirs, (i) => rng(`${f[0]}:${i}`)), taps: theirs, own: false });
+  else start(boardOfDay());
 }
 addEventListener('hashchange', open);
 open();

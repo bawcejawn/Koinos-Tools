@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { dareHash, rng } from '../../../site/assets/dare.js';
+import { boardOfDay, dareHash, rng } from '../../../site/assets/dare.js';
 import * as E from '../src/copy-my-shot.js';
 import { fingerprint } from '../scripts/fingerprint.js';
 
@@ -134,12 +134,15 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, title, shoot, close } = await open(base);
     await page.click('#today');
     await title('Today’s shot');
-    const day = await page.evaluate(() => new Date().toISOString().slice(0, 10));
-    const shot = E.dailyShot(rng(`copy-my-shot:${day}`));
+    const shot = E.dailyShot(rng(`copy-my-shot:${boardOfDay()}`));
     await title('Now copy it');
     await shoot(shot.pull);
     await page.waitForSelector('#dare-result:has-text("You copied it!")', { timeout: 20_000 });
     assert.equal(await page.textContent('#dare-number'), 'First ball!');
+    assert.match(await page.textContent('.dare-more'), /^Next game: /);
+    await page.click('#dare-send');
+    await page.waitForSelector('#dare-words:not([hidden])');
+    assert.match(await page.inputValue('#dare-words'), /^Today’s shot, copied on ball 1\n🟩\nYour turn: http/);
     await page.click('button:has-text("Set my own shot")');
     await page.waitForSelector('#today:has-text("✓")');
     await close();
