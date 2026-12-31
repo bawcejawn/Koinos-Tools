@@ -5,7 +5,6 @@
   },
   "buildOrder": [
     "think-alike",
-    "copy-my-shot",
     "merge-rush",
     "add-a-beat"
   ],
@@ -2028,9 +2027,9 @@
       "tagline": "Make a trick shot, then dare a friend to copy it",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up.",
-      "page": null
+      "page": "copy-my-shot"
     },
     {
       "id": "merge-rush",

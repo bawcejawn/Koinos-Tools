@@ -106,6 +106,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [DAO wallet](research/dao-wallet.md): what exists (the Koinos Fund, governance) and how the sealed community wallet is built (item 171).
 - [Chain Pop](research/chain-pop.md): a one-tap chain reaction to send to a friend, and how it is built (item 172).
 - [Games you send to a friend](dare-games.md): the parts Chain Pop and its sister games share: dare link, result card, sounds.
+- [Copy My Shot](research/copy-my-shot.md): a trick shot your friend has to copy, and how it plays the same on every phone (item 174).
 
 ## Upstream proposals
 

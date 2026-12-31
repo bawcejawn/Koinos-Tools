@@ -759,5 +759,13 @@ export const TOOLS = [
   "icon": "🎆",
   "tagline": "One tap. How big a chain can you start?",
   "category": "play"
+ },
+ {
+  "id": "copy-my-shot",
+  "page": "copy-my-shot",
+  "name": "Copy My Shot",
+  "icon": "🏀",
+  "tagline": "Make a trick shot, then dare a friend to copy it",
+  "category": "play"
  }
 ];

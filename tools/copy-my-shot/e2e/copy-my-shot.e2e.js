@@ -1,0 +1,148 @@
+// Copy My Shot in a real browser (Chromium). Nothing may be read from outside the test's own site.
+// Not part of "npm test". Run it with:  npm run test:copy-my-shot  (needs Playwright's Chromium).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../../../scripts/build-site.js';
+import { createSiteServer } from '../../../scripts/serve.js';
+import { dareHash } from '../../../site/assets/dare.js';
+import * as E from '../src/copy-my-shot.js';
+import { fingerprint } from '../scripts/fingerprint.js';
+
+const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
+const GOOD = [36, 90];  // first court: left wall, roof, in
+const MISS = [0, 40];   // first court: straight up and down
+
+test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
+  const { chromium } = await import('playwright');
+  buildSite();
+  const server = createSiteServer(SITE);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const base = `${site}/copy-my-shot/play/`;
+  const dare = (pull, turn = 1, court = 0) => `${base}#${dareHash(...E.shotFields({ court, pull, turn }))}`;
+
+  async function open(url, options = {}) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
+    const page = await context.newPage();
+    const wrong = [];
+    page.on('pageerror', (e) => wrong.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+    await page.route('**/*', (r) => { if (r.request().url().startsWith(site)) return r.continue(); wrong.push(r.request().url()); return r.abort(); });
+    await page.goto(url);
+    const title = (text) => page.waitForFunction((x) => document.getElementById('title').textContent.includes(x), text, { timeout: 20_000 });
+    /** Pulls back with the mouse or finger by whole units, and lets go. */
+    const shoot = async (pull) => {
+      const { width, height } = page.viewportSize();
+      const low = height <= 620;
+      const k = Math.min((width - 22) / E.W, (height - (low ? 78 + 66 : 104 + 84) - 22) / E.H) * 1.25;
+      const [x, y] = [width / 2, height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + (pull[0] + Math.sign(pull[0]) * 0.4) * k, y + (pull[1] + 0.4) * k, { steps: 3 });
+      await page.mouse.up();
+    };
+    const close = async () => { assert.deepEqual(wrong, []); await context.close(); };
+    return { page, context, title, shoot, close };
+  }
+
+  await t.test('the browser plays every shot as Node does, to the last bit', async () => {
+    const { page, close } = await open(base);
+    const print = await page.evaluate(`import('/lib/tools/copy-my-shot/src/copy-my-shot.js').then((E) => (${fingerprint})(E))`);
+    assert.equal(print, fingerprint(E));
+    await close();
+  });
+
+  await t.test('open and play: a miss, a shot that goes in, and one press sends it', async () => {
+    const { page, context, title, shoot, close } = await open(base);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await title('Make a trick shot');
+    assert.equal(await page.isVisible('#dare'), false, 'nothing to send yet');
+    await shoot(MISS);
+    await title('Again!');
+    await shoot(GOOD);
+    await title('Off the left wall and roof, and in!');
+    assert.equal(await page.textContent('#sub'), 'Easy to copy');
+    await page.click('#dare');
+    await page.waitForSelector('#dare-status:has-text("Copied")');
+    assert.equal(await page.textContent('#dare-number'), '2 bounces');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `Off the left wall and roof, and in. Copy my shot: ${dare(GOOD)}`);
+    await page.click('button:has-text("Make a trickier one")');
+    assert.equal(await page.isVisible('#dare'), true, 'the good shot can still be sent');
+    await page.click('#court');
+    await title('Make a trick shot');
+    assert.equal(await page.isVisible('#dare'), false);
+    await page.reload();
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.copy-my-shot.court.v1')), '1', 'the court is remembered');
+    await close();
+  });
+
+  await t.test('a friend copies it, then sets the next one on a new court', async () => {
+    const { page, title, shoot, close } = await open(dare(GOOD, 3));
+    await title('Shot 3 of your rally');
+    await title('Now copy it');
+    assert.deepEqual(await page.locator('#path li span').allTextContents(), ['left wall', 'roof']);
+    await shoot(MISS);
+    await title('That was the floor');
+    assert.equal(await page.textContent('#sub'), 'It had to be the left wall');
+    await title('Ball 2 of 5');
+    assert.equal(await page.locator('#balls .used').count(), 1);
+    await shoot(GOOD);
+    await page.waitForSelector('#dare-result:has-text("You copied it!")');
+    assert.equal(await page.textContent('#dare-number'), '2 balls');
+    await page.click('button:has-text("Set the next shot")');
+    await title('Your turn to set one');
+    assert.equal(await page.isVisible('#balls'), false);
+    await close();
+  });
+
+  await t.test('five misses: they got you, five more balls, or a shot of your own', async () => {
+    const { page, title, shoot, close } = await open(dare(GOOD));
+    await page.mouse.click(195, 420); // a tap skips the replay
+    await title('Now copy it');
+    for (let i = 0; i < 5; i += 1) {
+      if (i) await title(`Ball ${i + 1} of 5`);
+      await shoot(MISS);
+      await title('That was the floor');
+    }
+    await page.waitForSelector('#dare-result:has-text("They got you")');
+    await page.click('button:has-text("Five more balls")');
+    await title('Now copy it');
+    assert.equal(await page.locator('#balls .used').count(), 0);
+    await close();
+  });
+
+  await t.test('a link that was cut off, made up, or holds a miss starts a normal game', async () => {
+    for (const url of [dare(GOOD).slice(0, -3), `${base}#<b>x</b>`, dare(MISS), `${base}#${dareHash(99, 136, 190, 1)}`]) {
+      const { title, close } = await open(url);
+      await title('Make a trick shot');
+      await close();
+    }
+  });
+
+  await t.test('320 pixels wide, keyboard only, less motion', async () => {
+    const { page, title, close } = await open(base, { viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.focus('#c');
+    // From the first aim, 0,66, to 36,90, in steps of 3. Going down first keeps it inside the longest pull.
+    for (let i = 0; i < 8; i += 1) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 12; i += 1) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await title('Off the left wall and roof, and in!');
+    const [d, c] = [await page.locator('#dare').boundingBox(), await page.locator('#court').boundingBox()];
+    assert.ok(d.x >= 0 && d.x + d.width <= c.x && c.x + c.width <= 320, 'both buttons fit side by side');
+    await page.click('#dare');
+    await page.waitForSelector('#dare-words:not([hidden])'); // no share sheet and no clipboard: the words to copy by hand
+    assert.equal(await page.inputValue('#dare-words'), `Off the left wall and roof, and in. Copy my shot: ${dare(GOOD)}`);
+    await close();
+  });
+
+  await t.test('the tool page leads to the game, and holds no game of its own', async () => {
+    const { page, close } = await open(`${site}/copy-my-shot/`);
+    await page.click('#play');
+    await page.waitForURL(base);
+    await close();
+  });
+});
