@@ -7,6 +7,11 @@
 // Set DOLLARS_OK to true again only when both have changed: the bridge's contract is no longer paused (or something else
 // redeems the two coins one to one), and koinos.io says it is safe to use. It is a switch a person turns after checking,
 // never a live read: "not paused" alone does not mean the coins are backed. No network, no dependencies.
+//
+// Turning it on takes one small pull request, not only this line. The pages' numbers, columns and labels follow the
+// switch by themselves, but the fixed sentences about the pause must go (search site/ for links to vortex-exploit: the
+// twap-price, portfolio, koin-usd-price and top-tokens pages), and the page tests that expect no dollars (tools/*/e2e
+// and test/dollars.test.js) need their dollar checks back.
 
 export const DOLLARS_OK = false;
 

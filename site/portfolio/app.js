@@ -63,7 +63,9 @@ function heldForGoal() {
   if (!lastPortfolio || !savedGoal) return null;
   if (!isMainnetChainId(lastPortfolio.chainId)) return { problem: 'This network has no dollar or KOIN prices, so the bar uses a sample until you read mainnet.' };
   if (savedGoal.unit === 'usd') {
-    if (lastPortfolio.totals.usd === null) return { problem: lastPortfolio.noDollars ? `${lastPortfolio.noDollars} Count this goal in KOIN for now.` : 'The dollar total did not load, so this goal cannot be measured yet.' };
+    if (lastPortfolio.totals.usd === null) return lastPortfolio.noDollars
+      ? { problem: 'There is no dollar value for now, so this goal waits. Your goal is kept, or you can count it in KOIN.', calm: true }
+      : { problem: 'The dollar total did not load, so this goal cannot be measured yet.' };
     return { held: lastPortfolio.totals.usd };
   }
   return { held: Number(lastPortfolio.totals.koin) / 1e8 };
@@ -80,7 +82,7 @@ function paintGoal() {
   const fromPortfolio = heldForGoal();
   if (fromPortfolio?.problem && exampleHeld === null) {
     ui.goalWrap.hidden = true;
-    sayGoal(fromPortfolio.problem, 'bad');
+    sayGoal(fromPortfolio.problem, fromPortfolio.calm ? '' : 'bad');
     return;
   }
   if (fromPortfolio && !fromPortfolio.problem) {
@@ -314,8 +316,8 @@ function render(p, choice) {
   const items = [];
   if (onMainnet) items.push({ value: p.totals.usd === null ? formatKoin(p.totals.koin) : formatUsdShort(p.totals.usd), label: p.totals.usd === null ? 'worth, in KOIN' : `worth (${formatKoin(p.totals.koin)})`, tone: 'good' });
   // Much less if it were all sold now: said beside the first number, not only further down.
-  if (onMainnet && p.koinUsd && p.totals.usd !== null && p.totals.koin > 0n && p.totals.sellKoin * 5n < p.totals.koin * 4n) {
-    items.push({ value: formatUsdShort((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price), label: 'if you sold it all now', tone: 'warn' });
+  if (onMainnet && (p.noDollars || (p.koinUsd && p.totals.usd !== null)) && p.totals.koin > 0n && p.totals.sellKoin * 5n < p.totals.koin * 4n) {
+    items.push({ value: p.noDollars ? formatKoin(p.totals.sellKoin) : formatUsdShort((Number(p.totals.sellKoin) / 1e8) * p.koinUsd.price), label: 'if you sold it all now', tone: 'warn' });
   }
   items.push({ value: tokens.length, label: `token${tokens.length === 1 ? '' : 's'} held`, tone: 'info' });
   if (risky) items.push({ value: risky, label: `token${risky === 1 ? ' looks' : 's look'} fake or risky`, tone: 'bad' });

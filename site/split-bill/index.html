@@ -89,9 +89,10 @@
           <option value="koin">KOIN already</option>
         </select>
         <div id="calc-price-row" hidden>
-          <label for="calc-price">Dollars for 1 KOIN: agree on a price together</label>
-          <input id="calc-price" type="text" inputmode="decimal" placeholder="0.05" autocomplete="off" maxlength="14">
-          <p id="calc-price-why" class="hint"></p>
+          <label for="calc-price">Dollars for 1 KOIN (agree on a price together)</label>
+          <input id="calc-price" type="text" inputmode="decimal" placeholder="Dollars" autocomplete="off" maxlength="14">
+          <p id="calc-price-ways" class="hint" aria-live="polite"></p>
+          <p class="hint"><span id="calc-price-why"></span> To start from, see <a href="../koin-usd-price/" target="_blank" rel="noopener noreferrer">what KOIN trades for in the pools</a>.</p>
         </div>
         <p class="actions"><button id="calc-koin" type="button" class="secondary">Get paid back in KOIN</button></p>
         <p id="calc-koin-status" class="result" role="status" aria-live="polite"></p>

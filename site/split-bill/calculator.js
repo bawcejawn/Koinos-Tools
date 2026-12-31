@@ -3,7 +3,7 @@
 // it first reads the KOIN price (the only thing read here, and only on that press), or uses the price the person typed
 // when the pools can't give one in real dollars (koin-usd-price/src/dollars.js).
 // Every text is set with textContent.
-import { koinPriceLine, sharesInKoin, splitPlain, typedPrice } from '../lib/tools/split-bill/src/calculator.js';
+import { koinPriceLine, priceBothWays, sharesInKoin, splitPlain, typedPrice } from '../lib/tools/split-bill/src/calculator.js';
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
 import { DOLLARS_OK, NO_DOLLARS_WHY } from '../lib/tools/koin-usd-price/src/dollars.js';
 import { plainError } from '../assets/errors.js';
@@ -13,6 +13,13 @@ const $ = (id) => document.getElementById(id);
 let last = null;
 // The line about the KOIN price is only true for the amounts it filled in.
 const dropNote = () => { $('koin-note').hidden = true; };
+// The bill or the price changed after the KOIN form was filled in: those amounts are old, so say so.
+let filled = false;
+const nowOld = () => {
+  const note = $('calc-koin-status');
+  note.className = 'result';
+  note.textContent = filled ? 'Something changed. The KOIN amounts in the form below are from before: press the button again.' : '';
+};
 let pressed = false; // after the first Work it out, sums update as the person types
 
 function work() {
@@ -67,6 +74,12 @@ const askPrice = () => { $('calc-price-row').hidden = DOLLARS_OK || $('calc-mone
 $('calc-money').addEventListener('input', askPrice);
 askPrice();
 for (const id of ['total', 'people', 'token-pick', 'calc-total', 'calc-tip', 'calc-people', 'calc-money', 'calc-price']) $(id).addEventListener('input', dropNote);
+for (const id of ['calc-total', 'calc-tip', 'calc-people', 'calc-money', 'calc-price']) $(id).addEventListener('input', nowOld);
+$('calc-price').addEventListener('input', () => {
+  let ways = '';
+  try { ways = priceBothWays(typedPrice($('calc-price').value)); } catch { /* half typed: the button says what is wrong */ }
+  $('calc-price-ways').textContent = ways;
+});
 $('calc-go').addEventListener('click', () => { pressed = true; work(); });
 $('calc-koin').addEventListener('click', async () => {
   if (!last) return;
@@ -101,6 +114,7 @@ $('calc-koin').addEventListener('click', async () => {
     note.textContent = said;
     $('koin-note').textContent = said;
     $('koin-note').hidden = false;
+    filled = true;
     $('koin-bill').open = true;
     $('make').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('to').focus({ preventScroll: true });

@@ -90,10 +90,19 @@ export function sharesInKoin(split, price) {
 export function typedPrice(text) {
   const t = String(text ?? '').trim().replace(/^\$\s*/, '');
   // "0,015" is 0.015 in much of the world and could be read as 15: never guessed.
-  if (t.includes(',')) throw new Error('Use a dot in the KOIN price, not a comma, like 0.05.');
+  if (t.includes(',')) throw new Error('Use a dot in the KOIN price, not a comma, like 1.5.');
   const n = /^(\d{1,6}(\.\d{1,10})?|\.\d{1,10})$/.test(t) ? Number(t) : 0;
-  if (!(n > 0)) throw new Error('Type how many dollars 1 KOIN counts for, like 0.05. Agree on it with the people paying.');
+  if (!(n > 0)) throw new Error('Type the dollars for 1 KOIN as a number above zero. Agree on it with the people paying.');
   return n;
+}
+
+/** A price in plain digits, exactly: 0.0000001, never 1e-7. */
+const exact = (n) => n.toFixed(10).replace(/\.?0+$/, '');
+
+/** A typed price said the other way round, so an upside-down one is easy to see: "So $1 is about 66.67 KOIN." */
+export function priceBothWays(price) {
+  const hundredths = Math.round(100 / price);
+  return `So $1 is ${hundredths > 0 ? `about ${money(BigInt(hundredths))}` : 'under 0.01'} KOIN.`;
 }
 
 /**
@@ -102,5 +111,5 @@ export function typedPrice(text) {
  */
 export function koinPriceLine(split, koin, price, { thin = false, typed = false } = {}) {
   const check = thin ? ' Check this price first: little money is in the pools right now, so one swap can move it.' : '';
-  return `$${split.total} is about ${koin.total} KOIN at $${Number(price.toPrecision(3))} per KOIN, ${typed ? 'the price you typed' : 'right now'}. The shares are filled in below: add who gets paid back, then press Split it.${check}`;
+  return `$${split.total} is about ${koin.total} KOIN at $${typed ? exact(price) : Number(price.toPrecision(3))} per KOIN, ${typed ? 'the price you typed' : 'right now'}. The shares are filled in below: add who gets paid back, then press Split it.${check}`;
 }

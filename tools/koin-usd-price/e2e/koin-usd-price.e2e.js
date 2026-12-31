@@ -101,6 +101,7 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results:not([hidden])');
     assert.match(await page.textContent('#summary'), /No price right now/);
     assert.equal(await page.locator('#sources .pill-ok').count(), 0);
+    assert.doesNotMatch(await page.textContent('#notes'), /one dollar/, 'never counted as dollars while the switch is off');
     assert.deepEqual(errors, []);
     await page.close();
   });

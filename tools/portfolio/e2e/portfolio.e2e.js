@@ -157,6 +157,7 @@ test('portfolio on a local chain', { timeout: 25 * 60_000 }, async (t) => {
       assert.match(total, /The value is in KOIN, with no dollar value for now\. .*paused since December 12\./);
       assert.doesNotMatch((await page.innerText('#results')).replace('worth $1.', ''), /\$|dollar value could not be read/, 'no dollar number, column or "try again" line');
       assert.match(total, /1 token is not in the total/);
+      assert.match(total, /KOIN\s*if you sold it all now/, 'the big difference is said beside the first number, in KOIN');
       const rows = await page.textContent('#rows');
       assert.match(rows, /vETH/);
       assert.match(rows, /74\.3% less than the pool price/);

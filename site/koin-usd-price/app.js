@@ -97,7 +97,7 @@ async function show() {
     if (choice === 'local' && isMainnetChainId(chainId)) throw new Error('That node is Koinos mainnet, not a local test chain.');
     // A test chain's coins are play money, so there one counts as $1 whatever happens to the real ones.
     const r = await readKoinUsd({ url, ...setup, ...nodeOptions, dollarsOk: DOLLARS_OK || !isMainnetChainId(chainId) });
-    render(r, choice);
+    render(r, choice, !DOLLARS_OK && isMainnetChainId(chainId));
     say(`Read ${new Date().toLocaleString()}. Nothing was signed or sent.`, 'ok');
   } catch (error) {
     ui.results.hidden = true;
@@ -121,9 +121,10 @@ function convert(from) {
 ui.koinAmount.addEventListener('input', () => convert('koin'));
 ui.usdAmount.addEventListener('input', () => convert('usd'));
 
-function render(r, choice) {
+// off: the pools answer in vUSDT and vUSDC, which can't be counted as dollars now (dollars.js).
+function render(r, choice, off) {
   const used = r.sources.filter((s) => s.used).length;
-  const noDollars = r.price !== null && r.dollars === null; // the pools answer, but their coins may not be worth $1
+  const noDollars = off && r.price !== null;
   ui.summary.className = `price-now ${r.price === null ? 'danger' : r.thin || noDollars ? 'unsure' : 'good'}`;
   price = r.price;
   ui.koinAmount.closest('.convert').hidden = $('convert-note').hidden = price === null;
@@ -147,7 +148,7 @@ function render(r, choice) {
     el('p', { text: s.text }),
     el('p', {}, el('span', { class: `pill ${s.used ? 'pill-ok' : 'pill-warning'}`, text: s.used ? 'Counted' : 'Left out' })))));
   ui.notes.replaceChildren(
-    el('li', { text: noDollars ? `Prices are in the pool's own coin, vUSDT or vUSDC. ${used} pool${used === 1 ? '' : 's'} counted, with about ${formatCount(r.weight)} in all.` : 'vUSDT and vUSDC are counted as one dollar each.' }),
+    el('li', { text: off ? `Prices are in the pool's own coin, vUSDT or vUSDC. ${used} pool${used === 1 ? '' : 's'} counted, with about ${formatCount(r.weight)} in all.` : 'vUSDT and vUSDC are counted as one dollar each.' }),
     el('li', { text: `Node: ${choice === 'custom' ? 'your node' : NODES[choice].label}.` }),
   );
   ui.results.hidden = false;
