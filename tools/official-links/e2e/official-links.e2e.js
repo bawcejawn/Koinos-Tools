@@ -95,7 +95,7 @@ test('official-links page', { timeout: 3 * 60_000 }, async (t) => {
     assert.equal(await page.locator('.project-card .project-sites a').count(), 0, 'a hacked site is not one press away');
     await page.fill('#link', 'https://vortexbridge.io');
     await page.click('#check');
-    assert.match(await page.textContent('#verdict'), /Be careful.*real site, but do not use it now/s);
+    assert.match(await page.textContent('#verdict'), /Be careful.*real site, but do not use it for now/s);
     await page.fill('#filter', 'zzzz-nothing');
     assert.match(await page.textContent('#projects'), /No project matches/);
     await page.close();

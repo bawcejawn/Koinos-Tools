@@ -441,26 +441,28 @@ test('station notices: announced code with its date, and a check that did not fi
   assert.deepEqual(stationNotices(null), []);
 });
 
-test('paused Vortex bridge tokens: warned on the price card, the owner to-do and the price review, never suggested', async () => {
+test('paused Vortex bridge tokens: an owner may collect in them, and everyone sees the plain fact', async () => {
   const { pausedBridgeNote, pausedBridgeToken, priceCard: card, ownerTodo: todo, ownerReview: review } = await import('../src/mana-sponsor.js');
   const { MAINNET_TOKENS: T, DEFAULT_PRICES: P } = await import('../src/sponsor.js');
   assert.deepEqual(pausedBridgeToken(T.vUSDT), { symbol: 'vUSDT', real: 'USDT' });
   assert.equal(pausedBridgeToken(T.vUSDC).real, 'USDC');
   assert.equal(pausedBridgeToken('17t977jJZ7DYKPQsjqtStbpvmde1DditXW'), null);
   assert.equal(pausedBridgeNote('1AnyOtherToken'), '');
-  assert.match(pausedBridgeNote(T.vUSDT), /Vortex bridge.*paused since December 12, 2026.*USDT/);
+  assert.match(pausedBridgeNote(T.vUSDT), /Vortex bridge, which is paused for now \(since December 12, 2026\)\. Until it reopens.*USDT.*\$1\.$/);
   const row = { token: T.vUSDT, active: true, price1d: 3_000_000n, price7d: 20_000_000n, price30d: 75_000_000n, bigPer1000: 0n, bigMinMana: 0n, maxPerPurchase: 0n };
-  assert.ok(card(row, { symbol: 'vUSDT', decimals: 8 }).notes.some((n) => /⚠️ vUSDT comes from the Vortex bridge/.test(n)));
+  assert.ok(card(row, { symbol: 'vUSDT', decimals: 8 }).notes.some((n) => /^vUSDT comes from the Vortex bridge/.test(n)));
   assert.ok(!card({ ...row, token: '1Other' }, { symbol: 'UP', decimals: 8 }).notes.some((n) => /Vortex/.test(n)));
   const rules = { keepMana: 0n };
   const prices = todo({ rc: 0n, rules, prices: [row] }).find((t) => t.job === 'prices');
-  assert.equal(prices.done, false);
-  assert.match(prices.text, /on sale in vUSDT, a token of the paused Vortex bridge.*Not on sale/);
+  assert.equal(prices.done, true, 'selling in vUSDT is a finished step, not a problem to fix');
+  assert.match(prices.text, /^Selling plans in one token\. Good to know: vUSDT can't be turned back into dollars until the Vortex bridge reopens\.$/);
   assert.equal(todo({ rc: 0n, rules, prices: [{ ...row, active: false }] }).find((t) => t.job === 'prices').done, false);
   assert.equal(todo({ rc: 0n, rules, prices: [{ ...row, token: '1Other' }] }).find((t) => t.job === 'prices').done, true);
   const a = { token: T.vUSDC, ...P, max_per_purchase: 0n, active: true };
-  assert.match(review('set_price', a, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Warning: vUSDC comes from the Vortex bridge.*untick On sale/);
-  assert.doesNotMatch(review('set_price', { ...a, active: false }, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Warning/);
+  assert.match(review('set_price', a, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Good to know: vUSDC comes from the Vortex bridge/);
+  assert.doesNotMatch(review('set_price', { ...a, active: false }, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } }).join('\n'), /Good to know/);
+  const said = [pausedBridgeNote(T.vUSDT), prices.text, ...review('set_price', a, { station: 'S', token: { symbol: 'vUSDC', decimals: 8 } })].join('\n');
+  assert.doesNotMatch(said, /Warning|⚠️|another token|Not on sale|worth nothing/, 'no page scolds an owner for collecting in them');
 });
 
 test('the page never fills in or suggests vUSDT or vUSDC', async () => {
@@ -470,4 +472,7 @@ test('the page never fills in or suggests vUSDT or vUSDC', async () => {
   assert.doesNotMatch(app, /value = MAINNET_TOKENS\.vUSD/);
   assert.doesNotMatch(app + html, /for example[^.]*vUSD/);
   assert.match(app, /pausedBridgeNote\(token\)/);
+  // The token line still says "Buyers pay in vUSDT" and adds the fact: no early return, no red line.
+  assert.doesNotMatch(app, /if \(paused\)/);
+  assert.match(app, /✅ Buyers pay in \$\{t\.symbol\}.*\$\{paused \?/);
 });

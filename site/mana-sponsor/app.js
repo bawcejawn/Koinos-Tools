@@ -727,8 +727,7 @@ async function showPayToken() {
   if (!t || !t.symbol) { setUnits('the token'); note.textContent = 'Could not read a token at this address. Check the address, or try again in a minute (the node may be busy).'; note.classList.add('bad'); return; }
   setUnits(t.symbol);
   const paused = $('network').value === 'mainnet' ? pausedBridgeNote(token) : '';
-  if (paused) { note.textContent = `⚠️ ${paused} Pick another token.`; note.classList.add('bad'); return; }
-  note.textContent = `✅ Buyers pay in ${t.symbol} (${t.decimals} decimals). Type every price below in ${t.symbol}.`;
+  note.textContent = `✅ Buyers pay in ${t.symbol} (${t.decimals} decimals). Type every price below in ${t.symbol}.${paused ? ` Good to know: ${paused}` : ''}`;
 }
 $('p-token').addEventListener('input', () => { showPayToken().catch(() => {}); });
 

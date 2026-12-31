@@ -1,7 +1,7 @@
 // Dollar values rest on vUSDT and vUSDC being worth $1. While the bridge that made them is paused, no page may show one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE_STORY, DOLLARS_OK, NO_DOLLARS_WHY, inDollars } from '../src/dollars.js';
@@ -46,4 +46,20 @@ test('no page says the bridged coins are worth a dollar, and the ones that price
     assert.doesNotMatch(page + read(`site/${id}/app.js`), /bridged\s+(1:1|one\s+to\s+one)/, id);
   }
   for (const id of ['koin-usd-price', 'portfolio', 'top-tokens', 'twap-price']) assert.ok(read(`site/${id}/index.html`).includes(`href="${BRIDGE_STORY}"`), id);
+});
+
+test('no page links to the paused bridge, and every page says it is paused for now', () => {
+  const list = readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8');
+  assert.doesNotMatch(list, /https?:\/\/(www\.)?vortexbridge\.io/, 'the token list draws its sources as links');
+  const notes = [...list.matchAll(/"note": "([^"]*hacked on December 10, 2026[^"]*)"/g)].map((m) => m[1]);
+  assert.equal(notes.length, 5);
+  for (const note of notes) assert.match(note, /paused for now/);
+  assert.match(NO_DOLLARS_WHY, /for now, so no page counts one as a dollar until the bridge reopens/);
+  const site = new URL('../../../site/', import.meta.url);
+  for (const id of readdirSync(site, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+    for (const file of ['index.html', 'app.js']) {
+      const at = new URL(`${id}/${file}`, site);
+      if (existsSync(at)) assert.doesNotMatch(readFileSync(at, 'utf8'), /href[^\n]{0,20}vortexbridge\.io/, `${id}/${file}`);
+    }
+  }
 });

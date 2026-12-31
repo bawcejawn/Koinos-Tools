@@ -48,8 +48,8 @@ test('KOIN price page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results:not([hidden])');
     const said = await page.textContent('#summary');
     assert.match(said, /^No dollar price right nowIn the pools, 1 KOIN trades for about 0\.01546 vUSDT or vUSDC\./);
-    assert.match(said, /can't be turned back into USDT or USDC right now.*paused since December 12\. See what happened\.$/);
-    assert.doesNotMatch(await page.textContent('#results') + said.replace('worth $1.', ''), /\$\d/, 'no dollar number anywhere');
+    assert.match(said, /can't be turned back into USDT or USDC for now.*paused since December 12\. See what happened\.$/);
+    assert.doesNotMatch(await page.textContent('#results') + said, /\$\d/, 'no dollar number anywhere');
     assert.equal(await page.getAttribute('#summary a', 'href'), '../vortex-exploit/');
     assert.equal(await page.getAttribute('#summary', 'class'), 'price-now unsure');
     assert.equal(await page.textContent('label[for="usd-amount"]'), 'vUSDT or vUSDC');

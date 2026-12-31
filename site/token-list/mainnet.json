@@ -159,13 +159,13 @@
           "chain": "ethereum",
           "symbol": "vKOIN",
           "address": "0xa50ad3a559A10f384a5bB2e27516f63E0B937b1A",
-          "note": "KOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused."
+          "note": "KOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused for now."
         },
         {
           "chain": "solana",
           "symbol": "vKOIN",
           "address": "8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G",
-          "note": "vKOIN carried from Ethereum to Solana by the Wormhole bridge. Do not buy it: the Vortex bridge was hacked on December 10, 2026 and is paused.",
+          "note": "vKOIN carried from Ethereum to Solana by the Wormhole bridge. Do not buy it: the Vortex bridge was hacked on December 10, 2026 and is paused for now.",
           "sources": [
             {
               "name": "Solflare: Vortex Koin (Wormhole)",
@@ -259,7 +259,7 @@
       "symbol": "vETH",
       "name": "Vortex ETH",
       "decimals": 8,
-      "note": "Made by the Vortex bridge to stand for ETH on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into ETH now.",
+      "note": "Made by the Vortex bridge to stand for ETH on Ethereum. The bridge was hacked on December 10, 2026 and is paused for now, so it cannot be turned back into ETH until it reopens.",
       "apps": [
         {
           "name": "KoinDX",
@@ -284,10 +284,6 @@
           "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
         },
         {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
-        },
-        {
           "name": "A Few Pools official token list",
           "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
         }
@@ -300,7 +296,7 @@
       "symbol": "vUSDT",
       "name": "Vortex Tether USD",
       "decimals": 8,
-      "note": "Made by the Vortex bridge to stand for USDT on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into USDT now.",
+      "note": "Made by the Vortex bridge to stand for USDT on Ethereum. The bridge was hacked on December 10, 2026 and is paused for now, so it cannot be turned back into USDT until it reopens.",
       "apps": [
         {
           "name": "KoinDX",
@@ -325,10 +321,6 @@
           "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
         },
         {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
-        },
-        {
           "name": "A Few Pools official token list",
           "url": "https://github.com/bawcejawn/A-Few-Pools/blob/d85bee9c9fb6d6d5ac883615d56756d09e369b58/js/official-tokens.js"
         }
@@ -341,7 +333,7 @@
       "symbol": "vUSDC",
       "name": "Vortex USD Coin",
       "decimals": 8,
-      "note": "Made by the Vortex bridge to stand for USDC on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into USDC now.",
+      "note": "Made by the Vortex bridge to stand for USDC on Ethereum. The bridge was hacked on December 10, 2026 and is paused for now, so it cannot be turned back into USDC until it reopens.",
       "apps": [
         {
           "name": "KoinDX",
@@ -364,10 +356,6 @@
         {
           "name": "KoinDX token list",
           "url": "https://github.com/koindx/token-list/blob/70b58cd4047a84a141b5969aca74a92a368bcc20/src/tokens/mainnet.json"
-        },
-        {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
         },
         {
           "name": "A Few Pools official token list",

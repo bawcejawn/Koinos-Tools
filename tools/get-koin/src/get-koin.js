@@ -45,7 +45,7 @@ export const ROUTES = Object.freeze([
     steps: [
       { text: 'The Vortex bridge was hacked on December 10, 2026: 4.9 million KOIN left it. It has been paused since December 12. Do not use it, even if its site opens.', link: '../vortex-exploit/', label: 'See what happened' },
       { text: 'Do not buy vKOIN (KOIN on Ethereum, Base or Solana). The hack made huge amounts of it out of nothing. The Koinos website gives the same warning.', link: 'https://koinos.io/get-koin', label: 'Read it on koinos.io' },
-      { text: 'Already have vKOIN? The bridge cannot turn it back into KOIN while it is paused. Anyone who offers to "recover" it for you is a scammer.' },
+      { text: 'Already have vKOIN? The bridge cannot turn it back into KOIN while it is paused for now. Anyone who offers to "recover" it for you is a scammer.' },
       { text: 'A way in that works today: someone you know who has KOIN sends you some, straight on Koinos.', link: '../pay-links/', label: 'Make a Pay me link' },
     ],
   },
@@ -87,7 +87,7 @@ export async function checkAddress(text, sameNames = null) {
   if (!t) return { kind: 'empty', says: 'Paste an address first.' };
   if (/^0x[0-9a-fA-F]{40}$/.test(t)) {
     if (t.toLowerCase() === VKOIN_ETH.toLowerCase()) {
-      return { kind: 'vkoin-eth', says: 'This is vKOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused, so vKOIN cannot be turned into KOIN now.' };
+      return { kind: 'vkoin-eth', says: 'This is vKOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused for now, so vKOIN cannot be turned into KOIN now.' };
     }
     return { kind: 'ethereum', says: 'This is an Ethereum address, not a Koinos one. Never send KOIN on the Koinos network to it.' };
   }

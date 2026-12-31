@@ -19,7 +19,7 @@ export const DOLLARS_OK = false;
 export const STABLE_WORDS = 'vUSDT or vUSDC';
 
 /** Why there is no dollar value, in plain words. Used by every page, so they all say the same. */
-export const NO_DOLLARS_WHY = 'vUSDT and vUSDC, the dollar coins on Koinos, can\'t be turned back into USDT or USDC right now, so one may not be worth $1. The Vortex bridge that made them was hacked on December 10, 2026 and has been paused since December 12.';
+export const NO_DOLLARS_WHY = 'vUSDT and vUSDC, the dollar coins on Koinos, can\'t be turned back into USDT or USDC for now, so no page counts one as a dollar until the bridge reopens. The Vortex bridge that made them was hacked on December 10, 2026 and has been paused since December 12.';
 
 /** The page that tells the story, from any tool's page. */
 export const BRIDGE_STORY = '../vortex-exploit/';
