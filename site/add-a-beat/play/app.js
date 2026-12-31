@@ -3,7 +3,7 @@
 // everything is shown as text (textContent), never as HTML.
 
 import { buzz, calm as wantsCalm, dareHash, dareLink, readDare, soundOn, stage } from '../../assets/dare.js';
-import { INSTRUMENTS, MOODS, STEPS, addTap, choices, emptyLayer, isFull, moodOf, newSong, nextInstrument, readSong, snap,
+import { INSTRUMENTS, MOODS, STEPS, addTap, choices, emptyLayer, guideOf, isFull, learn, moodOf, newSong, nextInstrument, readSong, snap,
   songName, stepSeconds, stepStart, timing, withLayer, writeSong } from '../../lib/tools/add-a-beat/src/song.js';
 import { makeBand } from '../../lib/tools/add-a-beat/src/synth.js';
 
@@ -23,7 +23,12 @@ let stopAt = Infinity; // the step my turn ends on
 let firstTap = null;
 let skip = new Set(); // "pad:step" already heard live, so not played a second time
 let due = []; // drawn when it is heard: { t, inst, pad, step } or { t, run }
-let good = 0; // taps in a row that were right on the beat
+let good = 0; // taps in a row that were on the beat
+let top = 0; // the longest such row this turn
+let undo = []; // my part as it was before each tap
+let last = -9; // where the newest tap fell, in steps
+let preview = false; // a song from the list plays while the page waits for Start
+let feel = { delay: storedDelay() }; // how late this phone's sound (or this person) is, in seconds: learned from the taps
 let fever = false;
 const held = new Map(); // pad -> the step from which holding it rolls
 let take = null; // the video being made
@@ -35,6 +40,10 @@ const random = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const mood = () => moodOf(song);
 const names = (layers) => layers.map((l) => INSTRUMENTS[l.inst].name)
   .reduce((text, name, i, all) => (i === 0 ? name : `${text}${i === all.length - 1 ? ' and ' : ', '}${name}`), '');
+
+function storedDelay() {
+  try { const d = Number(localStorage.getItem('koinos-tools.add-a-beat.delay')); return d >= -0.06 && d <= 0.17 ? d : 0; } catch { return 0; }
+}
 
 // ---------- the clock ----------
 
@@ -62,7 +71,7 @@ function rewind() {
 }
 
 function schedule() {
-  if (!ac || ac.state !== 'running' || phase === 'ready') return;
+  if (!ac || ac.state !== 'running' || (phase === 'ready' && !preview)) return;
   // After a long stall (the phone was busy), carry on from now instead of playing everything missed at once.
   // The step my turn ends on is never jumped over, or the turn would never end.
   if (timeOf(next) < ac.currentTime - 0.3) next = Math.min(Math.ceil(place(ac.currentTime)), next <= stopAt ? stopAt : Infinity);
@@ -76,12 +85,18 @@ function step(n, t) {
     const l = song.layers[(n - parade.from) / PART];
     due.push({ t, run: () => cheer(l ? `${INSTRUMENTS[l.inst].name}!` : 'All together!') });
   }
-  if (phase === 'end' && !mine && !parade) band.party(mood(), n, t);
+  if ((phase === 'end' && !mine && !parade) || (fever && mine)) band.party(mood(), n, t);
   if (mine && n % 2 === 0 && n < stopAt) roll(n);
   const s = n % STEPS;
   const layers = playing(n);
-  const has = (inst, pads) => layers.some((l) => l.inst === inst && l.taps.some((x) => pads.includes(x.pad)));
-  band.behind(mood(), n, t, { kicks: !has(0, [0]), ticks: !has(0, [2]) && !has(4, [0]) });
+  // The soft band steps back as the players take over its work: not at their first tap, or the song would fall apart.
+  const taps = (inst, pad) => layers.find((l) => l.inst === inst)?.taps.filter((x) => x.pad === pad) ?? [];
+  const free = (inst, pad, most) => { const list = taps(inst, pad); return list.length < most && !list.some((x) => x.step === s); };
+  band.behind(mood(), n, t, {
+    kicks: free(0, 0, 3), snaps: free(0, 1, 2) && free(4, 1, 2), ticks: free(0, 2, 3) && free(4, 0, 3),
+    low: !layers.some((l) => l.inst === 1 && (l !== mine || l.taps.length > 2)),
+    tune: layers.some((l) => l.inst === 3) ? 0.5 : 1,
+  });
   for (const l of layers) {
     for (const x of l.taps) {
       if (x.step !== s || (l === mine && skip.delete(`${x.pad}:${n}`))) continue;
@@ -121,7 +136,9 @@ function pads() {
     const b = document.createElement('button');
     b.type = 'button';
     b.style.setProperty('--c', inst.color);
-    b.append(face(i), name);
+    const label = document.createElement('span');
+    label.textContent = name;
+    b.append(face(i), label);
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(i, e.timeStamp); hold(i); });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) b.addEventListener(type, () => held.delete(i));
     b.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is a roll
@@ -148,12 +165,13 @@ function play(inst = nextInstrument(song)) {
   before = song;
   song = { ...song, layers: song.layers.filter((l) => l.inst !== inst) };
   mine = emptyLayer(inst);
+  undo = []; last = -9; top = 0; preview = false;
   stopTake();
   show('play');
   pads();
   $('pads').classList.add('invite');
   $('swap').hidden = choices(before).length < 2;
-  $('done').disabled = true;
+  $('done').disabled = true; $('undo').disabled = true;
   $('turn').textContent = `Your turn: ${INSTRUMENTS[inst].name}. Tap along!`;
   firstTap = null; stopAt = Infinity;
   calmDown();
@@ -165,17 +183,31 @@ function tap(pad, stamp) {
   wake();
   if (ac.state !== 'running') return;
   const wait = stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
-  const at = Math.max(0, place(heard() - wait));
-  const n = snap(at);
+  const felt = heard() - wait;
+  const raw = place(felt);
+  const quick = raw - last < 1.6; // part of a fast row
+  last = raw;
+  const beat = 4 * stepSeconds(mood());
+  if (!quick) { feel = learn(feel, (raw / 4 - Math.round(raw / 4)) * beat, beat); keepDelay(); }
+  const at = Math.max(0, place(felt - feel.delay));
+  const n = snap(at, quick);
   if (n >= stopAt) return;
   const again = mine.taps.some((x) => x.pad === pad && x.step === n % STEPS);
+  undo.push(mine);
   mine = addTap(mine, n, pad);
+  $('undo').disabled = false;
   if (n >= next) skip.add(`${pad}:${n}`);
-  band.play(mood(), mine.inst, pad, n, ac.currentTime, again && n < next ? 0.45 : 1);
-  if (fever) band.sparkle(mood(), n, ac.currentTime);
+  // A tap a little early waits for its beat, so it is heard exactly in time.
+  const when = Math.max(ac.currentTime, Math.min(timeOf(n), ac.currentTime + 0.12));
+  band.play(mood(), mine.inst, pad, n, when, again && n < next ? 0.45 : 1);
+  if (fever) band.sparkle(mood(), n, when);
   hit(mine.inst, pad, true);
   buzz(12);
-  good = timing(at) === 2 ? good + 1 : timing(at) === 1 ? good : 0;
+  const fit = timing(at, n);
+  good = fit === 2 ? good + 1 : fit === 1 ? good : 0;
+  top = Math.max(top, good);
+  $('combo').textContent = good > 1 ? `${good} in a row` : '';
+  if (fit && guideOf(before, mine.inst).some(([step, p]) => p === pad && step === n % STEPS)) spark(view.x, view.y - view.r * ring(song.layers.length), '#fff3b8', 14);
   if (good >= FEVER && !fever) {
     fever = true;
     $('pads').classList.add('fever');
@@ -193,35 +225,60 @@ function tap(pad, stamp) {
 
 /** A finger or a key stays down on this pad: from 3 steps on, it rolls. */
 function hold(pad) { if (mine && ac?.state === 'running') held.set(pad, snap(Math.max(0, place())) + 3); }
-function calmDown() { good = 0; fever = false; held.clear(); $('pads').classList.remove('fever'); }
+function calmDown() { good = 0; fever = false; held.clear(); $('pads').classList.remove('fever'); $('combo').textContent = ''; }
+let kept = feel.delay;
+function keepDelay() {
+  if (Math.abs(feel.delay - kept) < 0.01) return;
+  kept = feel.delay;
+  try { localStorage.setItem('koinos-tools.add-a-beat.delay', kept.toFixed(3)); } catch { /* learned again next time */ }
+}
+/** Takes back the newest tap, with the roll it grew into. */
+function takeBack() {
+  if (!mine || !undo.length) return;
+  held.clear();
+  mine = undo.pop();
+  last = -9;
+  if (ac.state === 'running') band.undone(ac.currentTime);
+  cheer('Gone!');
+  $('undo').disabled = !undo.length;
+  if (!mine.taps.length) { firstTap = null; stopAt = Infinity; $('done').disabled = true; $('turn').textContent = 'Try again. Tap along!'; } else if (stopAt - next > 8 && stopAt - next < 40) stopAt += 64; // time to play it better
+}
 
 /** The song lands with my layer in it. Called a moment early by the scheduler, so the page changes when it is heard. */
 function finish(t) {
   song = withLayer(song, mine);
   const { inst } = mine;
+  const was = mine;
   mine = null;
   calmDown();
   band.crash(t);
   history.replaceState(null, '', `#${dareHash(writeSong(song))}`); // a reload keeps the song
-  if (!isFull(song)) { due.push({ t, run: () => landed(inst) }); return; }
+  if (!isFull(song)) { due.push({ t, run: () => landed(inst, was) }); return; }
   // The last part is in: the whole song builds up once, part by part, before the card. A tap skips it.
-  parade = { from: stopAt, done: () => landed(inst) };
+  parade = { from: stopAt, done: () => landed(inst, was) };
   due.push({ t, run: () => { show('end'); burst(90); } });
 }
 
-function landed(inst) {
+function landed(inst, was) {
   show('end');
   const { name } = INSTRUMENTS[inst];
   const code = writeSong(song);
   const full = isFull(song);
   cheer(full ? 'You finished it!' : 'Listen to that!');
   burst(90);
-  const again = { label: 'Redo mine', press: () => { wake(); song = before; play(inst); } };
+  const again = { label: 'Change mine', press: () => {
+    wake(); song = before; play(inst);
+    mine = was; // my taps are still there: undo some, add some, or clear them all
+    undo = was.taps.map((_, i) => ({ inst, taps: was.taps.slice(0, i) }));
+    firstTap = next; stopAt = Math.ceil((next + 96) / 64) * 64;
+    $('undo').disabled = false; $('done').disabled = false;
+    $('turn').textContent = 'Undo, or add more';
+  } };
   const fresh = { label: 'New song', press: newOne };
   const more = { label: full ? '' : `Add ${INSTRUMENTS[nextInstrument(song)].name}`, press: () => { wake(); play(); } };
   frame.result({
     title: `“${songName(song)}”`,
-    under: full ? 'All six parts are in. The song is finished!' : `Your ${name} ${isAre(name)} in. ${6 - song.layers.length} more to go.`,
+    under: full ? 'All six parts are in. The song is finished!' : `${top >= FEVER ? `${top} in a row on the beat!` : `Your ${name} ${isAre(name)} in.`} ${6 - song.layers.length} more to go.`,
     dare: {
       label: 'Send it to a friend',
       text: full ? `“${songName(song)}” is finished, and I did the ${name}. Listen, then make it yours:`
@@ -240,6 +297,7 @@ function show(p) {
   document.body.dataset.mood = mood().id;
   $('start').hidden = p !== 'ready'; $('play').hidden = p !== 'play';
   if (p !== 'end') frame.close();
+  $('which').textContent = mood().name; $('count').textContent = `Song ${song.mood + 1} of ${MOODS.length}`;
   frame.score(p === 'end' ? '' : songName(song));
   for (const k of ['field', 'deep']) look[k] = getComputedStyle(document.body).getPropertyValue(`--${k}`);
   size();
@@ -257,6 +315,7 @@ function cheer(text) {
 $('go').onclick = () => {
   try { wake(); } catch { $('lead').textContent = 'This browser cannot make sound. Try another one.'; return; }
   rewind(); play();
+  if (before.layers.length) cheer(`Hear the ${INSTRUMENTS[before.layers.at(-1).inst].name}!`);
 };
 $('swap').onclick = () => {
   if (!mine) return; // the turn has just ended
@@ -266,20 +325,33 @@ $('swap').onclick = () => {
   song = before;
   play(to);
 };
+$('undo').onclick = takeBack;
 $('clear').onclick = () => { if (!mine) return; const { inst } = mine; song = before; play(inst); };
 $('done').onclick = () => { if (firstTap !== null) stopAt = Math.min(stopAt, Math.ceil((next + 9) / 32) * 32); $('done').disabled = true; };
 function newOne() {
   wake();
   stopTake();
-  song = newSong(song.mood + 1, random(1024));
   history.replaceState(null, '', location.pathname + location.search);
-  rewind(); play();
+  song = newSong(song.mood + 1 + random(MOODS.length - 1), random(1024));
+  intro();
+  listen(0);
 }
+/** Plays the next song of the list (or the one before) while its page waits for Start. */
+function listen(move) {
+  try { wake(); } catch { return; }
+  song = newSong(song.mood + move, random(1024));
+  preview = true;
+  show('ready');
+  rewind();
+}
+$('prev').onclick = () => listen(-1);
+$('after').onclick = () => listen(1);
 // The shared button has already kept the choice. The song goes on in silence, because its clock runs the game.
 $('dare-mute').addEventListener('click', () => band?.volume(soundOn() ? 1 : 0));
 addEventListener('keydown', (e) => {
   const i = '1234'.indexOf(e.key);
   if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { tap(i, e.timeStamp); hold(i); }
+  if (phase === 'play' && (e.key === 'Backspace' || e.key.toLowerCase() === 'z') && !e.repeat) { e.preventDefault(); takeBack(); }
 });
 addEventListener('keyup', (e) => held.delete('1234'.indexOf(e.key)));
 addEventListener('blur', () => held.clear());
@@ -340,7 +412,7 @@ const ring = (i) => 0.47 + i * 0.095;
 
 function draw() {
   const now = heard();
-  const at = phase === 'ready' ? performance.now() / 400 : place(now);
+  const at = phase === 'ready' && !preview ? performance.now() / 400 : place(now);
   due = due.filter((e) => {
     if (e.t > now) return true;
     if (e.run) e.run(); else if (e.beat !== undefined) onBeat(e.beat); else hit(e.inst, e.pad, false);
@@ -355,11 +427,23 @@ function draw() {
     screen.globalAlpha = Math.max(0, b.l); screen.fillStyle = b.c; screen.fillRect(b.x, b.y, b.z, b.z);
   }
   screen.globalAlpha = 1;
+  if (mine) lights(at);
   bits = bits.filter((b) => b.l > 0);
   for (let i = 0; i < glow.length; i++) { glow[i] *= 0.88; jump[i] *= 0.86; }
   mouth *= 0.84; hop *= 0.86;
   if (phase === 'play') $('bar').style.width = firstTap === null ? '0%' : `${Math.min(100, Math.max(0, ((at - firstTap) / (stopAt - firstTap)) * 100))}%`;
   requestAnimationFrame(draw);
+}
+
+/** A light grows on the pad that the rhythm asks for next, and fills it on the beat. */
+function lights(at) {
+  const near = [0, 0, 0, 0];
+  for (const [step, pad] of guideOf(before, mine.inst)) {
+    if (mine.taps.some((x) => x.step === step)) continue;
+    const away = (((step - at) % STEPS) + STEPS) % STEPS;
+    if (away < 4) near[pad] = Math.max(near[pad], 1 - away / 4);
+  }
+  near.forEach((v, i) => { const b = $('pads').children[i]; if (b) b.style.setProperty('--near', v.toFixed(2)); });
 }
 
 /** The record with its rings, the singing label and the band, on any canvas: the page's, or the video's. */
@@ -391,6 +475,16 @@ function record(g, { x, y, r }, at) {
       disc(x + Math.cos(a) * off, y + Math.sin(a) * off, z, near > 0.4 ? '#fff' : color);
     }
   });
+  if (mine && g === screen) { // the rhythm to follow, as empty rings
+    g.strokeStyle = '#fff'; g.globalAlpha = 0.45; g.lineWidth = 2;
+    for (const [step, pad] of guideOf(before, mine.inst)) {
+      if (mine.taps.some((x) => x.step === step)) continue;
+      const a = turn + (step / STEPS) * 6.2832;
+      const off = ringAt(layers.length - 1) + (pad - 1.5) * r * 0.012;
+      g.beginPath(); g.arc(x + Math.cos(a) * off, y + Math.sin(a) * off, r * 0.03, 0, 6.2832); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
   // the needle
   g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 2.5, y - R - 6, 5, R * 0.62 + 6, 3); g.fill();
   // the label in the middle, with a face that sings
@@ -526,17 +620,23 @@ function onBeat(n) {
 function open() {
   const got = readSong(readDare(location.hash)?.[0]);
   song = got ?? newSong(random(MOODS.length), random(1024));
-  before = song; mine = null;
+  intro();
+}
+/** The first page of a song: a friend's, with parts in it, or a new one picked from the list. */
+function intro() {
+  before = song; mine = null; preview = false;
   stopTake();
   if (ac) { due = []; band.setMood(mood()); }
   show('ready');
-  if (!got || !got.layers.length) return;
+  const has = song.layers.length > 0;
+  $('pick').hidden = has;
+  $('title').textContent = has ? 'Your turn!' : 'Add a Beat';
+  $('go').textContent = has ? 'Play it' : 'Start';
+  $('lead').textContent = 'Pick a song and tap along.';
+  if (!has) return;
   const turn = INSTRUMENTS[nextInstrument(song)].name;
-  $('title').textContent = 'Your turn!';
   $('lead').textContent = isFull(song) ? `This song is full. Hear it, then play your own ${turn}.`
     : `${names(song.layers)} ${song.layers.length > 1 ? 'are' : isAre(INSTRUMENTS[song.layers[0].inst].name)} in. Hear it, then add the ${turn}.`;
-  $('go').textContent = 'Play it';
-  $('go').addEventListener('click', () => cheer(`Hear the ${INSTRUMENTS[got.layers.at(-1).inst].name}!`), { once: true });
 }
 addEventListener('hashchange', open);
 open();

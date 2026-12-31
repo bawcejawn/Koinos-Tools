@@ -13,5 +13,11 @@ play on 32 steps. The whole song fits in the link (`tools/add-a-beat/src/song.js
 Three rules make a beginner sound good: taps move to the beat, pads play notes of the chord sounding at that moment, and a layer
 keeps only its newest taps. The sounds (`synth.js`) are made from waves and noise with Web Audio; a test measures how loud each one
 is, because a computer can't tell whether it is pretty. It uses the parts all games to send share ([how](../dare-games.md)), with an
-audio clock of its own: with the sound off the song must go on in silence. Eight moods share the six instruments but tune them
-differently (`sound` in `MOODS`). A song can be saved as a short video, filmed from the game's own drawing and sound in the browser.
+audio clock of its own: with the sound off the song must go on in silence. Sixteen songs (`MOODS`) share the
+six instruments but tune them differently, and each has a soft band and a short tune of its own, written for this game.
+
+**Landing on the beat.** Android phones often hide how late their sound comes out. The game learns it from the taps (`learn`): when
+they all fall equally late, that is the delay, and it is taken off. A tap a little early waits for its beat, and strong steps pull
+harder. The pads light up with a rhythm to follow (`GUIDES`); nobody has to.
+
+**Video.** A song can be saved as a short video, filmed from the game's own drawing and sound in the browser.

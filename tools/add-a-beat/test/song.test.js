@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INSTRUMENTS, MAX_LAYERS, MOODS, STEPS, addTap, chordAt, choices, emptyLayer, isFull, newSong, nextInstrument, noteOf, readSong,
+import { GUIDES, INSTRUMENTS, MAX_LAYERS, MOODS, STEPS, addTap, chordAt, choices, emptyLayer, hookAt, isFull, learn, newSong, nextInstrument, noteOf, readSong,
   snap, songName, stepSeconds, stepStart, timing, withLayer, writeSong } from '../src/song.js';
 
 const layer = (inst, ...taps) => taps.reduce((l, [step, pad]) => addTap(l, step, pad), emptyLayer(inst));
@@ -16,11 +16,12 @@ const full = () => INSTRUMENTS.reduce((s, _, i) => withLayer(s, mash(i, i)), new
 const sorted = (song) => ({ ...song, layers: song.layers.map((l) => ({ ...l, taps: [...l.taps].sort((a, b) => a.step - b.step || a.pad - b.pad) })) });
 
 test('a tap lands on the beat: strong steps pull from further away', () => {
-  assert.deepEqual([4, 4.4, 3.6, 4.7, 3.3].map(snap), [4, 4, 4, 4, 4]);
-  assert.deepEqual([5, 4.8, 5.2].map(snap), [5, 5, 5]);
+  assert.deepEqual([4, 4.4, 3.6, 4.7, 3.3].map((at) => snap(at)), [4, 4, 4, 4, 4]);
+  assert.deepEqual([5, 4.85, 5.15].map((at) => snap(at)), [5, 5, 5]);
   assert.equal(snap(5.4), 6);
-  for (let at = 0; at < 64; at += 0.01) assert.ok(Math.abs(snap(at) - at) < 0.73, String(at));
-  assert.deepEqual([4.1, 4.5, 4.7].map(timing), [2, 1, 0]);
+  assert.equal(snap(5.4, true), 5, 'in a fast row every step counts the same');
+  for (let at = 0; at < 64; at += 0.01) assert.ok(Math.abs(snap(at) - at) < 0.81, String(at));
+  assert.deepEqual([4.1, 4.6, 4.75].map((at) => timing(at)), [2, 1, 0]);
 });
 
 test('mashing never becomes a wall of noise: the newest taps stay, and few pads share a step', () => {
@@ -81,24 +82,52 @@ test('a song survives its link, in only the characters no chat app breaks', () =
     assert.deepEqual(sorted(readSong(text)), sorted(song));
     assert.equal(writeSong(readSong(text)), text);
   }
-  assert.equal(writeSong(withLayer(newSong(0, 0), layer(0, [0, 0], [4, 1]))), 'a0aa0qaaeaaaaaaaaaaaaaaaaaaaaaa'.slice(0, 31), 'old links must keep working');
+  assert.equal(writeSong(withLayer(newSong(0, 0), layer(0, [0, 0], [4, 1]))), 'baaa0qaaeaaaaaaaaaaaaaaaaaaaaaa'.slice(0, 31), 'old links must keep working');
   const names = new Set(Array.from({ length: 1024 }, (_, i) => songName(newSong(0, i))));
   assert.equal(names.size, 1024);
 });
 
 test('every mood: its own name, speed and band, and its songs survive a link', () => {
-  assert.equal(new Set(MOODS.map((m) => m.name)).size, 8);
-  assert.equal(new Set(MOODS.map((m) => JSON.stringify(m.sound))).size, 8);
+  assert.equal(new Set(MOODS.map((m) => m.name)).size, 16);
+  assert.equal(new Set(MOODS.map((m) => JSON.stringify(m.sound))).size, 16);
   MOODS.forEach((m, i) => {
     assert.ok(m.chords.length === 4 && m.scale.length === 4 && m.bpm >= 70 && m.bpm <= 130, m.id);
     assert.equal(readSong(writeSong(newSong(i, 3))).mood, i);
   });
 });
 
+test('a steady delay is learned, a random one is not', () => {
+  const gap = 0.6;
+  const run = (lates) => lates.reduce((f, late) => learn(f, late, gap), null).delay;
+  assert.ok(Math.abs(run(Array(12).fill(0.1)) - 0.1) < 0.005);
+  assert.ok(Math.abs(run([0.06, 0.09, 0.05, 0.08, 0.07, 0.1, 0.06, 0.07]) - 0.072) < 0.015, 'a shaky hand still has a middle');
+  assert.ok(Math.abs(run(Array(12).fill(-0.05)) + 0.05) < 0.005, 'early taps too');
+  assert.equal(run([0.1, 0.1, 0.1]), 0, 'not from three taps');
+  assert.equal(run([0, 0.1, -0.1, 0.15, 0.05, -0.05, 0.12, -0.12, 0.02, 0.1, -0.08, 0.15]), 0);
+  assert.ok(Math.abs(Array(12).fill(0.14).reduce((f, late) => learn(f, late, 0.476), null).delay - 0.14) < 0.005, 'a long delay in a fast song');
+  assert.ok(Math.abs(run(Array.from({ length: 12 }, (_, i) => (i % 2 ? 0.35 : 0.05))) - 0.05) < 0.005, 'taps on and between the beats');
+  const moved = [...Array(10).fill(0.1), ...Array(25).fill(0)].reduce((f, late) => learn(f, late, gap), null);
+  assert.ok(Math.abs(moved.delay) < 0.01, 'other earphones: learned again');
+});
+
+test('the rhythms to follow and the tunes fit the rules', () => {
+  GUIDES.forEach((two, inst) => two.forEach((g) => {
+    const l = g.reduce((x, [step, pad]) => addTap(x, step, pad), emptyLayer(inst));
+    assert.equal(l.taps.length, g.length, 'a layer can hold it all');
+    assert.ok(g.every(([step], i) => step % 2 === 0 && (i === 0 || step - g[i - 1][0] >= 2)), 'slow enough to follow');
+  }));
+  for (const m of MOODS) {
+    assert.match(m.beat, /^[kx.]{16}$/, m.id); assert.match(m.ticks, /^[h.]{16}$/, m.id); assert.match(m.bass, /^[012.]{16}$/, m.id);
+    assert.ok(m.hook.length === 4 && m.hook.every((b) => /^[0-6a-d.]{8}$/.test(b)), m.id);
+    const tune = Array.from({ length: 64 }, (_, i) => hookAt(m, i)).filter((x) => x !== null);
+    assert.ok(tune.length >= 5 && tune.every((x) => x >= 64 && x <= 92), m.id);
+  }
+});
+
 test('a link from a stranger that no game could have made is refused', () => {
   const good = writeSong(withLayer(newSong(0, 0), layer(1, [0, 0])));
   assert.ok(readSong(good));
   const none = 'a'.repeat(26);
-  for (const bad of [undefined, null, 5, '', 'a', 'b0aa', 'a8aa', 'a0a', `${good}a`, good.slice(0, -1), good.toUpperCase(), `a0aa0${none}`, `a0aa6${good.slice(5)}`,
-    good + good.slice(4), `a0aa1${'7'.repeat(25)}y`, `a0aa1${'a'.repeat(25)}b`, `a0aa0${'7'.repeat(26)}`, `<b>${good}`]) assert.equal(readSong(bad), null, String(bad));
+  for (const bad of [undefined, null, 5, '', 'a', 'a0aa', 'bqaa', 'b2aa', 'baa', `${good}a`, good.slice(0, -1), good.toUpperCase(), `baaa0${none}`, `baaa6${good.slice(5)}`,
+    good + good.slice(4), `baaa1${'7'.repeat(25)}y`, `baaa1${'a'.repeat(25)}b`, `baaa0${'7'.repeat(26)}`, `<b>${good}`]) assert.equal(readSong(bad), null, String(bad));
 });

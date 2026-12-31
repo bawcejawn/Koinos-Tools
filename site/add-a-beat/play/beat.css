@@ -8,6 +8,14 @@ body[data-mood="arcade"] { --field: #1f4b99; --deep: #143470; }
 body[data-mood="island"] { --field: #11697a; --deep: #0a4653; }
 body[data-mood="party"] { --field: #98264f; --deep: #6d1637; }
 body[data-mood="moon"] { --field: #45406e; --deep: #2d2950; }
+body[data-mood="surf"] { --field: #1a6a9c; --deep: #0f4a70; }
+body[data-mood="robot"] { --field: #5a4a9c; --deep: #3d3075; }
+body[data-mood="rain"] { --field: #46596b; --deep: #2f3e4d; }
+body[data-mood="desert"] { --field: #a04a1c; --deep: #743311; }
+body[data-mood="space"] { --field: #1d3a5f; --deep: #112641; }
+body[data-mood="kitchen"] { --field: #3d6b22; --deep: #294b15; }
+body[data-mood="snow"] { --field: #3b6a8a; --deep: #274b64; }
+body[data-mood="winner"] { --field: #8a5a00; --deep: #633f00; }
 button { font: 700 1rem/1.2 Rubik, system-ui, sans-serif }
 #cheer { font-weight: 700; position: fixed; left: 0; right: 0; top: 58px; margin: 0; text-align: center; font-size: 34px; line-height: 1; pointer-events: none; opacity: 0; z-index: 2; text-shadow: 0 3px 0 #0005 }
 #cheer.go { animation: cheer .8s }
@@ -17,6 +25,10 @@ section { width: min(100%, 440px); text-align: center }
 h1 { margin: 0; font-size: clamp(42px, 13vw, 62px); line-height: 1; text-shadow: 0 4px 0 #0004 }
 #lead { margin: 10px auto 16px; font-size: 19px; line-height: 1.3; max-width: 20em }
 .loud { display: inline-block; margin: 0 0 12px; padding: 6px 16px; border-radius: 99px; background: #fff4dc; color: var(--ink); font-size: 18px }
+#pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 5px; border-radius: 18px; background: var(--deep) }
+#pick p { margin: 0; line-height: 1.15 } #which { display: block; font-size: 21px } #count { font-size: 14px }
+#pick button { width: 56px; height: 48px; border-radius: 14px; background: #fff3; font-size: 32px; line-height: 1 }
+#combo { position: fixed; left: 18px; top: 44px; margin: 0; font-size: 17px; color: #ffe08a; pointer-events: none }
 button { cursor: pointer; border: 0; color: inherit }
 .big { display: block; width: 100%; min-height: 62px; border-radius: 20px; font-size: 26px; background: #ffc42e; color: #3a1a05; box-shadow: 0 6px 0 #a8720a }
 .big:active { transform: translateY(5px); box-shadow: 0 1px 0 #a8720a }
@@ -31,6 +43,9 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
   position: relative; border-radius: 24px; background: var(--c); color: #2a1030; font-size: 20px; padding: 0; min-height: 0;
   box-shadow: inset 0 -8px 0 #0003; touch-action: none; display: grid; place-content: center; justify-items: center; gap: 2px; overflow: hidden;
 }
+/* The rhythm to follow: a light grows from the middle of a pad and fills it when it is time to tap. */
+#pads button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 130%; aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: calc(var(--near, 0) * .5); transform: translate(-50%, -50%) scale(var(--near, 0)) }
+#pads button > * { position: relative }
 #pads.fever button { background: #fff3b8; box-shadow: inset 0 -8px 0 #ffc42e }
 #pads button.hit { animation: hit .22s }
 @keyframes hit { 0% { transform: scale(.9); filter: brightness(1.35) } 60% { transform: scale(1.04) } }
@@ -40,7 +55,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
 .face .mouth { transform-origin: 32px 27px; transition: transform .16s }
 .hit .face .mouth { transform: scaleY(3.2); transition: none }
 #tools { display: flex; gap: 8px }
-#tools button { flex: 1 1 0; min-height: 44px; border-radius: 14px; background: rgb(0 0 0 / .25); padding: 4px 8px }
+#tools button { flex: 1 1 0; min-height: 48px; border-radius: 14px; background: rgb(0 0 0 / .25); padding: 4px 6px; line-height: 1.05 }
+#undo { background: #fff4dc !important; color: var(--ink) }
 #tools button:disabled { opacity: .5; cursor: default }
 
 /* The card sits at the bottom, so the record keeps dancing above it. Its small buttons share one row. */
@@ -60,7 +76,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
   #cheer { right: 50% }
 }
 @media (max-height: 640px) and (max-aspect-ratio: 1/1) {
-  #lead { font-size: 17px; margin: 6px auto 10px } .face { height: 28px } #pads button { font-size: 17px; border-radius: 18px }
+  .loud { margin-bottom: 6px; font-size: 15px; padding: 4px 14px } h1 { font-size: 36px } #lead { font-size: 16px; margin: 4px auto 8px } #pick { margin-bottom: 8px } .face { height: 28px } #pads button { font-size: 17px; border-radius: 18px }
 }
 @media (max-height: 460px) { main { padding-top: 12px } .face { display: none } }
 @media (prefers-reduced-motion: reduce) { #cheer.go, #pads button { animation: none !important } #cheer.go { opacity: 1 } }

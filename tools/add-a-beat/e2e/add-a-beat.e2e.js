@@ -109,8 +109,8 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
       const song = async () => readSong(readDare(await page.evaluate(() => location.hash))[0]);
       assert.deepEqual((await song()).layers.map((l) => [l.inst, l.taps.map((x) => x.pad)]), [[1, [3]]]);
-      await page.getByRole('button', { name: 'Redo mine' }).tap();
-      assert.match(await page.textContent('#turn'), /Bass/);
+      await page.getByRole('button', { name: 'Change mine' }).tap();
+      await page.tap('#undo'); // my one tap is still there, and goes
       await pad(page, 0).tap();
       await page.tap('#done');
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
@@ -124,6 +124,15 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.equal((await song()).layers.length, 2);
       await page.getByRole('button', { name: 'New song' }).tap();
       assert.equal(await page.evaluate(() => location.hash), '');
+      assert.ok(await page.evaluate(() => window.loud()) > 0.02, 'the next song already plays');
+      const which = () => page.textContent('#which');
+      const seenSongs = new Set([await which()]);
+      for (let i = 1; i < MOODS.length; i += 1) { await page.tap('#after'); seenSongs.add(await which()); }
+      assert.equal(seenSongs.size, MOODS.length, 'every song can be picked');
+      await page.tap('#prev');
+      const picked = await which();
+      await page.tap('#go');
+      assert.equal(await which(), picked);
       assert.match(await page.textContent('#turn'), /Drums/);
       assert.ok(Number.isInteger(name));
       await close();
@@ -194,6 +203,52 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.match(await page.textContent('.dare-card'), /Your Bass is in/);
       await page.evaluate(() => { document.querySelector('#clear').click(); document.querySelector('#swap').click(); });
       assert.ok(await page.locator('.dare-card').isVisible());
+      await close();
+    }),
+
+    t.test('undo takes back the last noise, one at a time; the last one starts the turn over', async () => {
+      const { page, close } = await open('', { viewport: { width: 800, height: 700 } });
+      await page.click('#go');
+      assert.ok(await page.locator('#undo').isDisabled());
+      await page.waitForTimeout(600);
+      for (const k of ['1', '2', '4']) { await page.keyboard.press(k); await page.waitForTimeout(400); }
+      await page.click('#undo');
+      await page.keyboard.press('Backspace');
+      await page.click('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      const part = async () => readSong(readDare(await page.evaluate(() => location.hash))[0]).layers[0].taps.map((x) => x.pad);
+      assert.deepEqual(await part(), [0]);
+      await page.getByRole('button', { name: 'Change mine' }).click();
+      await page.click('#undo');
+      assert.ok(await page.locator('#undo').isDisabled());
+      assert.ok(await page.locator('#done').isDisabled(), 'nothing left to finish');
+      await page.keyboard.press('3');
+      await page.click('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      assert.deepEqual(await part(), [2]);
+      await close();
+    }),
+
+    t.test('a phone whose sound comes 110 ms late: the game learns it, and taps to the music land on the beat', async () => {
+      const { page, close } = await open();
+      const id = await page.evaluate(() => document.body.dataset.mood);
+      const step = 60 / MOODS.find((m) => m.id === id).bpm / 4;
+      await page.evaluate(async (beat) => {
+        document.querySelector('#go').click();
+        const from = window.clock.currentTime + 0.12;
+        const now = () => window.clock.currentTime - Math.min(0.35, window.clock.outputLatency || window.clock.baseLatency || 0);
+        for (let i = 1; i < 18; i += 1) {
+          while (now() < from + i * beat + 0.11) await new Promise((r) => { setTimeout(r, 4); });
+          if (i === 9) document.querySelector('#clear').click(); // by now it is learned
+          dispatchEvent(new KeyboardEvent('keydown', { key: '1' })); dispatchEvent(new KeyboardEvent('keyup', { key: '1' }));
+        }
+      }, step * 4);
+      await page.tap('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      const { taps } = readSong(readDare(await page.evaluate(() => location.hash))[0]).layers[0];
+      assert.ok(taps.length >= 8 && taps.every((x) => x.step % 4 === 0), JSON.stringify(taps));
+      const delay = Number(await page.evaluate(() => localStorage.getItem('koinos-tools.add-a-beat.delay')));
+      assert.ok(delay > 0.07 && delay < 0.15, String(delay));
       await close();
     }),
 
@@ -328,9 +383,10 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
         }
         const one = async (mood) => {
           const list = [];
-          for (const [i, inst] of S.INSTRUMENTS.entries()) for (const [p, name] of inst.pads.entries()) list.push({ name: `${mood.id} ${inst.id} ${name}`, ...await render(mood, 0.7, (b) => b.play(mood, i, p, 0, 0.02)) });
+          for (const [i, inst] of S.INSTRUMENTS.entries()) for (const [p, name] of inst.pads.entries()) list.push({ name: `${mood.id} ${inst.id} ${name}`, ...await render(mood, 0.5, (b) => b.play(mood, i, p, 0, 0.02)) });
+          list.push({ name: `alone ${mood.id}`, ...await render(mood, 5, (b) => { for (let s = 0; s < 32; s += 1) b.behind(mood, s, 0.02 + S.stepStart(mood, s)); }) });
           list.push({ name: `full ${mood.id}`, ...await render(mood, 5, (b) => {
-            for (let s = 0; s < 32; s += 1) b.party(mood, s, 0.02 + S.stepStart(mood, s));
+            for (let s = 0; s < 32; s += 1) { b.party(mood, s, 0.02 + S.stepStart(mood, s)); b.behind(mood, s, 0.02 + S.stepStart(mood, s)); }
             for (let s = 0; s < 32; s += 1) for (let i = 0; i < 6; i += 1) for (let p = 0; p < 4; p += 1) if ((s * 7 + p * 3 + i) % 5 < 2) b.play(mood, i, p, s, 0.02 + S.stepStart(mood, s));
           }) });
           return list;

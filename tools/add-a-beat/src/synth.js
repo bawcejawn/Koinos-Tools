@@ -1,7 +1,7 @@
 // Add a Beat: every sound, made here from plain waves and noise. No recordings, nothing loaded.
 // makeBand(context) works on a live AudioContext and on an OfflineAudioContext (the tests measure loudness with that).
 
-import { INSTRUMENTS, accent, chordAt, noteOf, voicing } from './song.js';
+import { INSTRUMENTS, accent, chordAt, fold, hookAt, noteOf, voicing } from './song.js';
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -201,7 +201,7 @@ export function makeBand(ac, destination = ac.destination) {
   }
 
   /** The soft band behind every song, so even the first tap has music under it. Called once a step. */
-  function behind(mood, step, t, { kicks, ticks }) {
+  function behind(mood, step, t, { kicks = true, snaps = true, ticks = true, low = true, tune = 1 } = {}) {
     if (step % 16 === 0) {
       const len = (60 / mood.bpm) * 4;
       voicing(mood, step, 55).forEach((n, i) => {
@@ -210,8 +210,26 @@ export function makeBand(ac, destination = ac.destination) {
         for (const d of [-7, 7]) wave(mood.pad, hz(n), t, len * 1.08, f, d);
       });
     }
-    if (kicks && step % 8 === 0) kick(t, 0.5);
-    if (ticks && step % 4 === 2) hat(t, 0.42);
+    const s = step % 16;
+    if (kicks && mood.beat[s] === 'k') kick(t, 0.55);
+    if (snaps && mood.beat[s] === 'x') snap(t, 0.4);
+    if (ticks && mood.ticks[s] === 'h') hat(t, 0.42);
+    if (low && mood.bass[s] !== '.') {
+      const chord = chordAt(mood, step);
+      const root = fold(mood.key + chord[0], 33);
+      bass(t, 0.5, [[root], [root + chord[2] - chord[0]], [root + 12]][mood.bass[s]], (60 / mood.bpm / 4) * 1.8);
+    }
+    const note = tune > 0 ? hookAt(mood, step) : null;
+    if (note !== null) lead(t, tune, note);
+  }
+
+  /** The song's own tune. */
+  function lead(t, v, midi) {
+    const [kind, bright, len] = sound.lead;
+    const level = { sine: 0.13, triangle: 0.12, sawtooth: 0.06, square: 0.05 }[kind];
+    const g = voice(t, len + 0.12, level * v, { up: 0.004, hold: len * 0.35, wet: 0.35, dly: 0.22, pan: -0.12 });
+    wave(kind, hz(midi), t, len + 0.12, filter('lowpass', bright, g));
+    if (kind === 'sine') wave('sine', hz(midi) * 2, t, len * 0.5, voice(t, len * 0.5, 0.03 * v, { up: 0.002 }));
   }
 
   /** A rising rush of air over `len` seconds, while the song goes quiet and dull, then everything opens at t + len. */
@@ -247,6 +265,8 @@ export function makeBand(ac, destination = ac.destination) {
   const ping = (t, midi, v) => wave('triangle', hz(midi), t, 0.18, voice(t, 0.18, v, { up: 0.002, wet: 0.4, dly: 0.25, pan: midi % 2 ? 0.45 : -0.45 }));
 
   return {
+    /** A quick slide down: the last noise is gone. */
+    undone(t) { const o = wave('triangle', 620, t, 0.14, voice(t, 0.14, 0.12, { up: 0.003 })); o.frequency.exponentialRampToValueAtTime(210, t + 0.13); },
     play, behind, rise, crash, party, sparkle,
     /** Also sends the finished mix to `node`, as loud as normal even when the person turned the sound off. Returns the undo. */
     tape(node) { const g = ac.createGain(); g.gain.value = 0.72; limit.connect(g).connect(node); return () => limit.disconnect(g); },

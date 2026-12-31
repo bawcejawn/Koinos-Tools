@@ -11,6 +11,8 @@ Page: https://koinos-tools.pages.dev/add-a-beat/
   ([how they work](../../docs/dare-games.md)). `site/add-a-beat/` is its tool page.
 - Links people sent must keep working: never change the order of `INSTRUMENTS`, their pads or `MOODS`, or the text format.
 - No wallet, no node, no counter.
+- `learn` in `song.js` finds the phone's sound delay from the taps; the page keeps it in localStorage (`koinos-tools.add-a-beat.delay`).
+- `GUIDES` are the rhythms the pads light up with. They may change at any time: links don't hold them.
 - Small surprises that need no explaining: eight taps in a row on the beat bring fever, a pad held down rolls, and the sixth
   part makes the whole song build up once, part by part.
 - Save video films the song once round (about 10 seconds, 720 x 1280) on a hidden canvas with `MediaRecorder`. It is an MP4 where the browser
