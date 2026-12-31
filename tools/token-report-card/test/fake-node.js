@@ -98,6 +98,7 @@ export function makeAnswer(state) {
       if (entry === TOKEN.decimals) return { result: b64(encodeMessage([[1, BigInt(t.decimals)]])) };
       if (entry === TOKEN.totalSupply) return { result: b64(encodeMessage([[1, BigInt(t.supply)]])) };
       if (entry === TOKEN.balanceOf) return { result: b64(encodeMessage([[1, BigInt(t.balances?.[base58Encode(f[1][0])] ?? 0)]])) };
+      if (entry === GET_ALLOWANCES && t.namelessAllowances) return { result: '' }; // empty, and not said whose list it is
       if (entry === GET_ALLOWANCES && !t.noAllowances) {
         const given = t.allowances?.[base58Encode(f[1][0])] ?? [];
         return { result: b64(encodeMessage([[1, f[1][0]], ...await Promise.all(given.map(async ([who, v]) => [2, encodeMessage([[1, await addressBytes(who)], [2, v]])]))])) };
