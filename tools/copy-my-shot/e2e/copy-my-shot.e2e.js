@@ -106,6 +106,7 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     await shoot(reply);
     await page.waitForSelector('#dare:visible', { timeout: 20_000 });
     await page.click('#dare');
+    await page.waitForSelector('#dare-words:not([hidden])');
     const words = await page.inputValue('#dare-words');
     assert.ok(words.startsWith('I copied yours on ball 2. '), words);
     assert.ok(words.endsWith(dare(reply, 2, 1, 1)), words);
@@ -155,6 +156,7 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     await page.mouse.up();
     await title('Off the left wall and roof, and in!');
     await page.click('#dare');
+    await page.waitForSelector('#dare-words:not([hidden])');
     assert.ok((await page.inputValue('#dare-words')).endsWith(dare(GOOD)));
     await close();
   });
