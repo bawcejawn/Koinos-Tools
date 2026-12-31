@@ -45,7 +45,10 @@ with "color differences and different shading". So:
 - **A drawing, not an emoji.** `site/assets/signs.js` has one for every tool and category: thin lines and one yellow part, on a
   24 x 24 grid. A page asks for one with `<span data-sign="token-lock"></span>`. Draw one for a new tool.
 - **Tabs are folders** on the coloured header; the open one joins the page.
-- **The answer is a solid panel.** `p.answer-big` first inside `.answer.good`, `.unsure` or `.danger`; the details sit under it in the
+- **Strong colour only at the top.** The top bar, a low header and the main button are solid; everything inside a tool page (examples,
+  answers, picked tiles, step numbers, footer links) is a pale tint with dark words (Carl, 2026-12-31: "it's the actual tools pages
+  themselves"). Only a real warning, `careful`, is solid red.
+- **The answer is a pale panel with a strong edge.** `p.answer-big` first inside `.answer.good`, `.unsure` or `.danger`; the details sit under it in the
   pale box. The `.sample` beside an empty form wears the same panel, so people see what they will get.
 - **One touch of its own.** What people come to the page for gets a shape nothing else has: the grade as large as on a school report,
   the Mana answer in a tank as full as the wallet, the price on a wall. One per page, made of the shared colours, and it must say something.
