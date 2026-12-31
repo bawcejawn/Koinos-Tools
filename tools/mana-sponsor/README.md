@@ -13,7 +13,8 @@ Page: https://koinos-tools.pages.dev/mana-sponsor/
   together share `gift_day_cap`.
 - **Plans** (the fee): anyone buys 1, 7 or 30 days of N Mana a day for their own wallet (or another wallet that co-signs),
   paid in a token the owner priced. Starting prices are Carl's Mana Station prices: per 1,000 Mana a day $0.03 / $0.20 /
-  $0.75 (vUSDT or vUSDC). The owner changes any price with `set_price`; it counts for new purchases only. The payment goes
+  $0.75 (first priced in vUSDT or vUSDC; their Vortex bridge has been paused since 2026-12-12, so the page now warns
+  an owner who takes them). The owner changes any price with `set_price`; it counts for new purchases only. The payment goes
   straight to the owner (or the treasury the owner set): the contract checks the full price arrived, and never holds
   money. **No refunds** (Carl, 2026-12-11). All plans together are capped by `sell_cap`; `min_plan_mana` is the smallest.
 - **Big-upload tickets**: Mana for uploading or calling the payee's own contract, for 24 hours ($0.05 per 1,000 Mana,
