@@ -973,7 +973,7 @@ export const ACTIONS = {
   vote: {
     title: 'Vote in the FLOUR DAO',
     done: (ctx) => Boolean(ctx.L()?.dao?.ended),
-    after: 'The DAO decided. On mainnet, the result is on the chain for everyone to see, and the practice FLOUR you voted with comes back when the vote ends.',
+    after: 'The DAO decided. On mainnet, the result is on the chain for everyone to see, and you can take the coins you voted with back a day after the vote ends.',
     render(root, ctx) {
       if (needWallet(root, ctx)) return;
       const L = ctx.L();
