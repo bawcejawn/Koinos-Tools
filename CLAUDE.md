@@ -444,6 +444,10 @@ npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pr
 npm run test:wallet-profile # Wallet profile: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
+npm run build:dig-game-contract # build The Big Dig's token (used by test:dig-game and the Pages build)
+npm run dig-game      # The Big Dig on this computer: a local test chain, the token, five checkers and the shared world (needs Docker)
+npm run dig-game:load -- 1000 # how many players one game server carries, on a local chain (needs Docker)
+npm run test:dig-game # The Big Dig end to end: token, curve, checkers, attacks, many players and the page, on a local chain (needs Docker)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
