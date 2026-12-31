@@ -1,0 +1,36 @@
+/* The Big Dig's look. Fonts: Lilita One and Nunito, SIL Open Font License (app/fonts). */
+@font-face{font-family:"Lilita One";src:url(/fonts/lilita-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:600;src:url(/fonts/nunito-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(/fonts/nunito-800.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--ink:#3a1526;--paper:#fff3dc;--hot:#ff5a36;--gold:#ffc52e;--plum:#5b1f45}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#6d2a3f;color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.num,button{font-family:"Lilita One",Nunito,sans-serif;font-weight:400}
+button{font-size:18px;min-height:44px;border:0;border-radius:14px;padding:8px 18px;background:var(--paper);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go{background:var(--hot);color:#2b0a12;box-shadow:0 5px 0 #a82c14}.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a82c14}
+#top{position:fixed;inset:10px 10px auto;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;pointer-events:none}
+.plate{background:var(--paper);border-radius:16px;padding:7px 14px;max-width:48%}.plate small{display:block;font-size:13px;line-height:1.2}.num{font-size:24px;line-height:1.15;white-space:nowrap}
+#lodeBox{background:var(--gold);text-align:right}
+#news{position:fixed;top:82px;left:10px;right:10px;text-align:center;pointer-events:none}#news span{display:inline-block;background:#3a1526e0;color:#fff3dc;border-radius:12px;padding:5px 12px;font-size:14px}
+#dock{position:fixed;inset:auto 0 0;padding:0 10px 10px;display:grid;gap:8px;justify-items:center;pointer-events:none}#dock>*{pointer-events:auto}
+#bag{background:var(--paper);border-radius:20px;padding:10px 12px 12px;width:min(560px,100%)}
+#bagline{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:15px}#bar{height:8px;border-radius:4px;background:#e6cfa8;margin:7px 0 9px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--hot)}
+#slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.slot{height:52px;border-radius:11px;background:#edd9b4;display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1.05;text-align:center}
+.slot.r{background:#8d6a63}.slot.r::after{content:"";width:62%;height:52%;border-radius:46% 54% 40% 60%/60% 48% 52% 40%;background:#c5a99c}
+.t0{background:#cfc0b2}.t1{background:#ffe08a}.t3{background:#ffc52e}.t10{background:#ff9d2e}.t50{background:#ff5a36;color:#2b0a12}.tg{background:#35d0c0}
+.pop{animation:pop .35s both}@keyframes pop{from{transform:scale(.3) rotate(-15deg)}60%{transform:scale(1.15)}}
+#keys{display:flex;gap:8px;width:min(560px,100%)}#keys button{flex:1;font-size:20px;background:#fff3dce8}#keys button[aria-pressed=true]{background:var(--gold)}#keys .side{flex:0 0 auto;font-size:16px}
+#start{position:fixed;inset:0;display:grid;align-content:start;justify-items:center;text-align:center;padding:9vh 20px;pointer-events:none}#start>*{pointer-events:auto}
+h1{font-size:clamp(52px,13vw,104px);line-height:.95;margin:0;color:var(--ink)}#start p{margin:10px 0 18px;font-size:18px;max-width:30em}#start .go{font-size:28px;padding:14px 38px}
+#start small{margin-top:16px;font-size:14px}
+dialog{border:0;border-radius:22px;padding:20px;background:var(--paper);color:var(--ink);width:min(520px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;touch-action:auto}dialog::backdrop{background:#3a152699}
+#goods button{display:flex;justify-content:space-between;gap:12px;width:100%;margin-top:10px;background:var(--gold);text-align:left}#goods button:disabled{background:#edd9b4;cursor:default}#burnt{margin:14px 0 0;font-weight:800}#snd[aria-pressed=true]{background:var(--gold)}h2{font-size:26px;margin:0 0 6px}label{display:block;font-weight:800;margin:12px 0 4px}select{font:inherit;width:100%;min-height:44px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:6px 10px}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:16px 0}dt,dd{margin:0}dd{font-weight:800;text-align:right}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{background:#edd9b4}.row .go{background:var(--hot)}
+#big{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--gold);padding:20px}#big b{font:400 clamp(44px,12vw,96px)/1 "Lilita One",sans-serif}#big span{font-size:20px;margin:10px 0 20px}
+[hidden]{display:none!important}
+@media(max-height:560px){#start{padding-top:3vh}h1{font-size:44px}#news{top:70px}.slot{height:36px}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+.slot:nth-child(1).pop{animation-delay:0.00s}.slot:nth-child(2).pop{animation-delay:0.09s}.slot:nth-child(3).pop{animation-delay:0.18s}.slot:nth-child(4).pop{animation-delay:0.27s}.slot:nth-child(5).pop{animation-delay:0.36s}.slot:nth-child(6).pop{animation-delay:0.45s}.slot:nth-child(7).pop{animation-delay:0.54s}.slot:nth-child(8).pop{animation-delay:0.63s}
+#start .oops{background:#3a1526;color:#fff3dc;border-radius:12px;padding:8px 14px}
