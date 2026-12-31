@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
-import { dareHash } from '../../../site/assets/dare.js';
+import { dareHash, rng } from '../../../site/assets/dare.js';
 import * as E from '../src/copy-my-shot.js';
 import { fingerprint } from '../scripts/fingerprint.js';
 
@@ -22,7 +22,7 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
   t.after(async () => { await browser.close(); server.close(); });
   const site = `http://127.0.0.1:${server.address().port}`;
   const base = `${site}/copy-my-shot/play/`;
-  const dare = (pull, turn = 1, court = 0) => `${base}#${dareHash(...E.shotFields({ court, pull, turn }))}`;
+  const dare = (pull, me = 0, you = 0, court = 0) => `${base}#${dareHash(...E.shotFields({ court, pull, me, you }))}`;
 
   async function open(url, options = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
@@ -64,7 +64,8 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     await title('Again!');
     await shoot(GOOD);
     await title('Off the left wall and roof, and in!');
-    assert.equal(await page.textContent('#sub'), 'Easy to copy');
+    assert.equal(await page.textContent('#sub'), '★★☆ New star! 2 of 60');
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.copy-my-shot.stars.v1')), `2${'0'.repeat(19)}`);
     await page.click('#dare');
     await page.waitForSelector('#dare-status:has-text("Copied")');
     assert.equal(await page.textContent('#dare-number'), '2 bounces');
@@ -80,8 +81,9 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
   });
 
   await t.test('a friend copies it, then sets the next one on a new court', async () => {
-    const { page, title, shoot, close } = await open(dare(GOOD, 3));
-    await title('Shot 3 of your rally');
+    const { page, title, shoot, close } = await open(dare(GOOD, 1, 1));
+    await title('Your friend’s shot');
+    assert.equal(await page.textContent('#sub'), 'You 1, friend 1');
     await title('Now copy it');
     assert.deepEqual(await page.locator('#path li span').allTextContents(), ['left wall', 'roof']);
     await shoot(MISS);
@@ -91,15 +93,18 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
     assert.equal(await page.locator('#balls .used').count(), 1);
     await shoot(GOOD);
     await page.waitForSelector('#dare-result:has-text("You copied it!")');
-    assert.equal(await page.textContent('#dare-number'), '2 balls');
+    assert.equal(await page.textContent('#dare-number'), 'You 2, friend 1');
+    assert.equal(await page.locator('#dare-over canvas.shot').count(), 1, 'the shot is drawn on the card');
     await page.click('button:has-text("Set the next shot")');
     await title('Your turn to set one');
+    assert.equal(await page.textContent('#sub'), 'You 2, friend 1');
+    assert.equal(await page.isVisible('#today'), false);
     assert.equal(await page.isVisible('#balls'), false);
     await close();
   });
 
   await t.test('five misses: they got you, five more balls, or a shot of your own', async () => {
-    const { page, title, shoot, close } = await open(dare(GOOD));
+    const { page, title, shoot, close } = await open(dare(GOOD, 2, 1));
     await page.mouse.click(195, 420); // a tap skips the replay
     await title('Now copy it');
     for (let i = 0; i < 5; i += 1) {
@@ -107,15 +112,58 @@ test('copy-my-shot page', { timeout: 5 * 60_000 }, async (t) => {
       await shoot(MISS);
       await title('That was the floor');
     }
-    await page.waitForSelector('#dare-result:has-text("They got you")');
+    await page.waitForSelector('#dare-result:has-text("They win the match")');
+    assert.equal(await page.textContent('#dare-number'), 'You 1, friend 3');
     await page.click('button:has-text("Five more balls")');
     await title('Now copy it');
     assert.equal(await page.locator('#balls .used').count(), 0);
     await close();
   });
 
+  await t.test("today's shot: watch it, copy it, and it is marked done", async () => {
+    const { page, title, shoot, close } = await open(base);
+    await page.click('#today');
+    await title('Today’s shot');
+    const day = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+    const shot = E.dailyShot(rng(`copy-my-shot:${day}`));
+    await title('Now copy it');
+    await shoot(shot.pull);
+    await page.waitForSelector('#dare-result:has-text("You copied it!")', { timeout: 20_000 });
+    assert.equal(await page.textContent('#dare-number'), 'First ball!');
+    await page.click('button:has-text("Set my own shot")');
+    await page.waitForSelector('#today:has-text("✓")');
+    await close();
+  });
+
+  await t.test('a finger that slips as it lifts does not spoil the aim', async () => {
+    const { page, title, close } = await open(base);
+    const k = (368 / E.W) * 1.25;
+    await page.mouse.move(195, 420);
+    await page.mouse.down();
+    await page.mouse.move(195 + 36.4 * k, 420 + 90.4 * k, { steps: 3 });
+    await page.waitForTimeout(250);
+    await page.mouse.move(195 + 33.4 * k, 420 + 88.4 * k);
+    await page.mouse.up();
+    await title('Off the left wall and roof, and in!');
+    await page.click('#dare');
+    assert.ok((await page.inputValue('#dare-words')).endsWith(dare(GOOD)));
+    await close();
+  });
+
+  await t.test('every court is drawn and played without an error', async () => {
+    const { page, title, shoot, close } = await open(base);
+    for (let i = 0; i < E.COURTS.length; i += 1) {
+      await shoot([(i * 17) % 60 - 30, 80]);
+      await page.waitForTimeout(500);
+      await page.click('#court');
+      await title('Make a trick shot');
+    }
+    assert.equal(await page.evaluate(() => localStorage.getItem('koinos-tools.copy-my-shot.court.v1')), '0', 'round to the first again');
+    await close();
+  });
+
   await t.test('a link that was cut off, made up, or holds a miss starts a normal game', async () => {
-    for (const url of [dare(GOOD).slice(0, -3), `${base}#<b>x</b>`, dare(MISS), `${base}#${dareHash(99, 136, 190, 1)}`]) {
+    for (const url of [dare(GOOD).slice(0, -3), `${base}#<b>x</b>`, dare(MISS), `${base}#${dareHash(99, 136, 190, 0, 0)}`]) {
       const { title, close } = await open(url);
       await title('Make a trick shot');
       await close();

@@ -14,7 +14,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 600, height: 1080 }, deviceScaleFactor: 2 });
 // The friend's replay on Pinball, just before it drops: off the right wall, the roof and the left wall.
-await page.goto(`http://127.0.0.1:${server.address().port}/copy-my-shot/play/#${dareHash(...shotFields({ court: 9, pull: [-48, 84], turn: 1 }))}`);
+await page.goto(`http://127.0.0.1:${server.address().port}/copy-my-shot/play/#${dareHash(...shotFields({ court: 11, pull: [-48, 84] }))}`);
 await page.waitForFunction(() => document.querySelectorAll('#path .yes').length === 3);
 await page.waitForTimeout(60);
 const game = (await page.locator('#c').screenshot()).toString('base64');

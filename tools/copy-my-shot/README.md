@@ -5,12 +5,12 @@ Page: https://koinos-tools.pages.dev/copy-my-shot/
 
 ## How it works
 
-- `src/copy-my-shot.js`: the rules and the ten courts. No drawing, no clock, no `Math.random()`.
+- `src/copy-my-shot.js`: the rules and the twenty courts. No drawing, no clock, no `Math.random()`.
 - `site/copy-my-shot/play/`: the game, full screen, made with the shared parts in `site/assets/dare.js`
   ([how they work](../../docs/dare-games.md)). `site/copy-my-shot/` is its tool page.
-- A dare link holds the court, the pull and the turn. The page plays the shot again; one that misses is no dare.
+- A dare link holds the court, the pull and the points in the match. The page plays the shot again; one that misses is no dare.
 - **Never change a court or a number in the rules once they are live**: links already sent would play out differently. Add courts at the end.
-- No wallet, no node, no counter. Only the last court played stays in the browser.
+- No wallet, no node, no counter. The last court, the stars and the day of the last copied Today's shot stay in the browser.
 - `scripts/share-picture.js` draws `site/copy-my-shot/share.png`, the picture a sent link shows.
 - `scripts/fingerprint.js` checks that an engine plays every shot the same, to the last bit.
 
