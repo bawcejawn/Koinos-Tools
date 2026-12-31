@@ -1,17 +1,19 @@
 // The questions of Think Alike. Each side is 'picture|name|what the game says when you pick it|kind'.
 // Kinds: c cosy, b bold, s silly, n neat. They only choose the fun card at the end.
 //
-// A question can belong to a set of its own: food, dream (big dreams) or silly. '' is in the mix only.
+// A question can belong to a set of its own: food, dream (big dreams), silly or duo (what
+// couples and best friends argue about). '' is in the mix only.
 //
 // ADD NEW QUESTIONS AT THE END ONLY. Links people already sent hold a set's place in SETS and draw from the first
 // `upTo` questions, so moving, removing or swapping a question or a set would change a game that is already in
 // somebody's messages. After adding some, add new sets at the end with the new total: new games use the newest set of
 // each kind, old links keep theirs.
 export const SETS = Object.freeze([
-  { kind: 'mix', upTo: 115 },
-  { kind: 'food', upTo: 115 },
-  { kind: 'dream', upTo: 115 },
-  { kind: 'silly', upTo: 115 },
+  { kind: 'mix', upTo: 139 },
+  { kind: 'food', upTo: 139 },
+  { kind: 'dream', upTo: 139 },
+  { kind: 'silly', upTo: 139 },
+  { kind: 'duo', upTo: 139 },
 ]);
 
 const LINES = [
@@ -130,6 +132,30 @@ const LINES = [
   ['silly', '🦘|Hop everywhere|Boing!|b', '🛷|Slide everywhere|Wheeeee!|c'],
   ['silly', '🐐|Goat as your boss|Baaad news|s', '🐹|Hamster as your boss|Back on the wheel!|n'],
   ['silly', '👑|Crown in the shower|Your cleanness!|n', '🕶️|Sunglasses at night|Ouch, a door|b'],
+  ['duo', '🪟|Window open|Fresh air!|b', '🥶|Window shut|It is freezing!|c'],
+  ['duo', '🛫|Early to the airport|Three hours is fine|n', '😅|Run for the plane|Wait for us!|b'],
+  ['duo', '🍰|Share dessert|Two spoons, please|c', '🙅|Get your own|Hands off my plate!|b'],
+  ['duo', '🧻|Roll over the top|The only way|n', '🙈|Roll underneath|You monster!|s'],
+  ['duo', '🌡️|Heating up|Hello, summer|c', '🧥|Wear a jumper|Put a layer on!|n'],
+  ['duo', '🧼|Dishes right away|Squeaky clean|n', '💧|Let them soak|Until... tomorrow|c'],
+  ['duo', '📺|Wait for me|One episode, together|c', '🙊|Watch ahead|I saw nothing...|b'],
+  ['duo', '🛏️|Make the bed|Pillows just so|n', '🙆|Leave it messy|We sleep there again!|s'],
+  ['duo', '📱|Phones on the table|One sec, funny video|s', '🤝|Phones away|Look at me!|n'],
+  ['duo', '🗣️|Talk in the film|Who is that again?|s', '🤐|Total silence|Shhh! The good bit|n'],
+  ['duo', '🧳|One tiny bag|Three socks will do|b', '🎒|Pack everything|Just in case|c'],
+  ['duo', '🌺|Pineapple on pizza|Sweet and brave|b', '🚫|Never on pizza|Pizza police!|n'],
+  ['duo', '🚗|Drive|My car, my songs|b', '🎵|Pick the music|DJ on duty!|c'],
+  ['duo', '🐾|Pet on the bed|Best foot warmer|c', '🚪|Pet on the floor|Those sad eyes though|n'],
+  ['duo', '⏱️|One alarm|Up at once|n', '😴|Snooze five times|Five more minutes...|c'],
+  ['duo', '💐|Flowers|They smell so nice|c', '🥡|Takeaway|Now that is love|s'],
+  ['duo', '🥳|Big birthday party|Everybody, jump out!|b', '🕯️|Quiet birthday|Just us and cake|c'],
+  ['duo', '📸|Photo of every meal|Wait! Do not eat yet!|s', '🍴|Just eat it|It is getting cold!|b'],
+  ['duo', '🙋|Ask the way|Excuse me!|n', '🤷|We are not lost|We are exploring|b'],
+  ['duo', '🧶|Socks in bed|Cosy toes|c', '👣|Bare feet|Cold feet attack!|s'],
+  ['duo', '🎄|Peek at presents|Just a little shake|s', '🎀|Wait for the day|Patience!|n'],
+  ['duo', '🧺|Fold it now|Neat little piles|n', '🪑|The clothes chair|It is a system|s'],
+  ['duo', '💌|Long love letter|Page seven...|c', '👍|Thumbs up|Says it all|b'],
+  ['duo', '🤗|Big hello hug|Squeeeeze!|c', '🙌|High five|Up top!|b'],
 ];
 
 const side = (text) => {

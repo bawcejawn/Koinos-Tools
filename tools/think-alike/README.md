@@ -5,7 +5,7 @@ Page: https://koinos-tools.pages.dev/think-alike/
 
 ## How it works
 
-- `src/questions.js`: 115 questions in a mix and three sets of their own (food, big dreams, silly). **Add new questions and sets at
+- `src/questions.js`: 139 questions in a mix and four sets of their own (food, big dreams, silly, things couples argue about). **Add new questions and sets at
   the end only**, or links people already sent would show other questions.
 - `src/think-alike.js`: the rules. Which ten questions a game has, what a link holds, the matches and the words at the end.
 - `site/think-alike/play/`: the game, full screen, made with the shared parts in `site/assets/dare.js`

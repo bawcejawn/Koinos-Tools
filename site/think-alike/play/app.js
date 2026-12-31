@@ -47,8 +47,8 @@ const newGame = (kind = 'mix') => {
   return codes[freshest(codes.map((c) => questionsOf(c, rng)), list('seen'))];
 };
 
-const HELLO = { mix: 'Tap the one you like', food: 'All food! Tap the tastier one', dream: 'Dream big! Tap your favourite', silly: 'Very silly. You must pick one!' };
-const OFFER = { mix: 'Ten of everything 🎲', food: 'Ten tasty ones 🍕', dream: 'Ten big dreams 🚀', silly: 'Ten silly ones 🤪' };
+const HELLO = { mix: 'Tap the one you like', food: 'All food! Tap the tastier one', dream: 'Dream big! Tap your favourite', silly: 'Very silly. You must pick one!', duo: 'Things people argue about!' };
+const OFFER = { mix: 'Ten of everything 🎲', food: 'Ten tasty ones 🍕', dream: 'Ten big dreams 🚀', silly: 'Ten silly ones 🤪', duo: 'Ten to argue about 💞' };
 
 function start(code, friend = null, isNear = false) {
   clearTimers();
@@ -114,7 +114,8 @@ function choose(pick) {
     return goOn(mine ? 850 : 1000);
   }
   if (mine) note(2);
-  // The friend's pick lands a moment later: that wait is the fun part.
+  // The friend's pick lands a moment later: that wait is the fun part. With both people in the room it is longer, so
+  // there is time to look at each other (and for whoever is filming).
   later(() => {
     const theirs = first[i], same = mine && theirs === pick;
     dot.className = same ? 'yes' : 'no';
@@ -132,8 +133,8 @@ function choose(pick) {
       shout(!mine ? 'Too slow!' : theirs === MISSED ? 'They were too slow!' : OTHER[i % OTHER.length], 'no');
     }
     $('aloud').textContent = $('shout').textContent;
-    goOn(same ? 950 : 1250);
-  }, mine ? 380 : 0);
+    goOn((same ? 950 : 1250) + (near ? 700 : 0));
+  }, mine ? (near ? 750 : 380) : 0);
 }
 
 function goOn(ms) {

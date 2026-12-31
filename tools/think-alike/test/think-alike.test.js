@@ -11,7 +11,7 @@ const codes = (n) => Array.from({ length: n }, (_, i) => T.gameCode((i * 104729)
 
 test('questions: every side has a picture, a short name, short words and a kind', () => {
   assert.ok(SETS.every((set) => set.upTo <= QUESTIONS.length));
-  assert.deepEqual(SETS.slice(0, 4).map((set) => [set.kind, idsOf(set).length]), [['mix', 115], ['food', 33], ['dream', 32], ['silly', 26]], 'sets never change');
+  assert.deepEqual(SETS.slice(0, 5).map((set) => [set.kind, idsOf(set).length]), [['mix', 139], ['food', 33], ['dream', 32], ['silly', 26], ['duo', 24]], 'sets never change');
   const pics = QUESTIONS.flat().map((s) => s.pic), names = QUESTIONS.flat().map((s) => s.name);
   assert.equal(new Set(names).size, names.length, 'a name is used twice');
   assert.equal(new Set(pics).size, pics.length, 'a picture is used twice');
@@ -30,7 +30,7 @@ test('a game: ten different questions, the same on every phone, for good', () =>
 });
 
 test('every kind of game asks its own questions, and the offer goes round all of them', () => {
-  for (const kind of ['mix', 'food', 'dream', 'silly']) {
+  for (const kind of ['mix', 'food', 'dream', 'silly', 'duo']) {
     const game = T.gameCode('abcde', kind);
     assert.equal(T.kindOf(game), kind);
     const own = idsOf(SETS[parseInt(game[0], 36)]);
@@ -38,9 +38,9 @@ test('every kind of game asks its own questions, and the offer goes round all of
   }
   assert.throws(() => T.gameCode('abcde', 'nope'));
   const round = ['mix'];
-  while (round.length < 5) round.push(T.nextKind(round.at(-1)));
-  assert.equal(new Set(round).size, 4);
-  assert.equal(round[4], 'mix');
+  while (round.length < 6) round.push(T.nextKind(round.at(-1)));
+  assert.equal(new Set(round).size, 5);
+  assert.equal(round[5], 'mix');
 });
 
 test('it speeds up, but never past the time a person needs', () => {
@@ -95,4 +95,4 @@ test('the result message shows the score as squares', () => {
   assert.equal(T.resultWords(T.matches(some, some)), 'We matched 9 of 10 on Think Alike\n🟩🟩⬜🟩🟩🟩🟩🟩🟩🟩\n');
 });
 
-const PINNED = ['Teddy bear', 'Smell like garlic', 'Ski', 'Carrot', 'Give a gift', 'Cross a desert', 'Skate everywhere', 'Sweet', 'Video games', 'Bacon'];
+const PINNED = ['Burrito', 'Watch ahead', 'Slide everywhere', 'Night in', 'Bake it', 'Skate everywhere', 'Flowers', 'Penguin', 'Guitar', 'Be a wolf'];

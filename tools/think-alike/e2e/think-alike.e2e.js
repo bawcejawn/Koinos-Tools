@@ -8,6 +8,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { dareHash, readDare, rng } from '../../../site/assets/dare.js';
 import { pretendNode, watchPage } from '../../kit/testing/pretend-node.js';
+import { QUESTIONS } from '../src/questions.js';
 import { fieldsOf, questionsOf, readFields } from '../src/think-alike.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -82,7 +83,7 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     assert.equal(await back.page.textContent('#dare-number'), '8');
     await back.page.getByText('Pick ten more for them').click();
     await turn(back.page, 0);
-    assert.match(await back.page.textContent('#how'), /silly/, 'the next ten are of another kind');
+    assert.match(await back.page.textContent('#how'), /argue/, 'the next ten are of another kind');
     assert.equal(new URL(back.page.url()).hash, '', 'a reload does not bring the old result back');
     for (const x of [a, b, back]) x.done();
   }),
@@ -165,6 +166,17 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
       }
       done();
     }
+  }),
+
+  t.test('every name fits on a small phone', async () => {
+    const { page, done } = await open(base, { size: { width: 320, height: 568 } });
+    const wide = await page.evaluate((names) => {
+      const el = document.querySelector('#a .name');
+      const room = document.querySelector('#a').clientWidth - 32;
+      return names.filter((name) => { el.textContent = name; return el.scrollWidth > room || el.offsetHeight > 60; });
+    }, QUESTIONS.flat().map((side) => side.name));
+    assert.deepEqual(wide, []);
+    done();
   }),
 
   t.test('on a phone, Send opens the phone’s own share sheet', async () => {

@@ -11,7 +11,7 @@ const ALL = 3 ** ROUNDS;
 
 /** A game code: one character for the set of questions, then the five of a board name (newBoard() in site/assets/dare.js). */
 export const isGame = (game) => /^[0-9a-z]{6}$/.test(game) && parseInt(game[0], 36) < SETS.length;
-/** A new game of a kind of questions: mix, food, dream or silly. It uses the newest set of that kind. */
+/** A new game of a kind of questions: mix, food, dream, silly or duo. It uses the newest set of that kind. */
 export function gameCode(board, kind = 'mix') {
   const at = SETS.findLastIndex((set) => set.kind === kind);
   if (at < 0) throw new Error('no such kind of questions');
@@ -19,7 +19,7 @@ export function gameCode(board, kind = 'mix') {
 }
 export const kindOf = (game) => SETS[parseInt(game[0], 36)].kind;
 /** What to offer after a game: a different kind each time, and back to the mix. */
-const NEXT = { mix: 'silly', silly: 'food', food: 'dream', dream: 'mix' };
+const NEXT = { mix: 'duo', duo: 'silly', silly: 'food', food: 'dream', dream: 'mix' };
 export const nextKind = (kind) => NEXT[kind] ?? 'mix';
 
 /**
