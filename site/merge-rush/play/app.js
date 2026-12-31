@@ -18,13 +18,13 @@ let board, dare, g, started, art;
 let drawnAt = 0; // the size the gem pictures were made for
 let handX = E.W / 2, shownX = handX, handAge = 0;
 let bits = [], words = [], rings = [], pops = new Map(), shake = 0, flash = 0, heat = 0;
-let shown = 0, ahead = false, second = 0, ending = null, clock = 0;
+let shown = 0, passed = false, second = 0, ending = null, clock = 0;
 
 const show = (n) => Math.round(n).toLocaleString('en-US');
 
 function start(name, friend = null) {
   board = name; dare = friend; g = E.newGame(board, rng);
-  asked = false; started = false; ahead = false; ending = null; shown = 0; second = 60; handX = E.W / 2; handAge = 0;
+  asked = false; started = false; passed = false; ending = null; shown = 0; second = 60; handX = E.W / 2; handAge = 0;
   bits = []; words = []; rings = []; pops = new Map(); shake = 0; flash = 0; heat = 0;
   document.body.classList.remove('is-hot');
   frame.close();
@@ -108,11 +108,11 @@ function tick() {
     E.step(g).forEach(happened);
     const left = Math.ceil((E.LENGTH - g.tick) / E.TICKS);
     if (left !== second) {
-      second = left; 
+      second = left;
       if (left === 10) { document.body.classList.add('is-hot'); say('Double points!', E.W / 2, 180, 42, '#ffd84a'); [4, 6, 8].forEach((n, i) => note(n, { late: i * .08, volume: .14 })); shake = 8; }
       if (left <= 10 && left > 0) note(left <= 3 ? 7 : 5, { volume: .06, seconds: .06, type: 'square' });
     }
-    if (dare && !ahead && g.score > dare.score) { ahead = true; say('You passed your friend!', E.W / 2, 140, 28, '#ffd84a'); confetti(70); cheer(); }
+    if (dare && !passed && g.score > dare.score) { passed = true; say('You passed your friend!', E.W / 2, 140, 28, '#ffd84a'); confetti(70); cheer(); }
   } else if (ending) {
     ending.wait -= 1;
     if (ending.wait <= 0 && ending.left.length) {
@@ -146,7 +146,9 @@ const picture = (kind, x, y, turn = 0, scale = 1) => {
   c.save(); c.translate(x, y); c.rotate(turn); c.drawImage(a.cv, -q, -q, q * 2, q * 2); c.restore();
 };
 const blend = (a, b, t) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)).join(' ')})`;
-const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+/** A box with round corners, or a plain one in browsers without them. */
+const round = (...at) => { c.beginPath(); if (c.roundRect) c.roundRect(...at); else c.rect(...at.slice(0, 4)); };
+const box = (x, y, w, h, r, col) => { c.fillStyle = col; round(x, y, w, h, r); c.fill(); };
 
 function draw() {
   const { ratio: dpr, k, width: w, height: h } = view;
@@ -158,7 +160,7 @@ function draw() {
   // The tray, and the time left as its rim.
   box(-8, -8, E.W + 16, E.H + 16, 26, blend('#e08c00', '#8a130b', heat));
   box(-3, -3, E.W + 6, E.H + 6, 21, INK);
-  c.save(); c.beginPath(); c.roundRect(-3, -3, E.W + 6, E.H + 6, 21); c.clip();
+  c.save(); round(-3, -3, E.W + 6, E.H + 6, 21); c.clip();
   if (started && !g.done) { const part = 1 - g.tick / E.LENGTH; c.fillStyle = '#3d2349'; c.fillRect(-3, E.H + 3 - (E.H + 6) * part, E.W + 6, (E.H + 6) * part); }
   if (heat > .5 && !g.done) { c.fillStyle = '#ffffff24'; c.font = '700 260px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(second, E.W / 2, E.H / 2 + 30); }
   const danger = g.gems.some((o) => o.high > 8);
@@ -202,7 +204,7 @@ function draw() {
     c.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); picture(g.next, (middle + Math.min(98, w / 2 - 80)) / k, top / k, 0, z);
   }
   const mine = show(shown);
-  frame.score(dare && !ahead ? `${mine}\nBeat ${show(dare.score)}` : dare ? `${mine}\nYou lead!` : mine);
+  frame.score(dare && g.score <= dare.score ? `${mine}\nBeat ${show(dare.score)}` : dare ? `${mine}\nYou lead!` : mine);
 }
 
 // ---------- the end ----------
