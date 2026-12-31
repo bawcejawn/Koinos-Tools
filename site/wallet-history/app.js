@@ -224,7 +224,7 @@ function render() {
     ui.items.append(li);
   }
   ui.spamLine.hidden = !junk;
-  ui.spamLine.textContent = `🧹 ${junk} entr${junk === 1 ? 'y' : 'ies'} with only junk tokens sent to this wallet ${ui.showSpam.checked ? 'shown' : 'hidden'}.`;
+  ui.spamLine.textContent = `${junk} entr${junk === 1 ? 'y' : 'ies'} with only junk tokens sent to this wallet ${ui.showSpam.checked ? 'shown' : 'hidden'}.`;
   if (!shown) ui.items.append(el('li', { class: 'finding', text: state.items.length ? 'Nothing of this kind in what has been read so far. Click Show older to read further back.' : 'No history.' }));
   summarize();
   ui.older.hidden = state.done;
@@ -252,14 +252,14 @@ function summarize() {
   if (warnings) items.push({ value: warnings, label: 'to look at (in red or orange)', tone: 'bad' });
   // What happened, first. Junk that only landed here is left out, as in the list.
   const real = words.filter((w) => !isSpamItem(w, { reports: state.ctx.knowledge.reports }));
-  let says = state.items.length ? happened(real, { all: state.done, read: state.items.length }) : 'This address has no history on this network.';
+  let says = state.items.length ? (state.done ? 'This sums up everything in this wallet\'s history. ' : '') + happened(real, { all: state.done, read: state.items.length }) : 'This address has no history on this network.';
   if (newest) says += ` The last thing happened ${new Date(newest).toLocaleString()}.`;
   const enc = encodeURIComponent(state.owner) + (state.choice === 'local' ? '&network=local' : '');
   report(box, {
     items, says, mood: warnings ? 'warn' : 'info',
     next: [
-      approvals ? { label: '✋ Check approvals', href: `../allowances/?address=${enc}`, primary: true } : null,
-      { label: '🛡️ Safety scan', href: `../wallet-scanner/?address=${enc}`, primary: !approvals },
+      approvals ? { label: 'Check approvals', href: `../allowances/?address=${enc}`, primary: true } : null,
+      { label: 'Safety scan', href: `../wallet-scanner/?address=${enc}`, primary: !approvals },
       { label: 'Save as spreadsheet', onClick: () => save() },
     ],
   });

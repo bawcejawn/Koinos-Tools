@@ -173,7 +173,8 @@
           "name": "Vortex USD Coin (vUSDC) token"
         }
       ],
-      "source": "the verified token list"
+      "source": "the verified token list",
+      "warning": "do not use it now: the bridge was hacked on December 10, 2026 and has been paused since December 12. koinos.io says not to use Vortex and not to buy vKOIN."
     },
     {
       "id": "burnkoin",

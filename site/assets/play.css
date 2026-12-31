@@ -217,7 +217,6 @@
 .night-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; max-width: 32rem; margin: .2rem 0 .6rem; }
 .night-picks button { display: flex; flex-direction: column; align-items: center; margin: 0; padding: .6rem .3rem; background: var(--card); color: var(--text); border: 2px solid var(--border); border-radius: var(--r-card); font-weight: 600; font-size: var(--fs-sm); }
 .night-picks button b { font-size: var(--fs-xl); line-height: 1.2; }
-.night-picks button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
 .night .night-kind { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; opacity: .01; pointer-events: none; }
 .night { position: relative; }
 .night-wait { text-align: center; }

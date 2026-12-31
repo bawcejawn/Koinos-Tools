@@ -83,11 +83,13 @@ export function actions(list) {
 }
 
 /** Fills `box` with stats, the meaning line and the actions. Returns the box. */
-export function report(box, { items = [], says = '', mood = 'info', next = [] } = {}) {
+// `says` explains the result in a helpful way; a warning that matters goes in `careful`, a line of its own.
+export function report(box, { items = [], says = '', mood = 'info', careful = '', next = [] } = {}) {
   if (!box) return box;
   box.classList.add('report');
   box.replaceChildren(
     says ? meaning(says, mood) : '', // the answer in words first, then the numbers behind it
+    careful ? make('p', { class: 'meaning meaning-bad careful' }, make('strong', { text: 'Careful: ' }), String(careful)) : '',
     items.length ? stats(items) : '',
     next.length ? actions(next) : '');
   return box;

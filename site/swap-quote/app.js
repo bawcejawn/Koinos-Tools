@@ -180,7 +180,7 @@ function render(best, q, venues, tokens, includeEstimates) {
     link.rel = 'noopener';
     link.target = '_blank';
     link.href = afpUrl('swap.html', { from: best.tokenIn, to: best.tokenOut, amount: formatAmount(best.amountIn, inn.decimals, inn.decimals).replace(/,/g, '') });
-    link.textContent = '🏊 Swap on A Few Pools';
+    link.textContent = 'Swap on A Few Pools';
     document.getElementById('swap-now').append(link);
   }
   el.json.textContent = JSON.stringify(q, null, 2);

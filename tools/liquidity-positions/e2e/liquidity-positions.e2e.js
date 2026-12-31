@@ -91,7 +91,8 @@ test('liquidity positions page', { timeout: 5 * 60_000 }, async (t) => {
     await page.waitForSelector('#results:not([hidden])');
     const summary = await page.textContent('#summary');
     assert.match(summary, /2\s*pool shares\s*1\s*doing better than just holding\s*1\s*doing worse/);
-    assert.match(summary, /What this means/);
+    assert.match(summary, /What this means: This compares each pool share with just holding its two tokens\. 1 of 2 is worth less than holding right now/);
+    assert.equal(await page.locator('#summary .meaning-info').count(), 1, 'explained, not coloured as an alarm');
     for (const href of await page.$$eval('#results .next-actions a[href*="afewpools.com"]', (as) => as.map((a) => a.href))) assert.match(href, /ref=tools/);
     assert.ok(await page.locator('#positions .card a:has-text("A Few Pools")').count() >= 2, 'each card offers its next step on A Few Pools');
     const cards = page.locator('#positions .card');
@@ -122,7 +123,7 @@ test('liquidity positions page', { timeout: 5 * 60_000 }, async (t) => {
     await page.fill('#koindx-pairs', LOCAL_PAIR);
     await page.click('#show');
     await page.waitForSelector('#results:not([hidden])');
-    assert.match(await page.textContent('#summary'), /2 pool shares/, 'the A Few Pools pair is found from the history');
+    assert.match(await page.textContent('#summary'), /2\s*pool shares/, 'the A Few Pools pair is found from the history');
     assert.equal(await page.locator('#positions a[href*="koinosscan"]').count(), 0, 'no explorer links off mainnet');
     assert.deepEqual(errors, []);
     await page.close();
