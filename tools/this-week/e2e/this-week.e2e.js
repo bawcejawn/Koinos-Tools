@@ -74,7 +74,7 @@ test('this-week page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('the week: numbers, fund, busiest contracts, KoinDX and new contracts, nothing read from a node', async () => {
     const { page, seen, node } = await open();
     const stats = await page.$$eval('#summary .stat', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.deepEqual(stats, ['1,234transactions', '2active wallets', '2open fund proposals', '$3,540traded on KoinDX']);
+    assert.deepEqual(stats, ['1,234transactions', '2active wallets', '2open fund proposals', '$3,540traded, by KoinDX\'s count']);
     assert.match(await page.textContent('#summary .meaning'), /the busiest day was \w+ \d+, with 1,200\. The busiest contract was Fogata KOIN staking pool\. "Koinos Dev Proposal" has the most Koinos Fund votes/);
     const fund = await page.$$eval('#fund tbody tr', (rows) => rows.map((r) => r.dataset.id));
     assert.deepEqual(fund, ['11', '12'], 'most votes first');

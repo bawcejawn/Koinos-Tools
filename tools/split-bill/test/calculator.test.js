@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { koinPriceLine, sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
+import { koinPriceLine, priceBothWays, typedPrice, sharesInKoin, splitPlain, peopleFrom, tipBasisPoints, money } from '../src/calculator.js';
 
 const cents = (text) => BigInt(text.replace(/[,.]/g, ''));
 const sum = (r) => r.shares.reduce((a, s) => a + cents(s.amount), 0n);
@@ -77,5 +77,19 @@ test('dollar shares become KOIN at the price, never one for one', () => {
 test('the KOIN price line warns when little money sets the price', () => {
   const split = { total: '110.00' };
   assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461), /^\$110\.00 is about 7115\.13 KOIN at \$0\.0155 per KOIN, right now\. .*press Split it\.$/);
-  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461, true), /Check this price first: little money is in the pools/);
+  assert.match(koinPriceLine(split, { total: '7115.13' }, 0.015461, { thin: true }), /Check this price first: little money is in the pools/);
+});
+
+test('a KOIN price people agree on: read exactly, never guessed', () => {
+  for (const [text, n] of [['0.015', 0.015], [' $0.015 ', 0.015], ['.02', 0.02], ['2', 2]]) assert.equal(typedPrice(text), n, text);
+  for (const bad of ['', '0', '0.0', '-1', '1e3', 'abc', null, undefined, '1.2.3', 'Infinity']) assert.throws(() => typedPrice(bad), /dollars for 1 KOIN as a number above zero/, String(bad));
+  assert.throws(() => typedPrice('0,015'), /dot in the KOIN price, not a comma/);
+  assert.match(koinPriceLine({ total: '110.00' }, { total: '7333.34' }, 0.015, { typed: true }), /^\$110\.00 is about 7333\.34 KOIN at \$0\.015 per KOIN, the price you typed\. The shares/);
+  const at = (price) => koinPriceLine({ total: '1.00' }, { total: '1' }, price, { typed: true });
+  assert.match(at(0.01546), /at \$0\.01546 per KOIN/, 'said exactly as typed, not rounded');
+  assert.match(at(0.0000001), /at \$0\.0000001 per/);
+  assert.match(at(120), /at \$120 per/);
+  assert.equal(priceBothWays(0.01546), 'So $1 is about 64.68 KOIN.');
+  assert.equal(priceBothWays(65), 'So $1 is about 0.02 KOIN.', 'an upside-down price is easy to see');
+  assert.equal(priceBothWays(123456), 'So $1 is under 0.01 KOIN.');
 });
