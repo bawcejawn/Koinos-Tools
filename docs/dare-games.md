@@ -1,6 +1,6 @@
 # Games you send to a friend
 
-Chain Pop, Think Alike, Copy My Shot, Merge Rush and Add a Beat share these parts, so they feel like one family.
+Dot Domino, Think Alike, Copy My Shot, Gem Minute and Add a Beat share these parts, so they feel like one family.
 A friend taps a link and is playing: no header, no wallet, no sign-up, no crypto words.
 
 ## Two pages for each game
@@ -11,7 +11,7 @@ A friend taps a link and is playing: no header, no wallet, no sign-up, no crypto
 | `site/<id>/` | The usual tool page (What it is, Why it matters, How to use it) with one big **Play** link to `play/`. |
 
 The rules of the game live in `tools/<id>/src/<id>.js`, with no drawing and no clock, so Node can test them.
-`site/chain-pop/` is the example to copy.
+`site/dot-domino/` is the example to copy.
 
 ## The shared parts: `site/assets/dare.js`
 
@@ -22,7 +22,18 @@ The rules of the game live in `tools/<id>/src/<id>.js`, with no drawing and no c
   normal game then. Check every field you read, because anyone can write a link.
 - **The frame.** `stage()` gives the score line, the hint, the sound button and the result card with the Dare button.
 - **Time.** `loop(tick, draw)` runs `tick` exactly 60 times a second, on every phone. `fit(canvas, w, h)` sizes the board.
-- **Sound.** `note(step)` climbs a scale, `boom()`, `cheer()`. Making your own: `sounds()` gives `{ audio, out }`.
+- **Today's board.** Opened without a dare, deal `boardOfDay()`, so people who type the address can compare scores.
+- **The next game.** Add your game to `GAMES` in the pull request that builds it: the card then links from game to game, never to the tools site.
+- **A brag without a tap.** `squares(part, '🟩')` makes five coloured squares for the words people send.
+- **As a phone app.** The app's copy of the page says where friends play: `<html data-dare-home="https://koinos-tools.pages.dev/<id>/play/">`.
+  Dare links then use that address.
+- **Sound.** `note(step)` climbs a scale, `boom()`, `cheer()`, and `buzz(ms)` shakes the phone a little. Making your own: `sounds()` gives `{ audio, out }`.
+
+## On the site
+
+When your game goes live, in the same pull request: add its id to the "Dare a friend" section of `site/assets/topics.js` (that puts it in the All
+tools menu, the contents page and Play), draw its sign in `site/assets/signs.js`, add search words in `site/assets/search.js`, add
+it to `GAMES` in `dare.js`, switch its row to `live`, and run `node scripts/site-map.js`.
 
 ## Rules
 

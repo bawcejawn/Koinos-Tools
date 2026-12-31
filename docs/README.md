@@ -104,8 +104,8 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Mana sponsor for any app](research/mana-sponsor.md): Carl's Mana Station made into a station anyone can run: daily Mana per wallet, plans paid in a token, gifts, tickets (item 130).
 - [Wallet profile](research/wallet-profile.md): what exists and how it is built (item 169).
 - [DAO wallet](research/dao-wallet.md): what exists (the Koinos Fund, governance) and how the sealed community wallet is built (item 171).
-- [Chain Pop](research/chain-pop.md): a one-tap chain reaction to send to a friend, and how it is built (item 172).
-- [Games you send to a friend](dare-games.md): the parts Chain Pop and its sister games share: dare link, result card, sounds.
+- [Dot Domino](research/dot-domino.md): a one-tap chain reaction to send to a friend, and how it is built (item 172).
+- [Games you send to a friend](dare-games.md): the parts Dot Domino and its sister games share: dare link, result card, sounds.
 - [Think Alike](research/think-alike.md): ten fast picks to compare with a friend, and how a link carries them (item 173).
 
 ## Upstream proposals

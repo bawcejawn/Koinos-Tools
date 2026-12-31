@@ -1,6 +1,6 @@
 // Think Alike, full screen. The questions and rules are in tools/think-alike/src; the frame, sounds and dare link in
 // assets/dare.js. No wallet, nothing read from or sent to anywhere; every word is shown as text.
-import { boom, calm, dareLink, newBoard, note, readDare, rng, stage } from '../../assets/dare.js';
+import { boom, buzz, calm, dareLink, newBoard, note, readDare, rng, stage } from '../../assets/dare.js';
 import { ANIMALS, ROUNDS, MISSED, gameCode, kindOf, nextKind, questionsOf, freshest, readFields, fieldsOf, matches, count, runOf, secondsFor, levelOf, cardOf, inviteWords, resultWords } from '../../lib/tools/think-alike/src/think-alike.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,6 @@ function remember(name, items) {
 const linkId = (...picks) => fieldsOf(game, ...picks).join('.');
 
 const chord = (step) => [0, 2, 4, 5].forEach((n, i) => note(step + n, { late: i * 0.07, seconds: 0.35 }));
-const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not on this phone */ } };
 
 /** A burst of paper from the middle; with `pic`, of small copies of that picture. */
 function confetti(n, pic) {
