@@ -58,7 +58,8 @@ function rewind() {
 function schedule() {
   if (!ac || ac.state !== 'running' || phase === 'ready') return;
   // After a long stall (the phone was busy), carry on from now instead of playing everything missed at once.
-  if (timeOf(next) < ac.currentTime - 0.3) next = Math.ceil(place(ac.currentTime));
+  // The step my turn ends on is never jumped over, or the turn would never end.
+  if (timeOf(next) < ac.currentTime - 0.3) next = Math.min(Math.ceil(place(ac.currentTime)), next <= stopAt ? stopAt : Infinity);
   while (timeOf(next) < ac.currentTime + 0.12) { step(next, Math.max(timeOf(next), ac.currentTime)); next += 1; }
 }
 function step(n, t) {
@@ -117,7 +118,7 @@ function play(inst = nextInstrument(song)) {
   $('swap').hidden = choices(before).length < 2;
   $('done').disabled = true;
   $('turn').textContent = `Your turn: ${INSTRUMENTS[inst].name}. Tap along!`;
-  if (firstTap !== null || stopAt !== Infinity) { firstTap = null; stopAt = Infinity; }
+  firstTap = null; stopAt = Infinity;
   good = 0;
   skip.clear();
 }
@@ -169,7 +170,7 @@ function landed(inst) {
   const more = { label: full ? '' : `Add ${INSTRUMENTS[nextInstrument(song)].name}`, press: () => { wake(); play(); } };
   frame.result({
     title: `“${songName(song)}”`,
-    under: full ? `All six parts are in. The song is finished!` : `Your ${name} ${isAre(name)} in. ${6 - song.layers.length} more to go.`,
+    under: full ? 'All six parts are in. The song is finished!' : `Your ${name} ${isAre(name)} in. ${6 - song.layers.length} more to go.`,
     dare: {
       label: 'Send it to a friend',
       text: full ? `“${songName(song)}” is finished, and I did the ${name}. Listen, then make it yours:`
@@ -207,13 +208,14 @@ $('go').onclick = () => {
   rewind(); play();
 };
 $('swap').onclick = () => {
+  if (!mine) return; // the turn has just ended
   const inst = mine.inst;
   const list = choices(before);
   const to = list[(list.indexOf(inst) + 1) % list.length];
   song = before;
   play(to);
 };
-$('clear').onclick = () => { const { inst } = mine; song = before; play(inst); };
+$('clear').onclick = () => { if (!mine) return; const { inst } = mine; song = before; play(inst); };
 $('done').onclick = () => { if (firstTap !== null) stopAt = Math.min(stopAt, Math.ceil((next + 9) / 32) * 32); $('done').disabled = true; };
 function newOne() {
   wake();
@@ -231,7 +233,7 @@ document.addEventListener('visibilitychange', () => {
   if (!ac) return;
   if (document.hidden) ac.suspend().catch(() => {}); else ac.resume().catch(() => {});
 });
-addEventListener('pointerdown', () => { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); });
+for (const type of ['pointerdown', 'pointerup']) addEventListener(type, () => { if (ac && !document.hidden && ac.state !== 'running') ac.resume().catch(() => {}); });
 
 // ---------- the record ----------
 

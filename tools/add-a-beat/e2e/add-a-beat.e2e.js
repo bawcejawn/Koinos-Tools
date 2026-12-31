@@ -170,6 +170,26 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await close();
     }),
 
+    t.test('a phone that freezes past the end of the turn still finishes; buttons pressed right then do no harm', async () => {
+      const { page, close } = await open(dareHash(writeSong(songOf(1))));
+      await page.tap('#go');
+      await pad(page, 0).tap();
+      await page.tap('#done');
+      await page.evaluate(() => { const end = Date.now() + 5500; while (Date.now() < end); });
+      await page.evaluate(() => new Promise((done) => {
+        const timer = setInterval(() => {
+          if (document.querySelector('.dare-card')) { clearInterval(timer); done(); return; }
+          if (window.pressed) return;
+          window.pressed = true;
+          setTimeout(() => document.querySelector('#done').click(), 0);
+        }, 5);
+      }));
+      assert.match(await page.textContent('.dare-card'), /Your Bass is in/);
+      await page.evaluate(() => { document.querySelector('#clear').click(); document.querySelector('#swap').click(); });
+      assert.ok(await page.locator('.dare-card').isVisible());
+      await close();
+    }),
+
     t.test('a broken link starts a new song; keys 1 to 4 play; small and wide screens fit', async () => {
       const cut = dareHash(writeSong(songOf(2))).slice(0, -4);
       const { page, close } = await open(cut, { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
