@@ -1,6 +1,6 @@
 # Games you send to a friend
 
-Chain Pop, Think Alike, Copy My Shot, Merge Rush and Add a Beat share these parts, so they feel like one family.
+Chain Pop, Think Alike, Copy My Shot, Gem Minute and Add a Beat share these parts, so they feel like one family.
 A friend taps a link and is playing: no header, no wallet, no sign-up, no crypto words.
 
 ## Two pages for each game

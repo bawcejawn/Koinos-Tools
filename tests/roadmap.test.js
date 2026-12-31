@@ -209,7 +209,7 @@ test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code w
 test('2026-12-12: Carl scrapped every unbuilt item; since then only the games he picked on 2026-12-31 may be planned', () => {
   const planned = registry.tools.filter((t) => t.status === 'planned').map((t) => t.id);
   assert.deepEqual(registry.buildOrder, planned);
-  for (const id of planned) assert.ok(['think-alike', 'copy-my-shot', 'merge-rush', 'add-a-beat'].includes(id), id);
+  for (const id of planned) assert.ok(['think-alike', 'copy-my-shot', 'gem-minute', 'add-a-beat'].includes(id), id);
   assert.deepEqual(registry.tools.filter((t) => t.parked).map((t) => t.id), []);
   for (const id of ['certificates', 'price-alerts', 'own-domain', 'shop-checkout']) assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
 });

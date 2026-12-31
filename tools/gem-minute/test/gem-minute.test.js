@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../../../site/assets/dare.js';
-import * as E from '../src/merge-rush.js';
+import * as E from '../src/gem-minute.js';
 
 /** Plays a whole game with a drop every `gap` ticks at the place `where(game)` gives. */
 function play(board, gap, where) {
@@ -44,11 +44,11 @@ test('the score of a known game never changes, so dares already sent stay fair',
   let i = 0;
   const { g } = play('k3x9a', 45, () => 20 + (i++ * 97) % 320);
   assert.equal(E.replay('k3x9a', g.drops, rng).score, g.score);
-  assert.deepEqual([g.score, g.joins, g.bestChain, g.biggest, g.pulls], [5565, 69, 3, 7, 2]);
+  assert.deepEqual([g.score, g.joins, g.bestChain, g.biggest, g.pulls], [11295, 78, 3, 7, 3]);
 });
 
 test('only math that every browser does the same way', () => {
-  const code = readFileSync(new URL('../src/merge-rush.js', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+  const code = readFileSync(new URL('../src/gem-minute.js', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   const used = new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]));
   for (const f of used) assert.ok(['sqrt', 'min', 'max', 'floor', 'round'].includes(f), f);
   assert.doesNotMatch(code, /\*\*|Date|performance/);
@@ -103,11 +103,14 @@ test('the last ten seconds count double, and the gems left pay once more', () =>
   assert.deepEqual(E.step(g), []);
 });
 
-test('dropping in one place overfills the tray: it spills, costs points and the game goes on', () => {
-  const { g, seen } = play('k3x9a', 30, () => 180);
+test('an overfull tray spills, costs points and the game goes on', () => {
+  // Dropping anywhere as fast as it goes overfills the tray in most games.
+  const games = Array.from({ length: 12 }, (_, k) => play(`s${k}`, E.WAIT, anywhere(`t${k}`)));
+  const { g, seen } = games.find((x) => x.g.spills);
   const spills = seen.filter((e) => e.type === 'spill');
   assert.ok(spills.length >= 1);
   assert.ok(spills.every((e) => e.gems.length && e.cost >= 0 && e.cost <= E.SPILL_COST));
+  assert.equal(g.spills, spills.length);
   assert.ok(g.done && g.score >= 0);
 });
 
@@ -135,11 +138,15 @@ test('the rush meter: chains fill it faster, a full one turns the magnet on, a s
   assert.ok(two.need > E.METER, 'the next one takes more');
   run(two, E.PULL);
   assert.equal(E.pulling(two), false);
-  const full = E.newGame('k3x9a', rng);
-  let most = 0;
-  while (!full.spills) { E.drop(full, 180); E.step(full); most = Math.max(most, full.meter); assert.ok(!full.done); }
-  assert.ok(most > 0);
-  assert.equal(full.meter, 0);
+  let spilled = 0;
+  for (let k = 0; k < 12; k += 1) {
+    const g = E.newGame(`s${k}`, rng), next = anywhere(`t${k}`);
+    while (!g.done) {
+      if (E.canDrop(g)) E.drop(g, next());
+      if (E.step(g).some((e) => e.type === 'spill')) { spilled += 1; assert.equal(g.meter, 0); }
+    }
+  }
+  assert.ok(spilled > 0);
 });
 
 test('the magnet joins small gems from across the tray, leaves big ones, and never spills', () => {

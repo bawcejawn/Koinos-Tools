@@ -1,4 +1,4 @@
-// Merge Rush's rules: gems fall into a tray, two of a kind join into a bigger one, for 60 seconds. No drawing, no clock and no
+// Gem Minute's rules: gems fall into a tray, two of a kind join into a bigger one, for 60 seconds. No drawing, no clock and no
 // chance of its own, and only + - * / and Math.sqrt, so the same gems and the same drops give the same score on every phone.
 // `deal(name)` gives a list of numbers from 0 to 1 that depends only on the name: rng() of site/assets/dare.js.
 
@@ -59,14 +59,14 @@ function* order(next) {
 
 /** A new game on a board (its name). The same name always gives the same gems in the same order. */
 export function newGame(board, deal) {
-  const line = order(deal(`merge-rush:${board}`));
+  const line = order(deal(`gem-minute:${board}`));
   const g = {
     line, hand: line.next().value, next: line.next().value,
     gems: [], id: 0, tick: 0, ready: 0, score: 0,
     joins: 0, bestChain: 0, biggest: 0, spills: 0, drops: [], bonus: 0, meter: 0, need: METER, pullEnds: 0, pulls: 0, pace: [], done: false,
   };
   // A few gems are in the tray already, so the first drop can join something. No two neighbours are alike.
-  const set = deal(`merge-rush:${board}:tray`);
+  const set = deal(`gem-minute:${board}:tray`);
   for (let i = 0, was = -1; i < 6; i += 1) {
     let kind = Math.floor(set() * 3);
     if (kind === was) kind = (kind + 1) % 3;

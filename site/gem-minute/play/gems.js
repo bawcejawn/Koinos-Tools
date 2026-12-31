@@ -1,5 +1,5 @@
 // The gems' look: each kind has its own colour, number of sides and cut, so they can be told apart without colour.
-import { GEMS, STAR, radius } from '../../lib/tools/merge-rush/src/merge-rush.js';
+import { GEMS, STAR, radius } from '../../lib/tools/gem-minute/src/gem-minute.js';
 
 //            light      body       dark    sides
 const CUTS = [['#ff7a7f', '#e3263c', '#94102b', 6], ['#fff1a0', '#ffcb2e', '#d98a00', 5], ['#9ff5e6', '#1fc4b2', '#0a7f7d', 8],

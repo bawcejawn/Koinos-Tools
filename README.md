@@ -197,7 +197,7 @@ already has, and link to it or build on it rather than copy it.
 | 163 | 172 | Chain Pop: a 30-second game: tap once and the pop spreads from dot to dot. Send a friend the same dots and dare them to beat your score. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/chain-pop/), [code](tools/chain-pop/) | Play | tool | live |
 | 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. | Play | tool | planned |
 | 165 | 174 | Copy My Shot: flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up. | Play | tool | planned |
-| 166 | 175 | Merge Rush: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/merge-rush/), [code](tools/merge-rush/) | Play | tool | live |
+| 166 | 175 | Gem Minute: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/gem-minute/), [code](tools/gem-minute/) | Play | tool | live |
 | 167 | 176 | Add a Beat: tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up. | Play | tool | planned |
 
 ### Build order

@@ -106,7 +106,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [DAO wallet](research/dao-wallet.md): what exists (the Koinos Fund, governance) and how the sealed community wallet is built (item 171).
 - [Chain Pop](research/chain-pop.md): a one-tap chain reaction to send to a friend, and how it is built (item 172).
 - [Games you send to a friend](dare-games.md): the parts Chain Pop and its sister games share: dare link, result card, sounds.
-- [Merge Rush](research/merge-rush.md): a 60-second gem joining game to send to a friend, and how it is built (item 175).
+- [Gem Minute](research/gem-minute.md): a 60-second gem joining game to send to a friend, and how it is built (item 175).
 
 ## Upstream proposals
 

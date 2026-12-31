@@ -209,7 +209,7 @@
     "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js",
     "test:dao-wallet": "npm run build:dao-wallet-contract && node --test tools/dao-wallet/e2e/dao-wallet.e2e.js",
     "test:chain-pop": "node --test tools/chain-pop/e2e/chain-pop.e2e.js",
-    "test:merge-rush": "node --test tools/merge-rush/e2e/merge-rush.e2e.js"
+    "test:gem-minute": "node --test tools/gem-minute/e2e/gem-minute.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

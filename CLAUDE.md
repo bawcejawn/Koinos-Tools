@@ -449,7 +449,7 @@ npm run test:wallet-profile # Wallet profile: the page in a browser, with a pret
 npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
 npm run test:chain-pop # Chain Pop in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
-npm run test:merge-rush # Merge Rush in a browser: a whole game by touch, a dare link both ways, the keyboard, 320 pixels wide, less motion, nothing read from outside (needs Playwright's Chromium)
+npm run test:gem-minute # Gem Minute in a browser: a whole game by touch, a dare link both ways, the keyboard, 320 pixels wide, less motion, nothing read from outside (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to

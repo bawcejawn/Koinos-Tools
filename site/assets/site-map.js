@@ -761,9 +761,9 @@ export const TOOLS = [
   "category": "play"
  },
  {
-  "id": "merge-rush",
-  "page": "merge-rush",
-  "name": "Merge Rush",
+  "id": "gem-minute",
+  "page": "gem-minute",
+  "name": "Gem Minute",
   "icon": "💎",
   "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
   "category": "play"

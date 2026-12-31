@@ -1,10 +1,10 @@
-// Merge Rush, full screen. The rules are in tools/merge-rush/src/merge-rush.js; the frame, sounds and dare link in
+// Gem Minute, full screen. The rules are in tools/gem-minute/src/gem-minute.js; the frame, sounds and dare link in
 // assets/dare.js. No wallet, nothing read from or sent to anywhere; every word is shown as text.
 import { best, boom, calm, cheer, dareLink, fit, keepBest, loop, newBoard, note, readDare, readScoreDare, rng, sounds, stage, verdict } from '../../assets/dare.js';
-import * as E from '../../lib/tools/merge-rush/src/merge-rush.js';
+import * as E from '../../lib/tools/gem-minute/src/gem-minute.js';
 import { colour, drawGem, sprites } from './gems.js';
 
-const GAME = 'merge-rush';
+const GAME = 'gem-minute';
 const INK = '#2a1533';
 const HOT = '#c9302a';
 // Every board has a table of its own: [table, rim]. It changes the look, never the rules.
@@ -29,12 +29,12 @@ function start(name, friend = null) {
   asked = false; started = false; ending = null; shown = 0; second = 60; handX = E.W / 2; handAge = 0;
   bits = []; words = []; rings = []; pops = new Map(); shake = 0; flash = 0; heat = 0;
   slow = 0; pull = 0; lead = 0; leadSaid = 0;
-  table = TABLES[Math.floor(rng(`merge-rush:${board}:table`)() * TABLES.length)];
+  table = TABLES[Math.floor(rng(`gem-minute:${board}:table`)() * TABLES.length)];
   document.body.style.setProperty('--field', table[0]);
   document.body.classList.remove('is-hot');
   frame.close();
   if (dare) frame.say(`Beat ${show(dare.score)}`, dare.pace ? 'Same gems. Race their score live. Slide, then let go' : 'You get the same gems. Slide, then let go');
-  else frame.say('Merge Rush', 'Join gems that match. Slide, then let go');
+  else frame.say('Gem Minute', 'Join gems that match. Slide, then let go');
   canvas.focus({ preventScroll: true });
 }
 
@@ -284,7 +284,7 @@ function finish() {
     under: isBest ? undefined : `Your best is ${show(best(GAME))}`,
     picture: trophy(),
     rows: [{ label: rank.name, text: rank.next ? `${show(rank.next[0] - score)} to ${rank.next[1]}` : 'Top rank!', part: rank.next ? (score - rank.from) / (rank.next[0] - rank.from) : 1 }, { label: 'Biggest gem', text: E.GEMS[g.biggest].name }, { label: 'Longest chain', text: `×${Math.max(1, g.bestChain)}` }],
-    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I made ${/^[AE]/.test(E.GEMS[g.biggest].name) ? 'an' : 'a'} ${E.GEMS[g.biggest].name} and got ${show(score)} on Merge Rush in 60 seconds. Same gems, your turn:`, link: dareLink(board, score, E.paceText(g)) },
+    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I made ${/^[AE]/.test(E.GEMS[g.biggest].name) ? 'an' : 'a'} ${E.GEMS[g.biggest].name} and got ${show(score)} on Gem Minute in 60 seconds. Same gems, your turn:`, link: dareLink(board, score, E.paceText(g)) },
     buttons: [{ label: lost ? 'Try again' : 'Same gems again', press: () => start(board, dare), main: Boolean(lost) }, { label: 'New gems', press: () => start(newBoard()) }],
   });
 }

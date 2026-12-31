@@ -845,10 +845,10 @@ export const CHAPTERS = [
         tools: ['chain-pop'],
       },
       {
-        id: 'merge-rush',
+        id: 'gem-minute',
         text: 'Sam drops a gem on its twin. Clink! They join into a bigger one. One minute to go! Then a friend tries with the very same gems.',
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
-        tools: ['merge-rush'],
+        tools: ['gem-minute'],
       },
     ],
   },

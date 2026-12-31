@@ -1,5 +1,5 @@
-// Merge Rush in a real browser (Chromium), reading nothing but this site.
-// Not part of "npm test". Run it with:  npm run test:merge-rush  (needs Playwright's Chromium).
+// Gem Minute in a real browser (Chromium), reading nothing but this site.
+// Not part of "npm test". Run it with:  npm run test:gem-minute  (needs Playwright's Chromium).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { watchPage } from '../../kit/testing/pretend-node.js';
 import { dareHash, readDare } from '../../../site/assets/dare.js';
-import { readPace } from '../src/merge-rush.js';
+import { readPace } from '../src/gem-minute.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PHONE = { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true };
@@ -15,7 +15,7 @@ const SLOW = Array.from({ length: 12 }, () => '001').join(''); // a friend who h
 const CARD = '#dare-over:not([hidden])';
 const number = async (page) => Number((await page.textContent('#dare-number')).replace(/\D/g, ''));
 
-test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
+test('gem-minute', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
   const { chromium } = await import('playwright');
   buildSite();
   const server = createSiteServer(SITE);
@@ -32,7 +32,7 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     const outside = [];
     await page.route('**/*', (route) => { if (route.request().url().startsWith(site)) return route.continue(); outside.push(route.request().url()); return route.abort(); });
     if (fast) await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => real((ms) => f(ms * 6)); });
-    await page.goto(`${site}/merge-rush/play/${hash}`);
+    await page.goto(`${site}/gem-minute/play/${hash}`);
     await page.waitForSelector('#dare-hint:not([hidden])');
     return { page, context, clean: () => { assert.deepEqual(seen.errors, []); assert.deepEqual(seen.dialogs, []); assert.deepEqual(outside, []); } };
   }
@@ -53,7 +53,7 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
   const parts = [];
   parts.push(t.test('a phone: a whole game by touch, then dare a friend, who gets the same gems and sends it back', async () => {
     const { page, context, clean } = await open({ ...PHONE, permissions: ['clipboard-read', 'clipboard-write'] });
-    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    assert.match(await page.textContent('#dare-hint'), /Gem Minute/);
     // Nothing runs before the first drop.
     await page.waitForTimeout(500);
     assert.equal(await page.textContent('#dare-score'), '0');
@@ -66,9 +66,9 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     await page.click('#dare-send');
     await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
     const words = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(words, /^I made an? [A-Z][a-z ]+ and got [\d,]+ on Merge Rush in 60 seconds\. Same gems, your turn:/);
+    assert.match(words, /^I made an? [A-Z][a-z ]+ and got [\d,]+ on Gem Minute in 60 seconds\. Same gems, your turn:/);
     const link = new URL(words.match(/https?:\S+$/)[0]);
-    assert.equal(link.pathname, '/merge-rush/play/');
+    assert.equal(link.pathname, '/gem-minute/play/');
     const [board, sent, pace] = readDare(link.hash);
     assert.equal(Number(sent), score);
     const noted = readPace(pace);
@@ -93,7 +93,7 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
 
   parts.push(t.test('links that are odd: a broken pace is a normal game, a board of its own colour each time', async () => {
     const { page, context, clean } = await open(PHONE, `#${dareHash('k3x9a', 700, 'not-a-pace')}`);
-    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    assert.match(await page.textContent('#dare-hint'), /Gem Minute/);
     const table = () => page.evaluate(() => document.body.style.getPropertyValue('--field'));
     const seen = new Set();
     for (const board of ['aaaaa', 'bbbbb', 'ccccc', 'ddddd', 'eeeee', 'fffff']) {
@@ -115,14 +115,14 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     assert.equal(await page.textContent('.dare-button.is-main'), 'Try again');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByText('New gems').click();
-    assert.match(await page.textContent('#dare-hint'), /Merge Rush/);
+    assert.match(await page.textContent('#dare-hint'), /Gem Minute/);
     clean();
     await context.close();
   }));
 
   parts.push(t.test('keyboard: arrows aim, Space drops, the clock starts, sound off is remembered', async () => {
     const { page, context, clean } = await open({ viewport: { width: 1200, height: 800 } }, '#not-a-dare');
-    assert.match(await page.textContent('#dare-hint'), /Merge Rush/, 'a broken link is a normal game');
+    assert.match(await page.textContent('#dare-hint'), /Gem Minute/, 'a broken link is a normal game');
     await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(100);
     await page.keyboard.up('ArrowLeft');
@@ -144,9 +144,9 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
   parts.push(t.test('the tool page opens the game', async () => {
     const page = await browser.newPage();
     const seen = watchPage(page);
-    await page.goto(`${site}/merge-rush/`);
+    await page.goto(`${site}/gem-minute/`);
     await page.click('#play');
-    await page.waitForURL('**/merge-rush/play/');
+    await page.waitForURL('**/gem-minute/play/');
     assert.deepEqual(seen.errors, []);
     await page.close();
   }));
