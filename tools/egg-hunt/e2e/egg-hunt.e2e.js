@@ -30,6 +30,7 @@ test('egg-hunt page', { timeout: 5 * 60_000 }, async (t) => {
     const seen = watchPage(page);
     const node = await pretendNode(page, { site });
     await page.goto(base);
+    await page.waitForFunction(() => document.getElementById('egg-open').textContent); // the page's own script has run
     assert.equal(await page.locator('#real').getAttribute('open'), null);
     assert.match(await page.textContent('#egg-open'), /real hunt is not open yet/);
     assert.match(await page.textContent('.practice-tag'), /no wallet, no prize/);
