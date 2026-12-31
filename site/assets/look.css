@@ -343,3 +343,6 @@ body.shell > footer { max-width: none; margin-top: 3rem; padding: 2rem var(--edg
   .spot .go { white-space: normal; }
 }
 @media print { body > header:not(.site-bar), .spot, .cats a { background: none; color: #000; } }
+
+/* A link inside the price card reads on every category colour. */
+.price-now a { color: inherit; }

@@ -69,6 +69,8 @@ test('wallet-profile page', { timeout: 5 * 60_000 }, async (t) => {
     assert.match(await page.textContent('#balance'), /12\.5[\s\S]*KOIN[\s\S]*7[\s\S]*Mana/);
     assert.match(await page.textContent('#contracts'), new RegExp(`Mana Station: ${STATION}`));
     assert.ok(await page.locator('#producer-card').isVisible());
+    await page.waitForFunction(() => /Everything together/.test(document.querySelector('#tokens-status').textContent), null, { timeout: 60_000 });
+    assert.match(await page.textContent('#tokens-status'), /^Everything together: about 12\.5 KOIN\. The value is in KOIN, with no dollar value for now\. .*paused since December 12\.$/);
     assert.equal(await page.textContent('#headline'), 'This wallet holds 12.5 KOIN, has made blocks and runs 1 contract.');
     assert.match(await page.textContent('#badges'), /Wallet[\s\S]*Block producer[\s\S]*Runs 1 contract/);
     assert.doesNotMatch(await page.textContent('#badges'), /You/);

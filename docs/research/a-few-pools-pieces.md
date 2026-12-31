@@ -120,6 +120,9 @@ A Few Pools' code. Real answers from all four pools were captured on mainnet (20
 
 - Pools: KOIN/vUSDT and KOIN/vUSDC on A Few Pools, then on KoinDX. vUSDT and vUSDC are bridged one to one, so a
   pool's price is a dollar price. Each pool counts by the dollars in it (both sides).
+- Changed 2026-12-31: the Vortex bridge that made vUSDT and vUSDC was hacked on 2026-12-10 and its Koinos contract was
+  paused on 2026-12-12 (block 41,859,054), so neither can be counted as $1. The pages show no dollar value until a person
+  turns `DOLLARS_OK` back on in `tools/koin-usd-price/src/dollars.js` (what must be true first is written there).
 - Thin or drained pools (under $100) and pools far from the middle are left out, each with its reason, so a
   drain like the KOIN/vUSDT one on 2-3 Dec cannot move the number. Under $500 counted in all, the page says
   "thin".

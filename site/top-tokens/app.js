@@ -4,6 +4,7 @@
 
 import { candidates, readChainId, readDepth, short } from '../lib/tools/pool-depth/src/depth.js';
 import { readKoinUsd } from '../lib/tools/koin-usd-price/src/price.js';
+import { DOLLARS_OK, NO_DOLLARS_WHY } from '../lib/tools/koin-usd-price/src/dollars.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import {
   RULES, STAR_KEY, boardRows, decimalsOf, filterRows, formatChange, formatPrice, formatUsdPrice, movers, parseSnapshots, readStars, sortRows, starredFirst, tokenLinks,
@@ -28,7 +29,7 @@ const params = new URLSearchParams(location.search);
 const state = {
   rows: [],
   noWeek: false, // no price from a week ago saved: the This week column is left out, and the note says why
-  key: SORT_KEYS.includes(params.get('sort')) ? params.get('sort') : 'depth',
+  key: SORT_KEYS.includes(params.get('sort')) && (DOLLARS_OK || params.get('sort') !== 'usd') ? params.get('sort') : 'depth',
   dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
   busy: false,
 };
@@ -115,8 +116,8 @@ function rowOf(row) {
       row.thin ? el('span', { class: 'pill pill-warning', title: `Under ${RULES.thinKoin.toLocaleString('en-US')} KOIN in its biggest pool: one trade can move the price a lot.`, text: 'thin' }) : null,
       el('div', { class: 'ticker-links' }, outLink(afpSwap('KOIN', row.symbol), 'Swap'), ' · ', outLink(links.chart, 'Chart')),
       phone.matches ? el('small', { class: 'hint ticker-links', text: `${Math.round(row.depth).toLocaleString('en-US')} KOIN`, title: "KOIN in this token's pools" }) : null),
-    el('td', { class: 'num' }, formatPrice(row.price), phone.matches ? el('br') : null, phone.matches ? el('small', { class: 'hint', text: usd }) : null),
-    phone.matches ? null : el('td', { class: 'num', text: usd }),
+    el('td', { class: 'num' }, formatPrice(row.price), phone.matches && DOLLARS_OK ? el('br') : null, phone.matches && DOLLARS_OK ? el('small', { class: 'hint', text: usd }) : null),
+    phone.matches || !DOLLARS_OK ? null : el('td', { class: 'num', text: usd }),
     state.noWeek ? null : changeCell(row),
     phone.matches ? null : el('td', { class: 'num', text: Math.round(row.depth).toLocaleString('en-US') }),
     phone.matches ? null : el('td', { text: row.venues.map((v) => VENUE[v] ?? v).join(', ') }));
@@ -136,7 +137,7 @@ function draw() {
   }
   // Phones: dollars sit under the price and the pool's size under the name (Swap and Chart always do), so the board fits as it is.
   ui.board.querySelector('[data-sort="depth"]').closest('th').hidden = phone.matches;
-  ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches;
+  ui.board.querySelector('[data-sort="usd"]').closest('th').hidden = phone.matches || !DOLLARS_OK;
   ui.board.querySelector('[data-sort="pools"]').closest('th').hidden = phone.matches;
   ui.board.querySelector('[data-sort="week"]').closest('th').hidden = state.noWeek;
   const shown = starredFirst(sortRows(filterRows(state.rows, ui.search.value), state.key, state.dir), state.stars);
@@ -175,11 +176,11 @@ async function load() {
     const c = candidates(list);
     const [{ pools, problems }, usd] = await Promise.all([
       readDepth({ url, afpTokens: c.afpTokens, koindxPairs: c.koindxPairs, onProgress: ({ done, total }) => say(`Reading the pools… ${done} of ${total}`) }),
-      readKoinUsd({ url }).catch(() => ({ price: null })),
+      DOLLARS_OK ? readKoinUsd({ url }).catch(() => ({ dollars: null })) : { dollars: null },
     ]);
     if (!pools.length) throw new Error('No pool could be read. Try Refresh in a minute.');
     const now = Date.now();
-    const { since, rows } = withWeek(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list), koinUsd: usd?.price ?? null }), snaps, now);
+    const { since, rows } = withWeek(boardRows(pools, { symbols: c.symbols, decimals: decimalsOf(list), koinUsd: usd.dollars }), snaps, now);
     state.rows = rows;
     const stale = snapshotsStale(snaps, now);
     state.noWeek = !since;
@@ -190,7 +191,7 @@ async function load() {
     ui.weekNote.textContent = weekNote({ since, readyAt: weekReadyAt(snaps, now), saved: snaps.snapshots.length > 0, stale });
     ui.weekNote.className = since ? 'hint' : 'notice';
     const left = problems.length ? ` ${problems.length} pool${problems.length === 1 ? '' : 's'} could not be read and ${problems.length === 1 ? 'is' : 'are'} left out.` : '';
-    say(`${rows.length} tokens, read ${new Date(now).toLocaleTimeString()}${usd?.price ? '' : ' (dollar prices did not load)'}.${left} Nothing was signed or sent.`, 'ok');
+    say(`${rows.length} tokens, read ${new Date(now).toLocaleTimeString()}${usd.dollars || !DOLLARS_OK ? '' : ' (dollar prices did not load)'}.${left} Nothing was signed or sent.`, 'ok');
   } catch (e) {
     say(plainError(e, 'Could not read the board: '), 'bad');
   } finally {
@@ -208,6 +209,10 @@ ui.board.addEventListener('click', (e) => {
   draw();
 });
 ui.search.addEventListener('input', () => { if (state.rows.length) draw(); });
+if (!DOLLARS_OK) {
+  $('no-dollars-why').textContent = NO_DOLLARS_WHY;
+  $('no-dollars').hidden = false;
+}
 ui.refresh.addEventListener('click', load);
 phone.addEventListener('change', () => { if (state.rows.length) draw(); });
 load();

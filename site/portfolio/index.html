@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Koinos Tools">
   <meta property="og:title" content="Portfolio · Koinos Tools">
-  <meta property="og:description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
+  <meta property="og:description" content="Every token your Koinos wallets hold, added up, with its value in KOIN read from the chain. Read only.">
   <meta property="og:url" content="https://koinos-tools.pages.dev/portfolio/">
   <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
   <meta name="twitter:card" content="summary_large_image">
   <!-- /search-previews -->
-  <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN and dollars read from the chain. Read only.">
+  <meta name="description" content="Every token your Koinos wallets hold, added up, with its value in KOIN read from the chain. Read only.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/look.css">
@@ -38,7 +38,7 @@
     <div class="intro">
       <section class="what">
         <h2>What it is</h2>
-        <p>Every token your Koinos wallets hold, added up, with its value in KOIN and US dollars. Prices come straight from the A Few Pools and KoinDX pools on chain.</p>
+        <p>Every token your Koinos wallets hold, added up, with its value in KOIN. Prices come straight from the A Few Pools and KoinDX pools on chain.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -89,9 +89,9 @@
     </div>
     <figure class="sample" data-until="results" aria-label="An example answer, not a real wallet">
       <figcaption class="sample-tag">Example, not your wallet</figcaption>
-      <p class="sample-big">$48.20</p>
-      <p>Three tokens, about 3,140 KOIN in all.</p>
-      <ul><li><strong>KOIN</strong><span>2,500 · $38.40</span></li><li><strong>VHP</strong><span>600 · $9.20</span></li><li><strong>UP</strong><span>40 · $0.60</span></li></ul>
+      <p class="sample-big">3,140 KOIN</p>
+      <p>Three tokens, added up at today's pool prices.</p>
+      <ul><li><strong>KOIN</strong><span>2,500 KOIN</span></li><li><strong>VHP</strong><span>600 KOIN</span></li><li><strong>UP</strong><span>40 KOIN</span></li></ul>
     </figure>
     </div>
 
@@ -101,7 +101,7 @@
       <p id="spam-line" class="spam-line" hidden><span id="spam-count"></span>
         <label class="inline"><input id="show-spam" type="checkbox"> Show hidden</label></p>
       <table class="stack">
-        <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th>Value in $</th></tr></thead>
+        <thead><tr><th>Token</th><th>Amount</th><th>Value in KOIN</th><th id="usd-head">Value in $</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <ul id="notes" class="notes"></ul>
@@ -143,7 +143,7 @@ import { loadSiteFiles } from 'koinos-tools/tools/wallet-scanner/src/scanner.js'
 
 const { files, notes } = await loadSiteFiles();
 const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_CHAIN_ID, owners: ['1...'], files, notes });
-console.log(p.totals.usd, p.rows.map((r) =&gt; r.symbol));</pre></div>
+console.log(p.totals.koin, p.totals.usd ?? p.noDollars, p.rows.map((r) =&gt; r.symbol));</pre></div>
 
     <details>
       <summary>More details: how prices are worked out</summary>
@@ -157,7 +157,8 @@ console.log(p.totals.usd, p.rows.map((r) =&gt; r.symbol));</pre></div>
           less. A pool with under 10,000 KOIN in it is called out as easy to move.</li>
         <li><strong>Value in dollars:</strong> the KOIN price from the KOIN/vUSDT and KOIN/vUSDC pools, each
           counted by the money in it (the same weighted median as the <a href="../twap-price/">fair price</a>
-          tool). vUSDT and vUSDC count as one dollar each: they are bridged 1:1 to USDT and USDC.</li>
+          tool). It is left out for now: vUSDT and vUSDC can't be turned back into USDT and USDC while the Vortex bridge is
+          paused, so they can't be counted as one dollar each. <a href="../vortex-exploit/">See what happened</a>.</li>
         <li><strong>Copies of real tokens</strong> (from the <a href="../token-list/">verified token list</a>)
           are shown in red and never counted. Tokens that are not verified are counted with a note.</li>
       </ul>
@@ -173,7 +174,7 @@ console.log(p.totals.usd, p.rows.map((r) =&gt; r.symbol));</pre></div>
 import { loadSiteFiles } from '../../wallet-scanner/src/scanner.js';
 const { files, notes } = await loadSiteFiles();
 const p = await readPortfolio({ url: 'https://api.koinos.io', chainId: MAINNET_CHAIN_ID, owners: ['1...'], files, notes });
-console.log(p.totals.usd, p.rows.map((r) => [r.symbol, r.total, r.usd]));</pre></div>
+console.log(p.totals.koin, p.totals.usd ?? p.noDollars, p.rows.map((r) => [r.symbol, r.total, r.usd]));</pre></div>
       <p>Code, tests and notes: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/portfolio">the tool's README</a>.
         It is tested with real mainnet pool data and end to end on the <a href="../local-chain/">local test chain kit</a>.</p>
     </details>

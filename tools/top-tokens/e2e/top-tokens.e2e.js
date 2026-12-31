@@ -49,17 +49,19 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
   const symbols = (page) => page.$$eval('#rows th[scope="row"] > a', (as) => as.map((a) => a.textContent));
   const ready = (page) => page.waitForSelector('#board:not([hidden])', { timeout: 60_000 });
 
-  await t.test('opens by itself: every KOIN pool, biggest first, dollars, links; read calls only', async () => {
+  await t.test('opens by itself: every KOIN pool, biggest first, KOIN prices only and why, links; read calls only', async () => {
     const { page, errors, dialogs, node } = await open();
     await ready(page);
     const rows = await page.locator('#rows tr').count();
     assert.ok(rows >= 8, `${rows} tokens`);
-    const depth = await page.$$eval('#rows tr td:nth-child(4)', (tds) => tds.map((td) => Number(td.textContent.replace(/,/g, ''))));
+    const depth = await page.$$eval('#rows tr td:nth-child(3)', (tds) => tds.map((td) => Number(td.textContent.replace(/,/g, ''))));
     assert.deepEqual(depth, [...depth].sort((a, b) => b - a), 'KOIN in pools, biggest first');
     assert.equal(await page.getAttribute('th:has(button[data-sort="depth"])', 'aria-sort'), 'descending');
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
-    assert.match(await usdt.locator('td').nth(1).textContent(), /^\$0?\.?\d/, 'vUSDT in dollars is about a dollar');
-    assert.match(await usdt.locator('td').nth(3).textContent(), /A Few Pools, KoinDX/);
+    assert.ok(await page.locator('button[data-sort="usd"]').isHidden(), 'no dollar column while vUSDT and vUSDC are not sure dollars');
+    assert.doesNotMatch(await page.textContent('#rows'), /\$/);
+    assert.match(await page.textContent('#no-dollars'), /^Prices are in KOIN only for now\. .*paused since December 12\. See what happened\.$/);
+    assert.match(await usdt.locator('td').nth(2).textContent(), /A Few Pools, KoinDX/);
     assert.equal(await usdt.locator('th > a').getAttribute('href'), `../token-report-card/?token=${VUSDT}`);
     const swap = usdt.locator('a', { hasText: 'Swap' });
     assert.match(await swap.getAttribute('href'), /^https:\/\/afewpools\.com\/swap\.html\?.*from=KOIN.*to=vUSDT/);
@@ -76,13 +78,13 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     await page.close();
   });
 
-  await t.test('on a phone the board fits: dollars under the price, no sideways scrolling', async () => {
+  await t.test('on a phone the board fits: the pool under the name, no sideways scrolling', async () => {
     const { page, errors } = await open();
     await page.setViewportSize({ width: 390, height: 800 });
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
     await page.waitForFunction(() => document.querySelector('[data-sort="usd"]').closest('th').hidden);
-    assert.match(await usdt.locator('td').first().innerText(), /\n\$\d/);
+    assert.doesNotMatch(await usdt.locator('td').first().innerText(), /\$/);
     assert.match(await usdt.locator('th').innerText(), /[\d,]+ KOIN/);
     assert.ok(await usdt.locator('a', { hasText: /^Swap$/ }).isVisible(), 'Swap is in reach without a sideways swipe');
     assert.equal(await usdt.locator('a', { hasText: /^Chart$/ }).count(), 1);
@@ -95,6 +97,10 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
   await t.test('sort by any column, click again to flip; search narrows the board', async () => {
     const { page, errors } = await open();
     await ready(page);
+    const old = await open('?sort=usd'); // a shared link from when there were dollars
+    await ready(old.page);
+    assert.equal(await old.page.getAttribute('th:has(button[data-sort="depth"])', 'aria-sort'), 'descending', 'sorted by the usual column');
+    await old.page.close();
     await page.click('button[data-sort="symbol"]');
     const az = await symbols(page);
     assert.deepEqual(az, [...az].sort((a, b) => a.localeCompare(b)));
@@ -134,7 +140,7 @@ test('top tokens page', { timeout: 5 * 60_000 }, async (t) => {
     const { page, errors } = await open('?sort=week', { snapshots });
     await ready(page);
     const usdt = page.locator('#rows tr', { has: page.locator('a', { hasText: /^vUSDT$/ }) });
-    assert.match(await usdt.locator('td').nth(2).textContent(), /^\+(99|100)\.\d%$|^\+100%$/);
+    assert.match(await usdt.locator('td').nth(1).textContent(), /^\+(99|100)\.\d%$|^\+100%$/);
     assert.equal(await symbols(page).then((s) => s[0]), 'vUSDT', 'sorted by this week from the link');
     assert.ok(await page.locator('#movers').isVisible());
     assert.match(await page.textContent('#movers-up'), /vUSDT/);
