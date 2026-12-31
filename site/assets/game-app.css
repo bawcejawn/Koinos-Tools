@@ -1,0 +1,16 @@
+/* The "Update" button of a game opened as a phone app (game-app.js), next to the sound button of dare.css, or last on the result card. */
+.app-update { position: fixed; right: 62px; top: 8px; z-index: 1; display: flex; align-items: center; height: 46px; padding: 11px; border: 0; border-radius: 999px;
+  background: rgb(0 0 0 / .25); color: #fff; font: 700 1rem/1 Rubik, system-ui, sans-serif; cursor: pointer; }
+.app-update svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.app-update span:not(:empty) { margin: 0 6px 0 7px; }
+.app-update[data-state="idle"] span { display: none; }
+.app-update[data-state="said"] { background: rgb(0 0 0 / .6); }
+.app-update[data-state="ready"] { background: #ffc928; color: #35103a; animation: app-update 1.2s ease-in-out 3; }
+.app-update[data-state="looking"] svg { animation: app-looking 1s linear infinite; }
+.dare-card .app-update { position: static; margin: 10px auto 0; background: none; color: inherit; }
+.dare-card .app-update[data-state="idle"] span { display: inline; }
+.dare-card .app-update[data-state="ready"] { background: #ffc928; }
+.app-update:focus-visible { outline: 4px solid #1c8f88; outline-offset: 2px; }
+@keyframes app-update { 50% { transform: scale(1.12); } }
+@keyframes app-looking { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .app-update, .app-update svg { animation: none !important; } }

@@ -131,11 +131,11 @@ public class GameActivity extends Activity {
   }
 
   void look() {
-    copy.look(new Runnable() {
-      @Override public void run() {
+    copy.look(new Copy.Answer() {
+      @Override public void found(final String what) {
         runOnUiThread(new Runnable() {
           @Override public void run() {
-            if (!isDestroyed()) web.evaluateJavascript("window.gameAppFresh&&gameAppFresh()", null);
+            if (!isDestroyed()) web.evaluateJavascript("window.gameAppLooked&&gameAppLooked('" + what + "')", null);
           }
         });
       }

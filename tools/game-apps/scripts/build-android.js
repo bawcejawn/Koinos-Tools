@@ -1,10 +1,12 @@
 // Builds the Android app file of every game, unsigned, into tools/game-apps/out/ (git-ignored). Needs Ubuntu's Android tools:
 //   sudo apt-get install aapt zipalign apksigner dalvik-exchange libandroid-23-java
 // npm run game-apps:android            unsigned files
-// npm run game-apps:android -- --try   signed with a key made now and thrown away, under a ".tryout" name, to try on a phone
+// npm run game-apps:android -- --try   signed with a throwaway key, under a ".tryout" name, to try on a phone. The key is
+//   made on first use and kept in this computer's home folder, never in the repo, so a newer try-out goes over the older one
 // The game inside updates itself from the site, so a new app file is needed only when android/ or an icon changes.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listOf } from '../src/files.js';
@@ -14,7 +16,7 @@ import { newKey, signApk } from '../src/sign-apk.js';
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const SITE = new URL('../../../site/', import.meta.url);
 const ANDROID = '/usr/lib/android-sdk/platforms/android-23/android.jar';
-export const SHELL = { number: 1, version: '1.0' }; // raise both when android/ changes
+export const SHELL = { number: 2, version: '1.1' }; // raise both when android/ changes
 const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '' }; // nothing here needs the internet
 const OLDEST = 97; // the first Chrome (2022) that has everything the five games use
 const run = (cmd, ...args) => execFileSync(cmd, args, { env, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -43,11 +45,16 @@ export function buildApk(game, out, { tryout = false, site = SITE, oldest = OLDE
   const file = join(out, `${game.id}${tryout ? '-tryout' : ''}.apk`);
   run('zipalign', '-f', '-p', '4', raw, file);
   if (tryout) {
-    writeFileSync(file, signApk(readFileSync(file), newKey(), 'Tryout'));
+    writeFileSync(file, signApk(readFileSync(file), tryoutKey(), 'Tryout'));
     run('apksigner', 'verify', '--min-sdk-version', '24', file);
   }
   rmSync(work, { recursive: true });
   return file;
+}
+function tryoutKey() {
+  const file = join(homedir(), '.game-apps-tryout.pem');
+  if (!existsSync(file)) writeFileSync(file, newKey(), { mode: 0o600 });
+  return readFileSync(file, 'utf8');
 }
 const light = (hex) => { const [r, g, b] = hex.match(/\w\w/g).map((x) => parseInt(x, 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 150; };
 

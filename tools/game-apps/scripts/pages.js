@@ -16,6 +16,7 @@ export function tagged(html, game) {
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-title" content="${game.name}">
   <meta name="theme-color" content="${game.back}">
+  <link rel="stylesheet" href="../../assets/game-app.css">
   <script type="module" src="../../assets/game-app.js"></script>
 ${END}\n`;
   const bare = html.replace(/ {2}<!-- game app:[\s\S]*?<!-- \/game app -->\r?\n/, '');

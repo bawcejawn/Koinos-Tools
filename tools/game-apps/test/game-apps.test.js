@@ -91,11 +91,12 @@ test('the Android app: asks for nothing but internet and vibration, shows only t
   assert.match(app, /setAllowFileAccess\(false\)/);
   assert.doesNotMatch(app, /setWebContentsDebuggingEnabled|setAllowUniversal|onReceivedSslError/);
   assert.match(HOME, /^https:\/\/[a-z0-9.-]+\/$/);
+  for (const answer of ['fresh', 'same', 'failed']) assert.match(read('tools/game-apps/android/java/app/Copy.java'), new RegExp(`"${answer}"`), 'what game-app.js understands');
   for (const f of ['GameActivity', 'Copy']) assert.doesNotMatch(read(`tools/game-apps/android/java/app/${f}.java`), /https?:\/\/[a-z]/, 'the address comes from src/games.js');
 });
 
 test('app scripts: words as text only, this site only', () => {
-  for (const f of ['game-app.js', 'game-get.js', 'game-sw.js']) assert.doesNotMatch(read(`site/assets/${f}`), /innerHTML|outerHTML|insertAdjacent|https?:\/\/|localStorage/, f);
+  for (const f of ['game-app.js', 'game-get.js', 'game-sw.js']) assert.doesNotMatch(read(`site/assets/${f}`).replaceAll('http://www.w3.org/2000/svg', ''), /innerHTML|outerHTML|insertAdjacent|https?:\/\/|localStorage/, f);
 });
 
 test('the lists are written again after the last step that changes pages, or no installed game would ever update', () => {

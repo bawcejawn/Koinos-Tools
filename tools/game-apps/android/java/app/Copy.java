@@ -68,49 +68,52 @@ final class Copy {
     return name.isEmpty() || !folder.isDirectory() ? new Version(inside.optString("version"), null) : new Version(name, folder);
   }
 
-  /** Looks for a new version in the background and runs `then` once one is on the phone. Without internet nothing happens. */
-  void look(final Runnable then) {
+  interface Answer { void found(String what); }
+
+  /** Looks for a new version in the background, then says "fresh" (it is on the phone now), "same" or "failed" (no internet, or the site is changing right now). */
+  void look(final Answer then) {
     synchronized (this) {
       if (looking) return;
       looking = true;
     }
     new Thread(new Runnable() {
       @Override public void run() {
-        boolean isNew = false;
-        try { isNew = fetch(); } catch (Exception e) { /* no internet, or the site is changing right now: next time */ }
+        String what = "failed";
+        try { what = fetch(); } catch (Exception e) { /* next time */ }
         synchronized (Copy.this) { looking = false; }
-        if (isNew) then.run();
+        then.found(what);
       }
     }).start();
   }
 
-  private boolean fetch() throws Exception {
+  private String fetch() throws Exception {
     JSONObject list = new JSONObject(new String(get("lib/game-apps/" + game + ".json", 1 << 18), "UTF-8"));
     String version = list.getString("version");
     JSONObject files = list.getJSONObject("files");
     Version now = newest();
-    if (!game.equals(list.getString("game")) || !version.matches("[a-f0-9]{16}") || version.equals(now.name)) return false;
-    if (files.length() > MOST_FILES || !files.has(game + "/play/index.html")) return false;
+    if (!game.equals(list.getString("game")) || !version.matches("[a-f0-9]{16}")) return "failed";
+    if (version.equals(now.name)) return "same";
+    if (files.length() > MOST_FILES || !files.has(game + "/play/index.html")) return "failed";
     File making = new File(context.getFilesDir(), "making");
     delete(making);
     int bytes = 0;
     for (Iterator<String> names = files.keys(); names.hasNext();) {
       String file = names.next();
       String sum = files.getString(file);
-      if (!safe(file)) return false;
+      if (!safe(file)) return "failed";
       InputStream have = now.open(file);
       byte[] data = have == null ? null : all(have, MOST_BYTES);
       if (data == null || !sum.equals(sum(data))) data = get(file.replaceAll("(^|/)index\\.html$", "$1"), MOST_BYTES);
       bytes += data.length;
-      if (bytes > MOST_BYTES || !sum.equals(sum(data))) return false;
+      if (bytes > MOST_BYTES || !sum.equals(sum(data))) return "failed";
       File to = new File(making, file);
-      if (!to.getParentFile().isDirectory() && !to.getParentFile().mkdirs()) return false;
+      if (!to.getParentFile().isDirectory() && !to.getParentFile().mkdirs()) return "failed";
       FileOutputStream out = new FileOutputStream(to);
       try { out.write(data); } finally { out.close(); }
     }
     File done = new File(context.getFilesDir(), "game-" + version);
     delete(done);
-    return making.renameTo(done) && kept.edit().putString("version", version).commit();
+    return making.renameTo(done) && kept.edit().putString("version", version).commit() ? "fresh" : "failed";
   }
 
   private byte[] get(String path, int most) throws IOException {

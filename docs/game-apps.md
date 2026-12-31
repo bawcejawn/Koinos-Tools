@@ -17,7 +17,13 @@ An iPhone can't install a downloaded app file. Only the App Store can (99 dollar
    `site/lib/game-apps/<id>.json` (and writes it again as the last step of a publish): every file the game loads, with its fingerprint.
 2. When an installed game is opened it plays its own copy at once and looks at that list. If it changed, it fetches the new files,
    checks every fingerprint, and only then switches. Nobody has touched the game yet: it starts again right away as the new
-   version, keeping a friend's dare. Somebody is playing: next time.
+   version, keeping a friend's dare. Somebody is playing: a yellow
+   "Update" button waits for them, and one tap starts the new version.
+
+The button (`game-app.js`) is there before the first tap and on every result card, so anyone can look for a new version themselves. It
+hides during play. An app looks when it opens, when somebody comes back to it, and every 10 minutes while it stays open.
+
+Test files read the same list on the live site, so they get nothing new until the games are published.
 
 So no new app file is needed when a game changes, only when `tools/game-apps/android/` or an Android icon does.
 
@@ -27,11 +33,12 @@ So no new app file is needed when a game changes, only when `tools/game-apps/and
   can't change once people have signed app files.**
 - `npm run game-apps:pages` puts the tags, app details, worker and "Get the app" page on every game. `node tools/game-apps/scripts/icons.js`
   redraws the icons. A new game: add it to `games.js`, run both.
-- `site/assets/game-app.js` (on every play page; does nothing in a plain visit), `game-sw.js` (the copy on the phone),
+- `site/assets/game-app.js` and `game-app.css` (on every play page; does nothing in a plain visit), `game-sw.js` (the copy on the phone),
   `game-get.js` and `game-get.css` (the "Get the app" page).
 - `tools/game-apps/android/`: a small app that shows the game from files on the phone. It asks for internet (new versions) and
   vibration, nothing else, and opens every other link in the browser.
-- `npm run game-apps:android -- --try` builds files to try, signed with a key that is made and thrown away. `npm run test:game-apps`
+- `npm run game-apps:android -- --try` builds files to try, signed with a throwaway key made on that
+  computer (a try-out from another computer has to be removed from the phone first). `npm run test:game-apps`
   tests the browser side.
 
 ## The signing key

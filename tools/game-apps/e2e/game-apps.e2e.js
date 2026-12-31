@@ -99,12 +99,54 @@ test('games as phone apps', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('the Update button: an answer when asked, out of the way of a game, one tap to the new version', async () => {
+    const [g] = games;
+    writeFileSync(join(copy, 'lib/game-apps', `${g.id}.json`), JSON.stringify(listOf(pathToFileURL(join(copy, '/')), g.id)));
+    const context = await browser.newContext(PHONE);
+    await context.addInitScript(asApp);
+    const page = await context.newPage();
+    await page.goto(`${site}/${g.id}/play/#keep-me`);
+    await whole(page);
+    const button = page.locator('.app-update');
+    const says = (words) => page.waitForFunction((w) => document.querySelector('.app-update').textContent === w, words);
+    await button.tap();
+    await says('Newest');
+    await context.setOffline(true);
+    server.closeAllConnections();
+    await says('Check for an update');
+    await button.tap();
+    await says('No answer');
+    await context.setOffline(false);
+    const play = () => page.evaluate(() => { for (const type of ['pointerdown', 'pointerup']) dispatchEvent(new PointerEvent(type)); });
+    await says('Check for an update');
+    await play();
+    assert.equal(await button.isVisible(), false, 'gone while playing');
+    publish(g.id, 'four');
+    await page.evaluate(() => navigator.serviceWorker.ready.then((r) => r.active.postMessage('look')));
+    await says('Update');
+    await play();
+    assert.equal(await button.isVisible(), false, 'a waiting update stays out of the way too');
+    await button.waitFor({ state: 'visible' });
+    assert.notEqual(await page.evaluate(() => document.documentElement.dataset.build), 'four');
+    // The result card carries it as well, and gives it back.
+    await page.evaluate(() => { const over = document.getElementById('dare-over'); const card = document.createElement('div'); card.className = 'dare-card'; over.replaceChildren(card); over.hidden = false; });
+    await page.locator('.dare-card .app-update').waitFor();
+    await page.evaluate(() => { const over = document.getElementById('dare-over'); over.hidden = true; over.replaceChildren(); });
+    await page.locator('body > .app-update').waitFor();
+    await button.tap();
+    await build(page, 'four');
+    await says('Updated');
+    assert.equal(new URL(page.url()).hash, '#keep-me');
+    await context.close();
+  });
+
   await t.test('a plain visit from a friend\'s link keeps nothing on the phone', async () => {
     const context = await browser.newContext(PHONE);
     const page = await context.newPage();
     await page.goto(`${site}/${games[0].id}/play/`);
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+    assert.equal(await page.locator('.app-update').count(), 0);
     await context.close();
   });
 

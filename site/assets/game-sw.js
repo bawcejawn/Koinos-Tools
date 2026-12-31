@@ -44,13 +44,21 @@ async function look() {
   return Boolean(old);
 }
 let looking = null;
-const lookOnce = () => { looking ??= look().catch(() => false).finally(() => { looking = null; }); return looking; };
+/** 'fresh' (told to every open window of this game, whoever asked), 'same' or 'failed'. */
+const lookOnce = () => {
+  looking ??= look().then(async (isNew) => {
+    if (!isNew) return 'same';
+    for (const c of await self.clients.matchAll({ includeUncontrolled: true })) if (c.url.startsWith(`${ROOT}${GAME}/play/`)) c.postMessage('fresh');
+    return 'fresh';
+  }).catch(() => 'failed').finally(() => { looking = null; });
+  return looking;
+};
 
 self.addEventListener('install', (e) => e.waitUntil(lookOnce().then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', (e) => {
   if (e.data !== 'look') return;
-  e.waitUntil(lookOnce().then((isNew) => { if (isNew) e.source?.postMessage('fresh'); }));
+  e.waitUntil(lookOnce().then((found) => { if (found !== 'fresh') e.source?.postMessage(found); }));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
