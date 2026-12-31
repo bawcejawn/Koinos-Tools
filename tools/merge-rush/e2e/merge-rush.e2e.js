@@ -66,6 +66,7 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     await page.click('#dare-send');
     await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
     const words = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(words, /^I made an? [A-Z][a-z ]+ and got [\d,]+ on Merge Rush in 60 seconds\. Same gems, your turn:/);
     const link = new URL(words.match(/https?:\S+$/)[0]);
     assert.equal(link.pathname, '/merge-rush/play/');
     const [board, sent, pace] = readDare(link.hash);
@@ -77,10 +78,10 @@ test('merge-rush', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
 
     const friend = await open(PHONE, `#${dareHash(board, 5, SLOW)}`);
     assert.match(await friend.page.textContent('#dare-hint'), /Beat 5.*Same gems/);
-    assert.match(await friend.page.textContent('#dare-score'), /Friend 0/, 'their score runs along');
+    assert.match(await friend.page.textContent('#dare-score'), /Even/, 'nobody leads yet');
     await follow(friend.page);
     await playOn(friend.page, (x, y) => friend.page.touchscreen.tap(x, y));
-    assert.ok((await friend.page.evaluate(() => window.lines)).some((l) => /Friend 5$/.test(l)), 'and climbs as theirs did');
+    assert.ok((await friend.page.evaluate(() => window.lines)).some((l) => /\d ahead$/.test(l)), 'then it says how far ahead you are');
     assert.equal(await friend.page.textContent('#dare-result'), 'You beat 5!');
     assert.equal(await friend.page.textContent('.dare-button.is-main'), 'Send it back');
     await friend.page.getByText('Same gems again').click();

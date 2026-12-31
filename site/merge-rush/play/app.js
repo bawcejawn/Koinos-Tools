@@ -255,8 +255,8 @@ function draw() {
     c.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); picture(g.next, (middle + Math.min(98, w / 2 - 80)) / k, top / k, 0, z);
   }
   const mine = show(shown);
-  const theirs = dare && (dare.pace && !g.done ? E.friendAt(dare.pace, g.tick) : dare.score);
-  frame.score(!dare ? mine : dare.pace ? `${mine}\nFriend ${show(theirs)}` : g.score > dare.score ? `${mine}\nYou lead!` : `${mine}\nBeat ${show(dare.score)}`);
+  const ahead = dare && shown - (dare.pace && !g.done ? E.friendAt(dare.pace, g.tick) : dare.score);
+  frame.score(!dare ? mine : dare.pace ? `${mine}\n${Math.abs(ahead) < 5 ? 'Even' : `${show(Math.abs(ahead))} ${ahead > 0 ? 'ahead' : 'behind'}`}` : g.score > dare.score ? `${mine}\nYou lead!` : `${mine}\nBeat ${show(dare.score)}`);
 }
 
 // ---------- the end ----------
@@ -284,7 +284,7 @@ function finish() {
     under: isBest ? undefined : `Your best is ${show(best(GAME))}`,
     picture: trophy(),
     rows: [{ label: rank.name, text: rank.next ? `${show(rank.next[0] - score)} to ${rank.next[1]}` : 'Top rank!', part: rank.next ? (score - rank.from) / (rank.next[0] - rank.from) : 1 }, { label: 'Biggest gem', text: E.GEMS[g.biggest].name }, { label: 'Longest chain', text: `×${Math.max(1, g.bestChain)}` }],
-    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I got ${show(score)} on Merge Rush. Same gems, 60 seconds, your turn:`, link: dareLink(board, score, E.paceText(g)) },
+    dare: { label: dare && !lost ? 'Send it back' : undefined, text: `I made ${/^[AE]/.test(E.GEMS[g.biggest].name) ? 'an' : 'a'} ${E.GEMS[g.biggest].name} and got ${show(score)} on Merge Rush in 60 seconds. Same gems, your turn:`, link: dareLink(board, score, E.paceText(g)) },
     buttons: [{ label: lost ? 'Try again' : 'Same gems again', press: () => start(board, dare), main: Boolean(lost) }, { label: 'New gems', press: () => start(newBoard()) }],
   });
 }
