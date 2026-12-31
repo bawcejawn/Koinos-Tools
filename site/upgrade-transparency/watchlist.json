@@ -3,7 +3,7 @@
   "standard": "koinos-upgrade-watchlist/1",
   "network": "mainnet",
   "chainId": "EiBZK_GGVP0H_fXVAM3j6EAuz3-B-l3ejxRSewi7qIBfSA==",
-  "updated": "2026-12-05",
+  "updated": "2026-12-31",
   "contracts": [
     {
       "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK",
@@ -11,14 +11,14 @@
       "group": "system",
       "systemName": "koin",
       "known": {
-        "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
+        "codeSha256": "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45",
         "system": true,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {
@@ -33,7 +33,7 @@
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       },
       "systemName": "vhp"
     },
@@ -43,14 +43,15 @@
       "group": "system",
       "systemName": "governance",
       "known": {
-        "codeSha256": "833f9937a326562966987cbbcb7e4a15974773e3323f578cd0b71849654bd370",
+        "codeSha256": "191ab72fb343e6f427c710506311bbda880932524bef893b88a370c3e094f0ec",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {
@@ -58,14 +59,15 @@
       "name": "Proof of Burn (block production)",
       "group": "system",
       "known": {
-        "codeSha256": "18ca08156fb3e9bb951d4d362c4b4d0bb517b88fb14ab51f1e34c35c90ea403f",
+        "codeSha256": "8167665f0be002d7a5f546d31b6b781e2f1875316e6d39e18326f591e6ec8100",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       },
       "systemName": "pob"
     },
@@ -82,7 +84,7 @@
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {
@@ -98,7 +100,7 @@
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {
@@ -107,14 +109,15 @@
       "group": "system",
       "systemName": "claim",
       "known": {
-        "codeSha256": "2578c67411fac982be0cda2d6170e0f4c04ed9369a3c09cc1b5c3e2d671471b7",
+        "codeSha256": "63e55ade5359ac55d8603e8efe592980bd224e72ad5fcfeb8c900eede457e69a",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {
@@ -122,14 +125,15 @@
       "name": "Koinos Fund",
       "group": "system",
       "known": {
-        "codeSha256": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
+        "codeSha256": "a5ce3ab26cf3685485980cc4d2fdec5ffcd207988d44b1609336468cebabd07d",
+        "codeRead": false,
         "system": true,
         "flags": {
           "call": true,
           "transaction": true,
           "upload": true
         },
-        "checked": "2026-12-05"
+        "checked": "2026-12-31"
       }
     },
     {

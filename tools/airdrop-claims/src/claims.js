@@ -659,7 +659,7 @@ export async function checkSealedAllowances(url, provider, claimsId, { tokens = 
     if (r.allowances.length > 0) {
       refuse(`Do not use this claims contract: before it was sealed, its key let ${r.allowances[0].spender} move its tokens of ${token}. That allowance can never be cancelled, so the spender could take the airdropped tokens.`);
     }
-    if (!r.supported || !r.complete) {
+    if (!r.supported || !r.complete || r.named === false) { // named false: a list that does not say whose it is
       if (approved.has(token)) refuse(`Do not use this claims contract: before it was sealed, its key gave an allowance on token ${token}, which can't be read back.`);
       if (must.has(token)) refuse(`Token ${token} can't list its allowances, so this page can't make sure nobody may move the claims contract's tokens of it. Use "send to everyone" for this token instead.`);
     }

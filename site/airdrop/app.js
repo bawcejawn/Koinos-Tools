@@ -22,6 +22,7 @@ import { utils } from 'koilib';
 import { plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const SHOWN = 50; // recipients shown in the table
@@ -56,17 +57,6 @@ const state = {
     },
   },
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(text, kind = '') {
   sayAt(pressed, $('status'), text, kind); // under the pressed button when the status line is in another step

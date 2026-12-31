@@ -9,6 +9,7 @@ import { plainError } from '../assets/errors.js';
 import { copyButton } from '../assets/copy.js';
 import { addContractPicker } from '../assets/token-picker.js';
 import { describeFamily, indexAudit, loadAudit } from '../lib/tools/contract-audit/src/lookup.js';
+import { el } from '../assets/dom.js';
 
 const NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
@@ -22,17 +23,6 @@ const familyName = (sha) => audit?.bySha.get(sha)?.name ?? '';
 
 let versions = []; // shown in the table and the pickers: { label, codeSha256, size, flags, abi, abiError, time }
 let versionsNote = ''; // plain words about a long history (labelVersions)
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
 
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const kb = (n) => (n == null ? 'unknown' : `${(n / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`);

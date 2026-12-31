@@ -63,6 +63,7 @@ One JSON file per program, named `<codeSha256>.json`.
 | `license` | yes | The source's license, as an SPDX identifier (`MIT`, `Apache-2.0`, `LicenseRef-...`). |
 | `source.repo` | yes | `https://github.com/<owner>/<repo>`. Public. |
 | `source.commit` | yes | The full 40-character commit id. Never a branch or tag: those can move. |
+| `source.edits` | no | Small exact changes to the public source, when that source alone does not build this code (see below): 1 to 5 of `{ "file", "find", "replace" }`. |
 | `build.image` | yes | The Docker image every command runs in, pinned by digest: `name:tag@sha256:<64 hex>`. Docker Hub or `ghcr.io`. |
 | `build.workdir` | yes | The folder (inside the repository) the commands run in, or `.`. |
 | `build.install` | yes | 1 to 5 commands that download and prepare dependencies. Each command is a list of words. |
@@ -72,6 +73,20 @@ One JSON file per program, named `<codeSha256>.json`.
 | `app.demo` | no | A demo mode of that app that works without a wallet or real funds, an `https://` address. |
 | `app.site` | no | The project's live website (its home page), an `https://` address. |
 | `deployments` | no | Mainnet addresses known to run this code: `[{ "network": "mainnet", "address": "1..." }]`. Lets a reader say "this contract was verified, but its code has changed since". |
+
+### When the public source is almost it
+
+Sometimes a project puts a small change on the chain and does not publish it. If you can work the change out and the
+public source **plus that change** builds the exact fingerprint, a record may say so with `source.edits`. Each edit names
+one `.ts` source file, a text that is in it exactly once, and the text to put there instead (plain text, up to 2,000
+characters each). The proof is as strong as for any record, because one different byte would give another fingerprint.
+But the change was written by the record's author, not published by the project, so:
+
+- a reader must **show the edits** and say the code is the public source plus that change, never "matches the public source";
+- the entry in `index.json` carries `"edited": true`, so lists can say it too;
+- variable names and comments in the edit are the author's own: the chain only proves what the code does.
+
+This field was added on 2026-12-31. A reader made before it refuses such a record (rule "No other fields"), which is safe.
 
 Rules a reader must check (the reference checker is `recordProblems` in
 [`tools/source-verification/src/verify.js`](../../tools/source-verification/src/verify.js)):
@@ -87,7 +102,8 @@ Rules a reader must check (the reference checker is `recordProblems` in
 1. Make an empty folder. Download the repository's branches and tags, and check that
    `source.commit` is on one of them. (GitHub also serves commits that exist only in a fork, or in
    an unmerged pull request, through the main repository's address: those do not count.) Check out
-   exactly that commit, with symbolic links as plain files.
+   exactly that commit, with symbolic links as plain files. If the record has `source.edits`, make each
+   change now; stop if its text is not in the file exactly once.
 2. Delete `build.output` if the repository has it, so a committed file cannot count as built.
 3. In a fresh container of `build.image`, with the repository folder mounted and `build.workdir`
    as the working folder, run each `build.install` command, then `build.command`.

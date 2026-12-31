@@ -2,11 +2,12 @@
 // Everything from the chain or the person is shown with textContent, never as HTML, and only
 // https:// links (or this site's own pages) become clickable.
 
-import { UNLIMITED, formatAmount, healthScore, loadSiteFiles, reachableNode, scanWallet, verdict } from '../lib/tools/wallet-scanner/src/scanner.js';
+import { UNLIMITED, formatAmount, groupFindings, healthScore, loadSiteFiles, reachableNode, scanWallet, verdict } from '../lib/tools/wallet-scanner/src/scanner.js';
 import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js';
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { actions } from '../assets/viewer.js';
+import { el } from '../assets/dom.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', network: 'mainnet', label: 'Koinos mainnet', backup: 'https://api.koinosblocks.com' },
@@ -27,21 +28,10 @@ const ui = {
   status: $('status'), results: $('results'), verdict: $('verdict'), findings: $('findings'),
   health: $('health'), healthValue: $('health-value'), healthLabel: $('health-label'),
   healthNote: $('health-note'), healthCheer: $('health-cheer'), healthNext: $('health-next'), healthOwner: $('health-owner'),
-  todoTitle: $('todo-title'), more: $('more'), moreTitle: $('more-title'), moreFindings: $('more-findings'),
+  todoTitle: $('todo-title'), todoNone: $('todo-none'), missing: $('missing'), missingFindings: $('missing-findings'), more: $('more'), moreTitle: $('more-title'), moreFindings: $('more-findings'),
   share: $('share'), tokenRows: $('token-rows'), allowanceRows: $('allowance-rows'), contractRows: $('contract-rows'),
   coverage: $('coverage'),
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));
@@ -143,7 +133,8 @@ async function scan() {
     render(report, choice);
     // On a phone the answer is below the screen. One frame later: the example above it has left by then (shell.js).
     if (matchMedia('(max-width: 700px)').matches) requestAnimationFrame(() => ui.health.scrollIntoView({ block: 'start' }));
-    say(`Scan done: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, 'ok');
+    const whole = healthScore(report.findings).complete;
+    say(`${whole ? 'Scan done' : 'Scan not finished'}: ${new Date().toLocaleString()}.${url === node.url ? '' : ' The usual node did not answer, so the backup node was used.'}`, whole ? 'ok' : 'warn');
   } catch (error) {
     say(plainError(error, 'The scan could not run: '), 'bad');
   } finally {
@@ -179,7 +170,7 @@ function showExample(kind) {
 function paintHealth(report, choice) {
   const h = healthScore(report.findings);
   const v = report.verdict;
-  ui.health.className = `health-card ${h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
+  ui.health.className = `health-card ${!h.complete && h.score >= 50 ? 'is-mid' : h.fixed ? 'is-fixed' : h.score >= 80 ? 'is-ok' : h.score >= 50 ? 'is-mid' : 'is-low'}`;
   // A number would look final when nothing bad was found but part of the scan is missing.
   ui.healthValue.textContent = h.complete || h.todos.length ? String(h.score) : '?';
   ui.healthLabel.textContent = h.label;
@@ -194,21 +185,21 @@ function paintHealth(report, choice) {
   const enc = encodeURIComponent(report.owner) + (choice === 'local' ? '&network=local' : '');
   const allowed = report.allowanceRows.length;
   ui.healthNext.replaceChildren(actions(report.example
-    ? [{ label: '🛡️ Scan a real wallet', primary: true, onClick: () => { ui.results.hidden = true; say(''); ui.owner.focus(); } },
+    ? [{ label: 'Scan a real wallet', primary: true, onClick: () => { ui.results.hidden = true; say(''); ui.owner.focus(); } },
       report.example === 'clean' ? null : { label: 'See an all-clear example', onClick: () => showExample('clean') }]
     : [
-      allowed ? { label: `✋ See and cancel ${allowed === 1 ? 'the allowance' : `${allowed} allowances`}`, href: `../allowances/?address=${enc}`, primary: true } : null,
-      { label: '💼 See holdings', href: `../portfolio/?address=${enc}` },
+      allowed ? { label: `See and cancel ${allowed === 1 ? 'the allowance' : `${allowed} allowances`}`, href: `../allowances/?address=${enc}`, primary: true } : null,
+      { label: 'See holdings', href: `../portfolio/?address=${enc}` },
     ]));
 }
 
 function findingItem(f, report, choice, again) {
   const li = el('li', { class: `finding level-${f.level}` },
-    el('span', { class: `pill pill-${f.level}`, text: f.kind === 'retry' ? 'Not loaded' : LEVEL_WORDS[f.level] }), ' ',
+    el('span', { class: `pill pill-${f.level}`, text: f.kind === 'retry' ? 'Not loaded' : f.partial ? 'Not checked' : LEVEL_WORDS[f.level] }), ' ',
     el('strong', { text: f.title }));
   if (f.detail) li.append(el('p', { text: f.detail }));
   if (again) {
-    const button = el('button', { type: 'button', class: 'scan-again', text: '🔄 Scan again' });
+    const button = el('button', { type: 'button', class: 'scan-again', text: 'Scan again' });
     button.addEventListener('click', () => scan());
     li.append(el('p', {}, button));
   }
@@ -231,22 +222,26 @@ function findingItem(f, report, choice, again) {
 function render(report, choice) {
   paintHealth(report, choice);
   // What needs doing stays in view; the rest is one tap away.
-  const first = report.findings.filter((f) => f.level === 'danger' || f.level === 'warning' || f.kind === 'retry');
-  const rest = report.findings.filter((f) => !first.includes(f));
-  const again = first.find((f) => f.kind === 'retry'); // one Scan again button, however many lines say it
-  ui.findings.replaceChildren(...first.map((f) => findingItem(f, report, choice, f === again)));
-  ui.todoTitle.hidden = !first.length;
+  const { act, unfinished, rest } = groupFindings(report.findings);
+  ui.findings.replaceChildren(...act.map((f) => findingItem(f, report, choice, false)));
+  ui.todoTitle.hidden = !act.length;
+  // Nothing to do, but not everything was read: said here, so an empty list never looks like an all-clear.
+  ui.todoNone.hidden = Boolean(act.length) || !unfinished.length;
+  const again = unfinished.find((f) => f.kind === 'retry'); // one Scan again button, however many lines say it
+  ui.missingFindings.replaceChildren(...unfinished.map((f) => findingItem(f, report, choice, f === again)));
+  ui.missing.hidden = !unfinished.length;
   ui.moreFindings.replaceChildren(...rest.map((f) => findingItem(f, report, choice, false)));
   ui.more.hidden = !rest.length;
   ui.moreTitle.textContent = `${rest.length} more thing${rest.length === 1 ? '' : 's'} we looked at`;
 
   ui.tokenRows.replaceChildren();
   for (const t of report.tokens) {
-    const listed = t.error ? (t.notToken ? 'Not a token' : 'Could not read') : !t.check ? 'No list for this chain' : {
-      verified: 'Verified', listed: `Listed, ${t.check.token?.tier ?? 'not reviewed'}`, 'known-lookalike': 'Known copy', lookalike: 'Look-alike', unknown: 'Not listed',
+    const name = report.knowledge?.names.get(t.address);
+    const listed = t.error ? (t.notToken ? (name ? 'An app, not a token' : 'Not a token') : 'Could not read') : !t.check ? 'No list for this chain' : {
+      verified: 'Verified', listed: t.check.token?.tier === 'known-code' ? 'Listed: known code, maker not reviewed' : 'Listed, not reviewed', 'known-lookalike': 'Known copy', lookalike: 'Look-alike', unknown: 'Not listed',
     }[t.check.status];
     ui.tokenRows.append(el('tr', {},
-      el('td', { 'data-label': 'Token' }, el('strong', { text: t.symbol ?? '?' }), el('br'), addressLink(t.address)),
+      el('td', { 'data-label': 'Token' }, el('strong', { text: t.symbol ?? name ?? 'Unknown contract' }), el('br'), addressLink(t.address)),
       el('td', { 'data-label': 'Held', text: t.balance === undefined ? '–' : formatAmount(t.balance, t.decimals) }),
       el('td', { 'data-label': 'On the token list', text: listed })));
   }
@@ -266,7 +261,7 @@ function render(report, choice) {
   ui.contractRows.replaceChildren();
   for (const c of report.contracts.values()) {
     const what = c.error ? 'Could not read' : !c.isContract ? 'A plain wallet (not a contract)'
-      : [c.name ?? (c.verified ? `Verified code: ${c.verified.name}` : 'Not on any list here'), c.verified ? 'source verified' : null].filter(Boolean).join(' · ');
+      : [c.name ?? (c.verified ? `Verified code: ${c.verified.name}` : 'Not on any list here'), c.verified ? (c.verified.edited ? 'source verified, with a small change' : 'source verified') : null].filter(Boolean).join(' · ');
     ui.contractRows.append(el('tr', {},
       el('td', { 'data-label': 'Address' }, addressLink(c.address)),
       el('td', { 'data-label': 'What it is', text: what }),

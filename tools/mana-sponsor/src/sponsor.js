@@ -88,7 +88,8 @@ export const HOUR_MS = 3_600_000;
 export const NEVER_COVERED = Object.freeze([0x27f576ca, 0x74e21680, 0x859facc5]);
 export const TERMS = 'Prepaid, paid straight to the station owner. No refunds and no auto-renew: a plan ends on its end date unless renewed, at the price then. The station pays the sender\'s Mana up to the daily amount (UTC days); each transaction counts its full Mana limit. The station pays only while it has Mana: the owner keeps it funded. The owner may pause the station or remove a sender for abuse; that time is not refunded. Not redeemable for KOIN or cash.';
 export const MAINNET_KOIN = '19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK';
-// The stablecoins Carl's Mana Station took (both 8 decimals, bridged by Vortex).
+// The stablecoins Carl's Mana Station took (both 8 decimals, bridged by Vortex). The Vortex bridge has been paused
+// since 2026-12-12, so the page never suggests them any more and warns an owner who takes them (mana-sponsor.js).
 export const MAINNET_TOKENS = Object.freeze({
   vUSDT: '12VoHz41a4HtfiyhTWbg9RXqGMRbYk6pXh',
   vUSDC: '1N8iYrYEJdCVK1rhbqv3qZUzHcpoeKmFnj',

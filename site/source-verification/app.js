@@ -5,7 +5,7 @@
 import { TimeoutProvider } from '../lib/tools/koilib-fixes/src/index.js';
 import { NETWORKS, MAINNET_CHAIN_ID, assertNetwork, parseNodeUrl } from '../lib/tools/allowances/src/allowances.js';
 import {
-  checkContract, isAddress, isWebLink, looksLikeWasm, registry, sha256Hex, sourceLinks, MAX_WASM_BYTES,
+  checkContract, hasEdits, isAddress, isWebLink, looksLikeWasm, registry, sha256Hex, sourceLinks, MAX_WASM_BYTES,
 } from '../lib/tools/source-verification/src/verify.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 
@@ -91,7 +91,10 @@ async function pickNode() {
 
 function showResult(result) {
   el.details.replaceChildren();
-  $('plainly').textContent = result.status === 'verified'
+  const edited = result.status === 'verified' && hasEdits(result.record);
+  $('plainly').textContent = edited
+    ? 'We built its public source code again with one small change, shown below, and that is exactly what this contract runs. The project has not published that change; we worked it out from the code on chain. Anyone can read what it does. That does not mean it is safe.'
+    : result.status === 'verified'
     ? 'Its public source code was built again, and it is exactly what this contract runs. Anyone can read what it does. That does not mean it is safe.'
     : '';
   el.fingerprint.textContent = result.codeSha256;
@@ -114,6 +117,14 @@ function showResult(result) {
     row(list, 'License', r.license);
     row(list, 'Built in', r.build.image);
     el.details.append(list);
+    if (edited) {
+      const changes = node('details', undefined, { id: 'edits', open: '' });
+      changes.append(node('summary', 'What differs from the public source'));
+      for (const e of r.source.edits) {
+        changes.append(node('p', `In ${e.file}, this:`), codeBox(e.find), node('p', 'is this in the code that runs:'), codeBox(e.replace));
+      }
+      el.details.append(changes);
+    }
     const how = node('details');
     how.append(node('summary', 'How it was built'), node('p', 'Each line runs inside that image, in order:'));
     const lines = [...(r.build.workdir === '.' ? [] : [`cd ${r.build.workdir}`]), ...r.build.install.map((s) => s.join(' ')), r.build.command.join(' ')];
@@ -123,7 +134,7 @@ function showResult(result) {
     say(el.verdict, 'Not verified: this contract\'s code has changed since it was verified.', 'bad');
     for (const e of result.earlier) row(list, 'Verified before as', e.name);
     el.details.append(list);
-    el.details.append(node('p', 'Its owner uploaded new code. Nobody has published the source for the new code yet.'));
+    el.details.append(node('p', result.system ? 'Block producers voted in new code for it. We have not found public source that makes this code.' : 'Its owner uploaded new code. Nobody has published the source for the new code yet.'));
   } else {
     say(el.verdict, 'Not verified: there is no public source on file for this code.', 'bad');
     el.details.append(node('p', 'That does not mean it is bad, only that nobody can check what it does. If it is your contract, see "Get your contract verified" below.'));
@@ -210,6 +221,7 @@ async function showVerifiedList() {
     for (const r of index.records) {
       const li = node('li');
       li.append(node('strong', r.name));
+      if (r.edited) li.append(' (public source plus a small change)');
       if (r.app) li.append(' · ', appLinks(r.app));
       for (const d of r.deployments) {
         li.append(node('br'), node('code', d.address));

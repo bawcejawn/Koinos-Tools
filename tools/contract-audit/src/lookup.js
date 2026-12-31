@@ -12,12 +12,14 @@ const SHA = /^[0-9a-f]{64}$/;
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 // Hand-checked facts a family may carry (the same as FACTS in powers.js).
-const FACT_VALUES = Object.freeze({ mint: ['once', 'claims'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
+const FACT_VALUES = Object.freeze({ mint: ['once', 'claims', 'chain'], info: ['once'], taxes: ['none'], upgrade: ['never'] });
 
 /** Read by hand from this code: its mint works only while no coins exist, so once supply > 0 nobody can mint. */
 export const mintsOnce = (f) => f?.facts?.mint === 'once';
 /** Its mint always fails: coins come only from claims of its fixed airdrops (read by hand). */
 export const mintsByClaims = (f) => f?.facts?.mint === 'claims';
+/** Its mint answers only Koinos system code (block rewards, the KOIN claim), never a person directly (read by hand). */
+export const mintsByChain = (f) => f?.facts?.mint === 'chain';
 /** Our read of the whole chain covers this address on this code, so its set-up is known. */
 export const setUpSeen = (f, address) => Boolean(address && f?.upgraded === 0 && (f.addresses ?? []).includes(address));
 /** Its transfer takes no tax (read by hand). */

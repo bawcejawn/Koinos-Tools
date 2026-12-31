@@ -43,7 +43,7 @@
       <section class="what">
         <h2>What it is</h2>
         <p>When you <em>approve</em> a swap, pool or game, its contract may move your tokens later without asking. This page lists every approval your wallet has given, and lets you cancel them.</p>
-        <p class="not-this"><strong>Not the same as “connected sites”:</strong> removing a site in Kondor only stops it seeing your address. Approvals live on the chain and stay until you cancel them here.</p>
+        <p class="not-this"><strong>Not the same as “connected sites”:</strong> connecting only shows a site your address. Approvals let a contract move your tokens. They live on the chain and stay until you cancel them here.</p>
       </section>
       <section class="why">
         <h2>Why it matters</h2>
@@ -128,7 +128,20 @@
         <span class="hint" id="batch-hint">Up to 10 go in one transaction. More are sent 10 at a time, and Kondor asks for each batch.</span>
       </p>
       </div>
+      <div id="zero" class="notice" hidden>
+        <p><strong>0 is the normal, good answer.</strong> Some apps, like A Few Pools, approve only the exact amount a swap uses, so nothing is left over to cancel.</p>
+        <p>If an app ever keeps a spending right, it shows up here with a <strong>Cancel</strong> button.</p>
+      </div>
       <ul id="notes" class="notes"></ul>
+      <details id="sites">
+        <summary>How do I disconnect from a site?</summary>
+        <p>A connected site can see your address. It can't move tokens: every transaction still asks for your OK in your wallet.</p>
+        <ul>
+          <li><strong>Kondor</strong> keeps no list of connected sites, so there is nothing to remove in it. Use <strong>Disconnect</strong> on the site itself, if it has one.</li>
+          <li><strong>Koinos Tools:</strong> press the wallet button at the top of any page, then <strong>Disconnect</strong>.</li>
+          <li><strong>Pocket Signer:</strong> press <strong>Disconnect</strong> there, or close its tab.</li>
+        </ul>
+      </details>
       <p class="hint">There are no email alerts for new approvals. Check this page again from time to time.</p>
     </section>
     </section>
@@ -153,7 +166,8 @@ for (const row of result.rows) console.log(row.token.symbol, row.spender, row.va
       <li>With <strong>Another node…</strong>, only use a node you trust: it sees the test run before the real one.</li>
       <li>For each token it asks the token contract itself for the full list (<code>get_allowances</code> from the
         <a href="https://github.com/koinos/koinos-contract-standards/blob/master/KCSs/kcs-4.md">KCS-4 token standard</a>).
-        Older tokens without that function are listed as “cannot list allowances”.</li>
+        If a token can't list them, the page asks it about every app or wallet your history shows you approved there, one
+        by one (<code>allowance</code>). A token that answers neither is shown as not checked.</li>
     </ul>
 
     <h3>What we found already exists</h3>

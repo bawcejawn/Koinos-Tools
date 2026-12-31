@@ -9,21 +9,11 @@ import { NETWORKS, createName, describeError } from '../lib/tools/names/src/crea
 import { jobs } from '../assets/live.js';
 import { keepInAddress } from '../assets/url-state.js';
 import { kondorAccounts, lastAnswerFromMemory, walletReady, walletSigner } from '../assets/wallet.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (a) => `https://koinosscan.com/address/${encodeURIComponent(a)}`;
 const state = { connected: null, busy: false, known: [], abi: null, checked: null };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

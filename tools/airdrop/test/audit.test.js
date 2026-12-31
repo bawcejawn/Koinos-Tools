@@ -169,3 +169,11 @@ test('the gate only reads', async () => {
   await audit(chain, KOIN);
   for (const c of chain.calls) assert.match(c.method, /^chain\.(get_chain_id|read_contract|invoke_system_call)$/);
 });
+
+test('code rebuilt with a small change is never called plain public source', () => {
+  const edited = sourceIndex.records.find((r) => r.edited);
+  const r = judgeToken({ address: addr('copy'), chainId: MAINNET_CHAIN_ID, info: { symbol: 'ZZQ', name: 'Z', decimals: 8 }, state: { exists: true, codeSha256: edited.codeSha256, system: false, flags: {} } }, files);
+  const code = byId(r).code;
+  assert.doesNotMatch(code.title, /source code is verified/);
+  assert.match(code.detail, /plus a small change/);
+});

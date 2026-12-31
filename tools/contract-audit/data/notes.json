@@ -57,6 +57,14 @@
       "source": { "name": "Koinos Tools: FlourToken.ts (same fingerprint when built)", "url": "https://github.com/bawcejawn/Koinos-Tools/blob/main/tools/book-flour/contract/assembly/FlourToken.ts" },
       "summary": "The picture book's taxed token. Coins are made only by airdrop claims. Swaps in marked pools pay a tax; its owner can lower it, never raise it, and picks which pools count. Nobody can replace its code.",
       "facts": { "mint": "claims", "info": "once", "upgrade": "never" }
+    },
+    "7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45": {
+      "name": "KOIN system token",
+      "kind": "system",
+      "project": "Koinos",
+      "source": { "name": "Koinos Tools source verification", "url": "https://koinos-tools.pages.dev/source-verification/?sha=7b10301a969497c749bebe1651831d079b6b1b76d1bc0c1f93c2a06ea9cf7f45" },
+      "summary": "The KOIN token itself, part of Koinos. No person can make new KOIN directly: its mint answers only Koinos system code, such as block rewards and the KOIN claim.",
+      "facts": { "mint": "chain" }
     }
   }
 }

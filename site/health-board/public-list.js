@@ -5,20 +5,10 @@
 
 import { STATUS_TEXT, checkNode, rateNodes, validateNodeList } from '../lib/tools/health-board/src/health.js';
 import { isFresh, nodeListEntry, validateRpcNodes } from '../lib/tools/rpc-nodes/src/rpc-nodes.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 let busy = false;
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 // Rounded down, so 99.95% is never shown as 100%.
 const share = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? (x === 1 ? '100%' : `${(Math.floor(x * 1000) / 10).toFixed(1)}%`) : '–');

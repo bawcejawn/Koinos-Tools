@@ -330,6 +330,7 @@ export async function checkAddress(address, { url, chainId = MAINNET_CHAIN_ID, b
     else if (!listed) add('warning', 'This is a contract that is not on any list here. Only send to it if the app you trust told you to.');
     if (c.state?.system) add('info', 'It is a system contract (part of Koinos itself).');
     else if (c.rule?.level === 'one-key') add('info', 'Whoever holds its key can replace its code at any time, with no notice.');
+    if (c.newSystemCode) add('info', 'Block producers voted in new code for it, and we have not read that code yet.');
     if (c.changedSinceVerified) add('warning', 'It runs different code now than the code that was verified.');
     if (c.changedSinceChecked) add('warning', 'It changed its code since it was last checked, with no notice we know of.');
   } else {

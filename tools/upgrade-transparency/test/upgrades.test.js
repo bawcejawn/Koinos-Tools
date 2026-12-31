@@ -250,6 +250,9 @@ test('validateWatchlist accepts a good list and explains each problem', () => {
   assert.match(bad({ systemName: 'KOIN' }), /lowercase name/);
   assert.match(bad({ known: { codeSha256: SHA_A, system: false, flags: ALL_OFF } }), /known.checked/);
   assert.match(bad({ known: { codeSha256: SHA_A.toUpperCase(), system: false, flags: ALL_OFF, checked: '2026-12-05' } }), /64 lowercase hex/);
+  const known = { codeSha256: SHA_A, system: true, flags: ALL_OFF, checked: '2026-12-31' };
+  assert.equal(bad({ known: { ...known, codeRead: false } }), '');
+  assert.match(bad({ known: { ...known, codeRead: true } }), /codeRead is only written as false/);
   assert.match(bad({ known: 'yes' }), /known must be an object/);
   assert.match(bad({ app: { demo: 'ftp://x.example' } }), /app.demo/);
   assert.deepEqual(validateWatchlist(watchFile([entry({ updatesOften: true, changes: 'https://github.com/x/y/commits/main' })])), []);

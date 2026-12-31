@@ -1,8 +1,8 @@
 {
   "standard": "koinos-source-verification/1",
   "codeSha256": "eb38ea471cf855ff4d336e51bf47df8cfc8a0a9ae49193b0d7e103b890d464d6",
-  "name": "KOIN system token",
-  "description": "The KOIN token contract running on mainnet today, rebuilt from the public Koinos source.",
+  "name": "KOIN system token (until December 2026)",
+  "description": "The KOIN token contract that ran on mainnet until the governance vote of December 2026 replaced it, rebuilt from the public Koinos source.",
   "license": "MIT",
   "source": {
     "repo": "https://github.com/koinos/koinos-contracts-as",
@@ -25,10 +25,5 @@
     ],
     "output": "contracts/koin/build/release/contract.wasm"
   },
-  "deployments": [
-    {
-      "network": "mainnet",
-      "address": "19GYjDBVXU7keLbYvMLazsGQn3GTWHjHkK"
-    }
-  ]
+  "deployments": []
 }

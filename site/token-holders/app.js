@@ -15,6 +15,7 @@ import { labelCells } from '../assets/stack-table.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
 import { plainText } from '../lib/tools/kit/src/text.js';
 import { checkAgainstNow, lastEntryAtBlock, newSnapshot, replay, snapshotCsv, snapshotDone, snapshotFile } from '../lib/tools/token-holders/src/snapshot.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 20_000; // older history entries read per press
@@ -28,17 +29,6 @@ let list = null;
 let current = null; // { url, token, chainId, info, progress }
 let controller = null;
 const contracts = new Map(); // address -> true/false, per node
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 const say = (text, cls = '') => {
   $('status').className = `result ${cls}`.trim();

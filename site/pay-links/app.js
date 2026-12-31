@@ -21,6 +21,7 @@ import { plainError } from '../assets/errors.js';
 import { anyTyped, live, plainAmount, shortAddress } from '../assets/live.js';
 import { kondorAccounts, lastAnswerFromMemory, usingPocket, walletReady, walletSigner } from '../assets/wallet.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
@@ -30,17 +31,6 @@ const mine = new Map(); // the payments this tab sent, by request: known here ev
 // sent: the payments this browser sent for the request (withMyPayments); counted: the ids of those that state.paid was worked
 // out with; checked: the receiver's address was looked at; look, opened: the newest look at the chain and the newest opening
 // of a request (an older one that answers late is dropped).
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

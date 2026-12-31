@@ -135,7 +135,7 @@ export async function flourAllowances(provider, address, tax, { list = listAllow
   if (!ADDRESS.test(String(tax?.pair ?? ''))) return { rows: [], complete: false };
   const a = await list(provider, tax.pair, address);
   const rows = a.allowances.filter((r) => r.spender !== tax.pool).map((r) => ({ token: tax.pair, spender: r.spender, value: r.value }));
-  return { rows, complete: Boolean(a.supported && a.complete) };
+  return { rows, complete: Boolean(a.supported && a.complete && a.named !== false) };
 }
 
 /**

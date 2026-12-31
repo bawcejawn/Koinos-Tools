@@ -250,33 +250,52 @@ export function loadLater(file = LATER_FILE) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).families : [];
 }
 
-/** The later families chain memory does not hold yet: neither their code nor any of their addresses. */
+/**
+ * The later families chain memory does not hold yet: neither their code nor any of their addresses. An upgrade
+ * (a contract memory knows with its old code) carries seenAt, the block it was read at: it stays until memory
+ * has read past that block.
+ */
 export function stillLater(later, index) {
   const shas = new Set(index.contracts.map((c) => c.codeSha256));
   const addresses = new Set(index.contracts.map((c) => c.address));
-  return later.filter((f) => !shas.has(f.codeSha256) && !f.addresses.some((a) => addresses.has(a)));
+  return later.filter((f) => !shas.has(f.codeSha256) && (f.seenAt > index.scannedTo || !f.addresses.some((a) => addresses.has(a))));
+}
+
+/** The families with the later ones added; an upgraded address leaves the family of its old code. */
+export function withLater(families, later) {
+  const shas = new Set(later.map((f) => f.codeSha256));
+  const moved = new Set(later.flatMap((f) => f.addresses));
+  const kept = families.filter((f) => !shas.has(f.codeSha256)).map((f) => {
+    const addresses = f.addresses.filter((a) => !moved.has(a));
+    return addresses.length === f.addresses.length ? f : { ...f, addresses, members: addresses.length };
+  }).filter((f) => f.members > 0); // no contract runs that code any more
+  return [...kept, ...later].sort((a, b) => b.members - a.members || a.codeSha256.localeCompare(b.codeSha256));
 }
 
 /**
  * One later family from a wasm we built: its fingerprint must be a source verification record's, and that
  * record's mainnet address must be on the watch list with the same fingerprint (that is where the upload
- * switches come from, read from the chain by a person).
+ * switches come from, read from the chain by a person). seenAt (the block that read was made at) is needed for
+ * an upgrade: a contract chain memory (`memory`, its index) already holds with older code.
  */
-export async function laterFamily({ wasm, abi, sourceIndex, watchlist, tokenList, note }) {
+export async function laterFamily({ wasm, abi, sourceIndex, watchlist, tokenList, note, seenAt = null, memory = null }) {
   const codeSha256 = createHash('sha256').update(wasm).digest('hex');
   const record = sourceIndex.records.find((r) => r.codeSha256 === codeSha256);
   const addresses = (record?.deployments ?? []).filter((d) => d.network === 'mainnet').map((d) => d.address);
   if (!addresses.length) throw new Error(`${codeSha256} has no source verification record with a mainnet address`);
   const watched = addresses.map((a) => watchlist.contracts.find((c) => c.address === a));
   if (watched.some((w) => w?.known?.codeSha256 !== codeSha256)) throw new Error('its address is not on the watch list with this fingerprint');
+  const before = new Map((memory?.contracts ?? []).filter((c) => addresses.includes(c.address)).map((c) => [c.address, c]));
+  if (before.size && !(Number.isInteger(seenAt) && seenAt > memory.scannedTo)) throw new Error('chain memory has this contract with older code: give --at <block> it was read at');
   const { flags } = watched[0].known;
   const contracts = addresses.map((address) => {
     const t = tokenList.tokens.find((x) => x.address === address);
-    return { address, uploads: 1, codeSha256, ...(t ? { token: { symbol: t.symbol } } : {}) };
+    return { address, uploads: (before.get(address)?.uploads ?? 0) + 1, codeSha256, ...(t ? { token: { symbol: t.symbol } } : {}) };
   });
   const names = new Map([...EXTRA_NAMES, ...powerNames(), ...(abiMethods(abi) ?? [])].map((n) => [n, []]));
   const fetched = { abi, authorizesCallContract: flags.call, authorizesTransactionApplication: flags.transaction, authorizesUploadContract: flags.upload };
-  return auditFamily({ codeSha256, contracts, fetched, wasm, names, note });
+  const family = await auditFamily({ codeSha256, contracts, fetched, wasm, names, note });
+  return before.size ? { ...family, seenAt } : family;
 }
 
 export async function buildAudit({ later = loadLater(), memory = loadMemory(), code = new Map(), builds = [], notes = new Map(), date = new Date().toISOString().slice(0, 10) } = {}) {
@@ -286,13 +305,12 @@ export async function buildAudit({ later = loadLater(), memory = loadMemory(), c
   const names = new Map([...EXTRA_NAMES, ...powerNames()].map((n) => [n, []]));
   for (const { info } of code.values()) for (const m of abiMethods(info.abi) ?? []) if (!names.has(m)) names.set(m, []);
   const knownIds = await idsOf(names);
-  const list = [];
+  let list = [];
   for (const [codeSha256, contracts] of families) {
     const got = code.get(codeSha256);
     list.push(await auditFamily({ codeSha256, contracts, fetched: got?.info, wasm: got?.wasm, names, builds, note: notes.get(codeSha256) ?? null, knownIds }));
   }
-  list.push(...stillLater(later, memory.index).map((f) => repowerFamily(f, notes.get(f.codeSha256) ?? null)));
-  list.sort((a, b) => b.members - a.members || a.codeSha256.localeCompare(b.codeSha256));
+  list = withLater(list, stillLater(later, memory.index).map((f) => repowerFamily(f, notes.get(f.codeSha256) ?? null)));
   return {
     standard: STANDARD,
     network: 'mainnet',
@@ -332,14 +350,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const lists = loadLists();
     const wasm = readFileSync(arg('--wasm'));
     const abi = readFileSync(arg('--abi'), 'utf8');
-    const f = await laterFamily({ wasm, abi, ...lists, note: loadNotes().get(createHash('sha256').update(wasm).digest('hex')) ?? null });
-    const put = (list) => [...list.filter((x) => x.codeSha256 !== f.codeSha256), f].sort((a, b) => b.members - a.members || a.codeSha256.localeCompare(b.codeSha256));
+    const f = await laterFamily({ wasm, abi, ...lists, note: loadNotes().get(createHash('sha256').update(wasm).digest('hex')) ?? null, seenAt: Number(arg('--at')) || null, memory: loadMemory().index });
     const file = JSON.parse(readFileSync(SITE_FILE, 'utf8'));
-    file.families = put(file.families);
+    file.families = withLater(file.families, [f]);
     const problems = validateAudit(file);
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
     writeFileSync(join(ABI_DIR, `${f.codeSha256}.json`), `${JSON.stringify(JSON.parse(abi), null, 1)}\n`);
-    writeFileSync(LATER_FILE, `${JSON.stringify({ about: 'Code families put on mainnet after the last whole-chain read, from code we built from verified source (npm run contract-audit -- add).', families: put(loadLater()) }, null, 1)}\n`);
+    writeFileSync(LATER_FILE, `${JSON.stringify({ about: 'Code families put on mainnet after the last whole-chain read, from code we built from verified source (npm run contract-audit -- add).', families: withLater(loadLater(), [f]) }, null, 1)}\n`);
     writeAudit(file);
     console.log(`${f.name}: added.`);
   } else if (cmd === 'repower') {
@@ -357,6 +374,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(problems.length ? problems.join('\n') : 'code-audit.json is valid.');
     process.exitCode = problems.length ? 1 : 0;
   } else {
-    console.log('usage: npm run contract-audit -- build --code <folder> | add --wasm <file> --abi <file> | repower | check');
+    console.log('usage: npm run contract-audit -- build --code <folder> | add --wasm <file> --abi <file> [--at <block>] | repower | check');
   }
 }

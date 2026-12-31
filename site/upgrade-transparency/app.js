@@ -11,23 +11,13 @@ import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { copyButton } from '../assets/copy.js';
 import { plainError, isNetworkError } from '../assets/errors.js';
 import { addContractPicker } from '../assets/token-picker.js';
+import { el } from '../assets/dom.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const options = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
 const $ = (id) => document.getElementById(id);
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const TX_EXPLORER = (id) => `https://koinosscan.com/tx/${encodeURIComponent(id)}`;
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
 
 // Only https:// links ever become clickable, and they say where they go.
 function link(url, text, { showHost = false } = {}) {
@@ -72,7 +62,7 @@ async function ruleOf(state) {
 function verifiedNote(codeSha256) {
   const record = verified.get(codeSha256);
   if (!record) return null;
-  return el('span', {}, el('span', { class: 'ok', text: 'Source verified ' }),
+  return el('span', {}, el('span', { class: 'ok', text: record.edited ? 'Source verified, with a small change ' : 'Source verified ' }),
     el('a', { href: '../source-verification/', text: `(${record.name})` }));
 }
 
@@ -156,7 +146,6 @@ function ruleBadge(rule) {
   return el('span', { class: b.cls, title: rule.text, text: b.text });
 }
 
-
 const GROUPS = [
   { key: 'app', title: 'Apps', hint: 'Contracts behind Koinos apps and games.' },
   { key: 'system', title: 'System contracts', hint: 'Part of Koinos itself.' },
@@ -205,7 +194,8 @@ async function fillWatchedCard(card, c) {
     else if (!changes.length) parts.push(el('span', { class: 'ok', text: '✓ Same code' }), ` since ${day(c.known.checked)}`);
     else if (c.updatesOften && codeOnly) parts.push(el('span', { class: 'ok', text: '✓ New version' }), ` since ${day(c.known.checked)}`);
     else parts.push(el('span', { class: 'bad', text: '⚠ Changed' }), ` since ${day(c.known.checked)}`, changeList(changes));
-    if (verified.has(state.codeSha256)) parts.push(' · ', el('a', { href: '../source-verification/', text: 'source verified' }));
+    if (c.known?.codeRead === false && !changes.length) parts.push(' · ', el('span', { class: 'warn', text: 'new code, not read by us yet' }));
+    if (verified.has(state.codeSha256)) parts.push(' · ', el('a', { href: '../source-verification/', text: verified.get(state.codeSha256).edited ? 'source verified, with a small change' : 'source verified' }));
     status.replaceChildren(...parts);
     if (c.updatesOften) lastUpdate(status, c.address);
     if (c.known && changes.length && !(c.updatesOften && codeOnly)) return 'changed';
@@ -319,6 +309,7 @@ async function check(address) {
     parts.push(!changes.length
       ? el('p', { class: 'ok', text: `✓ Same code since ${day(entry.known.checked)}.` })
       : el('div', {}, el('p', { class: expected ? 'ok' : 'bad', text: `${expected ? '✓ New version' : '⚠ Changed'} since ${day(entry.known.checked)}:` }), changeList(changes)));
+    if (entry.known.codeRead === false && !changes.length) parts.push(el('p', { class: 'warn', text: 'Block producers voted this code in. We have not read it yet.' }));
   }
   const flags = el('ul', { class: 'notes' });
   for (const f of ['upload', 'call', 'transaction']) flags.append(el('li', { text: flagWords(f, state.flags[f]) }));

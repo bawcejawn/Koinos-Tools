@@ -13,21 +13,11 @@ import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { isNetworkError, OFFLINE } from '../assets/errors.js';
 import { networkLine, payerPicker, signSteps, nextNeeds } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, poll: null, armed: null, openReviewed: null, deployReviewed: null, ownerArmed: null, older: null };
 const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);
@@ -639,7 +629,6 @@ $('deploy').addEventListener('click', async () => {
 
 nextNeeds('poll', (job) => (job === 'make' || state.poll ? '' : 'Paste a poll address and press Open first. Your community shares it as a link.'));
 if (!NEW_POLLS_ON_MAINNET) $('make-tile-note').textContent = 'Opens soon on mainnet, practise now';
-
 
 $('network').addEventListener('change', () => {
   $('custom-row').hidden = $('network').value !== 'custom';

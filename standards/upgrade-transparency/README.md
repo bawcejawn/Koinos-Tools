@@ -169,7 +169,8 @@ when a person last checked it. This repository's copy is
 `group` is `system`, `token` or `app`. `systemName` is the name the Koinos name service gives a
 system contract (`get_contract_address`): a watcher checks that the name still points to this
 address, since moving a name is another way to replace a contract. `known` is `null` until the first
-check. `app` (optional) is as in notices. Checker: `validateWatchlist`.
+check. `known.codeRead: false` (optional) says the fingerprint is recorded but nobody has read that code yet, for
+example after a governance vote: a watcher must say so, not only "same code". `app` (optional) is as in notices. Checker: `validateWatchlist`.
 
 Some projects ship new versions all the time. For them, an entry can say `"updatesOften": true`
 and give `changes`, an `https://` link to the project's public list of changes (for example the

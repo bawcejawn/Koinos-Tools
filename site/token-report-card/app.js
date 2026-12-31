@@ -5,14 +5,12 @@ import { IMPROVE_PROMISE, MAINNET, afpHoldersLink, checkTokenAddress, loadSiteFi
 import { plainError } from '../assets/errors.js';
 import { backupFetch } from '../lib/tools/kit/src/node-backup.js';
 import { KOINDX_LP_SYMBOL, knownLabels, parseUploads, whoMade } from '../lib/tools/chain-memory/src/summary.js';
+import { el } from '../assets/dom.js';
+import { NODES, nodeUrl } from '../assets/node-choice.js';
 
 const MEMORY = '../lib/chain-memory/mainnet/';
 
 const nodeOptions = { fetchFn: backupFetch() }; // a second public node when the first is down or busy
-const NODES = {
-  mainnet: { url: 'https://api.koinos.io', label: 'Koinos mainnet' },
-  local: { url: 'http://127.0.0.1:8280', label: 'Local test chain' },
-};
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const KIND_WORDS = { pool: 'A pool', lock: 'A token lock', staking: 'A staking or lock contract', self: 'The token itself', contract: 'A contract', wallet: 'A wallet' };
 const LEVEL_WORDS = { good: 'Good', ok: 'Fine', info: 'Note', unknown: 'Not checked', warn: 'Careful', bad: 'Risk' };
@@ -25,31 +23,8 @@ const ui = {
   holders: $('holder-rows'), improve: $('improve'), improveList: $('improve-list'), improvePromise: $('improve-promise'), notes: $('notes'), share: $('share'), swap: $('swap'), swapRow: $('swap-row'), lowGrade: $('low-grade'), where: $('where'),
 };
 
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
-
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));
-}
-
-function nodeUrl(choice) {
-  if (choice !== 'custom') return NODES[choice].url;
-  let url;
-  try {
-    url = new URL(ui.customUrl.value.trim());
-  } catch {
-    throw new Error('The node address must be a full web address, like https://api.example.com');
-  }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('The node address must start with https:// or http:// and hold no user name or password.');
-  return url.href;
 }
 
 // On a test chain the mainnet pools don't exist: use the pasted test pool contract, if any.
@@ -82,7 +57,7 @@ async function run() {
   let venues;
   try {
     token = await checkTokenAddress(ui.token.value);
-    url = nodeUrl(choice);
+    url = nodeUrl(choice, ui.customUrl.value);
     venues = await venuesFor(choice);
   } catch (error) {
     say(error.message, 'bad');

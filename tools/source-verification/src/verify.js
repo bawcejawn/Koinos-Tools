@@ -26,6 +26,8 @@ const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/
 // name:tag@sha256:<digest>, the image pinned to one exact build. Docker Hub or ghcr.io only.
 // (A first part with a dot would name another registry, so Docker Hub user names may not have one.)
 const IMAGE = /^(?:ghcr\.io\/[a-z0-9_-]+\/|[a-z0-9]+(?:[_-][a-z0-9]+)*\/)?[a-z0-9]+(?:[._-][a-z0-9]+)*:[A-Za-z0-9._-]{1,64}@sha256:[0-9a-f]{64}$/;
+const MAX_EDITS = 5;
+const MAX_EDIT_CHARS = 2000;
 const LICENSE = /^[A-Za-z0-9.+-]{1,40}( (AND|OR) [A-Za-z0-9.+-]{1,40})*$/;
 const ARG = /^[A-Za-z0-9@%+=:,./_-]{1,200}$/;
 
@@ -98,6 +100,33 @@ function checkString(problems, obj, key, path, { pattern, max = 200, optional = 
   }
 }
 
+// Small, exact changes to the public source (see "When the public source is almost it" in the standard).
+// Each is plain text to find, exactly once, in one source file, and the text to put there instead.
+function checkEdits(problems, edits) {
+  if (!Array.isArray(edits) || edits.length === 0 || edits.length > MAX_EDITS) {
+    fail(problems, 'source.edits', `must be a list of 1 to ${MAX_EDITS} { file, find, replace }`);
+    return;
+  }
+  edits.forEach((e, i) => {
+    const path = `source.edits[${i}]`;
+    if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).some((k) => !['file', 'find', 'replace'].includes(k))) {
+      fail(problems, path, 'must be { file, find, replace }');
+      return;
+    }
+    checkRelativePath(problems, e.file, `${path}.file`);
+    if (typeof e.file === 'string' && !e.file.endsWith('.ts')) fail(problems, `${path}.file`, 'must be a contract source file (.ts)');
+    for (const key of ['find', 'replace']) {
+      if (typeof e[key] !== 'string' || e[key].length === 0 || e[key].length > MAX_EDIT_CHARS || /[^\n\x20-\x7e]/.test(e[key])) {
+        fail(problems, `${path}.${key}`, `must be plain text of 1 to ${MAX_EDIT_CHARS} characters`);
+      }
+    }
+    if (e.find === e.replace) fail(problems, path, 'changes nothing');
+  });
+}
+
+/** True when the record's code is the public source PLUS changes written in the record itself. */
+export const hasEdits = (record) => Array.isArray(record?.source?.edits) && record.source.edits.length > 0;
+
 // A path inside the source, like "contracts/token/build/release/token.wasm". No "..", no absolute paths.
 function checkRelativePath(problems, value, path, { wasm = false } = {}) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 200 ||
@@ -148,9 +177,10 @@ export function recordProblems(record) {
   if (!source || typeof source !== 'object' || Array.isArray(source)) {
     fail(problems, 'source', 'must be an object with repo and commit');
   } else {
-    for (const key of Object.keys(source)) if (!['repo', 'commit'].includes(key)) fail(problems, `source.${key}`, 'is not a field of this standard');
+    for (const key of Object.keys(source)) if (!['repo', 'commit', 'edits'].includes(key)) fail(problems, `source.${key}`, 'is not a field of this standard');
     checkString(problems, source, 'repo', 'source', { pattern: GITHUB_REPO });
     checkString(problems, source, 'commit', 'source', { pattern: COMMIT, max: 40 });
+    if (source.edits !== undefined) checkEdits(problems, source.edits);
   }
 
   const build = record.build;
@@ -207,12 +237,13 @@ export function assertRecord(record) {
 }
 
 // The record index: every record's fingerprint and name, and where each is known to be deployed.
+// edited: true marks code that is the public source plus changes written in the record (hasEdits).
 export function buildIndex(records) {
   const sorted = [...records].sort((a, b) => a.codeSha256.localeCompare(b.codeSha256));
   return {
     standard: STANDARD,
     records: sorted.map((r) => ({
-      codeSha256: r.codeSha256, name: r.name, ...(r.app ? { app: r.app } : {}), deployments: r.deployments ?? [],
+      codeSha256: r.codeSha256, name: r.name, ...(hasEdits(r) ? { edited: true } : {}), ...(r.app ? { app: r.app } : {}), deployments: r.deployments ?? [],
     })),
   };
 }
@@ -227,6 +258,7 @@ export function indexProblems(index) {
       problems.push(`records[${i}].deployments has an entry that is not { network: "mainnet", address }`);
     }
     if (typeof r?.name !== 'string' || r.name.length > 80) problems.push(`records[${i}].name is not a short text`);
+    if (r?.edited !== undefined && r.edited !== true) problems.push(`records[${i}].edited must be true or left out`);
     if (r?.app !== undefined && (!isWebLink(r.app?.url) || ['demo', 'site'].some((k) => r.app[k] !== undefined && !isWebLink(r.app[k])))) {
       problems.push(`records[${i}].app has a link that is not https`);
     }

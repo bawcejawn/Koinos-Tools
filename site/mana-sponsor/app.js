@@ -14,7 +14,7 @@ import {
 } from '../lib/tools/mana-sponsor/src/sponsor.js';
 import {
   STARTING_RULES, bigReview, giftDays, openGauges, openLines, openWalletLines, isSelling, ownerReview, pairLines, pairsText, parsePairs, parseTargets, planReview, planTotal, priceCard, stationGauges,
-  ownerTodo, stationLines, stationNotices, freePlayStop, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
+  ownerTodo, pausedBridgeNote, stationLines, stationNotices, freePlayStop, stationOffer, targetsText, walletGauge, walletLines, waysToGetMana, appPrompt, appSnippet, manaEasy, parseMethod, payCheckText,
 } from '../lib/tools/mana-sponsor/src/mana-sponsor.js';
 import { isNetworkError, OFFLINE, plainError } from '../assets/errors.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
@@ -718,7 +718,7 @@ async function showPayToken() {
   const setUnits = (text) => units.forEach((u) => { u.textContent = text; });
   const note = $('p-token-name');
   note.classList.remove('bad');
-  if (!token) { setUnits('the token'); note.textContent = 'Paste the address of the token buyers pay with (for example UP or vUSDT).'; return; }
+  if (!token) { setUnits('the token'); note.textContent = 'Paste the address of the token buyers pay with (for example UP).'; return; }
   if (!ADDRESS.test(token)) { setUnits('the token'); note.textContent = 'That is not a Koinos address yet.'; note.classList.add('bad'); return; }
   note.textContent = 'Reading the token…';
   const t = await tokenInfo(token);
@@ -726,13 +726,15 @@ async function showPayToken() {
   // A busy node and a wrong address look the same here, so say both; the next try reads again (failures aren't kept).
   if (!t || !t.symbol) { setUnits('the token'); note.textContent = 'Could not read a token at this address. Check the address, or try again in a minute (the node may be busy).'; note.classList.add('bad'); return; }
   setUnits(t.symbol);
+  const paused = $('network').value === 'mainnet' ? pausedBridgeNote(token) : '';
+  if (paused) { note.textContent = `⚠️ ${paused} Pick another token.`; note.classList.add('bad'); return; }
   note.textContent = `✅ Buyers pay in ${t.symbol} (${t.decimals} decimals). Type every price below in ${t.symbol}.`;
 }
 $('p-token').addEventListener('input', () => { showPayToken().catch(() => {}); });
 
 $('p-fill').addEventListener('click', () => {
-  const net = $('network').value;
-  if (!$('p-token').value.trim() && net === 'mainnet') $('p-token').value = MAINNET_TOKENS.vUSDT;
+  // No token is filled in for the owner (it used to be vUSDT, whose bridge is paused): they paste their own.
+  if (!$('p-token').value.trim()) { say('status', 'Paste the payment token first: the starting prices are typed in that token.', 'bad'); return; }
   const show = (v) => (Number(v) / 1e8).toString();
   $('p-1d').value = show(DEFAULT_PRICES.price_1d); $('p-7d').value = show(DEFAULT_PRICES.price_7d); $('p-30d').value = show(DEFAULT_PRICES.price_30d);
   $('p-big').value = show(DEFAULT_PRICES.big_per_1000); $('p-bigmin').value = manaText(DEFAULT_PRICES.big_min_mana);

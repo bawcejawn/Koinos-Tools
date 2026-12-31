@@ -54,8 +54,10 @@ test('links: A Few Pools and Knode Games only, never the closed KoinCity site; a
 });
 
 test('nodes: mainnet is the official node, local is the kit; test chains need pasted contract addresses', () => {
-  assert.match(app, /url: 'https:\/\/api\.koinos\.io'/);
-  assert.match(app, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
+  const nodes = read('site/assets/node-choice.js'); // the shared node choice
+  assert.match(app, /import \{[^}]*\bnodeUrl\b[^}]*\} from '\.\.\/assets\/node-choice\.js'/);
+  assert.match(nodes, /url: 'https:\/\/api\.koinos\.io'/);
+  assert.match(nodes, new RegExp(`url: 'http://127\\.0\\.0\\.1:${DEFAULTS.rpcPort}'`));
   assert.match(page, /id="contracts-row" hidden/);
   assert.match(app, /contractsRow\.hidden = ui\.network\.value === 'mainnet'/);
 });

@@ -7,22 +7,13 @@ import { readContractState } from '../lib/tools/upgrade-transparency/src/upgrade
 import { plainError } from '../assets/errors.js';
 import { describeFamily, familyOf, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { keepInAddress } from '../assets/url-state.js';
+import { el } from '../assets/dom.js';
 
 const NODES = { mainnet: 'https://api.koinos.io', local: 'http://127.0.0.1:8280' };
 const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURIComponent(address)}`;
 const $ = (id) => document.getElementById(id);
 const ui = { query: $('query'), network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), check: $('check'), status: $('status'), list: $('list') };
 
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 const say = (text, kind = '') => ui.status.replaceChildren(el('span', { class: kind, text }));
 
 let list = null;

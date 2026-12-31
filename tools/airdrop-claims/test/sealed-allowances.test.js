@@ -79,6 +79,9 @@ test('a token that cannot list allowances: refused when approved or when it is t
   await assert.rejects(run([upload()], { list: unsupported, network: 'mainnet' }), /can't list its allowances/);
   const partial = async () => ({ supported: true, complete: false, allowances: [] });
   await assert.rejects(run([upload()], { list: partial, tokens: [TOKEN] }), /can't list its allowances/);
+  // A list that does not say whose it is proves nothing.
+  const nameless = async () => ({ supported: true, complete: true, named: false, allowances: [] });
+  await assert.rejects(run([upload()], { list: nameless, tokens: [TOKEN] }), /can't list its allowances/);
   // A node error while listing: refused too.
   await assert.rejects(run([upload()], { list: async () => { throw new Error('down'); }, tokens: [TOKEN] }), /Could not read the claims contract's allowances/);
   // Not approved, not asked about: fine (nothing to check).

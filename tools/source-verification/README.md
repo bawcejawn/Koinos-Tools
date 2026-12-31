@@ -64,6 +64,7 @@ const result = await checkContract({ provider, address, records: registry() });
 | `registry(baseUrl, { fetchImpl })` | Reads records from a website folder: `record(fingerprint)` (or `null`), `index()`. Damaged records are refused. Default: `REGISTRY_URL`. |
 | `buildIndex(records)`, `indexProblems(index)` | Make and check `index.json`. |
 | `isWebLink(text)` | True for a plain `https://` address (no user name, password or port); used for `app` links. |
+| `hasEdits(record)` | True when the code is the public source plus a small change written in the record (`source.edits`). Show the change, and never say it matches the public source alone. |
 | `sourceLinks(record)` | GitHub links to the exact commit and build folder. |
 | `rebuildCommand(fingerprint)` | The command line that rebuilds a published record. |
 | `STANDARD`, `REGISTRY_URL`, `MAX_WASM_BYTES` | Constants. (`MAINNET_CHAIN_ID` and `isAddress` are passed through from the allowance checker.) |
@@ -72,6 +73,7 @@ const result = await checkContract({ provider, address, records: registry() });
 
 | Export | What it does |
 |---|---|
+| `applyEdits(record, srcDir)` | Makes the record's `source.edits` in the downloaded source; stops when a text is not in its file exactly once. |
 | `rebuild(record, { workDir })` | Downloads the exact commit, removes any committed copy of the output, runs install and build in Docker, and returns `{ match, expected, actual, bytes }`. |
 | `fetchSource(record, dir)` | Git: fetch exactly that commit and check it. |
 | `dockerArgs(record, srcDir, command)` | The `docker run` arguments for one step (exported so tests check the safety options). |

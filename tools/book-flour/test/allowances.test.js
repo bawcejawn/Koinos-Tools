@@ -26,6 +26,7 @@ test('flourAllowances: the pool\'s own allowance is expected; any other spender 
 test('flourAllowances: a list that could not be read in full, or a token that can not list, is never "none"', async () => {
   assert.equal((await flourAllowances({}, FLOUR, tax, { list: lister({ supported: true, complete: false, allowances: [] }) })).complete, false);
   assert.equal((await flourAllowances({}, FLOUR, tax, { list: lister({ supported: false, complete: true, allowances: [] }) })).complete, false);
+  assert.equal((await flourAllowances({}, FLOUR, tax, { list: lister({ supported: true, complete: true, named: false, allowances: [] }) })).complete, false);
   assert.equal((await flourAllowances({}, FLOUR, { pair: '', pool: POOL }, { list: lister({}) })).complete, false);
 });
 

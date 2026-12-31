@@ -302,6 +302,8 @@ function reportWarnings(ctx, addresses) {
     .map((r) => ({ level: 'danger', text: `${r.target}: ${reportLine(r)} Do not sign.` }));
 }
 
+const VOTED_CODE = 'Block producers voted in new code for this Koinos system contract, and we have not read that code yet.';
+
 async function spenderWarnings(ctx, spender, unlimited) {
   const who = await whoIs(ctx, spender);
   if (who.error) return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `We could not check who ${spender} is (${who.error}).` }] };
@@ -315,6 +317,7 @@ async function spenderWarnings(ctx, spender, unlimited) {
   if (standing !== 'known') return { who, warnings: [{ level: unlimited ? 'danger' : 'warning', text: `${spender} is not a known app${ctx.chain ? '' : ' (we did not read the chain)'}. Only approve apps you trust.` }] };
   const warnings = unlimited ? [{ level: 'warning', text: 'An unlimited allowance stays after you are done. Cancel it later in the allowance checker.' }] : [];
   if (who.changedSinceChecked || who.changedSinceVerified) warnings.push({ level: 'warning', text: `${label(who)} runs different code now than when it was last checked.` });
+  if (who.newSystemCode) warnings.push({ level: 'info', text: VOTED_CODE });
   return { who, warnings };
 }
 
@@ -432,6 +435,7 @@ async function explainCallOnly(ctx, op, payer, named) {
   if (standing === 'copy') out.warnings.push({ level: 'info', text: copyWords(who, call.contract_id) });
   if (who.changedSinceChecked) out.warnings.push({ level: 'warning', text: 'This contract changed its code since it was last checked, with no notice we know of.' });
   if (who.changedSinceVerified) out.warnings.push({ level: 'warning', text: 'This contract runs different code now than the code that was verified.' });
+  if (who.newSystemCode) out.warnings.push({ level: 'info', text: VOTED_CODE });
 
   let { abi, from, error } = await abiFor(ctx, call.contract_id);
   // SECURITY: a description its uploader wrote never replaces our own reading of a standard token call: a fake token
@@ -712,6 +716,7 @@ export function verdictOf(findings, count, alreadySigned) {
   const what = `${count} operation${count === 1 ? '' : 's'}`;
   if (worst === 'danger') return { level: 'danger', text: `${alreadySigned ? 'Danger' : 'Do not sign this until you understand it'}: ${n} serious warning${n === 1 ? '' : 's'} (${what}).` };
   if (worst === 'warning') return { level: 'warning', text: `Read the warning${n === 1 ? '' : 's'} first: ${n} thing${n === 1 ? '' : 's'} to check (${what}).` };
+  if (findings.some((x) => x.text === VOTED_CODE)) return { level: 'ok', text: `Nothing worrying found (${what}), but it runs new Koinos code we have not read yet. Still check the amounts and addresses below.` };
   return { level: 'ok', text: `Nothing worrying found (${what}). Still check the amounts and addresses below.` };
 }
 

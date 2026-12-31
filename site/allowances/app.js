@@ -20,7 +20,7 @@ const el = {
   network: $('network'), customRow: $('custom-row'), customUrl: $('custom-url'), owner: $('owner'),
   connect: $('connect'), tokens: $('tokens'), check: $('check'), status: $('status'), results: $('results'),
   summary: $('summary'), rows: $('rows'), revokeSelected: $('revoke-selected'), notes: $('notes'),
-  table: $('table'), report: $('report'), cancelTools: $('cancel-tools'),
+  zero: $('zero'), table: $('table'), report: $('report'), cancelTools: $('cancel-tools'),
   pickAll: $('pick-all'), pickUnlimited: $('pick-unlimited'), pickNone: $('pick-none'),
 };
 
@@ -136,6 +136,7 @@ async function check() {
     const result = await checkWallet(node.provider, owner, {
       knownTokens: node.knownTokens,
       extraTokens: extra.addresses,
+      askEach: true, // tokens that can't list their allowances are asked about each past spender
       onProgress: (p) => say(p.step === 'history' ? 'Reading the wallet history…' : `Checking token ${p.index + 1} of ${p.total}…`),
     });
     state.view = { ...node, owner, ...result, ignored: extra.invalid };
@@ -187,6 +188,7 @@ function render(view) {
   el.cancelTools.hidden = !open.length || !canRevoke();
   document.getElementById('connect-row').hidden = otherWallet || !open.length || canRevoke();
   el.table.hidden = !view.rows.length;
+  el.zero.hidden = view.rows.length > 0 || coverageGaps(view).any;
   // Some reads failed, were cut short or are not possible on this node: never a green "nothing to do".
   const gaps = coverageGaps(view);
   // The answer first, big; the numbers behind it come after.
@@ -202,7 +204,7 @@ function render(view) {
       { value: unlimited, label: 'unlimited (can take everything)', tone: unlimited ? 'bad' : 'good' },
       { value: view.checked.length, label: 'tokens checked', tone: 'info' },
     ],
-    next: otherWallet ? [{ label: '👛 Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
+    next: otherWallet ? [{ label: 'Check my own wallet', primary: true, onClick: () => { el.owner.value = state.connected; check(); } }] : !open.length ? [] : canRevoke()
       ? [{ label: `Cancel ${open.length === 1 ? 'it' : open.length > MAX_REVOKES_IN_ONE_GO ? `the first ${MAX_REVOKES_IN_ONE_GO}` : `all ${open.length}`} now${batchWords(Math.min(open.length, MAX_REVOKES_IN_ONE_GO))}`, primary: true, onClick: () => revoke(open.slice(0, MAX_REVOKES_IN_ONE_GO).map(([, i]) => i)) }]
       : [], // not connected: the Connect button right below
   });
@@ -256,7 +258,9 @@ function render(view) {
   }
   el.notes.replaceChildren();
   const note = (text) => el.notes.append(Object.assign(document.createElement('li'), { textContent: text }));
-  for (const t of gaps.unreadable) note(`You approved an app on ${t.symbol ?? t.address} before, but this token cannot list who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.`);
+  for (const t of gaps.unreadable) note(`Not checked: you approved an app on ${t.symbol ?? t.address} before, and this token does not say who may still spend it. If you hold it and do not trust that app, move the tokens to a new wallet.`);
+  const asked = view.checked.filter((t) => t.asked).map((t) => t.symbol ?? t.address);
+  if (asked.length) note(`${asked.join(', ')} can't list approvals, so we asked about every app or wallet this wallet's history shows it approved there.`);
   const others = view.unsupported.filter((t) => !gaps.unreadable.includes(t));
   if (others.length) {
     note(`Cannot list allowances (older token, or no token at that address): ${others.map((t) => t.symbol ?? t.address).join(', ')}.`);

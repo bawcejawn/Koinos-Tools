@@ -1,8 +1,8 @@
 {
   "standard": "koinos-source-verification/1",
   "codeSha256": "6d263c191b3a6d7cbd70e24fc5c62159f316f6ec115ba8796f269e2ce41d11aa",
-  "name": "Koinos Fund",
-  "description": "The Koinos Fund contract running on mainnet today: projects, votes and monthly payments, rebuilt from the public Koinos source.",
+  "name": "Koinos Fund (until December 2026)",
+  "description": "The Koinos Fund contract that ran on mainnet until the governance vote of December 2026 replaced it: projects, votes and monthly payments, rebuilt from the public Koinos source.",
   "license": "MIT",
   "source": {
     "repo": "https://github.com/koinos/koinos-contracts-as",
