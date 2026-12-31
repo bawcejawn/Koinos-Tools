@@ -21,16 +21,35 @@ export const INSTRUMENTS = Object.freeze([
   { id: 'voices', name: 'Voices', color: '#c79bff', pads: ['Ooh', 'Aah', 'Hey', 'Doo'], most: 9, each: 1 },
 ]);
 
-/** Chords are half steps above the key note. `scale` is five notes that fit every chord of the mood. */
+/**
+ * Chords are half steps above the key note. `scale` is notes that fit every chord of the mood. `sound` gives each mood a band of
+ * its own: the kick's top note and length, the bass and keys waves and how bright they are, and the bells' ring.
+ */
 export const MOODS = Object.freeze([
   { id: 'sunny', name: 'Sunny', bpm: 104, swing: 0, key: 60, pad: 'triangle', scale: [4, 7, 9, 12],
-    chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]] },
+    chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],
+    sound: { kick: [150, 0.34], bass: ['sawtooth', 950], keys: ['triangle', 5000, 1], bell: ['sine', 3.01, 1.3, 1.1] } },
   { id: 'night', name: 'Night drive', bpm: 98, swing: 0, key: 57, pad: 'sawtooth', scale: [3, 7, 10, 12],
-    chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]] },
+    chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]],
+    sound: { kick: [135, 0.38], bass: ['sawtooth', 1500], keys: ['sawtooth', 1500, 1.1], bell: ['sine', 2, 0.9, 1.4] } },
   { id: 'bounce', name: 'Bounce', bpm: 112, swing: 0.16, key: 62, pad: 'square', scale: [3, 5, 7, 10],
-    chords: [[0, 3, 7, 10], [5, 9, 12, 15], [0, 3, 7, 10], [5, 9, 12, 15]] },
+    chords: [[0, 3, 7, 10], [5, 9, 12, 15], [0, 3, 7, 10], [5, 9, 12, 15]],
+    sound: { kick: [165, 0.26], bass: ['square', 1100], keys: ['square', 1700, 0.5], bell: ['sine', 4, 0.7, 0.4] } },
   { id: 'dream', name: 'Daydream', bpm: 84, swing: 0.14, key: 60, pad: 'triangle', scale: [4, 7, 9, 14],
-    chords: [[5, 9, 12, 16], [4, 7, 11, 14], [2, 5, 9, 12], [0, 4, 7, 11]] },
+    chords: [[5, 9, 12, 16], [4, 7, 11, 14], [2, 5, 9, 12], [0, 4, 7, 11]],
+    sound: { kick: [120, 0.3], bass: ['triangle', 800], keys: ['sine', 4000, 1.3], bell: ['sine', 5.02, 0.6, 1.6] } },
+  { id: 'arcade', name: 'Arcade', bpm: 120, swing: 0, key: 64, pad: 'square', scale: [3, 7, 10, 12],
+    chords: [[0, 3, 7], [8, 12, 15], [10, 14, 17], [0, 3, 7]],
+    sound: { kick: [220, 0.2], bass: ['square', 2200], keys: ['square', 3200, 0.4], bell: ['square', 1, 0, 0.3] } },
+  { id: 'island', name: 'Island', bpm: 100, swing: 0.08, key: 65, pad: 'triangle', scale: [4, 7, 9, 12],
+    chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]],
+    sound: { kick: [140, 0.3], bass: ['triangle', 900], keys: ['triangle', 2600, 0.35], bell: ['sine', 2.01, 1.8, 0.7] } },
+  { id: 'party', name: 'Party', bpm: 124, swing: 0, key: 57, pad: 'sawtooth', scale: [3, 7, 10, 12],
+    chords: [[0, 3, 7], [0, 3, 7], [8, 12, 15], [10, 14, 17]],
+    sound: { kick: [190, 0.3], bass: ['sawtooth', 1900], keys: ['sawtooth', 2600, 0.6], bell: ['triangle', 1, 0, 0.6] } },
+  { id: 'moon', name: 'Moonwalk', bpm: 78, swing: 0.1, key: 62, pad: 'sawtooth', scale: [4, 7, 9, 14],
+    chords: [[0, 4, 7, 11], [9, 12, 16], [5, 9, 12, 16], [7, 11, 14]],
+    sound: { kick: [110, 0.4], bass: ['sine', 700], keys: ['sine', 3000, 1.6], bell: ['sine', 7.01, 0.5, 2] } },
 ]);
 
 const FIRST = ['Fuzzy', 'Sleepy', 'Golden', 'Wobbly', 'Electric', 'Tiny', 'Cosmic', 'Salty', 'Lucky', 'Velvet', 'Sneaky',
@@ -134,7 +153,7 @@ export function writeSong(song) {
 
 /** The song in a link, or null when it is not exactly one writeSong could have made. Links come from strangers. */
 export function readSong(text) {
-  if (typeof text !== 'string' || !/^a[0-3][a-z2-7]{2}(?:[0-5][a-z2-7]{26}){0,6}$/.test(text)) return null;
+  if (typeof text !== 'string' || !/^a[0-7][a-z2-7]{2}(?:[0-5][a-z2-7]{26}){0,6}$/.test(text)) return null;
   const song = newSong(Number(text[1]), ABC.indexOf(text[2]) * 32 + ABC.indexOf(text[3]));
   for (let at = 4; at < text.length; at += LAYER_CHARS + 1) {
     const inst = Number(text[at]);

@@ -86,10 +86,19 @@ test('a song survives its link, in only the characters no chat app breaks', () =
   assert.equal(names.size, 1024);
 });
 
+test('every mood: its own name, speed and band, and its songs survive a link', () => {
+  assert.equal(new Set(MOODS.map((m) => m.name)).size, 8);
+  assert.equal(new Set(MOODS.map((m) => JSON.stringify(m.sound))).size, 8);
+  MOODS.forEach((m, i) => {
+    assert.ok(m.chords.length === 4 && m.scale.length === 4 && m.bpm >= 70 && m.bpm <= 130, m.id);
+    assert.equal(readSong(writeSong(newSong(i, 3))).mood, i);
+  });
+});
+
 test('a link from a stranger that no game could have made is refused', () => {
   const good = writeSong(withLayer(newSong(0, 0), layer(1, [0, 0])));
   assert.ok(readSong(good));
   const none = 'a'.repeat(26);
-  for (const bad of [undefined, null, 5, '', 'a', 'b0aa', 'a4aa', 'a0a', `${good}a`, good.slice(0, -1), good.toUpperCase(), `a0aa0${none}`, `a0aa6${good.slice(5)}`,
+  for (const bad of [undefined, null, 5, '', 'a', 'b0aa', 'a8aa', 'a0a', `${good}a`, good.slice(0, -1), good.toUpperCase(), `a0aa0${none}`, `a0aa6${good.slice(5)}`,
     good + good.slice(4), `a0aa1${'7'.repeat(25)}y`, `a0aa1${'a'.repeat(25)}b`, `a0aa0${'7'.repeat(26)}`, `<b>${good}`]) assert.equal(readSong(bad), null, String(bad));
 });

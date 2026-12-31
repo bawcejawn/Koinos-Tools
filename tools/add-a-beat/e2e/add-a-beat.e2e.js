@@ -2,11 +2,12 @@
 // of every sound. Not part of "npm test". Run it with:  npm run test:add-a-beat  (needs Playwright's Chromium).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { watchPage } from '../../kit/testing/pretend-node.js';
-import { INSTRUMENTS, addTap, emptyLayer, newSong, readSong, songName, withLayer, writeSong } from '../src/song.js';
+import { INSTRUMENTS, MOODS, addTap, emptyLayer, newSong, readSong, songName, withLayer, writeSong } from '../src/song.js';
 import { dareHash, readDare } from '../../../site/assets/dare.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -33,6 +34,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
     await page.addInitScript(() => {
       const real = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function connect(to, ...rest) {
+        if (this.context instanceof AudioContext) window.clock = this.context;
         if (to === this.context.destination && this instanceof GainNode) {
           const ear = this.context.createAnalyser();
           ear.fftSize = 2048;
@@ -74,7 +76,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForSelector('.dare-card', { timeout: 40_000 }); // no Done: the turn ends on its own
       assert.match(await page.textContent('.dare-card'), /Your Drums are in\. 5 more to go\./);
       const first = await sent(page);
-      assert.match(first.text, /I put the Drums on/);
+      assert.match(first.text, /has 1 of 6 parts\. I did the Drums\. You’re next: http/);
       assert.equal(first.song.layers.length, 1);
       assert.deepEqual([...new Set(first.song.layers[0].taps.map((x) => x.pad))].sort(), [0, 1, 2]);
       await page.reload();
@@ -134,6 +136,9 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.ok(await page.locator('#swap').isHidden(), 'only one part is missing');
       await pad(page, 0).tap();
       await page.tap('#done');
+      await page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Drums!', null, { timeout: 15_000 });
+      assert.equal(await page.locator('.dare-card').count(), 0, 'first the whole song, part by part');
+      await page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Voices!', null, { timeout: 15_000 });
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
       assert.match(await page.textContent('.dare-card'), /finished/);
       const done = await sent(page);
@@ -144,6 +149,8 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await next.page.tap('#go');
       await pad(next.page, 3).tap();
       await next.page.tap('#done');
+      await next.page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Keys!', null, { timeout: 15_000 });
+      await next.page.touchscreen.tap(200, 200); // a tap skips the rest
       await next.page.waitForSelector('.dare-card', { timeout: 15_000 });
       const after = await sent(next.page);
       assert.equal(after.song.layers.length, 6);
@@ -190,6 +197,91 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await close();
     }),
 
+    t.test('eight taps on the beat bring fever; it is over when the turn is', async () => {
+      const { page, close } = await open();
+      await page.waitForFunction(() => document.querySelector('#go').onclick);
+      const id = await page.evaluate(() => document.body.dataset.mood);
+      const beat = 60 / MOODS.find((m) => m.id === id).bpm;
+      await page.evaluate(async (gap) => {
+        document.querySelector('#go').click();
+        const from = window.clock.currentTime + 0.12;
+        const now = () => window.clock.currentTime - Math.min(0.35, window.clock.outputLatency || window.clock.baseLatency || 0);
+        for (let i = 2; i < 13; i += 1) {
+          while (now() < from + i * gap) await new Promise((r) => { setTimeout(r, 4); });
+          dispatchEvent(new KeyboardEvent('keydown', { key: '1' })); dispatchEvent(new KeyboardEvent('keyup', { key: '1' }));
+        }
+      }, beat);
+      assert.ok(await page.evaluate(() => document.querySelector('#pads').classList.contains('fever')));
+      await page.tap('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      assert.ok(!await page.evaluate(() => document.querySelector('#pads').classList.contains('fever')));
+      await close();
+    }),
+
+    t.test('holding a pad rolls; letting go, or a press by keyboard or screen reader, does not', async () => {
+      const { page, close } = await open('', { viewport: { width: 800, height: 700 } });
+      await page.click('#go');
+      await page.keyboard.down('2'); await page.waitForTimeout(1500); await page.keyboard.up('2');
+      await page.waitForTimeout(300);
+      await pad(page, 3).focus(); await page.keyboard.press('Enter');
+      await page.waitForTimeout(1200);
+      const box = await pad(page, 2).boundingBox();
+      await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+      await page.click('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      const [layer] = readSong(readDare(await page.evaluate(() => location.hash))[0]).layers;
+      const count = (p) => layer.taps.filter((x) => x.pad === p).length;
+      assert.ok(count(1) >= 4 && count(1) <= 8, `key: ${count(1)}`);
+      assert.ok(count(2) >= 4 && count(2) <= 8, `mouse: ${count(2)}`);
+      assert.equal(count(3), 1);
+      await close();
+    }),
+
+    t.test('the song as a video: made here, with sound even when the game is silent; dropped by New song', async () => {
+      const { page, close } = await open(dareHash(writeSong(songOf(3))), { viewport: { width: 800, height: 700 }, acceptDownloads: true });
+      await page.click('#go');
+      await pad(page, 0).click();
+      await page.click('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      await page.click('#dare-mute');
+      const file = page.waitForEvent('download', { timeout: 40_000 });
+      await page.getByRole('button', { name: 'Save video' }).click();
+      await page.waitForFunction(() => /Filming your song: \d/.test(document.querySelector('#dare-status').textContent));
+      const saved = await file;
+      assert.match(saved.suggestedFilename(), /^[a-z]+-[a-z]+\.(mp4|webm)$/);
+      const bytes = await readFile(await saved.path());
+      if (process.env.KEEP) await writeFile(process.env.KEEP, bytes);
+      const blank = await page.context().newPage(); // the game's own page may not open videos
+      const film = await blank.evaluate(async (list) => {
+        const data = new Uint8Array(list);
+        const v = document.createElement('video');
+        v.src = URL.createObjectURL(new Blob([data])); v.muted = true;
+        await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('unreadable video')); });
+        const sound = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(data.buffer.slice(0));
+        const wave = sound.getChannelData(0);
+        let top = 0;
+        for (const x of wave) top = Math.max(top, Math.abs(x));
+        return { width: v.videoWidth, height: v.videoHeight, seconds: sound.duration, top };
+      }, [...bytes]);
+      assert.deepEqual([film.width, film.height], [720, 1280]);
+      assert.ok(film.seconds > 7 && film.seconds < 16, `${film.seconds} seconds`);
+      assert.ok(film.top > 0.1, 'the video has sound');
+      await blank.close();
+      await page.getByRole('button', { name: 'Save again' }).click();
+      await page.reload();
+      await page.click('#go');
+      await pad(page, 0).click();
+      await page.click('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      await page.getByRole('button', { name: 'Save video' }).click();
+      await page.getByRole('button', { name: 'New song' }).click();
+      let more = 0;
+      page.on('download', () => { more += 1; });
+      await page.waitForTimeout(1500);
+      assert.equal(more, 0);
+      await close();
+    }),
+
     t.test('a broken link starts a new song; keys 1 to 4 play; small and wide screens fit', async () => {
       const cut = dareHash(writeSong(songOf(2))).slice(0, -4);
       const { page, close } = await open(cut, { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
@@ -219,7 +311,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
         const S = await import('/lib/tools/add-a-beat/src/song.js');
         const { makeBand } = await import('/lib/tools/add-a-beat/src/synth.js');
         async function render(mood, seconds, fill) {
-          const ac = new OfflineAudioContext(2, 44100 * seconds, 44100);
+          const ac = new OfflineAudioContext(2, Math.round(44100 * seconds), 44100);
           const band = makeBand(ac);
           band.setMood(mood);
           fill(band);
@@ -234,15 +326,18 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
           }
           return { peak, loud: 10 * Math.log10(best), broken };
         }
-        const list = [];
-        for (const [i, inst] of S.INSTRUMENTS.entries()) for (const [p, name] of inst.pads.entries()) list.push({ name: `${inst.id} ${name}`, ...await render(S.MOODS[0], 1, (b) => b.play(S.MOODS[0], i, p, 0, 0.02)) });
-        for (const mood of S.MOODS) {
+        const one = async (mood) => {
+          const list = [];
+          for (const [i, inst] of S.INSTRUMENTS.entries()) for (const [p, name] of inst.pads.entries()) list.push({ name: `${mood.id} ${inst.id} ${name}`, ...await render(mood, 0.7, (b) => b.play(mood, i, p, 0, 0.02)) });
           list.push({ name: `full ${mood.id}`, ...await render(mood, 5, (b) => {
+            for (let s = 0; s < 32; s += 1) b.party(mood, s, 0.02 + S.stepStart(mood, s));
             for (let s = 0; s < 32; s += 1) for (let i = 0; i < 6; i += 1) for (let p = 0; p < 4; p += 1) if ((s * 7 + p * 3 + i) % 5 < 2) b.play(mood, i, p, s, 0.02 + S.stepStart(mood, s));
           }) });
-        }
-        return list;
+          return list;
+        };
+        return (await Promise.all(S.MOODS.map(one))).flat();
       });
+      if (process.env.SHOW) for (const s of heard) t.diagnostic(`${s.name} ${s.peak.toFixed(2)} ${s.loud.toFixed(1)}`);
       for (const s of heard) {
         assert.equal(s.broken, 0, s.name);
         assert.ok(s.peak < 0.95, `${s.name} clips: ${s.peak}`);

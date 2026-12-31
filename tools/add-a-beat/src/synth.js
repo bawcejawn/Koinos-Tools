@@ -1,7 +1,7 @@
 // Add a Beat: every sound, made here from plain waves and noise. No recordings, nothing loaded.
 // makeBand(context) works on a live AudioContext and on an OfflineAudioContext (the tests measure loudness with that).
 
-import { INSTRUMENTS, accent, noteOf, voicing } from './song.js';
+import { INSTRUMENTS, accent, chordAt, noteOf, voicing } from './song.js';
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -87,12 +87,14 @@ export function makeBand(ac, destination = ac.destination) {
     pump.gain.setTargetAtTime(1, t + 0.06, 0.08);
   }
 
-  // ---------- the instruments
+  // ---------- the instruments. `mood.sound` (song.js) changes how the kick, bass, keys and bells sound.
+  let sound = null;
   const kick = (t, v) => {
-    const g = voice(t, 0.34, 0.95 * v, { up: 0.002, to: beat });
-    const o = wave('sine', 150, t, 0.36, g);
+    const [top, len] = sound.kick;
+    const g = voice(t, len, 0.95 * v, { up: 0.002, to: beat });
+    const o = wave('sine', top, t, len, g);
     o.frequency.exponentialRampToValueAtTime(52, t + 0.09);
-    o.frequency.exponentialRampToValueAtTime(43, t + 0.32);
+    o.frequency.exponentialRampToValueAtTime(43, t + len);
     hiss(t, 0.02, voice(t, 0.02, 0.2 * v, { up: 0.001, to: beat }), 'highpass', 2500);
     duck(t);
   };
@@ -125,33 +127,38 @@ export function makeBand(ac, destination = ac.destination) {
       const l = notes.length > 1 ? len * 0.5 : len;
       const g = voice(at, l, 0.21 * v, { up: 0.006, hold: l * 0.45 });
       const f = filter('lowpass', 240, g, 3);
-      f.frequency.setValueAtTime(950, at);
+      f.frequency.setValueAtTime(sound.bass[1], at);
       f.frequency.exponentialRampToValueAtTime(260, at + 0.16);
-      wave('sawtooth', hz(n), at, l, f);
+      wave(sound.bass[0], hz(n), at, l, f);
       wave('square', hz(n), at, l, f, -6);
       // A phone's speaker cannot play the low note itself, so its octave carries the tune there.
       wave('triangle', hz(n + 12), at, l, voice(at, l, 0.09 * v, { up: 0.006, hold: l * 0.3 }));
     });
   };
   const keys = (t, v, notes, pad, step) => {
-    const len = [1.5, 1, 0.8, 0.26][pad];
+    const [kind, bright, long] = sound.keys;
+    const len = Math.max(0.2, [1.5, 1, 0.8, 0.26][pad] * long);
+    const soft = kind === 'triangle' ? 1 : 0.5; // the other waves carry further
     notes.forEach((n, i) => {
       const at = t + (pad === 2 ? i * step : i * 0.006);
       const g = voice(at, len, (pad === 3 ? 0.15 : 0.13) * v, { up: 0.004, pan: (i - 1) * 0.22, wet: 0.3 });
       wave('sine', hz(n), at, len, g);
-      wave('triangle', hz(n), at, len, g, 5);
+      const rich = ac.createGain(); rich.gain.value = soft; rich.connect(g);
+      wave(kind, hz(n), at, len, filter('lowpass', bright, rich), 5);
       const shine = voice(at, len * 0.35, 0.05 * v, { up: 0.002, pan: (i - 1) * 0.22 });
       wave('sine', hz(n) * (pad === 1 ? 4 : 2), at, len * 0.35, shine);
     });
   };
   const bells = (t, v, notes) => notes.forEach((n) => {
-    const g = voice(t, 1.1, 0.34 * v, { up: 0.002, wet: 0.35, dly: 0.35, pan: 0.12 });
-    const o = wave('sine', hz(n), t, 1.1, g);
-    const m = wave('sine', hz(n) * 3.01, t, 0.4, ac.createGain());
-    const depth = ac.createGain();
-    depth.gain.setValueAtTime(hz(n) * 1.3, t);
-    depth.gain.exponentialRampToValueAtTime(1, t + 0.3);
-    m.connect(depth).connect(o.frequency);
+    const [kind, ratio, depth, len] = sound.bell;
+    const g = voice(t, len, (kind === 'square' ? 0.3 : 0.34) * v, { up: 0.002, wet: 0.35, dly: 0.35, pan: 0.12 });
+    const o = wave(kind, hz(n), t, len, g);
+    if (!depth) return;
+    const shake = ac.createGain(); // a second wave that bends the first makes it ring like metal
+    shake.gain.setValueAtTime(hz(n) * depth, t);
+    shake.gain.exponentialRampToValueAtTime(1, t + len * 0.28);
+    shake.connect(o.frequency);
+    wave('sine', hz(n) * ratio, t, len * 0.36, shake);
   });
   // Mouth shapes: the two loudest places in a sung vowel.
   const MOUTH = [[330, 850], [760, 1250], [540, 1850], [430, 1050]];
@@ -227,9 +234,23 @@ export function makeBand(ac, destination = ac.destination) {
     kick(t, 1);
   }
 
+  /** The song has landed: a clap on the back beat, quick high notes up the chord, and a roll into each new round. */
+  function party(mood, step, t) {
+    const chord = chordAt(mood, step);
+    if (step % 8 === 4) clap(t, 0.5);
+    if (step % 2 === 0) ping(t, mood.key + 12 + chord[(step / 2) % 3] + (step % 16 >= 8 ? 12 : 0), 0.05);
+    if (step % 64 >= 60) snap(t, 0.35 + (step % 4) * 0.12);
+    if (step % 64 === 0) crash(t);
+  }
+  /** A bright little answer to a tap while the fever is on. */
+  const sparkle = (mood, step, t) => chordAt(mood, step).slice(0, 3).forEach((n, i) => ping(t + 0.05 + i * 0.05, mood.key + 24 + n, 0.07));
+  const ping = (t, midi, v) => wave('triangle', hz(midi), t, 0.18, voice(t, 0.18, v, { up: 0.002, wet: 0.4, dly: 0.25, pan: midi % 2 ? 0.45 : -0.45 }));
+
   return {
-    play, behind, rise, crash,
-    setMood: (mood) => { echo.delayTime.value = (60 / mood.bpm / 4) * 3; },
+    play, behind, rise, crash, party, sparkle,
+    /** Also sends the finished mix to `node`, as loud as normal even when the person turned the sound off. Returns the undo. */
+    tape(node) { const g = ac.createGain(); g.gain.value = 0.72; limit.connect(g).connect(node); return () => limit.disconnect(g); },
+    setMood: (mood) => { sound = mood.sound; echo.delayTime.value = (60 / mood.bpm / 4) * 3; },
     /** Loudness of the whole band, 0 to 1, moved without a click. */
     volume: (v, t = ac.currentTime) => out.gain.setTargetAtTime(0.72 * v, t, 0.02),
   };
