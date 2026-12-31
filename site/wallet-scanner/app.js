@@ -7,6 +7,7 @@ import { addressBytes } from '../lib/tools/upgrade-transparency/src/upgrades.js'
 import { plainError } from '../assets/errors.js';
 import { showRelated } from '../assets/related.js';
 import { actions } from '../assets/viewer.js';
+import { el } from '../assets/dom.js';
 
 const NODES = {
   mainnet: { url: 'https://api.koinos.io', network: 'mainnet', label: 'Koinos mainnet', backup: 'https://api.koinosblocks.com' },
@@ -31,17 +32,6 @@ const ui = {
   share: $('share'), tokenRows: $('token-rows'), allowanceRows: $('allowance-rows'), contractRows: $('contract-rows'),
   coverage: $('coverage'),
 };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(text, kind = '') {
   ui.status.replaceChildren(el('span', { class: kind, text }));

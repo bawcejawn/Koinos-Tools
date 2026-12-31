@@ -11,6 +11,7 @@ import {
 } from '../lib/tools/token-launch/src/splitter.js';
 import { sha256Hex } from '../lib/tools/token-lock/src/lock.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, reviewed: null, open: null };
@@ -18,17 +19,6 @@ const state = { accounts: [], busy: false, bytecode: null, reviewed: null, open:
 // mainnet upload). A PR flips this after the audit. Test chains work now.
 const MAINNET_SETUP_READY = false;
 const KINDS = [['stake', 'Rewards for a staking pool'], ['send', 'Send to a wallet'], ['burn', 'Burn']];
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

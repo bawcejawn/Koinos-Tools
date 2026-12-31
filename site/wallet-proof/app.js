@@ -11,22 +11,12 @@ import {
 import { loadBook } from '../lib/tools/address-book/src/address-book.js';
 import { kondorAccounts, usingPocket } from '../assets/wallet.js';
 import { keepInAddress } from '../assets/url-state.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const ADDRESS = /^1[1-9A-HJ-NP-Za-km-z]{25,34}$/;
 const params = new URLSearchParams(location.search);
 const state = { connected: null, busy: false, proof: null, asked: null };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

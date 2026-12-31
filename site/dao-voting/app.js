@@ -12,22 +12,12 @@ import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { isNetworkError } from '../assets/errors.js';
 import { payerPicker, signSteps } from '../assets/setup-help.js';
 import { readSetupMana } from '../lib/tools/token-lock/src/setup-mana.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { accounts: [], busy: false, bytecode: null, metas: {}, verified: {}, dao: null, armed: null, proposeReviewed: null, createReviewed: null };
 // a " in a name or title could close the quotes around it and pose as other text (audit AB-005)
 const plain = (text, max = 40) => String(text ?? '').replace(/[^\x20-\x7e]/g, '?').replaceAll('"', "'").slice(0, max);
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

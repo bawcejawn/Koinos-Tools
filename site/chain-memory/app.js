@@ -6,6 +6,7 @@ import { KOINOS_ADDRESS, auditFamilies, blockAge, uploadDay, knownLabels, latest
 import { describeFamily, indexAudit, validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { report } from '../assets/viewer.js';
 import { plainError } from '../assets/errors.js';
+import { el } from '../assets/dom.js';
 
 const DATA = '../lib/chain-memory/mainnet/';
 const ABIS = '../lib/contract-audit/'; // + family.abi (abis/<sha>.json)
@@ -18,17 +19,6 @@ const EXPLORER = (address) => `https://koinosscan.com/address/${encodeURICompone
 const $ = (id) => document.getElementById(id);
 const ui = { address: $('address'), lookup: $('lookup'), result: $('result'), overview: $('overview'), families: $('families'), upgraded: $('upgraded'), latest: $('latest') };
 const n = (x) => Number(x).toLocaleString('en-US');
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 let loadFailed = false; // the files did not load: nothing can be looked up until a reload
 let memory = null; // { index, uploads, labels, families (codeSha256 -> audit facts), audit (bySha) }

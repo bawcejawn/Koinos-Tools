@@ -12,6 +12,7 @@ import { plainError } from '../assets/errors.js';
 import { keepNodes } from '../assets/viewer.js';
 import { anyTyped, live } from '../assets/live.js';
 import { isMainnetChainId } from '../lib/tools/kit/src/chain-id.js';
+import { el } from '../assets/dom.js';
 
 const $ = (id) => document.getElementById(id);
 const NETWORKS = Object.freeze({
@@ -19,17 +20,6 @@ const NETWORKS = Object.freeze({
   local: 'http://127.0.0.1:8280',
 });
 const state = { busy: false, jar: null, token: null, amount: null };
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 function say(id, text, kind = '') {
   const box = $(id);

@@ -8,21 +8,11 @@ import {
 } from '../lib/tools/abi-registry/src/abi.js';
 import { readChainAbi, readOnlyRpc } from '../lib/tools/abi-registry/src/chain.js';
 import { copyButton } from '../assets/copy.js';
+import { el } from '../assets/dom.js';
 
 const MAINNET_NODE = 'https://api.koinos.io';
 const $ = (id) => document.getElementById(id);
 const call = readOnlyRpc(MAINNET_NODE, { timeoutMs: 15_000 });
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined && child !== false) node.append(child);
-  return node;
-}
 
 function link(url, text) {
   let ok = false;

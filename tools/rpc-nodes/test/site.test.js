@@ -24,7 +24,7 @@ test('the public node list lives on the health board page, which loads only its 
 test('the public list code shows data only as text and uses the health board list, not a copy', () => {
   const app = read('site/health-board/public-list.js');
   assert.doesNotMatch(app, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  for (const m of app.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\.\/lib\/tools\/(rpc-nodes|health-board)\/src\//);
+  for (const m of app.matchAll(/from '([^']+)'/g)) if (!['../assets/dom.js', '../assets/node-choice.js'].includes(m[1])) assert.match(m[1], /^\.\.\/lib\/tools\/(rpc-nodes|health-board)\/src\//);
   assert.match(app, /loadJson\('nodes\.json'\)/);
   assert.match(app, /\.\.\/rpc-nodes\/data\/rpc-nodes\.json/);
 });

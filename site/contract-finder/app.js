@@ -6,23 +6,13 @@ import { auditFamilies, knownLabels } from '../lib/tools/chain-memory/src/summar
 import { validateAudit } from '../lib/tools/contract-audit/src/lookup.js';
 import { FILTERS, blurb, buildRows, find, matchedFunctions } from '../lib/tools/contract-finder/src/find.js';
 import { plainError } from '../assets/errors.js';
+import { el } from '../assets/dom.js';
 
 const DATA = '../lib/chain-memory/mainnet/';
 const PAGE = 30;
 const $ = (id) => document.getElementById(id);
 const ui = { q: $('q'), filters: $('filters'), count: $('count'), results: $('results'), more: $('more') };
 const n = (x) => Number(x).toLocaleString('en-US');
-
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children) if (child !== null && child !== undefined) node.append(child);
-  return node;
-}
 
 let rows = null;
 let filter = 'all';
