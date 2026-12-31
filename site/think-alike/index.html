@@ -51,7 +51,7 @@
     <h2>How to use it</h2>
     <ol class="steps">
       <li>Press <strong>Play</strong>.</li>
-      <li>Tap the picture you like better. After the first pair you have five seconds for each.</li>
+      <li>Tap the picture you like better. After the first pair the clock runs, and it speeds up.</li>
       <li>Press <strong>Send it to a friend</strong>, or <strong>Pass the phone</strong> to someone next to you.</li>
     </ol>
     <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
@@ -60,7 +60,7 @@
     <section class="play-stage" aria-label="Play Think Alike">
       <p><img class="game-shot" src="share.png" width="1200" height="630" alt="Think Alike: a dog and a cat, and the word or between them"></p>
       <p class="actions"><a class="button play-big" id="play" href="play/">Play</a></p>
-      <p>You get ten new questions each time.</p>
+      <p>Ten new questions each time: a mix, then silly ones, food and big dreams.</p>
     </section>
 
     <h2>Code example</h2>
@@ -80,7 +80,8 @@ console.log(same, levelOf(same).title);</pre></div>
         <li>A link holds the name of the ten questions and the picks, after the #, which browsers never send to a server.
           The picks are not shown in plain sight, but they are not a secret: someone who studies the code can read them.</li>
         <li>The result link holds both people's picks, so the first player sees the same result.</li>
-        <li>Your browser keeps which questions you saw lately, so new games bring new ones, and which links were yours.</li>
+        <li>Your browser keeps which questions you saw lately, so new games bring new ones, which links were yours, and
+          your best matches.</li>
         <li>Two people who pick at random match on about 5 of 10. The animal at the end is only for fun.</li>
         <li>Nothing is counted, read from a node, signed or sent.</li>
       </ul>

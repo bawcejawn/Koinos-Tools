@@ -8,6 +8,7 @@ noscript { position: fixed; inset: auto 0 0; padding: 12px; background: #fff; te
 #game { position: fixed; inset: 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
 #dots { display: flex; gap: 6px; margin: 0; padding: 24px 66px 24px 16px; list-style: none; }
 #dots li { flex: 1; height: 14px; border-radius: 7px; background: #ffffff2b; }
+#dots li { font-size: 13px; line-height: 14px; text-align: center; }
 #dots li.now { background: #fff; }
 #dots li.done { background: #ffd23f; }
 #dots li.yes { background: #4be08a; }
@@ -41,13 +42,28 @@ noscript { position: fixed; inset: auto 0 0; padding: 12px; background: #fff; te
 #shout.solo { top: 14%; font-size: clamp(24px, 7vw, 40px); }
 #shout.yes { top: 20%; background: #4be08a; color: var(--ink); }
 #shout.no { background: #fff; color: var(--ink); }
+.pic-bit.bit { width: auto; height: auto; font-size: 34px; line-height: 1; }
 .bit { position: fixed; z-index: 9; width: 13px; height: 13px; border-radius: 3px; pointer-events: none; }
 
 /* The card at the end: the shared one, with a big picture or a big number and ten tiles. */
 #dare-over { background: rgb(29 16 56 / .5); }
 .dare-number { line-height: 1.1; }
 .dare-number.is-words { font-size: 7rem; }
-.dare-under { text-wrap: balance; }
+.dare-under { margin-bottom: 8px; text-wrap: balance; }
+.dare-number.landed { animation: jump .5s cubic-bezier(.2, 1.6, .4, 1); }
+#meet { position: relative; height: 54px; margin: 0 0 10px; border-radius: 27px; background: linear-gradient(var(--quiet), var(--quiet)) center / 86% 6px no-repeat; font-size: 44px; line-height: 54px; }
+#meet span { position: absolute; top: 0; transition: left .3s cubic-bezier(.2, 1.7, .4, 1), right .3s cubic-bezier(.2, 1.7, .4, 1); }
+#meet span:first-child { left: 0; }
+#meet span:last-child { right: 0; }
+#meet .heart { left: 50%; top: -22px; font-size: 26px; line-height: 1; transform: translateX(-50%) scale(0); transition: transform .4s cubic-bezier(.2, 1.9, .4, 1); }
+#meet.love .heart { transform: translateX(-50%) scale(1.2); }
+#meet.love span:not(.heart) { animation: hop .4s ease-in-out 4 alternate; }
+#meet.apart span:first-child { animation: turn .5s ease-in-out 4 alternate; }
+#meet.apart span:last-child { animation: turn .5s ease-in-out .2s 4 alternate; }
+#meet span:first-child { scale: -1 1; }
+#words { margin: 0 0 8px; text-wrap: balance; }
+#record { margin: 10px 0 0; }
+#words.wait, #record.wait { visibility: hidden; }
 #rows { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
 #rows li { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 13px; background: var(--quiet); font-size: 1.7rem; line-height: 1; }
 #rows.pair li { font-size: 1.45rem; letter-spacing: -1px; }
@@ -61,7 +77,7 @@ noscript { position: fixed; inset: auto 0 0; padding: 12px; background: #fff; te
   .pic { font-size: min(23vh, 40vw); }
   #a { padding-bottom: 42px; }
   #b { padding-top: 42px; }
-  .side.won, .side.lost { padding-block: 0; }
+  #board .won, #board .lost { padding-block: 0; }
   #board.opening #a { padding-bottom: 56px; }
   #board.opening #b { padding-top: 56px; }
   #board.opening .pic { font-size: min(21vh, 38vw); }
@@ -75,9 +91,11 @@ noscript { position: fixed; inset: auto 0 0; padding: 12px; background: #fff; te
 
 @keyframes bob { from { transform: translateY(-3%) rotate(-3deg); } to { transform: translateY(3%) rotate(3deg); } }
 @keyframes jump { 0% { transform: scale(.8); } 45% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1.08); } }
+@keyframes hop { to { transform: translateY(-10px) rotate(8deg); } }
+@keyframes turn { to { transform: rotate(-24deg); } }
 @keyframes pop { from { transform: scale(.3); opacity: 0; } }
 @keyframes stamp { from { transform: translate(-50%, -50%) scale(2.2) rotate(8deg); opacity: 0; } }
 @keyframes fromA { from { transform: translateX(-70vw) rotate(-20deg); } }
 @keyframes fromB { from { transform: translateX(70vw) rotate(20deg); } }
 @keyframes shake { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
-@media (prefers-reduced-motion: reduce) { #game *, #rows li { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #game *, #rows li, #meet *, .dare-number { animation: none !important; transition: none !important; } }

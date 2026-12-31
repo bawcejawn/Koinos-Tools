@@ -46,7 +46,7 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     }
     await page.waitForSelector('#dare-send');
   }
-  const settled = (page) => page.waitForFunction(() => document.querySelectorAll('#rows .show').length === 10 && !/^(Do you two|Do these two|Your friend)/.test(document.getElementById('dare-result').textContent));
+  const settled = (page) => page.waitForFunction(() => document.querySelectorAll('#rows .show').length === 10 && !/^(Do you two|Do they|Your friend)/.test(document.getElementById('dare-result').textContent));
   const linkIn = (text) => text.slice(text.indexOf('http'));
 
   // Side by side: each part has a browser window of its own.
@@ -57,7 +57,7 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     assert.equal(await a.page.locator('#ring').isVisible(), false, 'no time limit on the first pair');
     assert.equal(await a.page.textContent('#how'), 'Tap the one you like');
     await play(a.page, Array(10).fill(0));
-    assert.match(await a.page.textContent('#dare-result'), /^You think like a \w+/);
+    await a.page.waitForFunction(() => /^You think like a [A-Z]\w+ /.test(document.getElementById('dare-result').textContent));
     assert.equal(await a.page.locator('#rows li').count(), 10);
     await a.page.click('#dare-send');
     const invite = linkIn(await a.page.evaluate(() => window.copied));
@@ -82,6 +82,7 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     assert.equal(await back.page.textContent('#dare-number'), '8');
     await back.page.getByText('Pick ten more for them').click();
     await turn(back.page, 0);
+    assert.match(await back.page.textContent('#how'), /silly/, 'the next ten are of another kind');
     assert.equal(new URL(back.page.url()).hash, '', 'a reload does not bring the old result back');
     for (const x of [a, b, back]) x.done();
   }),
@@ -95,11 +96,11 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
       return page.textContent('#shout');
     };
     assert.equal(await shouted(0, 0), 'Match!');
-    assert.equal(await shouted(1, 0), 'Nope!');
+    assert.equal(await shouted(1, 0), 'Really?');
     assert.equal(await page.textContent('.tag:not([hidden])'), 'Your friend’s pick');
     assert.equal(await page.locator('#b .tag').isVisible(), true);
     assert.equal(await shouted(2, null), 'Too slow!');
-    assert.equal(await shouted(3, 0), 'Match!');
+    assert.equal(await shouted(3, 0), 'Yes!');
     assert.equal(await shouted(4, 0), 'Match!');
     assert.equal(await shouted(5, 1), '3 in a row!');
     done();
@@ -115,6 +116,7 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
     await play(page, Array(10).fill(0), keys);
     await settled(page);
     assert.equal(await page.textContent('#dare-number'), '0');
+    assert.equal(await page.locator('#meet.apart').count(), 1);
     assert.equal(await page.textContent('#dare-result'), 'Total opposites');
     done();
   }),
@@ -122,11 +124,21 @@ test('think-alike', { timeout: 3 * 60_000, concurrency: 3 }, async (t) => {
   t.test('somebody else opens a result; broken links start a normal game; no copying allowed shows the words', async () => {
     const link = dareHash(...fieldsOf(GAME, PICKS, PICKS));
     const other = await open(`${base}#${link}`, { clipboard: false });
-    assert.equal(await other.page.textContent('#dare-result'), 'Do these two match?');
+    assert.equal(await other.page.textContent('#dare-result'), 'Do they match?');
     await settled(other.page);
+    assert.equal(await other.page.locator('#meet.love').count(), 1);
     assert.equal(await other.page.textContent('#dare-number'), '9', 'both too slow is not a match');
     await other.page.click('#dare-send');
     assert.ok((await other.page.inputValue('#dare-words')).endsWith(`#${link}`));
+    // With earlier friends in this browser, the result says how this one compares; junk there is ignored.
+    await other.page.evaluate(([game, key]) => localStorage.setItem(key, JSON.stringify({ sent: [game], matched: [{ id: 'x', n: 3, animal: 'Clever Fox 🦊' }, 'junk'] })), [fieldsOf(GAME, PICKS).join('.'), 'koinos-tools.think-alike.v1']);
+    await other.page.reload();
+    await other.page.locator('.dare-card').evaluate((card) => Promise.all(card.getAnimations().map((x) => x.finished)));
+    const button = await other.page.locator('.dare-button').first().boundingBox();
+    await other.page.waitForSelector('#record:not(.wait)');
+    assert.deepEqual(await other.page.locator('.dare-button').first().boundingBox(), button, 'nothing under your thumb moves while the matches come in');
+    assert.match(await other.page.textContent('#record'), /closest match so far/);
+    assert.equal(await other.page.evaluate(() => JSON.parse(localStorage['koinos-tools.think-alike.v1']).matched.length), 2);
     other.done();
     for (const bad of [link.slice(0, -4), dareHash(GAME, 'zzzz'), dareHash('zabcde', '0000'), '<img src=x>']) {
       const { page, done } = await open(`${base}#${bad}`);
