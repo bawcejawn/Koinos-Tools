@@ -159,13 +159,13 @@
           "chain": "ethereum",
           "symbol": "vKOIN",
           "address": "0xa50ad3a559A10f384a5bB2e27516f63E0B937b1A",
-          "note": "KOIN on Ethereum, bridged 1:1 by Vortex."
+          "note": "KOIN on Ethereum, made by the Vortex bridge. Do not buy it: the bridge was hacked on December 10, 2026 and is paused."
         },
         {
           "chain": "solana",
           "symbol": "vKOIN",
           "address": "8AUxdPqYU4FBy5rZDhMJxTniPs7gtEfdHjP3UKM71m6G",
-          "note": "vKOIN carried from Ethereum to Solana by the Wormhole bridge. To get KOIN back, bridge to Ethereum first.",
+          "note": "vKOIN carried from Ethereum to Solana by the Wormhole bridge. Do not buy it: the Vortex bridge was hacked on December 10, 2026 and is paused.",
           "sources": [
             {
               "name": "Solflare: Vortex Koin (Wormhole)",
@@ -259,13 +259,8 @@
       "symbol": "vETH",
       "name": "Vortex ETH",
       "decimals": 8,
-      "website": "https://vortexbridge.io",
-      "note": "Bridges 1:1 to ETH on Ethereum.",
+      "note": "Made by the Vortex bridge to stand for ETH on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into ETH now.",
       "apps": [
-        {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
-        },
         {
           "name": "KoinDX",
           "url": "https://koindx.com"
@@ -305,13 +300,8 @@
       "symbol": "vUSDT",
       "name": "Vortex Tether USD",
       "decimals": 8,
-      "website": "https://vortexbridge.io",
-      "note": "Bridges 1:1 to USDT on Ethereum.",
+      "note": "Made by the Vortex bridge to stand for USDT on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into USDT now.",
       "apps": [
-        {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
-        },
         {
           "name": "KoinDX",
           "url": "https://koindx.com"
@@ -351,13 +341,8 @@
       "symbol": "vUSDC",
       "name": "Vortex USD Coin",
       "decimals": 8,
-      "website": "https://vortexbridge.io",
-      "note": "Bridges 1:1 to USDC on Ethereum.",
+      "note": "Made by the Vortex bridge to stand for USDC on Ethereum. The bridge was hacked on December 10, 2026 and is paused, so it cannot be turned back into USDC now.",
       "apps": [
-        {
-          "name": "Vortex bridge",
-          "url": "https://vortexbridge.io"
-        },
         {
           "name": "KoinDX",
           "url": "https://koindx.com"

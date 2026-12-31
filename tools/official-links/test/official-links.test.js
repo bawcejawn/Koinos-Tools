@@ -125,3 +125,21 @@ test('a reported scam site is a danger, also under its own name parts; a project
   assert.equal(checkLink('https://koindx.com', dir, taken).level, 'official');
   assert.equal(checkMessage('See app.fake-koin.com for more', dir, reports).level, 'danger');
 });
+
+test('the real site of a hacked, paused project is a warning with the reason, never a plain "real site"', () => {
+  const vortex = dir.projects.find((p) => p.id === 'vortex');
+  assert.match(vortex.warning, /do not use it now.*hacked on December 10, 2026/);
+  for (const link of ['https://vortexbridge.io', 'vortexbridge.io/bridge']) {
+    const r = checkLink(link, dir);
+    assert.equal(r.level, 'warning', link);
+    assert.match(r.text, /real site, but do not use it now/);
+  }
+  assert.equal(checkLink('https://afewpools.com', dir).level, 'official');
+  for (const warning of ['', 5, 'x'.repeat(301)]) assert.match(validateDirectory({ ...dir, projects: [{ ...vortex, warning }] }).join(), /bad warning/);
+});
+
+test('no token on the list sends people to the hacked bridge', () => {
+  const list = JSON.parse(readFileSync(new URL('../../../site/token-list/mainnet.json', import.meta.url), 'utf8'));
+  for (const t of list.tokens) assert.ok(![t.website, ...(t.apps ?? []).map((a) => a.url)].some((u) => /vortexbridge/.test(u ?? '')), t.symbol);
+  for (const symbol of ['vETH', 'vUSDT', 'vUSDC']) assert.match(list.tokens.find((t) => t.symbol === symbol).note, /hacked on December 10, 2026 and is paused/);
+});

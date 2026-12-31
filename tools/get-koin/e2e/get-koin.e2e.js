@@ -34,12 +34,14 @@ test('get-koin page', { timeout: 5 * 60_000 }, async (t) => {
     await page.click('#routes button[data-route="ethereum"]');
     assert.match(await page.textContent('#route-title'), /I have coins on Ethereum/);
     assert.equal(await page.getAttribute('#routes button[data-route="ethereum"]', 'aria-selected'), 'true');
-    assert.match(await page.textContent('#route-steps'), new RegExp(VKOIN_ETH));
+    assert.match(await page.innerText('#route-stop'), /no safe way to move coins from Ethereum to Koinos right now/);
+    assert.match(await page.textContent('#route-steps'), /hacked on December 10, 2026/);
     const links = await page.locator('#route-steps a').evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.target, a.rel]));
-    assert.deepEqual(links, [['../official-links/', '', ''], ['https://afewpools.com/swap.html?from=vUSDT&to=KOIN', '_blank', 'noopener noreferrer']]);
+    assert.deepEqual(links, [['../vortex-exploit/', '', ''], ['https://koinos.io/get-koin', '_blank', 'noopener noreferrer'], ['../pay-links/', '', '']]);
     assert.match(page.url(), /[?&]way=ethereum/);
     await page.click('#routes button[data-route="exchange"]');
-    assert.equal(await page.locator('#route-steps li').count(), 4);
+    assert.ok(await page.locator('#route-stop').isHidden(), 'the warning belongs to the Ethereum way only');
+    assert.equal(await page.locator('#route-steps li').count(), 5);
     assert.match(await page.textContent('#route-steps'), /network must say Koinos/);
     assert.equal(await page.locator('#traps li').count(), 5);
     assert.match(await page.textContent('#checked'), /^\d{4}-\d{2}-\d{2}$/);
@@ -64,7 +66,7 @@ test('get-koin page', { timeout: 5 * 60_000 }, async (t) => {
     };
     assert.deepEqual(await ask(KOIN), ['real-koin', 'result good']);
     assert.deepEqual(await ask(OLD_KOIN), ['old-koin', 'result bad']);
-    assert.deepEqual(await ask(VKOIN_ETH), ['vkoin-eth', 'result good']);
+    assert.deepEqual(await ask(VKOIN_ETH), ['vkoin-eth', 'result bad']);
     assert.deepEqual(await ask(`${KOIN.slice(0, -1)}J`), ['typo', 'result bad']);
     assert.deepEqual(await ask(`0x${'2'.repeat(40)}`), ['ethereum', 'result bad']);
     assert.deepEqual(await ask('<b>hi</b>'), ['not', 'result bad']);

@@ -21,7 +21,7 @@ test('the fixed addresses match this site\'s checked lists', () => {
   assert.match(CHECKED, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('five ways in and five traps, each in plain words; links go to live tools, A Few Pools or Official links', () => {
+test('five ways in and five traps, each in plain words; links go to live tools, A Few Pools or a page that backs up a warning', () => {
   assert.deepEqual(ROUTES.map((r) => r.id), ['wallet', 'exchange', 'ethereum', 'koinos', 'friend']);
   assert.equal(TRAPS.length, 5);
   for (const r of ROUTES) {
@@ -31,7 +31,7 @@ test('five ways in and five traps, each in plain words; links go to live tools, 
       if (!s.link) continue;
       assert.ok(s.label, s.link);
       if (s.link.startsWith('../')) assert.ok(live.has(s.link.split('/')[1]), `${s.link} is a live page`);
-      else assert.match(s.link, /^https:\/\/afewpools\.com\//);
+      else assert.match(s.link, /^https:\/\/(afewpools\.com\/|koinos\.io\/get-koin$|www\.coingecko\.com\/en\/coins\/koinos$)/);
     }
   }
   for (const t of TRAPS) assert.ok(t.icon && t.trap && t.instead);
@@ -39,6 +39,17 @@ test('five ways in and five traps, each in plain words; links go to live tools, 
   const all = JSON.stringify([ROUTES, TRAPS]);
   assert.match(all, /never asks for your seed phrase|nobody, not even support, ever needs it/i);
   assert.doesNotMatch(all, /\b(earn|profit|moon|guaranteed)\b/i);
+});
+
+test('nobody is sent to the hacked bridge, and vKOIN is never called good (December 2026)', async () => {
+  const eth = ROUTES.find((r) => r.id === 'ethereum');
+  assert.match(eth.stop, /no safe way/);
+  assert.match(eth.steps[0].text, /hacked on December 10, 2026.*paused since December 12\. Do not use it/);
+  assert.match(eth.steps[1].text, /Do not buy vKOIN/);
+  const all = JSON.stringify([ROUTES, TRAPS]);
+  assert.doesNotMatch(all, /vortexbridge\.io|connect your Ethereum wallet|Bridge to your/i);
+  assert.match((await checkAddress(VKOIN_ETH)).says, /Do not buy it.*paused/);
+  assert.deepEqual(ROUTES.filter((r) => r.stop).map((r) => r.id), ['ethereum']);
 });
 
 test('checkAddress: the real KOIN, the old KOIN and a token borrowing the name', async () => {
