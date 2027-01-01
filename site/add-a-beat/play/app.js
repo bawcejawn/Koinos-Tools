@@ -308,6 +308,7 @@ function card(inst, was) {
     picture: sign(),
     buttons: [...(full ? [] : [more]), again, { label: 'Mix it', press: () => jam({ label: 'Back', press: () => card(inst, was) }) }, fresh, ...(canFilm() ? [{ label: 'Save video', press: film }] : [])],
   });
+  document.querySelector('.dare-more')?.remove(); // no link to another game: people stay with the song (Carl, 2026-12-31)
 }
 const isAre = (name) => (name === 'Bass' || name === 'Guitar' ? 'is' : 'are');
 
