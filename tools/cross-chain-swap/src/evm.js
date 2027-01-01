@@ -423,7 +423,7 @@ async function waitForReceipt(url, hash, waitMs, sleep) {
   for (;;) {
     const r = await rpc(url, 'eth_getTransactionReceipt', [hash]).catch(() => null);
     if (r) {
-      if (r.status !== '0x1') throw new Error(`The transaction failed on the chain (${hash}). The coins did not move.`);
+      if (r.status !== '0x1') throw Object.assign(new Error(`The transaction failed on the chain (${hash}). The coins did not move.`), { revertedInBlock: true });
       return r;
     }
     if (Date.now() > until) throw new Error(`Sent (${hash}), but it was not confirmed in time. Look it up before trying again.`);

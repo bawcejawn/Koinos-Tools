@@ -1309,6 +1309,68 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       await p.page.close();
     }
 
+    // 8. the maker's lock lands, then the node stops answering reads (or has not seen the lock yet): never "nothing was
+    // sent, try again" (a second lock), and the page finds the lock again, also after a reload
+    for (const answer of ['silent', 'behind']) {
+      const countBefore = (await readKoinosHtlc({ nodeUrl, provider, address: H })).lockCount;
+      const p = await openPage(A, EA);
+      const url = `${base}/cross-chain-swap/?steps=all`;
+      await p.page.goto(url);
+      await setNodes(p.page);
+      await connect(p.page);
+      await p.page.selectOption('#give-chain', 'koinos-local');
+      await p.page.fill('#give-token', KOIN);
+      await p.page.fill('#give-amount', '1');
+      await p.page.selectOption('#want-chain', 'evm-31337');
+      await p.page.fill('#want-token', '');
+      await p.page.fill('#want-amount', '0.01');
+      await p.page.fill('#maker-receive', EA);
+      await p.page.fill('#taker-receive', B);
+      await p.page.click('#make');
+      await waitFor(p.page, 'make-status', /Read the summary/);
+      assert.equal(await p.page.locator('#my-offers li').count(), 0, 'nothing to look for before a lock is sent');
+      const nodeRoute = nodeUrl.replace(/\/?$/, '/**');
+      let submitted = false;
+      let oldInfo = null;
+      await p.page.route(nodeRoute, async (route) => {
+        const body = route.request().postData() ?? '';
+        if (body.includes('chain.submit_transaction') && !body.includes('"broadcast":false')) submitted = true;
+        const info = body.includes('chain.read_contract') && body.includes(`"entry_point":${HTLC_ABI.methods.get_info.entry_point}`);
+        if (!submitted) {
+          if (!info) return route.fallback();
+          const response = await route.fetch();
+          oldInfo = await response.json();
+          return route.fulfill({ response, json: oldInfo });
+        }
+        if (!body.includes('chain.read_contract')) return route.fallback();
+        if (answer === 'silent') return route.abort();
+        if (!info) return route.fallback();
+        return route.fulfill({ json: { ...oldInfo, id: JSON.parse(body).id } });
+      });
+      await p.page.check('#backup-saved');
+      await p.page.click('#make');
+      await waitFor(p.page, 'make-status', /^Your lock was made \(transaction 0x[0-9a-f]+\), but its number could not be read back yet\. Don't send it again.*press "Look for my lock"/);
+      assert.doesNotMatch(await p.page.textContent('#make-status'), /Nothing (new )?was sent|Try again/i);
+      assert.equal(await p.page.isVisible('#backup-box'), true, 'the backup stays on the screen');
+      assert.equal(await p.page.isVisible('#share-box'), false);
+      await p.page.unroute(nodeRoute);
+      if (answer === 'behind') { // after a reload the page remembers the offer, without its secret
+        await p.page.goto(url);
+        await setNodes(p.page, null);
+        await p.page.click('#my-offers button:text-is("Look for my lock")');
+        await waitFor(p.page, 'swap-status', /Connect Kondor/);
+        await connect(p.page);
+      }
+      await p.page.click('#my-offers button:text-is("Look for my lock")');
+      await waitFor(p.page, 'swap-status', /^Found: your coins are locked \(lock \d+\)\. Send the offer link/);
+      const found = decodeOffer(new URL(await p.page.textContent('#share-link')).searchParams.get('offer'));
+      const lock = await readKoinosLock({ provider, address: H, id: found.makerLock });
+      assert.deepEqual([lock.sender, lock.receiver, lock.amount, lock.state, lock.hashlock], [A, B, E8, 1, found.hashlock]);
+      assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: H })).lockCount, countBefore + 1n, 'one lock, not two');
+      assert.equal(await p.page.locator('#my-offers button:text-is("Look for my lock")').count(), 0);
+      await p.page.close();
+    }
+
     // a broken or tampered link is refused in plain words
     await taker.page.fill('#link', `${base}/cross-chain-swap/?offer=eyJ2IjoxfQ`);
     await taker.page.click('#open');

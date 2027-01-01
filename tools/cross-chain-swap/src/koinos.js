@@ -228,6 +228,20 @@ export function assertListedLockToken(chain, lock) {
   }
 }
 
+// The block kept the transaction, but the lock could not be read afterwards (a busy node, or one a block behind). That is
+// never a failed send: a maker who sent the lock again would lock a second amount.
+function notReadBack(action, id, cause) {
+  const words = action === 'lock'
+    ? `Your lock was made (transaction ${id}), but its number could not be read back yet. Don't send it again: that would lock a second amount.`
+    : action === 'claim' || action === 'claim_to'
+      ? `The claim went through (transaction ${id}), but the lock could not be read back yet. Claiming again is safe: the coins can only be claimed once.`
+      : `The refund went through (transaction ${id}), but the lock could not be read back yet. Open the swap again in a minute to see it.`;
+  const error = new Error(words, { cause });
+  error.unconfirmed = true; // describeError shows these words as they are
+  error.transactionId = id;
+  return error;
+}
+
 /**
  * Sends one Koinos action after checking the network and the contract. chain: the chain picked (default: a test
  * chain); the node must be on that network. A NEW lock on mainnet needs the mainnet switch on (chains.js), and KOIN
@@ -238,6 +252,8 @@ export function assertListedLockToken(chain, lock) {
  * check(lockReadNow, chainTime) runs just before signing for claim and refund (throws to stop).
  * fees: { feeTo, feeBps, caps, tokens } the site publishes, for a lock contract that takes a fee (readKoinosHtlc, AB-186).
  * lockRules: { swaps, deployments, templateCode } for tests only.
+ * Returns { transactionId, blockNumber, rcUsed, lock }. Sent and kept by its block, but the lock could not be read back: an
+ * error with `unconfirmed` and `transactionId`, whose words say that it worked.
  */
 export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, to, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {}, fees }) {
   const network = chain?.network;
@@ -307,9 +323,15 @@ export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action
   } : {};
   const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations, waitMs, onStep, ...claimOptions });
   onStep('confirm');
-  const lock = action === 'lock'
-    ? await findKoinosLock({ provider, address: htlc, sender: me, hashlock: args.hashlock })
-    : await readKoinosLock({ provider, address: htlc, id });
+  let lock;
+  try {
+    lock = action === 'lock'
+      ? await findKoinosLock({ provider, address: htlc, sender: me, hashlock: args.hashlock })
+      : await readKoinosLock({ provider, address: htlc, id });
+  } catch (e) {
+    throw notReadBack(action, sent.transactionId, e);
+  }
+  if (!lock) throw notReadBack(action, sent.transactionId);
   return { ...sent, lock };
 }
 
