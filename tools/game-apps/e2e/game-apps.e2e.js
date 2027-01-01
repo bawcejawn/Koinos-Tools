@@ -10,6 +10,7 @@ import { buildSite } from '../../../scripts/build-site.js';
 import { createSiteServer } from '../../../scripts/serve.js';
 import { listOf } from '../src/files.js';
 import { GAMES } from '../src/games.js';
+import { waitUntil } from '../../kit/testing/wait-until.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
@@ -32,7 +33,9 @@ test('games as phone apps', { timeout: 5 * 60_000 }, async (t) => {
     writeFileSync(file, `${readFileSync(file, 'utf8')}\ndocument.documentElement.dataset.build = '${words}';\n`);
     writeFileSync(join(copy, 'lib/game-apps', `${id}.json`), JSON.stringify(listOf(pathToFileURL(join(copy, '/')), id)));
   };
-  const whole = (page) => page.waitForFunction(async () => {
+  // Kept whole, and the worker that serves it runs this page (it starts a moment after the last file is kept).
+  const whole = (page) => waitUntil(page, async () => {
+    if (!navigator.serviceWorker.controller) return false;
     for (const n of await caches.keys()) if (n.startsWith('game-app-')) for (const r of await (await caches.open(n)).keys()) if (r.url.endsWith('/whole')) return true;
     return false;
   });
@@ -82,7 +85,7 @@ test('games as phone apps', { timeout: 5 * 60_000 }, async (t) => {
     page = await context.newPage();
     await page.addInitScript(() => { addEventListener('DOMContentLoaded', () => dispatchEvent(new PointerEvent('pointerdown'))); });
     await page.goto(`${site}/${g.id}/play/`);
-    await page.waitForFunction(async () => (await caches.keys()).filter((n) => n.startsWith('game-app-')).length === 1 && document.documentElement.dataset.build);
+    await waitUntil(page, async () => (await caches.keys()).filter((n) => n.startsWith('game-app-')).length === 1 && document.documentElement.dataset.build);
     await page.waitForTimeout(1500);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.build), 'two');
     await page.close();

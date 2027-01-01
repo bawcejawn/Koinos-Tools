@@ -24,6 +24,7 @@ import { MAINNET_CHAIN_ID, KOIN_MAINNET } from '../src/pocket.js';
 // The same link from a small example site (A Few Pools / Knode Games style): its own test, run with this file so
 // `npm run test:pocket-signer` covers it.
 import './example-site.part.js';
+import { waitUntil } from '../../kit/testing/wait-until.js';
 
 const SITE_DIR = fileURLToPath(new URL('../../../site/', import.meta.url));
 
@@ -273,7 +274,7 @@ test('Pocket Signer from the Connect wallet menu', { timeout: 5 * 60_000 }, asyn
     context.off('page', count);
     assert.equal(opened, 0, 'no new tab');
     assert.equal(await popup.isVisible('#wallet-card'), true, 'the key is still open');
-    await page.waitForFunction(async () => (await import('/assets/pocket-link.js')).pocketOpen(), null, { timeout: 10_000 });
+    await waitUntil(page, async () => (await import('/assets/pocket-link.js')).pocketOpen(), null, { timeout: 10_000 });
     const tx = await transfer(me.getAddress(), other, '7');
     await ask(tx);
     await popup.waitForSelector('#sign:not([disabled])');
