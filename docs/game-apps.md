@@ -36,7 +36,8 @@ So no new app file is needed when a game changes, only when `tools/game-apps/and
 - `site/assets/game-app.js` and `game-app.css` (on every play page; does nothing in a plain visit), `game-sw.js` (the copy on the phone),
   `game-get.js` and `game-get.css` (the "Get the app" page).
 - `tools/game-apps/android/`: a small app that shows the game from files on the phone. It asks for internet (new versions) and
-  vibration, nothing else, and opens every other link in the browser.
+  vibration, nothing else, and opens every other link in the browser. The screen stays on for three minutes after the last tap, so
+  a song's video can finish.
 - `npm run game-apps:android -- --try` builds files to try, signed with a throwaway key made on that
   computer (a try-out from another computer has to be removed from the phone first). `npm run test:game-apps`
   tests the browser side.

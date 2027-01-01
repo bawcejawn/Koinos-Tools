@@ -6,10 +6,13 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -29,6 +32,11 @@ import java.util.regex.Pattern;
  * (Copy.java), so it opens at once and without internet. Nothing else is ever shown here: any other link opens in the browser.
  */
 public class GameActivity extends Activity {
+  private static final int AWAKE_MS = 3 * 60000;
+  private final Handler later = new Handler(Looper.getMainLooper());
+  private final Runnable sleepy = new Runnable() {
+    @Override public void run() { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+  };
   private WebView web;
   private Copy copy;
   private String play;
@@ -91,9 +99,17 @@ public class GameActivity extends Activity {
     if (!to.equals(play) && web.getUrl() != null) web.loadUrl(to); // the games listen for a new dare
   }
 
+  /** The screen stays on for three minutes after the last tap: a song's video takes up to a minute and is lost if the phone goes dark. */
+  private void awake() {
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    later.removeCallbacks(sleepy);
+    later.postDelayed(sleepy, AWAKE_MS);
+  }
+  @Override public void onUserInteraction() { super.onUserInteraction(); awake(); }
+
   @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); awake(); }
+  @Override protected void onDestroy() { later.removeCallbacks(sleepy); web.destroy(); super.onDestroy(); }
   @Override public void onBackPressed() { moveTaskToBack(true); }
 
   /** What the page may ask of the phone (site/assets/game-app.js): the share sheet for words or a file, and to look for a new version. Nothing else. */

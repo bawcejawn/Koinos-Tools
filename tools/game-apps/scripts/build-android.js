@@ -16,9 +16,9 @@ import { newKey, signApk } from '../src/sign-apk.js';
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const SITE = new URL('../../../site/', import.meta.url);
 const ANDROID = '/usr/lib/android-sdk/platforms/android-23/android.jar';
-export const SHELL = { number: 2, version: '1.1' }; // raise both when android/ changes
+export const SHELL = { number: 3, version: '1.2' }; // raise both when android/ changes
 const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '' }; // nothing here needs the internet
-const OLDEST = 97; // the first Chrome (2022) that has everything the five games use
+const OLDEST = 99; // the first Chrome (2022) that has everything the five games use (roundRect came last)
 const run = (cmd, ...args) => execFileSync(cmd, args, { env, stdio: ['ignore', 'pipe', 'inherit'] });
 const xml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

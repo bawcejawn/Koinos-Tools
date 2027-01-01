@@ -86,8 +86,10 @@ test('the Android app: asks for nothing but internet and vibration, shows only t
   const manifest = read('tools/game-apps/android/AndroidManifest.xml');
   assert.deepEqual([...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map((m) => m[1]), ['android.permission.INTERNET', 'android.permission.VIBRATE']);
   assert.match(manifest, /usesCleartextTraffic="false"/);
+  assert.match(manifest, /windowSoftInputMode="adjustResize"/, 'the keyboard must not cover a box');
   const app = read('tools/game-apps/android/java/app/GameActivity.java');
   assert.equal(app.match(/@JavascriptInterface/g).length, 3);
+  assert.match(app, /onUserInteraction\(\)[^}]*awake\(\)/, 'the screen stays on while a video is made');
   assert.match(app, /setAllowFileAccess\(false\)/);
   assert.doesNotMatch(app, /setWebContentsDebuggingEnabled|setAllowUniversal|onReceivedSslError/);
   assert.match(HOME, /^https:\/\/[a-z0-9.-]+\/$/);
