@@ -25,6 +25,7 @@ The rules of the game live in `tools/<id>/src/<id>.js`, with no drawing and no c
 - **Today's board.** Opened without a dare, deal `boardOfDay()`, so people who type the address can compare scores.
 - **The next game.** Add your game to `GAMES` in the pull request that builds it: the card then links from game to game, never to the tools site.
 - **A brag without a tap.** `squares(part, '🟩')` makes five coloured squares for the words people send.
+- **"Get the app".** In a browser the card ends with a small link to this game's own `play/get/` page (`game-app.js`). Leave it there.
 - **As a phone app.** The app's copy of the page says where friends play: `<html data-dare-home="https://koinos-tools.pages.dev/<id>/play/">`.
   Dare links then use that address.
 - **Sound.** `note(step)` climbs a scale, `boom()`, `cheer()`, and `buzz(ms)` shakes the phone a little. Making your own: `sounds()` gives `{ audio, out }`.

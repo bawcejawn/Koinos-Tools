@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { filesOf, listOf } from '../src/files.js';
 import { GAMES, HOME } from '../src/games.js';
 import { fingerprint, newKey, signApk } from '../src/sign-apk.js';
+import { SIGNER, signAll } from '../src/sign.js';
 import { wanted } from '../scripts/pages.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -80,6 +81,36 @@ test('signing: a right signature over what is in the file, the same signer each 
   assert.match(fingerprint(key, 'Test'), /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   assert.throws(() => signApk(signed, key, 'Test'), /already signed/);
   assert.throws(() => signApk(Buffer.from('hello, this is not an app'), key, 'Test'));
+});
+
+test('the signing step: one key, made once and never shown; damaged files are refused before anything is signed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'game-sign-'));
+  const keys = join(dir, 'keys');
+  const list = (data) => writeFileSync(join(dir, 'unsigned.json'), JSON.stringify({ 'a-game.apk': createHash('sha256').update(data).digest('hex') }));
+  const said = [];
+  const go = () => signAll(dir, keys, (s) => said.push(s));
+  try {
+    writeFileSync(join(dir, 'a-game.apk'), emptyApk());
+    list(Buffer.from('something else'));
+    assert.throws(go, /damaged/);
+    assert.equal(existsSync(keys), false);
+    list(emptyApk());
+    const first = go();
+    const pem = readFileSync(join(keys, 'game-apps-key.pem'), 'utf8');
+    assert.match(said.join('\n'), /Your key was made just now/);
+    assert.deepEqual(readFileSync(join(dir, 'signed/a-game.apk')), signApk(emptyApk(), pem, SIGNER));
+    assert.equal(go(), first, 'the same key again');
+    assert.match(said.at(-1), /already had/);
+    assert.equal(readFileSync(join(keys, 'game-apps-key.pem'), 'utf8'), pem);
+    for (const secret of pem.split('\n').slice(1, 4)) assert.doesNotMatch(said.join('\n') + readFileSync(join(dir, 'signed/fingerprint.txt'), 'utf8'), new RegExp(secret.replace(/[+/]/g, '.')));
+    writeFileSync(join(keys, 'game-apps-key.pem'), 'broken');
+    assert.throws(go, /can't be used/);
+    assert.equal(readFileSync(join(keys, 'game-apps-key.pem'), 'utf8'), 'broken', 'left alone');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('every game\'s tool page leads to its "Get the app" page', () => {
+  for (const g of here) assert.match(read(`site/${g.id}/index.html`), /<a id="get-app" href="play\/get\/">Get the app<\/a>/, g.id);
 });
 
 test('the Android app: asks for nothing but internet and vibration, shows only the game, offers the page three things', () => {

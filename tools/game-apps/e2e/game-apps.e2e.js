@@ -150,6 +150,22 @@ test('games as phone apps', { timeout: 5 * 60_000 }, async (t) => {
     await context.close();
   });
 
+  await t.test('a plain visit: the card ends with "Get the app" for this same game, once; an installed game has none', async () => {
+    const card = () => { const over = document.getElementById('dare-over'); const c = document.createElement('div'); c.className = 'dare-card'; over.replaceChildren(c); over.hidden = false; };
+    for (const g of games) {
+      for (const app of [false, true]) {
+        const context = await browser.newContext(PHONE);
+        if (app) await context.addInitScript(asApp);
+        const page = await context.newPage();
+        await page.goto(`${site}/${g.id}/play/`);
+        for (let i = 0; i < 2; i += 1) { await page.evaluate(card); await page.evaluate(() => new Promise((r) => { setTimeout(r, 20); })); }
+        assert.deepEqual(await page.$$eval('.app-get', (a) => a.map((x) => [x.href, x.target])), app ? [] : [[`${site}/${g.id}/play/get/`, '_blank']], `${g.id} ${app}`);
+        assert.equal(await page.locator('.app-get').isVisible(), !app);
+        await context.close();
+      }
+    }
+  });
+
   await t.test('the "Get the app" page: iPhone taps, Android taps, in-app browsers, the install button', async () => {
     const open = async (userAgent, width = 390) => {
       const context = await browser.newContext({ ...PHONE, viewport: { width, height: 800 }, userAgent });
