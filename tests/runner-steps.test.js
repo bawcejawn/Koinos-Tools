@@ -3,7 +3,9 @@
 // `node <file> ...` command, and skips any other: the page then quietly keeps its old data. Table: docs/ops/data-refresh.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
@@ -24,4 +26,16 @@ test('docs/ops/data-refresh.md names every one of them', () => {
   const doc = readFileSync(new URL('docs/ops/data-refresh.md', root), 'utf8');
   const missing = RUNNER_STEPS.filter((n) => !['build:site', 'book:forward', 'ai-facts', 'token-list:same-names', 'new-on-koinos', 'search-previews'].includes(n) && !doc.includes(n));
   assert.deepEqual(missing, []);
+});
+
+test('no script or test takes .pathname of its own address as a file path: on Windows that gives "/C:/..." (use fileURLToPath)', () => {
+  const wrong = [];
+  for (const top of ['tests', 'scripts', 'tools']) {
+    const folder = fileURLToPath(new URL(`${top}/`, root));
+    for (const f of readdirSync(folder, { recursive: true })) {
+      if (!f.endsWith('.js') || /(^|[\\/])(node_modules|build|out)[\\/]/.test(f)) continue;
+      if (/new URL\([^\n]*import\.meta\.url\)\.pathname/.test(readFileSync(join(folder, f), 'utf8'))) wrong.push(`${top}/${f}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
 });

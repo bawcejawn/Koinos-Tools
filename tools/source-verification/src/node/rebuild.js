@@ -47,10 +47,12 @@ export function run(file, args, { cwd, timeoutMs = 60_000, log, env } = {}) {
 // address; those are refused.) Only the history is downloaded first; files come on checkout.
 export async function fetchSource(record, dir, { repoUrl = record.source.repo, runImpl = run } = {}) {
   mkdirSync(dir, { recursive: true });
-  // A fresh folder (so no hooks), no saved or typed passwords, symbolic links checked out as plain files.
+  // A fresh folder (so no hooks), no saved or typed passwords, symbolic links checked out as plain files,
+  // and the text byte for byte as published (Git for Windows would otherwise change every line ending).
   const git = (args, timeoutMs = LIMITS.gitMs) => runImpl('git', [
     '-c', 'core.symlinks=false', '-c', 'credential.helper=', '-c', 'core.askPass=',
-    '-c', 'advice.detachedHead=false', '-c', 'protocol.ext.allow=never', ...args,
+    '-c', 'advice.detachedHead=false', '-c', 'protocol.ext.allow=never',
+    '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', ...args,
   ], { cwd: dir, timeoutMs, env: GIT_ENV });
   const { commit } = record.source;
   await git(['init', '--quiet']);
