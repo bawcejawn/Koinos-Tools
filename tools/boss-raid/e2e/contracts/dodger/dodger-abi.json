@@ -1,0 +1,112 @@
+{
+  "methods": {
+    "dodge": {
+      "argument": "dodger.dodge_args",
+      "return": "dodger.empty_object",
+      "description": "Take the player's KOIN when this block would give less damage than at_least",
+      "entry_point": 2017528301,
+      "read_only": false,
+      "entry-point": "0x784109ed",
+      "read-only": false
+    },
+    "give_back": {
+      "argument": "dodger.give_back_args",
+      "return": "dodger.empty_object",
+      "description": "Give the KOIN back",
+      "entry_point": 1017387117,
+      "read_only": false,
+      "entry-point": "0x3ca4186d",
+      "read-only": false
+    }
+  },
+  "events": {},
+  "koilib_types": {
+    "nested": {
+      "dodger": {
+        "nested": {
+          "empty_object": {
+            "fields": {}
+          },
+          "dodge_args": {
+            "fields": {
+              "koin": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "player": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "aim_seed": {
+                "type": "bytes",
+                "id": 4,
+                "options": {
+                  "(btype)": "HEX"
+                }
+              },
+              "day": {
+                "type": "uint64",
+                "id": 5,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "max_hit": {
+                "type": "uint64",
+                "id": 6,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              },
+              "at_least": {
+                "type": "uint64",
+                "id": 7,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          },
+          "give_back_args": {
+            "fields": {
+              "koin": {
+                "type": "bytes",
+                "id": 1,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "player": {
+                "type": "bytes",
+                "id": 2,
+                "options": {
+                  "(btype)": "ADDRESS"
+                }
+              },
+              "amount": {
+                "type": "uint64",
+                "id": 3,
+                "options": {
+                  "jstype": "JS_STRING"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

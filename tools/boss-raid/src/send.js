@@ -7,7 +7,9 @@
 
 import { Contract, utils } from 'koilib';
 import { ADDRESS, checkNetwork, sha256Hex } from '../../escrow/src/escrow.js';
-import { signAndSend } from '../../kit/src/landed.js';
+import { describeError, signAndSend } from '../../kit/src/landed.js';
+import { getMana } from '../../koilib-fixes/src/index.js';
+import { decodeNonce, encodeNonce } from '../../fast-tx-research/src/back-to-back.js';
 import { formatUnits, parseUnits } from '../../kit/src/chain-read.js';
 import { BOSS_RAID_ABI } from './abi.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
@@ -67,7 +69,7 @@ export async function buildAimOperations(raid, player) {
   return clone([operation]);
 }
 
-/** Step 2 (the hit itself), for the player, in one of the STRIKE_BLOCKS blocks after the aim. */
+/** Step 2 (the hit itself), for the player: right after the aim, or a glancing blow up to STRIKE_BLOCKS blocks later. */
 export async function buildHitOperations(raid, player) {
   const { operation } = await raidContract(raid).functions.hit({ player }, { onlyOperation: true });
   return clone([operation]);
@@ -94,14 +96,117 @@ export function checkHit({ raid, me, player, today, height = 0, meHasCode = fals
   return 'aim';
 }
 
+/**
+ * The Mana a wallet needs free before it signs. Each transaction must carry a limit of min_rc, and the node still holds the
+ * aim's whole limit when the hit goes out right behind it: so twice min_rc for both steps, plus 5% to spare.
+ */
+export function manaForTurn(minRc, next) {
+  const m = BigInt(minRc);
+  return next === 'aim' ? (m * 21n) / 10n : m;
+}
+
+/** Throws a plain sentence when the wallet has too little Mana free for its next step(s); nothing is signed or sent. */
+export async function checkTurnMana({ provider, me, minRc, next }) {
+  const need = manaForTurn(minRc, next);
+  const { available } = await getMana(provider, me);
+  if (available < need) throw new Error(`This wallet has ${formatUnits(available, 8)} Mana free and needs ${formatUnits(need, 8)}${next === 'aim' ? ' (the aim and the hit each set some aside; far less is used)' : ''}. Mana comes from the KOIN you hold and refills by itself. Nothing was sent.`);
+}
+
 // ---------- sending ----------
 
+// The node that takes the hit can be a block behind the one that showed the aim, and then says no because it does not know
+// the aim yet. Nothing was taken in then, so the very same signed hit is offered again, for a few seconds.
+const NOT_YET = /aim first|too late|invalid account nonce|insufficient pending account resources/i;
+export function retryingProvider(provider, { tries = 8, pauseMs = 700 } = {}) {
+  const p = Object.create(provider);
+  p.sendTransaction = async (...args) => {
+    for (let i = 1; ; i += 1) {
+      try {
+        return await provider.sendTransaction(...args);
+      } catch (e) {
+        if (i >= tries || !NOT_YET.test(String(e?.message ?? e))) throw e;
+        await new Promise((ok) => setTimeout(ok, pauseMs));
+      }
+    }
+  };
+  return p;
+}
+
+// Sends the aim and resolves as soon as it reads back from the raid (every half second, so the hit can follow in the very
+// next block), not a block or two later when the usual wait notices it.
+async function sendAim(options, landed) {
+  let transactionId = '';
+  let sent = false;
+  const signer = {
+    ...options.signer,
+    getAddress: () => options.signer.getAddress(),
+    signTransaction: async (tx) => {
+      const signed = await options.signer.signTransaction(tx);
+      transactionId = (signed ?? tx).id;
+      return signed;
+    },
+  };
+  const whole = signAndSend({ ...options, signer, onStep: (s) => { if (s === 'wait') sent = true; options.onStep(s); } });
+  let over = false;
+  const seen = (async () => {
+    while (!over) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      if (sent && await landed().catch(() => false)) return;
+    }
+  })();
+  try {
+    await Promise.race([whole, seen]);
+  } finally {
+    over = true;
+    whole.catch(() => {}); // once the aim reads back, what the slower wait says no longer matters
+  }
+  return { transactionId };
+}
+
+// The node passed the transaction on but got no answer back: it may be in a block all the same.
+const NO_ANSWER = /deadline exceeded|timed? ?out|failed to fetch|load failed|networkerror/i;
+const FRESH_LOOK = 'Press Look in a minute to see the boss';
+
 /**
- * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (step 1, uses up
- * today's turn, no damage rolled), then, once the aim is in a block, the hit (step 2, the damage). The wallet asks
- * twice. If an aim is already waiting (a page reload), only the hit is sent. reader: createReader(...) from the kit
- * (same chain as provider). onStep also gets 'aim' and 'hit' before each wallet request.
- * Returns { transactionId, blockNumber, rcUsed, aim: { transactionId } | null, hit: { round, damage, slain, left }, player, raid }.
+ * What to say when a turn stops after something was handed to the node, or null when the error already says it right.
+ * phase: 'aim' or 'hit', the transaction being sent; step: that transaction's own last step; aimed: this turn's aim landed.
+ * "The hit did not land" is said only when the chain refused it. When nobody could say, neither do we.
+ */
+export function turnProblem(error, { phase, step, aimed = false, strikeBlocks = STRIKE_BLOCKS }) {
+  if (step !== 'send' && step !== 'wait') return null;
+  const text = String(error?.message ?? error);
+  const refused = Boolean(error?.revertedInBlock);
+  const unsure = !refused && (Boolean(error?.unconfirmed) || step === 'wait' || NO_ANSWER.test(text));
+  if (phase === 'aim') {
+    return unsure ? 'Your aim was sent, but the node did not confirm it, so the hit was not sent. Press Check before you sign again: it shows if the aim counted.' : null;
+  }
+  if (unsure) return error?.unconfirmed ? null : `Your hit was sent, but the node did not confirm it. It may have counted. ${FRESH_LOOK} before you try again.`;
+  if (!aimed) return null;
+  const why = !refused && NOT_YET.test(text) ? 'the node had not caught up with your aim' : describeError(error, step).replace(/\s*Nothing (new )?was sent\..*$/s, '').replace(/[.\s]+$/, '');
+  return `Your aim landed, but the hit did not: ${why}. Press Check before you sign again within ${strikeBlocks} blocks for a glancing blow.`;
+}
+
+/** Plain words for an error from sendHit. step: the last onStep() value. */
+export function describeHitError(error, step) {
+  return error?.saidPlainly ? error.message : describeError(error, step);
+}
+
+function sayPlainly(error, words) {
+  if (words) {
+    error.message = words;
+    error.saidPlainly = true;
+  }
+  return error;
+}
+
+/**
+ * Checks and sends today's hit for the signing wallet, in two transactions (audit AB-137): the aim (uses up today's turn,
+ * no damage rolled), then the hit. The hit keeps its roll only in the two blocks after the aim, so the wallet signs BOTH
+ * before anything is sent (first the hit, then the aim: a "no" to either sends nothing), the aim goes out, and the hit
+ * follows by itself the moment the aim is in a block. If an aim is already waiting (a page reload), only the hit is
+ * signed and sent: most likely a glancing blow. reader: createReader(...) from the kit (same chain as provider).
+ * onStep also gets 'hit' and 'aim' before each wallet request, and 'follow' when the hit goes out behind its aim.
+ * Returns { transactionId, blockNumber, rcUsed, aim: { transactionId } | null, hit: { round, damage, slain, left, glancing }, player, raid }.
  */
 export async function sendHit({ provider, reader, signer, raid, network, waitMs = 90_000, onStep = () => {} }) {
   if (!provider || !reader || !signer) throw new TypeError('provider, reader and signer are required');
@@ -118,18 +223,49 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
   const strikeBlocks = r.settings.strikeBlocks || STRIKE_BLOCKS;
   const next = checkHit({ raid: { address: raid, boss: r.boss, strikeBlocks }, me, player: before, today, height, meHasCode: (await reader.contractCode(me)).exists });
   // the raid refuses a transaction whose Mana limit is below its min_rc: ask for exactly that (only a limit; each step uses far less)
+  await checkTurnMana({ provider, me, minRc: r.settings.minRc, next });
+  const common = { provider, signer, chainId, network, payer: me, waitMs, rcLimit: r.settings.minRc };
   let aim = null;
-  if (next === 'aim') {
-    onStep('aim');
-    aim = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildAimOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
-    const aimed = await readPlayer(reader, raid, me);
-    if (!aimed.aimHeight) throw new Error(`The aim was sent (transaction ${aim.transactionId}) but does not read back yet. Open the page again and press Hit within ${strikeBlocks} blocks.`);
+  let hitStep = {};
+  let phase = 'hit';
+  let own = ''; // the last step of the transaction being sent
+  const follow = (s) => { own = s; onStep(s); };
+  const aimFirst = next === 'aim';
+  if (aimFirst) {
+    const nonce = await provider.getNextNonce(me);
+    hitStep = {
+      nonce: encodeNonce(decodeNonce(nonce) + 1n),
+      beforeSend: async () => {
+        onStep('aim');
+        phase = 'aim';
+        own = '';
+        aim = await sendAim({ ...common, operations: await buildAimOperations(raid, me), nonce, onStep: follow }, async () => {
+          // a NEW aim: one from a day whose hit was missed still reads back, with its old block
+          const p = await readPlayer(reader, raid, me);
+          return p.aimHeight > 0n && p.aims > before.aims && p.aimHeight !== before.aimHeight;
+        });
+        phase = 'hit';
+        own = '';
+        onStep('follow');
+      },
+    };
   }
   onStep('hit');
-  const sent = await signAndSend({ provider, signer, chainId, network, payer: me, operations: await buildHitOperations(raid, me), waitMs, onStep, rcLimit: r.settings.minRc });
+  let sent;
+  try {
+    sent = await signAndSend({ ...common, provider: aimFirst ? retryingProvider(provider) : provider, operations: await buildHitOperations(raid, me), onStep: follow, ...hitStep });
+  } catch (e) {
+    throw sayPlainly(e, turnProblem(e, { phase, step: own, aimed: Boolean(aim), strikeBlocks }));
+  }
   onStep('confirm');
-  const player = await readPlayer(reader, raid, me);
-  const after = await readRaid(reader, raid);
+  let player;
+  let after;
+  try {
+    player = await readPlayer(reader, raid, me);
+    after = await readRaid(reader, raid);
+  } catch (e) {
+    throw sayPlainly(e, `Your hit landed (transaction ${sent.transactionId}), but the boss could not be read just now. ${FRESH_LOOK}.`);
+  }
   // what this hit did: the hit event stored with its block (its round, and the block ids the damage came from);
   // if the node can't give it yet, the wallet's totals before and after (one hit a day, so nothing else changed them)
   let ev = null;
@@ -138,9 +274,9 @@ export async function sendHit({ provider, reader, signer, raid, network, waitMs 
     ev = await readHitEvent(reader, raid, sent.transactionId).catch(() => null);
   }
   const hit = ev
-    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, aimSeed: ev.aimSeed, day: ev.day }
-    : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null };
-  return { ...sent, aim: aim ? { transactionId: aim.transactionId } : null, hit, player, raid: after };
+    ? { round: ev.round, damage: ev.damage, slain: ev.slain, left: ev.left, seed: ev.seed, aimSeed: ev.aimSeed, day: ev.day, glancing: ev.glancing }
+    : { round: null, damage: player.damage - before.damage, slain: player.slain > before.slain, left: null, glancing: false };
+  return { ...sent, aim, hit, player, raid: after };
 }
 
 /**

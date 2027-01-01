@@ -34,3 +34,6 @@ export function buildShortDayRaid() {
 
 const ATTACKS = fileURLToPath(new URL('../../escrow/e2e/contracts/', import.meta.url));
 export const buildAttackContract = (name) => build(name, join(ATTACKS, name, 'assembly'));
+
+// The helper that tries to throw away bad rolls (contracts/dodger).
+export const buildDodger = () => build('dodger', fileURLToPath(new URL('./contracts/dodger/assembly/', import.meta.url)));

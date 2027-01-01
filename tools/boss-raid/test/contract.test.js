@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { filesFor } from '../../../scripts/contract-codegen.js';
 import * as messages from '../contract/messages.js';
 import { ENTRY, BOSS_RAID_ABI } from '../src/abi.js';
-import { DAY_MS, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
+import { DAY_MS, GLANCE, MAX_HEALTH, MIN_RC_FLOOR, STRIKE_BLOCKS, TEMPLATE, TEMPLATE_CODE, TEMPLATE_SHA256, TOP_SIZE } from '../src/boss-raid.js';
 
 const here = new URL('../contract/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), 'utf8');
@@ -41,6 +41,8 @@ test('the reader accepts exactly the build CI makes, and its numbers match the c
   assert.match(src, new RegExp(`const MAX_HEALTH: u64 = ${MAX_HEALTH};`));
   assert.match(src, new RegExp(`const MIN_RC_FLOOR: u64 = ${MIN_RC_FLOOR};`));
   assert.match(src, new RegExp(`export const STRIKE_BLOCKS: u64 = ${STRIKE_BLOCKS};`));
+  assert.match(src, new RegExp(`export const GLANCE: u64 = ${GLANCE};`));
+  assert.ok(!TEMPLATE_CODE['07ddb24b12e94a647d6c1e3d8af474b1eb68620d4b22ef507b432942066f095b'], 'build /3 (a new roll in every block) is not accepted');
   assert.ok(!TEMPLATE_CODE['9c9f7d271bb5510d0d1634d2299fe167a3cd647c4c0908ebdcf28e5d28801752'], 'the one-step build /1 (AB-137) is not accepted');
 });
 
@@ -114,7 +116,13 @@ test('the damage: from the aim\'s and the hit\'s block ids, the wallet and the d
   assert.match(src, /digest\.length == 34 && digest\[0\] == 0x12 && digest\[1\] == 0x20/);
   assert.match(src, /return \(n % maxHit\) \+ 1;/);
   assert.match(src, /const id = System\.getHeadInfo\(\)\.head_topology!\.id;/);
-  assert.match(body('hit'), /both\.set\(aimSeed, 0\);\s*both\.set\(seed, aimSeed\.length\);\s*let dmg = rollDamage\(both, args\.player, day, s\.max_hit\);/);
+  assert.match(body('hit'), /both\.set\(aimSeed, 0\);\s*both\.set\(seed, aimSeed\.length\);\s*dmg = rollDamage\(both, args\.player, day, s\.max_hit\);/);
+  // one roll per aim: only the block right after the aim sets it, never the block the hit happens to land in
+  assert.match(body('hit'), /const seed = this\._idOf\(p\.aim_height \+ 1\);/);
+  assert.doesNotMatch(body('hit'), /_blockId\(/);
+  const idOf = src.slice(src.indexOf('  _idOf('), src.indexOf('\n  }\n', src.indexOf('  _idOf(')));
+  assert.match(idOf, /if \(top\.height == height\) return top\.id;\s*if \(top\.height == height \+ 1\) return top\.previous;\s*return new Uint8Array\(0\);/);
+  assert.match(body('hit'), /const glancing = seed\.length == 0;[\s\S]*if \(glancing\) \{\s*dmg = s\.max_hit \/ GLANCE;\s*if \(dmg == 0\) dmg = 1;/);
   assert.match(body('aim'), /p\.aim_seed = seed;/);
 });
 
