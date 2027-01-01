@@ -114,7 +114,8 @@ this" shows one entry per family. Put a new tool in a family when it overlaps on
 
 Games you send to a friend (Dot Domino and its sisters, Carl 2026-12-31: "instant viral play") have two pages: the usual tool page, and the game
 alone at `site/<id>/play/`, full screen with no header, wallet or crypto words; dare links open that one. They share `site/assets/dare.js` and
-`dare.css`; the rules are in `docs/dare-games.md` (`tests/dare.test.js`). No play counter until Carl says yes.
+`dare.css`; the rules are in `docs/dare-games.md` (`tests/dare.test.js`). Each is also a phone app (Carl 2026-12-31): own icon, works offline,
+takes a new version by itself after a publish. How: `docs/game-apps.md`; after changing a game's play page run `npm run game-apps:pages`. No play counter until Carl says yes.
 
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
 a beginner would use goes live, add a page for it to `site/book/chapters.js` in the same pull request, ideally with
@@ -449,8 +450,6 @@ npm run test:wallet-profile # Wallet profile: the page in a browser, with a pret
 npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
 npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
-npm run test:copy-my-shot # Copy My Shot in a browser: a shot, a dare link both ways, points, today's shot, every court, keyboard, 320 pixels wide, nothing read from outside; the same path as in Node (needs Playwright's Chromium)
-npm run test:add-a-beat # Add a Beat in a browser: tap a layer, pass the song on by link, a full song, picking a song, listening and mixing, signing, undo, a phone with late sound, fever, a held pad, the saved video, sound off, and how loud every sound is (needs Playwright's Chromium)
 npm run build:dig-game-contract # build The Big Dig's token (used by test:dig-game and the Pages build)
 npm run dig-game      # The Big Dig on this computer: a local test chain, the token, five checkers and the shared world (needs Docker)
 npm run dig-game:load -- 1000 # how many players one game server carries, on a local chain (needs Docker)
@@ -458,6 +457,11 @@ npm run test:dig-game # The Big Dig end to end: token, curve, checkers, attacks,
 npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
 npm run test:gem-minute # Gem Minute in a browser: a whole game by touch, a dare link both ways, the keyboard, 320 pixels wide, less motion, nothing read from outside (needs Playwright's Chromium)
 npm run test:think-alike # Think Alike in a browser: ten picks, a friend's answer, the result sent back, pass the phone, too slow, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
+npm run test:copy-my-shot # Copy My Shot in a browser: a shot, a dare link both ways, points, today's shot, every court, keyboard, 320 pixels wide, nothing read from outside; the same path as in Node (needs Playwright's Chromium)
+npm run test:add-a-beat # Add a Beat in a browser: tap a layer, pass the song on by link, a full song, picking a song, listening and mixing, signing, undo, a phone with late sound, fever, a held pad, the saved video, sound off, and how loud every sound is (needs Playwright's Chromium)
+npm run game-apps:pages # the phone-app parts of every full-screen game: tags, app details, worker, "Get the app" page (`-- --check` only looks)
+npm run game-apps:android # every game's Android app file, unsigned, into tools/game-apps/out/ (`-- --try`: signed with a throwaway key, to try on a phone; needs Ubuntu's Android tools)
+npm run test:game-apps # games as phone apps in a browser: installable, offline, a new version taken by itself, the "Get the app" page (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
