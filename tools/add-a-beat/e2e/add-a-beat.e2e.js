@@ -283,6 +283,20 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await pad(page, 1).tap();
       await page.tap('#done');
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      // A short phone: its keyboard leaves a page wider than tall, and the card must stay where it is until the phone is really turned.
+      const beside = () => page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r(document.body.classList.contains('beside')))); }));
+      const turned = async (width, height) => { await page.setViewportSize({ width, height }); return beside(); };
+      assert.equal(await turned(360, 560), false);
+      await page.tap('#by');
+      assert.equal(await turned(360, 300), false, 'typing keeps the page upright');
+      assert.equal((await page.locator('.dare-over').boundingBox()).width, 360);
+      await page.evaluate(() => document.activeElement.blur());
+      assert.equal(await beside(), false, 'still upright while the keyboard goes away');
+      assert.equal(await turned(360, 340), false);
+      assert.equal(await turned(360, 560), false);
+      await page.tap('#by');
+      assert.equal(await turned(640, 280), true, 'a phone turned on its side');
+      assert.equal(await turned(360, 560), false);
       await page.fill('#by', 'Zoë 7');
       const mineNow = await sent(page);
       assert.deepEqual(mineNow.song.layers.map((l) => l.by), ['carl', undefined, 'mia', 'zoe']);
@@ -414,6 +428,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForFunction(() => /in the song/.test(document.querySelector('#turn').textContent));
       for (const [width, height] of [[320, 568], [844, 390], [1280, 720]]) {
         await page.setViewportSize({ width, height });
+        await page.waitForFunction((side) => document.body.classList.contains('beside') === side, width >= height); // set in the next picture
         for (const id of ['#pads button', '#done', '#dare-mute']) {
           const b = await page.locator(id).first().boundingBox();
           assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height && b.height >= 40, `${id} at ${width}x${height}: ${JSON.stringify(b)}`);

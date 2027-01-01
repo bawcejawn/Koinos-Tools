@@ -473,11 +473,20 @@ const look = { field: '#b8432b', deep: '#8c2d1a' };
 let mouth = 0;
 let hop = 0;
 
+let seen = { w: 0, h: 0, beside: false };
+/** Record beside the buttons on a wide page, above them on a tall one. A phone's keyboard takes height only: that never turns an upright page. */
+function sideways(w, h) {
+  if (w === seen.w && h === seen.h) return seen.beside;
+  const keyboard = w === seen.w && !seen.beside && (h > seen.h || document.activeElement?.id === 'by');
+  seen = { w, h, beside: !keyboard && w >= h };
+  document.body.classList.toggle('beside', seen.beside);
+  return seen.beside;
+}
 function size() {
   const d = Math.min(devicePixelRatio || 1, 2);
   const w = innerWidth; const h = innerHeight;
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-  const beside = w >= h;
+  const beside = sideways(w, h);
   const top = 56;
   const box = beside ? { x: 0, w: w / 2, h: h - top - 16 } : { x: 0, w, h: h * (parade?.done ? 1 : 0.5) - top - 12 }; // the big moment has the page to itself
   view = { d, w, h, x: box.x + box.w / 2, y: top + box.h / 2, r: Math.max(40, Math.min(box.w - 24, box.h) / 2) };
@@ -581,7 +590,7 @@ function record(g, { x, y, r }, at) {
     g.globalAlpha = 1;
   }
   // the needle
-  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 2.5, y - R - 6, 5, R * 0.62 + 6, 3); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y - R - 3.5); g.lineTo(x, y - R * 0.38 - 2.5); g.stroke();
   // the label in the middle, with a face that sings
   const f = r * 0.35 * (1 + hop * 0.08);
   disc(x, y, f, '#fff4dc');

@@ -85,15 +85,14 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
 .dare-status { margin: 6px 0 0 }
 .dare-more { padding: 4px }
 
-@media (min-aspect-ratio: 1/1) {
-  main { inset: 0 0 0 50%; height: auto; align-items: center; padding: 60px 24px 20px }
-  #play { height: min(100%, 520px) }
-  .dare-over { left: 50% }
-  .dare-card { margin: auto }
-  #cheer { right: 50% }
-}
-@media (max-height: 640px) and (max-aspect-ratio: 1/1) {
-  .loud { margin-bottom: 6px; font-size: 15px; padding: 4px 14px } h1 { font-size: 36px } #lead { font-size: 16px; margin: 4px auto 8px } #pick { margin-bottom: 8px } .face { height: 28px } #pads button { font-size: 17px; border-radius: 18px }
+/* a wide page: app.js says when, because a phone's keyboard makes an upright page look wide */
+:where(.beside) main { inset: 0 0 0 50%; height: auto; align-items: center; padding: 60px 24px 20px }
+:where(.beside) #play { height: min(100%, 520px) }
+:where(.beside) .dare-over { left: 50% }
+:where(.beside) .dare-card { margin: auto }
+:where(.beside) #cheer { right: 50% }
+@media (max-height: 640px) {
+  :where(body:not(.beside)) .loud { margin-bottom: 6px; font-size: 15px; padding: 4px 14px } :where(body:not(.beside)) h1 { font-size: 36px } :where(body:not(.beside)) #lead { font-size: 16px; margin: 4px auto 8px } :where(body:not(.beside)) #pick { margin-bottom: 8px } :where(body:not(.beside)) .face { height: 28px } :where(body:not(.beside)) #pads button { font-size: 17px; border-radius: 18px }
 }
 @media (max-height: 460px) { main { padding-top: 12px } .face { display: none } }
 @media (prefers-reduced-motion: reduce) { #cheer.go, #pads button { animation: none !important } #cheer.go { opacity: 1 } }
