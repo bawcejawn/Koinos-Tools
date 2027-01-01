@@ -238,6 +238,7 @@ function notReadBack(action, id, cause) {
       : `The refund went through (transaction ${id}), but the lock could not be read back yet. Open the swap again in a minute to see it.`;
   const error = new Error(words, { cause });
   error.unconfirmed = true; // describeError shows these words as they are
+  error.landed = true; // its block kept it: only the reading failed (a plain `unconfirmed` may or may not have worked)
   error.transactionId = id;
   return error;
 }
@@ -253,7 +254,7 @@ function notReadBack(action, id, cause) {
  * fees: { feeTo, feeBps, caps, tokens } the site publishes, for a lock contract that takes a fee (readKoinosHtlc, AB-186).
  * lockRules: { swaps, deployments, templateCode } for tests only.
  * Returns { transactionId, blockNumber, rcUsed, lock }. Sent and kept by its block, but the lock could not be read back: an
- * error with `unconfirmed` and `transactionId`, whose words say that it worked.
+ * error with `unconfirmed`, `landed` and `transactionId`, whose words say that it worked.
  */
 export async function sendKoinosAction({ provider, nodeUrl, signer, htlc, action, args, id, secret, to, chain = TEST_CHAIN, check = () => {}, waitMs = 90_000, onStep = () => {}, lockRules = {}, fees }) {
   const network = chain?.network;

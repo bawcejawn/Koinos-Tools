@@ -89,7 +89,7 @@ for (const after of ['timeout', 'behind']) {
     const { e, provider, steps } = await send({ after });
     assert.equal(provider.sent.length, 1, 'exactly one transaction');
     assert.equal(steps.at(-1), 'confirm');
-    assert.deepEqual([e.unconfirmed, e.transactionId], [true, provider.sent[0]]);
+    assert.deepEqual([e.unconfirmed, e.landed, e.transactionId], [true, true, provider.sent[0]]);
     for (const step of ['sign', 'wait', 'confirm']) {
       const said = describeError(e, step);
       assert.ok(said.startsWith(`Your lock was made (transaction ${provider.sent[0]})`), said);
@@ -118,12 +118,16 @@ test('a lock its block refused still says it failed, with the reason', async () 
 test('the page keeps an offer as soon as its lock left the wallet, and can look for the lock again', () => {
   const app = readFileSync(new URL('../../../site/cross-chain-swap/app.js', import.meta.url), 'utf8');
   const make = app.slice(app.indexOf("$('make').addEventListener"), app.indexOf('function offerLocked('));
-  assert.match(make, /\(x\) => \{ at = x; step\(x\); \}, lockSent\)/, 'the real step and the sent note go along with the lock');
+  assert.match(make, /\(x\) => \{ at = x; if \(x === 'send'\) lockSent\(\); step\(x\); \}, lockSent\)/, 'the real step and the sent note go along with the lock');
   assert.match(make, /describeError\(e, at\)/);
-  assert.match(make, /if \(e\?\.revertedInBlock\) \{ state\.unread\.delete\(hashlock\); forgetNote\(hashlock\); \}/);
+  assert.match(make, /if \(e\?\.revertedInBlock \|\| \(at === 'send' && !e\?\.unconfirmed\)\) \{ state\.unread\.delete\(hashlock\); forgetNote\(hashlock\); \}/);
   const find = app.slice(app.indexOf('async function findMakerLock('), app.indexOf('// The swap backup: shown as text'));
   assert.ok(find.indexOf('checkContract(') < find.indexOf('findMyLock('), 'only a genuine lock contract is asked');
   for (const k of ['receiver, terms.takerReceive', 'token, terms.give.token', 'lock.amount) !== terms.give.amount']) assert.ok(find.includes(k), k);
+  // the offer link is made from the backup, never from a note another page could have changed
+  assert.match(app, /offerLocked\(own, lock\)/);
+  assert.match(app, /rememberLock\(own, lock\)/);
+  assert.ok(make.indexOf('if (unreadOffers().length)') < make.indexOf('newSecret()'), 'no second lock while one is unread');
   // EVM: the same words when the lock's own read fails
   assert.match(app, /Your lock was made \(lock \$\{id\}, transaction \$\{r\.hash\}\)[^\n]*Don't send it again[^\n]*unconfirmed: true/);
 });
