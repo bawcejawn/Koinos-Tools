@@ -45,7 +45,7 @@ export const TOPICS = {
   ],
   games: [
     { id: 'games', label: 'New every day', ids: ['word-of-the-block', 'trivia-daily', 'koin-clicker', 'streak-garden'] },
-    { id: 'dares', label: 'Dare a friend', ids: ['dot-domino', 'gem-minute', 'think-alike'] },
+    { id: 'dares', label: 'Dare a friend', ids: ['dot-domino', 'gem-minute', 'think-alike', 'copy-my-shot'] },
     { id: 'more-games', label: 'Any time', ids: ['spot-the-fake', 'scavenger-hunt', 'weekly-challenge', 'boss-raid', 'egg-hunt'] },
   ],
   learn: [

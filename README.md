@@ -198,6 +198,9 @@ already has, and link to it or build on it rather than copy it.
 | 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/think-alike/), [code](tools/think-alike/) | Play | tool | live |
 | 165 | 174 | Copy My Shot: flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up. | Play | tool | planned |
 | 166 | 175 | Gem Minute: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/gem-minute/), [code](tools/gem-minute/) | Play | tool | live |
+| 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. | Play | tool | planned |
+| 165 | 174 | Copy My Shot: flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/copy-my-shot/), [code](tools/copy-my-shot/) | Play | tool | live |
+| 166 | 175 | Gem Minute: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. | Play | tool | planned |
 | 167 | 176 | Add a Beat: tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up. | Play | tool | planned |
 
 ### Build order
@@ -207,7 +210,6 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 above; their numbers stay): the work now is making every tool that is left work fully,
 including the contracts they need on mainnet. On 2026-12-31 he picked these games to build next:
 
-1. 🏀 Copy My Shot (#174)
 3. 🥁 Add a Beat (#176)
 
 The same list drives the website and its [table of contents](https://koinos-tools.pages.dev/contents/): it lives in [`site/tools.json`](site/tools.json), and a test

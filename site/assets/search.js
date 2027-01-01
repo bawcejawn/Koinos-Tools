@@ -103,6 +103,7 @@ export const WORDS = Object.freeze({
   'dot-domino': 'chain pop game one tap dots bubbles chain reaction challenge dare a friend beat my score fun',
   'gem-minute': 'merge game gems jewels diamond drop match join puzzle 60 seconds one minute challenge dare a friend beat my score fun',
   'think-alike': 'think alike game this or that would you rather quiz compatibility test match with a friend couple best friend pick fun',
+  'copy-my-shot': 'copy my shot game trick shot ball hoop basketball bounce horse challenge dare a friend fun',
 });
 
 // Little words that say nothing about which tool ("koinos" is in every one).

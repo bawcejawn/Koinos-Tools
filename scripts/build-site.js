@@ -134,6 +134,7 @@ export const TOOL_SOURCES = [
   'tools/dot-domino/src',
   'tools/gem-minute/src',
   'tools/think-alike/src',
+  'tools/copy-my-shot/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

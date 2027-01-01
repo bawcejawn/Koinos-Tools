@@ -4,7 +4,12 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
+<<<<<<< HEAD
     "copy-my-shot",
+=======
+    "think-alike",
+    "gem-minute",
+>>>>>>> origin/claude/project-thread-d7mp4t
     "add-a-beat"
   ],
   "tools": [
@@ -2026,9 +2031,9 @@
       "tagline": "Make a trick shot, then dare a friend to copy it",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up.",
-      "page": null
+      "page": "copy-my-shot"
     },
     {
       "id": "gem-minute",

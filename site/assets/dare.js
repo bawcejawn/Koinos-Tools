@@ -180,6 +180,7 @@ export const GAMES = [
   ['dot-domino', 'Dot Domino'],
   ['gem-minute', 'Gem Minute'],
   ['think-alike', 'Think Alike'],
+  ['copy-my-shot', 'Copy My Shot'],
 ];
 /** The game after this one: [folder, name], or null when there is no other. */
 export function nextGame(id, games = GAMES) {
