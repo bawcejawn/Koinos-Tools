@@ -61,7 +61,7 @@
       "kind": "bridge",
       "about": "Bridged coins from other chains: vETH, vUSDT and vUSDC.",
       "sites": ["https://vortexbridge.io"],
-      "warning": "do not use it now: the bridge was hacked on December 10, 2026 and has been paused since December 12. koinos.io says not to use Vortex and not to buy vKOIN.",
+      "warning": "do not use it for now: the bridge was hacked on December 10, 2026 and has been paused since December 12. koinos.io says not to use Vortex and not to buy vKOIN.",
       "tokens": ["vETH", "vUSDT", "vUSDC"],
       "source": "the verified token list"
     },

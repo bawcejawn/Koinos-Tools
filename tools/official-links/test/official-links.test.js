@@ -128,11 +128,11 @@ test('a reported scam site is a danger, also under its own name parts; a project
 
 test('the real site of a hacked, paused project is a warning with the reason, never a plain "real site"', () => {
   const vortex = dir.projects.find((p) => p.id === 'vortex');
-  assert.match(vortex.warning, /do not use it now.*hacked on December 10, 2026/);
+  assert.match(vortex.warning, /do not use it for now.*hacked on December 10, 2026/);
   for (const link of ['https://vortexbridge.io', 'vortexbridge.io/bridge']) {
     const r = checkLink(link, dir);
     assert.equal(r.level, 'warning', link);
-    assert.match(r.text, /real site, but do not use it now/);
+    assert.match(r.text, /real site, but do not use it for now/);
   }
   assert.equal(checkLink('https://afewpools.com', dir).level, 'official');
   for (const warning of ['', 5, 'x'.repeat(301)]) assert.match(validateDirectory({ ...dir, projects: [{ ...vortex, warning }] }).join(), /bad warning/);
