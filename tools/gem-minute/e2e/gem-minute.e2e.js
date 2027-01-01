@@ -61,7 +61,7 @@ test('gem-minute', { timeout: 5 * 60_000, concurrency: true }, async (t) => {
     const score = await number(page);
     assert.ok(score > 500, String(score));
     assert.equal(await page.textContent('#dare-result'), 'Your best yet!');
-    assert.match(await page.textContent('.dare-rows'), / to .*Biggest gem.*Longest chain/, 'the next rank, the biggest gem and the longest chain');
+    assert.match(await page.textContent('.dare-rows'), /(?: to |Top rank!).*Biggest gem.*Longest chain/, 'the next rank (a lucky game reaches the top one), the biggest gem and the longest chain');
     await page.evaluate(() => { navigator.share = undefined; });
     await page.click('#dare-send');
     await page.waitForFunction(() => /Copied/.test(document.querySelector('#dare-status').textContent));
