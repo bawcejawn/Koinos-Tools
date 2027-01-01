@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInLanes } from './lanes.js';
+import { droppedLoadsEnv } from './dropped-loads.js';
 import { pretendEnv } from './pretend-time.js';
 import { explainFailures } from './failures.js';
 
@@ -53,9 +54,21 @@ export function usesChain(scripts, name, read = readRepo) {
 
 /**
  * True when a run failed because another lane's Docker started or stopped a network while a page was loading: Chromium
- * then drops every open request (ERR_NETWORK_CHANGED). Only this cause gets a second run, alone, and the summary says so.
+ * then drops every open request (ERR_NETWORK_CHANGED, named in the log by dropped-loads.js). Only this cause gets a second run, alone, and the summary says so.
  */
 export const networkChanged = (text) => /ERR_NETWORK_CHANGED/.test(text);
+
+/**
+ * Scripts that run a chain and a page side by side: their own Docker network would drop the page's files. They need
+ * --test-concurrency=1 (tests/full-check.test.js checks there are none).
+ */
+export function chainBesidePage(scripts, read = readRepo) {
+  return Object.keys(scripts).filter((n) => n.startsWith('test:') && (scripts[n].match(/node --test [^&]*/g) ?? []).some((run) => {
+    const files = filesOf({ run }, 'run').map(read);
+    return files.length > 1 && !run.includes('--test-concurrency=1')
+      && files.some((f) => /from '[^']*local-chain\/src/.test(f)) && files.some((f) => /\bchromium\b/.test(f));
+  }));
+}
 
 /** Which npm scripts to run, in order. */
 export function planRuns(scripts, { only = [], from = '' } = {}) {
@@ -176,7 +189,7 @@ async function main() {
   const work = async (name, cwd, { alone = opts.jobs === 1 } = {}) => {
     const t0 = Date.now();
     if (opts.jobs === 1) process.stdout.write(`[${results.length + 1}/${runs.length}] ${name} ... `);
-    const r = await runOne(name, `${dir}${name.replace(/[^a-z0-9-]/gi, '_')}.log`, { cwd, env });
+    const r = await runOne(name, `${dir}${name.replace(/[^a-z0-9-]/gi, '_')}.log`, { cwd, env: alone ? env : droppedLoadsEnv(env) });
     const ms = Date.now() - t0;
     if (!r.ok && !alone && networkChanged(r.text)) {
       again.push(name);

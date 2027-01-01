@@ -224,13 +224,19 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
     const landed = async () => {
       for (const until = Date.now() + 60_000; await balance(newcomer) === 0n && Date.now() < until;) await new Promise((done) => { setTimeout(done, 500); });
     };
-    let answerLost = false;
+    const toNode = (body) => fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    let held = '';
+    let claimCame = false;
+    let timeRefused = 0;
     await page.route(`${PAGE_NODE}/**`, async (route) => {
       const sent = JSON.parse(route.request().postData());
       // the worst moment: the page has read the gift (not claimed yet), then the claim's block comes, then it asks if the key was used
-      if (answerLost && sent.method === 'chain.get_account_nonce') await landed();
-      const res = await fetch(nodeUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
-      if (lost && sent.method === 'chain.submit_transaction' && sent.params.broadcast !== false) { answerLost = true; return route.abort(); } // the chain has it
+      if (held && sent.method === 'chain.get_account_nonce') { const body = held; held = ''; await toNode(body); await landed(); claimCame = true; }
+      // and then the node no longer tells the time: the gift stays on screen all the same
+      if (claimCame && sent.method === 'chain.get_head_info') { timeRefused += 1; return route.abort(); }
+      // the claim is on its way, but its answer got lost: it reaches the chain at the worst moment (above), the same every run
+      if (lost && sent.method === 'chain.submit_transaction' && sent.params.broadcast !== false) { held = route.request().postData(); return route.abort(); }
+      const res = await toNode(route.request().postData());
       return route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await res.text() });
     });
     // no Kondor at all on this computer
@@ -247,6 +253,7 @@ export async function pageTests(t, { chain, nodeUrl, G, KOIN, alice, bob }) {
       assert.doesNotMatch(await page.textContent('#open-status'), /Nothing was sent/);
       // no second press: the page read the gift again by itself, and never says a claim that worked did not go through
       await page.waitForFunction((to) => document.getElementById('gift-box').textContent.includes(`went to ${to}`), newcomer, { timeout: 90_000 });
+      assert.ok(timeRefused > 0, 'the second look at the time failed');
       assert.equal(await page.isDisabled('#claim'), true);
       assert.doesNotMatch(await page.textContent('#claim-how'), /did not go through/);
     } else await status(page, 'open-status', /Claimed!/);
