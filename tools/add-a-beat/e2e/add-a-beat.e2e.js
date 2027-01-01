@@ -15,6 +15,9 @@ const PHONE = { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile:
 const simple = (inst) => [0, 6, 12, 20].reduce((l, s, i) => addTap(l, s, i), emptyLayer(inst));
 const songOf = (n) => INSTRUMENTS.slice(0, n).reduce((s, _, i) => withLayer(s, simple(i)), newSong(0, 42)); // 42: a song that asks for the instruments in their usual order
 
+/** Every link that is not this game's own small "Get the app", which opens beside the song (Carl, 2026-12-31: nothing leads to another game). */
+const onlyOwnApp = (links) => links.filter((a) => a.target !== '_blank' || !a.href.endsWith('/add-a-beat/play/get/')).map((a) => a.href);
+
 test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
   buildSite();
@@ -75,7 +78,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.match(await page.textContent('#turn'), /in the song/);
       await page.waitForSelector('.dare-card', { timeout: 40_000 }); // no Done: the turn ends on its own
       assert.match(await page.textContent('.dare-card'), /Your Drums are in\. 5 more to go\./);
-      assert.equal(await page.locator('a').count(), 0, 'no link leads away from the song');
+      assert.deepEqual(await page.$$eval('a', onlyOwnApp), [], 'no link leads away from the song');
       const first = await sent(page);
       assert.match(first.text, /has 1 of 6 parts\. I did the Drums\. You’re next: http/);
       assert.equal(first.song.layers.length, 1);
@@ -150,7 +153,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Voices!', null, { timeout: 15_000 });
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
       assert.match(await page.textContent('.dare-card'), /finished/);
-      assert.equal(await page.locator('a').count(), 0, 'nor from a finished one');
+      assert.deepEqual(await page.$$eval('a', onlyOwnApp), [], 'nor from a finished one');
       const done = await sent(page);
       assert.match(done.text, /is finished/);
       await close();

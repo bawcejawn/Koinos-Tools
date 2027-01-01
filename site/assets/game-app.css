@@ -1,3 +1,6 @@
+/* In a plain visit: "Get the app", last on the result card. */
+.app-get { display: block; width: fit-content; margin: 0 auto; padding: 10px; color: inherit; }
+.app-get:focus-visible { outline: 4px solid #1c8f88; outline-offset: 2px; }
 /* The "Update" button of a game opened as a phone app (game-app.js), next to the sound button of dare.css, or last on the result card. */
 .app-update { position: fixed; right: 62px; top: 8px; z-index: 1; display: flex; align-items: center; height: 46px; padding: 11px; border: 0; border-radius: 999px;
   background: rgb(0 0 0 / .25); color: #fff; font: 700 1rem/1 Rubik, system-ui, sans-serif; cursor: pointer; }

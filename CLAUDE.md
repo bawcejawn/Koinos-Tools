@@ -460,7 +460,7 @@ npm run test:think-alike # Think Alike in a browser: ten picks, a friend's answe
 npm run test:copy-my-shot # Copy My Shot in a browser: a shot, a dare link both ways, points, today's shot, every court, keyboard, 320 pixels wide, nothing read from outside; the same path as in Node (needs Playwright's Chromium)
 npm run test:add-a-beat # Add a Beat in a browser: tap a layer, pass the song on by link, a full song, picking a song, listening and mixing, signing, undo, a phone with late sound, fever, a held pad, the saved video, sound off, and how loud every sound is (needs Playwright's Chromium)
 npm run game-apps:pages # the phone-app parts of every full-screen game: tags, app details, worker, "Get the app" page (`-- --check` only looks)
-npm run game-apps:android # every game's Android app file, unsigned, into tools/game-apps/out/ (`-- --try`: signed with a throwaway key, to try on a phone; needs Ubuntu's Android tools)
+npm run game-apps:android # every game's Android app file, unsigned, into tools/game-apps/out/ (`-- --try`: signed with a throwaway key, to try on a phone; `-- --for-signing`: the folder Carl signs on his PC; needs Ubuntu's Android tools)
 npm run test:game-apps # games as phone apps in a browser: installable, offline, a new version taken by itself, the "Get the app" page (needs Playwright's Chromium)
 ```
 

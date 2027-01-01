@@ -3,11 +3,13 @@
 // npm run game-apps:android            unsigned files
 // npm run game-apps:android -- --try   signed with a throwaway key, under a ".tryout" name, to try on a phone. The key is
 //   made on first use and kept in this computer's home folder, never in the repo, so a newer try-out goes over the older one
+// npm run game-apps:android -- --for-signing   a folder with unsigned files and the signing step for Carl's PC (src/sign.js)
 // The game inside updates itself from the site, so a new app file is needed only when android/ or an icon changes.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listOf } from '../src/files.js';
 import { GAMES, HOME } from '../src/games.js';
@@ -59,7 +61,15 @@ function tryoutKey() {
 const light = (hex) => { const [r, g, b] = hex.match(/\w\w/g).map((x) => parseInt(x, 16)); return r * 0.3 + g * 0.59 + b * 0.11 > 150; };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const out = join(HERE, 'out');
+  const forSigning = process.argv.includes('--for-signing');
+  const out = join(HERE, forSigning ? 'out/game-signing' : 'out');
+  if (forSigning) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  for (const g of GAMES.filter((x) => existsSync(new URL(`${x.id}/play/index.html`, SITE)))) console.log(buildApk(g, out, { tryout: process.argv.includes('--try') }));
+  const files = GAMES.filter((x) => existsSync(new URL(`${x.id}/play/index.html`, SITE))).map((g) => buildApk(g, out, { tryout: process.argv.includes('--try') && !forSigning }));
+  if (forSigning) {
+    writeFileSync(join(out, 'unsigned.json'), JSON.stringify(Object.fromEntries(files.map((f) => [basename(f), createHash('sha256').update(readFileSync(f)).digest('hex')])), null, 2));
+    writeFileSync(join(out, 'package.json'), '{ "type": "module" }\n');
+    for (const f of ['sign.js', 'sign-apk.js']) cpSync(join(HERE, 'src', f), join(out, f));
+  }
+  for (const f of files) console.log(f);
 }

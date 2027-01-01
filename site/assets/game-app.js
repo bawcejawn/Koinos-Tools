@@ -1,5 +1,5 @@
 // A game as an app on a phone (docs/game-apps.md). Loaded before the game's own script on every play page. In a plain browser visit it
-// does nothing. Opened from its icon it keeps the whole game on the phone, so it opens at once and without internet, and it takes a
+// only adds a small "Get the app" link to the result card (to this game's own page, never another game). Opened from its icon it keeps the whole game on the phone, so it opens at once and without internet, and it takes a
 // newly published version by itself: straight away when nobody has touched the game yet. Somebody is playing: a yellow "Update"
 // button waits, and one tap starts the new version. Tapped any other time, the button looks for one. It never covers a game that is
 // being played: it is there before the first tap, on the result card, and (yellow only) when nobody has touched the game for a moment.
@@ -103,7 +103,22 @@ function addButton() {
   if (history.state === 'updated') { history.replaceState(null, ''); show('said', 'Updated'); }
 }
 
-if (installed()) {
+/** A plain visit: the card ends with a way to keep this game. It opens beside the game, so a result or a song isn't lost. */
+function offerApp() {
+  const over = document.getElementById('dare-over');
+  if (!over) return;
+  const offer = () => {
+    const card = over.querySelector('.dare-card');
+    if (over.hidden || !card || card.querySelector('.app-get')) return;
+    card.append(Object.assign(document.createElement('a'), { className: 'app-get', href: 'get/', target: '_blank', rel: 'noopener', textContent: 'Get the app' }));
+  };
+  new MutationObserver(offer).observe(over, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+  offer();
+}
+
+if (!installed()) {
+  document.addEventListener('DOMContentLoaded', offerApp);
+} else {
   document.documentElement.classList.add('is-app');
   addButton();
   document.addEventListener('DOMContentLoaded', watchCard); // the games make their card in their own script, which runs after this one
