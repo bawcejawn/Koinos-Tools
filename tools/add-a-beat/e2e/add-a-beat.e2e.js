@@ -334,18 +334,35 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
 
     t.test('the song as a video: made here, with sound even when the game is silent; dropped by New song', async () => {
       const { page, close } = await open(dareHash(writeSong(songOf(3))), { viewport: { width: 800, height: 700 }, acceptDownloads: true });
+      /** A stand-in for the phone's "keep the screen on": window.awake counts how many are held. */
+      const screen = (how) => page.evaluate((h) => {
+        window.awake = 0; window.asked = 0;
+        const request = async (type) => {
+          window.asked += 1;
+          if (type !== 'screen' || h === 'refused') throw new DOMException('no', 'NotAllowedError');
+          if (h === 'late') await new Promise((r) => { setTimeout(r, 800); });
+          window.awake += 1;
+          return { release: async () => { window.awake -= 1; } };
+        };
+        Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: h === 'missing' ? undefined : { request } });
+      }, how);
+      const awake = () => page.evaluate(() => window.awake);
+      await screen('on');
       await page.click('#go');
       await pad(page, 0).click();
       await page.click('#done');
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
       await page.click('#dare-mute');
+      assert.equal(await page.evaluate(() => window.asked), 0, 'the screen is kept on only for a film');
       const file = page.waitForEvent('download', { timeout: 40_000 });
       await page.getByRole('button', { name: 'Save video' }).click();
       const left = Number((await page.waitForFunction(() => document.querySelector('#dare-status').textContent.match(/song: (\d+)/)?.[1]).then((x) => x.jsonValue())));
       assert.ok(left >= 29 && left < 46, `a whole video lasts ${left} seconds`);
+      assert.equal(await awake(), 1, 'the screen stays on while filming');
       await page.getByRole('button', { name: 'Stop here' }).click(); // the test needs only one round
       await page.waitForFunction(() => /Filming your song: \d/.test(document.querySelector('#dare-status').textContent));
       const saved = await file;
+      assert.equal(await awake(), 0, 'the screen may sleep again');
       assert.match(saved.suggestedFilename(), /^[a-z]+-[a-z]+\.(mp4|webm)$/);
       const bytes = await readFile(await saved.path());
       if (process.env.KEEP) await writeFile(process.env.KEEP, bytes);
@@ -366,17 +383,24 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.ok(film.top > 0.1, 'the video has sound');
       await blank.close();
       await page.getByRole('button', { name: 'Save again' }).click();
-      await page.reload();
-      await page.click('#go');
-      await pad(page, 0).click();
-      await page.click('#done');
-      await page.waitForSelector('.dare-card', { timeout: 15_000 });
-      await page.getByRole('button', { name: 'Save video' }).click();
-      await page.getByRole('button', { name: 'New song' }).click();
       let more = 0;
+      await page.waitForTimeout(500); // Save again's own download
       page.on('download', () => { more += 1; });
-      await page.waitForTimeout(1500);
-      assert.equal(more, 0);
+      for (const how of ['refused', 'missing', 'late']) {
+        await page.reload();
+        await screen(how);
+        await page.click('#go');
+        await pad(page, 0).click();
+        await page.click('#done');
+        await page.waitForSelector('.dare-card', { timeout: 15_000 });
+        await page.getByRole('button', { name: 'Save video' }).click();
+        await page.waitForFunction(() => /Filming your song: \d/.test(document.querySelector('#dare-status').textContent));
+        await page.getByRole('button', { name: 'New song' }).click();
+        await page.waitForTimeout(1500);
+        assert.equal(more, 0);
+        assert.equal(await awake(), 0, `${how}: nothing keeps the screen on after the film`);
+        assert.equal(await page.evaluate(() => window.asked), how === 'missing' ? 0 : 1, how);
+      }
       await close();
     }),
 

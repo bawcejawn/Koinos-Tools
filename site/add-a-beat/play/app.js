@@ -659,6 +659,14 @@ function film(e) {
   picture(take, 0);
   button.textContent = 'Stop here';
   rec.start(500);
+  stayAwake(shot);
+}
+/** Keeps the phone's screen on while the song is filmed (a dark screen stops the film). Films anyway where a phone can't or won't. */
+async function stayAwake(shot) {
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (take === shot) shot.lock = lock; else await lock.release(); // the film ended while the phone was asked
+  } catch { /* no such thing here, or refused */ }
 }
 /** One picture of the video. Ends the take after whole rounds of the song, so a video that plays again and again never jumps. */
 function picture(t, at) {
@@ -677,6 +685,7 @@ function picture(t, at) {
 }
 function finishTake(t) {
   take = null; parade = null;
+  t.lock?.release().catch(() => {});
   t.untape();
   if (t.rec.state !== 'inactive') t.rec.stop();
   for (const track of t.rec.stream.getTracks()) track.stop();

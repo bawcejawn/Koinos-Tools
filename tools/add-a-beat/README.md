@@ -19,6 +19,7 @@ Page: https://koinos-tools.pages.dev/add-a-beat/
 - A signed part keeps up to 8 plain letters (`cleanName`) in the link.
 - Save video films whole rounds of the song (30 to 45 seconds, 720 x 1280; `videoSteps`) on a hidden canvas with `MediaRecorder`. It is an MP4 where the browser
   can make one, otherwise WebM, and nothing is uploaded. The button is hidden where it can't work.
+  The screen is kept on while it films (`navigator.wakeLock`), where the phone allows that.
 - `scripts/share-picture.js` draws `site/add-a-beat/share.png`, the picture a sent link shows.
 
 ## Tests
