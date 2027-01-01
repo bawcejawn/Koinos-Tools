@@ -163,12 +163,20 @@ export async function readKoinosLock({ provider, address, id }) {
   return normalizeKoinosLock(result);
 }
 
+// a long search is many reads: one a busy node drops is asked again, so it does not end the whole search
+async function readAgain(read, tries = 3) {
+  for (let i = 1; ; i += 1) {
+    try { return await read(); } catch (e) { if (i >= tries) throw e; }
+    await new Promise((r) => { setTimeout(r, 500 * i); });
+  }
+}
+
 /** The newest lock by `sender` with this hashlock (searching the newest `depth` locks). */
 export async function findKoinosLock({ provider, address, sender, hashlock, depth = 30 }) {
   const { result } = await readHtlc(address, provider).functions.get_info({});
   const count = BigInt(result?.lock_count ?? 0);
   for (let id = count; id >= 1n && id > count - BigInt(depth); id -= 1n) {
-    const l = await readKoinosLock({ provider, address, id });
+    const l = await readAgain(() => readKoinosLock({ provider, address, id }));
     if (l.sender === sender && l.hashlock === hex(hashlock)) return l;
   }
   return null;

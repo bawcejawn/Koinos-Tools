@@ -25,9 +25,10 @@ import { el } from '../assets/dom.js';
 const { TEMPLATE_SHA256, bothFinal, chainNow, deployKoinosHtlc, finalityProblem, koinosFinalNow, findKoinosLock, readKoinosHtlc, readKoinosLock, readTokenMeta, sendKoinosAction } = koinos;
 const $ = (id) => document.getElementById(id);
 // backups: hashlock -> { secret, offer }, in this page's memory only (gone when the tab closes, by design).
+// found: hashlocks whose lock was seen on the chain, so a new offer is no longer held back for them.
 // unread: offers whose lock left the wallet but whose lock number is not known yet (hashlock -> terms, no secret).
 // claimsSent: hashlocks whose claim this page's wallet sent (or the person ticked that one was sent), in memory only.
-const state = { kondor: [], evm: '', busy: false, armed: null, swap: null, backups: new Map(), claimsSent: new Set(), unread: new Map(), noted: true, network: 'test' };
+const state = { kondor: [], evm: '', busy: false, armed: null, swap: null, backups: new Map(), claimsSent: new Set(), unread: new Map(), found: new Set(), noted: true, network: 'test' };
 const plain = (t, max = 40) => String(t ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
 
 // What the maker made, WITHOUT the secret, so "Your offers in this browser" can list them. Never trusted for a
@@ -214,14 +215,14 @@ async function lockSentNote(hashlock, chain) {
 // AB-149: this taker's own lock for the offer, if one is on the chain already: { lock } or { used: true } (the EVM
 // contract says the hashlock was used, but the lock is not among the newest) or {} (none). Sender: the connected
 // wallet on the want side; none connected: {}.
-async function findMyLock(chain, contract, hashlock, depth = 60) {
+async function findMyLock(chain, contract, hashlock) {
   let sender;
   try { sender = walletOn(chain); } catch { return {}; }
   if (chain.kind === 'koinos') {
-    const lock = await findKoinosLock({ provider: kProvider(chain.rpc), address: contract, sender, hashlock, depth });
+    const lock = await findKoinosLock({ provider: kProvider(chain.rpc), address: contract, sender, hashlock, depth: 60 });
     return lock ? { lock } : {};
   }
-  const lock = await findEvmLock({ url: chain.rpc, contract, sender, hashlock, depth });
+  const lock = await findEvmLock({ url: chain.rpc, contract, sender, hashlock, depth: 60 });
   if (lock) return { lock };
   return (await readHashlockUsed(chain.rpc, contract, sender, hashlock)) ? { used: true } : {};
 }
@@ -501,7 +502,7 @@ $('make').addEventListener('click', async () => {
     return;
   }
   // a lock that was sent but not read back yet may hold coins: never invite a second one
-  if (unreadOffers().length) {
+  if (unreadOffers().some((o) => o.give.chain === f.give.key && !state.found.has(o.hashlock))) {
     say('make-status', 'You sent a lock whose number is not known yet. Go to step 3 and press "Look for my lock" first, so you don\'t lock a second amount. Nothing new was sent.', 'bad');
     setBusy(false);
     return;
@@ -570,6 +571,7 @@ function offerLocked(terms, lock) {
 function rememberLock(terms, lock) {
   const offer = checkOffer({ ...terms, makerLock: String(lock.id), makerDeadline: lock.deadline });
   state.noted = saveNote(offer.hashlock, { offer });
+  if (!state.noted) forgetNote(offer.hashlock); // storage full: the old "not known yet" note must not stay
   state.unread.delete(offer.hashlock);
   // the lock number and deadline join the backup in memory, so a reply link can't point at another lock
   const made = state.backups.get(offer.hashlock);
@@ -583,13 +585,24 @@ const LOOK_DEPTH = 200; // newest locks looked at: the maker may come back a day
 async function findMakerLock(terms) {
   const give = chainView(terms.give.chain);
   await checkContract(give, terms.give.contract);
-  walletOn(give); // says which wallet to connect
-  const { lock, used } = await findMyLock(give, terms.give.contract, terms.hashlock, LOOK_DEPTH);
-  if (used) throw new Error('Your lock is on the chain, but it is not among the newest ones, so its number was not found. Don\'t lock again: your wallet\'s transaction shows the lock number.');
-  if (!lock) return null;
+  const sender = walletOn(give); // says which wallet to connect
+  const { hashlock } = terms;
+  const contract = terms.give.contract;
+  let lock;
+  if (give.kind === 'evm') {
+    // the contract itself says whether this hashlock was locked, so a search that fails is never "no lock"
+    if (!await readHashlockUsed(give.rpc, contract, sender, hashlock)) return null;
+    state.found.add(hashlock);
+    lock = await findEvmLock({ url: give.rpc, contract, sender, hashlock, depth: LOOK_DEPTH }).catch(() => null);
+    if (!lock) throw new Error('Your lock is on the chain, but its number could not be read. Don\'t lock again: look again in a minute. Your wallet\'s transaction shows the number too.');
+  } else {
+    lock = await findKoinosLock({ provider: kProvider(give.rpc), address: contract, sender, hashlock, depth: LOOK_DEPTH });
+    if (!lock) return null;
+    state.found.add(hashlock);
+  }
   const same = give.kind === 'koinos' ? (x, y) => x === y : sameAddress;
   if (!same(lock.receiver, terms.takerReceive) || !same(lock.token, terms.give.token) || String(lock.amount) !== terms.give.amount) {
-    throw new Error('A lock was found, but it does not match this offer, so no link was made.');
+    throw new Error(`Lock ${lock.id} was found, but it does not match this offer, so no link was made. Load your swap backup and look again. Don't lock again.`);
   }
   return lock;
 }
@@ -994,7 +1007,8 @@ function unreadRow(noted) {
   const { hashlock } = noted;
   const look = el('button', { type: 'button', class: 'secondary', text: 'Look for my lock' });
   const remove = el('button', { type: 'button', class: 'secondary', text: 'Remove' });
-  remove.hidden = true; // only after a look found nothing
+  remove.hidden = true; // only after a look that did not end with the offer link
+  let sure = false;
   look.addEventListener('click', async () => {
     if (state.busy) return;
     setBusy(true);
@@ -1003,11 +1017,14 @@ function unreadRow(noted) {
       const own = state.backups.get(hashlock)?.offer;
       const lock = await findMakerLock(own ?? noted);
       if (!lock) {
-        remove.hidden = false;
         throw new Error(`No lock for this offer was found among the newest ${LOOK_DEPTH}. Check that the wallet you made it with is connected, and look again in a minute. Only if your wallet says the transaction failed, press Remove.`);
       }
       if (!own) {
-        throw new Error(`Found: lock ${lock.id}. To get the offer link, load your swap backup below, then press "Look for my lock" again. Don't lock again.`);
+        // No backup: shown only, so the coins can be taken back after the deadline. Its terms are the note's, so no link is made.
+        await openSwap(linkFor({ ...noted, makerLock: String(lock.id), makerDeadline: lock.deadline }));
+        say('swap-status', `Found: lock ${lock.id}. To get the offer link, load your swap backup below, then press "Look for my lock" again. Without the backup, you can take the coins back here after the deadline. Don't lock again.`);
+        remove.hidden = false;
+        return;
       }
       if (lock.state === 1) {
         offerLocked(own, lock);
@@ -1018,6 +1035,7 @@ function unreadRow(noted) {
       }
       await openSwap($('link').value).catch(() => {});
     } catch (e) {
+      remove.hidden = false; // whatever went wrong (a node that is gone too), nobody is stuck with the entry
       say('swap-status', walletError(e), 'bad');
     } finally {
       setBusy(false);
@@ -1025,6 +1043,11 @@ function unreadRow(noted) {
   });
   remove.addEventListener('click', () => {
     if (state.busy) return;
+    if (!sure) {
+      sure = true;
+      say('swap-status', 'If this lock was made, its coins are still locked: keep your swap backup. Press Remove again to take the offer off this list.');
+      return;
+    }
     state.unread.delete(hashlock);
     forgetNote(hashlock);
     showMyOffers();
