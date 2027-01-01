@@ -420,6 +420,7 @@ npm run search-previews # put link-preview tags in every page and write site/sit
 npm run search-previews:image # redraw site/assets/share-card.png, the picture a shared link shows (needs Playwright's Chromium)
 npm run test:search-previews # Found in search, nice when shared: the page in a browser, reading only its own site (needs Playwright's Chromium)
 npm run test:installable-app # Install the hub as an app: manifest, offline copy (opened pages offline, No internet page, never the preview add-on), the page, in a browser (needs Playwright's Chromium)
+npm run test:beach-legend # Operation Beach Legend (site/apps/beach-legend/, a workout app, not a Koinos tool) in a browser: a guided workout, reminders, install steps, opens offline (needs Playwright's Chromium)
 npm run test:partner-links # Partner links: the page in a browser: every service labelled, links open safely, nothing read from outside (needs Playwright's Chromium)
 npm run weekly-challenge # set or keep this week's shared goal from This week on Koinos's file into site/weekly-challenge/data/challenge.json (no network; Carl's PC runner runs it: docs/ops/data-refresh.md)
 npm run test:weekly-challenge # Weekly challenge in a browser with known files and a fake clock: goal, bar, help buttons, past weeks, a missing file, nothing read from a node (needs Playwright's Chromium)
