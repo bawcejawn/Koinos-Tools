@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Operation Beach Legend</title>
+<meta name="description" content="A free home workout app: tap Start and it guides you one move at a time, with moving pictures, timers and encouragement. No sign-in.">
+<meta property="og:title" content="Operation Beach Legend">
+<meta property="og:description" content="A free home workout app: tap Start and it guides you one move at a time, with moving pictures, timers and encouragement. No sign-in.">
+<meta property="og:url" content="https://koinos-tools.pages.dev/apps/beach-legend/">
+<meta property="og:image" content="https://koinos-tools.pages.dev/apps/beach-legend/icon-512.png">
+<meta name="theme-color" content="#007c91">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Beach Legend">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body class="app">
+<header>
+<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fdcec"/><stop offset="1" stop-color="#ffe3a3"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#g)"/>
+<g id="sun"><circle cx="215" cy="215" r="56" fill="#ffe08a"/><circle cx="215" cy="215" r="42" fill="#ffc93c"/></g>
+<path d="M0 196q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V300H0z" fill="#23a6b8"/>
+<path d="M0 220q30-11 60 0t60 0 60 0 60 0 60 0 60 0 60 0V300H0z" fill="#007c91"/>
+<path d="M0 262q110-34 215-10t185-12V300H0z" fill="#fff"/>
+<path d="M0 269q110-34 215-10t185-12V300H0z" fill="#f5cf85"/>
+<g transform="rotate(9 335 200)"><path d="M335 112c21 30 24 110 8 158h-16c-16-48-13-128 8-158z" fill="#d93a26"/><path d="M335 112c21 30 24 110 8 158h-8z" fill="#b32a19"/><path d="M314 190h43v14h-43z" fill="#fff"/></g>
+<ellipse cx="322" cy="274" rx="34" ry="5" fill="#d9ad5c"/>
+</svg>
+<div class="in"><h1>Operation Beach Legend</h1><p id="cheer">Tick off moves and raise the sun.</p></div>
+</header>
+<nav><div class="in" role="tablist">
+<button role="tab" id="t-today" data-v="today" aria-selected="true">Today</button><button role="tab" id="t-plan" data-v="plan" aria-selected="false">Plan</button><button role="tab" id="t-wins" data-v="wins" aria-selected="false">Wins</button><button role="tab" id="t-remind" data-v="remind" aria-selected="false">Remind</button>
+</div></nav>
+
+<main>
+<section id="v-today">
+<div><h2 id="dname"></h2><p id="dinfo" class="soft"></p></div>
+<button id="start" class="go">Start</button>
+<button id="quick"></button>
+<div id="get" class="card"><h3>Get the app</h3>
+<ol id="get-apple"><li>Open this page in Safari.</li><li>Tap Share (the square with an arrow).</li><li>Tap Add to Home Screen, then Add.</li></ol>
+<p id="get-other">Open your browser's menu and tap Install app or Add to Home screen.</p>
+<button id="install" hidden>Install now</button><p>Then start your workouts from the new icon, so your progress stays in one place.</p></div>
+<div id="week"></div>
+<ul id="moves"></ul>
+<button id="finish"></button>
+<p class="soft" id="safe">Stop if you get chest pain, dizziness or sharp pain. Check with a doctor first if you have a health condition or injury.</p>
+</section>
+
+<section id="v-plan" hidden>
+<h2>Your week</h2><div id="days"></div>
+<h2>Every muscle, twice a week</h2><p class="soft">Each bar fills as you complete workouts this week.</p><div id="mus"></div>
+<h2>How to level up</h2>
+<ul><li>Weeks 1 and 2: 2 rounds. Just build the habit.</li><li>Week 3 onward: 3 rounds on Monday and Wednesday. Friday stays at 2.</li><li>When a set feels easy, add 2 reps or a little weight, or tap Harder.</li><li>When a move feels too tough, tap Easier. Smart, not weak.</li></ul>
+<h2>Beach fuel</h2>
+<ul><li>Have protein and veggies at most meals.</li><li>Go easier on sugary drinks and alcohol. Skip crash diets, which cost you muscle and energy.</li><li>Sleep 7 to 9 hours. That's when muscle gets built.</li><li>Take a photo on day one, then monthly. Many people feel stronger in 2 to 4 weeks and see changes in about 8 to 12.</li></ul>
+</section>
+
+<section id="v-wins" hidden>
+<div class="stats"><div><span class="big" id="s-week"></span>this week</div><div><span class="big" id="s-streak"></span>streak</div><div><span class="big" id="s-all"></span>all time</div></div>
+<p class="soft">Missed a day? That's life, and your streak is safe. Just come back tomorrow.</p>
+<h2 id="wmsg"></h2>
+<h2>Getting stronger</h2><div id="strong"></div>
+<div class="row"><button id="prev" aria-label="Previous month">Back</button><h2 id="mon"></h2><button id="next" aria-label="Next month">Next</button></div>
+<div class="cal" id="cal"></div><p class="soft">Gold means done. Tap a past day to fix or add a workout.</p>
+</section>
+
+<section id="v-remind" hidden>
+<h2>Workout reminders</h2>
+<ol><li>Pick your workout time.</li><li>Tap Add my reminders.</li><li>Tap Add All when your calendar opens.</li></ol>
+<label for="time">Workout time<select id="time"><option value="05">5 am</option><option value="06">6 am</option><option value="07">7 am</option><option value="08">8 am</option><option value="09">9 am</option><option value="10">10 am</option><option value="11">11 am</option><option value="12">12 pm</option><option value="13">1 pm</option><option value="14">2 pm</option><option value="15">3 pm</option><option value="16">4 pm</option><option value="17">5 pm</option><option value="18">6 pm</option><option value="19">7 pm</option><option value="20">8 pm</option><option value="21">9 pm</option></select></label>
+<a id="ics" class="go" href="./remind/07.ics" target="_blank" rel="noopener">Add my reminders</a>
+<p class="soft">You'll get an alert Monday to Saturday. Changing your time later? Delete the old events from your calendar first.</p>
+<h2>Rather use Reminders?</h2>
+<p>In the iPhone Reminders app, make one called "Beach Legend workout", set your time and set Repeat to Daily.</p>
+<h2>Bring a friend</h2>
+<button id="share">Share the app</button><p id="shared" role="status"></p>
+<p class="soft">Your progress stays on this phone. Nobody else can see it. Deleting the app erases it.</p>
+</section>
+</main>
+<div id="go" role="dialog" aria-modal="true" aria-labelledby="gname" hidden><div class="in">
+<div class="row split"><button id="back">Back</button><span id="gpos" class="soft"></span><button id="close">Save and exit</button></div>
+<div id="prog"><i></i></div>
+<h2 id="gname" tabindex="-1"></h2><p id="amt"></p><div id="gpic"></div>
+<div id="clk" class="big"></div><p id="ghow"></p><div id="glv" class="seg"></div><div id="glog"></div>
+<button id="tim"></button><button id="nextb" class="go"></button><p id="gcheer" class="ctr soft"></p>
+</div></div>
+</body>
+</html>
