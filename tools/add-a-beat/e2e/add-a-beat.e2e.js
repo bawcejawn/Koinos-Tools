@@ -13,7 +13,7 @@ import { dareHash, readDare } from '../../../site/assets/dare.js';
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
 const PHONE = { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true };
 const simple = (inst) => [0, 6, 12, 20].reduce((l, s, i) => addTap(l, s, i), emptyLayer(inst));
-const songOf = (n) => INSTRUMENTS.slice(0, n).reduce((s, _, i) => withLayer(s, simple(i)), newSong(0, 40));
+const songOf = (n) => INSTRUMENTS.slice(0, n).reduce((s, _, i) => withLayer(s, simple(i)), newSong(0, 42)); // 42: a song that asks for the instruments in their usual order
 
 test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
   const { chromium } = await import('playwright');
@@ -142,7 +142,6 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       const { page, close } = await open(dareHash(writeSong(songOf(5))));
       await page.tap('#go');
       assert.match(await page.textContent('#turn'), /Voices/);
-      assert.ok(await page.locator('#swap').isHidden(), 'only one part is missing');
       await pad(page, 0).tap();
       await page.tap('#done');
       await page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Drums!', null, { timeout: 15_000 });
@@ -252,6 +251,47 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await close();
     }),
 
+    t.test('Just listen: a shared song goes round and round, parts switch off and on, effects and the drop, then my part', async () => {
+      const signed = songOf(3);
+      signed.layers[0].by = 'carl'; signed.layers[2].by = 'mia';
+      const { page, close } = await open(dareHash(writeSong(signed)));
+      assert.match(await page.textContent('#lead'), /^Carl and Mia made this\./);
+      await page.tap('#listen');
+      assert.equal(await page.locator('#parts button').count(), 3);
+      assert.match(await page.textContent('#parts'), /DrumsCarl.*KeysMia/);
+      await page.waitForTimeout(12_000); // longer than one round of the song
+      const full = await page.evaluate(() => window.loud());
+      assert.ok(full > 0.05, 'still playing after the end of the song');
+      for (const b of await page.locator('#parts button').all()) await b.tap();
+      assert.equal(await page.locator('#parts [aria-pressed="false"]').count(), 3);
+      await page.waitForTimeout(700);
+      assert.ok(await page.evaluate(() => window.loud()) < full * 0.8, 'the parts are off');
+      await page.locator('#stutter').dispatchEvent('pointerdown'); await page.waitForTimeout(400);
+      assert.ok(await page.evaluate(() => document.querySelector('#stutter').classList.contains('on')));
+      await page.locator('#stutter').dispatchEvent('pointerup');
+      await page.locator('#under').dispatchEvent('pointerdown'); await page.waitForTimeout(200); await page.locator('#under').dispatchEvent('pointerup');
+      assert.equal(await page.locator('#fx .on').count(), 0);
+      await page.tap('#drop');
+      await page.waitForFunction(() => document.querySelectorAll('#parts [aria-pressed="true"]').length === 3, null, { timeout: 10_000 });
+      await page.setViewportSize({ width: 320, height: 568 });
+      for (const id of ['#parts button', '#drop', '#jamtools button']) {
+        const b = await page.locator(id).last().boundingBox();
+        assert.ok(b.x >= 0 && b.x + b.width <= 320 && b.y + b.height <= 568 && b.height >= 40, `${id} ${JSON.stringify(b)}`);
+      }
+      await page.getByRole('button', { name: /^Add Bells/ }).tap();
+      assert.match(await page.textContent('#turn'), /Bells/);
+      await pad(page, 1).tap();
+      await page.tap('#done');
+      await page.waitForSelector('.dare-card', { timeout: 15_000 });
+      await page.fill('#by', 'Zoë 7');
+      const mineNow = await sent(page);
+      assert.deepEqual(mineNow.song.layers.map((l) => l.by), ['carl', undefined, 'mia', 'zoe']);
+      await page.getByRole('button', { name: 'Mix it' }).tap();
+      await page.getByRole('button', { name: 'Back' }).tap();
+      assert.equal(await page.inputValue('#by'), 'Zoe', 'the card is back, signed');
+      await close();
+    }),
+
     t.test('eight taps on the beat bring fever; it is over when the turn is', async () => {
       const { page, close } = await open();
       await page.waitForFunction(() => document.querySelector('#go').onclick);
@@ -301,6 +341,9 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.click('#dare-mute');
       const file = page.waitForEvent('download', { timeout: 40_000 });
       await page.getByRole('button', { name: 'Save video' }).click();
+      const left = Number((await page.waitForFunction(() => document.querySelector('#dare-status').textContent.match(/song: (\d+)/)?.[1]).then((x) => x.jsonValue())));
+      assert.ok(left >= 29 && left < 46, `a whole video lasts ${left} seconds`);
+      await page.getByRole('button', { name: 'Stop here' }).click(); // the test needs only one round
       await page.waitForFunction(() => /Filming your song: \d/.test(document.querySelector('#dare-status').textContent));
       const saved = await file;
       assert.match(saved.suggestedFilename(), /^[a-z]+-[a-z]+\.(mp4|webm)$/);

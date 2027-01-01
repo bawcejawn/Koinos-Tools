@@ -9,7 +9,7 @@ import { INSTRUMENTS, addTap, emptyLayer, newSong, withLayer, writeSong } from '
 
 const path = (p) => fileURLToPath(new URL(`../../../${p}`, import.meta.url));
 const GAPS = [[0, 4, 8, 12, 16, 20, 24, 28], [0, 6, 8, 14, 16, 22, 24], [0, 10, 16, 26], [2, 5, 8, 12, 18, 21, 28], [4, 12, 20, 23, 28], [0, 12, 24]];
-const song = INSTRUMENTS.reduce((s, _, i) => withLayer(s, GAPS[i].reduce((l, step, n) => addTap(l, step, n % 4), emptyLayer(i))), newSong(1, 40));
+const song = INSTRUMENTS.slice(0, 6).reduce((s, _, i) => withLayer(s, GAPS[i].reduce((l, step, n) => addTap(l, step, n % 4), emptyLayer(i))), newSong(1, 40));
 buildSite();
 const server = createSiteServer(path('site/'));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));

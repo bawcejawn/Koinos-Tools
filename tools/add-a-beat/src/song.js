@@ -19,6 +19,8 @@ export const INSTRUMENTS = Object.freeze([
   { id: 'bells', name: 'Bells', color: '#ff8fc7', pads: ['Low', 'Mid', 'High', 'Top'], most: 14, each: 2 },
   { id: 'shakes', name: 'Shakes', color: '#7ddc7a', pads: ['Shake', 'Clap', 'Wood', 'Ting'], most: 20, each: 2 },
   { id: 'voices', name: 'Voices', color: '#c79bff', pads: ['Ooh', 'Aah', 'Hey', 'Doo'], most: 9, each: 1 },
+  { id: 'guitar', name: 'Guitar', color: '#45e0c4', pads: ['Strum', 'Pick', 'Slide', 'Chuck'], most: 12, each: 1 },
+  { id: 'horns', name: 'Horns', color: '#e6e9ff', pads: ['Stab', 'Long', 'Fall', 'Bop'], most: 9, each: 1 },
 ]);
 
 /**
@@ -101,6 +103,17 @@ const SECOND = ['Mango', 'Penguin', 'Taxi', 'Waffle', 'Comet', 'Cactus', 'Pickle
   'Rocket', 'Panda', 'Lemon', 'Robot', 'Island', 'Pancake', 'Tiger', 'Balloon', 'Sofa', 'Volcano', 'Muffin', 'Pirate',
   'Garden', 'Moose', 'Bubble', 'Castle', 'Otter', 'Trumpet', 'Coconut', 'Dragon', 'Picnic'];
 
+/** What a person typed as their name, as it fits in a link: up to 8 plain letters. */
+export const cleanName = (text) => String(text).normalize('NFD').toLowerCase().replace(/[^a-z]/g, '').slice(0, 8);
+export const showName = (by) => (by ? by[0].toUpperCase() + by.slice(1) : '');
+/** "Carl, Ben and Mia": everybody who signed a part, each once. */
+export function madeBy(song) {
+  const all = [...new Set(song.layers.map((l) => showName(l.by)).filter(Boolean))];
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '';
+}
+/** How many steps a video lasts: whole rounds of the song, half a minute or a little more, so it starts again without a jolt. */
+export const videoSteps = (mood) => Math.ceil(30 / (stepSeconds(mood) * 64)) * 64;
+
 export const emptyLayer = (inst) => ({ inst, taps: [] });
 export const newSong = (mood, name) => ({ mood: mod(mood, MOODS.length), name: mod(name, 1024), layers: [] });
 export const songName = (song) => `${FIRST[song.name >> 5]} ${SECOND[song.name & 31]}`;
@@ -155,6 +168,8 @@ export const GUIDES = Object.freeze([
   [[[0, 0], [4, 1], [8, 2], [12, 3], [16, 2], [20, 1], [24, 0], [28, 1]], [[0, 2], [6, 3], [12, 1], [16, 2], [22, 0], [28, 1]]],
   [[[4, 1], [8, 0], [12, 1], [16, 2], [20, 1], [24, 0], [28, 1], [30, 3]], [[2, 0], [4, 1], [10, 2], [12, 1], [18, 0], [20, 1], [26, 2], [28, 1]]],
   [[[0, 0], [8, 1], [14, 2], [16, 0], [24, 1], [30, 2]], [[4, 2], [12, 2], [16, 0], [22, 3], [28, 2]]],
+  [[[0, 0], [4, 3], [8, 0], [12, 3], [16, 0], [20, 3], [24, 1], [28, 2]], [[2, 3], [6, 3], [8, 0], [14, 1], [18, 3], [22, 3], [24, 0], [30, 1]]],
+  [[[0, 0], [6, 0], [12, 3], [16, 0], [22, 0], [28, 2]], [[4, 3], [8, 1], [20, 3], [24, 0], [28, 0]]],
 ]);
 /** The rhythm that lights up for this instrument in this song. */
 export const guideOf = (song, inst) => GUIDES[inst][(song.name + inst) & 1];
@@ -185,16 +200,28 @@ export function addTap(layer, step, pad) {
 export const nextInstrument = (song) => {
   const used = new Set(song.layers.map((l) => l.inst));
   if (song.layers.length >= MAX_LAYERS) return song.layers[0].inst;
-  return INSTRUMENTS.findIndex((_, i) => !used.has(i));
+  return orderOf(song).find((i) => !used.has(i));
 };
+/** Drums, then bass, then the others, starting somewhere else in each song, so that six parts are not always the same six. */
+const orderOf = (song) => {
+  const rest = INSTRUMENTS.map((_, i) => i).slice(2);
+  const from = song.name % rest.length;
+  return [0, 1, ...rest.slice(from), ...rest.slice(0, from)];
+};
+/** The song ready for a part by this instrument: without its old one, and with room (a full song loses its oldest part). */
+export function roomFor(song, inst) {
+  const layers = song.layers.filter((l) => l.inst !== inst);
+  return { ...song, layers: layers.length >= MAX_LAYERS ? layers.slice(1) : layers };
+}
 export const isFull = (song) => song.layers.length >= MAX_LAYERS;
 /** Instruments this person may pick: the missing ones, or any when the song is full. */
 export const choices = (song) => INSTRUMENTS.map((_, i) => i)
   .filter((i) => isFull(song) || !song.layers.some((l) => l.inst === i));
-/** The song with this layer last. It takes the place of a layer with the same instrument. An empty layer adds nothing. */
+/** The song with this layer last. It takes the place roomFor makes. An empty layer adds nothing. */
 export function withLayer(song, layer) {
   if (!layer.taps.length) return song;
-  return { ...song, layers: [...song.layers.filter((l) => l.inst !== layer.inst), layer] };
+  const room = roomFor(song, layer.inst);
+  return { ...room, layers: [...room.layers, layer] };
 }
 
 /** The chord of a step counted from the start of the song. */
@@ -214,6 +241,8 @@ export function noteOf(mood, inst, pad, step) {
     case 'keys': return voicing(mood, step, [55, 60, 60, 52][pad]);
     case 'bells': return [mood.key + 12 + mood.scale[pad]];
     case 'voices': { const v = voicing(mood, step, 57); return [[v[0]], [v[1]], v.slice(0, 3), [v[v.length - 1]]][pad]; }
+    case 'guitar': { const v = voicing(mood, step, 52); return [v, [v[v.length - 1] + 12 > 72 ? v[v.length - 1] : v[v.length - 1] + 12], [fold(mood.key + chord[0], 57)], v.slice(-3)][pad]; }
+    case 'horns': { const v = voicing(mood, step, 55); return [v.slice(0, 3), [v[0], v[2]], v.slice(0, 3), [v[v.length - 1]]][pad]; }
     default: return [];
   }
 }
@@ -221,8 +250,8 @@ export function noteOf(mood, inst, pad, step) {
 export const accent = (step) => (mod(step, 8) === 0 ? 1 : mod(step, 4) === 0 ? 0.92 : mod(step, 2) === 0 ? 0.8 : 0.62);
 
 // ---------- the link ----------
-// "b", a letter for the mood, two letters for the name, then for each layer an instrument digit and 26 letters: one bit for each
-// pad and step. Only a-z and 2-7, so no chat app can break it. 166 letters at most.
+// "b", a letter for the mood, two letters for the name, then for each layer an instrument digit 26 letters (one bit for each
+// pad and step), the player's name if they gave one, and a 9. Only a-z and digits, so no chat app can break it. 220 letters at most.
 
 const ABC = 'abcdefghijklmnopqrstuvwxyz234567';
 const LAYER_CHARS = 26;
@@ -234,15 +263,16 @@ export function writeSong(song) {
     for (const t of l.taps) bits[t.step * PADS + t.pad] = 1;
     let out = String(l.inst);
     for (let i = 0; i < bits.length; i += 5) out += ABC[bits.slice(i, i + 5).reduce((n, b) => n * 2 + b, 0)];
-    return out;
+    return `${out}${l.by ?? ''}9`;
   }).join('');
 }
 
 /** The song in a link, or null when it is not exactly one writeSong could have made. Links come from strangers. */
 export function readSong(text) {
-  if (typeof text !== 'string' || !/^b[a-p][a-z2-7]{2}(?:[0-5][a-z2-7]{26}){0,6}$/.test(text)) return null;
+  if (typeof text !== 'string' || !/^b[a-p][a-z2-7]{2}(?:[0-7][a-z2-7]{26}[a-z]{0,8}9){0,6}$/.test(text)) return null;
   const song = newSong(ABC.indexOf(text[1]), ABC.indexOf(text[2]) * 32 + ABC.indexOf(text[3]));
-  for (let at = 4; at < text.length; at += LAYER_CHARS + 1) {
+  for (let at = 4, end; at < text.length; at = end + 1) {
+    end = text.indexOf('9', at + LAYER_CHARS + 1);
     const inst = Number(text[at]);
     if (song.layers.some((l) => l.inst === inst)) return null;
     const { most, each } = INSTRUMENTS[inst];
@@ -261,7 +291,8 @@ export function readSong(text) {
       }
     }
     if (!taps.length || taps.length > most) return null;
-    song.layers.push({ inst, taps });
+    const by = text.slice(at + LAYER_CHARS + 1, end);
+    song.layers.push(by ? { inst, taps, by } : { inst, taps });
   }
   return song;
 }

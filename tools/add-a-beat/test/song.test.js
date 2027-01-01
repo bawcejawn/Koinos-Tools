@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUIDES, INSTRUMENTS, MAX_LAYERS, MOODS, STEPS, addTap, chordAt, choices, emptyLayer, hookAt, isFull, learn, newSong, nextInstrument, noteOf, readSong,
-  snap, songName, stepSeconds, stepStart, timing, withLayer, writeSong } from '../src/song.js';
+import { GUIDES, INSTRUMENTS, MAX_LAYERS, MOODS, STEPS, addTap, chordAt, choices, cleanName, emptyLayer, hookAt, isFull, learn, madeBy, newSong, nextInstrument, noteOf, readSong,
+  snap, songName, stepSeconds, stepStart, timing, videoSteps, withLayer, writeSong } from '../src/song.js';
 
 const layer = (inst, ...taps) => taps.reduce((l, [step, pad]) => addTap(l, step, pad), emptyLayer(inst));
 /** A layer from someone who taps anything, anywhere, 80 times. The numbers are fixed, so a failure repeats. */
@@ -12,7 +12,7 @@ function mash(inst, seed) {
   for (let i = 0; i < 80; i += 1) l = addTap(l, snap(next(6400) / 100), next(4));
   return l;
 }
-const full = () => INSTRUMENTS.reduce((s, _, i) => withLayer(s, mash(i, i)), newSong(1, 77));
+const full = () => INSTRUMENTS.reduce((s, _, i) => withLayer(s, { ...mash(i, i), by: 'maximili' }), newSong(1, 77));
 const sorted = (song) => ({ ...song, layers: song.layers.map((l) => ({ ...l, taps: [...l.taps].sort((a, b) => a.step - b.step || a.pad - b.pad) })) });
 
 test('a tap lands on the beat: strong steps pull from further away', () => {
@@ -38,7 +38,7 @@ test('every pitched pad fits: notes of the chord, or of the five-note scale, in 
   for (const mood of MOODS) {
     for (let step = 0; step < 64; step += 1) {
       const chord = chordAt(mood, step).map((n) => (mood.key + n) % 12);
-      for (const id of ['bass', 'keys', 'voices']) {
+      for (const id of ['bass', 'keys', 'voices', 'guitar', 'horns']) {
         const inst = INSTRUMENTS.findIndex((x) => x.id === id);
         for (let pad = 0; pad < 4; pad += 1) {
           const notes = noteOf(mood, inst, pad, step);
@@ -63,26 +63,34 @@ test('whose turn: missing instruments first, then a full song hands on its oldes
   let song = newSong(0, 0);
   for (let i = 0; i < MAX_LAYERS; i += 1) {
     assert.equal(nextInstrument(song), i);
-    assert.ok(!isFull(song) && choices(song).length === MAX_LAYERS - i);
+    assert.ok(!isFull(song) && choices(song).length === INSTRUMENTS.length - i);
     assert.equal(withLayer(song, emptyLayer(i)), song, 'no taps, no layer');
     song = withLayer(song, layer(i, [i, 0]));
   }
   assert.ok(isFull(song));
-  assert.equal(choices(song).length, MAX_LAYERS);
+  assert.equal(choices(song).length, INSTRUMENTS.length);
+  const other = withLayer(song, layer(7, [0, 0]));
+  assert.deepEqual(other.layers.map((l) => l.inst), [1, 2, 3, 4, 5, 7], 'a new instrument on a full song: the oldest part makes room');
   const next = withLayer(song, layer(nextInstrument(song), [9, 1]));
   assert.equal(next.layers.length, MAX_LAYERS);
   assert.deepEqual(next.layers.at(-1), { inst: 0, taps: [{ step: 9, pad: 1 }] });
   assert.equal(nextInstrument(next), 1, 'the turn moves on');
+  for (let name = 0; name < 6; name += 1) {
+    let s = newSong(0, name);
+    for (let i = 0; i < MAX_LAYERS; i += 1) s = withLayer(s, layer(nextInstrument(s), [0, 0]));
+    assert.deepEqual(s.layers.slice(0, 2).map((l) => l.inst), [0, 1]);
+    assert.ok(isFull(s) && new Set(s.layers.map((l) => l.inst)).size === MAX_LAYERS);
+  }
 });
 
 test('a song survives its link, in only the characters no chat app breaks', () => {
   for (const song of [newSong(3, 1023), withLayer(newSong(2, 5), layer(5, [0, 3], [31, 0])), full()]) {
     const text = writeSong(song);
-    assert.match(text, /^[a-z0-9]{4,166}$/);
+    assert.match(text, /^[a-z0-9]{4,220}$/);
     assert.deepEqual(sorted(readSong(text)), sorted(song));
     assert.equal(writeSong(readSong(text)), text);
   }
-  assert.equal(writeSong(withLayer(newSong(0, 0), layer(0, [0, 0], [4, 1]))), 'baaa0qaaeaaaaaaaaaaaaaaaaaaaaaa'.slice(0, 31), 'old links must keep working');
+  assert.equal(writeSong(withLayer(newSong(0, 0), layer(0, [0, 0], [4, 1]))), 'baaa0qaaeaaaaaaaaaaaaaaaaaaaaaa'.slice(0, 31) + '9', 'old links must keep working');
   const names = new Set(Array.from({ length: 1024 }, (_, i) => songName(newSong(0, i))));
   assert.equal(names.size, 1024);
 });
@@ -124,10 +132,25 @@ test('the rhythms to follow and the tunes fit the rules', () => {
   }
 });
 
+test('names: plain letters only, each friend once', () => {
+  assert.deepEqual(['Carl', ' zoë! ', '<b>Al</b>', '12', 'Maximiliana'].map(cleanName), ['carl', 'zoe', 'balb', '', 'maximili']);
+  const song = ['carl', 'ben', undefined, 'carl', 'mia'].reduce((s, by, i) => withLayer(s, by ? { ...layer(i, [0, 0]), by } : layer(i, [0, 0])), newSong(0, 0));
+  assert.equal(madeBy(song), 'Carl, Ben and Mia');
+  assert.equal(madeBy(newSong(0, 0)), '');
+  assert.deepEqual(readSong(writeSong(song)).layers.map((l) => l.by), ['carl', 'ben', undefined, 'carl', 'mia']);
+});
+
+test('a video lasts at least 30 seconds and always ends where the song begins again', () => {
+  for (const m of MOODS) {
+    const steps = videoSteps(m);
+    assert.ok(steps % 64 === 0 && steps * stepSeconds(m) >= 30 && steps * stepSeconds(m) < 45, `${m.id} ${steps * stepSeconds(m)}`);
+  }
+});
+
 test('a link from a stranger that no game could have made is refused', () => {
   const good = writeSong(withLayer(newSong(0, 0), layer(1, [0, 0])));
   assert.ok(readSong(good));
   const none = 'a'.repeat(26);
-  for (const bad of [undefined, null, 5, '', 'a', 'a0aa', 'bqaa', 'b2aa', 'baa', `${good}a`, good.slice(0, -1), good.toUpperCase(), `baaa0${none}`, `baaa6${good.slice(5)}`,
-    good + good.slice(4), `baaa1${'7'.repeat(25)}y`, `baaa1${'a'.repeat(25)}b`, `baaa0${'7'.repeat(26)}`, `<b>${good}`]) assert.equal(readSong(bad), null, String(bad));
+  for (const bad of [undefined, null, 5, '', 'a', 'a0aa', 'bqaa', 'b2aa', 'baa', `${good}a`, good.slice(0, -1), good.toUpperCase(), `baaa0${none}9`, `baaa8${good.slice(5)}`, `${good.slice(0, -1)}toolongname9`, `${good.slice(0, -1)}Al9`, `${good.slice(0, -1)}a<9`,
+    good + good.slice(4), `baaa1${'7'.repeat(25)}y9`, `baaa1${'a'.repeat(25)}b9`, `baaa0${'7'.repeat(26)}9`, `<b>${good}`]) assert.equal(readSong(bad), null, String(bad));
 });

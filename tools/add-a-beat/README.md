@@ -15,7 +15,9 @@ Page: https://koinos-tools.pages.dev/add-a-beat/
 - `GUIDES` are the rhythms the pads light up with. They may change at any time: links don't hold them.
 - Small surprises that need no explaining: eight taps in a row on the beat bring fever, a pad held down rolls, and the sixth
   part makes the whole song build up once, part by part.
-- Save video films the song once round (about 10 seconds, 720 x 1280) on a hidden canvas with `MediaRecorder`. It is an MP4 where the browser
+- Mix it (`jam` in the page) loops the song for good, with parts to switch off, two effects to hold and a drop. Save video there films the mix.
+- A signed part keeps up to 8 plain letters (`cleanName`) in the link.
+- Save video films whole rounds of the song (30 to 45 seconds, 720 x 1280; `videoSteps`) on a hidden canvas with `MediaRecorder`. It is an MP4 where the browser
   can make one, otherwise WebM, and nothing is uploaded. The button is hidden where it can't work.
 - `scripts/share-picture.js` draws `site/add-a-beat/share.png`, the picture a sent link shows.
 

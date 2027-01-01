@@ -184,6 +184,30 @@ export function makeBand(ac, destination = ac.destination) {
     }
   };
 
+  const guitar = (t, v, notes, pad) => notes.forEach((n, i) => {
+    const len = [1.1, 0.9, 0.7, 0.09][pad];
+    const at = t + i * (pad === 0 ? 0.017 : 0.004);
+    const g = voice(at, len, [0.15, 0.32, 0.32, 0.24][pad] * v, { up: 0.002, pan: -0.25, wet: 0.22 });
+    const f = filter('lowpass', 400, g, 1.5); // a string starts bright and turns dull
+    f.frequency.setValueAtTime(pad === 3 ? 2600 : 4200, at);
+    f.frequency.exponentialRampToValueAtTime(420, at + len * 0.6);
+    const strings = [wave('sawtooth', hz(n), at, len, f, -4), wave('triangle', hz(n), at, len, f, 5)];
+    if (pad === 2) for (const o of strings) { o.frequency.setValueAtTime(hz(n - 3), at); o.frequency.exponentialRampToValueAtTime(hz(n), at + 0.13); }
+    if (i === 0) hiss(at, 0.012, voice(at, 0.012, 0.1 * v, { up: 0.001, pan: -0.25 }), 'bandpass', 3200);
+  });
+  const horns = (t, v, notes, pad) => notes.forEach((n, i) => {
+    const len = [0.24, 0.95, 0.6, 0.15][pad];
+    const g = voice(t, len, [0.13, 0.13, 0.13, 0.24][pad] * v, { up: 0.018, hold: len * 0.5, pan: 0.2 + (i - 1) * 0.15, wet: 0.3 });
+    const f = filter('lowpass', 700, g, 1.2); // brass opens up as it is blown
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.exponentialRampToValueAtTime(3200, t + 0.05);
+    f.frequency.exponentialRampToValueAtTime(1300, t + len);
+    for (const d of [-8, 7]) {
+      const o = wave('sawtooth', hz(n), t, len, f, d);
+      if (pad === 2) { o.frequency.setValueAtTime(hz(n), t + 0.2); o.frequency.exponentialRampToValueAtTime(hz(n - 7), t + len); }
+    }
+  });
+
   /** One tap of a pad at time t. `step` counts from the start of the song (it picks the chord). */
   function play(mood, inst, pad, step, t, volume = 1) {
     const v = volume * accent(step);
@@ -196,13 +220,15 @@ export function makeBand(ac, destination = ac.destination) {
       case 'keys': keys(t, v, notes, pad, s); break;
       case 'bells': bells(t, v, notes); break;
       case 'voices': voices(t, v, notes, pad); break;
+      case 'guitar': guitar(t, v, notes, pad); break;
+      case 'horns': horns(t, v, notes, pad); break;
       default:
     }
   }
 
   /** The soft band behind every song, so even the first tap has music under it. Called once a step. */
-  function behind(mood, step, t, { kicks = true, snaps = true, ticks = true, low = true, tune = 1 } = {}) {
-    if (step % 16 === 0) {
+  function behind(mood, step, t, { kicks = true, snaps = true, ticks = true, low = true, tune = 1, chord = true } = {}) {
+    if (chord && step % 16 === 0) {
       const len = (60 / mood.bpm) * 4;
       voicing(mood, step, 55).forEach((n, i) => {
         const g = voice(t, len * 1.08, 0.042, { up: 0.22, hold: len * 0.6, pan: (i - 1) * 0.5, wet: 0.4 });
@@ -215,9 +241,9 @@ export function makeBand(ac, destination = ac.destination) {
     if (snaps && mood.beat[s] === 'x') snap(t, 0.4);
     if (ticks && mood.ticks[s] === 'h') hat(t, 0.42);
     if (low && mood.bass[s] !== '.') {
-      const chord = chordAt(mood, step);
-      const root = fold(mood.key + chord[0], 33);
-      bass(t, 0.5, [[root], [root + chord[2] - chord[0]], [root + 12]][mood.bass[s]], (60 / mood.bpm / 4) * 1.8);
+      const now = chordAt(mood, step);
+      const root = fold(mood.key + now[0], 33);
+      bass(t, 0.5, [[root], [root + now[2] - now[0]], [root + 12]][mood.bass[s]], (60 / mood.bpm / 4) * 1.8);
     }
     const note = tune > 0 ? hookAt(mood, step) : null;
     if (note !== null) lead(t, tune, note);
@@ -268,6 +294,11 @@ export function makeBand(ac, destination = ac.destination) {
     /** A quick slide down: the last noise is gone. */
     undone(t) { const o = wave('triangle', 620, t, 0.14, voice(t, 0.14, 0.12, { up: 0.003 })); o.frequency.exponentialRampToValueAtTime(210, t + 0.13); },
     play, behind, rise, crash, party, sparkle,
+    /** The whole song as if heard under water, until it is let go. */
+    muffle(on, t = ac.currentTime) {
+      sweep.frequency.cancelScheduledValues(t);
+      sweep.frequency.setTargetAtTime(on ? 380 : 20000, t, on ? 0.05 : 0.09);
+    },
     /** Also sends the finished mix to `node`, as loud as normal even when the person turned the sound off. Returns the undo. */
     tape(node) { const g = ac.createGain(); g.gain.value = 0.72; limit.connect(g).connect(node); return () => limit.disconnect(g); },
     setMood: (mood) => { sound = mood.sound; echo.delayTime.value = (60 / mood.bpm / 4) * 3; },
