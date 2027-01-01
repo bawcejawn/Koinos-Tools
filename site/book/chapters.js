@@ -844,6 +844,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['dot-domino'],
       },
+      {
+        id: 'gem-minute',
+        text: 'Sam drops a gem on its twin. Clink! They join into a bigger one. One minute to go! Then a friend tries with the very same gems.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['gem-minute'],
+      },
     ],
   },
   {

@@ -178,6 +178,7 @@ export function fit(canvas, w, h) {
 /** The games that are live, in order. Each game adds its own line in the pull request that builds it (tests/dare.test.js checks it). */
 export const GAMES = [
   ['dot-domino', 'Dot Domino'],
+  ['gem-minute', 'Gem Minute'],
 ];
 /** The game after this one: [folder, name], or null when there is no other. */
 export function nextGame(id, games = GAMES) {

@@ -759,5 +759,13 @@ export const TOOLS = [
   "icon": "🎆",
   "tagline": "One tap. How big a chain can you start?",
   "category": "play"
+ },
+ {
+  "id": "gem-minute",
+  "page": "gem-minute",
+  "name": "Gem Minute",
+  "icon": "💎",
+  "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
+  "category": "play"
  }
 ];

@@ -6,7 +6,6 @@
   "buildOrder": [
     "think-alike",
     "copy-my-shot",
-    "gem-minute",
     "add-a-beat"
   ],
   "tools": [
@@ -2040,9 +2039,9 @@
       "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up.",
-      "page": null
+      "page": "gem-minute"
     },
     {
       "id": "add-a-beat",
