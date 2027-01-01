@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SITE = new URL('../site/', import.meta.url).pathname;
+const SITE = fileURLToPath(new URL('../site/', import.meta.url)); // .pathname is no path on Windows
 // Pages whose el() works differently on purpose (props that are null or false are left out), and the frozen add-ons.
 const OWN_EL = new Set(['token-profile/app.js', 'top-tokens/app.js']);
 

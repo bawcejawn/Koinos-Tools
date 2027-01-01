@@ -77,7 +77,9 @@ test('rebuild: fetches the exact commit, runs install then build in Docker, and 
   const fetch = calls.find((c) => c.args.includes('fetch')).args;
   assert.ok(fetch.includes('+refs/heads/*:refs/remotes/origin/*'));
   assert.ok(fetch.includes('credential.helper='));
-  assert.equal(calls.find((c) => c.args.includes('checkout')).args.at(-1), commit);
+  const checkout = calls.find((c) => c.args.includes('checkout')).args;
+  assert.equal(checkout.at(-1), commit);
+  assert.ok(checkout.includes('core.autocrlf=false') && checkout.includes('core.eol=lf'), 'Windows keeps the line endings as published');
 });
 
 test('rebuild: a different build result is "no match", never verified', async (t) => {
