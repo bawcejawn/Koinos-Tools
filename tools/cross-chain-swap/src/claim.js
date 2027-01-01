@@ -106,7 +106,12 @@ export async function claimSwap({ chain, contract, id, secret, secretPublic = fa
     if (diff.length) stop([`The lock changed while it was checked (${diff.join(', ')}). Read it again.`]);
     const sent = await sendEvmTx({ wallet, url, chain, from, tx: buildEvmClaim(contract, id, secret, chain, { fee: code.fee }), onStep });
     onStep('confirm');
-    const after = await readEvmLock(url, contract, id);
+    let after;
+    try {
+      after = await readEvmLock(url, contract, id);
+    } catch (e) { // the claim is on the chain: never words that say it failed
+      throw Object.assign(new Error(`The claim went through (transaction ${sent.hash}), but the lock could not be read back yet. Claiming again is safe: the coins can only be claimed once.`, { cause: e }), { unconfirmed: true, landed: true, transactionId: sent.hash });
+    }
     return { chain: chain.key, contract, id: BigInt(id), hash: sent.hash, lock: after, payout: after.payout === 2 ? 'waiting' : 'paid' };
   }
   let problems = [];

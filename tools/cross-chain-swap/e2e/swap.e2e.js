@@ -923,8 +923,17 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
     assert.equal(asked, 0);
     // with the secret already public (a retry), claiming right away is allowed and pays
     const before = await readEvmBalance(evm.url, NATIVE, EA);
-    const r = await claimSwap({ chain: evmChain, contract: E, id, secret, secretPublic: true, url: evm.url, wallet: walletFor(EC), from: EC });
-    assert.equal(r.payout, 'paid');
+    // the claim lands but the node stops answering reads: it says the claim went through, with its transaction
+    const realFetch = globalThis.fetch;
+    let confirming = false;
+    globalThis.fetch = (...a) => (confirming ? Promise.reject(new Error('down')) : realFetch(...a));
+    try {
+      await assert.rejects(claimSwap({ chain: evmChain, contract: E, id, secret, secretPublic: true, url: evm.url, wallet: walletFor(EC), from: EC, onStep: (x) => { confirming = x === 'confirm'; } }),
+        (e) => e.landed === true && e.unconfirmed === true && /^The claim went through \(transaction 0x[0-9a-f]{64}\).*Claiming again is safe/.test(e.message));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal((await readEvmLock(evm.url, E, id)).payout !== 2, true);
     assert.equal(await readEvmBalance(evm.url, NATIVE, EA), before + E18 / 10n);
   });
 
@@ -1002,7 +1011,8 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       await page.route(/^https:\/\//, (route) => route.abort('internetdisconnected'));
       return { page, errors };
     };
-    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 });
+    const waitFor = (page, id, re) => page.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i)?.textContent ?? ''), [id, re.source], { timeout: 120_000 })
+      .catch(async (e) => { throw new Error(`#${id} never said ${re}; it says: ${await page.textContent(`#${id}`).catch(() => '?')}`, { cause: e }); });
     // contracts: [the one on the chain the maker gives, the one on the chain the maker wants]
     const setNodes = async (page, contracts = [H, E]) => {
       await page.click('summary:has-text("Nodes and contracts")');
@@ -1306,6 +1316,115 @@ test('cross-chain swaps on a local Koinos chain and a local EVM chain', { timeou
       if (answer === 'dead') await claimNow(p.page, /You sent a claim for this swap before, so your secret may be public now: press Claim again right away/);
       await p.page.unroute(nodeRoute);
       await claimNow(p.page, /^Done: you got the coins at/);
+      await p.page.close();
+    }
+
+    // 8. the maker's lock lands, then the node stops answering reads (or has not seen the lock yet): never "nothing was
+    // sent, try again" (a second lock), and the page finds the lock again, also after a reload
+    for (const answer of ['silent', 'behind']) {
+      const countBefore = (await readKoinosHtlc({ nodeUrl, provider, address: H })).lockCount;
+      const p = await openPage(A, EA);
+      const url = `${base}/cross-chain-swap/?steps=all`;
+      await p.page.goto(url);
+      await setNodes(p.page);
+      await connect(p.page);
+      await p.page.selectOption('#give-chain', 'koinos-local');
+      await p.page.fill('#give-token', KOIN);
+      await p.page.fill('#give-amount', '1');
+      await p.page.selectOption('#want-chain', 'evm-31337');
+      await p.page.fill('#want-token', '');
+      await p.page.fill('#want-amount', '0.01');
+      await p.page.fill('#maker-receive', EA);
+      await p.page.fill('#taker-receive', B);
+      await p.page.click('#make');
+      await waitFor(p.page, 'make-status', /Read the summary/);
+      assert.equal(await p.page.locator('#my-offers li').count(), 0, 'nothing to look for before a lock is sent');
+      const nodeRoute = nodeUrl.replace(/\/?$/, '/**');
+      let submitted = false;
+      let oldInfo = null;
+      await p.page.route(nodeRoute, async (route) => {
+        const body = route.request().postData() ?? '';
+        if (body.includes('chain.submit_transaction') && !body.includes('"broadcast":false')) submitted = true;
+        const info = body.includes('chain.read_contract') && body.includes(`"entry_point":${HTLC_ABI.methods.get_info.entry_point}`);
+        if (!submitted) {
+          if (!info) return route.fallback();
+          const response = await route.fetch();
+          oldInfo = await response.json();
+          return route.fulfill({ response, json: oldInfo });
+        }
+        if (!body.includes('chain.read_contract')) return route.fallback();
+        if (answer === 'silent') return route.abort();
+        if (!info) return route.fallback();
+        return route.fulfill({ json: { ...oldInfo, id: JSON.parse(body).id } });
+      });
+      await p.page.check('#backup-saved');
+      await p.page.click('#make');
+      await waitFor(p.page, 'make-status', /^Your lock was made \(transaction 0x[0-9a-f]+\), but its number could not be read back yet\. Don't send it again.*press "Look for my lock"/);
+      assert.doesNotMatch(await p.page.textContent('#make-status'), /Nothing (new )?was sent|Try again/i);
+      assert.equal(await p.page.isVisible('#backup-box'), true, 'the backup stays on the screen');
+      assert.equal(await p.page.isVisible('#share-box'), false);
+      // the same button never makes a second lock while the first one is not read back
+      const backup = await p.page.textContent('#backup');
+      await p.page.unroute(nodeRoute);
+      await p.page.click('#make');
+      await waitFor(p.page, 'make-status', /You sent a lock whose number is not known yet.*Look for my lock/);
+      assert.equal(await p.page.textContent('#backup'), backup, 'the backup on the screen is still the one of that lock');
+      // another page on this site changes the note's terms: the link must still ask for what the maker asked
+      await p.page.evaluate(() => {
+        for (const k of Object.keys(localStorage).filter((x) => x.startsWith('koinos-tools:cross-chain-swap:offer:'))) {
+          const n = JSON.parse(localStorage.getItem(k));
+          n.offer.want.amount = '1';
+          localStorage.setItem(k, JSON.stringify(n));
+        }
+      });
+      if (answer === 'behind') { // after a reload the page remembers the offer, without its secret
+        await p.page.goto(url);
+        await setNodes(p.page, null);
+        await p.page.waitForFunction(() => document.querySelector('#koinos-wallet').value !== ''); // the site remembers the wallet
+        await p.page.click('#my-offers button:text-is("Look for my lock")');
+        await waitFor(p.page, 'swap-status', /^Found: lock \d+\. To get the offer link, load your swap backup/);
+        assert.equal(await p.page.isVisible('#share-box'), false, 'no link from a note alone');
+        assert.equal(await p.page.inputValue('#link'), '');
+        assert.match(await p.page.textContent('#swap-box'), /You are looking at this swap.*Maker's lock \d+: locked/s, 'the lock itself is shown, for its refund');
+        await p.page.click('summary:has-text("load my swap backup")');
+        await p.page.fill('#backup-text', backup);
+        await p.page.click('#load-backup');
+        await waitFor(p.page, 'backup-status', /Swap backup loaded/);
+      }
+      await p.page.click('#my-offers button:text-is("Look for my lock")');
+      await waitFor(p.page, 'swap-status', /^Found: your coins are locked \(lock \d+\)\. Send the offer link/);
+      const found = decodeOffer(new URL(await p.page.textContent('#share-link')).searchParams.get('offer'));
+      const lock = await readKoinosLock({ provider, address: H, id: found.makerLock });
+      assert.equal(found.want.amount, String(E18 / 100n), 'the maker\'s own terms, not the changed note');
+      assert.deepEqual([lock.sender, lock.receiver, lock.amount, lock.state, lock.hashlock], [A, B, E8, 1, found.hashlock]);
+      assert.equal((await readKoinosHtlc({ nodeUrl, provider, address: H })).lockCount, countBefore + 1n, 'one lock, not two');
+      assert.equal(await p.page.locator('#my-offers button:text-is("Look for my lock")').count(), 0);
+      await p.page.close();
+    }
+
+    // 9. an offer whose lock can't be looked up holds back a second offer only until the person removes it (two presses)
+    {
+      const p = await openPage(A, EA);
+      await p.page.goto(`${base}/cross-chain-swap/?steps=all`);
+      const hashlock = await hashOf(newSecret());
+      const never = { v: 1, give: { chain: 'koinos-local', contract: H, token: KOIN, amount: String(E8) }, want: { chain: 'evm-31337', contract: E, token: NATIVE, amount: '5' }, makerReceive: EA, takerReceive: B, hashlock };
+      await p.page.evaluate(([h, offer]) => localStorage.setItem(`koinos-tools:cross-chain-swap:offer:${h}`, JSON.stringify({ offer, sent: true })), [hashlock, never]);
+      await p.page.reload();
+      assert.equal(await p.page.isVisible('#my-offers button:text-is("Remove")'), false, 'look first');
+      await setNodes(p.page, null);
+      await p.page.fill('#koinos-rpc', 'http://127.0.0.1:9'); // a node that is gone
+      await connect(p.page);
+      await p.page.click('#my-offers button:text-is("Look for my lock")');
+      await p.page.waitForSelector('#my-offers button:text-is("Remove")');
+      await p.page.fill('#koinos-rpc', nodeUrl);
+      await p.page.click('#my-offers button:text-is("Look for my lock")');
+      await waitFor(p.page, 'swap-status', /^No lock for this offer was found among the newest 200/);
+      await p.page.click('#my-offers button:text-is("Remove")');
+      await waitFor(p.page, 'swap-status', /Press Remove again/);
+      await p.page.click('#my-offers button:text-is("Remove")');
+      await waitFor(p.page, 'swap-status', /^Removed from this list/);
+      assert.equal(await p.page.locator('#my-offers li').count(), 0);
+      assert.equal(await p.page.evaluate((h) => localStorage.getItem(`koinos-tools:cross-chain-swap:offer:${h}`), hashlock), null);
       await p.page.close();
     }
 

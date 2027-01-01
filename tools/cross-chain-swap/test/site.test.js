@@ -29,7 +29,7 @@ test('fix 1: the swap secret is never put in the browser\'s storage; the maker s
   assert.deepEqual([...new Set([...app.matchAll(/localStorage\.(\w+)\b/g)].map((m) => m[1]))].sort(), ['getItem', 'key', 'length', 'removeItem', 'setItem']);
   const sets = [...app.matchAll(/localStorage\.setItem\(([^;]+)\);/g)].map((m) => m[1]);
   // AB-149: plus the note that a taker lock was sent for a hashlock (time and transaction hash only)
-  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer })', '`${SENT_PREFIX}${hashlock}`, JSON.stringify(sent)']);
+  assert.deepEqual(sets, ['`${NOTE_PREFIX}${hashlock}`, JSON.stringify({ offer: note.offer, sent: note.sent === true })', '`${SENT_PREFIX}${hashlock}`, JSON.stringify(sent)']);
   assert.match(app, /const sent = \{ at: Date\.now\(\), hash: .+\? hash : '' \};/);
   assert.doesNotMatch(app, /saveNote\([^)]*secret/);
   assert.doesNotMatch(app, /indexedDB|document\.cookie|caches\.open/);

@@ -164,7 +164,7 @@ test('the wallet sends only after the node and the wallet are both on the chain 
 
 test('a failed or redirected transaction is reported, never shown as done', async () => {
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { status: '0x0', to: HTLC } }, async () => {
-    await assert.rejects(sendEvmTx({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, tx, sleep: async () => {} }), /failed on the chain/);
+    await assert.rejects(sendEvmTx({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, tx, sleep: async () => {} }), (e) => e.revertedInBlock === true && /failed on the chain/.test(e.message));
   });
   await withNode({ eth_chainId: '0xaa36a7', eth_getTransactionReceipt: { status: '0x1', to: B } }, async () => {
     await assert.rejects(sendEvmTx({ wallet: fakeWallet(), url: 'http://x', chain: SEPOLIA, from: A, tx, sleep: async () => {} }), /another address/);
