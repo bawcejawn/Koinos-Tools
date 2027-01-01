@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { claims, filesOf, formatSummary, makeLane, networkChanged, parseArgs, planRuns, seedsIn, usesChain } from '../scripts/full-check.js';
+import { chainBesidePage, claims, filesOf, formatSummary, makeLane, networkChanged, parseArgs, planRuns, seedsIn, usesChain } from '../scripts/full-check.js';
+import { droppedLoadsEnv, nameDroppedLoads } from '../scripts/dropped-loads.js';
 import { runInLanes } from '../scripts/lanes.js';
 
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
@@ -78,6 +79,32 @@ test('--jobs: only a page cut off by another lane\'s Docker network gets a secon
   assert.equal(networkChanged("'Failed to load resource: net::ERR_NETWORK_CHANGED'"), true);
   assert.equal(networkChanged('page.goto: net::ERR_CONNECTION_REFUSED, Timeout 30000ms exceeded'), false);
   assert.match(formatSummary([{ name: 'test:x', ok: true, ms: 1, again: true }]), /pass \(second run, alone/);
+});
+
+test('a page that loses a script file to a network change says so in the log, and nothing else is reported', async () => {
+  const on = {};
+  const context = { on: (name, f) => { on[name] = f; } };
+  const browser = { newContext: async () => context, newPage: async () => ({ context: () => context }) };
+  const chromium = { launch: async () => browser };
+  const said = [];
+  nameDroppedLoads(chromium, (x) => said.push(x));
+  await (await chromium.launch()).newPage();
+  const failed = (errorText, url = 'http://127.0.0.1:1/app.js?node=x#y') => on.requestfailed({ failure: () => errorText && { errorText }, url: () => url });
+  failed('net::ERR_ABORTED');
+  failed(null);
+  failed('net::ERR_NETWORK_CHANGED');
+  assert.deepEqual(said, ['net::ERR_NETWORK_CHANGED: http://127.0.0.1:1/app.js']);
+  assert.equal(networkChanged(said[0]), true);
+  const env = droppedLoadsEnv({ NODE_OPTIONS: '--no-warnings', KEPT: '1' });
+  assert.equal(env.KEPT, '1');
+  assert.match(env.NODE_OPTIONS, /^--no-warnings --import "file:\/\/\/.*scripts\/dropped-loads\.js"$/);
+});
+
+test('no test script runs a local chain and a page side by side: its own Docker network would drop the page\'s files', () => {
+  assert.deepEqual(chainBesidePage(scripts), [], 'add --test-concurrency=1');
+  const files = { 'a.e2e.js': "import { startChain } from '../../local-chain/src/index.js';", 'b.e2e.js': "const { chromium } = await import('playwright');" };
+  const read = (f) => files[f];
+  assert.deepEqual(chainBesidePage({ 'test:x': 'node --test a.e2e.js b.e2e.js', 'test:y': 'node --test --test-concurrency=1 a.e2e.js b.e2e.js', 'test:z': 'node --test a.e2e.js && node --test b.e2e.js' }, read), ['test:x']);
 });
 
 test('the summary says why each one failed, and the line that runs only those again', () => {

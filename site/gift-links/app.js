@@ -377,12 +377,14 @@ async function openLink(link) {
     let gift = await findGiftByKey({ provider: p, contract: link.contract, address: link.address });
     if (!gift) throw new Error('No gift was found for this link on this network. If it was just made, wait a minute and reload.');
     state.meta = await readTokenMeta(url, p, gift.token).catch(() => null);
-    let words = describeGift(gift, state.meta, await chainNow(p));
+    let now = await chainNow(p);
+    let words = describeGift(gift, state.meta, now);
     state.free = words.free ? await freeClaimReady({ provider: p, contract: link.contract, gift }).catch(() => ({ ok: false, reason: 'The free claim could not be checked.' })) : { ok: false, reason: '' };
     // a claim may land in a block between those two reads: look at the gift again before saying its free claim failed
     if (words.free && !state.free.ok) {
       gift = await readGift({ provider: p, contract: link.contract, id: gift.id }).catch(() => gift);
-      words = describeGift(gift, state.meta, await chainNow(p));
+      now = await chainNow(p).catch(() => now); // no answer this time: the time read a moment ago will do
+      words = describeGift(gift, state.meta, now);
     }
     state.gift = gift;
     const risky = unverifiedTokens([gift.token], networkName(), await verifiedList()).length > 0;
