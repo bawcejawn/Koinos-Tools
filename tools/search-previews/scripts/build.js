@@ -3,10 +3,11 @@
 // npm run search-previews -- --check fails when a page or the sitemap is out of date (npm test runs this check)
 // npm run search-previews -- feeds   writes the RSS feeds from the published lists and makes the pages load faster (the last step of every publish; no network)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { applyMeta, pagesOf, sitemap, newOnKoinosFeed, thisWeekFeed } from '../src/search-previews.js';
 import { speedUpSite } from '../../../scripts/page-speed.js';
+import { writeLists } from '../../game-apps/src/files.js';
 import { summarizeWeek } from '../../this-week/src/this-week.js';
 
 const SITE = fileURLToPath(new URL('../../../site/', import.meta.url));
@@ -41,6 +42,8 @@ function feeds() {
   // The last step of every publish, here and on Carl's PC runner (whose own list of steps ends with this one), so
   // the pages are made faster here: scripts/page-speed.js.
   console.log(`Faster loading: ${speedUpSite(SITE)} pages.`);
+  // Last of all: the pages are now as they will be published, so installed games can check them (docs/game-apps.md).
+  console.log(`Games as phone apps: ${writeLists(pathToFileURL(SITE)).length} lists.`);
   console.log(made.length ? `Wrote ${made.join(', ')}` : 'No lists to make feeds from.');
 }
 

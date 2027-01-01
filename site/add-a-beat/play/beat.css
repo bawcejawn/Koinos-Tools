@@ -1,0 +1,97 @@
+/* Add a Beat: a full-screen game on the shared frame (assets/dare.css). The record is drawn on the canvas; the pads and
+   buttons are real buttons. */
+body { --ink: #2a1252; --field: #b8432b; --deep: #8c2d1a; font-weight: 700; transition: background .5s; }
+body[data-mood="night"] { --field: #2b2470; --deep: #1c1650; }
+body[data-mood="bounce"] { --field: #0b625c; --deep: #074641; }
+body[data-mood="dream"] { --field: #7c3170; --deep: #5b1f52; }
+body[data-mood="arcade"] { --field: #1f4b99; --deep: #143470; }
+body[data-mood="island"] { --field: #11697a; --deep: #0a4653; }
+body[data-mood="party"] { --field: #98264f; --deep: #6d1637; }
+body[data-mood="moon"] { --field: #45406e; --deep: #2d2950; }
+body[data-mood="surf"] { --field: #1a6a9c; --deep: #0f4a70; }
+body[data-mood="robot"] { --field: #5a4a9c; --deep: #3d3075; }
+body[data-mood="rain"] { --field: #46596b; --deep: #2f3e4d; }
+body[data-mood="desert"] { --field: #a04a1c; --deep: #743311; }
+body[data-mood="space"] { --field: #1d3a5f; --deep: #112641; }
+body[data-mood="kitchen"] { --field: #3d6b22; --deep: #294b15; }
+body[data-mood="snow"] { --field: #3b6a8a; --deep: #274b64; }
+body[data-mood="winner"] { --field: #8a5a00; --deep: #633f00; }
+button { font: 700 1rem/1.2 Rubik, system-ui, sans-serif }
+#cheer { font-weight: 700; position: fixed; left: 0; right: 0; top: 58px; margin: 0; text-align: center; font-size: 34px; line-height: 1; pointer-events: none; opacity: 0; z-index: 2; text-shadow: 0 3px 0 #0005 }
+#cheer.go { animation: cheer .8s }
+@keyframes cheer { 0% { opacity: 0; transform: scale(.5) } 20% { opacity: 1; transform: scale(1.15) } 60% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-14px) } }
+main { position: fixed; inset: auto 0 0; height: 50%; padding: 0 14px 14px; display: grid; align-items: end; justify-items: center }
+section { width: min(100%, 440px); text-align: center }
+h1 { margin: 0; font-size: clamp(42px, 13vw, 62px); line-height: 1; text-shadow: 0 4px 0 #0004 }
+#lead { margin: 10px auto 16px; font-size: 19px; line-height: 1.3; max-width: 20em }
+.loud { display: inline-block; margin: 0 0 12px; padding: 6px 16px; border-radius: 99px; background: #fff4dc; color: var(--ink); font-size: 18px }
+#pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 5px; border-radius: 18px; background: var(--deep) }
+#pick p { margin: 0; line-height: 1.15 } #which { display: block; font-size: 21px } #count { font-size: 14px }
+#pick button { width: 56px; height: 48px; border-radius: 14px; background: #fff3; font-size: 32px; line-height: 1 }
+#combo { position: fixed; left: 18px; top: 44px; margin: 0; font-size: 17px; color: #ffe08a; pointer-events: none }
+button { cursor: pointer; border: 0; color: inherit }
+.big { display: block; width: 100%; min-height: 62px; border-radius: 20px; font-size: 26px; background: #ffc42e; color: #3a1a05; box-shadow: 0 6px 0 #a8720a }
+.big:active { transform: translateY(5px); box-shadow: 0 1px 0 #a8720a }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
+
+#play { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px }
+#turn { margin: 0; font-size: 21px; line-height: 1.15 }
+#time { height: 8px; border-radius: 4px; background: #0003; overflow: hidden }
+#bar { display: block; height: 100%; width: 0; background: #fff; border-radius: 4px }
+#pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0 }
+#pads button {
+  position: relative; border-radius: 24px; background: var(--c); color: #2a1030; font-size: 20px; padding: 0; min-height: 0;
+  box-shadow: inset 0 -8px 0 #0003; touch-action: none; display: grid; place-content: center; justify-items: center; gap: 2px; overflow: hidden;
+}
+/* The rhythm to follow: a light grows from the middle of a pad and fills it when it is time to tap. */
+#pads button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 130%; aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: calc(var(--near, 0) * .5); transform: translate(-50%, -50%) scale(var(--near, 0)) }
+#pads button > * { position: relative }
+#pads.fever button { background: #fff3b8; box-shadow: inset 0 -8px 0 #ffc42e }
+#pads button.hit { animation: hit .22s }
+@keyframes hit { 0% { transform: scale(.9); filter: brightness(1.35) } 60% { transform: scale(1.04) } }
+#pads.invite button.beat { animation: beat .3s }
+@keyframes beat { 30% { transform: scale(1.05); filter: brightness(1.2) } }
+.face { width: 64px; height: 38px; display: block }
+.face .mouth { transform-origin: 32px 27px; transition: transform .16s }
+.hit .face .mouth { transform: scaleY(3.2); transition: none }
+#tools { display: flex; gap: 8px }
+#tools button { flex: 1 1 0; min-height: 48px; border-radius: 14px; background: rgb(0 0 0 / .25); padding: 4px 6px; line-height: 1.05 }
+#undo { background: #fff4dc !important; color: var(--ink) }
+#tools button:disabled { opacity: .5; cursor: default }
+
+#listen { width: 100%; min-height: 48px; margin-top: 14px; border-radius: 16px; background: rgb(0 0 0 / .25); font-size: 18px }
+
+/* Mix it: every part is a switch, and three effects to play with. */
+#jam { height: 100%; display: grid; grid-template-rows: auto 1fr auto auto; gap: 8px }
+#say { margin: 0; font-size: 18px; line-height: 1.15 }
+#parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-height: 0 }
+#parts button { border-radius: 18px; background: var(--c); color: #2a1030; padding: 2px; min-height: 0; line-height: 1.1; box-shadow: inset 0 -6px 0 #0003; touch-action: manipulation }
+#parts button[aria-pressed="false"] { background: rgb(0 0 0 / .3); color: #fff; box-shadow: none }
+#parts small { display: block; font-size: 13px }
+#fx, #jamtools { display: flex; gap: 8px }
+#fx button, #jamtools button { flex: 1 1 0; min-height: 52px; border-radius: 16px; background: rgb(0 0 0 / .25); padding: 4px }
+#fx button { touch-action: none } #fx button.on { background: #fff4dc; color: var(--ink) }
+#drop { background: #ffc42e !important; color: #3a1a05 }
+#jamtools button { min-height: 46px }
+
+/* The card sits at the bottom, so the record keeps dancing above it. Its small buttons share one row. */
+.dare-over { background: none; pointer-events: none }
+.dare-card { margin: auto auto 0; display: flex; flex-wrap: wrap; gap: 0 8px; width: min(100%, 440px); padding: 16px 16px 8px; pointer-events: auto }
+.dare-card > * { flex: 1 0 100% }
+.dare-card .dare-button:not(.is-main) { flex: 1 1 30%; min-height: 46px; font-size: 1rem; line-height: 1.1; padding: 4px }
+.sign { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 }
+.sign input { width: 9em; min-height: 40px; box-sizing: border-box; border: 2px solid #0003; border-radius: 12px; padding: 4px 10px; font: 700 16px Rubik, system-ui, sans-serif; color: inherit; background: #fff }
+.dare-under { margin: 2px 0 4px }
+.dare-status { margin: 6px 0 0 }
+
+/* a wide page: app.js says when, because a phone's keyboard makes an upright page look wide */
+:where(.beside) main { inset: 0 0 0 50%; height: auto; align-items: center; padding: 60px 24px 20px }
+:where(.beside) #play { height: min(100%, 520px) }
+:where(.beside) .dare-over { left: 50% }
+:where(.beside) .dare-card { margin: auto }
+:where(.beside) #cheer { right: 50% }
+@media (max-height: 640px) {
+  :where(body:not(.beside)) .loud { margin-bottom: 6px; font-size: 15px; padding: 4px 14px } :where(body:not(.beside)) h1 { font-size: 36px } :where(body:not(.beside)) #lead { font-size: 16px; margin: 4px auto 8px } :where(body:not(.beside)) #pick { margin-bottom: 8px } :where(body:not(.beside)) .face { height: 28px } :where(body:not(.beside)) #pads button { font-size: 17px; border-radius: 18px }
+}
+@media (max-height: 460px) { main { padding-top: 12px } .face { display: none } }
+@media (prefers-reduced-motion: reduce) { #cheer.go, #pads button { animation: none !important } #cheer.go { opacity: 1 } }

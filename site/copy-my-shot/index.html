@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Copy My Shot · Koinos Tools</title>
+  <!-- search-previews: made by npm run search-previews, do not edit -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Koinos Tools">
+  <meta property="og:title" content="Copy My Shot · Koinos Tools">
+  <meta property="og:description" content="Flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/copy-my-shot/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Koinos Tools: free tools for everyone on Koinos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- /search-previews -->
+  <meta name="description" content="Flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/look.css">
+  <link rel="stylesheet" href="../assets/play.css">
+  <script type="module" src="../assets/copy.js"></script>
+  <script type="module" src="../assets/wallet.js"></script>
+</head>
+<body data-cat="games">
+  <header>
+    <a class="back" href="../">← All tools</a>
+    <div class="title-row"><span class="tool-icon" aria-hidden="true">🏀</span><h1>Copy My Shot</h1></div>
+    <p class="tagline">Make a trick shot, then dare a friend to copy it.</p>
+    <ul class="facts" aria-label="At a glance"><li>Free</li><li>Twenty courts</li><li>No wallet needed</li></ul>
+  </header>
+  <main class="guide">
+    <div class="intro">
+      <section class="what">
+        <h2>What it is</h2>
+        <p>Pull back a ball, let go, and bounce it off walls and springy buttons, through glass and portals, into a hoop. Then send that shot to
+          a friend, who gets five balls to make the same one.</p>
+      </section>
+      <section class="why">
+        <h2>Why it matters</h2>
+        <p>It is a game you can send to anyone. Your friend taps the link, watches your shot and is playing. Every
+          dare is worth a point, and first to three wins.</p>
+        <p class="example"><strong>Example:</strong> you score off the left wall and the roof, and send it to your brother.
+          He copies it, so the point is his, and he sends back one with four bounces.</p>
+      </section>
+    </div>
+
+    <h2>How to use it</h2>
+    <ol class="steps">
+      <li>Press <strong>Play</strong>.</li>
+      <li>Pull back anywhere on the screen and let go. The white dots show where the ball will go.</li>
+      <li>When one goes in, press <strong>Dare a friend</strong> to send it. More bounces win more stars.</li>
+      <li>No friend around? Press <strong>Today’s shot</strong>: everyone gets the same one to copy.</li>
+    </ol>
+    <p class="notice safe">This page never asks for a private key or seed phrase. The game needs no wallet and sends nothing.
+      Your stars and the last court you played stay in this browser.</p>
+
+    <section class="play-stage" aria-label="Play Copy My Shot">
+      <p><img class="game-shot" src="share.png" width="1200" height="630" alt="Copy My Shot: a yellow ball with a face bouncing off the walls into a hoop"></p>
+      <p class="actions"><a class="button play-big" id="play" href="play/">Play</a></p>
+      <p>To copy a shot, hit the same things in the same order, and get it in.</p>
+    </section>
+
+    <h2>Code example</h2>
+    <p>Play a shot in your own code (Node.js 22 or a browser). The same court and pull always give the same path.</p>
+    <div class="code"><button type="button" class="copy" data-copy="code-example">Copy</button><pre id="code-example">import { play, words } from './tools/copy-my-shot/src/copy-my-shot.js';
+
+const shot = play(0, [36, 90]); // the first court, pulled right and down
+console.log(shot.made, words(shot.route, shot.rim));</pre></div>
+
+    <details>
+      <summary>Technical details and sources</summary>
+      <h3>How it works</h3>
+      <ul>
+        <li>The ball moves in fixed steps, 120 a second, using only math that every browser must do the same way. We compared
+          about 6,000 shots in the engines of Chrome, Safari and Firefox: every position matched to the last bit.</li>
+        <li>A dare link holds the court, how far the ball was pulled back and the points so far, after the #, which
+          browsers never send to a server. The page plays the shot again, and a shot that misses is no dare.</li>
+        <li>“Easy”, “hard” or “brutal to copy” comes from trying the 80 closest shots and counting how many go in the same way.</li>
+        <li>Today's shot comes from the date (UTC), so every phone works out the same one by itself.</li>
+        <li>Points and copies are only what each page and link says. They are for fun, not for prizes.</li>
+        <li>Nothing is counted, read from a node, signed or sent.</li>
+      </ul>
+      <h3>What already exists</h3>
+      <p>Copying each other's shots is an old playground game. The code, drawings and sounds here are our own.
+        Code and tests: <a href="https://github.com/bawcejawn/Koinos-Tools/tree/main/tools/copy-my-shot">the tool's README</a>.</p>
+    </details>
+  </main>
+  <footer>
+    <p>Source: <a href="https://github.com/bawcejawn/Koinos-Tools">github.com/bawcejawn/Koinos-Tools</a> · MIT licensed.</p>
+  </footer>
+</body>
+</html>

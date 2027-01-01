@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Copy My Shot</title>
+  <meta name="description" content="Bounce a ball off the walls into the hoop. Can your friend make the same shot?">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Can you copy my shot?">
+  <meta property="og:description" content="Same bounces, same hoop, five balls. Free, plays right here.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/copy-my-shot/play/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/copy-my-shot/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A yellow ball with a face bouncing off the walls into a hoop">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/dare.css">
+  <link rel="stylesheet" href="game.css">
+  <!-- game app: made by npm run game-apps:pages, do not edit -->
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Copy My Shot">
+  <meta name="theme-color" content="#2c5fe0">
+  <link rel="stylesheet" href="../../assets/game-app.css">
+  <script type="module" src="../../assets/game-app.js"></script>
+  <!-- /game app -->
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <canvas id="c" tabindex="0" aria-label="The court. Pull back anywhere and let go to shoot. With a keyboard, aim with the arrow keys and shoot with Space."></canvas>
+  <div id="top"><h1 id="title" aria-live="polite">Copy My Shot</h1><p id="sub"></p><ol id="path" aria-label="Bounces to copy"></ol></div>
+  <div id="foot"><button class="big main" id="dare" type="button" hidden>Dare a friend</button><button class="big" id="today" type="button">Today’s shot</button><button class="big" id="court" type="button">Next court</button><ol id="balls" hidden></ol></div>
+  <noscript>Copy My Shot needs JavaScript. Turn it on in your browser and open this page again.</noscript>
+</body>
+</html>

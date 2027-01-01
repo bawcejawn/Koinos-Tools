@@ -206,9 +206,10 @@ test('Carl\'s 2026-12-09 picks: builders first, report a scam before same-code w
   }
 });
 
-test('2026-12-12: Carl scrapped every unbuilt item: nothing planned or parked, the build order is empty', () => {
-  assert.deepEqual(registry.buildOrder, []);
-  assert.deepEqual(registry.tools.filter((t) => t.status === 'planned').map((t) => t.id), []);
+test('2026-12-12: Carl scrapped every unbuilt item; since then only the games he picked on 2026-12-31 may be planned', () => {
+  const planned = registry.tools.filter((t) => t.status === 'planned').map((t) => t.id);
+  assert.deepEqual(registry.buildOrder, planned);
+  for (const id of planned) assert.ok(['think-alike', 'copy-my-shot', 'gem-minute', 'add-a-beat'].includes(id), id);
   assert.deepEqual(registry.tools.filter((t) => t.parked).map((t) => t.id), []);
   for (const id of ['certificates', 'price-alerts', 'own-domain', 'shop-checkout']) assert.equal(registry.tools.find((t) => t.id === id).status, 'removed', id);
 });
@@ -225,7 +226,7 @@ test('the build order says which tool an upgrade becomes part of, and shows park
 
 test('an item with its own site (Pocket Signer) is never counted or shown as coming soon on the hub', async () => {
   const { toolTotals } = await import('../site/assets/registry.js');
-  assert.deepEqual(toolTotals(registry), { live: registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length, coming: 0, later: 0 });
+  assert.deepEqual(toolTotals(registry), { live: registry.tools.filter((t) => t.status === 'live' && t.kind !== 'upgrade').length, coming: registry.tools.filter((t) => t.status === 'planned').length, later: 0 });
   const ps = registry.tools.find((t) => t.id === 'pocket-signer');
   assert.equal(ps.site, 'https://pocket-signer.pages.dev/');
   assert.match(validateRegistry({ tools: [tool('a', 'building', 'wallet', { site: 'http://x.example/' })] }).join(), /site must be/);

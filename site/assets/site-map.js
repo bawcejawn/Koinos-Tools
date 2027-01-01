@@ -751,5 +751,45 @@ export const TOOLS = [
   "icon": "🏦",
   "tagline": "Your group's shared money: it pays only what members vote for",
   "category": "create"
+ },
+ {
+  "id": "dot-domino",
+  "page": "dot-domino",
+  "name": "Dot Domino",
+  "icon": "🎆",
+  "tagline": "One tap. How big a chain can you start?",
+  "category": "play"
+ },
+ {
+  "id": "think-alike",
+  "page": "think-alike",
+  "name": "Think Alike",
+  "icon": "💞",
+  "tagline": "Pick fast, then see how alike you and a friend are",
+  "category": "play"
+ },
+ {
+  "id": "copy-my-shot",
+  "page": "copy-my-shot",
+  "name": "Copy My Shot",
+  "icon": "🏀",
+  "tagline": "Make a trick shot, then dare a friend to copy it",
+  "category": "play"
+ },
+ {
+  "id": "gem-minute",
+  "page": "gem-minute",
+  "name": "Gem Minute",
+  "icon": "💎",
+  "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
+  "category": "play"
+ },
+ {
+  "id": "add-a-beat",
+  "page": "add-a-beat",
+  "name": "Add a Beat",
+  "icon": "🥁",
+  "tagline": "Tap a rhythm, pass it on, build a song together",
+  "category": "play"
  }
 ];

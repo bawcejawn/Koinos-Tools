@@ -838,6 +838,36 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['bug-bounty'],
       },
+      {
+        id: 'dot-domino',
+        text: 'Sam taps one dot. Pop! It pops the next, and the next. "Beat my score!" says Sam, and sends the same dots to a friend.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['dot-domino'],
+      },
+      {
+        id: 'gem-minute',
+        text: 'Sam drops a gem on its twin. Clink! They join into a bigger one. One minute to go! Then a friend tries with the very same gems.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['gem-minute'],
+      },
+      {
+        id: 'think-alike',
+        text: 'Pizza or sushi? Dog or cat? Sam picks fast. A friend picks too. How many did they pick the same? "We think alike!"',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['think-alike'],
+      },
+      {
+        id: 'copy-my-shot',
+        text: 'Sam throws. Off the wall, off the roof, and into the hoop! "Copy my shot!" he says. His friend gets five tries.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['copy-my-shot'],
+      },
+      {
+        id: 'add-a-beat',
+        text: 'Sam taps a drum. Boom, boom, clap! Then Sam sends the song to a friend, who adds a tune on top. Now it is their song.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['add-a-beat'],
+      },
     ],
   },
   {

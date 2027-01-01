@@ -1,0 +1,15 @@
+/* The "Get the app" page of a game (game-get.js). Colours come from the game's own page style in dare.css. */
+html, body { height: auto; min-height: 100%; overflow: auto; }
+body { padding: 28px 18px; text-align: center; user-select: text; -webkit-user-select: text; }
+.get { max-width: 380px; margin: 0 auto; }
+.get h1 { margin: 14px 0 4px; font-size: var(--fs-2xl); line-height: 1.1; }
+.get img { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 8px 0 rgb(0 0 0 / .25); }
+.get .card { margin-top: 20px; padding: 18px 20px; border-radius: var(--r-card); background: #fff; color: #221433; text-align: left; }
+.get .card h2 { margin: 0 0 6px; font-size: var(--fs-lg); line-height: 1.2; }
+.get ol { margin: 0; padding-left: 1.3em; }
+.get li { margin: 6px 0; }
+.get .card p { margin: 6px 0 0; }
+.get .card a { color: #7a1fa8; font-weight: 700; }
+.get .dare-button { display: grid; place-items: center; margin-top: 16px; background: #fff; color: #221433; text-decoration: none; }
+.get .dare-button.is-main { background: #ffd23e; }
+.get .dare-button[hidden] { display: none; }

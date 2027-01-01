@@ -9,8 +9,9 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { factsFromRepo, writeFacts } from '../tools/chain-memory/src/ai-facts.js';
+import { writeLists } from '../tools/game-apps/src/files.js';
 import { build as buildStarterApp } from '../tools/starter-app/template/serve.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -131,6 +132,11 @@ export const TOOL_SOURCES = [
   'tools/mana-sponsor/src',
   'tools/wallet-profile/src',
   'tools/dao-wallet/src',
+  'tools/dot-domino/src',
+  'tools/gem-minute/src',
+  'tools/think-alike/src',
+  'tools/copy-my-shot/src',
+  'tools/add-a-beat/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].
@@ -221,6 +227,8 @@ export function buildSite({ root = ROOT, out = join(root, 'site', 'lib') } = {})
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'version.json'), `${JSON.stringify({ commit: siteCommit(root) })}\n`);
   copied.push('version.json');
+  // What each game needs to run as a phone app, with fingerprints: installed games take a new version from this list.
+  copied.push(...writeLists(pathToFileURL(join(root, 'site', '/')), pathToFileURL(join(out, '/'))));
   return copied;
 }
 

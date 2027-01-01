@@ -100,6 +100,11 @@ export const WORDS = Object.freeze({
   'vortex-exploit': 'hack bridge stolen exploit what happened vortex attack',
   'wallet-profile': 'look up a wallet address lookup who is this wallet explorer account search address',
   'dao-wallet': 'dao wallet a shared that pays out what holders vote for',
+  'dot-domino': 'chain pop game one tap dots bubbles chain reaction challenge dare a friend beat my score fun',
+  'gem-minute': 'merge game gems jewels diamond drop match join puzzle 60 seconds one minute challenge dare a friend beat my score fun',
+  'think-alike': 'think alike game this or that would you rather quiz compatibility test match with a friend couple best friend pick fun',
+  'copy-my-shot': 'copy my shot game trick shot ball hoop basketball bounce horse challenge dare a friend fun',
+  'add-a-beat': 'add a beat music game song maker drums bass tap rhythm beat maker loop with friends send a song fun',
 });
 
 // Little words that say nothing about which tool ("koinos" is in every one).
