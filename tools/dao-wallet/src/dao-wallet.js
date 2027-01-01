@@ -22,10 +22,10 @@ import { describeError, signAndSend } from '../../kit/src/landed.js';
 import { sendSetup } from '../../token-lock/src/setup-send.js';
 import { DAO_WALLET_ABI, ENTRY } from './abi.js';
 
-export const TEMPLATE = 'koinos-tools-dao-wallet/1';
+export const TEMPLATE = 'koinos-tools-dao-wallet/2';
 // SHA-256 of every DAO wallet build this repo published -> template name (the newest = contract/wasm.sha256).
 export const TEMPLATE_CODE = Object.freeze({
-  '86e44e63d12985fae8696e51e5e1d8611404b249a436e48a40ddfe34c08db0c2': TEMPLATE,
+  'e32b3728c23581164b3f582fda5f0ec1b386ca996be549f0ee7a48168f0b4c52': TEMPLATE,
 });
 export const TEMPLATE_SHA256 = Object.keys(TEMPLATE_CODE).at(-1);
 // Mainnet stays off until the contract passed its audits and Carl says so (Carl, 2026-12-22). Until then the page
@@ -263,7 +263,7 @@ export function describeRules(info, meta) {
     `A passed vote waits ${info.delayHours} hours before it can be paid (holders can still vote no then; such a vote stays locked ${info.delayHours} hours), and must be paid within ${info.payWindowDays} days after that. Votes on a passed vote stay locked until then; in the last hour of any vote they can't be taken back.`,
     `One payment is at most ${bpsWords(info.capBps)} of the treasury of its token, and payments of one token in any 30 days at most ${bpsWords(info.monthCapBps)}.`,
     info.capBps < 10000 || info.monthCapBps < 10000 ? 'So the last tokens can only leave in smaller and smaller payments: on purpose, so one bad vote can never empty the wallet.' : 'One vote can pay out everything the wallet holds of a token.',
-    `A late vote that flips the result can make voting longer, by at most 72 hours in all; after that the end is final, so a flip in the last seconds stands.`,
+    `A late vote that flips the result can make voting longer, by at most 72 hours in all. In the last hour before that limit a vote can still stop a payment from passing, but not make it pass: ask again if that happens.`,
     'Nobody can change these rules. The contract itself moves tokens only by a passed vote; the page also checks that the wallet\'s address gave no token permission before it was set up (such a permission would let someone else take that token), and a token\'s own code may let its owner move, freeze or mint it.',
   ];
 }

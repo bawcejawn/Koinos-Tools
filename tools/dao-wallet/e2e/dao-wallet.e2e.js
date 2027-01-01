@@ -23,7 +23,7 @@ import { TOKEN_APPROVE_ABI } from '../../escrow/src/escrow.js';
 import { FEE_TOKEN_ABI } from '../../escrow/e2e/contracts/fee-token/abi.js';
 import { SENDER_TAX_TOKEN_ABI } from '../../escrow/e2e/contracts/sender-tax-token/abi.js';
 import { HOOK_TOKEN_ABI } from './contracts/hook-token/abi.js';
-import { buildTestContract } from './build-test-contracts.js';
+import { buildFastWallet, buildTestContract } from './build-test-contracts.js';
 import { DAO_WALLET_ABI, ENTRY } from '../src/abi.js';
 import {
   TEMPLATE_SHA256, buildDeployOperations, deployDaoWallet, readBallot, readDaoWallet, readLocked, readProposal, readSpending,
@@ -346,6 +346,66 @@ test('DAO wallet on a local chain', { timeout: 60 * 60_000 }, async (t) => {
     assert.match(await withdraw(bob, id), /stay locked until the waiting time/);
     await chain.skipTime(DAY);
     for (const k of [bob, carol]) assert.equal(await withdraw(k, id), 'ok');
+  });
+
+  // TEST ONLY build with a fast clock (an hour = 1 s: a 1-day vote lasts 24 s, the waiting time 24 s), a late-vote
+  // window of 12 s and a limit of 6 s past the first end, so real blocks can reach the 72-hour rule.
+  await t.test('late votes at the 72-hour limit (fast-clock test build): a vote INTO passing is refused, a vote that stops it is taken', async () => {
+    const fast = buildFastWallet();
+    assert.notEqual(createHash('sha256').update(fast).digest('hex'), TEMPLATE_SHA256);
+    const fk = await fresh('500');
+    const F = fk.getAddress();
+    await ok(fk, await buildDeployOperations(F, fast, initArgs({ proposal_threshold: String(E8), quorum: String(10n * E8) })), 'fast DAO wallet');
+    assert.equal((await readDaoWallet({ nodeUrl, provider, address: F })).ok, false, 'the page code never accepts the test build');
+    const headTime = async () => Number((await provider.getHeadInfo()).head_block_time);
+    const waitUntil = async (ms) => { while (await headTime() < ms) await new Promise((r) => setTimeout(r, 1000)); };
+    const read = (id) => readProposal({ provider, address: F, id });
+    let id = 0n;
+    const ask = async (title) => {
+      await ok(alice, [await approve(alice, TKN, E8, F), await op('propose', proposeArgs(alice, { title }), F)], title);
+      id += 1n;
+      return id;
+    };
+    const WAIT = 24_000;
+
+    // 1. a late NO moves the end; then, past what the limit allows, flipping it back INTO passing is refused
+    const one = await ask('Into passing at the limit');
+    assert.equal(await vote(alice, one, 1, 60n * E8, F), 'ok');
+    const p1 = await read(one);
+    assert.equal(p1.firstEnd, p1.end);
+    await waitUntil(p1.end - 11_000);
+    assert.equal(await vote(bob, one, 2, 100n * E8, F), 'ok', 'flips it to not passing and moves the end');
+    const moved = await read(one);
+    assert.ok(moved.end > p1.end && moved.end <= p1.firstEnd + 6_000, 'the end moved, inside the limit');
+    await waitUntil(p1.firstEnd - 4_000);
+    assert.ok(await headTime() < moved.end, 'still voting');
+    assert.match(await vote(alice, one, 1, 100n * E8, F), /makes it pass this late is refused/, 'a flip INTO passing past the limit is refused');
+    assert.equal(await vote(alice, one, 1, E8, F), 'ok', 'a vote that changes nothing is still taken');
+    assert.equal((await read(one)).end, moved.end, 'and leaves the end alone');
+    await waitUntil(moved.end + 1000);
+    assert.equal((await read(one)).result, 'rejected');
+    assert.match(await pay(carol, one, F), /passed|pay/i, 'nothing to pay');
+
+    // 2. a late pass inside the limit, then a NO past it: taken, and the end stops exactly at the limit
+    const two = await ask('Answer a late pass');
+    assert.equal(await vote(alice, two, 1, 60n * E8, F), 'ok');
+    assert.equal(await vote(bob, two, 2, 100n * E8, F), 'ok', 'not passing before the last window');
+    const p2 = await read(two);
+    await waitUntil(p2.end - 11_000);
+    assert.equal(await vote(alice, two, 1, 200n * E8, F), 'ok', 'a late pass, still inside the limit');
+    const passing = await read(two);
+    assert.ok(passing.end > p2.end, 'the end moved');
+    await waitUntil(p2.firstEnd - 4_000);
+    assert.ok(await headTime() < passing.end, 'still voting');
+    assert.equal(await vote(bob, two, 2, 300n * E8, F), 'ok', 'NO answers even though a full window no longer fits');
+    const answered = await read(two);
+    assert.equal(answered.end, p2.firstEnd + 6_000, 'the end goes to the limit, never past it');
+    await waitUntil(answered.end + 1000);
+    assert.equal((await read(two)).result, 'rejected');
+
+    // everyone's tokens come back: yes at the end, NO after the waiting time
+    await waitUntil(answered.end + WAIT + 1000);
+    for (const n of [one, two]) for (const k of [alice, bob]) assert.equal(await withdraw(k, n, k.getAddress(), F), 'ok', `withdraw ${n}`);
   });
 
   let hookId = '';

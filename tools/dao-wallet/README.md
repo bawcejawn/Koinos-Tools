@@ -5,7 +5,7 @@ Page: https://koinos-tools.pages.dev/dao-wallet/ (mainnet off until its audits p
 
 ## How it works
 
-- `contract/`: the AssemblyScript contract (`koinos-tools-dao-wallet/1`). `messages.js` lists its messages and methods;
+- `contract/`: the AssemblyScript contract (`koinos-tools-dao-wallet/2`). `messages.js` lists its messages and methods;
   `node scripts/contract-codegen.js tools/dao-wallet/contract` writes the generated files. `npm run build:dao-wallet-contract`
   builds it; `contract/wasm.sha256` is the fingerprint the page accepts.
 - `src/dao-wallet.js`: reads a DAO wallet (code fingerprint, the three switches, the set-up proof), its rules, proposals,

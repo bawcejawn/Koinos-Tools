@@ -1,4 +1,4 @@
-// Koinos Tools DAO wallet (template "koinos-tools-dao-wallet/1"). MIT licensed.
+// Koinos Tools DAO wallet (template "koinos-tools-dao-wallet/2"). MIT licensed.
 //
 // ONE community per contract (Carl, 2026-12-22): a shared wallet with no key. Anyone can send it tokens (its
 // treasury). Holders of the DAO's token start a vote that names exactly ONE payment (token, receiver, amount). To vote,
@@ -36,7 +36,7 @@
 import { System, Storage, Protobuf, Arrays, Crypto, authority } from "@koinos/sdk-as";
 import { dao_wallet } from "./proto";
 
-export const TEMPLATE = "koinos-tools-dao-wallet/1";
+export const TEMPLATE = "koinos-tools-dao-wallet/2";
 
 const YES: u32 = 1;
 const NO: u32 = 2;
@@ -267,12 +267,17 @@ export class DaoWallet {
     return p.end + u64(s.delay_hours) * HOUR_MS;
   }
 
-  // a vote or withdrawal in the last hour that flips passing / not passing moves the end (at most 72 h past the first)
+  // a vote in the last hour that flips passing / not passing moves the end to an hour on, at most 72 h past the first
+  // end. Near that limit, where a full hour no longer fits, a flip INTO passing is refused (the other side could not
+  // answer); a flip that stops it passing is taken and the end goes to the limit (it fails safe: ask again).
   _lateFlip(p: dao_wallet.proposal, before: bool, after: bool, now: u64): void {
     if (before == after || now + LATE_MS <= p.end) return;
     let to = now + LATE_MS;
     const most = p.first_end + MAX_EXTEND_MS;
-    if (to > most) to = most;
+    if (to > most) {
+      System.require(before, "voting is closing: a vote that makes it pass this late is refused, so the other side can still answer");
+      to = most;
+    }
     if (to > p.end) p.end = to;
   }
 
