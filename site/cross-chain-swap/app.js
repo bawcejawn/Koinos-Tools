@@ -1012,6 +1012,8 @@ function unreadRow(noted) {
   look.addEventListener('click', async () => {
     if (state.busy) return;
     setBusy(true);
+    disarm();
+    sure = false;
     say('swap-status', 'Looking for your lock…');
     try {
       const own = state.backups.get(hashlock)?.offer;
@@ -1021,7 +1023,7 @@ function unreadRow(noted) {
       }
       if (!own) {
         // No backup: shown only, so the coins can be taken back after the deadline. Its terms are the note's, so no link is made.
-        await openSwap(linkFor({ ...noted, makerLock: String(lock.id), makerDeadline: lock.deadline }));
+        await openSwap(linkFor({ ...noted, makerLock: String(lock.id), makerDeadline: lock.deadline })).catch(() => {}); // its number is said below either way
         say('swap-status', `Found: lock ${lock.id}. To get the offer link, load your swap backup below, then press "Look for my lock" again. Without the backup, you can take the coins back here after the deadline. Don't lock again.`);
         remove.hidden = false;
         return;
