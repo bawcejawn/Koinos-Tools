@@ -761,11 +761,35 @@ export const TOOLS = [
   "category": "play"
  },
  {
+  "id": "think-alike",
+  "page": "think-alike",
+  "name": "Think Alike",
+  "icon": "💞",
+  "tagline": "Pick fast, then see how alike you and a friend are",
+  "category": "play"
+ },
+ {
+  "id": "copy-my-shot",
+  "page": "copy-my-shot",
+  "name": "Copy My Shot",
+  "icon": "🏀",
+  "tagline": "Make a trick shot, then dare a friend to copy it",
+  "category": "play"
+ },
+ {
   "id": "gem-minute",
   "page": "gem-minute",
   "name": "Gem Minute",
   "icon": "💎",
   "tagline": "Drop gems, join pairs, beat a friend in 60 seconds",
+  "category": "play"
+ },
+ {
+  "id": "add-a-beat",
+  "page": "add-a-beat",
+  "name": "Add a Beat",
+  "icon": "🥁",
+  "tagline": "Tap a rhythm, pass it on, build a song together",
   "category": "play"
  }
 ];

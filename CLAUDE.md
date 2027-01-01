@@ -449,7 +449,6 @@ npm run test:invoice-tracker # Invoice tracker: the page in a browser, with a pr
 npm run test:wallet-profile # Wallet profile: the page in a browser, with a pretend node (needs Playwright's Chromium)
 npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:dao-wallet and the Pages build)
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
-npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
 npm run build:dig-game-contract # build The Big Dig's token (used by test:dig-game and the Pages build)
 npm run dig-game      # The Big Dig on this computer: a local test chain, the token, five checkers and the shared world (needs Docker)
 npm run dig-game:load -- 1000 # how many players one game server carries, on a local chain (needs Docker)
