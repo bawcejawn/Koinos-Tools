@@ -75,6 +75,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       assert.match(await page.textContent('#turn'), /in the song/);
       await page.waitForSelector('.dare-card', { timeout: 40_000 }); // no Done: the turn ends on its own
       assert.match(await page.textContent('.dare-card'), /Your Drums are in\. 5 more to go\./);
+      assert.equal(await page.locator('a').count(), 0, 'no link leads away from the song');
       const first = await sent(page);
       assert.match(first.text, /has 1 of 6 parts\. I did the Drums\. You’re next: http/);
       assert.equal(first.song.layers.length, 1);
@@ -149,6 +150,7 @@ test('add a beat', { timeout: 5 * 60_000 }, async (t) => {
       await page.waitForFunction(() => document.querySelector('#cheer').textContent === 'Voices!', null, { timeout: 15_000 });
       await page.waitForSelector('.dare-card', { timeout: 15_000 });
       assert.match(await page.textContent('.dare-card'), /finished/);
+      assert.equal(await page.locator('a').count(), 0, 'nor from a finished one');
       const done = await sent(page);
       assert.match(done.text, /is finished/);
       await close();

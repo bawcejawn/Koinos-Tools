@@ -83,7 +83,6 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px }
 .sign input { width: 9em; min-height: 40px; box-sizing: border-box; border: 2px solid #0003; border-radius: 12px; padding: 4px 10px; font: 700 16px Rubik, system-ui, sans-serif; color: inherit; background: #fff }
 .dare-under { margin: 2px 0 4px }
 .dare-status { margin: 6px 0 0 }
-.dare-more { padding: 4px }
 
 /* a wide page: app.js says when, because a phone's keyboard makes an upright page look wide */
 :where(.beside) main { inset: 0 0 0 50%; height: auto; align-items: center; padding: 60px 24px 20px }
