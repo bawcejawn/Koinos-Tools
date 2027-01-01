@@ -838,6 +838,12 @@ export const CHAPTERS = [
         scene: { bg: 'home', cast: ['sam:think'], props: [] },
         tools: ['bug-bounty'],
       },
+      {
+        id: 'dot-domino',
+        text: 'Sam taps one dot. Pop! It pops the next, and the next. "Beat my score!" says Sam, and sends the same dots to a friend.',
+        scene: { bg: 'home', cast: ['sam:think'], props: [] },
+        tools: ['dot-domino'],
+      },
     ],
   },
   {

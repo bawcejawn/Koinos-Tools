@@ -131,6 +131,7 @@ export const TOOL_SOURCES = [
   'tools/mana-sponsor/src',
   'tools/wallet-profile/src',
   'tools/dao-wallet/src',
+  'tools/dot-domino/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

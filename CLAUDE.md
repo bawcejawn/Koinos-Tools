@@ -112,6 +112,10 @@ tabs (Carl, 2026-12-08, fix 20): `site/assets/families.js` lists each family; ev
 this" shows one entry per family. Put a new tool in a family when it overlaps one (`tests/families.test.js`). The hub's
 "Support this project" spot shows `donate.koinos` from `site/tools.json` (null until Carl sets it).
 
+Games you send to a friend (Dot Domino and its sisters, Carl 2026-12-31: "instant viral play") have two pages: the usual tool page, and the game
+alone at `site/<id>/play/`, full screen with no header, wallet or crypto words; dare links open that one. They share `site/assets/dare.js` and
+`dare.css`; the rules are in `docs/dare-games.md` (`tests/dare.test.js`). No play counter until Carl says yes.
+
 The picture book (`site/book/`) is a story for beginners, not a list of every tool (Carl, 2026-12-06): when a tool
 a beginner would use goes live, add a page for it to `site/book/chapters.js` in the same pull request, ideally with
 a "Your turn" step; leave advanced and developer tools out, or put them in an extra chapter at the end (how-to at
@@ -448,6 +452,7 @@ npm run build:dig-game-contract # build The Big Dig's token (used by test:dig-ga
 npm run dig-game      # The Big Dig on this computer: a local test chain, the token, five checkers and the shared world (needs Docker)
 npm run dig-game:load -- 1000 # how many players one game server carries, on a local chain (needs Docker)
 npm run test:dig-game # The Big Dig end to end: token, curve, checkers, attacks, many players and the page, on a local chain (needs Docker)
+npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
 ```
 
 Node 22 or newer. Run `npm ci` first (`.npmrc` disables install scripts). Pin dependencies to
