@@ -155,7 +155,7 @@ test('a DAO wallet\'s address is checked for token permissions it gave before se
 
 test('the rules say what the contract can not promise and when a late flip is final', () => {
   const lines = describeRules({ name: 'Club', token: '1T', proposalThreshold: 1n, quorum: 10n, minDays: 1, maxDays: 7, passBps: 5000, delayHours: 48, payWindowDays: 7, capBps: 2500, monthCapBps: 5000 }, { symbol: 'TKN', decimals: 0 });
-  assert.ok(lines.some((l) => /at most 72 hours in all; after that the end is final/.test(l)));
+  assert.ok(lines.some((l) => /at most 72 hours in all\. In the last hour before that limit a vote can still stop a payment from passing, but not make it pass/.test(l)));
   assert.ok(lines.some((l) => /gave no token permission before it was set up/.test(l)));
   assert.ok(!lines.some((l) => /move the tokens any other way/.test(l)));
 });

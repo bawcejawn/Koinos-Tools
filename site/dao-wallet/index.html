@@ -206,14 +206,15 @@
 
     <details>
       <summary>For developers</summary>
-      <p>The DAO wallet is an AssemblyScript contract (<code>koinos-tools-dao-wallet/1</code>), MIT licensed, one community per
+      <p>The DAO wallet is an AssemblyScript contract (<code>koinos-tools-dao-wallet/2</code>), MIT licensed, one community per
         contract. Code fingerprint (SHA-256) of the build this page uses: <code id="fingerprint" class="addr"></code>.
         The build is reproducible: its end-to-end test rebuilds it and checks that fingerprint (command below).</p>
       <p>Rules in the code: <code>initialize</code> runs once, in the upload transaction, on an empty address, with all
         three <code>authorizes_*</code> switches on, and fixes the rules (a bond above 0 and a turnout above 0 are required).
         <code>propose</code> needs the proposer's signature, locks <code>proposal_threshold</code> tokens (the bond) and names
         one payment (token, receiver with a valid checksum, amount). <code>vote</code> pulls exactly <code>add</code> tokens;
-        a vote in the last hour that flips the result moves the end an hour on (at most 72 hours past the first end), and
+        a vote in the last hour that flips the result moves the end an hour on (at most 72 hours past the first end; near that
+        limit a vote that would make it pass is refused, and one that stops it passing ends voting at the limit), and
         locked tokens can't be taken back in the last hour. After the end, a passed vote waits <code>delay_hours</code>:
         its locked tokens stay locked, and holders may still add NO votes, which then stay locked <code>delay_hours</code>
         more. A vote that can no longer pass frees its tokens at the end. <code>pay</code> (anyone) checks the result

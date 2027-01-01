@@ -3,7 +3,7 @@
 // file, and tools/dao-wallet/test/contract.test.js checks they are up to date.
 
 export const DIR = 'tools/dao-wallet/contract';
-export const TITLE = 'Koinos Tools DAO wallet (koinos-tools-dao-wallet/1)';
+export const TITLE = 'Koinos Tools DAO wallet (koinos-tools-dao-wallet/2)';
 export const PACKAGE = 'dao_wallet';
 export const CLASS = 'DaoWallet';
 export const NAME = 'dao-wallet';

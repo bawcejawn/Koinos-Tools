@@ -17,7 +17,7 @@ community's token; a passed vote, after a waiting time, is paid by anyone pressi
   sealed, reusable treasury that pays a passed vote. So we build it, reusing our own DAO's voting parts (from the A
   Few Pools votes contract, MIT for Koinos Tools) and the Mana Station's checked-address code.
 
-**How it is built.** One contract per community (`tools/dao-wallet/contract`, template `koinos-tools-dao-wallet/1`),
+**How it is built.** One contract per community (`tools/dao-wallet/contract`, template `koinos-tools-dao-wallet/2`),
 uploaded from a new account with all three `authorizes_*` switches on and `initialize` (the rules) in the same
 transaction (the set-up proof, AB-125). The rules can never change and there is no owner. Its protections, most
 from an early attacker's read by the audit thread (2026-12-22): votes count locked tokens; a vote or withdrawal in the
