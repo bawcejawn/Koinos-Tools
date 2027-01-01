@@ -3,19 +3,7 @@
   "donate": {
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
-  "buildOrder": [
-<<<<<<< HEAD
-    "copy-my-shot",
-<<<<<<< HEAD
-=======
-    "think-alike",
-    "gem-minute",
->>>>>>> origin/claude/project-thread-d7mp4t
-    "add-a-beat"
-=======
-    "gem-minute"
->>>>>>> origin/claude/project-thread-006u4d
-  ],
+  "buildOrder": [],
   "tools": [
     {
       "id": "local-chain",
