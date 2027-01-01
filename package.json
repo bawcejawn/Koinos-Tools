@@ -215,7 +215,8 @@
     "test:dot-domino": "node --test tools/dot-domino/e2e/dot-domino.e2e.js",
     "test:gem-minute": "node --test tools/gem-minute/e2e/gem-minute.e2e.js",
     "test:think-alike": "node --test tools/think-alike/e2e/think-alike.e2e.js",
-    "test:copy-my-shot": "node --test tools/copy-my-shot/e2e/copy-my-shot.e2e.js"
+    "test:copy-my-shot": "node --test tools/copy-my-shot/e2e/copy-my-shot.e2e.js",
+    "test:add-a-beat": "node --test tools/add-a-beat/e2e/add-a-beat.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

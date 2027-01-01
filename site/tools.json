@@ -6,11 +6,15 @@
   "buildOrder": [
 <<<<<<< HEAD
     "copy-my-shot",
+<<<<<<< HEAD
 =======
     "think-alike",
     "gem-minute",
 >>>>>>> origin/claude/project-thread-d7mp4t
     "add-a-beat"
+=======
+    "gem-minute"
+>>>>>>> origin/claude/project-thread-006u4d
   ],
   "tools": [
     {
@@ -2055,9 +2059,9 @@
       "tagline": "Tap a rhythm, pass it on, build a song together",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up.",
-      "page": null
+      "page": "add-a-beat"
     }
   ]
 }

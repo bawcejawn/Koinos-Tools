@@ -135,6 +135,7 @@ export const TOOL_SOURCES = [
   'tools/gem-minute/src',
   'tools/think-alike/src',
   'tools/copy-my-shot/src',
+  'tools/add-a-beat/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

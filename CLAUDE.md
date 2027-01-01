@@ -450,6 +450,7 @@ npm run build:dao-wallet-contract # build the DAO wallet contract (used by test:
 npm run test:dao-wallet # DAO wallet end to end: set up, bond, votes, the waiting time, Pay, both caps, late flips, attack tokens on a local chain, plus its page (needs Docker)
 npm run test:dot-domino # Dot Domino in a browser: three rounds, a dare link both ways, Copy and Share, sound off remembered, keyboard, 320 pixels wide, nothing read from outside (needs Playwright's Chromium)
 npm run test:copy-my-shot # Copy My Shot in a browser: a shot, a dare link both ways, points, today's shot, every court, keyboard, 320 pixels wide, nothing read from outside; the same path as in Node (needs Playwright's Chromium)
+npm run test:add-a-beat # Add a Beat in a browser: tap a layer, pass the song on by link, a full song, picking a song, listening and mixing, signing, undo, a phone with late sound, fever, a held pad, the saved video, sound off, and how loud every sound is (needs Playwright's Chromium)
 npm run build:dig-game-contract # build The Big Dig's token (used by test:dig-game and the Pages build)
 npm run dig-game      # The Big Dig on this computer: a local test chain, the token, five checkers and the shared world (needs Docker)
 npm run dig-game:load -- 1000 # how many players one game server carries, on a local chain (needs Docker)

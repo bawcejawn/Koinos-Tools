@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Add a Beat</title>
+  <meta name="description" content="Tap a beat, send it on, and build a song with your friends.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Add a Beat: tap your part, then pass the song on">
+  <meta property="og:description" content="Whatever you tap sounds good. Free, 30 seconds, plays right here.">
+  <meta property="og:url" content="https://koinos-tools.pages.dev/add-a-beat/play/">
+  <meta property="og:image" content="https://koinos-tools.pages.dev/add-a-beat/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A singing record with a ring of coloured dots for each friend">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/dare.css">
+  <link rel="stylesheet" href="beat.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <canvas id="disc" aria-hidden="true"></canvas>
+  <p id="cheer" aria-hidden="true"></p>
+  <p id="combo" aria-hidden="true"></p>
+  <main>
+    <section id="start">
+      <p class="loud">Turn your sound up!</p>
+      <h1 id="title">Add a Beat</h1>
+      <p id="lead">Tap the pads. Whatever you tap joins the song.</p>
+      <div id="pick">
+        <button id="prev" type="button" aria-label="Song before">‹</button>
+        <p role="status"><b id="which"></b> <span id="count"></span></p>
+        <button id="after" type="button" aria-label="Next song">›</button>
+      </div>
+      <button class="big" id="go" type="button">Start</button>
+      <button id="listen" type="button" hidden>Just listen</button>
+    </section>
+    <section id="play" hidden>
+      <p id="turn" role="status"></p>
+      <div id="time"><i id="bar"></i></div>
+      <div id="pads"></div>
+      <div id="tools">
+        <button id="undo" type="button">Undo</button>
+        <button id="clear" type="button">Clear</button>
+        <button id="swap" type="button">Other sound</button>
+        <button id="done" type="button">Done</button>
+      </div>
+    </section>
+    <section id="jam" hidden>
+      <p id="say" role="status"></p>
+      <div id="parts"></div>
+      <div id="fx">
+        <button id="under" type="button">Under water</button>
+        <button id="stutter" type="button">Stutter</button>
+        <button id="drop" type="button">Drop!</button>
+      </div>
+      <div id="jamtools"></div>
+    </section>
+  </main>
+  <noscript>Add a Beat needs JavaScript. Turn it on in your browser and open this page again.</noscript>
+</body>
+</html>
