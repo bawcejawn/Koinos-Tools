@@ -11,7 +11,7 @@ import {
   BASKETS, TEMPLATE_CODE, TEMPLATE_SHA256, describeEggSave, describeFind, describeMove, describeRule, nextReward, plain, readBasket, readEgg,
   readEggForm, readEggs, readFind, readTokenInfo, readTokenMeta, whyNot,
 } from '../lib/tools/egg-hunt/src/egg-hunt.js';
-import { ADDRESS, EGG_HUNT_ABI, MAINNET_READY, deployBasket, describeError, sendEggAction, sha256Hex } from '../lib/tools/egg-hunt/src/send.js';
+import { ADDRESS, EGG_HUNT_ABI, MAINNET_READY, basketUploadKoin, deployBasket, describeError, sendEggAction, sha256Hex } from '../lib/tools/egg-hunt/src/send.js';
 import { kondorAccounts, walletReady, walletSigner } from '../assets/wallet.js';
 import { mountUpgradePanel } from '../assets/upgrade-panel.js';
 import { confetti, sound } from '../assets/play.js';
@@ -305,6 +305,27 @@ async function loadCode() {
   if (await sha256Hex(bytes) !== TEMPLATE_SHA256) throw new Error('The basket code on this site is not the published build. Nothing was sent.');
   return bytes;
 }
+
+// The set-up box says, from the chain's live prices, how much KOIN the new basket account needs (like gift links).
+let costRead = 0; // review 2026-12-22: a slow answer for a network no longer picked must not land last
+async function showDeployCost() {
+  const net = pickNetwork();
+  const mine = ++costRead;
+  $('deploy-cost').textContent = '⚡ Mana: reading the upload price…';
+  try {
+    if (!state.bytecode) state.bytecode = await loadCode();
+    const need = await basketUploadKoin(net.rpc, state.bytecode);
+    if (mine !== costRead) return;
+    $('deploy-cost').textContent = `⚡ Mana: the upload needs about ${formatUnits(need, 8)} KOIN on the NEW basket account (from ${net.label}'s prices right now). `
+      + 'Send that, plus a little if you like: what is left after the set-up stays on the basket as its free KOIN. If Kondor says there is not enough Mana, add 1 KOIN and press again: a refused try costs nothing.';
+  } catch (e) {
+    if (mine !== costRead) return;
+    $('deploy-cost').textContent = `⚡ Mana: could not read the price right now (${describeError(e)}). Close and open this section to try again.`;
+  }
+}
+const deployBox = $('deploy').closest('details');
+deployBox?.addEventListener('toggle', () => { if (deployBox.open) showDeployCost(); });
+$('network').addEventListener('change', () => { if (deployBox?.open) showDeployCost(); });
 
 $('deploy').addEventListener('click', async () => {
   try {
