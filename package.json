@@ -213,7 +213,8 @@
     "test:wallet-profile": "node --test tools/wallet-profile/e2e/wallet-profile.e2e.js",
     "test:dao-wallet": "npm run build:dao-wallet-contract && node --test tools/dao-wallet/e2e/dao-wallet.e2e.js",
     "test:dot-domino": "node --test tools/dot-domino/e2e/dot-domino.e2e.js",
-    "test:gem-minute": "node --test tools/gem-minute/e2e/gem-minute.e2e.js"
+    "test:gem-minute": "node --test tools/gem-minute/e2e/gem-minute.e2e.js",
+    "test:think-alike": "node --test tools/think-alike/e2e/think-alike.e2e.js"
   },
   "dependencies": {
     "@koinosbox/contracts": "3.0.0",

@@ -102,6 +102,7 @@ export const WORDS = Object.freeze({
   'dao-wallet': 'dao wallet a shared that pays out what holders vote for',
   'dot-domino': 'chain pop game one tap dots bubbles chain reaction challenge dare a friend beat my score fun',
   'gem-minute': 'merge game gems jewels diamond drop match join puzzle 60 seconds one minute challenge dare a friend beat my score fun',
+  'think-alike': 'think alike game this or that would you rather quiz compatibility test match with a friend couple best friend pick fun',
 });
 
 // Little words that say nothing about which tool ("koinos" is in every one).

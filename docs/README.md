@@ -107,6 +107,7 @@ How-to guides and research notes. Write for beginners: numbered, plain-word step
 - [Dot Domino](research/dot-domino.md): a one-tap chain reaction to send to a friend, and how it is built (item 172).
 - [Games you send to a friend](dare-games.md): the parts Dot Domino and its sister games share: dare link, result card, sounds.
 - [Gem Minute](research/gem-minute.md): a 60-second gem joining game to send to a friend, and how it is built (item 175).
+- [Think Alike](research/think-alike.md): ten fast picks to compare with a friend, and how a link carries them (item 173).
 
 ## Upstream proposals
 

@@ -133,6 +133,7 @@ export const TOOL_SOURCES = [
   'tools/dao-wallet/src',
   'tools/dot-domino/src',
   'tools/gem-minute/src',
+  'tools/think-alike/src',
 ];
 
 // Open data files the pages read, copied as they are: [folder in the repo, folder under site/lib].

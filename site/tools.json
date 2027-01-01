@@ -4,7 +4,6 @@
     "koinos": "199cBBMxGYyJpS7Lr5wdEQpCmoPTweD8bB"
   },
   "buildOrder": [
-    "think-alike",
     "copy-my-shot",
     "add-a-beat"
   ],
@@ -2015,9 +2014,9 @@
       "tagline": "Pick fast, then see how alike you and a friend are",
       "kind": "tool",
       "category": "play",
-      "status": "planned",
+      "status": "live",
       "summary": "Ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up.",
-      "page": null
+      "page": "think-alike"
     },
     {
       "id": "copy-my-shot",

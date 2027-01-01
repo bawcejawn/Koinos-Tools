@@ -195,7 +195,7 @@ already has, and link to it or build on it rather than copy it.
 | 161 | 170 | Tax splitter: a launch token's tax can go to a sealed tax splitter that shares it out by fixed shares forever: rewards for a staking pool, a wallet, or a burn. Anyone can run it once an hour; nobody can take the tax another way. Upgrade to Launch a token. [Page](https://koinos-tools.pages.dev/token-launch/), [code](tools/token-launch/src/splitter.js) | Developer | upgrade | live |
 | 162 | 171 | DAO wallet: a community's own wallet with no key: holders lock tokens to vote on one payment at a time, and after a passed vote and a waiting time anyone can press Pay. Caps per payment and per 30 days, sealed for good. [Page](https://koinos-tools.pages.dev/dao-wallet/), [code](tools/dao-wallet/) | Make your own | tool | live |
 | 163 | 172 | Dot Domino: a 30-second game: tap once and the pop spreads from dot to dot. Send a friend the same dots and dare them to beat your score. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/dot-domino/), [code](tools/dot-domino/) | Play | tool | live |
-| 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. | Play | tool | planned |
+| 164 | 173 | Think Alike: ten quick picks between two pictures. Send it to a friend, and see how many picks match when they play. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/think-alike/), [code](tools/think-alike/) | Play | tool | live |
 | 165 | 174 | Copy My Shot: flick a ball off the walls into the hoop, then send the same shot to a friend, who must make it too. No wallet, no sign-up. | Play | tool | planned |
 | 166 | 175 | Gem Minute: drop matching gems so they join into bigger ones for 60 seconds. Your friend gets the same gems in the same order. No wallet, no sign-up. [Page](https://koinos-tools.pages.dev/gem-minute/), [code](tools/gem-minute/) | Play | tool | live |
 | 167 | 176 | Add a Beat: tap a rhythm that joins a looping song, then send it on. Each friend adds one layer. No wallet, no sign-up. | Play | tool | planned |
@@ -207,8 +207,7 @@ Numbers never move, so what gets built next is its own list: `buildOrder` in [`s
 above; their numbers stay): the work now is making every tool that is left work fully,
 including the contracts they need on mainnet. On 2026-12-31 he picked these games to build next:
 
-1. 💞 Think Alike (#173)
-2. 🏀 Copy My Shot (#174)
+1. 🏀 Copy My Shot (#174)
 3. 🥁 Add a Beat (#176)
 
 The same list drives the website and its [table of contents](https://koinos-tools.pages.dev/contents/): it lives in [`site/tools.json`](site/tools.json), and a test
