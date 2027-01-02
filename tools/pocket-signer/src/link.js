@@ -25,6 +25,7 @@ export const APP_ORIGINS = Object.freeze([
   'https://www.afewpools.com',
   'https://knodegames.com',
   'https://www.knodegames.com',
+  'https://knodegames-new.bawcejawn.workers.dev', // the new Knode Games while it is tested: take it out after the switch
 ]);
 
 /** The name Pocket Signer shows for a site that may use it. */
@@ -32,6 +33,7 @@ export function siteName(origin) {
   if (origin === 'https://koinos-tools.pages.dev') return 'Koinos Tools';
   if (/^https:\/\/(www\.)?afewpools\.com$/.test(origin)) return 'A Few Pools';
   if (/^https:\/\/(www\.)?knodegames\.com$/.test(origin)) return 'Knode Games';
+  if (origin === 'https://knodegames-new.bawcejawn.workers.dev') return 'Knode Games (test address)';
   return 'A test page on this computer';
 }
 
